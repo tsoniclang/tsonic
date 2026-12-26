@@ -110,7 +110,11 @@ export class DefaultValue implements ImplicitlyCopyable {
 
 export class Allocate implements ImplicitlyCopyable {
     readonly type: Type;
-    constructor(type: Type) { this.type = type; }
+    readonly alignment: uint32;
+    constructor(type: Type, alignment: uint32) {
+        this.type = type;
+        this.alignment = alignment;
+    }
 }
 
 export type Expression = View | Environment | CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;

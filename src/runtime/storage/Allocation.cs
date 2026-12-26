@@ -23,5 +23,27 @@ internal static unsafe class Allocation
         }
     }
 
+    // All Owner allocations use this pair. No alignment flag needs to
+    // travel alongside the pointer or be reconstructed from an address.
+    internal static T* Object<T>(uint requested) where T : unmanaged
+    {
+        nuint alignment = requested < 8 ? 8u : requested;
+        nuint mask = alignment - 1;
+        nuint size = ((nuint)sizeof(T) + mask) & ~mask;
+        try
+        {
+            void* memory = NativeMemory.AlignedAlloc(size, alignment);
+            if (memory == null) Environment.FailFast("Tsonic storage exhausted");
+            NativeMemory.Clear(memory, (nuint)sizeof(T));
+            return (T*)memory;
+        }
+        catch (OutOfMemoryException error)
+        {
+            Environment.FailFast("Tsonic storage exhausted", error);
+            throw;
+        }
+    }
+
+    internal static void FreeObject(void* data) => NativeMemory.AlignedFree(data);
     internal static void Free(void* data) => NativeMemory.Free(data);
 }

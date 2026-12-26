@@ -101,6 +101,22 @@ class Subjects {
     }
 }
 
+// Sequential CLR fields force at least their own alignment on an
+// inline product and its stride. Never infer stronger alignment from size.
+function aligned(type: Struct, bytes: uint32): boolean {
+    if (bytes === 1) return true;
+    if (bytes > 8) return false;
+    if (type.type.separate) return true;
+    for (const field of type.fields) {
+        if (field.address || field.indirect || field.erased) return true;
+        const name = field.keyword;
+        if (name === "long" || name === "ulong" || name === "double") return true;
+        if (bytes <= 4 && (name === "int" || name === "uint" || name === "float")) return true;
+        if (bytes === 2 && (name === "short" || name === "ushort" || field.small())) return true;
+    }
+    return false;
+}
+
 function declarations(program: Program, options: CSharpOptions, row: Request, subjects: Subjects, types: mut<Struct[]>): boolean {
     const layout: borrow<Layout> = subjects.layout;
     for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
@@ -128,6 +144,11 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
                 types[i].properties.add(index);
             }
         } else if (!source.origin.node.same(row.subject.node)) continue;
+        const marker = row.core;
+        if (marker !== null && marker.same(attrAlign)) {
+            if (!source.form.reference && !aligned(types[i], program.attributes.alignment(row))) return false;
+            continue;
+        }
         const result = build(program, options, row, index);
         if (result === null) return false;
         types[i].attributes.add(move(result));

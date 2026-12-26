@@ -5,7 +5,7 @@ internal unsafe struct Owner
 {
     private void* pointer;
 
-    internal static Owner Create<T>() where T : unmanaged => new Owner { pointer = Allocation.Create<T>(1) };
+    internal static Owner Create<T>(uint alignment = 1) where T : unmanaged => new Owner { pointer = Allocation.Object<T>(alignment) };
     internal readonly ref T Data<T>() where T : unmanaged => ref *(T*)pointer;
 
     internal Owner Take()
@@ -25,7 +25,7 @@ internal unsafe struct Owner
     {
         void* previous = pointer;
         pointer = null;
-        Allocation.Free(previous);
+        Allocation.FreeObject(previous);
     }
 
     internal readonly bool Same(in Owner other) => pointer == other.pointer;

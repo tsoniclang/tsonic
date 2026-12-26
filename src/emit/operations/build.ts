@@ -1,3 +1,4 @@
+import { attrAlign } from "@program/rows/attributes";
 import { separate } from "../../layout/size.js";
 import { storage } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
@@ -9,7 +10,10 @@ import { Assign } from "../../tree/statement.js";
 // Begin reserves the value. The following Write operations initialize fields in source order.
 export function begin(program: Program, row: Begin): Assign {
     if (program.rows.shared(row.type)) {
-        let assign = new Assign(row.result.position, new Allocate(new Type(`T${row.type.position}`)));
+        const subject = program.rows.classLayout(row.type);
+        const marker = subject === null ? null : program.attributes.find(subject.origin, attrAlign);
+        const alignment: uint32 = marker === null ? 1 : program.attributes.alignment(marker);
+        let assign = new Assign(row.result.position, new Allocate(new Type(`T${row.type.position}`), alignment));
         assign.install = true;
         return move(assign);
     }

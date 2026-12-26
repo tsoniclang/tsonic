@@ -459,3 +459,24 @@ class Probe : IDisposable {
     }
 }`);
 });
+
+test("aligned reference storage survives a move and releases through the matching API", () => {
+    run(["storage/Allocation.cs","storage/Object.cs"],`using System;
+namespace Tsonic.Generated;
+static unsafe class Probe {
+    static void Main() {
+        foreach (uint alignment in new uint[] {1, 2, 4, 8, 64, 4096}) {
+            var value = Owner.Create<ushort>(alignment);
+            var next = value.Take();
+            value.End();
+            fixed (ushort* ptr = &next.Data<ushort>()) {
+                if ((nuint)ptr % alignment != 0 || *ptr != 0) throw new Exception();
+                *ptr = 7;
+            }
+            if (next.Data<ushort>() != 7) throw new Exception();
+            next.End();
+            next.End();
+        }
+    }
+}`);
+});
