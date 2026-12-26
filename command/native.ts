@@ -1,5 +1,10 @@
 import { FieldChecks } from "./fields";
-import { fieldAt } from "../src/layout/class";
+import { Id } from "@base/identity/id";
+import type { ClassLayout } from "@core/storage/layout";
+import type { Slot } from "@core/storage/slot";
+import type { Body } from "@core/bodies/body";
+import { BodyList } from "@program/rows/body-list";
+import { fieldAt, opaqueValue } from "../src/layout/class";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ModuleId } from "@source/project";
 import type { External, Module } from "@program/rows/boundary";
@@ -75,22 +80,63 @@ function typeModules(program: Program, row: External, checks: mut<FieldChecks>):
         todo.add(program.rows.inputs.at(program.rows.pool.at(inputs, i)).type);
     }
     let result: ModuleId[] = [];
-    let seen = new Set<uint32>();
-    for (let i: uint32 = 0; i < todo.count; i += 1) {
-        const id = todo[i];
-        if (!seen.add(id.position)) continue;
-        const layout = program.rows.classLayout(id);
-        if (layout !== null && layout.form.external !== null) {
-            result.add(program.site(layout.origin).module);
-            checks.types.add(id);
-            for (let j: uint32 = 0; j < layout.fields.count; j += 1) todo.add(fieldAt(program, id, j).type);
-        }
-        if (program.types.applied(id)) {
-            for (let j: uint32 = 0; j < program.types.argumentCount(id); j += 1) todo.add(program.types.argument(id, j));
-        }
-        for (let j: uint32 = 0; j < program.types.memberCount(id); j += 1) todo.add(program.types.member(id, j));
+    for (const type of linkedTypes(program, move(todo))) {
+        const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        if (layout === null) continue;
+        result.add(program.site(layout.origin).module);
+        checks.types.add(type);
     }
     return move(result);
+}
+
+function linkedTypes(program: Program, todo: owned<TypeId[]>): TypeId[] {
+    let result: TypeId[] = [];
+    let seen = new Set<uint32>();
+    for (let i: uint32 = 0; i < todo.count; i += 1) {
+        const type = todo[i];
+        if (!seen.add(type.position)) continue;
+        const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        if (row !== null && row.form.external !== null) result.add(type);
+        const fields = program.rows.fieldsOf(type);
+        if (fields !== null) {
+            for (let j: uint32 = 0; j < fields.count; j += 1) todo.add(fieldAt(program, type, j).type);
+        }
+        if (program.types.applied(type)) {
+            for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) todo.add(program.types.argument(type, j));
+        }
+        for (let j: uint32 = 0; j < program.types.memberCount(type); j += 1) todo.add(program.types.member(type, j));
+    }
+    return move(result);
+}
+
+// A body may mention a native value without invoking a single supplier.
+// Follow the same slots and results that reserveModule selects.
+function bodyValues(program: Program, selection: Selection): TypeId[] {
+    let needed = false;
+    for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
+        if (opaqueValue(program, program.rows.classes.at(new Id<ClassLayout>(i)).type)) {
+            needed = true;
+            break;
+        }
+    }
+    let values: TypeId[] = [];
+    if (!needed) return move(values);
+    let seen = new Set<uint32>();
+    let todo: TypeId[] = [];
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < selection.reach.bodies.count(); i += 1) {
+        const body: borrow<Body> = bodies.code(program, selection.reach.bodies.at(i)).body;
+        const result = body.result;
+        if (result !== null && seen.add(result.type.position)) todo.add(result.type);
+        for (let n: uint32 = 0; n < body.rows.slots.count(); n += 1) {
+            const type = body.rows.slots.at(new Id<Slot>(n)).type;
+            if (seen.add(type.position)) todo.add(type);
+        }
+    }
+    for (const type of linkedTypes(program, move(todo))) {
+        if (opaqueValue(program, type)) values.add(type);
+    }
+    return move(values);
 }
 
 class SourceFile implements ImplicitlyCopyable {
@@ -132,6 +178,22 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
                 names.owners.set(id.position, typeFile.owner);
             }
         } catch (error) {
+            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
+            return false;
+        }
+    }
+    for (const type of bodyValues(program, selection)) {
+        const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        if (row === null) continue;
+        checks.types.add(type);
+        const id = program.site(row.origin).module;
+        if (names.owners.has(id.position)) continue;
+        try {
+            const bound = bindFile(plan, providers, program.rows.modules.at(id), row.name, output);
+            checks.paths.add(bound.path);
+            names.owners.set(id.position, bound.owner);
+        } catch (error) {
+            const at = siteOf(program, row.origin);
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
             return false;
         }

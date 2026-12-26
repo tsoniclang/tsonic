@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { inspectFields } from "../libraries/packages/assets";
 import { referenceVersion, targetFramework } from "../libraries/packages/sdk";
 import { runtime } from "../libraries/tool";
-import { fieldAt } from "../src/layout/class";
+import { fieldAt, opaqueValue } from "../src/layout/class";
 import { transport } from "../src/selection/arguments";
 import type { OutputNames } from "../src/selection/names";
 import type { Providers } from "./providers";
@@ -55,9 +55,15 @@ export class FieldChecks {
 
     private add(this: mut<FieldChecks>, program: Program, names: OutputNames, id: TypeId): void {
         const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
-        if (row === null || row.fields.count === 0) return;
+        if (row === null) return;
         const owner = spelling(program, names, id);
         if (owner.isEmpty) return;
+        if (opaqueValue(program, id)) {
+            this.rows.add(owner + "\t\t" + owner + "\tvalue");
+            this.sites.add(siteOf(program, row.origin));
+            this.labels.add(row.name);
+            return;
+        }
         const category = row.form.category;
         const tuple = category !== null && category.called("value") && !this.named.has(id.position)
             && row.fields.count >= 2 && row.fields.count <= 7;

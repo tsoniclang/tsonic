@@ -30,6 +30,9 @@ internal static class Fields
         // A value transported exclusively by position may have no named CLR counterpart.
         if (owner == null || owner.TypeKind == TypeKind.Error)
             return row[3] == "tuple" ? "" : "missing type " + row[0];
+        if (row[3] == "value")
+            return owner.TypeKind == TypeKind.Struct && owner.IsUnmanagedType && !owner.IsRefLikeType &&
+                owner.DeclaredAccessibility == Accessibility.Public ? "" : "expected public unmanaged struct " + row[0];
         var name = row[1];
         for (var current = owner; current != null; current = current.BaseType)
         {

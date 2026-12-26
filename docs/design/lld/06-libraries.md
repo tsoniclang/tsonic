@@ -541,10 +541,10 @@ with exactly one owner of disposal, including on early close.
 
 ## Native signatures across modules
 
-Bind the declaring file of every external type in a reached local signature,
-including arms and type arguments. A module containing only a handle needs
-no dummy method. Check its supplier identity and include its file exactly
-as for a callable declaration.
+Bind and check each provider file used by a reached slot or signature,
+including arms and type arguments, even without a call. A copyable value
+with no declared fields is the linked public unmanaged, non-ref-like struct.
+Use a block for positive arrays of unknown stride. Preserve explicit widths.
 
 For a native value constructor read named scalar fields of the returned
 struct in declaration order. Prepare an independent supplier struct for

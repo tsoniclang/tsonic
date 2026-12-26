@@ -5,7 +5,7 @@ import type { Field, ClassLayout } from "@core/storage/layout";
 import { assemblyInstance, className } from "./platform.js";
 import { fits, tracked } from "./stride.js";
 import { Shapes, ShapeTable, separate } from "./size.js";
-import { fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
+import { opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
@@ -121,6 +121,19 @@ export function wide(shapes: Shapes, id: TypeId): boolean {
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     if (clrHandle(program, id)) return managedType();
+    if (opaqueValue(program, id)) {
+        const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+        if (row === null) return null;
+        const module = program.site(row.origin).module.position;
+        const name = `\u0001${module}\u0001.${className(row.name)}`;
+        let args: string[] = [];
+        for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
+            const part = elementType(shapes, program.types.argument(id, i));
+            if (part === null || part.view || part.storage() || part.keyword === "void") return null;
+            args.add(part.keyword);
+        }
+        return new Type(args.count === 0 ? name : name + "<" + args.join(", ") + ">");
+    }
     const count = inlineCount(program, id);
     if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) return null;
     const row: borrow<ClassLayout | null> = program.rows.classLayout(id);

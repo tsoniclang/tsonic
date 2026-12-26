@@ -3,7 +3,7 @@ import type { Program } from "@program/rows/program";
 import { kindSequence, kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
-import { ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
+import { opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
 import { identifier } from "./names.js";
 import { armType, managedType, clrHandle, plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
@@ -54,11 +54,12 @@ function array(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
         if (access.read()) handles.mode = "in ";
         return handles;
     }
-    const part = transport(program, inner);
+    const opaque = opaqueValue(program, inner);
+    const part = opaque ? layout.select(program, inner) : transport(program, inner);
     if (part === null || part.keyword === "void") return null;
     const type = layout.select(program, id);
     if (type === null) return null;
-    let value = new Transport(type, part, 0, metadata(part) + "[]");
+    let value = new Transport(type, part, 0, (opaque ? part.keyword : metadata(part)) + "[]");
     value.conversion = part.keyword === "Text" ? "TextArrays" : "Arrays";
     if (access.read()) value.mode = "in ";
     return value;
@@ -90,7 +91,7 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         return new Transport(access.read() ? new Type("UnionLoan") : type, clrHandle(program, actual) ? managedType() : foreignType(), armTag(program, actual), owner);
     }
     const plain = transport(program, actual);
-    if (plain === null && (!ownStruct(program, actual) || program.rows.cleanup(actual) !== null)) return null;
+    if (plain === null && ((!opaqueValue(program, actual) && !ownStruct(program, actual)) || program.rows.cleanup(actual) !== null)) return null;
     const scalar = plain ?? layout.select(program, actual);
     if (scalar === null || scalar.keyword === "void" || (plain === null && scalar.storage())) return null;
     const type = layout.select(program, id);
@@ -143,11 +144,12 @@ export function passage(program: Program, layout: mut<Layout>, id: TypeId, acces
         field.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
         return field;
     }
-    if (nativeHandle(program, id)) {
+    if (nativeHandle(program, id) || opaqueValue(program, id)) {
         const value = layout.select(program, id);
         if (value === null) return null;
         let field = new Transport(value, value, 0, value.keyword);
         field.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
+        if (access.mutable() && opaqueValue(program, id)) field.conversion = "ref ";
         return field;
     }
     if (platformOwner(program, id)) {

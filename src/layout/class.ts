@@ -41,6 +41,15 @@ export function inlineCount(program: Program, type: TypeId): uint32 | null {
     return value.kind.same(kindUInt32) ? value.bits.low : null;
 }
 
+// A provider value with no public shape is still the complete CLR
+// value, including its private state. Fixed-width providers have their own ABI.
+export function opaqueValue(program: Program, type: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    if (row === null || row.form.external === null || row.form.device || row.form.reference || row.fields.count !== 0) return false;
+    const category = row.form.category;
+    return category !== null && category.called("value") && program.copies(type) && inlineCount(program, type) === null;
+}
+
 export function ownStruct(program: Program, type: TypeId): boolean {
     const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
     if (layout === null) return program.rows.recordLayout(type) !== null;

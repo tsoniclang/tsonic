@@ -5,7 +5,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindArray, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindFloat16, kindBFloat16,
     kindInt32, kindUInt32, kindFloat32, kindInt64, kindUInt64, kindFloat64, kindString, kindError, kindList,
     kindSlice, kindCallable, kindInterface, kindMap, kindSet, kindUnion, kindAbsence, kindNever } from "@types/domains/domains";
-import { fieldAt, inlineCount, ownStruct } from "./class.js";
+import { opaqueValue, fieldAt, inlineCount, ownStruct } from "./class.js";
 import { type Shapes, separate } from "./size.js";
 
 class Stride implements ImplicitlyCopyable {
@@ -58,6 +58,9 @@ function shape(shapes: Shapes, id: TypeId): Stride {
         if (count !== null) return extent(shape(shapes, program.types.argument(id, 0)), count);
         return new Stride(16, 8, true);
     }
+    // Without a published stride, positive arrays must use the native
+    // block whose allocator measures sizeof(T) at the point of use.
+    if (opaqueValue(program, id)) return new Stride(4097, 8, false);
     const count = inlineCount(program, id);
     if (count !== null) {
         const item = shape(shapes, program.types.argument(id, 0));

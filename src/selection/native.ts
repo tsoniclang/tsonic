@@ -7,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { Adapter, OutputSlot, Transport, type DelegateCall } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
-import { fieldAt, ownStruct, inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
+import { opaqueValue, fieldAt, ownStruct, inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
 import { className } from "../layout/platform.js";
 import { produces, kindList, kindUInt8, kindError, kindString, kindSlice } from "@types/domains/domains";
 import { unmanaged, arrayArguments, argumentsOf, bufferResult, range, direct } from "./generic.js";
@@ -23,7 +23,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     const width = owner === null ? null : inlineCount(program, owner);
     const construct = row.constructs();
     const fields = owner === null || width !== null ? null : mutableFields(program, layout, owner);
-    if (fields === null && method && owner !== null && width === null && !nativeHandle(program, owner) && !platformOwner(program, owner)) return null;
+    if (fields === null && method && owner !== null && width === null && !nativeHandle(program, owner) && !opaqueValue(program, owner) && !platformOwner(program, owner)) return null;
 
     const generic = width !== null || row.application.actuals.count !== 0 ||
         (owner !== null && program.types.argumentCount(owner) !== 0);
@@ -90,6 +90,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             field = error;
         }
         if (i === 0 && method && owner !== null) {
+            if (field !== null && opaqueValue(program, owner)) field.conversion = "";
             const fields = mutableFields(program, layout, owner);
             if (fields !== null) {
                 let receiver = fields;

@@ -11,7 +11,7 @@ import { SharedOwners } from "@program/targets/shared-owners";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
-import { fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
+import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
 import { wide, clrHandle, handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
@@ -130,6 +130,14 @@ export class Layout {
 
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
         if (handle.keyword === "Managed") return handle;
+        if (opaqueValue(program, type)) {
+            const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+            if (row === null || !this.nativeModules.has(program.site(row.origin).module.position)) return null;
+            for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+                if (this.select(program, program.types.argument(type, i)) === null) return null;
+            }
+            return handle;
+        }
         const arg = program.types.argument(type, 0);
         if (this.select(program, arg) === null) return null;
         const width = inlineCount(program, type);
