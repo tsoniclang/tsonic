@@ -426,6 +426,15 @@ by giving `-` for that installation. This trial includes the launcher,
 the available backend and binary, and all six libraries. Run the full
 release preparation with both installations before publication.
 
+Pack only the native commands. The installation tree of each command
+contains its executable and target files. No Node-hosted compiler,
+checkout bootstrap or compiler API enters this distribution. The
+JavaScript backend still needs the reader and runtime for generated
+programs. Keep the build tool's runtime file list, licence, version and
+notice rules in `launcher/release.mjs`. A change of build tool can then
+supply a different installation tree and remove those tool-specific files
+without changing the launcher, the target layouts or the npm archive checks.
+
 Keep the JavaScript reader's TypeScript package as an
 npm bundled dependency of its binary so npm includes it and its notices.
 The two compilers carry a copy of Modular's terms and third-party notices,
@@ -442,7 +451,9 @@ search path to `$ORIGIN/../lib`. Never change the library objects. Compare
 their SHA-256 hashes and the notices with that package at packing time
 and after the clean installation. Reject unexpected files, including
 Modular sources, packaged Mojo modules or platform tools. Only Tsonic’s
-own runtime sources go into Mojo output.
+own runtime sources go into Mojo output. Both Linux x64 binaries of
+0.3.0 require glibc 2.38 or later. Check their versioned symbols again
+when changing the build platform.
 
 Compare each archive with its offline npm dry run, including file sizes,
 modes and unpacked size. Reject machine paths, development files and
@@ -473,7 +484,8 @@ The launcher reads settings only to select targets. The backends validate the ot
 
 Exercise the packed launcher with no backend, one backend and two. Check both settings forms, missing or duplicate targets, the order and arguments for each command, stopping on failure, and that a missing second backend leaves both outputs untouched. On each host install from the same lock file with scripts disabled. Verify the chosen files, a build and the first program. Repeat omitting optional dependencies and with a wrong binary version. Check an unsupported CPU and libc using the selector's inputs. A compiler on Linux must start without an unrelated Mojo development environment on the host.
 
-### Open decisions
+### Version compatibility
 
-- The Linux compiler depends on `libKGENCompilerRTShared`, `libAsyncRTRuntimeGlobals`, `libMSupportGlobals` and `libLLVMSupport`. Confirm permission to redistribute each file and any notice or corresponding source obligations before including them. If this is unavailable, specify how the user supplies them and how startup checks them.
-- Decide which releases of the launcher and backend packages can be mixed. Confirm the minimum system library versions from the packaged binaries.
+The launcher and both backend packages are released together at 0.3.0.
+The launcher checks each backend's exact binary dependency. Combinations
+of separate launcher and backend releases remain untested.

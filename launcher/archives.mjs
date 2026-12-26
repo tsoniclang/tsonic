@@ -6,7 +6,7 @@ import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync
 import { homedir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { machine, suffix } from "./program.mjs";
-import { distribution, includeDistribution, runtime, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
+import { binaryLicense, distribution, includeDistribution, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
 
 // A dash for one installation prepares a trial with only the available backend.
 const inputs = process.argv.slice(2).map((path, index) =>
@@ -27,10 +27,7 @@ console.log(work);
 const packages = join(work, "packages");
 mkdirSync(packages);
 const env = { PATH: process.env.PATH, HOME: homedir(), LC_ALL: "C" };
-const standard = readFileSync(join(root, "tsonic-mojo/libraries/standard.ts"), "utf8");
-const pin = /export const pinned = "([^"]+)"/.exec(standard);
-assert.ok(pin, "Expected the Mojo version in libraries/standard.ts");
-const release = distribution(library, notices, pin[1]);
+const release = distribution(library, notices, root);
 const run = (cwd, file, args) => execFileSync(file, args, { cwd, env, encoding: "utf8", maxBuffer: 16 << 20 });
 
 function stage(key, project, installation) {
@@ -134,13 +131,13 @@ function checkRuntime(folder, data, names) {
     const hashes = verifyDistribution(folder, release);
     writeFileSync(join(work, basename(program) + ".runtime.json"), JSON.stringify(hashes, null, 2) + "\n");
     const links = run(folder, "ldd", [program]).split("\n");
-    for (const part of runtime) {
-        const file = "lib" + part + ".so";
+    for (const path of release.keys()) {
+        if (!path.startsWith("lib/")) continue;
+        const file = basename(path);
         const line = links.find(line => line.trim().startsWith(file + " => "));
         assert.ok(line?.includes(" => /"), file);
         assert.equal(realpathSync(line.split(" => ")[1].split(" (")[0]), join(folder, "lib", file));
     }
-    for (const file of ["NOTICE-frontend.md", "NOTICE-Modular-terms.txt", "NOTICE-Modular-third-party.txt"]) assert.ok(names.has(file));
     if (basename(program) === "tsonic-js") {
         for (const file of ["LICENSE.txt", "ThirdPartyNoticeText.txt", "lib/typescript.js"]) {
             assert.ok(names.has("node_modules/typescript/" + file), file);
@@ -152,7 +149,7 @@ function checkRuntime(folder, data, names) {
 function archive(source) {
     const data = manifest(source);
     assert.equal(data.version, version, data.name);
-    assert.equal(data.license, data.exports?.["./compiler"] ? "SEE LICENSE IN LICENSE" : "MIT", data.name);
+    assert.equal(data.license, data.exports?.["./compiler"] ? binaryLicense : "MIT", data.name);
     const preview = inventory(source, true), packed = inventory(source, false);
     assert.deepEqual(packed.files, preview.files, data.name);
     assert.equal(packed.unpackedSize, preview.unpackedSize);

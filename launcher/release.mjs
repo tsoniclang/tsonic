@@ -38,7 +38,7 @@ export function stageBinary(folder, target, version, host) {
         bundleDependencies: ["typescript"],
     } : {};
     write(folder, {
-        ...data, ...bundled, name, license: "SEE LICENSE IN LICENSE", os: [host.os], cpu: [host.cpu], libc: host.libc ? [host.libc] : undefined,
+        ...data, ...bundled, name, license: binaryLicense, os: [host.os], cpu: [host.cpu], libc: host.libc ? [host.libc] : undefined,
         files: [path, "share", "lib", "NOTICE*"], exports: { "./compiler": "./" + path },
     });
 }
@@ -51,7 +51,8 @@ export function pack(source, destination) {
     return join(destination, JSON.parse(result)[0].filename);
 }
 
-export const runtime = ["KGENCompilerRTShared", "AsyncRTRuntimeGlobals", "MSupportGlobals", "LLVMSupport"];
+export const binaryLicense = "SEE LICENSE IN LICENSE";
+const runtime = ["KGENCompilerRTShared", "AsyncRTRuntimeGlobals", "MSupportGlobals", "LLVMSupport"];
 
 const readme = "This package contains Mojo runtime files by Modular Inc. under the terms in NOTICE-Modular-terms.txt, and Tsonic is neither a product of Modular nor endorsed by it.\n";
 const license = `Tsonic's own code is licensed under the MIT License below.
@@ -68,13 +69,16 @@ const notices = [
 const digest = path => createHash("sha256").update(readFileSync(path)).digest("hex");
 
 // Require the solver's own installation of mojo-compiler and the matching notice directory.
-export function distribution(library, texts, version) {
+export function distribution(library, texts, snapshot) {
+    const standard = readFileSync(join(snapshot, "tsonic-mojo/libraries/standard.ts"), "utf8");
+    const pin = /export const pinned = "([^"]+)"/.exec(standard);
+    assert.ok(pin, "Expected the Mojo version in libraries/standard.ts");
     const folder = resolve(library, "..");
     assert.equal(resolve(folder, "lib"), library);
     assert.equal(resolve(folder, "info/licenses"), texts);
     const data = JSON.parse(readFileSync(join(folder, "info/index.json"), "utf8"));
     assert.equal(data.name, "mojo-compiler");
-    assert.equal(data.version, version);
+    assert.equal(data.version, pin[1]);
     const files = new Map();
     for (const part of runtime) {
         const file = "lib" + part + ".so";
@@ -95,7 +99,7 @@ export function includeDistribution(binary, files, source, frontend) {
 // Used on the extracted tarball and again on the files npm installs.
 export function verifyDistribution(binary, files) {
     const text = file => readFileSync(join(binary, file), "utf8");
-    assert.equal(JSON.parse(text("package.json")).license, "SEE LICENSE IN LICENSE");
+    assert.equal(JSON.parse(text("package.json")).license, binaryLicense);
     assert.ok(text("LICENSE").startsWith(license + "MIT License"));
     assert.ok(text("NOTICE-frontend.md").includes("MIT License"));
     assert.equal(text("README.md"), readme);
