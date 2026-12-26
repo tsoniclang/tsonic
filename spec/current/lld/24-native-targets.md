@@ -279,12 +279,12 @@ A function without a body needs exactly one link of the target. The caller gives
 
 ## 13. A refusal of a target
 
-    export class Refusal { code: string; message: string; site: SourceSite | null }
+    export class Refusal { code: string; message: string; site: SourceSite | null; related: SourceSite | null }
     export class SourceSite { instance: string; source: string; start: uint32 }     // package, module, offset in its text
     export function siteOf(program: Program, origin: Origin): SourceSite;
     export function unsupported(target: string, feature: string, site: SourceSite | null): Refusal;
 
-A target that cannot emit an accepted program gives one `Refusal`, the first that it finds, and writes no file. The command shows it with path, line and column ([part 21](21-command.md)). `site` is null if the options are the cause. A code begins with the name of the target, as in `JS_PROVIDER`. The codes and their texts belong to the target, except one: `unsupported("MOJO", "a weak reference", site)` has the code `MOJO_UNSUPPORTED` and the text `This target does not have it yet: a weak reference`. Only this code says that something of the target is not finished, and the [runner of the shared cases](12-cases.md#all-cases-with-a-target) knows it.
+A target that cannot emit an accepted program gives one `Refusal`, the first that it finds, and writes no file. The command shows it with path, line and column ([part 21](21-command.md)). `site` is null if the options are the cause. A target can attach one related site in the same source, for example the creation of a value whose release cannot be emitted. It is part of the one finding. A code begins with the name of the target, as in `JS_PROVIDER`. The codes and their texts belong to the target, except one: `unsupported("MOJO", "a weak reference", site)` has the code `MOJO_UNSUPPORTED` and the text `This target does not have it yet: a weak reference`. Only this code says that something of the target is not finished, and the [runner of the shared cases](12-cases.md#all-cases-with-a-target) knows it.
 
 A target that is finished never uses `unsupported`. What it refuses then is a rule of its platform and has a code of its own.
 
