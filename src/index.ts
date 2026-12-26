@@ -33,6 +33,11 @@ export function linkValue(options: mut<RustOptions>, conversion: string): void {
     options.links.value(conversion);
 }
 
+export function linkCallback(options: mut<RustOptions>, input: uint32, bound: string): void {
+    if (!isUint32(input)) invalidRange("Invalid callback position");
+    options.links.callback(input, bound);
+}
+
 export function linkNeeds(options: mut<RustOptions>, error: string, waits: boolean): void {
     options.links.finish(error, waits);
 }

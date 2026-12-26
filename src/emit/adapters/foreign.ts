@@ -11,6 +11,7 @@ import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { Link, Links } from "../../selection/links.js";
 import { externalName } from "../../selection/names.js";
+import { CallbackInput, callback } from "./callback.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import { Converted, Field, NativeField, ObjectValue, Initializer, Tuple, Method, Adapt, Address, Cast, type Expression, Foreign, Launch, Variable } from "../../tree/expression.js";
@@ -137,6 +138,10 @@ function children(text: string, start: uint32): List<string> {
 function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: string, side: Side): Id<Expression> | null {
     const simple = side.input ? incoming(tree, value, text, side.type) : outgoing(tree, value, text, side.type);
     if (simple !== null) return simple;
+    if (side.input && (text === "Fn" || text === "FnMut" || text === "FnOnce")) {
+        const empty = createList<string>();
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", empty));
+    }
     const at = findUnits(text, "(", 0);
     if (at === null) return null;
     const last = scalarAt(text, unitLength(text) - 1);
@@ -144,6 +149,10 @@ function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: str
     const kind = sliceUnits(text, 0, at);
     if (kind === null) return null;
     const items = children(text, at + 1);
+    if (rowCount(items) === 0) return null;
+    if (side.input && (kind === "Fn" || kind === "FnMut" || kind === "FnOnce")) {
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items));
+    }
     if (kind === "tuple" || kind === "range") return product(tree, forms, value, side, new Parts(items, kind === "range"));
     if (rowCount(items) !== 1) return null;
     const child = rowAt(items, 0);

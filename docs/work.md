@@ -76,7 +76,7 @@ round waits for this list to empty and for permission to use the machine.
 | Closing slice | Remaining work |
 | --- | --- |
 | 1 | Audit numeric conversions, constant forms, templates and command entry shapes against the shared tables. |
-| 2 | Carried public results and nested field loans, native callbacks, borrowed iterators and generic substitutions, audit fallible release routes through nested handlers and partially constructed owners. |
+| 2 | Carried public results and nested field loans, nested callback conversions, borrowed iterators and generic substitutions, audit fallible release routes through nested handlers and partially constructed owners. |
 | 3 | Finish nested constant and loan projections. |
 | 4 | Check multi-part text and list extension at a write against the measured shapes. Run the deterministic R26 distribution against Node and measure formatting costs. |
 | 5 | Method signatures without a delivery (shared metadata needed), slice implementations and independent copy policies. |

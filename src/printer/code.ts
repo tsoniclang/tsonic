@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
+    if (is<Callback>(row)) callback(out, tree, row);
+    else if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
     else if (is<Lent>(row)) expression(out, tree, row.value);
     else if (is<Global>(row)) {
         out.text(row.local ? "(*self::VALUE_" : "(*crate::tsonic_types::VALUE_");
@@ -465,4 +466,21 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
         expression(out, tree, row.body);
         out.text(row.kind === "vec" ? ").collect::<Vec<_>>()" : ")");
     }
+}
+
+function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
+    out.text("{ let ");
+    out.text(binding(tree, row.local));
+    out.text(" = ");
+    if (row.held) out.text("tsonic_runtime::function::Held::new(");
+    expression(out, tree, row.source);
+    if (row.held) out.text(")");
+    out.text("; move |");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text(binding(tree, tree.bindings.item(row.inputs, i)));
+    }
+    out.text("| -> Result<_, tsonic_runtime::Failure> { Ok(");
+    expression(out, tree, row.result);
+    out.text(") } }");
 }

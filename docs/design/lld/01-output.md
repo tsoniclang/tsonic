@@ -80,7 +80,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
           apply.ts              calls of functions of the runtime (not written yet)
-          callback.ts           ordinary native callback, with the selected Fn bound (not written yet)
+          callback.ts           ordinary native callback, with the selected Fn bound
           entry.ts              bind the lifetimes of public results
           foreign.ts            native calls and nested element, tuple and range conversions
           kernel.ts             submissions and the values of captures (not written yet)

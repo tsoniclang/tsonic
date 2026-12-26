@@ -155,3 +155,25 @@ test("a range binds its source before assigning named record fields", () => {
     assert.match(root, /\.start.*as u64/);
     assert.match(root, /\.end.*as u64/);
 });
+
+test("a native callback with a propagation contract returns its failure unchanged", () => {
+    const edge = input("edge", "export declare function apply(f: () => int32): int32;");
+    const facts = { fails: true, reenters: true, thread: "program", requires: "nothing",
+        inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }] };
+    edge.named = [{ name: "apply", id: "edge#apply", facts }];
+    const entry = input("entry", 'import { apply } from "./edge"; export function run(): int32 { return apply((): int32 => 3); }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkFunction(options, "edge#apply", "native::apply");
+    api.linkCallback(options, 0, "FnMut");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "failure", false);
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(root, /move \|\| -> Result<_, tsonic_runtime::Failure>/);
+    assert.match(root, /function\.environment\(\)\) \}\?/);
+    assert.doesNotMatch(root, /map_err/);
+});

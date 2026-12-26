@@ -242,7 +242,7 @@ export class Global implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
@@ -470,5 +470,20 @@ export class NativeField implements ImplicitlyCopyable {
         this.source = source;
         this.position = position;
         this.range = range;
+    }
+}
+
+export class Callback implements ImplicitlyCopyable {
+    readonly source: Id<Expression>;
+    readonly local: Id<Binding>;
+    readonly inputs: Run<Binding>;
+    readonly result: Id<Expression>;
+    readonly held: boolean;
+    constructor(source: Id<Expression>, local: Id<Binding>, inputs: Run<Binding>, result: Id<Expression>, held: boolean) {
+        this.source = source;
+        this.local = local;
+        this.inputs = inputs;
+        this.result = result;
+        this.held = held;
     }
 }

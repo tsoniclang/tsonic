@@ -78,6 +78,12 @@ export class Links {
         this.count += 1;
     }
 
+    callback(this: mut<Links>, input: uint32, bound: string): void {
+        const valid = bound === "Fn" || bound === "FnMut" || bound === "FnOnce";
+        if (!valid || input !== this.count) this.path = "";
+        this.value(bound);
+    }
+
     finish(this: mut<Links>, error: string, waits: boolean): void {
         if (this.duplicate) return;
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
