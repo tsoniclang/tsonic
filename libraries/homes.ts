@@ -19,11 +19,15 @@ export class Homes {
     entries: Home[];
     names: Map<uint32, string>;
     modules: Set<string>;
+    redirects: Map<string, string>;
+    imported: Map<string, string>;
     owners: Map<uint32, string>;
     paths: Map<uint32, string>;
 
     constructor(doc: Document, alias: string) {
         this.entries = [];
+        this.redirects = new Map<string, string>();
+        this.imported = new Map<string, string>();
         this.owners = new Map<uint32, string>();
         this.paths = new Map<uint32, string>();
         this.names = new Map<uint32, string>();
@@ -64,7 +68,18 @@ export class Homes {
             const inner = doc.inner(item);
             if (j.key(inner) === "use") {
                 name = j.field(inner, "name");
-                item = doc.item(j.field(inner, "id"));
+                const id = j.field(inner, "id");
+                item = doc.item(id);
+                const kind = doc.kind(id);
+                if (item === 0 && (kind === "module" || kind === "struct" || kind === "enum" || kind === "trait")) {
+                    const path = doc.canonical(id);
+                    if (path.startsWith("core::") || path.startsWith("alloc::")) {
+                        const key = module + "::" + name;
+                        this.redirects.set(key, path);
+                        if (kind !== "module") { this.imported.set(id, key); }
+                        else { continue; }
+                    }
+                }
                 if (j.field(inner, "is_glob") === "true") {
                     if (item !== 0 && seen.add(item)) { this.visit(doc, item, module, seen); }
                     continue;

@@ -3,7 +3,7 @@ import { spelling } from "./signatures";
 import { documentation } from "./tool";
 import { Document } from "./document";
 import { Home, Homes } from "./homes";
-import { Library, Link, Reference, Item } from "./links";
+import { Library, Link, Reference, Item, Forward } from "./links";
 import { describeItem, wrappers } from "./shapes";
 
 export function describe(module: string, rows: owned<string[]>): Library {
@@ -36,6 +36,13 @@ function selected(module: string, rows: owned<string[]>, requested: string[]): L
     const homes = new Homes(doc, module.split("::")[0]);
     if (doc.root === 0 || !homes.modules.has(module)) {
         lib.code = "RUST_LINK";
+        const path = module.split("::");
+        let prefix = path[0];
+        for (let i: uint32 = 1; i < path.count; i += 1) {
+            prefix += "::" + path[i];
+            const destination = homes.redirects.get(prefix);
+            if (destination !== null) { lib.redirect = module.replaceAll(prefix, destination); break; }
+        }
         lib.error = "No public Rust module " + module;
         return move(lib);
     }
@@ -62,6 +69,10 @@ export class Reader {
         let parts = specifier.split("::");
         parts[0] = parts[0].replaceAll("-", "_");
         let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested);
+        if (!lib.redirect.isEmpty) {
+            const destination = lib.redirect;
+            lib = selected(destination, documentation(folder, destination.split("::")[0]), requested);
+        }
         for (const item of lib.items) {
             if (this.ids.has(item.id)) { continue; }
             this.ids.set(item.id, this.links.count);
@@ -108,7 +119,9 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
             if (requested.count !== 0 && !wanted.has(name)) { continue; }
             if (!written.add(name)) { continue; }
-            if (repeated.has(name)) {
+            if (home.item === 0 && homes.redirects.has(home.path)) {
+                lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", true));
+            } else if (repeated.has(name)) {
                 let item = new Item(lib.instance, name, home.path, "");
                 item.reason = "multiple Rust items have this spelling";
                 lib.add(move(item));
@@ -129,9 +142,13 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
         }
     }
     for (const home of homes.entries) {
-        if (home.module === lib.module || !namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path) { continue; }
+        if (home.module === lib.module) { continue; }
         const name = spelling(home.name);
-        if (!wanted.has(name) || !written.add(name)) { continue; }
+        if (!wanted.has(name)) { continue; }
+        if (home.item === 0 && homes.redirects.has(home.path) && written.add(name)) {
+            lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", false));
+        }
+        if (!namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path || !written.add(name)) { continue; }
         let row = reference(home, lib, homes, false);
         lib.references.add(move(row));
     }
@@ -147,7 +164,13 @@ function scan(doc: Document, homes: Homes, node: uint32, wanted: mut<Set<string>
     const j: borrow<Json> = doc.json;
     const key = j.key(node);
     if (key === "resolved_path" || key === "trait") {
-        const target = doc.item(j.field(node, "id"));
+        const id = j.field(node, "id");
+        const target = doc.item(id);
+        const foreign = homes.imported.get(id);
+        if (foreign !== null) {
+            const parts = foreign.split("::");
+            wanted.add(spelling(parts[parts.count - 1]));
+        }
         const name = homes.names.get(target);
         if (name !== null) { wanted.add(spelling(name)); }
     }

@@ -119,8 +119,25 @@ export class Reference {
     }
 }
 
+export class Forward {
+    readonly name: string;
+    readonly module: string;
+    readonly target: string;
+    readonly exported: boolean;
+
+    constructor(name: string, path: string, exported: boolean) {
+        let parts = path.split("::");
+        this.target = parts.pop() ?? "";
+        this.module = parts.join("::");
+        this.name = name;
+        this.exported = exported;
+    }
+}
+
 export class Library {
     references: Reference[];
+    redirect: string;
+    forwards: Forward[];
     error: string;
     code: string;
     instance: string;
@@ -139,6 +156,8 @@ export class Library {
         this.items = [];
         this.omissions = [];
         this.references = [];
+        this.redirect = "";
+        this.forwards = [];
         this.files = [];
     }
 

@@ -18,6 +18,7 @@ export class Document {
 
     item(id: string): uint32 { return this.index.get(id) ?? 0; }
     inner(item: uint32): uint32 { return this.json.first(this.json.get(item, "inner")); }
+    kind(id: string): string { return this.json.field(this.paths.get(id) ?? 0, "kind"); }
     canonical(id: string): string {
         const row = this.paths.get(id) ?? 0;
         let parts: string[] = [];

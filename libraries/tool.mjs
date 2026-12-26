@@ -47,8 +47,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
 
-function run(folder, command, args, inspect = false) {
+function run(folder, command, args, inspect = false, architecture = null) {
     const env = { ...process.env, CARGO_NET_OFFLINE: "true", CARGO_BUILD_JOBS: "1" };
+    if (architecture !== null) env.STD_ENV_ARCH = architecture;
     if (inspect) env.RUSTC_BOOTSTRAP = "1";
     return execFileSync(command, args, {
         cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 128 * 1024 * 1024
@@ -150,24 +151,62 @@ function inspect(folder, alias, compiler, target) {
     return { text, files: before.files, identity: pkg.id + "#" + before.key };
 }
 
-function standard(folder, name, compiler, target) {
+function toolchain(folder, compiler, name) {
     const host = /^host: (.+)$/m.exec(compiler)[1];
     const release = /^release: (.+)$/m.exec(compiler)[1];
-    const home = process.env.RUSTUP_HOME ?? join(homedir(), ".rustup");
-    const root = process.env.RUSTDOC ? dirname(dirname(realpathSync(process.env.RUSTDOC)))
-        : join(home, "toolchains", release + "-" + host);
-    if (!existsSync(join(root, "bin/rustdoc")) || run(folder, join(root, "bin/rustdoc"), ["-vV"]) !== compiler)
-        throw Error("Set RUSTDOC to the matching toolchain's rustdoc executable");
-    const file = join(root, "share/doc/rust/json", name + ".json");
-    const identity = name + "#" + digest(compiler + target);
-    if (target === host && existsSync(file)) return { identity, files: [file], text: readFileSync(file, "utf8") };
-    const source = join(root, "lib/rustlib/src/rust/library", name, "src/lib.rs");
-    if (!existsSync(source)) throw Error("Reading " + name + " needs matching rust-src or rust-docs-json");
-    const out = join(folder, "target/tsonic/read", digest(identity));
-    mkdirSync(out, { recursive: true });
-    run(folder, "rustdoc", [source, "--crate-name", name, "--edition=2024", "--target", target,
-        "-Z", "unstable-options", "--output-format", "json", "-o", out], true);
-    return { identity, files: [source], text: readFileSync(join(out, name + ".json"), "utf8") };
+    const home = join(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"), "toolchains");
+    const candidates = [join(home, release + "-" + host), join(home, "stable-" + host)];
+    if (process.env.RUSTDOC) candidates.unshift(dirname(dirname(realpathSync(process.env.RUSTDOC))));
+    let root;
+    for (const path of candidates) {
+        const exe = join(path, "bin/rustdoc");
+        if (!existsSync(exe) || run(folder, exe, ["-vV"]) !== compiler) continue;
+        root ??= path;
+        const file = join(path, "share/doc/rust/json", name + ".json");
+        const source = join(path, "lib/rustlib/src/rust/library");
+        if (existsSync(file) || existsSync(join(source, name, "src/lib.rs"))) return { root, host, file, source };
+    }
+    throw Error("Reading " + name + " needs matching rust-src or rust-docs-json");
+}
+
+function standardInputs(source, root, target, compiler, name) {
+    const state = { files: new Map() };
+    sources(source, state);
+    const lib = join(root, "lib/rustlib", target, "lib");
+    for (const entry of readdirSync(lib).sort()) {
+        if (!entry.endsWith(".rmeta")) continue;
+        const path = join(lib, entry);
+        state.files.set(path, digest(readFileSync(path)));
+    }
+    const key = digest(JSON.stringify([name, compiler, target, [...state.files]]));
+    return { key, files: [...state.files.keys()] };
+}
+
+function standard(folder, name, compiler, target) {
+    const { root, host, file, source } = toolchain(folder, compiler, name);
+    if (target === host && existsSync(file)) {
+        const text = readFileSync(file, "utf8");
+        return { identity: name + "#" + digest(compiler + target + text), files: [file], text };
+    }
+    const before = standardInputs(source, root, target, compiler, name);
+    const out = join(folder, "target/tsonic/read", before.key);
+    const cached = join(out, name + ".json");
+    if (!existsSync(cached)) {
+        mkdirSync(out, { recursive: true });
+        const work = mkdtempSync(join(out, "rustdoc-"));
+        const args = [join(source, name, "src/lib.rs"), "--sysroot", root, "--crate-name", name,
+            "--edition=2024", "--target", target, "-Z", "unstable-options", "--output-format", "json", "-o", work];
+        if (name === "std") {
+            args.push("-Zcrate-attr=feature(rustc_private)", "--cfg", "backtrace_in_libstd");
+            for (const dep of ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"]) args.push("--extern", dep);
+        }
+        run(folder, join(root, "bin/rustdoc"), args, true, target.split("-")[0]);
+        if (standardInputs(source, root, target, compiler, name).key !== before.key) throw Error("Rust sources changed");
+        const fresh = join(work, name + ".json");
+        JSON.parse(readFileSync(fresh, "utf8"));
+        renameSync(fresh, cached);
+    }
+    return { identity: name + "#" + before.key, files: before.files, text: readFileSync(cached, "utf8") };
 }
 
 // Preserve exact strings and field order. Offsets are in rows, not bytes.

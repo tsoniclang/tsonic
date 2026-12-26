@@ -168,6 +168,13 @@ export class Forms {
         }
         const item = this.doc.item(j.field(row, "id"));
         const local = this.homes.names.get(item) ?? "";
+        if (item === 0 && args.count === 0) {
+            const path = this.homes.imported.get(j.field(row, "id"));
+            if (path !== null) {
+                const parts = path.split("::");
+                return direct(spelling(parts[parts.count - 1]), false);
+            }
+        }
         if (local.isEmpty || item === 0) { return missing("no public declaration for " + name); }
         let parameters: string[] = [];
         for (const arg of args) {

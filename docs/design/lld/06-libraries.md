@@ -411,3 +411,20 @@ Signatures naming a type from another module use referTo. Each reference
 row names the module that the command must also describe. Keep the
 instance of the crate across module boundaries. The selected view
 takes the requested item names and closes over their type dependencies.
+
+### Installed standard library
+
+Use the selected compiler's sysroot for precompiled metadata. The source
+component can be in another installed toolchain directory only if the
+complete rustdoc version report matches. Match the target triple as
+well. Inspect a source component with the same target architecture,
+backtrace setting and sysroot externs as its standard library. Cache by
+compiler, target, sources and metadata contents. A public module that
+passes through from core or alloc redirects lookup there. Keep the
+defining crate's identity. Never choose an arbitrary installed release.
+
+A standard module reexport with no item in the local index has a
+destination in rustdoc paths. Resolve that module by its own document.
+For a type reexport keep the public spelling as its Rust call path,
+and ask the command to describe the defining module and pass its type
+through. Unsupported destinations stay omissions.
