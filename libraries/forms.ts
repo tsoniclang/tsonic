@@ -66,7 +66,7 @@ export class Forms {
         this.doc = doc;
         this.homes = homes;
         this.owner = owner;
-        this.loans = new Loans(doc.json, doc.json.get(doc.json.get(fn, "sig"), "inputs"));
+        this.loans = new Loans(doc.json, doc.json.get(doc.json.get(fn, "sig"), "inputs"), parent);
         this.bounds = new Bounds(doc, homes, doc.json.get(fn, "generics"));
     }
 
@@ -183,6 +183,21 @@ export class Forms {
             value.failure = err === "tsonic_runtime::Failure" ? "failure" : this.errorMode(args[1]);
             return move(value);
         }
+        if (side === "result" && args.count === 1) {
+            const scalarName = j.field(args[0], "primitive");
+            if (name === "alloc::borrow::Cow" && scalarName === "str") {
+                return new Form("string", "cow-str");
+            }
+            if (name === "core::ops::range::Range" || name === "core::num::nonzero::NonZero") {
+                const value = primitive(scalarName, "result");
+                if (value.error.isEmpty && (value.text.startsWith("int") || value.text.startsWith("uint"))) {
+                    if (name === "core::num::nonzero::NonZero") {
+                        return new Form(value.text, converted("nonzero", value));
+                    }
+                    return new Form("{ start: " + value.text + "; end: " + value.text + " }", converted("range", value));
+                }
+            }
+        }
         if (wrapper(name) && args.count === 1) {
             const inside = this.read(args[0], "inner");
             const target = this.doc.item(j.field(j.get(args[0], "resolved_path"), "id"));
@@ -235,8 +250,9 @@ export class Forms {
             if (side === "read-owner" && j.field(arg, "lifetime") === "'_") { continue; }
             if (side !== "result") { return missing("an owner loan requires an explicit origin"); }
             const source = this.loans.origin(j.field(arg, "lifetime"));
-            if (source.isEmpty || !origin.isEmpty && source !== origin) { return missing("ambiguous stored loan origin"); }
-            origin = source;
+            if (source.isEmpty) { return missing("ambiguous stored loan origin"); }
+            if (origin.isEmpty) { origin = source; }
+            else if (!(" | " + origin + " | ").contains(" | " + source + " | ")) { origin += " | " + source; }
         }
         let result = direct(text, false);
         if (!origin.isEmpty) {
@@ -269,13 +285,13 @@ export class Forms {
             return missing("optional borrowed input needs a stable source");
         }
         const optional = kind === "option" && side === "result";
-        let value = this.read(type, optional ? "result" : side === "input" ? "element" : "inner");
+        let value = this.read(type, optional ? "result" : side === "input" || side === "element" ? "element" : "inner");
         if (!value.error.isEmpty) { return move(value); }
         if (value.text === "void") { return missing("unit element"); }
         if (kind === "option") {
             if (value.text.split(" | null").count > 1) { return missing("absence inside absence"); }
             if (!value.origin.isEmpty) {
-                if (value.conversion === "mut") { return missing("optional exclusive loan"); }
+                if (value.conversion === "mut") { return missing("optional exclusive loan: read, change and insert again or use a Map entry"); }
                 const head = value.conversion === "borrow" ? "borrow<" : "origins<";
                 value.text = head + value.payload + " | null, " + value.origin + ">";
             } else { value.text += " | null"; }
@@ -294,7 +310,7 @@ export class Forms {
         let conversions: string[] = [];
         for (const type of this.doc.json.children(row)) {
             if (fields.count === names.count) { return missing("tuple field has no ordinal name"); }
-            let value = this.read(type, side === "input" ? "element" : "inner");
+            let value = this.read(type, side === "input" || side === "element" ? "element" : "inner");
             if (!value.error.isEmpty) { return move(value); }
             fields.add(names[fields.count] + ": " + value.text);
             conversions.add(value.conversion);
@@ -306,7 +322,7 @@ export class Forms {
     private bound(path: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const full = nativePath(this.doc, path);
-        const kind = family(full);
+        const kind = family(this.doc, path);
         if (side === "result" && (kind === "Future" || kind === "Iterator")) {
             const future = kind === "Future";
             const type = associated(j, path, future ? "Output" : "Item");
@@ -319,7 +335,7 @@ export class Forms {
         }
         if (side !== "input" && side !== "element") { return missing("input bound used as " + side); }
         if (kind === "Fn" || kind === "FnMut" || kind === "FnOnce") { return this.callback(path, kind); }
-        if (kind === "ToString" || kind === "ToSocketAddrs") { return new Form("string", "str"); }
+        if (kind === "Replacer" || kind === "ToString" || kind === "ToSocketAddrs") { return new Form("string", "str"); }
         if (kind === "IntoIterator") {
             const item = associated(j, path, "Item");
             return this.container(item, "vec", "", side);

@@ -474,3 +474,18 @@ by-value containers as at the top level. Never borrow converted storage.
 A mutable borrow of a named owner with anonymous lifetime arguments
 can use its existing storage for a synchronous call. A named lifetime
 connecting that payload to another argument still needs origin evidence.
+
+When the result stores several loans, join their distinct input names
+with the shared origin union and mark each source as escaping to the
+result. An owner lifetime on a borrowed receiver can be shortened to
+that receiver. An unresolved lifetime remains a finding. A record cannot
+store a direct reference (shared part 20). In particular an optional
+tuple of references needs a different interface. For an optional
+exclusive loan read, change and insert again or use a Map entry.
+
+For returned Cow<str> take into_owned and convert the resulting String
+to text. For a returned NonZero integer take get and convert the integer.
+For a returned integer Range read start and end into the corresponding
+two-field record. Keep those operations on the link, including the
+conversion of each endpoint. The regex text Replacer bound admits a text
+argument where rustdoc shows the implementation for borrowed str.

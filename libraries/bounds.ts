@@ -3,7 +3,19 @@ import { Homes } from "./homes";
 import { Json } from "./json";
 import { argumentsOf, nativePath, spelling } from "./signatures";
 
-export function family(name: string): string {
+export function family(doc: Document, path: uint32): string {
+    const name = nativePath(doc, path);
+    if (name === "regex::regex::string::Replacer") {
+        const j: borrow<Json> = doc.json;
+        const trait = doc.inner(doc.item(j.field(path, "id")));
+        for (const id of j.children(j.get(trait, "implementations"))) {
+            const impl = doc.inner(doc.item(j.text(id)));
+            if (j.field(impl, "is_negative") === "true") { continue; }
+            const ref = j.get(j.get(impl, "for"), "borrowed_ref");
+            if (j.field(ref, "is_mutable") === "false" && j.field(ref, "lifetime") !== "'static" &&
+                j.field(j.get(ref, "type"), "primitive") === "str") { return "Replacer"; }
+        }
+    }
     if (name === "core::convert::AsRef") { return "AsRef"; }
     if (name === "core::convert::Into") { return "Into"; }
     if (name === "alloc::string::ToString") { return "ToString"; }
@@ -119,7 +131,7 @@ export class Bounds {
             const full = nativePath(doc, path);
             if (path === 0) { this.error = "unsupported bound on " + name; continue; }
             this.native.add(name + ":" + full);
-            const kind = family(full);
+            const kind = family(doc, path);
             if (!kind.isEmpty && kind !== "Iterator" && kind !== "Future") {
                 if (this.paths.has(name)) { this.error = "multiple conversions for " + name; }
                 this.paths.set(name, path);
