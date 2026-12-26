@@ -10,6 +10,7 @@ export class Runtime {
     textArrays: boolean;
     imports: boolean;
     boundary: boolean;
+    reader: boolean;
     matcher: boolean;
     replacements: boolean;
     rewrites: boolean;
@@ -47,6 +48,7 @@ export class Runtime {
         this.textArrays = false;
         this.imports = false;
         this.boundary = false;
+        this.reader = false;
         this.matcher = false;
         this.replacements = false;
         this.rewrites = false;
@@ -144,6 +146,10 @@ export class Runtime {
         if (is<PatternLiteral>(value)) this.operand(value);
         if (is<TextCall>(value) && value.owner === "Pattern") {
             this.pattern();
+            if (value.method === "Create") {
+                this.reader = true;
+                this.boundary = true;
+            }
             if (value.method === "FindAll") {
                 this.tasks = true;
                 this.sequences = true;

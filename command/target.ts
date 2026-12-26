@@ -47,6 +47,18 @@ export class CSharp implements Target {
         }
         let options = createOptions();
         options.test = plan.test;
+        const index = join(runtime(), "reader", "files.txt");
+        if (isFile(index)) {
+            output.uses(index);
+            for (const name of readFileSync(index, "utf8").split("\n")) {
+                if (name.isEmpty) continue;
+                if (!name.endsWith(".cs") || name.startsWith("/") || name.contains("..") || name.contains("\\") || name.contains(":")) {
+                    output.refuse("CSHARP_UNSUPPORTED", "Invalid pattern reader inventory.");
+                    return;
+                }
+                options.reader.add(name);
+            }
+        }
         for (const entry of plan.entries) {
             const issue = selectName(program, options, entry.module, entry.name);
             if (issue !== null) {

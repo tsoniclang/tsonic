@@ -369,3 +369,19 @@ export function main(): void {
 }
 `);
 });
+
+test("dynamic patterns use shared grammar and flag errors", () => {
+    run(`function problem(source: string, flags: string): string {
+    try {
+        const pattern = new RegExp(source, flags);
+        return pattern.test("Ab") ? "yes" : "no";
+    } catch (error) { return error.message; }
+}
+export function main(): void {
+    if (problem("^ab$", "i") !== "yes") throw new Error("fold");
+    if (problem("a", "ii") !== "This flag stands twice") throw new Error("duplicate");
+    if (problem("a", "g") !== "There is no flag g. Use findAll or replaceAll") throw new Error("flags");
+    if (problem("(", "g") !== problem("(", "")) throw new Error("order");
+    if (new RegExp("b").test("a")) throw new Error("default");
+}`);
+});

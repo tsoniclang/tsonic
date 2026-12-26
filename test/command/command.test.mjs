@@ -52,8 +52,17 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     const asyncSource = readFileSync(file, "utf8");
     assert.notEqual(asyncSource, before);
     writeFileSync(source, 'export function main(): void { const r = new RegExp("x"); if (!r.test("x")) throw new Error("test"); }');
-    assert.match(invoke(cwd, "build", 1), /CSHARP_UNSUPPORTED/);
-    assert.equal(readFileSync(file, "utf8"), asyncSource);
+    if (process.env.TSONIC_CSHARP_RUNTIME) {
+        invoke(cwd, "build", 0);
+        assert.ok(existsSync(join(cwd, "out/csharp/runtime/reader/Bridge.cs")));
+    } else {
+        assert.match(invoke(cwd, "build", 1), /CSHARP_UNSUPPORTED/);
+        assert.equal(readFileSync(file, "utf8"), asyncSource);
+    }
+    writeFileSync(source, 'export function main(): void { if (!/x/.test("x")) throw new Error("test"); }');
+    invoke(cwd, "build", 0);
+    const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
+    assert.ok(!manifest.files.some(name => name.includes("/reader/")));
 });
 
 test("assembly imports require restored assets and resolve through one namespace", () => {

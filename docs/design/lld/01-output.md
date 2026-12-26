@@ -349,7 +349,7 @@ this list against the checkout in both directions.
       command-package.mjs
       native-command.mjs (not written yet)
       pattern-data.mjs
-      pattern-reader.mjs (not written yet)
+      pattern-reader.mjs
       target.mjs (not written yet)
       unicode.mjs
     test/

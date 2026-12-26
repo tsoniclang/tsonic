@@ -72,6 +72,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     used.include(tree, types);
     if (selection.main === null && used.text) used.boundary = true;
     let project = new CSharpProject(runtimeFiles(used));
+    if (used.reader) {
+        if (options.reader.count === 0) return refused(unsupported("CSHARP", "dynamic pattern reader", null));
+        let known = new Set<string>();
+        for (const file of project.runtime) known.add(file);
+        for (const file of options.reader) if (known.add(file)) project.runtime.add(file);
+    }
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;

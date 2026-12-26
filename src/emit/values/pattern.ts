@@ -6,7 +6,7 @@ import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtDivide, builtGroup, builtGroupEnd, builtGroupStart, builtMatch, builtMatchEnd,
     builtMatches, builtMatchStart, builtMatchText, builtNamed, builtNamedEnd, builtNamedStart,
-    builtRewrite, builtRewriteAll, builtSwap, builtSwapAll, builtTest } from "@types/builtins/operations";
+    builtRegExp, builtRewrite, builtRewriteAll, builtSwap, builtSwapAll, builtTest } from "@types/builtins/operations";
 import { storage } from "../../layout/shape.js";
 import { tagged } from "../../layout/union.js";
 import { MemberCall, Reference, TextCall } from "../../tree/expression.js";
@@ -15,6 +15,7 @@ import { Type } from "../../tree/type.js";
 import { whole } from "../slots/operand.js";
 
 function operation(built: BuiltIn): string | null {
+    if (built.same(builtRegExp)) return "Create";
     if (built.same(builtTest)) return "Test";
     if (built.same(builtMatch)) return "Find";
     if (built.same(builtMatches)) return "FindAll";

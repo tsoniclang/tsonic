@@ -197,6 +197,16 @@ Keep the grammar, flag checks, exact repetition limits and name rules at
 that one reader. Emit only data and instructions needed by the reached
 operations, including the shared Unicode 17.0 tables from shared part 24.
 
+The packaging script builds a private library from the transitive dependencies
+of the two shared reader entries and the same platform catalog as the command.
+Its generated module, exports and data live under
+`Tsonic.Generated.PatternReader`. The script checks the generated headers
+before isolating the names. The library shares the application's runtime and
+fault constants. Reject a dependency on the matcher or another package.
+The command supplies the installed file inventory to the emitter. Only
+`Pattern.Create` includes it. An unprepared bootstrap refuses dynamic
+construction with `CSHARP_UNSUPPORTED`.
+
 The matcher implements ECMA-262 edition 15 §22.2 in Unicode mode without
 Annex B. Only flags `i`, `m` and `s` are accepted. `System.Text.RegularExpressions`
 is a separate imported API. Instructions consume whole scalars in UTF-16

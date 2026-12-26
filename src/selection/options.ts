@@ -3,6 +3,7 @@ import { IdList } from "@base/identity/list";
 import type { Entry } from "@program/rows/boundary";
 
 export class CSharpOptions {
+    reader: string[];
     identity: string;
     digest: ((text: string) => string) | null;
     names: OutputNames;
@@ -12,6 +13,7 @@ export class CSharpOptions {
     entries: IdList<Entry>;
 
     constructor() {
+        this.reader = [];
         this.identity = "";
         this.digest = null;
         this.names = new OutputNames();
