@@ -1,0 +1,130 @@
+export class Fact {
+    readonly subject: string;
+    readonly position: uint32;
+    readonly name: string;
+    readonly value: string;
+    readonly other: string;
+
+    constructor(subject: string, position: uint32, name: string, value: string, other: string) {
+        this.subject = subject;
+        this.position = position;
+        this.name = name;
+        this.value = value;
+        this.other = other;
+    }
+}
+
+export class Link {
+    readonly path: string;
+    conversions: string[];
+    bounds: string[];
+    inputs: string[];
+    names: string[];
+    result: string;
+    error: string;
+    waits: boolean;
+    receiver: boolean;
+    unsafe: boolean;
+
+    constructor(path: string) {
+        this.path = path;
+        this.conversions = [];
+        this.bounds = [];
+        this.inputs = [];
+        this.names = [];
+        this.result = "";
+        this.error = "none";
+        this.waits = false;
+        this.receiver = false;
+        this.unsafe = false;
+    }
+
+    copy(): Link {
+        let link = new Link(this.path);
+        for (const value of this.conversions) { link.conversions.add(value); }
+        for (const value of this.bounds) { link.bounds.add(value); }
+        for (const value of this.inputs) { link.inputs.add(value); }
+        for (const value of this.names) { link.names.add(value); }
+        link.result = this.result;
+        link.error = this.error;
+        link.waits = this.waits;
+        link.receiver = this.receiver;
+        link.unsafe = this.unsafe;
+        return move(link);
+    }
+}
+
+export class Item {
+    readonly id: string;
+    readonly name: string;
+    readonly path: string;
+    readonly owner: string;
+    text: string;
+    type: boolean;
+    facts: Fact[];
+    link: Link;
+    reason: string;
+
+    constructor(instance: string, name: string, path: string, owner: string) {
+        this.id = instance + "::" + path;
+        this.name = name;
+        this.path = path;
+        this.owner = owner;
+        this.text = "";
+        this.type = false;
+        this.facts = [];
+        this.link = new Link(path);
+        this.reason = "";
+    }
+
+    whole(this: mut<Item>, name: string, value: string): void {
+        this.facts.add(new Fact("whole", 0, name, value, ""));
+    }
+
+    operation(this: mut<Item>, fails: boolean): void {
+        this.whole("fails", fails ? "yes" : "no");
+        this.whole("reenters", "yes");
+        this.whole("thread", "any");
+        if (!this.link.unsafe) { this.whole("requires", "nothing"); }
+    }
+}
+
+export class Omission {
+    readonly id: string;
+    readonly owner: string;
+    readonly name: string;
+    readonly reason: string;
+    constructor(row: Item) {
+        this.id = row.id;
+        this.owner = row.owner;
+        this.name = row.name;
+        this.reason = row.reason;
+    }
+}
+
+export class Library {
+    error: string;
+    code: string;
+    instance: string;
+    module: string;
+    content: string;
+    items: Item[];
+    omissions: Omission[];
+    files: string[];
+
+    constructor(module: string) {
+        this.module = module;
+        this.instance = "";
+        this.content = "";
+        this.error = "";
+        this.code = "";
+        this.items = [];
+        this.omissions = [];
+        this.files = [];
+    }
+
+    add(this: mut<Library>, item: owned<Item>): void {
+        if (item.reason.isEmpty) { this.items.add(move(item)); }
+        else { this.omissions.add(new Omission(item)); }
+    }
+}
