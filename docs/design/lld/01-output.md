@@ -259,7 +259,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         format.rs               its native file
         format.rules.json       the statements about it
     scripts/                  building with the released compiler
-      binaries.mjs            stage the native command and npm platform packages from the launcher table (not written yet)
+      binaries.mjs            stage the native command and npm platform packages from the launcher table
       build.mjs               builds dist
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project (not written yet)

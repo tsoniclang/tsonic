@@ -184,7 +184,9 @@ unknown packages or unexpected lock entries stop collection for review.
 The script writes LICENSE and NOTICE-rust.txt into INSTALL.
 The packer adds NOTICE-frontend.md from the shared compiler's license.
 
-`scripts/binaries.mjs` stages each native build and notices with the
+Use `node scripts/binaries.mjs INSTALL INSTALL FRESH_DIRECTORY` with the
+shared launcher checkout. Its release functions stage each native build
+and the notices with the
 matching `os`, `cpu` and, for Linux, `libc` filters. Export the executable
 as `./compiler`, retain execute permission and include the toolchain and
 runtime version requirements. No install script, network download on
