@@ -4,6 +4,31 @@
       "rule": "a known function ends its own environment even when another of its type can fail",
       "cases": [
         {
+          "name": "a-known-function-ends-on-either-exit",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function start(): Task<void> { try { await later(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function choose(early: boolean): int32 {",
+            "    const xs: Task<void>[] = [];",
+            "    const f = (): void => { look(xs); };",
+            "    if (early) { f(); return 2; }",
+            "    const g = move((): void => { f(); });",
+            "    const ys: Task<void>[] = [start()];",
+            "    const h = move((): void => { look(ys); });",
+            "    h(); g(); return 3;",
+            "}",
+            "export function run(early: boolean): int32 { try { return choose(early); } catch { return 1; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 2 },
+            { "call": "run", "with": [false], "gives": 1 }
+          ]
+        },
+        {
           "name": "known",
           "turn": true,
           "source": [

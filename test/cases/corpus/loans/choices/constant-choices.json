@@ -4,6 +4,20 @@
       "rule": "A borrowed constant survives the branch, call or suspension that chose it.",
       "cases": [
         {
+          "name": "a-field-keeps-a-loan-of-module-text",
+          "source": [
+            "const text: string = \"a module text longer than a short string\";",
+            "class View {",
+            "    text: borrow<string>;",
+            "    constructor(text: string) { this.text = text; }",
+            "}",
+            "export function run(tail: string): string { const v = new View(text); return v.text + tail; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["!"], "gives": "a module text longer than a short string!" }]
+        },
+        {
           "name": "borrow-an-array-and-a-pattern-in-the-loop-step",
           "source": [
             "function blank(): int32[3] { return new int32[3](); }",
