@@ -1,7 +1,7 @@
 import { numberEnd } from "../../base/text/digits.js";
 import type { SourceText } from "../../platform/text.js";
 import { floating } from "./domains.js";
-import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
+import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
     domainUInt64, domainUInt8, type NumericDomain } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { Error, type uint32 } from "../../platform/core.js";
@@ -11,7 +11,7 @@ import { Literal, readLiteral } from "./literals.js";
 
 export function widthOf(domain: NumericDomain): uint32 {
     if (domain.same(domainInt8) || domain.same(domainUInt8)) return 8;
-    if (domain.same(domainInt16) || domain.same(domainUInt16)) return 16;
+    if (domain.same(domainInt16) || domain.same(domainUInt16) || domain.same(domainFloat16) || domain.same(domainBFloat16)) return 16;
     if (domain.same(domainInt32) || domain.same(domainUInt32) || domain.same(domainFloat32)) return 32;
     if (domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainFloat64)) return 64;
     throw new Error("Missing numeric width");

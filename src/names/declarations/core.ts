@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
+    domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
     ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
@@ -177,6 +177,8 @@ export class CoreCatalog {
         this.declare(domainUInt16);
         this.declare(domainUInt32);
         this.declare(domainUInt64);
+        this.declare(domainFloat16);
+        this.declare(domainBFloat16);
         this.declare(domainFloat32);
         this.declare(domainFloat64);
         this.declare(overflowScope);

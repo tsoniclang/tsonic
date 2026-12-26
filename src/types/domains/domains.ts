@@ -2,7 +2,7 @@ import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/
 import type { ConversionRule as ConversionName, TypeKind } from "../../platform/vocabulary.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
+    domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain,
     Library } from "../../names/declarations/standard.js";
@@ -44,6 +44,8 @@ export const kindUInt8 = new Kind(domainUInt8);
 export const kindUInt16 = new Kind(domainUInt16);
 export const kindUInt32 = new Kind(domainUInt32);
 export const kindUInt64 = new Kind(domainUInt64);
+export const kindFloat16 = new Kind(domainFloat16);
+export const kindBFloat16 = new Kind(domainBFloat16);
 export const kindFloat32 = new Kind(domainFloat32);
 export const kindFloat64 = new Kind(domainFloat64);
 export const kindBoolean = new Kind(new Builtin("Boolean"));
@@ -147,7 +149,7 @@ export const convertTruncateOrFault = new ConversionRule("TruncateOrFault");
 export const convertRoundFloat = new ConversionRule("RoundFloat");
 
 export function floating(kind: NumericDomain): boolean {
-    return kind.same(domainFloat32) || kind.same(domainFloat64);
+    return kind.same(domainFloat16) || kind.same(domainBFloat16) || kind.same(domainFloat32) || kind.same(domainFloat64);
 }
 
 export function conversionRule(source: NumericDomain, destination: NumericDomain): ConversionRule {

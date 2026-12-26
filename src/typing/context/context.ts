@@ -9,7 +9,7 @@ import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../.
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Releases } from "../../signatures/relations/releases.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever, kindString,
+import { kindAbsence, kindBoolean, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever, kindString,
     kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid, kindEntry } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
@@ -30,6 +30,8 @@ export function preparePrimitives(types: mut<Types>): void {
     types.primitive(kindUInt16);
     types.primitive(kindUInt32);
     types.primitive(kindUInt64);
+    types.primitive(kindFloat16);
+    types.primitive(kindBFloat16);
     types.primitive(kindFloat32);
     types.primitive(kindFloat64);
     types.primitive(kindAbsence);
