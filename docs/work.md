@@ -36,7 +36,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, stronger alignment, native symbols and class-only destinations | 2 with reader integration before the first round |
-| 3 | Unfilled storage, pointers and allocator pairing | 3 |
+| 3 | Unfilled composite storage, pointers and allocator pairing | 3 |
 
 After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.

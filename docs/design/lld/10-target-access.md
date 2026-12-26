@@ -114,6 +114,17 @@ in shared order. Use the requested allocation mode for payload bytes, retaining
 initialized control data separately. Check count and byte multiplication before
 allocation. Exhausted storage, including a count beyond uint32, ends the program.
 
+Stage `providers/memory/src/index.cs` and `memory.csproj` with the shared
+declarations. A local generic supplier takes closed unmanaged types as CLR
+type arguments and unsigned static counts as trailing uint arguments.
+For a generic owned plain list or fixed array result the ABI transfers a
+`(nint, uint)` pair allocated by NativeMemory. Verify the fixed extent and
+address before adoption. This form transfers bytes directly, so unwritten
+elements are never read during adaptation. The generated list frees them
+with NativeMemory.Free on every exit. No package or function name selects
+the adapter. Reject layouts with managed or separate storage until they
+have a suitable plain boundary layout.
+
 Use typed unmanaged access where the layout permits it. Preserve the base,
 stride and required alignment of a pointer. Carry the allocating provider and
 context with the backing through transfer and growth. Release with the same

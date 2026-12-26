@@ -3,15 +3,22 @@ import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
+import { argumentsOf, bufferResult } from "./generic.js";
 import { outcome, passage } from "./arguments.js";
 
 export function plainAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
     const sig = row.signature;
-    if (!link.supported || sig.receiver || !sig.content.owned() || row.application.actuals.count !== 0) return null;
+    if (!link.supported || sig.receiver || !sig.content.owned()) return null;
     if (link.signature === null && row.application.owner !== null) return null;
-    const result = outcome(program, layout, sig.result, sig.content);
+    if (link.signature !== null && row.application.actuals.count !== 0) return null;
+    const args = argumentsOf(program, layout, row);
+    if (args === null) return null;
+    const result = args.types.count !== 0 ?
+        bufferResult(program, layout, sig.result) ?? outcome(program, layout, sig.result, sig.content) :
+        outcome(program, layout, sig.result, sig.content);
     if (result === null) return null;
-    let adapter = new Adapter(id, link.name, result, row.rules.effects.mayFail);
+    let adapter = new Adapter(id, args.method(link.name), result, row.rules.effects.mayFail);
+    for (const value of args.values) adapter.values.add(value);
     adapter.access = link.access;
     if (link.access === "read" && sig.inputs.count !== 0 || link.access === "write" && sig.inputs.count !== 1) return null;
     let types: string[] = [];

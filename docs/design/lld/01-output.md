@@ -240,6 +240,7 @@ this list against the checkout in both directions.
         attributes.ts
         properties.ts
         arguments.ts
+        generic.ts
         closures.ts (not written yet)
         constructors.ts (not written yet)
         diagnostic.ts (not written yet)
@@ -343,6 +344,11 @@ this list against the checkout in both directions.
       wide.rules.json
       wide.ts
       words.ts
+    providers/
+      memory/
+        memory.csproj
+        src/
+          index.cs
     scripts/
       binaries.mjs
       build.mjs
@@ -388,7 +394,7 @@ this list against the checkout in both directions.
       output/
         output.test.mjs (not written yet)
       programs/
-        memory.test.mjs (not written yet)
+        memory.test.mjs
         programs.test.mjs
         owners.test.mjs
       runtime/

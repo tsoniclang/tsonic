@@ -20,6 +20,11 @@ function returned(output: Transport, call: string, fails: boolean): string {
         const convert = type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
         return `${output.type.keyword}.Import(${call}, ${convert}${fails})`;
     }
+    if (output.conversion === "Adopt") {
+        const count = output.extent;
+        const extent = count === null ? "" : `, ${count}U`;
+        return `${typeName(output.type)}.Adopt(${call}${extent})`;
+    }
     if (output.type.block) return `${output.conversion}.Import(${call})`;
     if (output.scalar.keyword === "Foreign") {
         if (output.tag === 0) return `Foreign.Create(${call})`;
@@ -63,6 +68,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     let cleanup: string[] = [];
     let before: string[] = [];
     prepare(row, inputs, before);
+    for (const number of row.values) inputs.add(`${number}U`);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         const type = typeName(input.type);

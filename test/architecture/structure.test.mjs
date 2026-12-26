@@ -9,7 +9,7 @@ import { listing, rules } from "./rules.ts";
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
 const [{ checkStructure, checkFunctions, inspect }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
 
-const folders = ["src", "libraries", "compiler", "platform", "scripts", "command", "test"];
+const folders = ["src", "libraries", "compiler", "platform", "providers", "scripts", "command", "test"];
 
 async function filesOf(folder) {
     if (!existsSync(folder)) return [];

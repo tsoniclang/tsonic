@@ -13,6 +13,17 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
     internal static ListBlock<T, Policy> Create(uint size) =>
         new() { data = Allocation.Create<T>(size), count = size, capacity = size };
 
+    internal static ListBlock<T, Policy> Adopt((nint Address, uint Count) input, uint? extent = null)
+    {
+        if (Policy.Releases || (extent.HasValue && extent.Value != input.Count) ||
+            (input.Count != 0 && input.Address == 0))
+        {
+            Allocation.Free((void*)input.Address);
+            throw new InvalidOperationException("Invalid native buffer");
+        }
+        return new() { data = (T*)input.Address, count = input.Count, capacity = input.Count };
+    }
+
     internal static ListBlock<T, Policy> Filled(uint size, T seed)
     {
         var result = Create(size);

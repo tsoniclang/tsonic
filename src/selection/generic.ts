@@ -1,0 +1,60 @@
+import type { External } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { kindArray, kindStaticValue, kindList, kindUInt32 } from "@types/domains/domains";
+import type { Layout } from "../layout/layout.js";
+import { Transport } from "../tree/binding.js";
+import type { Type } from "../tree/type.js";
+
+// Only a self-contained, unmanaged representation crosses this generic
+// boundary unchanged. The frontend checks the declared type conditions.
+export function unmanaged(program: Program, layout: mut<Layout>, id: TypeId): Type | null {
+    const type = layout.select(program, id);
+    if (type === null || type.storage() || type.view || type.address || type.keyword === "void") return null;
+    if (program.rows.cleanup(id) !== null) return null;
+    return type;
+}
+
+export class Arguments {
+    types: string[];
+    values: uint32[];
+    constructor() { this.types = []; this.values = []; }
+
+    method(name: string): string {
+        return this.types.count === 0 ? name : `${name}<${this.types.join(", ")}>`;
+    }
+}
+
+export function argumentsOf(program: Program, layout: mut<Layout>, row: External): Arguments | null {
+    let args = new Arguments();
+    const actuals = row.application.actuals;
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        const id = program.rows.pool.at(actuals, i);
+        if (program.types.kind(id).same(kindStaticValue)) {
+            const value = program.types.staticValue(id);
+            if (!value.kind.same(kindUInt32)) return null;
+            args.values.add(value.bits.low);
+        } else {
+            const part = unmanaged(program, layout, id);
+            if (part === null) return null;
+            args.types.add(part.keyword);
+        }
+    }
+    return move(args);
+}
+
+export function bufferResult(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
+    const kind = program.types.kind(id);
+    if (!kind.same(kindArray) && !kind.same(kindList)) return null;
+    const scalar = unmanaged(program, layout, program.types.argument(id, 0));
+    const block = layout.select(program, id);
+    if (scalar === null || block === null || block.policy !== null) return null;
+    let result = new Transport(block, scalar, 0, "(nint, uint)");
+    result.conversion = "Adopt";
+    if (kind.same(kindArray)) {
+        const count = program.types.size(program.types.extent(id));
+        if (count === null) return null;
+        result.extent = count;
+    }
+    return result;
+}
