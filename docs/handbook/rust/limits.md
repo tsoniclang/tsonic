@@ -8,7 +8,9 @@ spec: ["lld/14-descriptions.md", "lld/09-concurrency.md"]
 
 A borrowed result in Rust must carry the lifetime of the input it borrows. A `mut<T>` parameter permits a mutable borrow and an `owned<T>` parameter takes the value. Return a `Result` for a failure the caller can handle. A panic crossing a crate boundary ends the program. A Tsonic error handler cannot catch it.
 
-The Rust target uses async functions. When a suspended task closes, cleanup runs through the current wait. A failure while closing a sequence goes to its caller. A very deep chain of closing tasks can exhaust the native stack. Use an explicit [await](../concurrency/waiting.md) when later operations need the result.
+The Rust target uses async functions. A call written as a statement gives the task to
+the current thread's loop as [background work](../concurrency/tasks.md#run-work-in-the-background).
+When a suspended task closes, cleanup runs through the current wait. A failure while closing a sequence goes to its caller. A very deep chain of closing tasks can exhaust the native stack. Use an explicit [await](../concurrency/waiting.md) when later operations need the result.
 
 ## Read a refusal
 

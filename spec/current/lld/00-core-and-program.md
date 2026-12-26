@@ -27,7 +27,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/storage/block | `Block`: operations in order | |
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/bodies/builder | helpers of lowering that write common rows | |
-| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
+| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
 | core/bodies/inputs | the slots that an operation reads, in order, individually or as one run per operation of a body, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
 | core/bodies/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/bodies/edge | `Edge { operation, way }` | |
@@ -95,7 +95,7 @@ A temporary is written once on every path and taken once at most. A `loopSlot` c
 
 A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `int32[N]`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
 
-An `OpenNumber(type, whole, small, single, double)` belongs only to a template as well. It is a written number whose type is a parameter with [numeric types as its bound](05-generics.md#9-bounds-of-numeric-types). It holds the bits for each kind of member: the two's complement in 64 bits for the integers, and one direct rounding per floating format. `small` holds the `float16` bits in its high word and the `bfloat16` bits in its low word. A closed 16-bit scalar has the bits in the low word and a zero high word. Relocation takes those of the closed type and puts a `ScalarConstant` there. An open body knows nothing about its value.
+An `OpenNumber(type, whole, small, single, double)` belongs only to a template as well. It is a written number whose type is a parameter with [numeric types as its bound](details/05-numeric-bounds.md#9-bounds-of-numeric-types). It holds the bits for each kind of member: the two's complement in 64 bits for the integers, and one direct rounding per floating format. `small` holds the `float16` bits in its high word and the `bfloat16` bits in its low word. A closed 16-bit scalar has the bits in the low word and a zero high word. Relocation takes those of the closed type and puts a `ScalarConstant` there. An open body knows nothing about its value.
 
 ## 3. Operations
 
@@ -107,14 +107,14 @@ An `OpenNumber(type, whole, small, single, double)` belongs only to a template a
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access, view | a loan of the place. `view` is the type that the checker has for the place here. It has only some arms of the stored type if a test has excluded the others, and is the stored type otherwise and in every loan for change. Only verify reads it. An instance has the closed one. A target ignores it. | |
 | `Write` | place, value: Taken, view | stores; verify says what happens to a previous value. `view` is what the checker knows of the type of that value, or null if it knows no more than the type of the place. Only verify reads it. An instance has the closed one, because the type of the old value decides how it is released. | |
-| `Pin` | result: Slot, place | reads the place without what is inside, and holds it until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. The read ends every older loan for change of the place or of something around it ([part 3](03-ownership.md#accesses)). A target does nothing for it. | |
+| `Pin` | result: Slot, place | reads the place without what is inside, and holds it until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. The read ends every older loan for change of the place or of something around it ([part 3](details/03-loans.md#accesses)). A target does nothing for it. | |
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift, and of a power of integers, is a `uint32`. | if `fails` |
 | `Unary` | result, operator, domain, policy, operand, fails | | if `fails` |
 | `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text, position or identity | for positions: if their texts are different |
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
-| `OpenCompute` | result, operation, left, right, fails | only in a template. The operation is an `OpenOperation`: an operator, a relation or the target of a conversion, the type parameter whose member gives the domain, and the policy. `right` is null for one operand. An instance has the `Arithmetic`, `Unary`, `Compare` or `Convert` of its closed type instead ([part 5](05-generics.md#9-bounds-of-numeric-types)). | if `fails` |
+| `OpenCompute` | result, operation, left, right, fails | only in a template. The operation is an `OpenOperation`: an operator, a relation or the target of a conversion, the type parameter whose member gives the domain, and the policy. `right` is null for one operand. An instance has the `Arithmetic`, `Unary`, `Compare` or `Convert` of its closed type instead ([part 5](details/05-numeric-bounds.md#9-bounds-of-numeric-types)). | if `fails` |
 | `Bound` | index, length, source, fails, acknowledged | The index must be below the length. [Part 28](target-access/28-access.md) defines when to emit the check. The source is the expression whose elements are counted, for the message if an instance has too few. | until proved in range |
 | `Find` | result, map, key, fails, misses | searches a map or a set. The result says which entry it is, or that there is none. `misses` says that a missing entry becomes `null`: then an instance whose values can be `null` is refused. Neither `fails` nor `misses` is `m.has(k)`, `fails` is `m[k]`, `misses` is an `m.get(k)` that lends, and both together do not occur ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). | if `fails` is set and there is none |
 | `Test` | result, place, arms, shape, view | is one of the arms active. `view` is what the checker knows of the type in the place, after the tests before this one. Only verify reads it, to know which arms are left. An instance has the closed one, and a target ignores it, as for `Borrow`. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, it stays as a read for the verification, and a backend writes nothing for it (section 7, what nobody uses). | |
@@ -152,7 +152,7 @@ A loan for reading gives a loan for reading. It names which arm is there and len
 
 No union has to exist anywhere, and the arm cannot change while the loan lives. The loan refers to the original, because a program can see which value it is: a `@reference` object has an identity, and an `Atomic` or a `Mutex` behind `A | B` has to be the one that was lent. A target may put a copy there only if no program can tell it from the original, as for a number. If the arm is an interface or a function, its loan is that of every interface value or function: the object that was lent, with its functions. So a `Tile` that implements `Shape` can be lent as `Shape | B`, although no interface value is stored anywhere. How a loan names the arm belongs to the target: a native one can keep a number beside the loan of the value.
 
-A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. The [`replace value`](17-arrays.md#7-the-frontend) of the language does the same with the loan that is its first input: it writes the whole place and passes the loan on to nobody. While the loan lives, no other access can change the place or the path to it. Until the `Write` others can read the place, because the loan [waits](03-ownership.md#a-loan-that-waits). A target needs no storage for this loan. It reads and writes the original place directly.
+A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. The [`replace value`](17-arrays.md#7-the-frontend) of the language does the same with the loan that is its first input: it writes the whole place and passes the loan on to nobody. While the loan lives, no other access can change the place or the path to it. Until the `Write` others can read the place, because the loan [waits](details/03-loans.md#a-loan-that-waits). A target needs no storage for this loan. It reads and writes the original place directly.
 
 **Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the beginning or at the end, because the verifier shows with a pin that it is the same one: no operation between the two can change it, also no call through a loan that was made before. `s.red = value` is
 
@@ -346,7 +346,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `reached(operation)` | can control enter this operation on any verified path |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
-| `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](03-ownership.md#copies-for-inputs)) |
+| `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](details/03-loans.md#copies-for-inputs)) |
 
 The facts of every operation stay addressable by its id. With no previous release, live place or waiting continuation, an operation is either unreachable or has one of the four combinations of failure and completion. The five immutable answers can be shared across operations. These shared answers use empty runs starting at zero. An empty run names no row.
 
@@ -552,6 +552,12 @@ The [C# design](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/desig
 ### What only a native target asks
 
 Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](24-native-targets.md).
+
+**Later work.** Publish the closed call signature at each exported interface
+requirement, including a method with no call or implementation in the program.
+Publish the shared checks for sending and sharing closed types alongside it.
+The current `Requirement` carries only the external identity. Targets cannot
+infer missing signatures from the calls they happen to see.
 
 **Start and end of a program.** An uncaught error ends the program with exit code 1. For an error of the language or the program the report on the error output contains a line `Error: <text>`. A platform library error can keep its platform name. The platform may give the location and trace before or after the line. This keeps the program's message and exit code portable while preserving the platform's diagnostics.
 

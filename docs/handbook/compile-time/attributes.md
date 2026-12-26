@@ -6,7 +6,7 @@ spec: ["lld/target-access/27-attributes.md"]
 
 ## Put the attribute first
 
-Write `attr` immediately before its subject. The compiler reads the
+Write `attr` at module level immediately before its subject. The compiler reads the
 request. No call runs when the module is loaded or the function is called.
 
 ```ts {file="price.ts" call="twice(21)" gives="42"}
@@ -122,7 +122,9 @@ attr(align(24));
 ## Name a member
 
 Import a library attribute from its target library. The last argument
-can be an object whose keys name class members or function parameters.
+can be an object whose keys name explicit class members, record fields
+or function parameters. Use `constructor` for a constructor. A key can
+select one marker or a nonempty array of markers.
 Here the table and column names are independent of the source names.
 
 ```ts sketch
@@ -139,8 +141,7 @@ export class User {
 
 The example requires the C# library. Keep it in a target-specific source.
 A class body has no place for an `attr` statement. Put the member names
-in the object above the class. A loop can carry only an attribute that
-the selected target offers for loops.
+in the object above the class. No current target provides a loop marker.
 
 Use `@reference`, `@drop` and `@finish` for the three language annotations.
 An attribute cannot change ownership or cleanup.

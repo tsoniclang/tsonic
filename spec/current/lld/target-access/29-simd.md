@@ -120,5 +120,7 @@ written by hand on each target. Inspect the generated machine instructions
 for eight-lane bitwise AND, left shift, saturating addition, shuffle of
 constant positions and gather. Use native Mojo operations when ordinary
 loops leave lanes scalar despite hardware support. Compare checked
-against checked and unchecked against unchecked. Verify the results of every run. Aim at a time ratio of 1.10 or below. A limit
-up to 1.50 needs a measured reason beside the check.
+against checked and unchecked against unchecked. Verify the results of every run.
+Use the [shared measurement rule](../12-cases.md#cost-on-each-target) on native vector targets.
+JavaScript has no time limit for these operations. Node executes scalar operations
+on typed arrays, so these vectors serve portability and can be much slower than a loop.

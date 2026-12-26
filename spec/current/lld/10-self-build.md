@@ -2,6 +2,18 @@
 
 The compiler and the JavaScript backend are Tsonic projects. The compiler checks and emits its own sources, and the result does the same again. This file says which steps there are, what is compared, and what is measured. Commands are in the rebuild guides of [the frontend](../../../docs/guide/rebuild.md) and of the backend.
 
+## Native commands
+
+For 0.3.0 the Mojo backend emits both native compilers, one for JavaScript
+and one for Mojo. The Mojo toolchain builds the executables. The npm
+[launcher](21-command.md#12-installation-with-npm) remains a script.
+The compiler's build route does not select the target of a user's program.
+
+Later, build the shared compiler, the JavaScript compiler and the Rust
+compiler through Rust, the C# compiler through C# and the Mojo compiler
+through Mojo. These are plans for compiler distribution. Each target
+must first demonstrate its self build.
+
 ## 1. Files
 
 The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.

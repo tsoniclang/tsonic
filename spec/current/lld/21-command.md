@@ -4,9 +4,19 @@
 
 State: built for `tsonic-js` and `tsonic-mojo`. [Section 11](#11-choices) lists the choices and what they were made against.
 
-The command line of every backend: `tsonic-js`, `tsonic-mojo`, `tsonic-csharp`, `tsonic-rust`. It is one Tsonic program part in the folder `command` of the repository `tsonic`. A backend adds a `Target` and a `main` of a few lines. The rules for packages, files and names are in part 13, and this part says how the command follows them.
+The [launcher](#command-selection) is the public command. The native backends
+share one command implementation in the `command` folder of `tsonic`. A backend adds a `Target` and a `main` of a few lines. The rules for packages, files and names are in part 13, and this part says how the command follows them.
 
 ## 1. Commands
+
+    tsonic new   [target] [--library NAME]
+    tsonic help  <target>
+    tsonic check [target] [--test] [--diagnostics COUNT]
+    tsonic build [target] [--test] [--diagnostics COUNT]
+    tsonic --help | --version
+
+The launcher removes the target word and starts the selected private
+executable. Direct compiler tests can use the following native forms.
 
     tsonic-<target> new   [--library NAME]
     tsonic-<target> help
@@ -338,7 +348,9 @@ that file and omit the ambient browser and JavaScript libraries. In
 particular a Tsonic Map has its own methods. Model numeric widths as
 numbers and access modes as the underlying type. The editor cannot
 verify moves, loans, widths or target capabilities. The shared compiler
-remains the authority for those checks.
+remains the authority for those checks. Fixed extents and overloaded bodies
+can give false editor errors. A Tsonic language server and editor extension
+are later work. The current packages supply declarations.
 
 Set `useUnknownInCatchVariables` to false so the editor permits access to
 the caught error. The Tsonic checker enforces the error type.
@@ -443,7 +455,8 @@ The launcher dispatches to the backend commands of [part 13](13-modules.md#8-bui
 
 ### Packages
 
-Run `npm install --save-dev tsonic` in the project. Its `package.json` declares `bin.tsonic` for a small launcher. Install one development dependency for each target the project builds. Installing the launcher alone never brings in a backend.
+Run `npm install --save-dev tsonic` in the project. Its `package.json` declares `bin.tsonic` for a small Node script. Only `tsonic` is public. Backend packages provide
+no additional command on PATH. The script starts each selected native compiler. Install one development dependency for each target the project builds. Installing the launcher alone never brings in a backend.
 
 | Key in `targets` | Backend package |
 | --- | --- |
@@ -452,7 +465,8 @@ Run `npm install --save-dev tsonic` in the project. Its `package.json` declares 
 | `csharp` | `@tsonic/csharp` |
 | `rust` | `@tsonic/rust` |
 
-Each backend has a small manifest and an entry that starts the compiler. Its `optionalDependencies` give an exact matching version for each binary package, for example `@tsonic/mojo-linux-x64`. Generate those fields for all four packages from the platform table below. The binary package has the backend name plus the suffix, `version`, `os`, `cpu`, `libc` where applicable, and `files` containing the executable, its permitted runtime files and notices. Export the executable as `./compiler`. The backend and binary have the same version. The package staging functions write those manifests in fresh release directories only. The development checkouts keep their bootstrap entry points. Preserve execute permission when packing.
+The JavaScript and Mojo packages are in the 0.3.0 distribution. The C# and Rust rows
+reserve names for later packages. Each backend has a small manifest and an entry that starts the compiler. Its `optionalDependencies` give an exact matching version for each binary package, for example `@tsonic/mojo-linux-x64`. Generate those fields for all four packages from the platform table below. The binary package has the backend name plus the suffix, `version`, `os`, `cpu`, `libc` where applicable, and `files` containing the executable, its permitted runtime files and notices. Export the executable as `./compiler`. The backend and binary have the same version. The package staging functions write those manifests in fresh release directories only. The development checkouts keep their bootstrap entry points. Preserve execute permission when packing.
 
 | Package suffix | `os` | `cpu` | `libc` |
 | --- | --- | --- | --- |

@@ -179,7 +179,16 @@ Which errors leave a body has one answer. It counts every edge out of the root s
 
     async function tick(): Task<void> {}
     async function bad(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }
-    function f(): void { try { bad(); } catch { throw new Error("again"); } }     // fails: the release of the task leads to the handler
+    function f(): void {
+        try { const pending = bad(); }
+        catch { throw new Error("again"); }
+    }
+
+On a target with immediate closing, leaving the block releases `pending`.
+A failure of that release can enter the handler. Writing `bad();` alone
+would [transfer the task to the background](09-concurrency.md#background-tasks).
+The handler cannot catch that task's later failure. JavaScript refuses
+the ordinary abandonment of a known pending task.
 
 **How it is found.** The answer for one body depends on those for the bodies that it calls and for the cleanup methods that its releases run. So it is a fixed point:
 
@@ -200,7 +209,7 @@ The bodies of tasks and of sequences are not walked here, because their errors d
 
 **`@drop`.** A hook that can let out an error of an operation of the source, by itself or in something that it calls, is DROP03 at its block, related to the method. This is `written` ([part 9](09-concurrency.md#4-closing-and-failing-releases)), and not `fails`: an error that comes only from a release, such as closing a task, may leave the hook. It is asked after `solve`, for each hook of the program in `program/search/bodies`, and for those of generic classes in their definition in `program/templates/templates`, whether or not somebody makes such an object. Both use `contained` of `program/templates/groups`. [Part 5](05-generics.md#what-a-definition-lets-out) says what the definition can know.
 
-**Tests.** In `tsonic-mojo/test/cases`, `failure/releases/tasks` and `failure/releases/hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. The next two groups occur in both `test/cases/corpus` of the compiler and `test/cases` of the Mojo target. `failure/releases/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/handlers/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](12-cases.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
+**Tests.** In `tsonic-mojo/test/cases`, `failure/releases/tasks` and `failure/releases/hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. The next two groups occur in both `test/cases/corpus` of the compiler and `test/cases` of the Mojo target. `failure/releases/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/handlers/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](details/12-case-format.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
 
 ## 6. The walk through a protected region
 

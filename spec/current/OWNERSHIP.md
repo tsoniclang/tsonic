@@ -389,7 +389,7 @@ operations on a loan field address its referent, not an assignable reference
 slot. Ordinary `readonly` does not grant mutable access. A stored exclusive
 loan requires mutable access to the containing value to mutate through it.
 
-A class with [several constructors](GENERICS.md#several-constructors) has the
+A class with [several constructors](OVERLOADS.md#several-constructors) has the
 names of its fields once, and each constructor reads them by itself:
 
 ```ts

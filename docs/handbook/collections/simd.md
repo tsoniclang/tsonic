@@ -4,6 +4,11 @@ description: "Load a group of elements, operate on its lanes and store the resul
 spec: ["lld/target-access/29-simd.md"]
 ---
 
+On JavaScript, Node has no native vector instructions for this API.
+`Vector` gives the same results but is much slower than an ordinary loop.
+Use it when you need the same source on several targets. Write a loop
+when speed matters on JavaScript.
+
 ## Load a vector
 
 Install `@tsonic/simd` for CPU code. The number of lanes is part of the

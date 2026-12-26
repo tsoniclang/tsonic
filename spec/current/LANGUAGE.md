@@ -162,14 +162,14 @@ replacement, runtime hooks, parameter decorators or emitted metadata. Reject
 duplicates and incompatible placements. These annotations belong to the
 **input language**, not to the TypeScript implementation of the compiler.
 
-Use [`attr`](lld/target-access/27-attributes.md) immediately before the declaration
-or statement it describes. Consecutive directives share that subject.
+At module level, use [`attr`](lld/target-access/27-attributes.md) immediately
+before the declaration it describes. Consecutive directives share that subject.
 Only comments and whitespace can intervene. Write `attr(inline);`
-before a function. A final object names class members or function parameters,
+before a function. A final object names class members, record fields or function parameters,
 as in `attr(Table("users"), { name: Column("user_name") });`.
 Use the object for class members since a class body cannot contain a
-directive statement. Reject an absent or incompatible subject. Functions,
-classes, records and loops require a marker valid for that particular site.
+directive statement. Reject an absent or incompatible subject. A marker must apply to that
+function, class, record or named member. No target currently offers a loop marker.
 The core names `attr`, `inline`, `align`, `cname` and `deprecated` need no
 import. Write `deprecated("message")` with a text. Library markers use
 ordinary target imports. A directive never runs. Reject a request whose
@@ -409,9 +409,9 @@ const a = import("./a.ts");
 
 Use a constructor with an explicit body for field initialization. A class with
 no fields and no constructor has an empty constructor. A class can have
-[several constructors](GENERICS.md#several-constructors) with different inputs,
+[several constructors](OVERLOADS.md#several-constructors) with different inputs,
 and `new` chooses one, and
-[several methods with one name](GENERICS.md#several-methods-with-one-name).
+[several methods with one name](OVERLOADS.md#several-methods-with-one-name).
 `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
 In `new T[expression]()` each fixed extent is a value expression. An array

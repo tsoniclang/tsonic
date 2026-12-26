@@ -17,6 +17,9 @@ A program uses a library of a platform that has no Tsonic source. The target rea
 
 ## 2. The interface
 
+Each target reader sets and enforces its own fixed resource limits for inspecting declarations.
+The shared request carries no reader budget.
+
     find(name, from)      -> Found(library) | Missing(reason)
     describe(request)     -> answer
 
@@ -315,47 +318,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 **Names.** The spelling of the library stays. If Tsonic cannot have it, one rule makes the name on every platform: a nested type is `Outer_Inner`; if one name stands for several types with a different number of type parameters, those with parameters get the number, as in `Comparer_1`. If that name exists too, the type is left out. A message about an operation of a library, or about its description, shows the native name. A message about something left out shows the name in Tsonic, and its reason can have the native one.
 
-## 8. Examples
-
-The facts are shortened to what is special.
-
-**.NET.** The program uses `Write` and `Flush`:
-
-    export declare class Stream implements ImplicitlyCopyable { private constructor(); }
-    export declare class StreamWriter implements ImplicitlyCopyable {
-        constructor(stream: Stream);
-        constructor(path: string);
-        Write(value: string): void;
-        Write(value: int32): void;
-        Write(value: Unknown): void;   // object
-        Flush(): void;
-    }
-    facts     Stream, StreamWriter: category handle
-
-**Rust.** `fn first(&self) -> Option<&u8>`, `fn slot(&mut self, i: usize) -> &mut u8`, and `fn save<'a>(to: &mut Option<&'a i32>, from: &'a i32)`:
-
-    export declare class Buffer {
-        constructor();
-        first(): uint8 | null;
-        slot(this: mut<Buffer>, i: uint64): mut<uint8>;
-    }
-    facts     Buffer: category owner, release platform; sendable, shareable
-              slot: escapes result
-    omitted   save: a loan goes to another input
-
-**Mojo.** `def each[T: Copyable, //, N: Int](items: List[T], mut count: Int, var last: T)`:
-
-    export declare function each<T extends Copyable, N extends comptime<int64>>(items: List<T>, count: mut<int64>, last: owned<T>): void;
-    facts     fails no; count writes contents; items and count escape no
-
-**JavaScript.** `statSync` of `"fs"`:
-
-    export declare function statSync(path: string): Stats;
-    export declare class Stats implements ImplicitlyCopyable {
-        private constructor();
-        size(): float64;
-    }
-    facts     category handle
+## [8. Examples](details/14-examples.md#8-examples)
 
 ## 9. Use of the answer
 

@@ -35,8 +35,8 @@ export class User {
 }
 ```
 
-The next declaration or statement in the same file is the subject of the
-entire run. Comments and whitespace may intervene. Use the ordinary call,
+The next declaration or statement at module level in the same file
+is the subject of the entire run. Comments and whitespace may intervene. Use the ordinary call,
 object, array and literal syntax of [part 22](../22-ast.md). An item at module
 level with the spelling `attr` must resolve to the core binding. Inside a
 body a user's own function of this name has the ordinary meaning of a call.

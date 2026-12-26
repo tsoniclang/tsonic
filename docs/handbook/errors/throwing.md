@@ -46,6 +46,9 @@ export function label(name: string): string {
 
 ## Show the message to the caller
 
+`error.message` gives the message itself. The `Error:` prefix in an uncaught
+error report and the platform stack trace are separate from that string.
+
 Put the operations that might fail inside `try`. If a call throws, the rest of that block is skipped. The nearest enclosing `catch` receives the error, even if the throw happens several calls away.
 
 ```ts {file="notice.ts" call='notice("")' gives='"Cannot print. Missing recipient"'}

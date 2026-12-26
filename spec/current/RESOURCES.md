@@ -202,7 +202,10 @@ The text stays the same through `catch`, a new `throw`, `finally` and an
 evaluation in the compiler. An `Error` itself cannot be a constant.
 
 Process termination, host resource exhaustion and corrupted foreign state
-are not ordinary language exits. An operation that would grow a collection beyond the maximum `uint32` count exhausts storage and terminates the program on every target. The count never wraps or truncates. No catchable error or additional cleanup path arises.
+are outside the ordinary language exits. Growing a built-in collection beyond the
+maximum `uint32` count exhausts storage and terminates the program on every target.
+The count never wraps or truncates. No catchable error or additional cleanup path arises.
+The library type `AllocatedList` reports an ordinary error when it detects a full list before attempting growth.
 
 1. On exit, evaluate the result/error first. It is pending, not yet received
    by the caller. Preserve its obligations. Leave each exited scope inside

@@ -21,13 +21,15 @@ export function example(): int32 {
 
 ## Use the compiler
 
-Install the command in a project with a `package.json`. Use Linux x64 with glibc or macOS on Apple silicon.
+Install the command in a project with a `package.json`. Use Node 26 from 26.13.1 on Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on Apple silicon.
 
 ```sh
 npm install --save-dev tsonic
 ```
 
 [Install a backend](docs/handbook/start/install.md) for each target in `tsonic.json`. npm selects the binary for your build host.
+The `tsonic` script starts that native compiler. Version 0.3.0 packages JavaScript and Mojo.
+The C# and Rust rows describe the planned packages.
 
 | Target | Key | Development dependency | Run the output |
 | --- | --- | --- | --- |
@@ -83,7 +85,7 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 
 ## Build and test
 
-The build needs Linux x64 and Node 26.13.1. It downloads a published compiler from npm and checks its digest.
+The following bootstrap procedure uses Linux x64 and Node 26.13.1. It downloads a published compiler from npm and checks its digest.
 
 ```sh
 npm ci --ignore-scripts

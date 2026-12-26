@@ -6,6 +6,10 @@ spec: ["lld/21-command.md", "lld/13-modules.md", "lld/16-our-libraries.md"]
 
 ## Install the command
 
+The `tsonic` script starts the installed native compiler for the target you select.
+The 0.3.0 distribution covers JavaScript and Mojo. The C# and Rust instructions
+describe their planned packages.
+
 Use the linked setup for your platform. Run `npm init -y` before installing Tsonic if there is no `package.json`.
 
 | Target | 1. Platform | 2. Tsonic |
@@ -17,7 +21,7 @@ Use the linked setup for your platform. Run `npm init -y` before installing Tson
 
 ### 1. Platform
 
-Use Linux x64 with glibc or an Apple silicon Mac. On the Mac use macOS 13.5 or later for the command because it runs under Node 26.13.1. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
+Use Linux x64 with glibc 2.38 or later, or an Apple silicon Mac. On the Mac use macOS 13.5 or later for the command because it runs under Node 26.13.1. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
 
 A compiled [Mojo program](../mojo/build.md) can run on macOS 11 or later if its linked libraries support that version. A JavaScript program running under Node still needs the system required by Node. See the [Mac differences for Node modules](../libraries/modules.md#apple-silicon). GPU execution is unavailable on macOS.
 
@@ -73,9 +77,15 @@ Open `tsonic.json` to see the first source file and the project's targets. Here 
 }
 ```
 
-For `check` and `build`, the command first looks for every backend named in `targets`. It then runs them in order and stops at the first error. An earlier successful build keeps its output.
+With no target word, `check` and `build` first locate all configured backends.
+They run in project order and stop at the first error. An earlier successful build keeps its output.
+Use `npx tsonic build js` to select only JavaScript. Only that backend needs to be installed.
 
-The three files written by `new` are `tsonic.json`, `src/main.ts` and `tsconfig.json`. The `package.json` file belongs to npm. The `tsconfig.json` file supplies editor settings. The compiler reads its own [project settings](../modules/settings.md).
+The three files written by `new` are `tsonic.json`, `src/main.ts` and `tsconfig.json`. The `package.json` file belongs to npm. The compiler reads its own [project settings](../modules/settings.md).
+
+The `tsconfig.json` file supplies editor settings.
+TypeScript declarations help with completion, but the editor can report false errors on fixed array sizes and overloads.
+Use `npx tsonic check` for the language rules. A dedicated language server and editor extension are planned for later.
 
 ## Print a first line
 

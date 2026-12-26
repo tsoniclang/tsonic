@@ -1,8 +1,8 @@
 # @tsonic/mojo-linux-x64
 
-Native Tsonic compiler for the Mojo target on Linux x64 with glibc. npm selects this package through `@tsonic/mojo`. Install the matching versions with `npm install --save-dev tsonic @tsonic/mojo` and run `npx tsonic check` in the project.
+Native Tsonic compiler for the Mojo target on Linux x64 with glibc 2.38 or later. npm selects this package through `@tsonic/mojo`. Install the matching versions with `npm install --save-dev tsonic @tsonic/mojo` and run `npx tsonic check` in the project.
 
-Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler.
+The launcher requires Node 26 from 26.13.1. Keep optional dependencies enabled so npm can select the native compiler.
 
 See LICENSE and the notices in this package for redistribution terms.
 

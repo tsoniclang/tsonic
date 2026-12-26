@@ -1,6 +1,6 @@
 # tsonic
 
-Run the Tsonic compiler installed in your project. Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler.
+The `tsonic` script starts the native compiler installed in your project. Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler.
 
 In a new project choose one backend. For JavaScript run
 
@@ -14,4 +14,4 @@ npx tsonic build
 
 For Mojo follow the [platform setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/mojo/build.md) and install `@tsonic/mojo` instead. Use `npx tsonic new mojo`. The command generates source files. Run the command printed by the build to compile them with Mojo.
 
-Use `npx tsonic help` for commands. If npm skipped the host package, run `npm install --include=optional` on the build machine. See [installation](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/start/install.md).
+Use `npx tsonic --help` for commands and `npx tsonic help js` for JavaScript setup. If npm skipped the host package, run `npm install --include=optional` on the build machine. See [installation](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/start/install.md).

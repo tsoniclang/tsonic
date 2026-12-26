@@ -1,6 +1,6 @@
 # @tsonic/javascript
 
-Generate JavaScript from Tsonic source. Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler.
+Generate JavaScript from Tsonic source. Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler.
 
 Run the generated modules under Node. Install `@tsonic/node-js` for `node:` and `@tsonic/globals-js` for `js:`.
 

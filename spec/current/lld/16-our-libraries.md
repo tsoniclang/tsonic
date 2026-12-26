@@ -10,9 +10,15 @@ The JavaScript packages define the public contracts. The Mojo packages `node-moj
 | --- | --- | --- |
 | language | what the syntax needs, and what must have the full speed of the platform ([part 13](13-modules.md), section 6) | always there, without an import |
 | convenience libraries of ours | `node:…` and `js:…` | an import, or ambient |
-| all other libraries | anything | an import, or ambient |
+| other libraries, including our separate packages | any library API, including JSON, GPU kernels, CPU vectors, storage and pointers | an import, or ambient |
 
-There is no standard library of our own beside these. **Reasons:** Tsonic is a language of its own and does not have to be compatible with JavaScript. The basic types belong to the language, because every program needs them and a wrapper in a library would have to be written for each platform. For files, processes and dates, good and well-known names exist already. A third set of names would have to be learned and written, and would say the same.
+The familiar `js:` and `node:` names cover platform services. Our other packages
+use the same [library lookup](13-modules.md#6-finding-a-library-name).
+See the [package list](21-command.md#12-installation-with-npm) for the distribution
+and [parts 29](target-access/29-simd.md) and [30](target-access/30-memory.md)
+for CPU vectors, storage and addresses.
+
+Tsonic is a language of its own and does not have to be compatible with JavaScript. The basic types belong to the language, because every program needs them and a wrapper in a library would have to be written for each platform. For files, processes and dates, good and well-known names exist already. A third set of names would have to be learned and written, and would say the same.
 
 For all other libraries, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
