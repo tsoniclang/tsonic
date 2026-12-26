@@ -47,7 +47,7 @@ applies to the language subscript itself.
 | `a.multiplyAdd(b, c)` | The product of a and b plus c. Integers wrap at the lane width. As in `gpu:math`, floating operations may fuse. JavaScript rounds the product and the sum to the lane type. The bfloat16 fallback rounds the product and the sum. |
 | `sum()`, `dot(other)` | Add in increasing lane order starting from zero. Dot first multiplies corresponding lanes. |
 | `min()`, `max()` | Start at lane zero and take each strict improvement or NaN. On an empty vector the read of lane zero fails. |
-| `cast<U>()` | Apply the ordinary [numeric conversion](../VALUES.md) to every lane. |
+| `cast<U>()` | Apply the ordinary [numeric conversion](../../VALUES.md) to every lane. |
 
 All binary vector inputs have the same shape and element type. The
 ordinary type checker enforces this. A comparison returns a mask of
@@ -65,7 +65,8 @@ only. A mask has `any()`, `all()` and `count()`. Count the true lanes.
 On an empty mask these give false, true and zero.
 
 `v.shuffle(positions)` takes N positions as a `uint32[N]`. A constant
-permutation can be written as `v.shuffle(comptime([2, 0, 1]))`.
+permutation can be written as `const p: uint32[3] = comptime([2, 0, 1]);`
+followed by `v.shuffle(p)`.
 `v.shuffle(w, positions)` numbers the lanes of v followed by those of w.
 Positions may repeat. Any position outside the selected inputs fails.
 
