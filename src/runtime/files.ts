@@ -4,6 +4,7 @@ export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.numbers || used.faults || used.tables || used.text || used.collections) files.add("Fault.cs");
     if (used.numbers) files.add("numbers/Number.cs");
+    if (used.message) files.add("text/Message.cs");
     if (used.parse) files.add("text/Parse.cs");
     if (used.small || used.parse) files.add("numbers/SmallFloat.cs");
     if (used.addresses) files.add("storage/Cell.cs");

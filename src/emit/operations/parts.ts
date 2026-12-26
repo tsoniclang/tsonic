@@ -8,12 +8,17 @@ import { OptionalElement, CollectionCall, Literal, Member, Reference } from "../
 import { Assign, ReleaseValue } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
-export function unpack(rows: BodyRows, operation: Unpack, routine: mut<Routine>): void {
+export function unpack(program: Program, rows: BodyRows, operation: Unpack, routine: mut<Routine>): void {
     for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
         const slot = rows.pool.at(operation.parts, i);
         let value = new Reference(operation.value.position);
+        if (program.rows.shared(rows.slots.at(operation.value).type)) value.fields.add(new Member("Data", null));
         value.fields.add(new Member("f", i));
-        routine.statements.add(new Assign(slot.position, move(value)));
+        const loan = !rows.slots.at(slot).content.owned();
+        if (loan) value.fields.add(new Member("Value", null));
+        let assign = new Assign(slot.position, move(value));
+        assign.bind = loan;
+        routine.statements.add(move(assign));
     }
 }
 

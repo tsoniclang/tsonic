@@ -103,7 +103,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         return unsupported("CSHARP", "list pattern", siteOf(program, row.origin));
     }
     if (is<Unpack>(operation)) {
-        unpack(rows, operation, routine);
+        unpack(program, rows, operation, routine);
         return null;
     }
     const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation) : transfer(program, rows, operation);

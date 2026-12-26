@@ -5,8 +5,9 @@
 This branch has [trials](design/measurements.md) and a [design](design/HLD.md).
 Construction starts with scalar applications. The shared host checks these sources. Application execution and release evidence are pending. Native storage for lists, text and objects is decided.
 
-Do each slice as a complete change, including its cases. Run the checks
-at the end of the slice. Keep a failure as a small reproducible case.
+Write the cases with their slice. During the initial implementation only
+check the target sources or compile a small, isolated .NET 11 program.
+Defer the first test round until the list below is empty for slices 1–5. Keep a failure as a small reproducible case.
 Use the shared compiler for language decisions. A missing shared fact
 goes back to its owner, with an example. Update the affected design before
 dependent code. No project recognition, second verifier, per-case waiver
@@ -21,6 +22,31 @@ Slice 10 completes their public scope. No compiler-only replacement
 provider. Public library entry files, one per module name, are exempt from the 20-unit limit.
 
 For command and program tests set TSONIC_CSHARP_COMMAND to the absolute command entry printed by the JS bootstrap build. The program tests include native publication and require a dedicated build window.
+
+### Open cases for slices 1–5
+
+Remove each row when the owning slice handles it and has regression cases.
+Gate unfinished representations at layout selection and unfinished
+operations before printing with `CSHARP_UNSUPPORTED` at the affected use.
+A refusal is temporary. A successful source check does not close a row.
+
+| First affected slice | Case still open | Close in |
+| --- | --- | --- |
+| 2 | Filled, projected and nested aggregate constants, including fixed arrays | 2 |
+| 2 | Nested owners and cyclic class graphs, including large values | 3 |
+| 3 | Recursive or throwing cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
+| 3 | Widened loans, common projections of union arms, conversion between retained variants | 3 |
+| 3 | Loans and element views inside aggregates that also own native storage | 3 |
+| 4 | Lists and fixed arrays of non-scalar elements beyond text, including elements with user hooks | 4 |
+| 4 | Maps with retained or released values, including lent lookup and cleanup on replacement | 4 |
+| 5 | Function constants, calls through values, captured environments and their release | 5 |
+| 5 | Interface construction, delivered slots, reborrowing and implicit iteration | 5 |
+| 5 | Shared and weak handles, atomics, mutexes and guards | 5 |
+
+The first test round covers closed cases in slices 1–5. Its gate is all
+items due by slice 5. Native providers, platform exports and suspension
+are tested with their owning later slices. Small inline array placement
+is a performance choice subject to measurements after semantic coverage.
 
 ## 2. Slices
 

@@ -6,6 +6,7 @@ import type { Type } from "../tree/type.js";
 
 export class Runtime {
     letters: boolean;
+    message: boolean;
     parse: boolean;
     format: boolean;
     tables: boolean;
@@ -24,6 +25,7 @@ export class Runtime {
 
     constructor() {
         this.letters = false;
+        this.message = false;
         this.parse = false;
         this.format = false;
         this.tables = false;
@@ -76,6 +78,7 @@ export class Runtime {
         if (is<TextCall>(value)) {
             this.text = true;
             if (value.method === "Upper" || value.method === "Lower") this.letters = true;
+            if (value.method === "Error" || value.method === "ErrorText") this.message = true;
             if (value.method.startsWith("Parse")) this.parse = true;
             if (value.method === "Concat") this.format = true;
             if (value.method === "ToBytes" || value.method === "FromBytes") {

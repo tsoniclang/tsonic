@@ -5,7 +5,7 @@ import { kindSlice } from "@types/domains/domains";
 import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
-import { builtError } from "@types/builtins/operations";
+import { builtError, builtErrorText } from "@types/builtins/operations";
 import { createError } from "../values/shared.js";
 import { BuiltInTarget, type Call } from "@core/operations/call";
 import type { InstanceKey } from "@core/storage/key";
@@ -17,8 +17,9 @@ import { whole } from "../slots/operand.js";
 
 export function call(program: Program, rows: BodyRows, operation: Call): Assign | null {
     const target = operation.target;
-    if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return createError(program, rows, operation);
     if (is<BuiltInTarget>(target)) {
+        if (target.operation.same(builtError)) return createError(program, rows, operation, false);
+        if (target.operation.same(builtErrorText)) return createError(program, rows, operation, true);
         const text = textCall(program, rows, operation, target);
         if (text !== null) return move(text);
         const list = listCall(program, rows, operation, target.operation);

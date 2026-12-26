@@ -53,6 +53,7 @@ export class Layout {
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
+                if (name.retained && this.releasing.has(arm) && !nativeBlock(program.types.kind(arm))) return null;
                 const part = this.select(program, arm);
                 if (part === null || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
             }

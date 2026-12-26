@@ -204,6 +204,7 @@ this list against the checkout in both directions.
           Case.cs
           Encoding.cs
           Format.cs
+          Message.cs
           Parse.cs
           Parts.cs
           Pattern.cs (not written yet)

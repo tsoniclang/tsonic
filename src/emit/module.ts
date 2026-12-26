@@ -1,4 +1,5 @@
 import { rootScope } from "@core/storage/marks";
+import { releaseIssue } from "./releases/release.js";
 import { Plan } from "./slots/plan.js";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
@@ -38,6 +39,8 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Ro
         routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
     }
     const plan = new Plan(program, instance.code, layout);
+    const missing = releaseIssue(plan);
+    if (missing !== null) return unsupported("CSHARP", missing, at);
     let frame = new Frame(plan);
     const refused = scope(frame, rootScope(), body.root, routine);
     if (refused !== null) return refused;

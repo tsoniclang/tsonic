@@ -187,6 +187,11 @@ C# async and iterator constructs must keep the protection across it.
 ## 6. Failure and control
 
 A language failure carries the shared fault text or the written message.
+A dynamic message transfers its text to the error constructor. Copy its
+UTF-16 units into managed exception storage and release the native block.
+Keep large messages in ordered chunks and reassemble them on access so
+each read yields an independent Tsonic text. The SDK exception message
+uses the first chunk when the language message spans multiple chunks.
 A native call can throw. Capture the text once on arrival before any
 unwinding can mutate its source, using a nonthrowing CLR exception filter
 and a local of the invocation. A nested call or release cannot overwrite

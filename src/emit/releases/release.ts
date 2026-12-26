@@ -6,6 +6,18 @@ import { Else, End, IfFlag, ReleaseValue, SetFlag } from "../../tree/statement.j
 import type { Plan } from "../slots/plan.js";
 import { placeValue } from "../values/place.js";
 
+// Check only release work selected by the shared plan. The empty list has number zero.
+export function releaseIssue(plan: Plan): string | null {
+    for (let list: uint32 = 1; list < plan.releases.lists(); list += 1) {
+        if (plan.releases.throws(list)) return "throwing cleanup";
+        const step = plan.code.facts.releases.at(plan.releases.first(list));
+        if (is<Either>(step)) continue;
+        const place = placeValue(plan.program, plan.code.body.rows, step.place);
+        if (place === null) return "cleanup of a projected or captured place";
+    }
+    return null;
+}
+
 function action(plan: Plan, step: Release, routine: mut<Routine>): void {
     const place = placeValue(plan.program, plan.code.body.rows, step.place);
     if (place === null) throw new Error("A release needs an address");
