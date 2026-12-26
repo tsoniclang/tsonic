@@ -235,9 +235,9 @@ function protect(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Ref
         if (invalid !== null) return invalid;
         // A replaced return can have a different type from the body's
         // result. Never emit a CLR return for a continuation that cannot resume.
-        if (finalizer.body.count !== 0) {
-            const last = frame.plan.code.body.rows.operation(finalizer.body, finalizer.body.count - 1);
-            if (!frame.plan.code.facts.operations.at(last).completes) return null;
+        for (let i: uint32 = 0; i < finalizer.body.count; i += 1) {
+            const step = frame.plan.code.body.rows.operation(finalizer.body, i);
+            if (frame.plan.code.reached(step) && !frame.plan.code.facts.operations.at(step).completes) return null;
         }
         restoreCases(frame, id, handler !== null, false, routine);
         frame.guards.resume(frame.plan.code, id, routine);

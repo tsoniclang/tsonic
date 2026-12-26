@@ -516,3 +516,53 @@ export function main(): void {
     if (next.f256 !== 256 || next.text !== "last") throw new Error("payload");
 }`);
 });
+
+test("failed sequence close abandons the pending result once after cleanup", () => {
+    run(`class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
+function mark(log: Shared<Log>, d: int32): void {
+    log.value.n.store(log.value.n.load() * 10 + d);
+}
+class Item {
+    log: Shared<Log>;
+    n: int32;
+    constructor(log: Shared<Log>, n: int32) { this.log = copy(log); this.n = n; }
+    @drop end(this: mut<Item>): void { mark(this.log, this.n); }
+}
+function* steps(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("close"); }
+}
+function choose(log: Shared<Log>): Item {
+    try {
+        for (const value of steps()) {
+            try { return new Item(log, value); } finally { mark(log, 2); }
+        }
+    } catch {}
+    return new Item(log, 3);
+}
+export function main(): void {
+    const log = new Shared<Log>(new Log());
+    { const result = choose(log); }
+    if (log.value.n.load() !== 213) throw new Error("release order");
+}`);
+});
+
+test("replacement after suspension releases the original result once", () => {
+    run(`async function tick(): Task<void> {}
+class Item {
+    log: Shared<Atomic<int32>>;
+    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }
+    @drop end(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 1); }
+}
+async function choose(log: Shared<Atomic<int32>>): Task<Item> {
+    try { return new Item(log); }
+    finally { await tick(); return new Item(log); }
+}
+export async function main(): Task<void> {
+    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    {
+        const result = await choose(log);
+        if (log.value.load() !== 1) throw new Error("replacement");
+    }
+    if (log.value.load() !== 2) throw new Error("returned");
+}`);
+});

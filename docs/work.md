@@ -33,7 +33,6 @@ A refusal is temporary. A successful source check does not close a row.
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
 | 2 | CLR field-only attributes on separately backed values | 3 |
-| 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 2 | SIMD special instructions and flat provider access to separately backed lanes | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, remaining inline alignment, additional native ABI shapes and class-only destinations | 2 with reader integration before the first round |
 | 3 | Composite plain layouts requiring separate backing and provider integration | 3 |
@@ -55,7 +54,7 @@ immediate close chain and stable activation storage are written. The native
 recipient currently requires a late result that allows off-thread disposal.
 Integrating actual native calls, worker entries, generated producers, hosted
 exports and measuring slot placement are still open.
-Check nested close, redirecting finalizers and all shared suspension cases
+Pending returns use typed slots, verified continuation edges and late releases across waits. Run the replacement and failed sequence-close regressions in owners.test.mjs with the shared failure/results cases. Check nested close, redirecting finalizers and all shared suspension cases
 in the deferred round. Individual .NET probes do not establish end-to-end
 program behavior.
 

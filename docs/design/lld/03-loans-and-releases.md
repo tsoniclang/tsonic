@@ -244,7 +244,7 @@ inline list sequence, or after installing the new value on replacement.
 This mechanism handles failures from cleanup. The source rule DROP03
 still excludes a hook that fails from its own written operation.
 
-If the verified last operation in a nonempty finalizer cannot complete,
+If any reached top-level operation in a finalizer cannot complete,
 emit no resumption dispatch for that guard. Otherwise restore the saved
 cleanup choices before dispatch. A pending result has the type of its own result slot. It may differ from
 the function result if a finalizer replaces it. Never publish to the caller
