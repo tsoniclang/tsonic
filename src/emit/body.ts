@@ -59,7 +59,7 @@ export class Writer {
             if (!code.reached(id)) break;
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
-            if (is<Copy>(op)) {
+            if (is<Copy>(op) || is<ArrayBuild>(op)) {
                 const append = extension(tree, this.ending, program, code, new Block(block.first + i, block.count - i));
                 if (append !== null) {
                     out.append(tree.addStatement(append.statement));

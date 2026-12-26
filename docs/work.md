@@ -78,7 +78,7 @@ round waits for this list to empty and for permission to use the machine.
 | 1 | Audit numeric conversions, constant forms, templates and command entry shapes against the shared tables. |
 | 2 | Borrowed public results and nested field loans, remaining adapter conversions, audit fallible release routes through nested handlers and partially constructed owners. |
 | 3 | Recursive layouts, boxed edges, iterative release, nested constant and union projections. |
-| 4 | Multi-part text extensions and list extension at a write. Check fallible resize and map replacement with slice 2. Compare shortest formatting with R26. |
+| 4 | Check multi-part text and list extension at a write against the measured shapes. Check fallible resize and map replacement with slice 2. Compare shortest formatting with R26. |
 | 5 | Moves out of captures and conditional capture storage, interface deliveries without a class, through slices or through projected loans, independent copy policies, recursive payload releases. |
 | 6 | Finish protected generator close, library task boundaries, external waits and event delivery. |
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |

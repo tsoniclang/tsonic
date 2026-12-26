@@ -197,7 +197,7 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 | `slice(p)`, `slice(p, q)` | the check of the positions, then a new text of these bytes |
 
 **Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. The emitter recognizes a copy of the held place, a text suffix,
-a two-part join and a store to the same place. Both removed temporaries
+a join and a store to the same place. Format multiple suffix parts using the same rules as a normal join. A single string passes directly. Removed temporaries
 must be single-use. Preserve the suffix before taking the mutable
 reference. Keep the ordinary join if a branch, release, call or flag
 change intervenes. When a moved list is spread into an empty destination

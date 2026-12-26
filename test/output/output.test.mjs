@@ -480,3 +480,25 @@ test("a public loan binds only the provider named in its result", () => {
     assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
     assert.match(root, /\(a0, a1\)\?; Ok\(unsafe \{ &\*result \}\)/);
 });
+
+test("text extension keeps the suffix ahead of the exclusive reference", () => {
+    const { project, diagnostic } = emit(`
+        export function grow(s: mut<string>, other: string): void {
+            s += other;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /words::extend\([^;]*, &mut /);
+});
+
+test("a copied prefix and one element reuse the destination list", () => {
+    const { project, diagnostic } = emit(`
+        export function append(n: int32): int32[] {
+            let items: int32[] = [1];
+            items = [...items, n];
+            return move(items);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /list::extend_one/);
+});

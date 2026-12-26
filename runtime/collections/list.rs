@@ -166,3 +166,6 @@ pub fn resize_try<T: crate::TryRelease + Clone>(
         Ok(())
     }
 }
+
+// Evaluate the entire suffix before borrowing the destination for a push.
+pub fn extend_one<T>(value: T, items: &mut Vec<T>) { add(items, value); }
