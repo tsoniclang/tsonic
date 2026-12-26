@@ -489,3 +489,15 @@ For a returned integer Range read start and end into the corresponding
 two-field record. Keep those operations on the link, including the
 conversion of each endpoint. The regex text Replacer bound admits a text
 argument where rustdoc shows the implementation for borrowed str.
+
+An owner bound such as `T: 'a` refers to the owner's stored lifetime.
+Retain it on the link when the lifetime is a parameter of this owner.
+The owner stores the type argument and a loan for the lifetime. Do not
+turn it into a static requirement or drop an unknown lifetime.
+
+For a projection on Self, look up the trait by rustdoc identity. Use the
+associated type only with one positive, direct implementation for the
+same owner and the same parameters in order. Resolve its concrete right
+side through the ordinary form reader, including loan checks. Leave
+specializations, associated types with parameters, nested projections and
+unresolved or competing definitions out with a reason.

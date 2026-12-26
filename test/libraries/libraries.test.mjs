@@ -16,6 +16,7 @@ pub mod child { pub fn pick(x: &super::Pair) -> i32 { x.left } }
 pub fn take<T: Clone>(x: T) -> T { x }
 pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
 pub struct Pair { pub left: i32, pub right: i32 }
+pub struct Held<'a, T: 'a>(&'a T);
 pub struct View<'a> { item: &'a Pair }
 pub fn as_view<'a>(x: &'a Pair) -> View<'a> { View { item: x } }
 pub struct Both<'a, 'b>(&'a Pair, &'b Pair);
@@ -24,7 +25,7 @@ pub fn interval() -> std::ops::Range<usize> { 1..4 }
 pub fn count() -> std::num::NonZero<usize> { std::num::NonZero::new(2).unwrap() }
 pub fn text(x: &str) -> std::borrow::Cow<'_, str> { std::borrow::Cow::Borrowed(x) }
 pub struct Counter(i32);
-impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<i32> { None } }
+impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<Self::Item> { None } }
 impl Pair { pub fn first(&self) -> i32 { self.left } }
 pub fn copied(x: &&i32) -> i32 { **x }
 pub fn offsets(i: usize) -> Option<(usize, isize)> { Some((i, -1)) }
@@ -191,6 +192,8 @@ export function main(): void {
         "export declare function iter(): Sequence<int32>;",
         "export declare function as_view(x: Pair): origins<View, x>;",
         "sequence(this: owned<Counter>): Sequence<int32>;",
+        "next(this: mut<Counter>): int32 | null;",
+        "export declare class Held<T>",
         "export declare function later(): Task<int32>;",
         "export type Alias = Pair;",
         "export const SIZE: int32 = 4;",
