@@ -242,10 +242,13 @@ results in `Ok`. The implementation selects the call convention for its slot, ju
   that walk. The typed deallocation follows every action on the payload,
   including on failure. Nonrecursive implementations finish directly.
 - **From a slice.** A slice as `Indexed<T>` has no object of a fixed size, and `dyn` needs one. If `delivery` has a slice for an interface type, the type is an enum with two arms, `Object(*const dyn …)` and `Slice(*const [T])`, and a call is a `match`. Only the interface types with such a delivery have this form.
-- **An interface without a class** has no value. Emit the trait without an impl. With no methods this needs only end.
-  With methods, use the closed requirements of the shared layout. Until the
-  shared program exposes those signatures, refuse with `RUST_UNSUPPORTED` when
-  no delivery supplies them.
+- **No reachable delivery.** In closed code no object can reach a call
+  through this interface. Its optional form may still carry absence. Emit
+  the trait with its end contract and no implementing methods. A slot call
+  has no successor in that arm. Keep preceding evaluations in place.
+  A Rust caller could supply a value through a public parameter. Until the
+  shared program provides signatures without a delivery, refuse that
+  boundary with `RUST_UNSUPPORTED` naming the function and the parameter.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 
 ## 8. Control flow
