@@ -372,6 +372,36 @@
           "calls": [{ "call": "run", "gives": 253 }]
         }
       ]
+    },
+    {
+      "rule": "A completed task propagates failure of releasing an unreceived result",
+      "cases": [
+        {
+          "name": "a-completed-task-drops-a-result-that-fails",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function child(fail: boolean): Task<void> {",
+            "    try { await later(); } finally { if (fail) throw new Error(\"drop\"); }",
+            "}",
+            "class Item {",
+            "    pending: Task<void>;",
+            "    constructor(fail: boolean) { this.pending = child(fail); }",
+            "}",
+            "async function make(fail: boolean): Task<Item> { return new Item(fail); }",
+            "export function run(fail: boolean): string {",
+            "    try { const task = make(fail); } catch (error) { return error.message; }",
+            "    return \"ok\";",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": "drop" },
+            { "call": "run", "with": [false], "gives": "ok" }
+          ]
+        }
+      ]
     }
   ]
 }

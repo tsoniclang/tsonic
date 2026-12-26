@@ -348,6 +348,28 @@
           "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 3003 }]
         }
       ]
+    },
+    {
+      "rule": "Reading a recursive optional arm twice leaves the owner intact for either tag",
+      "cases": [
+        {
+          "name": "borrow-a-recursive-arm-or-absence",
+          "source": [
+            "@reference class Node { n: int32; next: Node | null; constructor(n: int32) { this.n = n; this.next = null; } }",
+            "function value(node: Node | null): int32 { return node === null ? -1 : node.n; }",
+            "export function run(yes: boolean): int32 {",
+            "    const maybe: Node | null = yes ? new Node(42) : null;",
+            "    return value(maybe) + value(maybe);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 84 },
+            { "call": "run", "with": [false], "gives": -2 }
+          ]
+        }
+      ]
     }
   ]
 }
