@@ -10,6 +10,8 @@ import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
+import { parts } from "./operations/parts.js";
+import { Unpack, UnpackList } from "@core/operations/parts";
 import { Split } from "@core/operations/split";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
@@ -112,6 +114,7 @@ export class Writer {
         }
         if (is<InterfaceBuild>(op)) return view(tree, this.frame, program, code, op);
         if (is<ClosureBuild>(op)) return this.closures.make(tree, program, code, id);
+        if (is<Unpack>(op) || is<UnpackList>(op)) return parts(tree, this.frame, program, code, op);
         if (is<Split>(op)) return split(tree, this.frame, program, code, id);
         if (is<Find>(op)) return find(tree, this.frame, program, code, id);
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);

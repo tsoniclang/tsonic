@@ -31,6 +31,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         module.ts             the use lines and the order of the items
         names.ts              the final name of each binding
         numbers.ts            numeric literals
+        parts.ts              binding patterns for records and sequences
         statement.ts          statements, with the labels of blocks and loops
         strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks
@@ -97,7 +98,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           compute.ts            arithmetic, comparisons and tests as an operation
           list.ts               operations of lists and slices
           map.ts                operations of maps and sets
-          parts.ts              taking a record, an array or a list apart (not written yet)
+          parts.ts              taking a record, an array or a list apart
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
           ending.ts             how one value ends: a call of its release

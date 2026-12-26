@@ -1,5 +1,6 @@
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
+import type { Run } from "./run.js";
 import type { Block } from "./block.js";
 import type { Expression } from "./expression.js";
 import type { Parameter } from "./type.js";
@@ -158,7 +159,7 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export type Statement = Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.
@@ -214,5 +215,44 @@ export class Pair implements ImplicitlyCopyable {
         this.first = first;
         this.second = second;
         this.value = value;
+    }
+}
+
+export class Destination implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly target: Id<Binding>;
+    constructor(position: uint32, target: Id<Binding>) {
+        this.position = position;
+        this.target = target;
+    }
+}
+
+export class Remainder implements ImplicitlyCopyable {
+    readonly count: Id<Binding> | null;
+    readonly skipped: Id<Binding> | null;
+    readonly tail: Id<Binding> | null;
+    readonly fixed: boolean;
+
+    constructor(count: Id<Binding> | null, skipped: Id<Binding> | null, tail: Id<Binding> | null, fixed: boolean) {
+        this.count = count;
+        this.skipped = skipped;
+        this.tail = tail;
+        this.fixed = fixed;
+    }
+}
+
+export class Decompose implements ImplicitlyCopyable {
+    readonly owner: Id<Expression>;
+    readonly named: Run<Destination>;
+    readonly rest: Remainder | null;
+    readonly width: uint32;
+    readonly flatten: boolean;
+
+    constructor(owner: Id<Expression>, named: Run<Destination>, rest: Remainder | null, width: uint32, flatten: boolean) {
+        this.owner = owner;
+        this.named = named;
+        this.rest = rest;
+        this.width = width;
+        this.flatten = flatten;
     }
 }

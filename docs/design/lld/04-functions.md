@@ -275,7 +275,7 @@ An absent item is an item: the answer of `next` says that there is one, not its 
 | Operation | Output |
 | --- | --- |
 | `Unpack` | `let Pair { left, right } = pair;`. No struct has a `Drop`, so Rust allows it, and no hook runs. |
-| `UnpackList` | `count` is read first. An element that has a name is taken with `take`, those in gaps and behind the last position are moved into a list by functions of `runtime/collections/list`, and `spent` gives the block of the list back. Numbers are only read. |
+| `UnpackList` | Save the list count before consuming elements. With a rest, drain the bounded prefix once, then move the original list to the tail. Otherwise consume the iterator. Gaps retain their original order in the skipped slot. A fixed array uses its owning iterator. A missing position gives `None` until the separate `Bound` or default. |
 | `Split` | `split_check(…)?`, then two slices from the same address: `first_part`, `second_part` |
 | `SharedStep` in a place | a `match` over the arms ([part 2](02-values.md#4-absence-and-unions)) |
 | `Test` with several arms | [part 2](02-values.md#4-absence-and-unions) |

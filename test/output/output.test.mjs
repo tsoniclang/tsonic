@@ -316,3 +316,15 @@ export function add(n: int32, x: int32): int32 {
     assert.match(code, /Space::<Captures_/);
     assert.match(code, /function::end::<Captures_/);
 });
+
+test("a list rest takes the old buffer after a bounded drain", () => {
+    const { project, diagnostic } = emit(`
+export function rest(values: owned<int32[]>): int32[] {
+    const [first, , ...tail] = move(values);
+    return move(tail);
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /source\.drain\(\.\.source\.len\(\)\.min\(2\)\)/);
+    assert.doesNotMatch(code, /remove\(0\)/);
+});

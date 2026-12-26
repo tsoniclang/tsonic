@@ -1,7 +1,8 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { decompose } from "./parts.js";
+import { Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -39,7 +40,8 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Pause>(row)) return pause(out, tree, row);
     if (is<Handled>(row)) return handled(out, tree, row);
     if (is<Guarded>(row)) return guarded(out, tree, row);
-    if (is<Storage>(row)) storage(out, tree, row);
+    if (is<Decompose>(row)) decompose(out, tree, row);
+    else if (is<Storage>(row)) storage(out, tree, row);
     else if (is<Destroy>(row)) {
         destroy(out, tree, row);
     } else if (is<Construction>(row)) {
