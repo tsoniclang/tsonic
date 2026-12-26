@@ -1,7 +1,7 @@
 // Create a fresh Rust input package for one generation of the native command.
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { commandSources } from "./command-package.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -79,7 +79,7 @@ export async function nativeCommand(destination, runtime, node) {
     for (const stem of files.keys()) if (!inputs.has(stem + ".ts")) throw Error("Unknown compiler module " + stem);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
     if (process.argv.length !== 5) throw Error("Usage: node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME NODE_RUST");
     await nativeCommand(...process.argv.slice(2).map(path => resolve(path)));
 }
