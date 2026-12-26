@@ -18,13 +18,22 @@ No setting selects an alternative heap. No allocator optimization has been
 approved by choosing this representation.
 
 The contract comes from the [shared language and compiler](https://github.com/tsoniclang/tsonic/tree/main/spec/current).
-[Coverage and outstanding differences](coverage.md) identify the shared
-revision used here and its mapping to these chapters.
+[Coverage](coverage.md) maps the shared rules to these chapters.
 In this design a numbered part refers to the local low-level design. A
 shared part refers to that specification. See the [decision record](../decisions.md)
 and [implementation plan](../work.md).
 
 ## 2. Direction and owners
+
+The C# backend borrows [rows and layouts](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/00-core-and-program.md#7-program)
+from `Program`. A [`Kind`](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/01-source-to-signatures.md#6-types)
+identifies a position in the shared type vocabulary. Use its queries for
+numeric domains and library families.
+
+[Part 1](lld/01-output.md#3-names-and-source-locations) groups generated
+methods by source module and splits large files at member boundaries.
+The compiler project disables the trim, AOT and single-file analyzers,
+while NativeAOT publication retains the IL checks.
 
     project and installed assemblies -> descriptions -> shared compiler
     Program -> entry reach -> verified links -> layout -> C# tree -> source files
@@ -49,11 +58,11 @@ release rules. Report an incompatible boundary before emitting the project.
 | Shared compiler | Check declarations, evaluate required constants and code, close generic instances and verify every ownership, failure and thread rule | Shared parts 0–25 |
 | `src/selection/` | Use the selected roots and shared reach, bind ids to native members before choosing representations | [1. Output](lld/01-output.md) |
 | `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](lld/02-values.md), [3. Loans and releases](lld/03-loans-and-releases.md) |
-| `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks and threads](lld/05-tasks-and-threads.md) |
+| `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks, sequences and threads](lld/05-tasks-and-threads.md) |
 | `src/tree/` and `src/printer/` | Typed C# units and their text, escaping and source positions | [1](lld/01-output.md) |
 | `src/runtime/` | Target services used by emitted code, in C# except shared data and pattern grammar | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
 | `src/project/` | Generated entry and source set | [1](lld/01-output.md) |
-| `platform/` | The shared compiler's private host primitives for this target | [8. Tests and self-build](lld/08-tests.md) |
+| `platform/` | The shared compiler's private host primitives for this target | [8. Tests](lld/08-tests.md) |
 | `test/` and `scripts/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
 
 Only `command` imports both `libraries` and `src`. Neither imports the other.
@@ -102,7 +111,7 @@ generated code in a single project. Only the user owns project files.
 | Tasks | Native .NET 11 runtime async. A thread-owned dispatcher resumes waits on their owner. Lose a task owner and inject close at the innermost wait. A call as a statement instead hands its task to that thread. Keep nested tasks and results with a `then` method as values. |
 | Shared state | `Thread`, `Interlocked` and native lock primitives, with the language's guard against same-thread reentry. Last-owner cleanup and weak upgrade cannot depend on a collector. |
 | Text, maps and patterns | UTF-16 storage with scalar positions. Unicode 17.0, number text, insertion order across removals and the shared pattern semantics are fixed. Use platform primitives wherever they produce those results. |
-| GPU | C# provides no GPU support. Normal package selection applies. | [9. Scope](lld/09-kernels.md) |
+| GPU | C# provides no GPU support. Normal package selection applies. | [9. GPU support](lld/09-kernels.md) |
 
 Use the platform result where the language leaves room, including ordinary
 math library rounding, elapsed time and completion of an already-ready wait.
@@ -112,6 +121,12 @@ from .NET or the native scheduling model. A detectable platform limitation
 has a [target diagnostic](lld/07-command.md). A difference that can only
 arise at runtime is documented at that boundary. Never weaken the shared
 checks to make a target pass.
+
+The [Node provider](https://github.com/tsoniclang/node-csharp/blob/main/docs/HLD.md#workers-and-message-ports)
+transfers a port with its queued input, writes and attached descriptors.
+On macOS it retains the descriptors through receipt. With the default
+.NET 11 provider on macOS, [TLS 1.3 alone](https://github.com/tsoniclang/node-csharp/blob/main/docs/differences.md)
+gives `ERR_TLS_INVALID_PROTOCOL_VERSION`.
 
 ## 5. Evidence and conditions for revisiting a choice
 
@@ -140,8 +155,8 @@ Use one subject per file, at most 600 lines, preferably 500. At most 20
 direct units per folder, preferably 15. Exclude one public library entry file per module name. Same-stem native companions and
 facts count together. Group by subject, omit repeated prefixes, and keep
 tests in their subject folders. No numbered source shards. The numbers
-on the design parts are navigation. The directory inventories in parts
-1–9 describe planned files. A changed boundary or file needs a design edit
+on the design parts are navigation. The directory inventories in the low-level design
+describe the files of this target. A changed boundary or file needs a design edit
 before implementation.
 
 Shared cases have one expected result and no target exemptions. Native

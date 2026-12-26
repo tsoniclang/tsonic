@@ -1,4 +1,4 @@
-# 9. C# target scope
+# 9. GPU support
 
 C# has no GPU support. A package that does not list C# as a target
 fails the ordinary package check at import. The backend has no device

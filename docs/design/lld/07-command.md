@@ -7,6 +7,10 @@ owns the arguments, project, diagnostics and replacement of output. The npm
 distribution below uses its host table. Package contents and
 minimum system versions still require a release check.
 
+Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
+Its single ordered set includes every installation path and the resolved
+package folder, even when several paths identify the same installation.
+
 ## 1. Installing and building
 
 Use a project folder with npm. Install the launcher once and each backend
@@ -255,7 +259,7 @@ to package preparation. Check an installed project including imports and
 subpaths. Compare the handbook's complete examples separately from intended
 diagnostics and fragments. The language checker owns all semantic judgments.
 
-## 7. Private compiler platform
+## 6. Private compiler platform
 
 The two command source sets use the same shared inventory and logical
 module names. The bootstrap set uses the shared declarations and JavaScript

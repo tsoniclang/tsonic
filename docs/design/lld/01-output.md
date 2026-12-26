@@ -514,7 +514,7 @@ P means the public form of a component. These rules govern the C# caller only. R
 | Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
 | Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous layout-compatible data with no retention. Otherwise P[]. | Pin only for the call. Otherwise copy in order, keep storage through completion and write mutable elements back before release. |
 | Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
-| Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> in. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. CLR order is unspecified. Export an array when order matters. |
+| Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> for read or owned inputs. Mutable inputs use ref Dictionary<K,V>, ref HashSet<K>. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. CLR order is unspecified. Export an array when order matters. |
 | Sequence, AsyncSequence | IEnumerable<P>, IAsyncEnumerable<P> out only | Each step copies the item. Dispose or DisposeAsync closes the cursor once. Accept arrays instead of input cursors. |
 | Reference class | Sealed handle named for the source class, both ways | One handle per live identity. Borrow for a call or transfer the owner. IDisposable runs the same release as source scope exit. Constant time excluding cleanup. Use exported functions for operations. |
 | Error | System.Exception | Copy message text in either direction. |

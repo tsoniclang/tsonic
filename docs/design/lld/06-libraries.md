@@ -4,7 +4,7 @@ The reader runs before the shared check. It reads metadata as bytes without
 loading assemblies. The emitter consumes the checked external ids and the
 selected links. [Part 14 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md)
 owns the meaning and validation of facts. The reader cannot add a language
-rule. [Our packages](../../libraries.md) use this same interface.
+rule. [Our packages](../../libraries.md) use this same interface, including the [worker transfer and TLS rules](../HLD.md#4-native-forms-and-necessary-differences).
 
 ## 1. Native files
 
@@ -62,8 +62,8 @@ id as `render.ts`.
   Before writing, check visible fields of reached named native types with
   the SDK Roslyn reader. Bind closed field types and require a public instance
   member. Report CSHARP_LINK at the declared field for absence or mismatch.
-  Skip private containment slots. Positional tuple products need no named
-  type. The temporary reader never builds or runs supplier code.
+  Use `Field.restricted` to skip private containment slots, independently
+  of `readonly`. Positional tuple products need no named type. The temporary reader never builds or runs supplier code.
   A declared owner with platform release supplies an immediate `Dispose()`.
   For a consuming owner argument, save the managed object in a local.
   Convert all arguments in order before detaching any owned handles.

@@ -3,7 +3,7 @@
 ## 1. Limits and files
 
 These are requirements for implementation. The [measurements](../measurements.md)
-are trials of individual choices. No target test results exist.
+are trials of individual choices.
 
 Keep each handwritten file at or below 600 lines. A folder holds at most
 20 direct units. Subfolders and one public entry file per library module do not count. Companions of the same module,
@@ -217,6 +217,8 @@ Clients share a runtime only for identical runtime file sets and message
 requirements. Each client gets a child namespace of its profile. Caller.cs reads only method names and inputs, resolves parameter
 types on the published class, runs under the public Host when present and
 writes answers separately from console output. The runner alone sees the
-expected answers. There is no assumed pending set. Missing fixture links
-and unsupported cases fail this test until addressed or individually
-recorded. These tests require the full build budget.
+expected answers. The pending list is empty. Missing fixture links and
+unimplemented cases fail this test. These tests require the full build budget.
+
+Run the shared `scripts/handbook.mjs --target=csharp` for handbook
+examples. It uses `scripts/handbook-native.mjs` with the C# command.

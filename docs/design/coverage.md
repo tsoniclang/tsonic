@@ -14,8 +14,8 @@ and `GENERICS` fix what can be passed, kept, instantiated, finished or
 released. `BOUNDARIES` and the shared HLD identify the layer that may
 decide each question. `TESTING` gives the required witnesses. An existing
 source refusal stays with the shared compiler. A CLR constraint on a
-valid program needs an evidenced target refusal at a use. A missing
-operation during construction uses the temporary unsupported code only.
+valid program needs an evidenced target refusal at a use. Missing support
+for a required operation is a compiler defect. C# has no pending cases.
 
 ## Low-level design
 
@@ -52,19 +52,18 @@ operation during construction uses the temporary unsupported code only.
 | [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
 | [30 Memory](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
 
-## Outstanding alignment
+## Shared decisions
 
-* Shared part 17 describes a managed array as list backing. The
-  native representation requires a copy to an exact CLR array even when
-  full. Retain explicit conversion, visible alias and mutation behavior.
+* Shared part 17 requires copying a native list to an exact CLR array
+  even when full. Retain explicit conversion, visible alias and mutation
+  behavior.
 * Growth beyond a `uint32` count exhausts storage and ends the program.
   Exempt one public entry file per library module from the 20-unit count.
-* Parts 13 and 21 must allow local C# files compiled with the generated sources. The command reads
+* Part 13 puts local C# files in the same SDK project as the generated sources. The command reads
   metadata and reports missing or stale builds with the exact remedy.
 * Part 14 requires agreement with platform overload selection. A metadata
   reader without the SDK compiler in the checking process needs an exact
   supported subset and separate validation against the SDK. Do not guess
   at a binding the metadata cannot establish.
-* Immediate close has to be documented for C# alongside the rules for
-  other targets. No shared relaxation is needed. The [decision record](../decisions.md)
+* Shared part 15 specifies immediate close on C#, Mojo and Rust. The [decision record](../decisions.md)
   distinguishes project choices still awaiting review.
