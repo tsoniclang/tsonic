@@ -129,7 +129,16 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `output/output` | the files and links of a target, their paths, what a target refuses | writing |
 | `output/destination` | whether the place of the output is free or can be replaced, FILE04, the text of the marker | changing anything |
 | `output/write` | writing the output, replacing the older one, and what remains after an error | what is in it |
+| `output/line` | names that need no quoting and the shell command following a build | selecting a tool or its arguments |
 | `output/create` | the files of `new` | the files of the platform, which the target gives |
+
+**The next command.** An application build prints the executable line
+without an introductory phrase. Each target supplies the program and
+arguments. `commandLine` separates them with one space. It quotes each
+word outside `plainName` with single quotes for a POSIX shell, closing
+and reopening them around an escaped apostrophe. A relative path starting
+with a dash gets a leading `./` before quoting so it stays a path.
+A library build prints no command.
 
 **Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/rows/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
