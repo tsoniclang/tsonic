@@ -15,6 +15,7 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
     private uint used;
     private uint count;
 
+    internal readonly bool HasStorage => entries != null;
     internal readonly uint Count() => count;
 
     internal MapBlock<K, V, Policy, Values> Take()
@@ -32,6 +33,7 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
 
     internal void End()
     {
+        if (!HasStorage) return;
         try { Clear(); }
         finally
         {

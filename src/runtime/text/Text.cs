@@ -47,6 +47,7 @@ internal unsafe partial struct Text
         this = next;
     }
 
+    internal readonly bool Counted => TextBlock.Counted(block);
     internal static bool IsEmpty(Text value) => value.units == 0;
     internal static uint Units(Text value) => value.units;
     internal static uint Width(uint code) => code < 0x10000 ? 1u : 2u;

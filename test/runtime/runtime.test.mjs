@@ -47,6 +47,10 @@ class Probe
     static void Main()
     {
         ListBlock<int, PlainItems<int>> list = default;
+        if (list.HasStorage) throw new Exception();
+        list.End();
+        list.Reserve(2);
+        if (!list.HasStorage || list.Count() != 0) throw new Exception();
         list.Add(3);
         list.Insert(0, 4);
         list.Reserve(1024);
@@ -58,6 +62,7 @@ class Probe
         list.Resize(10, 8);
         var moved = list.Take();
         list.End();
+        if (list.HasStorage || !moved.HasStorage) throw new Exception();
         if (moved.At(9) != 8 || moved.At(0) != 4) throw new Exception();
         moved.End();
     }
@@ -80,14 +85,14 @@ class Probe
         Text constant = Text.Literal("abc");
         var alias = constant.Copy();
         constant.End();
-        if (Text.CodeAt(alias, 2) != 'c') throw new Exception();
+        if (alias.Counted || Text.CodeAt(alias, 2) != 'c') throw new Exception();
         alias.End();
         var source = Text.Concat([Text.Part.Of(Text.Literal("β")), Text.Part.Of(Text.Literal("𐀀"))]);
         var at = Text.At16(source, 1).Value;
         if (Text.At16(source, 2).HasValue) throw new Exception();
         var part = Text.Slice(source, at);
         source.End();
-        if (Text.Code(at) != 65536 || Text.CharacterCount(part) != 1) throw new Exception();
+        if (!part.Counted || Text.Code(at) != 65536 || Text.CharacterCount(part) != 1) throw new Exception();
         if (Text.Offset16(Text.Literal("β𐀀"), at) != 1) throw new Exception();
         try { Text.Offset16(part, at); throw new Exception(); }
         catch (Fault error) when (error.Message == Messages.Foreign) {}
@@ -108,6 +113,10 @@ class Probe
     static void Main()
     {
         MapBlock<uint, int, ScalarKey<uint>, PlainItems<int>> map = default;
+        if (map.HasStorage) throw new Exception();
+        map.End();
+        map.Reserve(2);
+        if (!map.HasStorage || map.Count() != 0) throw new Exception();
         for (uint i = 0; i < 100; ++i) map.Put(i, (int)i);
         for (uint i = 1; i < 90; ++i) map.Remove(i);
         map.Put(1, -1);

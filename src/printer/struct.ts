@@ -95,10 +95,14 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     variantCopy(lines, item);
     lines.add("    internal void End()");
     lines.add("    {");
+    lines.add("        switch (Tag)");
+    lines.add("        {");
+    lines.add("            case 0: return;");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const armIndex = item.tags[i];
-        if (item.fields[i].storage()) lines.add(`        if (Tag == ${armIndex}U) Data.a${armIndex}.End();`);
+        if (item.fields[i].storage()) lines.add(`            case ${armIndex}U: Data.a${armIndex}.End(); break;`);
     }
+    lines.add("        }");
     lines.add("        this = default;");
     lines.add("    }");
 }
@@ -125,6 +129,23 @@ function backing(lines: mut<string[]>, item: Struct): void {
     } else lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);
 }
 
+// Skip all field ends together only when every owned field can prove it
+// has no work. Even a row of literals must still clear its value fields.
+function endCondition(item: Struct): string {
+    let tests: string[] = [];
+    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+        const type = item.fields[i];
+        if (!type.storage()) continue;
+        if (type.indirect || type.erased || item.properties.has(i)) return "";
+        if (type.union) tests.add(`f${i}.Tag != 0`);
+        else if (type.keyword === "Text") tests.add(`f${i}.Counted`);
+        else if (type.keyword === "Position") tests.add(`f${i}.Source.Counted`);
+        else if (type.table || (type.block && type.inlineStorage.isEmpty)) tests.add(`f${i}.HasStorage`);
+        else return "";
+    }
+    return tests.count > 1 ? tests.join(" | ") : "";
+}
+
 function recordStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
@@ -146,6 +167,10 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     lines.add("    internal void End()");
     lines.add("    {");
     if (item.type.separate) lines.add("        if (data == null) return;");
+    else {
+        const condition = endCondition(item);
+        if (!condition.isEmpty) lines.add(`        if (!(${condition})) { this = default; return; }`);
+    }
     let n = item.fields.count;
     while (n !== 0) {
         n -= 1;

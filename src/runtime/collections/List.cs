@@ -97,6 +97,7 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
 
     internal void End()
     {
+        if (!HasStorage) return;
         try { Clear(); }
         finally
         {
@@ -111,6 +112,7 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
         this = next;
     }
 
+    internal readonly bool HasStorage => data != null;
     internal readonly uint Count() => count;
     internal readonly Slice<T> Part() => new(data, count);
     internal readonly Slice<T> Part(uint start) => Part().Part(start);
