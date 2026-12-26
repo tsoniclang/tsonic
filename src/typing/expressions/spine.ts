@@ -4,7 +4,8 @@ import { Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
-import { issueNUM01 } from "../../diagnostics/codes.js";
+import { Assignment } from "../../syntax/nodes/statement.js";
+import { issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -249,9 +250,10 @@ class Spine {
         } else if (is<Conditional>(data)) {
             this.conditional(context, request, data, reports);
         } else if (is<Index>(data)) {
-            this.calls.stack.push(new Subscript(node));
-            this.calls.stack.push(new Selector(request, data.index.of(node)));
-            this.calls.stack.push(request.child(data.receiver.of(node), null));
+            this.calls.subscript(request, node, data, false);
+        } else if (is<Assignment>(data)) {
+            reports.report(Finding.plain(issueUNSAFE02, syntax.span(node), null));
+            this.calls.stack.results.append(faulty(context, rows, node));
         } else if (is<Member>(data) && !context.bindings.pointed(node)) {
             const receiver = data.receiver.of(node);
             this.calls.stack.base = ungroup(syntax, receiver);

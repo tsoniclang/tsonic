@@ -84,7 +84,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
         return new Convert(op.result, conversion, map.operand(op.operand), map.fails(position, op.fails));
     }
     if (is<Bound>(op)) {
-        return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails));
+        return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails), op.acknowledged);
     }
     if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails, op.misses);
     if (is<Test>(op)) return test(fields, map, op, rows);

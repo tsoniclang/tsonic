@@ -447,9 +447,12 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 native installations made by the Mojo backend, a directory with the
 four runtime libraries and the corresponding notices. Use a fresh
 directory under `.temp` each time. Require one exact version across all
-eleven archives. A trial can start while one native compiler still builds
+fourteen archives. A trial can start while one native compiler still builds
 by giving `-` for that installation. This trial includes the launcher,
-the available backend and binary, and all six libraries. Run the full
+the available backend and binary, and all nine libraries. Each backend has
+its own Node and globals packages. Pack JSON, SIMD, GPU, memory and
+pointers as their own packages. GPU imports SIMD. A package can supply
+different targets, as in [part 30](30-memory.md). Run the full
 release preparation with both installations before publication.
 
 Pack only the native commands. The installation tree of each command

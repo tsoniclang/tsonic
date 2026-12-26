@@ -12,7 +12,7 @@ import { appendText, createText, finishText, type TextPieces } from "../../platf
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
 import { AllowedText, AllowedTruth, type AllowedValue, type Condition, Residual } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
-import { Arrow, Call, Construct } from "../../syntax/nodes/expression.js";
+import { Arrow, Call, Construct, Index } from "../../syntax/nodes/expression.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -31,23 +31,23 @@ import type { DirectCall, ExpressionId, TypedExpression } from "../rows/expressi
 import { leftOut } from "../inference/overloads.js";
 import type { Selected } from "../rows/targets.js";
 
-// The call or the construction in `unsafe(() => call)`.
-function written(bindings: Bindings, whole: Invocation): NodeId | null {
+// Unpack the direct body only. The caller checks the operation in its ordinary context.
+export function written(bindings: Bindings, whole: Invocation): NodeId | null {
     const syntax = bindings.syntax();
     if (whole.supplied !== null || whole.count() !== 1) return null;
     const arrow = ungroup(syntax, whole.argument(bindings, 0));
     const data = syntax.production(arrow);
-    if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null) return null;
-    const body = ungroup(syntax, data.body.of(arrow));
-    return is<Call | Construct>(syntax.production(body)) ? body : null;
+    if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null || data.suspension !== null) return null;
+    return ungroup(syntax, data.body.of(arrow));
 }
 
 // The call that is acknowledged. It gives its result to the whole `unsafe(…)`, and there is no function.
-export function acknowledged(context: Context, whole: Invocation, reports: mut<Reports>): Invocation | null {
+export function acknowledged(context: Context, whole: Invocation, reports: mut<Reports>): Invocation | NodeId | null {
     const syntax = context.bindings.syntax();
     const site = syntax.span(whole.node);
     const call = written(context.bindings, whole);
     const data = call === null ? null : syntax.production(call);
+    if (call !== null && is<Index>(data)) return call;
     if (call === null || !is<Call | Construct>(data)) {
         reports.report(Finding.plain(issueUNSAFE02, site, null));
         return null;

@@ -24,12 +24,14 @@ export class Plan implements Entries {
     private readonly source: string;
     // The folder of the output. It need not exist yet.
     readonly output: string;
+    readonly test: boolean;
     entries: Entry[];
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
     private natives: Map<string, string>;
 
-    constructor(folder: string, source: string, output: string) {
+    constructor(folder: string, source: string, output: string, test: boolean) {
+        this.test = test;
         this.folder = folder;
         this.source = source;
         this.output = output;

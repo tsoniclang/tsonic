@@ -1,7 +1,7 @@
 import { IdList } from "../../base/identity/list.js";
 import { onlyArgument } from "../inputs/callee.js";
 import { indexLimit } from "../rows/bounds.js";
-import { issueCALL02, issueINDEX02 } from "../../diagnostics/codes.js";
+import { issueCALL02, issueINDEX02, issueUNSAFE02 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -193,7 +193,12 @@ export function factory(context: mut<Context>, node: NodeId, callee: NodeId, lis
 export class Subscript implements ImplicitlyCopyable {
     readonly node: NodeId;
 
-    constructor(node: NodeId) { this.node = node; }
+    private readonly trusted: boolean;
+
+    constructor(node: NodeId, trusted: boolean) {
+        this.node = node;
+        this.trusted = trusted;
+    }
 
     // The value behind a key.
     private entry(context: Context, rows: mut<TypedRows>, base: ExpressionId, key: ExpressionId,
@@ -220,8 +225,12 @@ export class Subscript implements ImplicitlyCopyable {
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
         const site = syntax.span(left.node);
-        if (types.kind(left.type).same(kindMap)) return this.entry(context, rows, base, index, reports);
         const growing = lengthVaries(types.kind(left.type));
+        if (this.trusted && !growing && !types.kind(left.type).same(kindArray)) {
+            reports.report(Finding.plain(issueUNSAFE02, syntax.span(this.node), null));
+            return null;
+        }
+        if (types.kind(left.type).same(kindMap)) return this.entry(context, rows, base, index, reports);
         if (!growing && !types.kind(left.type).same(kindArray)) {
             reports.report(Finding.difference(issueINDEX02, site, null, "Array", term(context, left.type)));
             return null;
@@ -247,6 +256,8 @@ export class Subscript implements ImplicitlyCopyable {
         const bound = proved || (known !== null && size !== null) ? null : growing ? left.type : extent;
         const element = new Element(base, index, known, bound, access);
         const type = types.argument(left.type, 0);
-        return rows.expression(this.node, type, element);
+        const id = rows.expression(this.node, type, element);
+        if (this.trusted) rows.acknowledge(id);
+        return id;
     }
 }

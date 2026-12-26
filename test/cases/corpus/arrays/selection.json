@@ -63,6 +63,105 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "only one direct array, list or slice access may acknowledge its range",
+      "cases": [
+        {
+          "name": "acknowledged-slice-write",
+          "source": "function set(a:mut<Slice<int32>>,i:uint32):void{unsafe(()=>(a[i]=3));unsafe(()=>a[i]+=2);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "acknowledged-fixed-read",
+          "source": "function get(a:int32[4],i:uint32):int32{return unsafe(()=>a[i]);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "acknowledged-short-circuit",
+          "source": "function set(a:mut<boolean[]>,i:uint32):void{unsafe(()=>a[i]&&=false);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "acknowledged-out-of-range",
+          "source": "function get(a:int32[2]):int32{return unsafe(()=>a[2]);}export function main(): void {}",
+          "refused": [
+            {
+              "code": "INDEX01",
+              "at": "2",
+              "start": 51,
+              "end": 52,
+              "related": [
+                {
+                  "at": "a",
+                  "start": 49,
+                  "end": 50
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "acknowledged-map-read",
+          "source": "function get(a:Map<string,int32>,k:string):int32{return unsafe(()=>a[k]);}export function main(): void {}",
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "unsafe(()=>a[k])",
+              "start": 56,
+              "end": 72
+            }
+          ]
+        },
+        {
+          "name": "acknowledged-map-write",
+          "source": "function set(a:mut<Map<string,int32>>,k:string):void{unsafe(()=>a[k]=1);}export function main(): void {}",
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "unsafe(()=>a[k]=1)",
+              "start": 53,
+              "end": 71
+            }
+          ]
+        },
+        {
+          "name": "acknowledged-compound-expression",
+          "source": "function get(a:int32[],i:uint32):int32{return unsafe(()=>a[i]+1);}export function main(): void {}",
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "unsafe(()=>a[i]+1)",
+              "start": 46,
+              "end": 64
+            }
+          ]
+        },
+        {
+          "name": "acknowledged-arrow-argument",
+          "source": "function get(a:int32[]):int32{return unsafe((i:uint32)=>a[i]);}export function main(): void {}",
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "unsafe((i:uint32)=>a[i])",
+              "start": 37,
+              "end": 61
+            }
+          ]
+        },
+        {
+          "name": "acknowledged-write-has-no-result",
+          "source": "function get(a:mut<int32[]>,i:uint32):int32{return unsafe(()=>a[i]=1);}export function main(): void {}",
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "unsafe(()=>a[i]=1)",
+              "start": 51,
+              "end": 69
+            }
+          ]
+        }
+      ]
     }
   ]
 }

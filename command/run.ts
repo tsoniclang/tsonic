@@ -131,7 +131,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    let plan = new Plan(folder, settings.layout.source, join(folder, settings.layout.output));
+    let plan = new Plan(folder, settings.layout.source, join(folder, settings.layout.output), request.test);
     target.configure(own, plan);
     const writes = settings.main !== null || plan.entries.count > 0;
     checkEntries(settings, plan, own);

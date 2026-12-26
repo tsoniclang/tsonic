@@ -85,5 +85,5 @@ export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void
     const limit = action.limit;
     const size: Taken = is<Id<Local>>(limit) ? frame.slot(limit) : extentOf(frame, limit);
     const count = operand(frame, size);
-    frame.emit(new Origin(node, roleWritten), new Bound(index, count, action.source, true));
+    frame.emit(new Origin(node, roleWritten), new Bound(index, count, action.source, true, false));
 }

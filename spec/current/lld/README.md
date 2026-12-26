@@ -34,6 +34,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 27 | declaration and member attributes | [27-attributes.md](27-attributes.md) | in progress |
 | 28 | one access without a bounds check | [28-access.md](28-access.md) | in progress |
 | 29 | vectors on the processor | [29-simd.md](29-simd.md) | in progress |
+| 30 | storage and addresses | [30-memory.md](30-memory.md) | in progress |
 | | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) | built |
 | | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | built |
 

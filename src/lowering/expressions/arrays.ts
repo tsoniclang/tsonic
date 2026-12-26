@@ -173,7 +173,7 @@ export class Snapshot implements ImplicitlyCopyable {
             const left = operand(frame, index);
             const right = operand(frame, length);
             const source = rows.expressions.at(part.base).node;
-            check = frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, source, true)).position;
+            check = frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, source, true, rows.acknowledged(this.id))).position;
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));
         frame.remember(this.id, step);

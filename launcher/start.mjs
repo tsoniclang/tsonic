@@ -5,8 +5,8 @@ import { configured } from "./settings.mjs";
 
 const help = `Usage: tsonic new [target] [--library NAME]
        tsonic help <target>
-       tsonic check [target] [--diagnostics COUNT]
-       tsonic build [target] [--diagnostics COUNT]
+       tsonic check [target] [--test] [--diagnostics COUNT]
+       tsonic build [target] [--test] [--diagnostics COUNT]
        tsonic --help | --version`;
 
 function usage(message) {

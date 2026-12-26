@@ -1,8 +1,10 @@
 import { Literal, integerLiteral, floatLiteral } from "../tokens/leaves.js";
-import { UnaryOperator, unaryAwait, unaryLogicalNot, BinaryOperator, binaryAdd, binarySubtract,
+import { AssignmentOperator, UnaryOperator, unaryAwait, unaryLogicalNot, BinaryOperator, binaryAdd, binarySubtract,
     binaryMultiply, binaryDivide, binaryRemainder, binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft,
     binaryShiftRight, binaryShiftRightUnsigned, binaryPower } from "../tokens/operation-roles.js";
 import { is, type uint32 } from "../../platform/core.js";
+import type { Assignment } from "../nodes/statement.js";
+import { write } from "../events/statement-data.js";
 import type { Children } from "../events/events.js";
 import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, FieldValue, Index, RecordLiteral, Spread, Template, Unary,
     type Expression } from "../nodes/expression.js";
@@ -27,7 +29,8 @@ function arithmetic(operation: BinaryOperator): boolean {
 
 export function fieldValue(parts: Children): FieldValue { return new FieldValue(parts.at(0), parts.at(1)); }
 
-export function expression(operation: Operation, parts: Children): Expression {
+export function expression(operation: Operation, parts: Children): Expression | Assignment {
+    if (is<AssignmentOperator>(operation)) return write(parts, operation);
     if (is<BinaryOperator>(operation)) {
         const constant = arithmetic(operation) && literal(parts, 0) && literal(parts, 1);
         return new Binary(operation, parts.at(0), parts.at(1), constant);

@@ -117,7 +117,7 @@ What .NET does not say in its metadata, such as whether an input is kept, follow
 
 ## 6. Not in these forms
 
-Vectors for SIMD, memory that is not set to zero first, a prescribed layout or alignment, and memory at a given address (`unsafe`). Each needs its own design. None of them changes the three forms.
+[Part 29](29-simd.md) defines processor vectors in `@tsonic/simd`. [Part 30](30-memory.md) defines unfilled storage in `@tsonic/memory` and explicit addresses and allocation in `@tsonic/pointers`. [Part 27](27-attributes.md) defines alignment requests. None changes the three array forms.
 
 ## 7. The frontend
 

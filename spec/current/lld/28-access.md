@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | `syntax/expressions/expressions`, `syntax/grammar/precedence`, `syntax/tree/expression-data` | Read a single assignment as the body of an arrow, using the ordinary assignment node and operator | Deciding what the callee means |
 | `typing/calls/externals` | Unpack a direct synchronous acknowledgement by the identity of the operation | A permission inherited by children |
-| `typing/expressions/calling`, `typing/collections/arrays` | Check a read with the ordinary subscript rules | Changing the rights of the place |
-| `typing/bodies/check`, `typing/statements/assignment` | Check a write with the ordinary assignment rules | Making assignment a general expression |
+| `typing/expressions/calling`, `typing/expressions/spine`, `typing/collections/arrays` | Check a read with the ordinary subscript rules | Changing the rights of the place |
+| `typing/bodies/check`, `typing/statements/assignment`, `typing/rows/statements` | Check a write with the ordinary assignment rules | Making assignment a general expression |
 | `typing/rows/body`, `lowering/expressions/arrays` | Associate the acknowledgement with the selected element and carry it to its bound | Proving the range |
 | `core/operations/compute`, `instances/substitute`, `instances/renumber` | Own the decision on the operation and preserve it in each instance | Target-specific decisions |
 | `command/arguments`, `command/run`, `command/project/plan` | Select the same test mode for the whole build | Recognizing tests by path or environment |

@@ -7,26 +7,28 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { ClassValue, Family } from "../../names/declarations/symbol.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { Arrow, Call, Construct, Member } from "../../syntax/nodes/expression.js";
+import { Assignment } from "../../syntax/nodes/statement.js";
+import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { FieldHeader } from "../../signatures/types/publication.js";
 import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
 import { builtLock } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
-import { Collection, measured, placed, wanted, lentElement } from "../collections/arrays.js";
+import { Collection, Subscript, measured, placed, wanted, lentElement } from "../collections/arrays.js";
 import { type Brackets, brackets } from "../collections/brackets.js";
 import { FunctionValue, noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
 import { madeForm } from "./computed.js";
 import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "../calls/calls.js";
 import { PartialCall } from "../inputs/callee.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Context } from "../context/context.js";
 import { ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
-import { acknowledged, refused } from "../calls/externals.js";
+import { acknowledged, refused, written } from "../calls/externals.js";
 import { misplacedLock } from "../branches/guards.js";
 import { DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
@@ -36,7 +38,7 @@ import { Explicit } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
 import { Apply, type Solving } from "../calls/application.js";
-import { Elements, FirstElement, Listed, Method, Ready, Replacing, Require, Settle, Through } from "./tasks.js";
+import { Selector, Elements, FirstElement, Listed, Method, Ready, Replacing, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
 import { inRecord, instanceMember, member, SelectField } from "../collections/members.js";
@@ -49,6 +51,23 @@ import { Request } from "../choices/operands.js";
 import { quoting } from "../calls/quoting.js";
 import { elementNode, sourceElement, spreadAt, spreadIn, SpreadList, spreads } from "../collections/spread.js";
 import { Stack } from "./stack.js";
+
+// Only the intrinsic can turn an arrow assignment into a statement in the enclosing body.
+export function acknowledgedWrite(context: Context, node: NodeId): NodeId | null {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const site = ungroup(syntax, node);
+    const call = syntax.production(site);
+    if (!is<Call>(call) || call.inputs.count !== 1) return null;
+    const callee = ungroup(syntax, call.callee.of(site));
+    if (!bindings.named(callee)) return null;
+    const name = bindings.value(callee);
+    if (!is<CoreDeclaration>(name) || !name.isUnsafeOperation()) return null;
+    const body = written(bindings, new Invocation(site, site, call, false, null));
+    if (body === null) return null;
+    const data = syntax.production(body);
+    return is<Assignment>(data) && is<Index>(syntax.production(ungroup(syntax, data.target.of(body)))) ? body : null;
+}
 
 const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
 
@@ -224,11 +243,28 @@ export class Calls {
         else this.stack.push(new LiteralInput(node, input, literal));
     }
 
-    // `unsafe(() => call)` is the call itself, at this place.
+    // Evaluate receiver, then index. The mark belongs only to the last selection.
+    subscript(this: mut<Calls>, request: Request, node: NodeId, data: Index, trusted: boolean): void {
+        this.stack.push(new Subscript(request.node, trusted));
+        this.stack.push(new Selector(request, data.index.of(node)));
+        this.stack.push(request.child(data.receiver.of(node), null));
+    }
+
+    // Acknowledging a call or a read does not invoke a closure.
     private acknowledge(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, whole: Invocation,
         reports: mut<Reports>): void {
         const inner = acknowledged(context, whole, reports);
-        const data = inner === null ? null : context.bindings.syntax().production(inner.call);
+        const syntax = context.bindings.syntax();
+        if (inner !== null && !is<Invocation>(inner)) {
+            const access = syntax.production(inner);
+            if (is<Index>(access)) {
+                this.subscript(new Request(whole.node, whole.expected, whole.checked, false), inner, access, true);
+                return;
+            }
+            this.stack.results.append(faulty(context, rows, whole.node));
+            return;
+        }
+        const data = inner === null ? null : syntax.production(inner.call);
         if (inner !== null && is<Call>(data)) this.invoke(context, rows, inner, data, reports);
         else if (inner !== null && is<Construct>(data)) this.construct(context, rows, inner, data, reports);
         else this.stack.results.append(faulty(context, rows, whole.node));
