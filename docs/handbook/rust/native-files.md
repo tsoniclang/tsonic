@@ -179,3 +179,24 @@ cargo run --release
 
 Both checks pass silently. After changing the package, rebuild it,
 pack and install the new version and run the application again.
+
+## Waiting on a descriptor
+
+On the program loop, `tsonic_runtime::wait::readable`, `writable` and
+`watch` borrow the descriptor from registration, even before the first poll.
+Before closing or replacing it, drop each pending readiness future, call
+`cancel()` on each active watch, or use `interrupt(fd)` to wake both directions.
+
+```rust
+use std::os::{fd::AsRawFd, unix::net::UnixStream};
+use tsonic_runtime::{Failure, wait};
+
+fn close_with_waiter(socket: UnixStream) -> Result<(), Failure> {
+    let fd = socket.as_raw_fd();
+    let pending = wait::readable(fd)?;
+    wait::interrupt(fd)?;
+    drop(socket);
+    drop(pending);
+    Ok(())
+}
+```
