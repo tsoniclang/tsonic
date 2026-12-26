@@ -382,14 +382,15 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 **tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, wide numbers and the bits of a float. `platform/catalog` has the declarations of these 11 modules with all their rules in one list in Tsonic. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 
-**tsonic/launcher.** The following inventory describes the existing launcher until the proposal in part 21 replaces it.
+**tsonic/launcher.** [Part 21](21-command.md#12-installation-with-npm) specifies command selection, packaging and local installation.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `launcher/start.mjs` | help, version and selection of the configured targets for `new`, `check` and `build` | package search |
+| `launcher/start.mjs` | help, version and target selection for `new`, `help`, `check` and `build` | package search |
 | `launcher/settings.mjs` | bounded reader for the target names, order and positions in `tsonic.json` | checking backend settings |
 | `launcher/program.mjs` | the target and platform tables, installed packages, executable selection, child process, signals and exit status | target settings |
-| `launcher/release.mjs` | prepare the backend and binary manifests from the same tables, only when staging packages | publication |
+| `launcher/release.mjs` | prepare backend and binary manifests, pack local test packages, include and verify runtime libraries and notices | publication |
+| `launcher/archives.mjs` | stage native installations, compare npm inventories and verify local archive contents | building compilers and publishing packages |
 | `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
 
 `test/architecture/launcher.test.mjs` packs the launcher and installs local backend and executable packages. It exercises both forms of settings, ordering, detection of absent or mismatched packages before the first command starts, forwarding of arguments, environment, streams, signals and exit status, and host selection.
