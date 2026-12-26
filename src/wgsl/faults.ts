@@ -5,17 +5,23 @@ import { type Location, type Tree } from "./tree.js";
 
 export class Site implements ImplicitlyCopyable {
     readonly at: Location;
+    readonly kind: string;
     readonly message: string;
-    constructor(at: Location, message: string) { this.at = at; this.message = message; }
+    constructor(at: Location, kind: string, message: string) { this.at = at; this.kind = kind; this.message = message; }
 }
 
 export class Faults {
     sites: List<Site>;
     constructor() { this.sites = createList<Site>(); }
 
-    register(this: mut<Faults>, at: Location, message: string): uint32 {
-        appendRow(this.sites, new Site(at, message));
+    register(this: mut<Faults>, at: Location, kind: string): uint32 {
+        appendRow(this.sites, new Site(at, kind, kind));
         return rowCount(this.sites);
+    }
+
+    literal(this: mut<Faults>, tree: mut<Tree>, at: Location, message: string): void {
+        appendRow(this.sites, new Site(at, "fail", message));
+        tree.line(at, concat(concat("note(", decimal(rowCount(this.sites))), "u);"));
     }
 
     note(this: mut<Faults>, tree: mut<Tree>, at: Location, message: string): void {

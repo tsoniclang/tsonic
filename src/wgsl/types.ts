@@ -10,7 +10,7 @@ import type { Program } from "../program/rows/program.js";
 import { kindVoid, kindArray, kindUnion, kindAbsence } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { Layouts } from "./layout.js";
-import { bits, narrow, scalar } from "./numbers.js";
+import { bits, decode, narrow, scalar } from "./numbers.js";
 import type { Profile } from "./profile.js";
 import { Tree } from "./tree.js";
 
@@ -112,7 +112,7 @@ export class Types {
         } else if (row.encoding === "bits" || row.encoding === "boolean") {
             const mask = row.size === 1 ? "255u" : row.size === 2 ? "65535u" : "4294967295u";
             const value = concat(concat("read_captures(p, ", mask), ")");
-            const cast = name === "bool" ? concat(concat("(", value), " != 0u)") : concat(concat(concat(concat("bitcast<", name), ">("), value), ")");
+            const cast = decode(name, value);
             code = concat(code, concat(concat("return ", narrow(name, bits(this.program.types.kind(row.type)), cast)), ";"));
         } else if (row.encoding === "absent") code = concat(code, "return 0u;");
         else {

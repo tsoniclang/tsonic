@@ -7,7 +7,8 @@ use std::process::ExitCode;
 type Diagnostic = (usize, String);
 
 fn capabilities(args: impl Iterator<Item = String>) -> Result<Capabilities, String> {
-    let mut flags = Capabilities::empty();
+    // WGSL packing builtins operate on f32 even without the f16 extension.
+    let mut flags = Capabilities::SHADER_FLOAT16_IN_FLOAT32;
     for arg in args {
         flags |= match arg.as_str() {
             "float16" => Capabilities::SHADER_FLOAT16,

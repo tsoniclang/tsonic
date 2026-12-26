@@ -1,3 +1,4 @@
+import { kindFloat16 } from "../types/domains/domains.js";
 import type { Body } from "../core/bodies/body.js";
 import { concat, decimal } from "./tree.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
@@ -43,6 +44,20 @@ export class Variant {
     accesses: Uint32Vector;
     sites: Faults;
     fragment: uint32;
+    enable(this: mut<Variant>, name: string): void {
+        if (name === "") return;
+        for (let i: uint32 = 0; i < rowCount(this.enables); i += 1) {
+            if (rowAt(this.enables, i) === name) return;
+        }
+        appendRow(this.enables, name);
+    }
+    require(this: mut<Variant>, name: string): void {
+        if (name === "float16") this.enable("f16");
+        for (let i: uint32 = 0; i < rowCount(this.requirements); i += 1) {
+            if (rowAt(this.requirements, i) === name) return;
+        }
+        appendRow(this.requirements, name);
+    }
     constructor() {
         this.parents = createList<Location | null>();
         this.requirements = createList<string>();
@@ -106,7 +121,7 @@ export class Module {
         const link = profile.definition(key);
         if (link.feature !== "") {
             if (!profile.supports(link.feature)) return new Restriction(site, "Unavailable link feature", link.feature);
-            appendRow(this.variant.requirements, link.feature);
+            this.variant.require(link.feature);
         }
         for (let i: uint32 = 0; i < rowCount(profile.resources); i += 1) {
             const resource = rowAt(profile.resources, i);
@@ -116,12 +131,7 @@ export class Module {
                 return new Restriction(site, "Workgroup memory exceeds the provider limit", "Reduce shared storage");
             }
             this.variant.sharedBytes = offset + resource.sharedBytes;
-            if (resource.enable === "") continue;
-            let found = false;
-            for (let j: uint32 = 0; j < rowCount(this.variant.enables); j += 1) {
-                if (rowAt(this.variant.enables, j) === resource.enable) found = true;
-            }
-            if (!found) appendRow(this.variant.enables, resource.enable);
+            this.variant.enable(resource.enable);
         }
         this.variant.links.append(key);
         this.native.add(new Statement(site, new Definition(key, link.source)));
@@ -218,24 +228,30 @@ export class Module {
             const use = rowAt(launch.plan.requirements, i);
             if (!launch.plan.enabled(answers, use.guard)) continue;
             if (!profile.supports(use.name)) return limitation(concat("Unsupported device feature ", use.name));
-            appendRow(this.variant.requirements, use.name);
+            this.variant.require(use.name);
         }
         for (let i: uint32 = 0; i < rowCount(launch.plan.accesses); i += 1) {
             if (launch.plan.enabled(answers, rowAt(launch.plan.accesses, i).guard)) this.variant.accesses.append(i);
         }
         const failed = this.visit(request, answers, launch.entry);
         if (failed !== null) return failed;
+        for (let i: uint32 = 0; i < rowCount(this.types.layouts.rows); i += 1) {
+            const row = rowAt(this.types.layouts.rows, i);
+            if (row.encoding !== "bits" || !request.program.types.kind(row.type).same(kindFloat16)) continue;
+            if (!profile.supports("float16")) return limitation("Selected float16 needs shader-f16");
+            this.variant.require("float16");
+        }
         const args = this.arguments(launch, request.program);
         if (args === null) return limitation("No representation for the entry environment");
         for (let i: uint32 = 0; i < rowCount(profile.bindings); i += 1) appendRow(this.bindings, rowAt(profile.bindings, i));
         for (let i: uint32 = 0; i < rowCount(this.variant.enables); i += 1) {
             this.tree.line(null, concat("enable ", concat(rowAt(this.variant.enables, i), ";")));
         }
-        this.tree.line(null, profile.prelude);
+        if (profile.prelude !== "") this.tree.line(null, profile.prelude);
         for (let i: uint32 = 0; i < rowCount(this.bindings); i += 1) {
             const binding = rowAt(this.bindings, i);
             this.tree.line(null, binding.declaration());
-            this.tree.line(null, binding.accessors());
+            if (binding.name !== "faults") this.tree.line(null, binding.accessors());
         }
         this.tree.line(null, protocol());
         if (!this.decoders()) return limitation("Cannot decode capture data");

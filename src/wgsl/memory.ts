@@ -75,7 +75,7 @@ export class Binding implements ImplicitlyCopyable {
         body = concat(body, "    if (compare && lane != (expected & mask)) { return lane; }\n");
         body = concat(body, "    let next = (old & ~(mask << shift)) | ((value & mask) << shift);\n");
         body = concat(body, concat("    let result = atomicCompareExchangeWeak(&", concat(name, "[i], old, next);\n")));
-        body = concat(body, "    if (result.exchanged) { return lane; }\n    old = result.old_value;\n  }\n}");
+        body = concat(body, "    if (result.exchanged) { break; }\n    old = result.old_value;\n  }\n  return (old >> shift) & mask;\n}");
         body = concat(body, concat("\nfn write_", concat(name, "(p:u32, mask:u32, value:u32) {\n")));
         return concat(body, concat("  _ = ", concat(update, "(p, mask, value, false, 0u);\n}")));
     }

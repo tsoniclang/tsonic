@@ -58,7 +58,7 @@ export class Values {
         if (is<AbsentConstant>(row)) return "0u";
         if (is<ScalarConstant>(row)) {
             const name = scalar(row.value.kind);
-            if (name === null || (name === "f32" && !this.types.profile.exactFloat)) return null;
+            if (name === null) return null;
             return literal(row.value.kind, row.value.bits.low);
         }
         if (is<FilledConstant>(row)) {

@@ -83,7 +83,7 @@ export class Routine {
             if (program.types.kind(slot.type).same(kindString)) continue;
             if (is<InputSlot>(slot.role) && slot.content.same(mutablePassing)) continue;
             const name = types.slot(this.instance, new Id<Slot>(i), slot.type, program);
-            if (name === null || name === "" || (name === "f32" && !this.profile.exactFloat)) return false;
+            if (name === null || name === "") return false;
             this.tree.add(new Statement(null, new Local(concat("v", decimal(i)), name)));
         }
         for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
@@ -353,20 +353,26 @@ export class Routine {
         return true;
     }
 
-    private compute(this: mut<Routine>, at: Location, op: Arithmetic | Bound | Compare | Unary | Convert | Not,
-        values: Values, types: Types, faults: mut<Faults>): boolean {
-        if (is<Bound>(op)) {
-            const index = values.operand(op.index);
-            const length = values.operand(op.length);
-            if (index === null || length === null) return false;
-            const saved = concat("index", decimal(at.operation));
-            this.tree.line(at, concat("let ", concat(saved, concat(" = ", concat(index, ";")))));
-            this.tree.line(at, concat(concat(concat(concat(concat(concat("let ok", decimal(at.operation)), " = "), saved), " < "), length), ";"));
-            this.tree.line(at, concat(concat("if (!ok", decimal(at.operation)), ") {"));
-            faults.note(this.tree, at, "bounds");
-            this.tree.line(at, "}");
+    private bound(this: mut<Routine>, at: Location, op: Bound, values: Values, faults: mut<Faults>): boolean {
+        const index = values.operand(op.index);
+        const length = values.operand(op.length);
+        if (index === null || length === null) return false;
+        const saved = concat("index", decimal(at.operation));
+        this.tree.line(at, concat("let ", concat(saved, concat(" = ", concat(index, ";")))));
+        if (!op.fails) {
+            this.tree.line(at, concat("let ok", concat(decimal(at.operation), " = true;")));
             return true;
         }
+        this.tree.line(at, concat(concat(concat(concat(concat(concat("let ok", decimal(at.operation)), " = "), saved), " < "), length), ";"));
+        this.tree.line(at, concat(concat("if (!ok", decimal(at.operation)), ") {"));
+        faults.note(this.tree, at, "bounds");
+        this.tree.line(at, "}");
+        return true;
+    }
+
+    private compute(this: mut<Routine>, at: Location, op: Arithmetic | Bound | Compare | Unary | Convert | Not,
+        values: Values, types: Types, faults: mut<Faults>): boolean {
+        if (is<Bound>(op)) return this.bound(at, op, values, faults);
         const slot = is<Arithmetic>(op) ? op.result : is<Compare>(op) ? op.result : is<Unary>(op) ? op.result :
             is<Not>(op) ? op.result : op.result;
         const type = values.rows.slots.at(slot).type;
@@ -393,7 +399,7 @@ export class Routine {
             this.tree.assign(at, target, new Expression(name, concat(concat(concat(concat(concat(concat("(", a), " "), relation(op.relation)), " "), b), ")")));
             return true;
         }
-        if (op.operator.same(opPower)) {
+        if (op.operator.same(opPower) && name !== "f32" && name !== "f16") {
             const code = power(op, kind, a, b);
             if (code === null) return false;
             this.tree.line(at, code);
@@ -439,7 +445,7 @@ export class Routine {
             if (role === "fail" || role === "has") {
                 const literal = device.checks.literal(id);
                 if (literal === null) return false;
-                if (role === "fail") faults.note(this.tree, at, literal);
+                if (role === "fail") faults.literal(this.tree, at, literal);
                 else {
                     const answer = this.launch.plan.answer(this.answers, literal);
                     if (answer === null) return false;

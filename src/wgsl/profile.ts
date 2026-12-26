@@ -87,7 +87,6 @@ export class Profile {
     bindings: List<Binding>;
     excluded: List<string>;
     prelude: string;
-    exactFloat: boolean;
     budget: uint32;
     group: uint32;
     first: uint32;
@@ -103,7 +102,6 @@ export class Profile {
         this.bindings = createList<Binding>();
         this.excluded = createList<string>();
         this.prelude = "";
-        this.exactFloat = false;
         this.budget = budget;
         this.group = group;
         this.first = first;
