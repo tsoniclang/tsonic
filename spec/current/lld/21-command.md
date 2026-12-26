@@ -347,7 +347,7 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 
 ## 12. Proposal for installation with npm
 
-**Waiting for Jeswin's confirmation.** This section describes the proposed installation and launcher. Sections 1–11 describe the backend commands the launcher invokes. The launcher here replaces the explicit target argument to `tsonic … build` proposed in part 13.
+**Waiting for Jeswin's confirmation.** This section describes the proposed installation and launcher. Sections 1–11 describe the backend commands the launcher invokes. The launcher dispatches to the commands of [part 13](13-modules.md#8-building).
 
 ### Packages
 
@@ -372,9 +372,9 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 ### Command selection
 
 1. Read `tsonic.json` in the working folder with the same rules as section 4. Preserve the order of `targets`, whether an array or the keys of an object. Resolve only the package names in the target table. An unknown key is a settings error with its position.
-2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the configured target or an explicitly selected member of the list. Bare `--help` and `--version` belong to the launcher.
+2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the sole configured target or require an explicitly selected member if there are several. Bare `--help` and `--version` belong to the launcher.
 3. For `check` or `build` resolve every selected entry before starting the first command. Resolve each relative to the project, then resolve its binary relative to that backend package, allowing npm to hoist dependencies. Never search the shell path or install a missing package. Reject a binary version that differs from the exact requirement.
-4. Invoke the installed commands in order. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.
+4. Invoke the installed commands in order. Forward SIGINT, SIGTERM and SIGHUP to the active child. If it ends by signal, stop and terminate by that signal. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.
 5. Installation of the target toolchain and libraries is separate. For example, the Mojo backend writes Mojo source. Building that source still requires Modular's compiler.
 
 ### Messages and checks
@@ -392,4 +392,4 @@ Exercise the packed launcher with no backend, one backend and two. Check both se
 ### Open decisions
 
 - The Linux compiler depends on `libKGENCompilerRTShared`, `libAsyncRTRuntimeGlobals`, `libMSupportGlobals` and `libLLVMSupport`. Confirm permission to redistribute each file and any notice or corresponding source obligations before including them. If this is unavailable, specify how the user supplies them and how startup checks them.
-- Confirm the launcher syntax for creating a project with several installed backends, handling mixed releases and the final C# target key. Confirm the minimum system library versions from the packaged binaries.
+- Decide which releases of the launcher and backend packages can be mixed. Confirm the minimum system library versions from the packaged binaries.
