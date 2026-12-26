@@ -150,6 +150,38 @@ $ check
 ! src/main.ts:1:21 LINK02 "acme/one" More than one source matches this module path. Several installed libraries have this name: a@1, b@1.
 = 1
 
+== a name shared between providers selects only the requested target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y"] }
+-- installed
+a@1 packages/a
+b@1 packages/b
+-- src/main.ts
+import { one } from "lib:one";
+export function main(): void { one(); }
+-- packages/a/tsonic.json
+{ "name": "lib:", "targets": ["y"] }
+-- packages/a/src/one.ts
+this provider must not be read
+-- packages/b/tsonic.json
+{ "name": "lib:", "targets": ["x"] }
+-- packages/b/src/one.ts
+export function one(): int32 { return 1; }
+$ check
+> Checked 2 modules
+= 0
+-- installed
+b@1 packages/b
+a@1 packages/a
+$ check
+> Checked 2 modules
+= 0
+-- packages/a/tsonic.json
+{ "name": "lib:", "targets": ["x", "y"] }
+$ check
+! src/main.ts:1:21 LINK02 "lib:one" More than one source matches this module path. Several installed libraries have this name: b@1, a@1.
+= 1
+
 == two libraries cover the name, and one of them has the module
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
@@ -207,7 +239,7 @@ $ check
 > Checked 2 modules
 = 0
 
-== a library for several targets has no rules for functions of one of them
+== a library shares a declaration and its rules between targets
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- installed
@@ -222,10 +254,10 @@ export declare function one(): int32;
 -- packages/words/src/index.rules.json
 { "one": { "fails": false, "thread": "any", "requires": "nothing" } }
 $ check
-! packages/words/src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
-= 1
+> Checked 2 modules
+= 0
 
-== its rules are refused in its own folder too
+== a library can check the same rules in its own folder
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- src/index.ts
@@ -233,10 +265,10 @@ export declare function one(): int32;
 -- src/index.rules.json
 { "one": { "fails": false, "thread": "any", "requires": "nothing" } }
 $ check
-! src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
-= 1
+> Checked 1 modules
+= 0
 
-== a library for several targets has no native file beside a module
+== native implementations can live beside a shared Tsonic module
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- installed
@@ -256,10 +288,10 @@ $ check
 -- packages/words/src/of-x/index.native
 half
 $ check
-! packages/words/src/of-x/index.native FILE02 The library is made for several targets and has a native file for one of them.
-= 1
+> Checked 2 modules
+= 0
 
-== the same in its own folder, and a library for one target can have one
+== the same native file in a library for one or more targets
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- src/index.ts
@@ -267,8 +299,8 @@ export function one(): int32 { return 1; }
 -- src/index.native
 half
 $ check
-! src/index.native FILE02 The library is made for several targets and has a native file for one of them.
-= 1
+> Checked 1 modules
+= 0
 -- tsonic.json
 { "name": "acme", "targets": ["x"] }
 $ check
