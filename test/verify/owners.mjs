@@ -293,7 +293,7 @@ export function owners(body, instances, answer = null) {
     const read = row => ({ sum: () => [row.left, row.right], choose: () => [row.test] })[row.kind]?.() ?? [];
 
     const suspends = row => ["start", "await", "yield"].includes(row.kind) || row.waits === true;
-    const always = slot => !named(slot) || duty(slots[slot].type) === "release";
+    const always = slot => ["pending", "result", "loan", "kept"].includes(slots[slot].kind) || duty(slots[slot].type) === "release";
     // Every value that the operation needs was there at the suspensions that it has seen.
     function need(states, row) {
         const places = [row.from, ["write", "set"].includes(row.kind) && list(row.to).length > 1 ? row.to : undefined];

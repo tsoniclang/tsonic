@@ -385,7 +385,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         const slot = waiting.slot;
         if (slot !== null && waiting.failing) {
             // The pending error is consumed by the exit itself, without an explicit operand.
-            this.needed.replace(slot.position, 1);
+            if (waiting.waits) this.needed.replace(slot.position, 1);
             this.store(facts, slot);
         }
         if (waiting.closing && facts.get(this.whole()) === null) facts.set(this.whole(), this.chains.closing(protect));

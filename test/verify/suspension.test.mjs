@@ -177,6 +177,22 @@ test("a handler is not entered when the body is closed", () => {
     assert.deepEqual(check(body), []);
 });
 
+test("an error that waits for a finalizer needs storage even when an unused caught error does not", () => {
+    const liveAtWait = (pending, used) => {
+        const cut = wait(2);
+        const body = [scope(2, set(0), { kind: "throw", error: 0 })];
+        const after = [scope(3, call([], 2), cut, ...used ? [copy(3, 1), call([3])] : [])];
+        const region = pending ? { pending: 1, finalizer: after } : { error: 1, handler: after };
+        const slots = [temporary(int, 2), { kind: "error", type: int, scope: 3 }, temporary(task, 3), temporary(int, 3)];
+        if (pending) slots[1] = temporary(int, 1);
+        const answer = accepted({ slots, scopes: 4, operations: [scope(1, { kind: "protect", body, ...region })] });
+        return live(answer, cut.id);
+    };
+    assert.deepEqual(liveAtWait(true, false), ["1"]);
+    assert.deepEqual(liveAtWait(false, true), ["1"]);
+    assert.deepEqual(liveAtWait(false, false), []);
+});
+
 test("a release that can fail loses what is left behind it", () => {
     // const k = new Ticket(); { const t = start(); } move(k).end();
     const body = type => ({ slots: [local(ticket), temporary(ticket), local(type, 1), temporary(type, 1), temporary(ticket)], scopes: 2,
