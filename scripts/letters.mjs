@@ -1,6 +1,5 @@
 // Writes src/evaluate/operations/letter-rows.ts from the data of Unicode, and src/patterns/name-rows.ts from the pinned TypeScript.
 import { writeFile } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { rangesOf, unicode, version } from "./unicode.mjs";
 
@@ -59,7 +58,7 @@ export function nameRows() {
     ].join("\n");
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
     await writeFile(new URL("../src/evaluate/operations/letter-rows.ts", import.meta.url), letterRows());
     await writeFile(new URL("../src/patterns/name-rows.ts", import.meta.url), nameRows());
 }
