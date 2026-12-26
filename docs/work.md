@@ -32,7 +32,6 @@ A refusal is temporary. A successful source check does not close a row.
 
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
-| 2 | CLR field-only attributes on separately backed values | 3 |
 | 2 | SIMD special instructions and flat provider access to separately backed lanes | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, remaining inline alignment, additional native ABI shapes and class-only destinations | 2 with reader integration before the first round |
 | 3 | Composite plain layouts requiring separate backing and provider integration | 3 |

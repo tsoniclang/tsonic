@@ -57,6 +57,11 @@ program contains no call to `attr`. Only `@reference`, `@drop` and
 | `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. Emit a separate UnmanagedCallersOnly entry using the C calling convention. Require a selected library function, synchronous and nonfailing, taking integer or float32/64 values and returning one such value or void. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
+For a separately backed value, a field-only marker goes on the actual
+field of a nested single-field storage cell at the field offset. The ref
+property accesses that cell directly. Property-only markers stay on the
+accessor. Refuse conflicting destinations on one member in either order.
+
 Use part 27 `Program.attributes` with the source subject origin and place,
 including the written parameter index or record member. An alias request
 cannot change every structurally equal record. Refuse the request at its

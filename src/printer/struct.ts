@@ -95,7 +95,13 @@ function backing(lines: mut<string[]>, item: Struct): void {
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const type = typeName(item.fields[i]);
         lines.add(`    private static readonly nuint O${i + 1} = checked(O${i} + (nuint)sizeof(${type}) + 7) & ~(nuint)7;`);
-        lines.add(`    ${attributes(item.attributes, i)}internal readonly ref ${type} f${i} => ref *(${type}*)(data + O${i});`);
+        const prefix = attributes(item.attributes, i);
+        if (item.fieldsOnly.has(i)) {
+            // The field lives at offset zero in its own native storage cell.
+            // Taking its address does not materialize or copy the payload.
+            lines.add(`    private struct Cell${i} { ${prefix}internal ${type} f${i}; }`);
+            lines.add(`    internal readonly ref ${type} f${i} => ref ((Cell${i}*)(data + O${i}))->f${i};`);
+        } else lines.add(`    ${prefix}internal readonly ref ${type} f${i} => ref *(${type}*)(data + O${i});`);
     }
     if (item.type.indirect) lines.add(`    internal static nuint Bytes => O${item.fields.count};`);
     else lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);

@@ -356,3 +356,26 @@ class Probe {
 `);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
 });
+
+test("field-only metadata on a large value uses its native field cell", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp native field "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    const names = Array.from({ length: 257 }, (_, i) => "n" + i);
+    writeFileSync(join(cwd, "src/main.ts"), `import { NonSerialized } from "System";
+attr({ n256: NonSerialized() });
+class Big {
+    ${names.map(name => name + ": int32;").join("\n")}
+    constructor() { ${names.map(name => "this." + name + " = 0;").join("\n")} }
+}
+export function main(): void {
+    let value = new Big();
+    value.n256 = 42;
+    if (value.n256 !== 42) throw new Error("field");
+}`);
+    invoke(cwd, "build", 0);
+    const text = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    assert.match(text, /struct Cell256 \{ \[global::System\.NonSerializedAttribute\(\)\] internal int f256;/);
+    assert.match(text, /ref \(\(Cell256\*\)\(data \+ O256\)\)->f256/);
+});
