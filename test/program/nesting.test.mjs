@@ -468,3 +468,39 @@ test("deep choices preserve a nested inner value without recursing on the host",
     }
     assert.equal(client.nests(client.analyse(writer, block), temp), true);
 });
+
+test("ElementStep uses one bound on its own normal edge", () => {
+    function following({ store, compound, effect, twice, cleanup, acknowledged, proved, absent, test } = {}) {
+        const w = client.createWriter();
+        const list = client.slot(w, false, false), i = client.slot(w, false, false);
+        const length = client.slot(w, false, false), value = client.slot(w, true, false);
+        const index = client.place(w, i), size = client.place(w, length);
+        const check = client.checked(w, index, size, !proved, !!acknowledged);
+        client.append(w, check);
+        if (cleanup) client.failureExit(w, client.place(w, list), check);
+        if (effect) client.append(w, client.call(w, value));
+        client.indexed(w, i, absent ? null : check);
+        const element = client.place(w, list);
+        if (compound) {
+            const loan = client.slot(w, true, true);
+            client.append(w, client.lend(w, loan, element, true));
+            client.target(w);
+            const through = client.place(w, loan);
+            client.append(w, client.copy(w, value, through));
+            client.append(w, client.write(w, through, value, false));
+        } else if (store) client.append(w, client.write(w, element, value, false));
+        else client.append(w, client.copy(w, value, element));
+        if (twice) client.append(w, client.write(w, element, value, false));
+        return client.following(w, client.block(w), 0, !!test);
+    }
+    assert.equal(following(), 1);
+    assert.equal(following({ store: true }), 1);
+    assert.equal(following({ compound: true }), 1);
+    assert.equal(following({ store: true, effect: true }), null);
+    assert.equal(following({ twice: true }), null);
+    assert.equal(following({ cleanup: true }), 1);
+    assert.equal(following({ acknowledged: true }), null);
+    assert.equal(following({ acknowledged: true, test: true }), 1);
+    assert.equal(following({ proved: true, test: true }), null);
+    assert.equal(following({ absent: true }), null);
+});

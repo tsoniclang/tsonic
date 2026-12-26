@@ -12,7 +12,7 @@ export const portable = [
     "base/text/text-index.ts", "base/text/text-order.ts", "base/identity/uint32-vector.ts", "base/text/units.ts",
     "core/storage/block.ts", "core/bodies/body.ts", "core/operations/build.ts", "core/bodies/builder.ts", "core/operations/call.ts", "core/operations/compute.ts",
     "core/storage/constant.ts", "core/operations/control.ts", "core/storage/delivery.ts", "core/bodies/edge.ts", "core/bodies/fillers.ts", "core/bodies/function.ts",
-    "core/bodies/inputs.ts", "core/storage/key.ts", "core/storage/layout.ts", "core/storage/marks.ts", "core/operations/operation.ts", "core/storage/origin.ts",
+    "core/bodies/element-uses.ts", "core/bodies/inputs.ts", "core/storage/key.ts", "core/storage/layout.ts", "core/storage/marks.ts", "core/operations/operation.ts", "core/storage/origin.ts",
     "core/operations/parts.ts", "core/storage/place.ts", "core/storage/pool.ts", "core/bodies/release.ts", "core/storage/run.ts", "core/storage/signature.ts", "core/storage/slot.ts", "core/operations/split.ts",
     "core/operations/transfer.ts", "core/bodies/verified.ts", "core/bodies/walk.ts", "core/bodies/ways.ts",
     "diagnostics/admission.ts", "diagnostics/charge.ts", "diagnostics/codes.ts", "diagnostics/counter.ts",

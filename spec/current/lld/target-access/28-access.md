@@ -72,6 +72,17 @@ for [the command](../21-command.md). It keeps the same failure, source,
 handler and cleanup as for ordinary indexing, including device fault
 reporting and suppression of an invalid store.
 
+For Rust and Mojo, `core/bodies/element-uses.ElementUses.following`
+identifies the sole reached access naming this exact bound on the normal path in
+the same block. Only inert pins and nonfailing pure computations may
+intervene. Never cross a write, call, check, release or control edge.
+A native checked selection may supply that element once, including a
+single mutable loan for a compound update. Preserve the failure site,
+handler and cleanup at the bound. With multiple uses, an intervening
+effect or a loan that prevents native selection, keep the separate check.
+An absent, proved or suppressed check cannot be fused. C# retains its
+separate bound.
+
 ## 4. Tests
 
 Exercise both build modes with identical sources. Check valid reads,

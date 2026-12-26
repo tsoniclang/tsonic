@@ -100,7 +100,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | typing/bodies | Drives checking of a whole body and publishes its result | branches choices closures context expressions inference inputs patterns places resources rows statements | check forwarding fragment | compiling settling | 02 07 14 22 | program/typing |
 | core/storage | Defines the storage and identities referenced by core operations | — | block constant delivery key layout marks origin place pool run signature slot | — | 00 | program |
 | core/operations | Defines the closed union of operations, including control exits and transfers | storage | build call compute control operation parts split transfer | — | 00 17 20 | program |
-| core/bodies | Builds and traverses the control structure of a verified body | operations storage | body builder edge fillers function inputs release verified walk ways | — | 00 | program |
+| core/bodies | Builds and traverses the control structure of a verified body | operations storage | body builder edge element-uses fillers function inputs release verified walk ways | — | 00 | program |
 | lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | — | construction errors frame required | — | 02 03 07 08 | program |
 | lowering/values | Produces the operand or result of a built-in expression | frame | conditions operators values | — | 02 | program/typing |
 | lowering/places | Identifies storage and transfers ownership or access to it | frame values | pins places transfers unions | — | 03 04 | program/ownership |

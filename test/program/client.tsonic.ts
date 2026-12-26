@@ -14,7 +14,8 @@ import type { InstanceKey } from "../../src/core/storage/key.js";
 import { Bound, Compare } from "../../src/core/operations/compute.js";
 import { compareText, relationEqual } from "../../src/types/domains/operators.js";
 import { Advance, Await, Choose, Scope } from "../../src/core/operations/control.js";
-import { Edge, wayCompleted } from "../../src/core/bodies/edge.js";
+import { ElementUses } from "../../src/core/bodies/element-uses.js";
+import { Edge, wayCompleted, wayFailed } from "../../src/core/bodies/edge.js";
 import { ScopeMark } from "../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
@@ -195,3 +196,27 @@ export function analyseLate(writer: owned<Writer>, root: uint32): Nesting {
 }
 
 export function nests(nesting: Nesting, temporary: uint32): boolean { return nesting.nests(slotAt(temporary)); }
+
+export function indexed(writer: mut<Writer>, index: uint32, check: uint32 | null): void {
+    writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type(), check)));
+}
+
+export function checked(writer: mut<Writer>, index: uint32, length: uint32, fails: boolean, acknowledged: boolean): uint32 {
+    return add(writer, new Bound(placeAt(index), placeAt(length), new Id<Node>(0), fails, acknowledged), false);
+}
+
+export function failureExit(writer: mut<Writer>, owner: uint32, check: uint32): void {
+    const mark = writer.rows.scopes.add(new ScopeMark());
+    const step = writer.facts.releases.add(new Release(placeAt(owner), type(), always, false));
+    const list = writer.facts.lists.add(new ReleaseList(step, null));
+    let exits = new IdList<ScopeExit>();
+    exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(check), wayFailed), list)));
+    writer.facts.scopes.append(writer.facts.pool.run(exits));
+}
+
+export function following(writer: owned<Writer>, root: uint32, position: uint32, test: boolean): uint32 | null {
+    const verified = code(move(writer), root);
+    const uses = new ElementUses(verified);
+    const id = uses.following(verified, verified.body.root, position, test);
+    return id === null ? null : id.position;
+}

@@ -29,6 +29,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/bodies/builder | helpers of lowering that write common rows | |
 | core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
 | core/bodies/inputs | the slots that an operation reads, in order, individually or as one run per operation of a body, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
+| core/bodies/element-uses | the one access that directly follows its bound, for a target that joins both | how a target writes it |
 | core/bodies/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/bodies/edge | `Edge { operation, way }` | |
 | core/bodies/ways | `Ways`: how control can leave each operation of a template for some type | finding it |
