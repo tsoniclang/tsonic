@@ -108,7 +108,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [{"code": "KERNEL06", "at": "supports(i === 0 ? \"wide\" : \"other\")", "start": 85, "end": 121, "related": [{"at": "each(i => { supports(i === 0 ? \"wide\" : \"other\"); })", "start": 73, "end": 125}]}]
+          "refused": [{"code": "KERNEL06", "at": "supports(i === 0 ? \"wide\" : \"other\")", "start": 85, "end": 121, "related": [{"at": "each(i => { supports(i === 0 ? \"wide\" : …", "start": 73, "end": 125}]}]
         },
         {
           "name": "runtime-error",
@@ -125,7 +125,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [{"code": "KERNEL06", "at": "fail(i === 0 ? \"wide\" : \"other\")", "start": 81, "end": 113, "related": [{"at": "each(i => { fail(i === 0 ? \"wide\" : \"other\"); })", "start": 69, "end": 117}]}]
+          "refused": [{"code": "KERNEL06", "at": "fail(i === 0 ? \"wide\" : \"other\")", "start": 81, "end": 113, "related": [{"at": "each(i => { fail(i === 0 ? \"wide\" : \"oth…", "start": 69, "end": 117}]}]
         }
       ]
     },

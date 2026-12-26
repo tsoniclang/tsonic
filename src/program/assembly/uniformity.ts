@@ -21,7 +21,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { uniformField } from "../../signatures/types/categories.js";
-import type { Span } from "../../source/span.js";
+import { compareSpans, type Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { kindNominal } from "../../types/domains/domains.js";
@@ -317,7 +317,9 @@ class Dependencies {
             const related = reason === 1 ? this.visits.site(barrier.visit) : syntax.span(rowAt(this.origins, reason - 2).node);
             let trail = createList<Span>();
             for (let at = barrier.visit; ; at = this.visits.at(at).parent) {
-                appendRow(trail, this.visits.site(at));
+                // A native callback with no varying branch has its first call as the cause.
+                const call = this.visits.site(at);
+                if (compareSpans(related, call) !== 0) appendRow(trail, call);
                 if (at === 0) break;
             }
             reports.report(Finding.traced(issueKERNEL04, site, related, move(trail)));

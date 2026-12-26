@@ -242,8 +242,10 @@ dependency follows. Each visit has separate slots, operation entries,
 decisions and a result in one graph. A repeated call on the same path
 links back to the active visit. A marked slot can make a decision vary.
 A marked decision can exclude threads from part of the body. Keep the
-barrier and the condition that excludes a thread for KERNEL04. A varying argument that does not affect control is
-permitted, as in a reduction.
+barrier and the condition that excludes a thread for KERNEL04. Where a
+native callback has no such condition, give its call as the cause and
+continue the trace at its caller. Each call site appears once. A varying
+argument that does not affect control is permitted, as in a reduction.
 
 ## WGSL targets
 

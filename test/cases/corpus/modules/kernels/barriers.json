@@ -192,7 +192,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 102, "end": 108, "related": [{"at": "i === 0", "start": 85, "end": 92}, {"at": "each(i => { if (i === 0) return; sync(); })", "start": 69, "end": 112}]}]
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 102, "end": 108, "related": [{"at": "i === 0", "start": 85, "end": 92}, {"at": "each(i => { if (i === 0) return; sync();…", "start": 69, "end": 112}]}]
         },
         {
           "name": "skip-before-barrier",
@@ -209,7 +209,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 137, "end": 143, "related": [{"at": "i === 0", "start": 118, "end": 125}, {"at": "each(i => { for (let n = 0; n < 4; n += 1) { if (i === 0) continue; sync(); } })", "start": 69, "end": 149}]}]
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 137, "end": 143, "related": [{"at": "i === 0", "start": 118, "end": 125}, {"at": "each(i => { for (let n = 0; n < 4; n += …", "start": 69, "end": 149}]}]
         },
         {
           "name": "fewer-visits",
@@ -226,7 +226,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 114, "end": 120, "related": [{"at": "i === 0", "start": 126, "end": 133}, {"at": "each(i => { for (let n = 0; n < 4; n += 1) { sync(); if (i === 0) break; } })", "start": 69, "end": 146}]}]
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 114, "end": 120, "related": [{"at": "i === 0", "start": 126, "end": 133}, {"at": "each(i => { for (let n = 0; n < 4; n += …", "start": 69, "end": 146}]}]
         },
         {
           "name": "write-under-varying-test",
@@ -243,7 +243,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 135, "end": 141, "related": [{"at": "i === 0", "start": 103, "end": 110}, {"at": "each(i => { let wait = false; if (i === 0) wait = true; if (wait) sync(); })", "start": 69, "end": 145}]}]
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 135, "end": 141, "related": [{"at": "i === 0", "start": 103, "end": 110}, {"at": "each(i => { let wait = false; if (i === …", "start": 69, "end": 145}]}]
         },
         {
           "name": "return-of-a-helper",
