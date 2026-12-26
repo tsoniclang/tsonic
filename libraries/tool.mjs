@@ -348,17 +348,26 @@ export function application(folder, modules) {
     } catch (error) { return [String(error.stderr || error.message)]; }
 }
 
-export function feature(folder, alias, module) {
+export function feature(folder, alias, modules) {
     try {
         const target = process.env.CARGO_BUILD_TARGET ?? /^host: (.+)$/m.exec(run(folder, "rustdoc", ["-vV"]))[1];
         const { pkg, lib, features } = resolveEdge(metadata(folder, target), folder, alias);
         const root = readFileSync(lib.src_path, "utf8");
         const lines = /#\[\s*cfg\s*\(\s*feature\s*=\s*"([^"]+)"\s*\)\s*\]\s*#\[\s*path\s*=\s*"[^"]+"\s*\]\s*pub\s+mod\s+(\w+)\s*;/g;
-        for (const match of root.matchAll(lines)) {
-            if (match[2] === module && !features.includes(match[1]))
-                return "The module " + module + " needs the feature " + match[1] + " of " + pkg.name +
-                    ", which is off. Add " + JSON.stringify(match[1]) + " to the features of " + alias + " in Cargo.toml.";
+        const selected = new Set(Array.isArray(modules) ? modules : [modules]);
+        const missing = new Set();
+        for (const [, name, module] of root.matchAll(lines)) {
+            if (selected.has(module) && !features.includes(name)) missing.add(name);
         }
-        return "";
+        if (!missing.size) return "";
+        const requested = [...missing].sort();
+        const quote = word => /^[a-zA-Z0-9_.,+/-]+$/.test(word) ? word : "'" + word.replaceAll("'", "'\\''") + "'";
+        const args = ["cargo", "add"];
+        if (pkg.source === null) args.push("--path", relative(folder, dirname(pkg.manifest_path)));
+        else args.push(pkg.name);
+        if (alias !== pkg.name.replaceAll("-", "_")) args.push("--rename", alias);
+        args.push("--features", requested.join(","));
+        return "Missing " + (requested.length === 1 ? "feature " : "features ") + requested.join(", ") +
+            " of " + pkg.name + ". Run " + args.map(quote).join(" ");
     } catch (error) { return error.message; }
 }

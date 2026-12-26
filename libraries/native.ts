@@ -1,4 +1,4 @@
-import { application, dependency, feature, documentation } from "./tool";
+import { application, documentation } from "./tool";
 import { describe } from "./describe";
 import { Library, Link } from "./links";
 
@@ -6,23 +6,9 @@ export function local(folder: string, modules: string[], name: string): Library 
     return describe("crate::" + name, application(folder, modules));
 }
 
-export function installed(folder: string, packageFolder: string, module: string): Library {
-    const resolved = dependency(folder, packageFolder);
-    if (!resolved[0].isEmpty) { return refused(module, resolved[0]); }
-    const alias = resolved[1];
-    if (!module.isEmpty) {
-        const reason = feature(folder, alias, module);
-        if (!reason.isEmpty) { return refused(module, reason); }
-    }
+export function installed(folder: string, alias: string, module: string): Library {
     const path = alias + (module.isEmpty ? "" : "::" + module);
     return describe(path, documentation(folder, alias));
-}
-
-function refused(module: string, reason: string): Library {
-    let lib = new Library(module);
-    lib.code = "RUST_LINK";
-    lib.error = reason;
-    return move(lib);
 }
 
 // Rustdoc signatures carry synthetic argument names. Match each position

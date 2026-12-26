@@ -1,3 +1,4 @@
+import { dependency, feature } from "../libraries/tool";
 import { Output } from "@command/output/output";
 import { quoted } from "@command/output/json";
 import { Plan } from "@command/project/plan";
@@ -38,7 +39,8 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
     let files = new NativeFiles();
     files.collect(plan, program, reach, output);
     if (output.refusals.count > 0) return "";
-    files.dependencies(plan, reader);
+    files.dependencies(plan, reader, output);
+    if (output.refusals.count > 0) return "";
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
         if (!row.library) continue;
@@ -142,7 +144,7 @@ class NativeFiles {
     private modules: string[];
     private libraries: Library[];
     private names: TakenNames;
-    private packages: { path: string, source: string }[];
+    private packages: { path: string, source: string, instance: string, start: uint32 }[];
     private classes: ExternalType[];
     lines: string[];
 
@@ -177,7 +179,7 @@ class NativeFiles {
         if (instance === "project") this.add(plan, path, source);
         else {
             this.paths.set(path, 0);
-            this.packages.add({ path, source });
+            this.packages.add({ path, source, instance, start });
         }
     }
 
@@ -203,15 +205,31 @@ class NativeFiles {
         }
     }
 
-    dependencies(this: mut<NativeFiles>, plan: Plan, reader: mut<Reader>): void {
+    dependencies(this: mut<NativeFiles>, plan: Plan, reader: mut<Reader>, output: mut<Output>): void {
+        let aliases = new Map<string, string>();
+        let names = new Map<string, string>();
         for (const item of this.packages) {
-            const path = item.path;
-            const source = item.source;
-            const folder = packageFolder(path);
-            const name = path === join(folder, "src/native.rs") ? "" : moduleName(source);
-            const lib = installed(plan.folder, folder, name);
+            const folder = packageFolder(item.path);
+            names.set(item.path, item.path === join(folder, "src/native.rs") ? "" : moduleName(item.source));
+        }
+        for (const item of this.packages) {
+            const folder = packageFolder(item.path);
+            if (aliases.has(folder)) continue;
+            const resolved = dependency(plan.folder, folder);
+            const alias = resolved[0].isEmpty ? resolved[1] : "";
+            aliases.set(folder, alias);
+            let selected: string[] = [];
+            for (const file of this.packages) {
+                if (packageFolder(file.path) === folder && !names[file.path].isEmpty) selected.add(names[file.path]);
+            }
+            const reason = alias.isEmpty || selected.count === 0 ? resolved[0] : feature(plan.folder, alias, selected);
+            if (!reason.isEmpty) output.refuseAt(item.instance, item.source, item.start, "RUST_LINK", reason);
+        }
+        if (output.refusals.count > 0) return;
+        for (const item of this.packages) {
+            const lib = installed(plan.folder, aliases[packageFolder(item.path)], names[item.path]);
             reader.remember(lib);
-            this.paths.set(path, this.libraries.count);
+            this.paths.set(item.path, this.libraries.count);
             this.libraries.add(move(lib));
         }
     }

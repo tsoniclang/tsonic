@@ -322,3 +322,15 @@ test("the reader publishes forms, omissions, origins and native link checks", ()
     execFileSync(process.execPath, [command, "build"], { cwd: folder });
     execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
 });
+
+test("one Cargo command covers the missing features of the reached modules", () => {
+    const folder = fixture();
+    const manifest = join(folder, "math/Cargo.toml");
+    writeFileSync(manifest, readFileSync(manifest, "utf8") + "network=[]\nunused=[]\n");
+    writeFileSync(join(folder, "math/src/lib.rs"), source + `
+#[cfg(feature = "network")] #[path = "net.rs"] pub mod net;
+#[cfg(feature = "unused")] #[path = "unused.rs"] pub mod unused;
+`);
+    const reason = feature(folder, "calc", ["net", "extra", "net"]);
+    assert.equal(reason, "Missing features extra, network of reader-math. Run cargo add --path math --rename calc --features extra,network");
+});
