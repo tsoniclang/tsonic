@@ -1,6 +1,7 @@
 // What is built, and where its parts are.
 import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
+import { Entries } from "../settings/exports";
 import { Span, TextValue } from "../settings/value";
 
 // A function for callers in the language of the platform.
@@ -17,7 +18,7 @@ export class Entry {
     }
 }
 
-export class Plan {
+export class Plan implements Entries {
     readonly folder: string;
     // The folder of the sources, from the package.
     private readonly source: string;

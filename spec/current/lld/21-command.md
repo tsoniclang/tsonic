@@ -81,6 +81,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             value.ts            the values of a file of settings
             read.ts             text to values
             fields.ts           the fields of an object, and which of them nobody has asked for
+            exports.ts          functions named for callers on the target
             paths.ts            paths inside of a package
             package.ts          tsonic.json
         package/
@@ -98,6 +99,8 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             finding.ts          a finding of the command
             messages.ts         a sentence for each code
             report.ts           lines for findings
+            json.ts             strings and lists in a target manifest
+            line.ts             shell commands after a build
             output.ts           the files that a target makes
             destination.ts      whether the output can go to its place
             write.ts            the folder of the output
@@ -112,6 +115,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/value` | texts, truth values, numbers, lists and objects with their places | reading, writing |
 | `settings/read` | the form of the text, escapes, SET01 | which fields there are |
 | `settings/fields` | asking for a field with its type, SET02, SET03 | the meaning of a field |
+| `settings/exports` | `readExports` and the `Entries` interface for recording each selected function | names allowed by a target |
 | `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
@@ -129,6 +133,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `output/output` | the files and links of a target, their paths, what a target refuses | writing |
 | `output/destination` | whether the place of the output is free or can be replaced, FILE04, the text of the marker | changing anything |
 | `output/write` | writing the output, replacing the older one, and what remains after an error | what is in it |
+| `output/json` | `quoted` for a JSON string, `texts` for a list of strings and `listed` for a list of written objects | fields and order of the manifest |
 | `output/line` | names that need no quoting and the shell command following a build | selecting a tool or its arguments |
 | `output/create` | the files of `new` | the files of the platform, which the target gives |
 
@@ -165,6 +170,10 @@ A library build prints no command.
     fields.finish();                             // SET02 for each field that nobody has asked for
 
 So there is no second list of the known fields, and a target reads its settings in the same way as the command.
+
+A target that offers `exports` calls `readExports(own, plan)`. When the field is absent the plan stays as it was. When present it must name at least one module, with a nonempty list of function names for each module. An empty object gives SET03 at `exports`, an empty list at the module name. The reader calls `plan.entry` once per function in source order through the `Entries` interface.
+
+The target writes the fields of its manifest in order. The helpers in `output/json` escape quotes and backslashes with a backslash and write a control character below 32 as `\u00` and two lowercase hexadecimal digits. Other characters stay as written.
 
 **`tsonic.json`** has the fields of part 13, section 3. The command checks:
 
