@@ -6,7 +6,7 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 ## Choose a Node module
 
-[Install](../modules/packages.md) `@tsonic/node-js@0.1.0` for JavaScript or `node-mojo` for Mojo. The table links to the JavaScript library. For the modules available on Mojo, check the [Mojo library](https://github.com/tsoniclang/node-mojo/blob/main/docs/state.md).
+[Install](../modules/packages.md) `@tsonic/node-js@0.1.0` for JavaScript or `node-mojo` for Mojo. Both targets provide the modules below. The links give their public signatures.
 
 | Module | Use |
 | --- | --- |
