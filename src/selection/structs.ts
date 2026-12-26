@@ -65,7 +65,10 @@ export class OutputStructs {
             if (reach.constants.at(i) !== 0) this.add(program, program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i)).type);
         }
         for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-            const signature = program.rows.externals.at(reach.externals.at(i)).signature;
+            const external = program.rows.externals.at(reach.externals.at(i));
+            const actuals = external.application.actuals;
+            for (let j: uint32 = 0; j < actuals.count; j += 1) this.add(program, program.rows.pool.at(actuals, j));
+            const signature = external.signature;
             this.add(program, signature.result);
             for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
                 this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);

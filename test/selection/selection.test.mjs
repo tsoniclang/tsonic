@@ -218,3 +218,33 @@ test("qualified trait paths allow exactly one member and no expression", () => {
         } else assert.equal(diagnostic.code, "RUST_LINK");
     }
 });
+
+test("the selected closed external site owns its native bound", () => {
+    for (const bound of ["core::clone::Clone", "missing::Trait"]) {
+        const { program, options } = example();
+        api.linkInstance(options, 0, "native::tick");
+        api.linkParameter(options, 0, 0, [], bound);
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", false);
+        const { diagnostic, project } = api.emitRust(program, options);
+        if (bound === "core::clone::Clone") {
+            assert.equal(diagnostic, null);
+            assert.ok(project.files.some(row => row.text.includes("native::tick()")));
+        } else {
+            assert.equal(project, null);
+            assert.equal(diagnostic.code, "RUST_LINK");
+            assert.ok(diagnostic.site);
+        }
+    }
+});
+
+test("a closed native call cannot also inherit a declaration link", () => {
+    const { program, options } = example();
+    for (const register of [() => api.linkFunction(options, "edge#tick", "native::tick"),
+        () => api.linkInstance(options, 0, "native::other")]) {
+        register();
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", false);
+    }
+    assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
+});

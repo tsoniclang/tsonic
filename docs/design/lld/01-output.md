@@ -61,7 +61,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         union.ts              when a union is an Option, and the arms of its enum
         view.ts               the classes behind each interface
       selection/              what is emitted, into which file, under which name
-        arguments.ts          native class arguments, release plans and bounds at the use (not written yet)
+        arguments.ts          native class arguments, release plans and bounds at the use
         closures.ts           the names of the arrows and of their environments (not written yet)
         constructors.ts       which functions are constructors, and of which struct
         exports.ts            the functions that a caller of the output can use
@@ -387,6 +387,7 @@ roots, borrowing, traits, explicit lifetimes and Cargo discovery.
 | whether an environment or an object stays in the function that makes it | `Stays` | `layout/environment` |
 | whether an owner of a `Shared` can reach another thread | `SharedOwners` | `layout/thread` |
 | external operations | `externals` with ids | `selection/links` |
+| closed native bounds | `application.actuals`, signature and selected site | `selection/arguments` |
 | what an export needs | `Reach` | `selection/modules` |
 | in which exported functions a task can be started | `Callers` | `selection/exports` |
 | the function that starts the program, the functions for callers outside | `main`, `entries` | `selection/exports`, `project/start` |

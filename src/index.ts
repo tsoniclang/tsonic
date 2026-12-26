@@ -1,8 +1,9 @@
-import type { List } from "@platform/list";
+import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
 import { type ExternalSite, type ExternalType, externalSites, externalTypes } from "./selection/native.js";
-import { invalidRange, isUint32, type mut, type uint32 } from "@platform/core";
+import { move, invalidRange, isUint32, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { emitProject, type RustEmission } from "./project/emission.js";
+import { TypeBound } from "./selection/arguments.js";
 import { validPath } from "./selection/links.js";
 import { RustOptions } from "./selection/options.js";
 
@@ -26,7 +27,7 @@ export function linkClass(options: mut<RustOptions>, id: string, path: string): 
 }
 
 export function linkFunction(options: mut<RustOptions>, id: string, path: string): void {
-    options.links.begin(id, path);
+    options.links.functionAt(id, path);
 }
 
 export function linkValue(options: mut<RustOptions>, conversion: string): void {
@@ -44,4 +45,35 @@ export function linkNeeds(options: mut<RustOptions>, error: string, waits: boole
 
 export function linkMarker(options: mut<RustOptions>, id: string, path: string, derive: boolean): void {
     if (validPath(path)) options.markers.add(id, path, derive);
+}
+
+// A reader can supply a different conversion for each closed application.
+export function linkInstance(options: mut<RustOptions>, site: uint32, path: string): void {
+    if (!isUint32(site)) invalidRange("Invalid external position");
+    options.links.functionAt(site, path);
+}
+
+export function linkTrait(options: mut<RustOptions>, id: string, trait: string): void {
+    options.bounds.trait(id, trait);
+}
+
+export function linkBound(options: mut<RustOptions>, id: string, position: uint32, trait: string): void {
+    if (!isUint32(position)) invalidRange("Invalid class parameter");
+    appendRow(options.bounds.required, new TypeBound(id, position, trait, createList<uint32>(), false));
+}
+
+export function linkActual(options: mut<RustOptions>, site: uint32, position: uint32, trait: string): void {
+    if (!isUint32(site) || !isUint32(position)) invalidRange("Invalid function argument");
+    appendRow(options.bounds.required, new TypeBound(site, position, trait, createList<uint32>(), true));
+}
+
+export function linkParameter(options: mut<RustOptions>, site: uint32, input: uint32, path: List<uint32>, trait: string): void {
+    if (!isUint32(site) || !isUint32(input)) invalidRange("Invalid native parameter");
+    let steps = createList<uint32>();
+    for (let i: uint32 = 0; i < rowCount(path); i += 1) {
+        const index = rowAt(path, i);
+        if (!isUint32(index)) invalidRange("Invalid argument path");
+        appendRow(steps, index);
+    }
+    appendRow(options.bounds.required, new TypeBound(site, input, trait, move(steps), false));
 }

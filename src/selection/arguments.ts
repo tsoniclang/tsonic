@@ -1,0 +1,144 @@
+import { laidOut } from "@core/storage/layout";
+import { is, move, type borrow, type mut, type owned, type uint32 } from "@platform/core";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import type { External } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import type { Reach } from "@program/targets/reach";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import { kindBoolean, kindString, kindSlice, kindStaticValue } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Layout } from "../layout/layout.js";
+import { onlyArm } from "../layout/union.js";
+import { concat, decimal } from "../platform/format.js";
+import type { OutputStructs } from "./structs.js";
+
+// A string denotes an external class. A number is the program position of
+// one closed external function, independent of the order of selection.
+export class TypeBound {
+    readonly id: string | uint32;
+    readonly position: uint32;
+    readonly trait: string;
+    readonly path: List<uint32>;
+    readonly actual: boolean;
+
+    constructor(id: string | uint32, position: uint32, trait: string, path: owned<List<uint32>>, actual: boolean) {
+        this.id = id;
+        this.position = position;
+        this.trait = trait;
+        this.path = move(path);
+        this.actual = actual;
+    }
+}
+
+export class Bounds {
+    required: List<TypeBound>;
+    private owners: List<string>;
+    private traits: List<string>;
+
+    constructor() {
+        this.required = createList<TypeBound>();
+        this.owners = createList<string>();
+        this.traits = createList<string>();
+    }
+
+    trait(this: mut<Bounds>, id: string, name: string): void {
+        appendRow(this.owners, id);
+        appendRow(this.traits, name);
+    }
+
+    conforms(id: string, name: string): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.owners); i += 1) {
+            if (rowAt(this.owners, i) === id && rowAt(this.traits, i) === name) return true;
+        }
+        return false;
+    }
+}
+
+function argument(program: Program, row: External, bound: TypeBound): TypeId | null {
+    if (bound.actual) {
+        const actuals = row.application.actuals;
+        if (bound.position >= actuals.count) return null;
+        return program.rows.pool.at(actuals, bound.position);
+    }
+    const inputs = row.signature.inputs;
+    if (bound.position > inputs.count) return null;
+    let type = bound.position === inputs.count ? row.signature.result :
+        program.rows.inputs.at(program.rows.pool.at(inputs, bound.position)).type;
+    for (let i: uint32 = 0; i < rowCount(bound.path); i += 1) {
+        const index = rowAt(bound.path, i);
+        const arm = onlyArm(program, type);
+        if (arm !== null && index === 0) type = arm;
+        else if (program.types.applied(type) && index < program.types.argumentCount(type)) type = program.types.argument(type, index);
+        else return null;
+    }
+    return type;
+}
+
+// The language checker owns copy permission. Rust Copy additionally
+// requires an actual bitwise representation. Passing a value to a generic
+// Rust owner cannot transfer a Tsonic release schedule to its destructor.
+function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
+    const kind = program.types.kind(type);
+    if (kind.same(kindStaticValue)) return false;
+    const row = program.rows.classLayout(type);
+    const id = row === null ? null : row.form.external;
+    if (id !== null && bounds.conforms(id, trait)) return true;
+    if (trait === "core::marker::Sized") return !kind.same(kindSlice);
+    if (trait === "core::marker::Copy") return layout.bitwise(type);
+    if (trait === "core::clone::Clone") {
+        if (laidOut(kind)) {
+            const allowed = program.rows.layoutCopies(type);
+            return allowed !== null && allowed;
+        }
+        return program.copies(type);
+    }
+    const primitive = kind.numeric() || kind.same(kindBoolean);
+    if (trait === "core::marker::Send" || trait === "core::marker::Sync" || trait === "'static") {
+        return primitive || kind.same(kindString);
+    }
+    return false;
+}
+
+function problem(program: Program, layout: Layout, type: TypeId | null, bound: TypeBound, bounds: Bounds): string | null {
+    if (type === null) return concat("Missing native parameter ", decimal(bound.position));
+    if (bound.actual && layout.releasing.has(type)) return concat("Planned release for native argument ", decimal(bound.position));
+    if (satisfies(program, layout, type, bound.trait, bounds)) return null;
+    const row = program.rows.classLayout(type);
+    const name = row === null ? concat("argument ", decimal(bound.position)) : row.name;
+    return concat(name, concat(" requires ", bound.trait));
+}
+
+export function checkArguments(program: Program, layout: Layout, reach: Reach, structs: OutputStructs, bounds: Bounds): Refusal | null {
+    for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
+        const type = structs.types.at(i);
+        const row = program.rows.classLayout(type);
+        if (row === null) continue;
+        const external = row.form.external;
+        if (external === null) continue;
+        const count = program.types.argumentCount(type);
+        for (let j: uint32 = 0; j < count; j += 1) {
+            if (!layout.releasing.has(program.types.argument(type, j))) continue;
+            return new Refusal("RUST_LINK", concat(row.name, " cannot hold a value with planned release"), siteOf(program, row.origin));
+        }
+        for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
+            const bound: borrow<TypeBound> = rowAt(bounds.required, j);
+            const id = bound.id;
+            if (!is<string>(id) || id !== external) continue;
+            const part = bound.position < count ? program.types.argument(type, bound.position) : null;
+            const issue = problem(program, layout, part, bound, bounds);
+            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, row.origin));
+        }
+    }
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+        const key = reach.externals.at(i);
+        const row = program.rows.externals.at(key);
+        for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
+            const bound: borrow<TypeBound> = rowAt(bounds.required, j);
+            const id = bound.id;
+            if (!is<uint32>(id) || id !== key.position) continue;
+            const issue = problem(program, layout, argument(program, row, bound), bound, bounds);
+            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(reach.origins, i)));
+        }
+    }
+    return null;
+}

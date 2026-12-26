@@ -1,3 +1,4 @@
+import { checkArguments } from "../selection/arguments.js";
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -59,7 +60,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     if (problem !== null) return refused(problem);
     const conflict = checkSymbols(program, reach);
     if (conflict !== null) return refused(conflict);
-    const layout = plan(program, options, structs);
+    const layout = plan(program, options, structs, reach);
     if (is<Refusal>(layout)) return refused(layout);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
@@ -116,12 +117,15 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
     }
 }
 
-function plan(program: Program, options: RustOptions, structs: OutputStructs): Layout | Refusal {
+function plan(program: Program, options: RustOptions, structs: OutputStructs, reach: Reach): Layout | Refusal {
     let attributes = createList<Mark>();
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const mark = resolved(program, options.markers, i);
         if (is<Refusal>(mark)) return mark;
         appendRow(attributes, mark);
     }
-    return new Layout(program, move(attributes), options.test, structs.deliveries);
+    const layout = new Layout(program, move(attributes), options.test, structs.deliveries);
+    const bound = checkArguments(program, layout, reach, structs, options.bounds);
+    if (bound !== null) return bound;
+    return move(layout);
 }

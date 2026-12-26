@@ -1,3 +1,4 @@
+import { Bounds } from "./arguments.js";
 import { Markers } from "../layout/attributes.js";
 import { Links } from "./links.js";
 import { Id } from "@base/identity/id";
@@ -8,12 +9,14 @@ import type { Entry } from "@program/rows/boundary";
 // What the caller selects. For an application the list of entries is empty.
 export class RustOptions {
     entries: IdList<Entry>;
+    bounds: Bounds;
     classes: Links;
     links: Links;
     markers: Markers;
     test: boolean;
 
     constructor() {
+        this.bounds = new Bounds();
         this.test = false;
         this.markers = new Markers();
         this.classes = new Links();

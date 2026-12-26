@@ -1,3 +1,4 @@
+import { concat, decimal } from "../platform/format.js";
 import { kindTask } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
@@ -87,6 +88,19 @@ export class Links {
         this.count = 0;
     }
 
+    // Disjoint namespaces keep arbitrary external ids separate from positions.
+    functionAt(this: mut<Links>, identity: string | uint32, path: string): void {
+        this.begin(is<string>(identity) ? concat("function:", identity) : concat("instance:", decimal(identity)), path);
+    }
+
+    selected(id: string, site: uint32): Link | null {
+        const common = concat("function:", id);
+        const specific = concat("instance:", decimal(site));
+        if (this.ids.lookup(specific) === null) return this.find(common);
+        if (this.ids.lookup(common) !== null) return null;
+        return this.find(specific);
+    }
+
     value(this: mut<Links>, conversion: string): void {
         if (this.duplicate) return;
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
@@ -119,9 +133,9 @@ export class Links {
     }
 }
 
-function checked(program: Program, external: External, links: Links): Link | Refusal {
+function checked(program: Program, external: External, links: Links, position: uint32): Link | Refusal {
     const site = siteOf(program, external.origin);
-    const link = links.find(external.rules.id);
+    const link = links.selected(external.rules.id, position);
     if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
     if (!functionPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
     if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
@@ -142,7 +156,7 @@ export function resolveLinks(program: Program, reach: Reach, links: Links): List
     let result = createList<Link>();
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const row = program.rows.externals.at(reach.externals.at(i));
-        const link = checked(program, row, links);
+        const link = checked(program, row, links, reach.externals.at(i).position);
         if (is<Refusal>(link)) return link;
         appendRow(result, link);
     }
