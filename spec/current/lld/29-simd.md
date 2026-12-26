@@ -1,0 +1,79 @@
+# 29. Vectors on the processor
+
+[Arrays, lists and slices](17-arrays.md) · [Kernels](25-kernels.md)
+
+## 1. One pair of types
+
+Import `Vector` and `Mask` from `@tsonic/simd`. The package is an ordinary
+Tsonic library. It uses no new language syntax. The package has no GPU
+or MAX dependency. The module `gpu:core` exports these same declarations.
+A caller can pass a CPU vector to a GPU buffer without a conversion.
+Both types implement `Plain` and `ImplicitlyCopyable`.
+
+`Vector<T, N>` has a numeric element type and a `comptime<uint32>` length.
+The ordinary rules for a fixed array of that length apply. Constructors
+accept a fixed array of N values or a single value to repeat. The vector
+owns its values. A later write to the input has no effect. `count()`
+returns N. `get(i)` has the index check of an array.
+
+`Mask<N>` takes N bytes. `get(i)` is true for any nonzero byte. `bytes()`
+returns the fixed array by value. Comparisons produce only zero and one.
+
+## 2. Moving values and computing with them
+
+`Vector.load<T, N>(values, start)` reads a `Slice<T>`. The operation
+`v.store(values, start)` writes a `mut<Slice<T>>`. These host operations
+check the complete range before any memory access. Refuse a start greater
+than the count or a length greater than the count minus the start. A failed
+store leaves the whole destination unchanged. The offset counts elements
+from the start of this slice. There is no vector alignment precondition.
+No address survives the call. On a device a vector is an element of the
+same ordinary buffers as the other plain types.
+
+For `Vector.loadAt<T, N>(values, start)` and `v.storeAt(values, start)` the caller
+must establish the same range and wrap the call in `unsafe(() => …)`.
+The caller guarantees that `start <= values.count` and
+`N <= values.count - start` at that call. These library operations have
+no check, including in `--test` builds. The test mode of [part 28](28-access.md)
+applies to the language subscript itself.
+
+| Operation | Result |
+| --- | --- |
+| `+`, `-`, `*`, `/` | Corresponding scalar operations in the same type, including integer wrapping and checked division. |
+| `a.less(b)`, `a.equal(b)` | A mask from the scalar comparison in each lane. |
+| `a.choose(mask, b)` | Take the lane of a on true and the lane of b on false. |
+| `a.multiplyAdd(b, c)` | The product of a and b plus c. Integers wrap at the lane width. As in `gpu:math`, floating operations may fuse. JavaScript rounds the product and the sum to the lane type. The bfloat16 fallback rounds the product and the sum. |
+| `sum()`, `dot(other)` | Add in increasing lane order starting from zero. Dot first multiplies corresponding lanes. |
+| `min()`, `max()` | Start at lane zero and take each strict improvement or NaN. On an empty vector the read of lane zero fails. |
+| `cast<U>()` | Apply the ordinary [numeric conversion](../VALUES.md) to every lane. |
+
+All binary vector inputs have the same shape and element type. The
+ordinary type checker enforces this. A comparison returns a mask of
+that length. The scalar operators for NaN and signed zero still apply.
+
+## 3. Representation and checks
+
+The package sources in `libs/simd` own the contract. The root exports
+the two types. The implementation in `src/vector.ts` owns the checks and
+the order of the reductions. The private `Packed` value and operations
+have one description in `src/vector.rules.json`. They receive a checked
+range, never replace a slice and never keep an input.
+
+`src/vector.mojo` shares `numeric_type` from `tsonic_runtime.number` with
+the kernel operations of `@tsonic/gpu`. It uses native SIMD operations on power-of-two blocks
+and handles the remaining lanes without reading padding. The storage is
+exactly N consecutive elements. The same alignment as a scalar suffices.
+`src/vector.mjs` uses the appropriate typed array and operates lane by
+lane. The numeric kind is explicit where JavaScript erases it.
+Conversions, checked division and the bfloat16 fallback use ordinary
+Tsonic arithmetic. A target-specific instruction belongs in the library
+of that target.
+
+Installed clients cover every element type, odd and even lane counts,
+full and partial slices, the last valid offset, a failed store, masks,
+arithmetic, conversion and reduction order. A GPU client imports both
+module paths and transfers vectors. The CPU comparisons time a dot
+product and a multiply-add over slices against the same two operations
+written by hand on each target. Compare both checked against checked and unchecked against
+unchecked. Verify the results of every run. Aim at a time ratio of 1.10 or below. A limit
+up to 1.50 needs a measured reason beside the check.
