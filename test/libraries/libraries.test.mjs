@@ -363,7 +363,7 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
         ["Add a distinct direct dependency using cargo add --path 'other'"]);
 });
 
-test("standard imports diagnose missing sources and use the matching installation as a unit", () => {
+test("standard imports require matching sources and target libraries", () => {
     const folder = mkdtempSync(join(tmpdir(), "rust toolchains "));
     const bare = join(folder, "bare");
     const installed = join(folder, "toolchains/stable-test-host");
@@ -382,10 +382,12 @@ test("standard imports diagnose missing sources and use the matching installatio
     assert.doesNotMatch(error, /cargo fetch/);
     const source = join(installed, "lib/rustlib/src/rust/library/core/src");
     mkdirSync(source, { recursive: true });
-    mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
+
     mkdirSync(join(installed, "bin"));
     writeFileSync(join(source, "lib.rs"), "");
     writeFileSync(join(installed, "bin/rustdoc"), version +
         'for out do :; done\necho "{}" > "$out/core.json"\n', { mode: 0o755 });
+    assert.match(read()[0], /Missing Rust target libraries/);
+    mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
     assert.equal(read()[0], "");
 });

@@ -222,15 +222,19 @@ function toolchain(folder, compiler, name, target) {
     const home = join(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"), "toolchains");
     const candidates = [join(home, release + "-" + host), join(home, "stable-" + host)];
     if (process.env.RUSTDOC) candidates.unshift(dirname(dirname(realpathSync(process.env.RUSTDOC))));
+    // Identical compiler builds may have different optional components.
+    let root, source;
     for (const path of candidates) {
         const exe = join(path, "bin/rustdoc");
         if (!existsSync(exe) || run(folder, exe, ["-vV"]) !== compiler) continue;
         const file = join(path, "share/doc/rust/json", name + ".json");
-        const source = join(path, "lib/rustlib/src/rust/library");
-        if ((target === host && existsSync(file)) || existsSync(join(source, name, "src/lib.rs"))) {
-            return { root: path, host, file, source };
-        }
+        if (target === host && existsSync(file)) return { file };
+        if (existsSync(join(path, "lib/rustlib", target, "lib"))) root ??= path;
+        const library = join(path, "lib/rustlib/src/rust/library");
+        if (existsSync(join(library, name, "src/lib.rs"))) source ??= library;
+        if (root && source) return { root, source };
     }
+    if (source) throw Error("Missing Rust target libraries for " + target);
     throw Error("Reading " + name + " needs matching rust-src or host rust-docs-json. For rustup run rustup component add rust-src");
 }
 
@@ -248,8 +252,8 @@ function standardInputs(source, root, target, compiler, name) {
 }
 
 function standard(folder, name, compiler, target) {
-    const { root, host, file, source } = toolchain(folder, compiler, name, target);
-    if (target === host && existsSync(file)) {
+    const { root, file, source } = toolchain(folder, compiler, name, target);
+    if (file) {
         const text = readFileSync(file, "utf8");
         return { identity: name + "#" + digest(compiler + target + text), files: [file], text };
     }

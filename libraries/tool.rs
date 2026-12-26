@@ -443,7 +443,12 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
     result(format!("{id}#{key}"), &files.paths(), &contents, [string(&pkg["name"])?, string(&pkg["version"])?, &checksum])
 }
 
-fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked<PathBuf> {
+enum Standard {
+    Json(PathBuf),
+    Sources { root: PathBuf, library: PathBuf },
+}
+
+fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked<Standard> {
     let host = property(compiler, "host: ")?;
     let release = property(compiler, "release: ")?;
     let mut roots = Vec::new();
@@ -455,18 +460,27 @@ fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked
     if let Some(home) = home {
         for version in [release, "stable"] { roots.push(home.join("toolchains").join(format!("{version}-{host}"))); }
     }
+    let mut target = None;
+    let mut source = None;
     for root in roots {
         let exe = root.join("bin/rustdoc");
         if !exe.exists() || run(folder, path(&exe)?, &["-vV"], false)? != compiler { continue; }
-        if (host == triple && root.join(format!("share/doc/rust/json/{name}.json")).exists()) ||
-            root.join(format!("lib/rustlib/src/rust/library/{name}/src/lib.rs")).exists() { return Ok(root); }
+        let file = root.join(format!("share/doc/rust/json/{name}.json"));
+        if host == triple && file.exists() { return Ok(Standard::Json(file)); }
+        let library = root.join("lib/rustlib/src/rust/library");
+        if library.join(format!("{name}/src/lib.rs")).exists() { source.get_or_insert(library); }
+        if root.join("lib/rustlib").join(triple).join("lib").is_dir() { target.get_or_insert(root); }
+        if let (Some(root), Some(library)) = (&target, &source) {
+            return Ok(Standard::Sources { root: root.clone(), library: library.clone() });
+        }
     }
+    if source.is_some() { return Err(format!("Missing Rust target libraries for {triple}").into()); }
     Err(format!("Reading {name} needs matching rust-src or host rust-docs-json. For rustup run rustup component add rust-src").into())
 }
 
-fn standard_inputs(root: &Path, compiler: &str, triple: &str, name: &str) -> Checked<(Sources, String)> {
+fn standard_inputs(root: &Path, library: &Path, compiler: &str, triple: &str, name: &str) -> Checked<(Sources, String)> {
     let mut files = Sources::default();
-    files.directory(&root.join("lib/rustlib/src/rust/library"))?;
+    files.directory(library)?;
     let mut libs = fs::read_dir(root.join("lib/rustlib").join(triple).join("lib"))?
         .collect::<Result<Vec<_>, _>>()?;
     libs.sort_by_key(|entry| entry.file_name());
@@ -478,21 +492,22 @@ fn standard_inputs(root: &Path, compiler: &str, triple: &str, name: &str) -> Che
 }
 
 fn standard(folder: &Path, name: &str, compiler: &str, triple: &str) -> Checked<Rows> {
-    let root = toolchain(folder, compiler, name, triple)?;
     let release = property(compiler, "release: ")?;
-    let file = root.join(format!("share/doc/rust/json/{name}.json"));
-    if triple == property(compiler, "host: ")? && file.exists() {
-        let data = fs::read_to_string(&file)?;
-        let key = digest(format!("{compiler}{triple}{data}"));
-        return result(format!("{name}#{key}"), &[file], &data, [name, release, &digest(&data)]);
-    }
-    let (files, key) = standard_inputs(&root, compiler, triple, name)?;
+    let (root, library) = match toolchain(folder, compiler, name, triple)? {
+        Standard::Sources { root, library } => (root, library),
+        Standard::Json(file) => {
+            let data = fs::read_to_string(&file)?;
+            let key = digest(format!("{compiler}{triple}{data}"));
+            return result(format!("{name}#{key}"), &[file], &data, [name, release, &digest(&data)]);
+        }
+    };
+    let (files, key) = standard_inputs(&root, &library, compiler, triple, name)?;
     let out = folder.join("target/tsonic/read").join(&key);
     let cached = out.join(format!("{name}.json"));
     if !cached.exists() {
         fs::create_dir_all(&out)?;
         let work = tempfile::Builder::new().prefix("rustdoc-").tempdir_in(&out)?;
-        let source = root.join(format!("lib/rustlib/src/rust/library/{name}/src/lib.rs"));
+        let source = library.join(format!("{name}/src/lib.rs"));
         let mut args = vec![path(&source)?, "--sysroot", path(&root)?, "--crate-name", name,
             "--edition=2024", "--target", triple, "-Z", "unstable-options", "--output-format", "json", "-o", path(work.path())?];
         if name == "std" {
@@ -500,7 +515,7 @@ fn standard(folder: &Path, name: &str, compiler: &str, triple: &str) -> Checked<
             for dep in ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"] { args.extend(["--extern", dep]); }
         }
         run(folder, path(&root.join("bin/rustdoc"))?, &args, true)?;
-        if standard_inputs(&root, compiler, triple, name)?.1 != key { return Err("Rust sources changed".into()); }
+        if standard_inputs(&root, &library, compiler, triple, name)?.1 != key { return Err("Rust sources changed".into()); }
         let fresh = work.path().join(format!("{name}.json"));
         serde_json::from_reader::<_, Json>(fs::File::open(&fresh)?)?;
         fs::rename(fresh, &cached)?;
