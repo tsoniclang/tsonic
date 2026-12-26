@@ -102,7 +102,7 @@ starts another. Check the absence of an active loop at a Rust export.
 | those that need no system call that Miri lacks | Miri with Stacked Borrows and with Tree Borrows |
 | those with threads | the thread checker of the nightly compiler |
 
-- **Miri** is a part of the nightly compiler. The tests name one nightly version, beside the pinned stable one. It is needed for the groups `runtime` and `memory` and for nothing that a user does.
+- **Miri** is a part of the nightly compiler. Use `nightly-2026-12-26` with `miri` and `rust-src` in a separate Rustup and Cargo home. All ordinary builds use the pinned stable toolchain. It is needed for the groups `runtime` and `memory` and for nothing that a user does.
 - Miri is about 100 times slower than a build in the dev profile. So it gets every shared case with a loan, a release, a function value, an interface, a list of owners or a task, and small numbers for the sizes of loops. The complete list runs with `TSONIC_FULL=1`.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
