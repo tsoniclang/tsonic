@@ -25,7 +25,7 @@ import { Identifier, TextLiteral } from "../../syntax/nodes/production.js";
 import { falseLiteral, Literal, primitiveBooleanType, primitiveStringType, Primitive, trueLiteral } from "../../syntax/tokens/leaves.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { domainAt, numericTypes } from "../../types/builtins/open-numbers.js";
-import { numeric } from "../../types/domains/domains.js";
+import { Kind, kindString, kindBoolean, numeric } from "../../types/domains/domains.js";
 import { Literal as Magnitude, readLiteral } from "../../types/domains/literals.js";
 import { encodeLiteral } from "../../types/domains/numbers.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -35,36 +35,37 @@ import type { ProgramRows } from "../rows/program.js";
 
 type Value = string | Scalar;
 
-function fits(value: Value, kind: string): boolean {
-    if (is<string>(value)) return kind === "string";
-    const domain = numeric(value.kind);
-    return domain === null ? kind === "boolean" && value.booleanValue() !== null : domain.name === kind;
+function argumentType(name: string): Kind | null {
+    if (name === "string") return kindString;
+    if (name === "boolean") return kindBoolean;
+    for (let i: uint32 = 0; i < numericTypes; i += 1) {
+        const domain = domainAt(i);
+        if (domain.name === name) return new Kind(domain);
+    }
+    return null;
 }
 
-function literal(syntax: Syntax, node: NodeId, kind: string): Scalar | null {
+function literal(syntax: Syntax, node: NodeId, kind: Kind): Scalar | null {
+    const domain = numeric(kind);
+    if (domain === null) return null;
     const written = writtenNumber(syntax, node);
     if (written === null) return null;
     const site = syntax.span(written.token);
     let value = new Magnitude(written.floating);
     if (!readLiteral(value, syntax.fileOf(written.token).parsed.unit().text(), site.start(), site.end())) return null;
-    for (let i: uint32 = 0; i < numericTypes; i += 1) {
-        const domain = domainAt(i);
-        if (domain.name !== kind) continue;
-        const bits = encodeLiteral(value, written.negative, domain);
-        return bits === null ? null : Scalar.number(domain, bits);
-    }
-    return null;
+    const bits = encodeLiteral(value, written.negative, domain);
+    return bits === null ? null : Scalar.number(domain, bits);
 }
 
-function fieldKind(item: Item, name: string): string | null {
+function fieldKind(item: Item, name: string): Kind | null {
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const fact = item.at(i).fact;
-        if (is<MarkerFact>(fact) && fact.key === "markerNamed" && fact.field === name) return fact.value;
+        if (is<MarkerFact>(fact) && fact.key === "markerNamed" && fact.field === name) return argumentType(fact.value);
     }
     return null;
 }
 
-function kindOf(syntax: Syntax, parameter: NodeId): string | null {
+function parameterName(syntax: Syntax, parameter: NodeId): string | null {
     const input = syntax.production(parameter);
     if (!is<Parameter>(input) || input.annotation === null) return null;
     const node = input.annotation.of(parameter);
@@ -122,13 +123,13 @@ export class Arguments {
         }
     }
 
-    value(node: NodeId, kind: string): Value | null {
+    value(node: NodeId, kind: Kind): Value | null {
         const syntax = this.bindings.syntax();
         const site = ungroup(syntax, node);
         const data = syntax.production(site);
-        if (is<TextLiteral>(data)) return kind === "string" ? data.text : null;
+        if (is<TextLiteral>(data)) return kind.same(kindString) ? data.text : null;
         if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
-            return kind === "boolean" ? Scalar.logical(data.same(trueLiteral)) : null;
+            return kind.same(kindBoolean) ? Scalar.logical(data.same(trueLiteral)) : null;
         }
         const source = this.bindings.attributeValue(site);
         if (!is<ConstantValue>(source)) return literal(syntax, site, kind);
@@ -136,8 +137,8 @@ export class Arguments {
         if (index === null) return null;
         const row = this.rows.moduleConstants.at(new Id<ModuleConstantKey>(index));
         const constant = this.rows.constants.at(row.value);
-        if (is<TextConstant>(constant)) return kind === "string" ? constant.value : null;
-        if (is<ScalarConstant>(constant) && fits(constant.value, kind)) return constant.value;
+        if (is<TextConstant>(constant)) return kind.same(kindString) ? constant.value : null;
+        if (is<ScalarConstant>(constant) && constant.value.kind.same(kind)) return constant.value;
         return null;
     }
 
@@ -170,12 +171,13 @@ export class Arguments {
         if (call.inputs.count < params.count || call.inputs.count > params.count + 1) return null;
         for (let i: uint32 = 0; i < params.count; i += 1) {
             const node = syntax.child(use, call.inputs.first + i);
-            const kind = kindOf(syntax, syntax.child(owner, params.first + i));
+            const name = parameterName(syntax, syntax.child(owner, params.first + i));
+            const kind = name === null ? null : argumentType(name);
             if (kind === null) return null;
             const value = this.value(node, kind);
             if (value === null) return null;
             const written = writtenNumber(syntax, node);
-            if (written !== null && written.preferred().name !== kind) answer.cost += 1;
+            if (written !== null && !kind.same(new Kind(written.preferred()))) answer.cost += 1;
             answer.add("", node, value);
         }
         if (call.inputs.count !== params.count && !this.named(item, syntax.child(use, call.inputs.first + params.count), answer)) return null;
@@ -240,7 +242,7 @@ function describe(syntax: Syntax, owner: NodeId, forms: mut<TextPieces>): void {
     const inputs = signature.parameters.inputs;
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         if (i !== 0) appendText(forms, ", ");
-        appendText(forms, kindOf(syntax, syntax.child(owner, inputs.first + i)) ?? "?");
+        appendText(forms, parameterName(syntax, syntax.child(owner, inputs.first + i)) ?? "?");
     }
     appendText(forms, ")");
 }

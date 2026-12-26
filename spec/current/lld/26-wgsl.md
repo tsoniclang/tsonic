@@ -8,19 +8,19 @@ Paths are relative to `src/` and omit `.ts`.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| wgsl/index | Requests, results and public entry points | Provider discovery |
-| wgsl/profile | Provider capabilities, links and validator interface | Loading installed packages |
-| wgsl/types | Device representation and capture decoding | Choosing transfer offsets |
-| wgsl/values | Projected places, constants and loan targets | Proving loan validity |
-| wgsl/selection | Closed calls, guards, fragments and dependencies | Source reachability and feature inference |
-| wgsl/layout | Byte layout, views and binding requirements | Host memory layout and allocation |
-| wgsl/tree | Typed declaration, statement, expression and place rows | Source syntax and host trees |
-| wgsl/body | Structured control, transfers and fixed calls | Host cleanup |
-| wgsl/numbers | Exact operations, rounding and conversions | Changing numeric policy |
-| wgsl/memory | Address spaces, checks, scratch and atomic access | Proving source loans |
-| wgsl/faults | Note protocol and site table | Waiting for completion |
-| wgsl/validate | Representation checks and validation of selected shader combinations | Rechecking source legality |
-| wgsl/print | Stable fragments and generated ranges | Choosing operations or writing files |
+| wgsl/index (not written yet) | Requests, results and public entry points | Provider discovery |
+| wgsl/profile (not written yet) | Provider capabilities, links and validator interface | Loading installed packages |
+| wgsl/types (not written yet) | Device representation and capture decoding | Choosing transfer offsets |
+| wgsl/values (not written yet) | Projected places, constants and loan targets | Proving loan validity |
+| wgsl/selection (not written yet) | Closed calls, guards, fragments and dependencies | Source reachability and feature inference |
+| wgsl/layout (not written yet) | Byte layout, views and binding requirements | Host memory layout and allocation |
+| wgsl/tree (not written yet) | Typed declaration, statement, expression and place rows | Source syntax and host trees |
+| wgsl/body (not written yet) | Structured control, transfers and fixed calls | Host cleanup |
+| wgsl/numbers (not written yet) | Exact operations, rounding and conversions | Changing numeric policy |
+| wgsl/memory (not written yet) | Address spaces, checks, scratch and atomic access | Proving source loans |
+| wgsl/faults (not written yet) | Note protocol and site table | Waiting for completion |
+| wgsl/validate (not written yet) | Representation checks and validation of selected shader combinations | Rechecking source legality |
+| wgsl/print (not written yet) | Stable fragments and generated ranges | Choosing operations or writing files |
 
 ## 2. Interface and tree
 

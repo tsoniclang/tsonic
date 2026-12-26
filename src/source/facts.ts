@@ -293,11 +293,12 @@ function markerFact(name: string, value: string): MarkerFact | null {
     const colon = findUnits(value, ":", 0);
     if (colon === null || colon === 0) return null;
     const field = sliceUnits(value, 0, colon);
-    const kind = sliceUnits(value, colon + 1, unitLength(value));
-    if (field === null || kind === null || !validLabel(field)) return null;
-    if (kind === "string" || kind === "boolean" || kind === "int8" || kind === "int16" || kind === "int32" || kind === "int64"
-        || kind === "uint8" || kind === "uint16" || kind === "uint32" || kind === "uint64" || kind === "float16" || kind === "bfloat16"
-        || kind === "float32" || kind === "float64") return new MarkerFact(name, kind, field);
+    // The suffix is a type name from the input protocol. Reject unknown spellings at admission.
+    const typeName = sliceUnits(value, colon + 1, unitLength(value));
+    if (field === null || typeName === null || !validLabel(field)) return null;
+    if (typeName === "string" || typeName === "boolean" || typeName === "int8" || typeName === "int16" || typeName === "int32" || typeName === "int64"
+        || typeName === "uint8" || typeName === "uint16" || typeName === "uint32" || typeName === "uint64" || typeName === "float16" || typeName === "bfloat16"
+        || typeName === "float32" || typeName === "float64") return new MarkerFact(name, typeName, field);
     return null;
 }
 

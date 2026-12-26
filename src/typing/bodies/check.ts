@@ -1,5 +1,4 @@
 import { IdList } from "../../base/identity/list.js";
-import { acknowledgedWrite } from "../expressions/calling.js";
 import { issueUNSAFE02, issueBODY01, issueBODY02, issueFIELD07, issueSWITCH03 } from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -46,7 +45,7 @@ import { conclude, type Returned, type Unresolved, Way } from "../rows/returned.
 import { exits } from "../context/narrowing.js";
 import { Request } from "../choices/operands.js";
 import { settle } from "./settling.js";
-import { checkExpression } from "../expressions/spine.js";
+import { acknowledgedWrite, checkExpression } from "../expressions/spine.js";
 import { Cases } from "../statements/switches.js";
 import { ended, release } from "../branches/releases.js";
 import { refuseLocal } from "../inputs/static.js";
