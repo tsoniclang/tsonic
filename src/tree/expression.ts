@@ -189,7 +189,7 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Foreign implements ImplicitlyCopyable {
     readonly path: string;
@@ -246,5 +246,16 @@ export class Extract implements ImplicitlyCopyable {
         this.tag = tag;
         this.write = write;
         this.consume = consume;
+    }
+}
+
+// Each pair of tags maps one source arm to the corresponding destination.
+export class Remap implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly tags: Run<Tag>;
+
+    constructor(value: Id<Expression>, tags: Run<Tag>) {
+        this.value = value;
+        this.tags = tags;
     }
 }

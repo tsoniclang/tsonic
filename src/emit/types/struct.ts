@@ -27,8 +27,10 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (tagged(program, type)) {
-            if (forms.releasing.has(type)) return unsupported("RUST", "tagged release", null);
-            if (!variant(tree, program, type)) return unsupported("RUST", "union payload", null);
+            if (forms.releasing.throws(type) || forms.releasing.group(type) !== null) {
+                return unsupported("RUST", "recursive or failing tagged release", null);
+            }
+            if (!variant(tree, program, type, forms)) return unsupported("RUST", "union payload", null);
             continue;
         }
         const layout = program.rows.classLayout(type);

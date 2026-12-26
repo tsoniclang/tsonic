@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Type } from "./type.js";
@@ -58,7 +58,10 @@ export class Variant implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: Type;
 
-    constructor(name: string, type: Type) {
+    readonly depth: uint32 | null;
+
+    constructor(name: string, type: Type, depth: uint32 | null) {
+        this.depth = depth;
         this.name = name;
         this.type = type;
     }
@@ -69,7 +72,10 @@ export class Enumeration implements ImplicitlyCopyable {
     readonly arms: Run<Variant>;
     readonly copies: boolean;
 
-    constructor(name: string, arms: Run<Variant>, copies: boolean) {
+    readonly releases: boolean;
+
+    constructor(name: string, arms: Run<Variant>, copies: boolean, releases: boolean) {
+        this.releases = releases;
         this.name = name;
         this.arms = arms;
         this.copies = copies;

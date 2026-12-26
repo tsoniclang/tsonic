@@ -1,3 +1,5 @@
+import type { Id } from "@base/identity/id";
+import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
 import { kindUnion } from "@types/domains/domains";
 import type { Verified } from "@core/bodies/verified";
@@ -7,7 +9,7 @@ import type { mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
 import { absence, armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Matches, Method, Optional, Tag } from "../../tree/expression.js";
+import { type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -24,7 +26,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
     if (row.from.same(row.to)) return new Assign(result, value);
-    if (program.types.kind(row.from).same(kindUnion)) return null;
+    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value));
     if (arm !== null && !row.from.same(arm)) return null;
     return new Assign(result, pack(tree, program, row.to, row.from, value));
 }
@@ -54,4 +56,21 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     const member = code.body.rows.pool.at(row.arms, 0);
     const method = absence(program, member) ? "is_none" : "is_some";
     return new Assign(result, tree.expressions.add(new Method(value, method)));
+}
+
+function tag(program: Program, union: TypeId, arm: TypeId): Tag {
+    if (absence(program, arm)) return new Tag("", false);
+    if (onlyArm(program, union) !== null) return new Tag("Some", false);
+    return new Tag(armPath(union, arm), nullable(program, union));
+}
+
+function remap(tree: mut<Tree>, program: Program, row: Widen, value: Id<Expression>): Id<Expression> {
+    let pairs = new IdList<Tag>();
+    for (let i: uint32 = 0; i < program.types.memberCount(row.from); i += 1) {
+        const member = program.types.member(row.from, i);
+        pairs.append(tree.tags.add(tag(program, row.from, member)));
+        pairs.append(tree.tags.add(tag(program, row.to, member)));
+    }
+    const tags = tree.tags.run(pairs);
+    return tree.expressions.add(new Remap(value, tags));
 }

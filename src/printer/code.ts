@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Extract>(row) || is<Matches>(row)) selection(out, tree, row);
+    if (is<Remap>(row)) remap(out, tree, row);
+    else if (is<Extract>(row) || is<Matches>(row)) selection(out, tree, row);
     else if (is<Optional>(row)) {
         const value = row.value;
         if (value === null) out.text("None");
@@ -191,4 +192,17 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     pattern(out, row.tag, true);
     out.text(" => payload, _ => unreachable!() })");
     if (!row.consume) out.text(")");
+}
+
+function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
+    out.text("(match ");
+    expression(out, tree, row.value);
+    out.text(" { ");
+    for (let i: uint32 = 0; i < row.tags.count; i += 2) {
+        pattern(out, tree.tags.at(tree.tags.item(row.tags, i)), true);
+        out.text(" => ");
+        pattern(out, tree.tags.at(tree.tags.item(row.tags, i + 1)), true);
+        out.text(", ");
+    }
+    out.text("})");
 }

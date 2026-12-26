@@ -4,11 +4,15 @@ import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { uint32 } from "@platform/core";
 import type { Expression } from "../../tree/expression.js";
-import { onlyArm } from "../../layout/union.js";
+import { nullable, onlyArm, tagged } from "../../layout/union.js";
 import { Destroy } from "../../tree/statement.js";
 
 // A list visits each owned element in reverse. Its buffer remains owned by Rust.
 export function release(program: Program, type: TypeId, value: Id<Expression>): Destroy {
+    return new Destroy(value, releaseDepth(program, type), false);
+}
+
+export function releaseDepth(program: Program, type: TypeId): uint32 {
     let depth: uint32 = 0;
     let item = type;
     for (;;) {
@@ -18,5 +22,6 @@ export function release(program: Program, type: TypeId, value: Id<Expression>): 
         else break;
         depth += 1;
     }
-    return new Destroy(value, depth, false);
+    if (tagged(program, item) && nullable(program, item)) depth += 1;
+    return depth;
 }

@@ -233,3 +233,13 @@ test("a tagged scalar and text union has named Rust payloads", () => {
     assert.match(code, /matches!\(/);
     assert.match(code, /=> payload/);
 });
+
+test("widening a nullable union maps every source payload once", () => {
+    const { project, diagnostic } = emit(`
+        function mixed(n: int32 | null): int32 | string | null { return n; }
+        export function run(n: int32): boolean { return mixed(n) !== null; }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Some\(payload\) => Some\(crate::tsonic_types::Union_\d+::Arm\d+\(payload\)\)/);
+    assert.match(code, /None => None/);
+});
