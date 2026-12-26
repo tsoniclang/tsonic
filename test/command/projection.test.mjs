@@ -37,6 +37,24 @@ ${caller}`);
     assert.doesNotMatch(report,/warning [A-Z]+[0-9]+/);
 }
 
+test("Error values copy only the message in both directions", () => {
+    const cwd = library(["message","fresh","maybe"], `
+export function message(value: Error): string { return value.message; }
+export function fresh(text: string): Error { return new Error(text); }
+export function maybe(value: owned<Error | null>): Error | null { return move(value); }`);
+    run(cwd,`class Probe {
+    static void Main() {
+        const string text = "before\\0after 🦊";
+        var input = new ArgumentException(text);
+        if (Api.message(input) != text) throw new Exception("input");
+        Exception fresh = Api.fresh(text);
+        var result = Api.maybe(input);
+        if (fresh.Message != text || result?.Message != text || result == input) throw new Exception("copy");
+        if (Api.maybe(null) != null) throw new Exception("absence");
+    }
+}`);
+});
+
 test("spans borrow scalar data and converted slices write back before release", () => {
     const cwd = library(["first","write","replaceWord"], `
 export function first(xs: Slice<int32>): int32 { return xs[0]; }

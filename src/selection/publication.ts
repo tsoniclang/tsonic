@@ -12,7 +12,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import { kindShared, kindWeak, kindAtomic, kindMutex, kindPosition, kindMatch, kindRegExp, kindAbsence, kindInterface, kindSequence, kindAsyncSequence } from "@types/domains/domains";
-import { steps, kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
+import { kindError, steps, kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 import { managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
@@ -25,6 +25,16 @@ import { transport } from "./arguments.js";
 
 import { Names, encoded } from "./public-names.js";
 import type { PublicType } from "../tree/publication.js";
+
+function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
+    const text = new Type("Text");
+    const optional = !id.same(arm);
+    const type = optional ? aggregateType(shapes, id) : text;
+    const index: uint32 = optional ? armTag(shapes.program, arm) : 0;
+    let error = new Transport(type, text, index, "global::System.Exception" + (optional ? "?" : ""));
+    error.conversion = "PublicError";
+    return error;
+}
 
 function simple(shapes: Shapes, id: TypeId): Transport | null {
     const program: borrow<Program> = shapes.program;
@@ -64,6 +74,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
         empty.extent = 0;
         return empty;
     }
+    if (!array && program.types.kind(arm).same(kindError)) return errorValue(shapes, id, arm);
     const scalar = transport(program, arm);
     if (scalar === null) return null;
     const name = scalar.keyword === "Text" ? "string" : scalar.keyword;

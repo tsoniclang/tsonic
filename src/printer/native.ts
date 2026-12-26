@@ -3,6 +3,10 @@ import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
     if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
+    if (input.conversion === "PublicError") {
+        if (input.armIndex === 0) return `new global::System.Exception(Text.Export(${name}))`;
+        return `(${name}.Tag == 0 ? null : new global::System.Exception(Text.Export(${name}.Data.a${input.armIndex})))`;
+    }
     if (input.conversion === "TextInput") return `new Text.Input(${name})`;
     if (input.conversion === "ByteInput") return `new Arrays.Input(${name})`;
     if (input.conversion === "Exception") return `Text.Error(${name}.Copy())`;
@@ -33,6 +37,10 @@ export function converted(input: Transport, name: string): string {
 
 export function returned(output: Transport, call: string): string {
     if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
+    if (output.conversion === "PublicError") {
+        if (output.armIndex === 0) return `Text.Import((${call} ?? throw new global::System.ArgumentNullException()).Message)`;
+        return `${output.type.keyword}.From(Text.ImportOptional(${call}?.Message))`;
+    }
     if (output.conversion === "TextLoan") return `a0.Borrow(${call})`;
     if (output.conversion === "DelegateRecord") return `new ${output.type.keyword} { f0 = Binding.Import(${call}.Item1) }`;
     if (output.conversion === "Delegate") return `Binding.Import(${call})`;
