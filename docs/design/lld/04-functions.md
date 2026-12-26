@@ -267,7 +267,7 @@ These cannot fail, except for `Split` and a `Bound` beside them. Each is one pas
 ## 11. Errors
 
 - **`Result<T, Failure>`** is the result of every function that can fail. The facts of a body say it for operations. A release can fail too, and for a type parameter only the closed types say whether it does. So `layout/raising` adds the releases that can fail and spreads the answers from the called bodies to their callers until nothing changes. A function that cannot fail has no `Result`. Every async function and every generator has one, because it can be closed ([part 5](05-tasks-and-threads.md#6-closing)).
-- **`Failure`** is `{ report: Option<Box<Report>>, closing: bool }`, 16 bytes, and `Report` has the text and the place in the source, such as `main.ts:3:9`. `Result<i32, Failure>` has 16 bytes. No stack is recorded. `error.message` is a copy of the text.
+- **`Failure`** is `{ report: Option<Box<Report>>, closing: bool, offered: bool }`, 16 bytes, and `Report` has the text and the place in the source, such as `main.ts:3:9`. `Result<i32, Failure>` has 16 bytes. The offered bit prevents a second offer to the entry handler. No stack is recorded. `error.message` is a copy of the text.
 - An error that is made, goes through four calls and is dropped takes 17 ns (R6). The form in place would take 12, but would make every result that can fail 32 bytes long.
 - **An error of a library** is `Err(e)` of its function. `from_native(e, place)` makes a `Failure` with the place of the call and the text that the error writes. A native file can give a `Failure` itself, which goes on unchanged ([part 6](06-libraries.md#7-links-and-calls)).
 - **What nobody caught** is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).

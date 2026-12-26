@@ -39,28 +39,28 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         writer.ts             the growing text with its indentation
       runtime/                the crate tsonic_runtime
         Cargo.toml            its name, version and the one crate that it needs, libc
-        lib.rs                the modules, and the names that native files use (not written yet)
+        lib.rs                the modules, and the names that native files use
         catalog.ts            the list of all functions and types of the runtime (not written yet)
-        fault.rs              the error of the language (not written yet)
+        fault.rs              the error of the language
         async/                tasks, the loop and threads
           events.rs             the two hooks of the first thread (not written yet)
           inbox.rs              what arrives from other threads, and the lock (not written yet)
           poller.rs             waiting for descriptors (not written yet)
           pool.rs               the threads for blocking work (not written yet)
           sequence.rs           sequences and async sequences (not written yet)
-          start.rs              an entry from its call to the exit code (not written yet)
+          start.rs              an entry from its call to the exit code
           task.rs               the block of a task: start, wake, result, close (not written yet)
           times.rs              the times that are waited for (not written yet)
           turns.rs              the loop of a thread (not written yet)
           wait.rs               what a native file can wait for (not written yet)
         collections/          lists, slices and maps
-          list.rs               what a list needs beside Vec (not written yet)
+          list.rs               what a list needs beside Vec
           map.rs                the map and the set in the order of their keys (not written yet)
-          slice.rs              parts of a list (not written yet)
+          slice.rs              parts of a list
         numbers/              numbers and conversions
-          number.rs             conversions, checked arithmetic, powers (not written yet)
+          number.rs             conversions, checked arithmetic, powers
           number_text.rs        numbers as text, and back (not written yet)
-          small.rs              binary16 and bfloat16 bit operations, rounding and conversions (not written yet)
+          small.rs              binary16 and bfloat16 bit operations, rounding and conversions
         sharing/              shared ownership and locking
           block.rs              a block with one owner (not written yet)
           count.rs              the two counts of a block with several owners (not written yet)
@@ -70,8 +70,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         storage/              addresses and representation
           function.rs           function values (not written yet)
           guard.rs              a call into a crate, whose panic ends the program (not written yet)
-          place.rs              the address inside of an Option, elements without a second check, taking and filling a place (not written yet)
-          space.rs              a variable that Rust does not follow (not written yet)
+          place.rs              the address inside of an Option, elements without a second check, taking and filling a place
+          space.rs              a variable that Rust does not follow
           unknown.rs            values of a library without a type (not written yet)
         text/                 text and patterns
           pattern.rs            RegExp, Match and their operations (not written yet)
@@ -81,7 +81,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           pattern_steps.rs      from the text of a pattern to its steps (not written yet)
           position.rs           places in a text (not written yet)
           split.rs              split, join, replaceAll (not written yet)
-          text.rs               the form of a text, copies, comparison, extension in place (not written yet)
+          text.rs               the form of a text, copies, comparison, extension in place
           unicode.rs            tables of Unicode 17.0 (not written yet)
           words.rs              trim, upper, lower, counts, bytes, characters (not written yet)
       layout/                 how values and loans are represented

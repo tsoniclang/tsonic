@@ -63,7 +63,7 @@ the exact integer or from the sign, significand and exponent of its
 source format directly. A single nearest-even rounding selects the
 result, including at a subnormal boundary or carry into infinity. This
 also applies to decimal input. Preserve both zeros, subnormals, infinity
-and NaN. An arithmetic operation rounds at its own width. Use a hardware
+and NaN. An arithmetic operation rounds at its own width. For the two short formats the native runtime uses binary64 intermediates for basic operations where the significand bounds in `numbers/small.rs` exclude a second rounding error. Convert directly back to the selected format after every operation. Use a hardware
 instruction where its rounding and exceptional cases agree. Otherwise
 use integer significands with guard and sticky bits (quotient and
 remainder for division). [Part 4](04-functions.md#12-numbers) owns
@@ -152,7 +152,7 @@ A list is `Vec<T>`. A slice is always a loan in the checked program, and has the
 | Operation | Output |
 | --- | --- |
 | `count` | `list.len() as u32` |
-| `add` | `push` |
+| `add` | `list::add` checks growth before `push` |
 | `reserve(n)` | For `n > capacity` call `reserve(n - len)` once. The request is total room and the count does not change. |
 | `insert(i, x)` | `insert`. Core has the check `i <= count` before it. |
 | append of a `Slice<T>` | `append_copies` of the runtime: `extend_from_slice` |
@@ -166,9 +166,9 @@ A list is `Vec<T>`. A slice is always a loan in the checked program, and has the
 | larger `resize` | borrow the fill value once, copy it once per new element, leave the old prefix in place |
 | `part`, `partToChange` | `part` of the runtime: the check of the two limits, then the slice from its address and count |
 | an array or a list as a slice | `as_slice` through the address of the place |
-| `at[i]` | `check(i, count, place)?`, then `*at(&raw const list, i)` without a second check |
+| `at[i]` | `check(i, count, place)?`, then `*at(std::ptr::slice_from_raw_parts(list.as_ptr(), list.len()), i)` without a second check |
 
-- `at` reads the address of the elements from the `Vec` and adds the index. No reference to all elements is made while a loan of one of them lives, because for one model of Rust that ends the loan (R2, rule 3).
+- The caller of `at` forms a raw slice pointer from the `Vec` and `at` adds the index. No reference to all elements is made while a loan of one of them lives, because for one model of Rust that ends the loan (R2, rule 3).
 - **The checks are ours**, because the language gives an error for a wrong index and Rust gives a panic. An index that is proved costs nothing, and one with our check about 10 percent (R11).
 - **Extending a list in its place.** `xs = [...xs, x]` becomes `push` under the conditions that `emit/slots/append` checks: the first part is a copy of the whole place that is written afterwards, nobody else uses this copy, and nothing between them can reach the place. They are those of [part 2 of the Mojo design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/02-values.md#6-lists-and-slices), and the file has the same decisions. Rust controls the growth factor.
 - A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. Keep the count representable before a growth, including append, and at native entry. Never truncate it. Exceeding this range is exhausted storage. End the process without a catchable error.

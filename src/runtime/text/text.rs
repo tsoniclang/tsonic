@@ -1,0 +1,161 @@
+// A static str, or a counted allocation containing the header and UTF-8 bytes.
+use std::alloc::{Layout, alloc, dealloc, handle_alloc_error};
+use std::cmp::Ordering;
+use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::ops::Deref;
+use std::ptr::{self, NonNull};
+use std::sync::atomic::{AtomicUsize, Ordering::{Acquire, Release, Relaxed}, fence};
+
+struct Head {
+    owners: AtomicUsize,
+    capacity: usize,
+}
+
+pub struct Text {
+    bytes: NonNull<u8>,
+    len: usize,
+    head: Option<NonNull<Head>>,
+}
+
+// Only the last owner can write, and only through &mut Text. Literals never change.
+unsafe impl Send for Text {}
+unsafe impl Sync for Text {}
+
+fn layout(capacity: usize) -> Layout {
+    let size = capacity.checked_add(size_of::<Head>()).unwrap_or_else(|| std::process::abort());
+    Layout::from_size_align(size, align_of::<Head>()).unwrap_or_else(|_| std::process::abort())
+}
+
+impl Text {
+    pub const fn literal(value: &'static str) -> Self {
+        Self { bytes: NonNull::from_ref(value).cast(), len: value.len(), head: None }
+    }
+
+    fn allocate(capacity: usize) -> Self {
+        if capacity == 0 { return Self::literal(""); }
+        let layout = layout(capacity);
+        // The header is aligned and followed by capacity bytes in this allocation.
+        unsafe {
+            let head = NonNull::new(alloc(layout).cast::<Head>())
+                .unwrap_or_else(|| handle_alloc_error(layout));
+            head.as_ptr().write(Head { owners: AtomicUsize::new(1), capacity });
+            Self { bytes: head.add(1).cast(), len: 0, head: Some(head) }
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        // The initialized prefix consists exclusively of complete strings.
+        unsafe { str::from_utf8_unchecked(std::slice::from_raw_parts(self.bytes.as_ptr(), self.len)) }
+    }
+
+    fn writable(&self, needed: usize) -> bool {
+        let Some(head) = self.head else { return false };
+        // A live handle protects this header. Acquire pairs with the other owners' releases.
+        let head = unsafe { head.as_ref() };
+        head.capacity >= needed && head.owners.load(Acquire) == 1
+    }
+
+    // Caller holds the only owner and has reserved the entire suffix.
+    unsafe fn append(&mut self, part: &str) {
+        if part.is_empty() { return; }
+        unsafe { ptr::copy_nonoverlapping(part.as_ptr(), self.bytes.as_ptr().add(self.len), part.len()) };
+        self.len += part.len();
+    }
+
+    pub fn extend(&mut self, part: &str) {
+        if part.is_empty() { return; }
+        let needed = self.len.checked_add(part.len()).unwrap_or_else(|| std::process::abort());
+        if !self.writable(needed) {
+            let mut next = Self::allocate(needed.max(self.len.saturating_mul(2)));
+            // Fresh allocation, separate from both inputs.
+            unsafe { next.append(self.as_str()) };
+            *self = next;
+        }
+        // Even an alias through a cloned Text forced a fresh allocation above.
+        unsafe { self.append(part) };
+    }
+}
+
+pub fn join(parts: &[&str]) -> Text {
+    let len = parts.iter().try_fold(0usize, |n, s| n.checked_add(s.len()))
+        .unwrap_or_else(|| std::process::abort());
+    let mut result = Text::allocate(len);
+    for part in parts {
+        // The sum above reserves all parts in an independent allocation.
+        unsafe { result.append(part) };
+    }
+    result
+}
+
+impl From<&str> for Text {
+    fn from(value: &str) -> Self { join(&[value]) }
+}
+
+impl Clone for Text {
+    fn clone(&self) -> Self {
+        if let Some(head) = self.head {
+            // This handle keeps the allocation alive while the new owner joins it.
+            if unsafe { head.as_ref() }.owners.fetch_add(1, Relaxed) >= isize::MAX as usize {
+                std::process::abort();
+            }
+        }
+        Self { bytes: self.bytes, len: self.len, head: self.head }
+    }
+}
+
+impl Drop for Text {
+    fn drop(&mut self) {
+        let Some(head) = self.head else { return };
+        // Only the last owner deallocates, after all accesses by earlier owners.
+        unsafe {
+            if head.as_ref().owners.fetch_sub(1, Release) != 1 { return; }
+            fence(Acquire);
+            let layout = layout(head.as_ref().capacity);
+            dealloc(head.as_ptr().cast(), layout);
+        }
+    }
+}
+
+impl Deref for Text {
+    type Target = str;
+    fn deref(&self) -> &str { self.as_str() }
+}
+impl fmt::Display for Text {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str(self) }
+}
+impl fmt::Debug for Text {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { fmt::Debug::fmt(self.as_str(), f) }
+}
+impl PartialEq for Text {
+    fn eq(&self, other: &Self) -> bool {
+        self.len == other.len && (self.bytes == other.bytes || self.as_str() == other.as_str())
+    }
+}
+impl Eq for Text {}
+impl Ord for Text {
+    fn cmp(&self, other: &Self) -> Ordering { self.as_str().cmp(other.as_str()) }
+}
+impl PartialOrd for Text {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+}
+impl Hash for Text {
+    fn hash<H: Hasher>(&self, state: &mut H) { self.as_str().hash(state) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extend_preserves_other_owners() {
+        let mut text = Text::literal("π");
+        text.extend("!");
+        let old = text.clone();
+        text.extend(&old);
+        assert_eq!(old.as_str(), "π!");
+        assert_eq!(text, join(&["π", "!", "π!"]));
+        assert_eq!(size_of::<Option<Text>>(), 3 * size_of::<usize>());
+        assert_eq!(join(&[]), Text::literal(""));
+    }
+}
