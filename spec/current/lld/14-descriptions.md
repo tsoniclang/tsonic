@@ -127,7 +127,7 @@ A test compares the selected with the full description: the same program has the
 Who can state facts: the target from the platform's data, and the author of a native file in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
 
 **The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
-- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`.
+- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`. A field of an external class may be named as `Class.field` for its uniformity statement. It has no argument list.
 - `name(types)` or `Class.member(types)` if the name has overloads. The types are those of the inputs as the source writes them. Blanks do not count.
 
     {

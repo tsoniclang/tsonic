@@ -69,10 +69,10 @@ export const libraryUnknown = new Library("Unknown", false, 0);
 // A storage property independent of copying, sending and sharing.
 export class PlainCapability implements ImplicitlyCopyable {
     readonly name: string;
-    constructor() { this.name = "Plain"; }
+    constructor(name: string) { this.name = name; }
 }
 
-export const plainStorage = new PlainCapability();
+export const plainStorage = new PlainCapability("Plain");
 
 export class ThreadCapability implements ImplicitlyCopyable {
     readonly name: ThreadName;
