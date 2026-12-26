@@ -292,7 +292,6 @@ this list against the checkout in both directions.
         assemblies.ts (not written yet)
         assets.ts (not written yet)
         digest.ts (not written yet)
-        installed.ts (not written yet)
         record.ts (not written yet)
         sdk.ts (not written yet)
       reasons.ts (not written yet)
@@ -461,7 +460,7 @@ same namespace and give its full name in the manifest.
 
 ## 5. SDK inputs and the second build
 
-Use project references for the root library and explicit resolved references
+Use project references by installed path for native npm libraries and the root library and explicit resolved references
 for required assets. Keep the same framework, configuration and runtime
 selection as the reader. A library with a native assembly needs its runtime
 dependencies, including native assets. Preserve their relative paths.

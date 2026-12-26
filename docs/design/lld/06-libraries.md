@@ -77,9 +77,13 @@ id as `render.ts`. No assembly refers back to the program that will be generated
    A custom project must supply the same resolved inputs. Do not interpret
    conditions in MSBuild source. For nonstandard paths use the build record
    of section 3. A missing or stale record names the command to refresh it.
-2. Answer `installed` for the direct edges of the requesting package only.
-   Use the resolved NuGet id, version, content and target to distinguish
-   installations. Source packages put `tsonic.json` at their package root.
+2. The shared npm reader resolves the direct Tsonic dependencies of
+   each requesting package from package.json and node_modules. Keep its
+   package-instance identity through reach, even when two copies have the
+   same import name. Read tsonic.json at the package root. Select that
+   package’s own .csproj for native work, use its restored NuGet assets
+   for .NET bindings and add a ProjectReference by path to the generated
+   SDK project. Never infer Tsonic imports from NuGet names or assets.
    The shared command resolves relative names, library names, ambient names
    and visibility. For example an absent `node:fs` gives LINK07. A bare
    namespace is passed to the platform after shared lookup.
@@ -127,7 +131,7 @@ native assembly triggers the
 [one SDK build](07-command.md) of that library. A current one is reused.
 Changes to a file set, contents, versions, options or a newer input invalidate
 reuse. If the post-build sources and evidence disagree, stop with
-CSHARP_PROJECT. Packaged assemblies are checked against their supplied
+CSHARP_PROJECT. Third-party NuGet assemblies are checked against their supplied
 metadata. No rebuild occurs inside a NuGet installation. The SDK may run
 code from the project during its build. The metadata reader runs none.
 
@@ -297,7 +301,7 @@ depend only on the shared public reader interface and platform services.
 | Folder | Files and responsibility |
 | --- | --- |
 | Root | `describe` answers one question, `identity` builds keys, `reasons` owns omissions, `links` records closed conversions, `native` matches compiled declarations, `guarantees` records versioned framework evidence. |
-| `packages/` | `sdk` selects packs, `assets` reads restored targets, `installed` returns direct edges, `record` checks build inputs, `assemblies` resolves identities, `digest` computes content ids. |
+| `packages/` | `sdk` selects packs, `assets` reads restored targets, `record` checks build inputs, `assemblies` resolves identities, `digest` computes content ids. |
 | `metadata/` | `bytes` bounds reads, `image` maps sections, `streams` indexes heaps, `tables` owns row widths, `signatures` decodes types, `attributes` decodes evidence, `forwards` follows aliases, `members` indexes visibility. |
 | Root | find and homes locate bindings, document indexes the assembly, forms translates type names, generics and nullability, signatures decodes callable shapes, overloads selects members, callbacks, interfaces and iteration describe their respective projections. |
 

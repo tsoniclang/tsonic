@@ -11,18 +11,19 @@ own names, signatures, overloads, errors, facts and availability. This
 document specifies how to supply them on .NET. The compiler has no
 reserved provider for these modules.
 
-| Source | Proposed NuGet id | Name in `tsonic.json` | Public imports |
+| Source | Proposed npm name | Name in `tsonic.json` | Public imports |
 | --- | --- | --- | --- |
-| `globals-csharp` | `globals-csharp` | `js:` | `js:math`, `js:globals` and section 4 |
-| `node-csharp` | `node-csharp` | `node:` | `node:fs`, `node:fs/promises` and section 5 |
-| `libs/json` | `Tsonic.Json` | `@tsonic/json` | `@tsonic/json` |
-| `libs/gpu` | `Tsonic.Gpu` | `gpu:` | `gpu:core`, `gpu:math`, `gpu:algorithms` |
+| `globals-csharp` | `@tsonic/globals-csharp` | `js:` | `js:math`, `js:globals` and section 4 |
+| `node-csharp` | `@tsonic/node-csharp` | `node:` | `node:fs`, `node:fs/promises` and section 5 |
+| `libs/json` | `@tsonic/json` | `@tsonic/json` | `@tsonic/json` |
+| `libs/gpu` | `@tsonic/gpu` | `gpu:` | `gpu:core`, `gpu:math`, `gpu:algorithms` |
 
-The ids are proposals until package preparation. `@tsonic/gpu` is the
-common package in the source distribution. Use the NuGet id in a
-`PackageReference` of the root `app.csproj` and the public import in the
-program. Restore that project before checking. Compiler distribution
-through npm is independent of the libraries. A direct `System.IO` import
+Install Tsonic libraries with npm. Their package.json dependencies identify
+other Tsonic libraries. The shared reader resolves them through node_modules.
+A provider that uses .NET packages declares them in its own SDK project
+with PackageReference. The generated project uses a ProjectReference by
+path to that project. NuGet supplies the platform dependency graph.
+A direct `System.IO` import
 needs the reference pack and no Node provider. A missing installed
 `node:fs` or `js:math` gives LINK07. A platform-limited export has the
 ordinary missing-export finding and a recorded reason. An unfinished
@@ -51,6 +52,7 @@ units per folder. Never edit a checked-in generated copy by hand.
 
 | File in a provider | Responsibility |
 | --- | --- |
+| `package.json` | npm identity, shipped files and direct Tsonic dependencies. |
 | `tsonic.json` | Library name, target `csharp`, module visibility and dependencies by import. No `main` or public entry list. |
 | `globals-csharp.csproj` or `node-csharp.csproj` | .NET 11 class library, explicit compile items, nullable metadata, managed and native dependencies, packing rules and identity. |
 | `src/system/{errors,clock,output}` | Platform errors, monotonic timestamps, serialized output and flush. |
@@ -65,12 +67,11 @@ Use one implementation per shared helper. Where two providers require
 the same helper, use the same portable source at packing or a single
 internal dependency with both consumers recorded. Avoid a dependency
 between public packages for a private implementation convenience.
-NuGet delivers the manifest at package root, source and rules under
-`src/`, the checked assembly under `lib/net11.0/`, platform assets in
-`runtimes/<rid>/native/` when needed, and native source identities and
-checksums for the reached modules. Preserve the paths the reader uses.
-Do not rebuild the installed package. Its native source is evidence for
-the supplied binary and cannot be globbed into the consumer.
+Each npm archive contains package.json, tsonic.json, the sources and
+rules under src/ and its SDK project if it has native requirements.
+Resolve each project relative to its installed package. Keep its native
+sources in that project. Never glob them into a consuming project.
+Record content and project identities as required by part 6.
 
 Use one physical package per target for providers with native code
 (shared P6). Package the common GPU sources and the C# files together

@@ -2,8 +2,10 @@
 
 This repository contains the design for generating C# and .NET 11 SDK
 projects from Tsonic, with a managed library or a native application as
-the result. It includes handwritten trials. The backend and its compiler
-packages are planned.
+the result. The first compiler slices are under construction. The sources can be
+checked with the existing JavaScript host. Generated application tests,
+self-build and distribution are pending. Install Tsonic libraries through
+npm. Their SDK projects declare native .NET dependencies for NuGet.
 
 - [High-level design](docs/design/HLD.md) and [low-level design by subject](docs/design/HLD.md#2-direction-and-owners)
 - [Command, settings and installation](docs/design/lld/07-command.md)

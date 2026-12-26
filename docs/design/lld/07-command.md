@@ -63,8 +63,9 @@ Use the shared `source`, `files`, `native`, `ambient`, `internal`, `name` and
 `src/text/render.csharp.ts`, the [native file](06-libraries.md) `src/text/render.cs`
 and its facts `src/text/render.rules.json` with the default patterns. Write
 `./text/render` in an import. Only the shared compiler compares the common
-header with the target file. `global.json` selects the SDK. Dependencies and
-versions belong to the root project and NuGet. Use MSBuild properties for
+header with the target file. `global.json` selects the SDK. Tsonic library versions belong
+in package.json. Install them through npm on every target. Each native
+project declares its own .NET dependencies and versions for NuGet. Use MSBuild properties for
 platform options. No compiler switch grants trust to native code.
 
 ## 3. Target and phases
@@ -92,13 +93,14 @@ intermediates and `node_modules`. The editor file `tsconfig.csharp.json` uses
 existing files and a chosen project. A package missing the target gives FILE01.
 A conflicting initial source prevents all creation.
 
-1. `installed` answers for each requesting package from the restored direct
-   dependency graph. The command finds source packages and loads settings
-   and declarations. No tools of a different target are required.
+1. The shared command reads npm dependencies and finds the installed
+   source packages. Keep resolved instance paths. For every reached
+   Tsonic library with native requirements, include its own SDK project
+   by path. A library without platform requirements needs no SDK project.
 2. `describe` reads the SDK, pack and assets once and answers platform
    names from installed metadata. No compiler invocation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.
-   Preserve an asset-read failure from `installed` for this diagnosis.
+   Preserve asset-read failures with their originating project for this diagnosis.
 3. The shared compiler checks and closes the program. For an application
    or selected entries, `emit` asks for the reached native declarations. If
    a reached project has no current assembly, run exactly
@@ -111,7 +113,7 @@ A conflicting initial source prevents all creation.
    error and cannot stand for invalid C# supplied by the user. Recheck inputs
    before using the assembly. Verify links and create the entire
    [project](01-output.md) in memory. Declare all input files read privately
-   with `output.uses`. With no C# files of its own a program starts no tool.
+   with `output.uses`. With no reached native project a program starts no tool.
 4. `check` validates the same destination and drops the generated files.
    Only the native build can write its own intermediates and library or
    run MSBuild tasks, analyzers and source generators, even during `check`. A source-only
