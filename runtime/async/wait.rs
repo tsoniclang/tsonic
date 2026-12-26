@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
+pub use crate::pool::{answer, work, Sender};
 pub use crate::times::Timer;
 pub use crate::turns::drive as finish;
 

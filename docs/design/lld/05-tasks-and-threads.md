@@ -319,6 +319,14 @@ During shutdown the loop closes any tasks detached by cleanup before
 it releases the thread-local loop.
 
 - **A handler** can own a function value of the program. It is ended once, on this thread, after a call that is running has returned: after its last call, a failure, `cancel` from a handler or the end of the loop. `cancel` from outside puts it aside for the next turn. A failure of its end goes the way of an uncaught error.
+- `work(f)?` checks the loop and reports failure to start a first worker
+  before returning a future. Its output is exactly the return type of
+  `f`, including an I/O result. A later thread creation failure leaves
+  the job with the existing workers. The pool never joins on loop exit.
+- `answer::<T>()?` returns a consuming `Sender::send(self, value: T)`
+  and a future with output `Result<T, Failure>`. Both paths use one
+  result slot. Waking a waiter and dropping a discarded result happen
+  after unlocking the slot.
 - **The pool** belongs to the process and has at most 4 threads, each started when there is work and all others are busy. Work that runs when a loop ends is not waited for: its thread drops the result.
 - **State of a library** is a `thread_local!` or a `static` of its native file, as in every crate. If it has to be released before the loop ends, because it owns function values of the program, the file registers `wait::at_end(f)`. These functions run at the end of the loop, the last one first.
 - **Crates with a runtime of their own.** `tokio` and what is built on it want their own loop in the thread, and their futures panic without it. A native file can run such a crate on a thread of its own and send results with `answer`. Our libraries use crates that work without a loop, or the calls of the system ([libraries](../../libraries.md)).

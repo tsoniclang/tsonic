@@ -265,3 +265,13 @@ that implicitly copies an element requires `Plain & ImplicitlyCopyable`.
 A hardware matrix extension is outside this wave. Keep ordinary matrix
 operations available without it. Test CPU math without a device and
 verify GPU results on real hardware before claiming support.
+
+### Process environment
+
+Until the first program write, read the process environment directly
+with `std::env`. At the first write take one snapshot under the program
+environment lock. All subsequent program reads, writes, removals and
+child environment snapshots use this table. Release the lock before
+starting a child or invoking user code. Set the child environment on
+its command. Never mutate the host environment with `set_var` or
+`remove_var` while native libraries and worker threads may read it.

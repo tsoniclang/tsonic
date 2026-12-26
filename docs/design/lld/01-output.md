@@ -159,7 +159,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         events.rs             the two hooks of the first thread (not written yet)
         inbox.rs              what arrives from other threads, and the lock
         poller.rs             waiting for descriptors (not written yet)
-        pool.rs               the threads for blocking work (not written yet)
+        pool.rs               the threads for blocking work
         sequence.rs           sequences and async sequences
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close
