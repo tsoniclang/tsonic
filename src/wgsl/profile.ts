@@ -16,6 +16,26 @@ export class Link implements ImplicitlyCopyable {
     }
 }
 
+// Both keys use the index returned by resolve, including specialized links.
+export class Dependency implements ImplicitlyCopyable {
+    readonly user: uint32;
+    readonly needs: uint32;
+    constructor(user: uint32, needs: uint32) { this.user = user; this.needs = needs; }
+}
+
+export class Resources implements ImplicitlyCopyable {
+    readonly key: uint32;
+    readonly enable: string;
+    readonly sharedBytes: uint32;
+    readonly alignment: uint32;
+    constructor(key: uint32, enable: string, sharedBytes: uint32, alignment: uint32) {
+        this.key = key;
+        this.enable = enable;
+        this.sharedBytes = sharedBytes;
+        this.alignment = alignment;
+    }
+}
+
 export class Native implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly name: string;
@@ -59,6 +79,9 @@ export class Profile {
     resolved: List<Resolved>;
     maximumBindings: uint32;
     maximumStorage: uint32;
+    maximumShared: uint32;
+    dependencies: List<Dependency>;
+    resources: List<Resources>;
     links: List<Link>;
     native: List<Native>;
     bindings: List<Binding>;
@@ -71,6 +94,9 @@ export class Profile {
     constructor(budget: uint32, group: uint32, first: uint32) {
         this.maximumBindings = 0xffff_ffff;
         this.maximumStorage = 0xffff_ffff;
+        this.maximumShared = 0xffff_ffff;
+        this.dependencies = createList<Dependency>();
+        this.resources = createList<Resources>();
         this.resolved = createList<Resolved>();
         this.links = createList<Link>();
         this.native = createList<Native>();

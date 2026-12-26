@@ -15,14 +15,22 @@ export class Location implements ImplicitlyCopyable {
     }
 }
 
+export class NativeSpan implements ImplicitlyCopyable {
+    readonly link: uint32;
+    readonly offset: uint32;
+    constructor(link: uint32, offset: uint32) { this.link = link; this.offset = offset; }
+}
+
 export class Restriction implements ImplicitlyCopyable {
     readonly at: Location | null;
     readonly reason: string;
     readonly remedy: string;
+    native: NativeSpan | null;
     constructor(at: Location | null, reason: string, remedy: string) {
         this.at = at;
         this.reason = reason;
         this.remedy = remedy;
+        this.native = null;
     }
 }
 
@@ -71,7 +79,13 @@ export class Line implements ImplicitlyCopyable {
     constructor(text: string) { this.text = text; }
 }
 
-export type Action = Local | Store | FunctionHead | Invocation | Line;
+export class Definition implements ImplicitlyCopyable {
+    readonly key: uint32;
+    readonly text: string;
+    constructor(key: uint32, text: string) { this.key = key; this.text = text; }
+}
+
+export type Action = Definition | Local | Store | FunctionHead | Invocation | Line;
 
 export class Statement implements ImplicitlyCopyable {
     readonly at: Location | null;

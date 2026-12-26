@@ -22,6 +22,10 @@ export function validate<V extends Validator>(module: Module, validator: mut<V>,
     const result = print(module.tree, remaining);
     if (is<Restriction>(result)) return result;
     const error = validator.validate(result.text);
-    if (error !== null) return new Restriction(result.locate(error.offset), error.message, "Check WGSL types, limits and uniformity");
+    if (error !== null) {
+        let failed = new Restriction(result.locate(error.offset), error.message, "Check WGSL types, limits and uniformity");
+        failed.native = result.native(error.offset);
+        return failed;
+    }
     return move(result);
 }

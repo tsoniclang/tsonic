@@ -1,4 +1,4 @@
-import { type Action, concat, FunctionHead, Invocation, Local, Store } from "./tree.js";
+import { type Action, concat, Definition, NativeSpan, FunctionHead, Invocation, Local, Store } from "./tree.js";
 import { type ImplicitlyCopyable, is, move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
@@ -10,7 +10,13 @@ export class Range implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly end: uint32;
     readonly at: Location;
-    constructor(start: uint32, end: uint32, at: Location) { this.start = start; this.end = end; this.at = at; }
+    readonly link: uint32 | null;
+    constructor(start: uint32, end: uint32, at: Location, link: uint32 | null) {
+        this.start = start;
+        this.end = end;
+        this.at = at;
+        this.link = link;
+    }
 }
 
 export class Fragment {
@@ -19,6 +25,16 @@ export class Fragment {
     ranges: List<Range>;
     constructor() { this.text = ""; this.length = 0; this.ranges = createList<Range>(); }
     locate(offset: uint32): Location | null {
+        const span = this.range(offset);
+        return span === null ? null : span.at;
+    }
+    native(offset: uint32): NativeSpan | null {
+        const span = this.range(offset);
+        if (span === null) return null;
+        const link = span.link;
+        return link === null ? null : new NativeSpan(link, offset - span.start);
+    }
+    private range(offset: uint32): Range | null {
         let low: uint32 = 0;
         let high = rowCount(this.ranges);
         while (low < high) {
@@ -26,7 +42,7 @@ export class Fragment {
             const span = rowAt(this.ranges, middle);
             if (offset < span.start) high = middle;
             else if (offset >= span.end) low = middle + 1;
-            else return span.at;
+            else return span;
         }
         return null;
     }
@@ -44,6 +60,7 @@ function render(action: Action): string {
         const prefix = action.result === "" ? "" : concat(action.result, " = ");
         return concat(prefix, concat(action.callee, concat("(", concat(action.argumentsText, ");"))));
     }
+    if (is<Definition>(action)) return action.text;
     return action.text;
 }
 
@@ -66,7 +83,9 @@ export function print(tree: Tree, budget: uint32): Fragment | Restriction {
             result.length += width8(scalar);
         }
         const at = row.at;
-        if (at !== null) appendRow(result.ranges, new Range(start, result.length, at));
+        const action = row.action;
+        const key = is<Definition>(action) ? action.key : null;
+        if (at !== null) appendRow(result.ranges, new Range(start, result.length, at, key));
         appendText(text, line);
     }
     result.text = finishText(text);

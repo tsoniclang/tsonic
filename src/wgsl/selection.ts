@@ -11,7 +11,7 @@ import { Faults, protocol } from "./faults.js";
 import { aligned, Member } from "./layout.js";
 import { Binding } from "./memory.js";
 import type { Profile } from "./profile.js";
-import { type Location, Restriction, Tree } from "./tree.js";
+import { Definition, type Location, Restriction, Statement, Tree } from "./tree.js";
 import { Types } from "./types.js";
 
 export class Request {
@@ -37,12 +37,18 @@ export class Variant {
     // The first selected path from the launch to each closed instance.
     parents: List<Location | null>;
     requirements: List<string>;
+    enables: List<string>;
+    sharedBytes: uint32;
+    links: Uint32Vector;
     accesses: Uint32Vector;
     sites: Faults;
     fragment: uint32;
     constructor() {
         this.parents = createList<Location | null>();
         this.requirements = createList<string>();
+        this.enables = createList<string>();
+        this.sharedBytes = 0;
+        this.links = new Uint32Vector(0xffff_ffff);
         this.accesses = new Uint32Vector(0xffff_ffff);
         this.sites = new Faults();
         this.fragment = 0;
@@ -86,6 +92,43 @@ export class Module {
         for (let i: uint32 = 0; i < rowCount(program.kernels.devices); i += 1) appendRow<Location | null>(this.variant.parents, null);
     }
 
+    private link(this: mut<Module>, key: uint32, site: Location, profile: Profile): Restriction | null {
+        if (key >= this.linked.count()) return new Restriction(site, "Unknown native dependency", "Supply its shader definition");
+        if (this.linked.at(key) === 2) return null;
+        if (this.linked.at(key) === 1) return new Restriction(site, "Recursive native dependency", "Remove the cycle");
+        this.linked.replace(key, 1);
+        for (let i: uint32 = 0; i < rowCount(profile.dependencies); i += 1) {
+            const edge = rowAt(profile.dependencies, i);
+            if (edge.user !== key) continue;
+            const failed = this.link(edge.needs, site, profile);
+            if (failed !== null) return failed;
+        }
+        const link = profile.definition(key);
+        if (link.feature !== "") {
+            if (!profile.supports(link.feature)) return new Restriction(site, "Unavailable link feature", link.feature);
+            appendRow(this.variant.requirements, link.feature);
+        }
+        for (let i: uint32 = 0; i < rowCount(profile.resources); i += 1) {
+            const resource = rowAt(profile.resources, i);
+            if (resource.key !== key) continue;
+            const offset = aligned(this.variant.sharedBytes, resource.alignment);
+            if (offset === null || offset > profile.maximumShared || resource.sharedBytes > profile.maximumShared - offset) {
+                return new Restriction(site, "Workgroup memory exceeds the provider limit", "Reduce shared storage");
+            }
+            this.variant.sharedBytes = offset + resource.sharedBytes;
+            if (resource.enable === "") continue;
+            let found = false;
+            for (let j: uint32 = 0; j < rowCount(this.variant.enables); j += 1) {
+                if (rowAt(this.variant.enables, j) === resource.enable) found = true;
+            }
+            if (!found) appendRow(this.variant.enables, resource.enable);
+        }
+        this.variant.links.append(key);
+        this.native.add(new Statement(site, new Definition(key, link.source)));
+        this.linked.replace(key, 2);
+        return null;
+    }
+
     private visit(this: mut<Module>, request: Request, answers: Uint32Vector, index: uint32): Restriction | null {
         if (this.visited.at(index) === 2) return null;
         this.visited.replace(index, 1);
@@ -98,15 +141,8 @@ export class Module {
             return error === null ? limitation("Device signature or local has no shader type") : error;
         }
         for (let i: uint32 = 0; i < routine.links.count(); i += 1) {
-            const key = routine.links.at(i);
-            if (this.linked.at(key) !== 0) continue;
-            const link = this.types.profile.definition(key);
-            if (link.feature !== "") {
-                if (!this.types.profile.supports(link.feature)) return limitation(concat("Unavailable link feature ", link.feature));
-                appendRow(this.variant.requirements, link.feature);
-            }
-            this.native.line(rowAt(routine.linkSites, i), link.source);
-            this.linked.replace(key, 1);
+            const failed = this.link(routine.links.at(i), rowAt(routine.linkSites, i), request.profile);
+            if (failed !== null) return failed;
         }
         for (let i: uint32 = 0; i < routine.children.count(); i += 1) {
             const child = routine.children.at(i);
@@ -192,6 +228,9 @@ export class Module {
         const args = this.arguments(launch, request.program);
         if (args === null) return limitation("No representation for the entry environment");
         for (let i: uint32 = 0; i < rowCount(profile.bindings); i += 1) appendRow(this.bindings, rowAt(profile.bindings, i));
+        for (let i: uint32 = 0; i < rowCount(this.variant.enables); i += 1) {
+            this.tree.line(null, concat("enable ", concat(rowAt(this.variant.enables, i), ";")));
+        }
         this.tree.line(null, profile.prelude);
         for (let i: uint32 = 0; i < rowCount(this.bindings); i += 1) {
             const binding = rowAt(this.bindings, i);

@@ -12,7 +12,7 @@ import { bits, literal, scalar } from "@wgsl/numbers";
 import { print } from "@wgsl/print";
 import { Invalid, Link, Profile, type Validator } from "@wgsl/profile";
 import type { Request } from "@wgsl/selection";
-import { Location, Restriction, Tree } from "@wgsl/tree";
+import { Definition, Location, Restriction, Statement, Tree } from "@wgsl/tree";
 
 function equal(value: uint32 | null, expected: uint32): boolean {
     return value !== null && value === expected;
@@ -42,9 +42,11 @@ export function ranges(): boolean {
     const at = new Location(2, 3, origin);
     let tree = new Tree(2);
     tree.line(null, "//");
-    tree.line(at, "//é");
+    tree.add(new Statement(at, new Definition(6, "//é")));
     const result = print(tree, 8);
     if (is<Restriction>(result) || result.length !== 8) return false;
+    const linked = result.native(6);
+    if (linked === null || linked.link !== 6 || linked.offset !== 3) return false;
     const last = result.locate(7);
     if (last === null || last.operation !== 3 || result.locate(2) !== null || result.locate(8) !== null) return false;
     return is<Restriction>(print(tree, 7));
