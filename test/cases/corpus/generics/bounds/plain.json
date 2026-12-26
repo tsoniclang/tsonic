@@ -38,6 +38,17 @@
           "calls": [{"call": "run", "gives": 4}]
         },
         {
+          "name": "discard-a-plain-input-and-a-plain-result",
+          "source": [
+            "function sink<T extends Plain>(value: T): int32 { return 1; }",
+            "function discard<T extends Plain>(item: owned<T>, use: (value:T) => T): int32 { return sink<T>(use(item)); }",
+            "export function run(): int32 { return discard<int32>(7, (value: int32): int32 => value + 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
           "name": "a-checked-index-is-not-plain",
           "source": "function need<T extends Plain>():void{}export function main():void{need<Index<4>>();}",
           "refused": [{"code": "BOUND01", "at": "Index<4>", "start": 72, "end": 80, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
