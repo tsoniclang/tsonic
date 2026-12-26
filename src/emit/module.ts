@@ -1,5 +1,6 @@
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
+import { selectReady } from "./control/ready.js";
 import { nativeIterator } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
 import { constants, lentConstants } from "./values/constant.js";
@@ -110,5 +111,6 @@ export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, 
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
     stepped(program, layout, tree);
+    selectReady(tree);
     return null;
 }

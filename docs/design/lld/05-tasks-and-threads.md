@@ -25,6 +25,15 @@ cannot implement it.
 
 ## 2. Starting, waiting and completing
 
+For a closed body with no pending operation, use an ordinary method for
+the direct result. Start with bodies without waits. Admit an enclosing
+body only when every wait immediately consumes a proven direct call and
+the interruption path is empty. Keep unproven cycles, captured environments,
+and results requiring release on the ordinary path. The public task entry
+still captures completion and failure in a Job. The adjacent call and wait
+can instead use the direct result in place, with the same surrounding
+failure and cleanup handlers. No task handle crosses that pair.
+
 * Evaluate the target and inputs before entry. An async body starts at the
   call and runs on the calling thread up to an incomplete wait or completion.
   Even an error before the first wait is a failed outcome. A synchronous

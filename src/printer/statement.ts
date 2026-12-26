@@ -130,7 +130,7 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<Return>(value)) {
         const slot = value.slot;
         if (iterator) return "yield break;";
-        if (slot === null) return waits ? "return default;" : "return;";
+        if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
         if (resultType.address) return `return Address.Of(in v${slot});`;
         return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
     }

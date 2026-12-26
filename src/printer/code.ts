@@ -82,6 +82,17 @@ function reference(value: Reference): string {
     return value.take ? name + ".Take()" : name;
 }
 
+export function invocation(value: Invoke, immediate: boolean): string {
+    let args: string[] = [];
+    const callee: borrow<Operand | null> = value.callee;
+    if (callee !== null) args.add(operand(callee));
+    for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
+    const slot = value.slot;
+    const name = slot === null ? `${immediate ? "R" : value.native ? "N" : value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
+    const call = `${name}(${args.join(", ")})`;
+    return value.address ? call + ".Value" : call;
+}
+
 export function expression(value: Expression): string {
     if (is<View>(value)) {
         const source = `v${value.source}`;
@@ -129,16 +140,7 @@ export function expression(value: Expression): string {
     if (is<Literal>(value)) return numberText(value);
     if (is<Negated>(value)) return "!" + operand(value.value);
     if (is<Binary>(value)) return binaryExpression(value);
-    if (is<Invoke>(value)) {
-        let args: string[] = [];
-        const callee: borrow<Operand | null> = value.callee;
-        if (callee !== null) args.add(operand(callee));
-        for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
-        const slot = value.slot;
-        const name = slot === null ? `${value.native ? "N" : value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
-        const call = `${name}(${args.join(", ")})`;
-        return value.address ? call + ".Value" : call;
-    }
+    if (is<Invoke>(value)) return invocation(value, false);
     throw new Error("Invalid C# expression");
 }
 

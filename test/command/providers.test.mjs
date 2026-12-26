@@ -236,3 +236,27 @@ export declare function consume(pair: owned<Pair>): int32;`);
     invoke(cwd,"build",0);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
+
+test("adjacent ready waits use a direct result and escaping failures keep their timing", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"immediate waits "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"), `async function one(n: int32): Task<int32> { return n % 7; }
+async function two(n: int32): Task<int32> { return await one(n) + 1; }
+async function three(n: int32): Task<int32> { return await two(n) + 1; }
+async function fail(): Task<int32> { throw new Error("stored"); }
+async function later(): Task<int32> { return await fail(); }
+export async function main(): Task<void> {
+    const pending = later();
+    if (await three(12) !== 7) throw new Error("direct");
+    try { await move(pending); } catch (error) {
+        if (error.message === "stored") return;
+    }
+    throw new Error("missing failure");
+}`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    assert.match(code,/private static int R\d+\([\s\S]*?v\d+ = R\d+\(/);
+    assert.match(code,/await v\d+\.Wait\(this\)/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});

@@ -3,10 +3,11 @@ import { activation } from "./async.js";
 import { quoted } from "./words.js";
 import { attributes } from "./attribute.js";
 import { work, policy } from "./work.js";
-import { type Expression, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
-import { operand } from "./code.js";
+import { type Expression, Invoke, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
+import { invocation, operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, localsByType } from "./types.js";
+import { type Type } from "../tree/type.js";
 import { type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, IfReleaseFailed, Wait, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
@@ -28,6 +29,20 @@ function nativeSymbol(lines: mut<string[]>, row: Routine, name: string): void {
     lines.add(`    public static ${truth ? "byte" : typeName(row.result)} Symbol${row.method}(${parameters.join(", ")}) => F${row.method}(${args.join(", ")})${convert};`);
 }
 
+// Only an escaping result needs a task and an observation right.
+function wrapper(lines: mut<string[]>, row: Routine, result: Type, signature: string): void {
+    let args: string[] = [];
+    for (const id of row.inputs) args.add(`${row.slots[id].mode}v${id}`);
+    const type = typeName(result);
+    const task = "global::System.Threading.Tasks.Task";
+    lines.add(`        var flow = new ${row.result.runner}();`);
+    lines.add(`        try { return flow.Attach(${task}.FromResult(R${row.method}(${args.join(", ")}))); }`);
+    lines.add(`        catch (Fault error) { return flow.Attach(${task}.FromException<${type}>(error)); }`);
+    lines.add("    }");
+    lines.add(`    private static ${type} R${row.method}(${signature})`);
+    lines.add("    {");
+}
+
 function method(lines: mut<string[]>, row: Routine): void {
     const symbol = row.symbol;
     if (symbol !== null) nativeSymbol(lines, row, symbol);
@@ -45,11 +60,12 @@ function method(lines: mut<string[]>, row: Routine): void {
     lines.add(`    ${attributes(row.attributes, null)}internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
     lines.add("    {");
     const outcome = row.outcome;
-    if (outcome === null) locals(lines, row, inputs);
+    if (outcome !== null && row.immediate !== null) wrapper(lines, row, outcome, args.join(", "));
+    if (outcome === null || row.immediate !== null) locals(lines, row, inputs);
     else activation(lines, row, outcome);
     body(lines, row);
     lines.add("#line default");
-    if (outcome !== null) lines.add("        } finally { slots.End(); } }");
+    if (outcome !== null && row.immediate === null) lines.add("        } finally { slots.End(); } }");
     lines.add("    }");
 }
 
@@ -112,8 +128,22 @@ function body(lines: mut<string[]>, row: Routine): void {
     let mapping = new Mapping();
     let terminal = false;
     let levels: string[] = ["        "];
-    for (const item of row.statements) {
+    const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
+    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
+        const item: borrow<Statement> = row.statements[i];
         if (is<Line>(item)) { mapping.site = item; continue; }
+        const wait = pairs === null ? null : pairs.get(i);
+        if (wait !== null) {
+            const end: borrow<Statement> = row.statements[wait];
+            if (!is<Assign>(item) || !is<Invoke>(item.value) || !is<Wait>(end)) throw new Error("Missing direct wait");
+            mapping.write(lines, item);
+            const target = end.result;
+            const prefix = target === null ? "" : `v${target} = `;
+            lines.add(levels[levels.count - 1] + prefix + invocation(item.value, true) + ";");
+            terminal = false;
+            i = wait + 3;
+            continue;
+        }
         if (is<Assign>(item)) {
             const target: borrow<Reference | null> = item.target;
             if (target !== null && !target.constant && row.omitted.has(target.slot)) continue;
@@ -122,7 +152,7 @@ function body(lines: mut<string[]>, row: Routine): void {
         const indent = levels[levels.count - 1];
         const named = is<Label>(item) ? targets.has(label(item)) : is<Finalize>(item) ? targets.has(`finish${item.id}`) : true;
         if (terminal && is<Unreachable>(item)) continue;
-        const code = statement(item, outcome ?? row.result, outcome !== null, row.iterator, named);
+        const code = statement(item, outcome ?? row.result, outcome !== null && pairs === null, row.iterator, named);
         if (code.isEmpty) continue;
         mapping.write(lines, item);
         terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);

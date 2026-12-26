@@ -4,6 +4,7 @@ import type { Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
 export class Routine {
+    immediate: Map<uint32, uint32> | null;
     sourceModule: uint32;
     symbol: string | null;
     element: uint32 | null;
@@ -26,6 +27,7 @@ export class Routine {
     statements: Statement[];
 
     constructor(method: uint32, result: Type) {
+        this.immediate = null;
         this.sourceModule = 0;
         this.symbol = null;
         this.element = null;

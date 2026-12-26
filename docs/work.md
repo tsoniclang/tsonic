@@ -561,3 +561,9 @@ with 20,349 lines / 828,879 bytes in 11.76 seconds under load. The timing
 does not establish a speed improvement. Build 45 passed the nested Pair
 of Points result and input test and the existing mutable receiver test.
 The plain input form reads a Pair and owned<Pair> passes a value.
+
+Frozen 46 selected the specialized append and passed three client checks
+and three runtime checks. Build 47 passed the adjacent direct chain,
+delayed observation of a failed task, managed task arrays and a native task
+whose eventual delivery fails. Calls whose suspension cannot be excluded
+retain the dispatcher. The seven structure checks passed.
