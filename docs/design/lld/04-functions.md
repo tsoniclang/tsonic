@@ -253,3 +253,7 @@ a terminal statement. C# can still prove an arm unreachable by constant
 folding or find an unused temporary after simplification. Limit CS0162
 and CS0219 suppression to the generated method file. Do not modify the
 application project or suppress diagnostics in a provider.
+
+A generated layout includes all declared fields even when this program
+only reads their zero values. Scope CS0649 suppression to generated type
+files. Keep diagnostics for user and supplier fields enabled.

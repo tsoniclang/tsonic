@@ -2,7 +2,7 @@
 
 ## 1. Contracts and installation
 
-The C# packages are planned. The public interfaces come from [shared
+The C# packages are under development. The public interfaces come from [shared
 part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md),
 [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md)
 and [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md),
@@ -212,3 +212,21 @@ the fixed-array import boundary. The operating system resolves links
 for realpath and follow-mode stat. The command uses lstat where an entry
 itself matters. Linux uses statx and Darwin arm64 uses stat and lstat.
 The rest of the public library surface above remains planned.
+
+
+## Mutable parameters at a .NET boundary
+
+A synchronous mutable list can cross by reference when its elements
+support independent conversion and writeback. A mutable list whose
+elements own resources with a user-defined drop hook fails with
+`CSHARP_EXPORT`. For example, clearing `mut<Item[]>` inside Tsonic
+runs each live item's drop hook. A CLR array of records cannot express
+those ownership transfers. This restriction applies to the signature,
+including calls with an empty array. See [part 6](design/lld/06-libraries.md).
+
+## Apple silicon dependency
+
+Only `globals-csharp` ships libcrypto 3 for osx-arm64. The `node-csharp` package
+depends on `globals-csharp` and uses that asset. Publishing a project with both
+packages must emit one copy beside the program. An OpenSSL security update
+requires a new release of `globals-csharp` alone.

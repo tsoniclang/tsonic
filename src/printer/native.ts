@@ -44,6 +44,7 @@ export function returned(output: Transport, call: string, fails: boolean): strin
         return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
     }
     if (output.conversion === "Inline") return `${output.type.keyword}.From(${call})`;
+    if (output.type.emptyArray && output.conversion === "TextArrays") return `TextArrays.Empty(${call})`;
     if (!output.type.inlineStorage.isEmpty && output.conversion === "TextArrays") return `TextArrays.FixedImport<${output.type.inlineStorage}>(${call})`;
     if (!output.type.inlineStorage.isEmpty) return `${output.type.keyword}.Import(${call})`;
     if (output.type.block) {

@@ -39,9 +39,11 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     const extent = slot.extent;
     if (slot.type.block) lines.add("        global::System.ArgumentNullException.ThrowIfNull(source);");
     if (extent !== null) lines.add(`        if (source.Length != ${extent}U) throw new global::System.ArgumentException(nameof(source));`);
-    lines.add(`        ${type} value = default;`);
+    const init = extent === null ? "default" : `${type}.Create(${extent}U)`;
+    lines.add(`        ${type} value = ${init};`);
     if (slot.type.storage()) lines.add("        try {");
-    if (slot.type.block) lines.add(`        foreach (var item in source) value.Add(${read(shape.fields[0], "item")});`);
+    if (extent !== null) lines.add(`        for (uint i = 0; i < ${extent}U; ++i) value.Element(i) = ${read(shape.fields[0], "source[i]")};`);
+    else if (slot.type.block) lines.add(`        foreach (var item in source) value.Add(${read(shape.fields[0], "item")});`);
     else for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
         const item = read(shape.fields[i], "source.@" + shape.names[i]);
         lines.add(`        value.f${i} = ${item};`);

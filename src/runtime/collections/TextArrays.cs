@@ -13,6 +13,12 @@ internal static class TextArrays
         return result;
     }
 
+    internal static Fixed<Text, V0<Text>> Empty(string[] source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return Fixed<Text, V0<Text>>.Create((uint)source.Length);
+    }
+
     internal static OwnedFixed<Text, S, TextItems> FixedImport<S>(string[] source) where S : unmanaged
     {
         ArgumentNullException.ThrowIfNull(source);

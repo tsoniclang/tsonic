@@ -4,7 +4,7 @@ import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
 
 export function printTypes(declarations: Struct[], widths: Set<uint32>): string {
-    let lines: string[] = ["namespace Tsonic.Generated;"];
+    let lines: string[] = ["namespace Tsonic.Generated;", "#pragma warning disable CS0649"];
     for (const width of widths) {
         if (width !== 0) {
             lines.add(`[global::System.Runtime.CompilerServices.InlineArray(${width})]`);

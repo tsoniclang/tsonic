@@ -91,7 +91,7 @@ id as `render.ts`.
    The shared command resolves relative names, library names, ambient names
    and visibility. For example an absent `node:fs` gives LINK07. A bare
    namespace is passed to the platform after shared lookup.
-   The provider project owns native dependencies and their versions. Packages ship c-ares and nghttp2 (ABI 14, version 1.69 or later) for linux-x64 and osx-arm64. Both C# library packages also ship libcrypto 3 for osx-arm64. Store shared libraries under `runtimes/<rid>/native` and include their licences. Build from pinned releases with checked SHA-256 values. The package check verifies the files and versions. Load bundled libraries on first use only from beside the program. Report the requested operation and missing library directly. Linux uses the system libcrypto.so.3. Updating bundled OpenSSL for a security release requires a new package release.
+   The provider project owns native dependencies and their versions. Packages ship c-ares and nghttp2 (ABI 14, version 1.69 or later) for linux-x64 and osx-arm64. Only globals-csharp ships libcrypto 3 for osx-arm64. Node-csharp depends on globals-csharp and uses the same file. Store shared libraries under `runtimes/<rid>/native` and include their licences. Build from pinned releases with checked SHA-256 values. The package check verifies the files and versions. Load bundled libraries on first use only from beside the program. Report the requested operation and missing library directly. Linux uses the system libcrypto.so.3. Updating bundled OpenSSL for a security release requires releasing only globals-csharp again.
 
 3. A .NET namespace is one described module across assemblies. For
    `import { File } from "System.IO"` follow the public type and forwards to
@@ -460,7 +460,12 @@ object with exact type tests and a null case only where admitted. Reject
 a wrong arm before calling the body. Reject recursive projections,
 reference identity, custom cleanup, loans inside records, fields without
 a legal property name, separate large storage and indistinguishable arms
-with CSHARP_EXPORT. Internal roots need none of these conversions.
+with CSHARP_EXPORT. In particular, a mutable list of owners with a
+user drop hook has no public CLR array projection. Assigning CLR fields
+cannot recreate the incoming claims or account for removed elements
+during writeback. Select an internal root and pass the generated list
+by reference to test the source operation. The public restriction also
+applies to empty inputs because the signature covers every list.
 
 On the installed context IServiceProvider exposes the delegate
 `Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>`.

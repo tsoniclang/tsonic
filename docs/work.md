@@ -476,3 +476,11 @@ internal sources, 1,754 compiled. FINN-1 and FINN-3 remain visible.
 The generated node:path client and the loop with cleanup both built
 with warnings treated as errors and ran. The byte threshold probe for
 SIMD passed for 1,024 and 1,025 int32 lanes. Structure passed 7/7.
+
+The managed fixed-record projection now fills the exact extent by index.
+All six affected public roots compiled again, bringing the public compile
+total to 4,064/4,064. The unchanged cleared-only-use case ran through an
+internal caller, bringing the callable SDK total to 3,952/3,953 (FINN-1).
+The earlier NativeAOT sample remains 3,756. The first provider run passed
+19/20 JSON, 3/3 memory, 4/4 SIMD and 10/10 pointers. JSON depth overflowed
+the Linux main stack in both Debug and Release.

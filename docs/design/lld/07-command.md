@@ -245,3 +245,10 @@ the IEEE payloads. Numbers in the generated program still use the target
 rules in part 2. The native reader uses System.Text.Json only for package
 metadata and SDK restore files. Runtime assets and version live beside the
 command. The compiler has no dependency on the working directory for them.
+
+## Apple silicon dependency
+
+Only `globals-csharp` ships libcrypto 3 for osx-arm64. The `node-csharp` package
+depends on `globals-csharp` and uses that asset. Publishing a project with both
+packages must emit one copy beside the program. An OpenSSL security update
+requires a new release of `globals-csharp` alone.

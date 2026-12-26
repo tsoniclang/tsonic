@@ -499,3 +499,28 @@ class Probe {
 }`);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 90000 });
 });
+
+test("managed fixed records validate length and import elements by position", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "fixed records "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({
+        targets: { csharp: { exports: { "src/main.ts": ["pass", "empty"] } } }
+    }));
+    writeFileSync(join(cwd,"src/main.ts"),`type Row = { label: string; n: int32 };
+export function pass(rows: owned<Row[2]>): Row[2] { return move(rows); }
+export function empty(values: owned<string[0]>): string[0] { return move(values); }`);
+    invoke(cwd,"build",0);
+    const owner = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"))).exports[0].type;
+    writeFileSync(join(cwd,"Probe.cs"),`using System;
+class Probe {
+    static void Main() {
+        var got = ${owner}.pass([new(){label="first",n=8},new(){label="second",n=2}]);
+        if (got.Length != 2 || got[0].label != "first" || got[1].n != 2) throw new Exception();
+        if (${owner}.empty([]).Length != 0) throw new Exception();
+        try { ${owner}.pass([]); } catch (ArgumentException) { return; }
+        throw new Exception("missing length check");
+    }
+}`);
+    execFileSync("dotnet",["run","--project","Example.csproj"],{cwd,timeout:90000});
+});
