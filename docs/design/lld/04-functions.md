@@ -25,7 +25,7 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | `emit/releases/handler`, `emit/control/finalizer` | the blocks around what can fail; the ways through a finalizer | the lists of releases |
 | `emit/operations/parts` | `Unpack`, `UnpackList`, `Split` | |
 | `layout/raising` | which operations and bodies can end with an error | |
-| `emit/values/pattern`, `runtime/text/pattern/pattern` | patterns | the grammar of a pattern |
+| `emit/values/pattern`, `runtime/text/pattern` | patterns | the grammar of a pattern |
 | `emit/module`, `emit/frame/link` | what a module contains and uses | names, which the printer chooses |
 
 `build`, `array`, `constant`, `union`, `variant`, `list`, `map`, `text`, `shared`, `unknown` and `struct` are in [part 2](02-values.md#1-files), `transfer`, `place`, `release` and `flags` in [part 3](03-loans-and-releases.md#1-files), `suspend` in [part 5](05-tasks-and-threads.md#1-files), `foreign` and `callback` in [part 6](06-libraries.md#1-files).
@@ -354,10 +354,10 @@ A check, an addition and their failure cost 0.22 ns with `checked`, and an ordin
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `runtime/text/pattern/steps` | from the text of a pattern and its flags to its table | whether the pattern is right |
-| `runtime/text/pattern/search` | one search from a place in a text | what is done with the match |
-| `runtime/text/pattern/pattern` | `RegExp`, `Match`, and the operations of part 19 | |
-| `runtime/text/pattern/matches` | the sequence of `findAll` | |
+| `runtime/text/pattern_steps` | from the text of a pattern and its flags to its table | whether the pattern is right |
+| `runtime/text/pattern_search` | one search from a place in a text | what is done with the match |
+| `runtime/text/pattern` | `RegExp`, `Match`, and the operations of part 19 | |
+| `runtime/text/pattern_matches` | the sequence of `findAll` | |
 | `runtime/text/unicode` | the characters of each property, and the simple case folding, of Unicode 17.0 | |
 | `emit/values/pattern` | the calls, and the constants of the literals | |
 
@@ -365,7 +365,7 @@ A check, an addition and their failure cost 0.22 ns with `checked`, and an ordin
 - **The search** tries the ways in the order of the edition and goes back to the last fork when one fails. The open forks and the earlier values of the registers are in one list, so neither a long text nor 256 nested groups need a deep native stack. If the pattern begins with a character, the search looks for its first byte.
 - **`RegExp`** is an `Arc` of the table. It can go to another thread and be copied.
 - **A literal** is `static PATTERN_1: LazyLock<RegExp>`, one for each text with its flags in the program. The table is made at the first use, once for the process. That is how a pattern is kept in Rust by hand. **Not chosen:** a table that is computed while the program is built. Rust computes no list with an unknown length then, and a second translation of patterns in the compiler would be a second owner of the same rule.
-- **`new RegExp(text, flags)`** asks the reader of the compiler first, `src/patterns`, which this backend has compiled into `pattern/reader.rs`, and gives its reason as the error.
+- **`new RegExp(text, flags)`** asks the reader of the compiler first, `src/patterns`, which this backend has compiled into `pattern_reader.rs`, and gives its reason as the error.
 
 **`Match`** has the text that was searched, start and end in bytes, a list with the ranges of the groups, and the `RegExp` for the names. The text of a group is made when it is asked for.
 

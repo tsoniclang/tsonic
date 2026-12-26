@@ -102,7 +102,7 @@ case only missing target files are created.
 | `packages` | name, version and checksum of each crate that was described, in the order in which they were read |
 | `kernels` | only with device output, the source files, locations, entry and bindings of [part 9](09-kernels.md) |
 
-`command/manifest` writes the text field by field, as the Mojo target does.
+The shared command reads exports and serializes the manifest. Rust supplies the target data.
 
 ## 6. How the command is built
 

@@ -22,7 +22,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         routine.ts            inputs, result, error, body, whether it is async (not written yet)
         rows.ts               rows of one type with lists of them (not written yet)
         run.ts                a list in the pool of one row type (not written yet)
-        shader.ts             typed shader rows and bindings (not written yet)
         statement.ts          statements (not written yet)
         tree.ts               one output module (not written yet)
         type.ts               types of Rust (not written yet)
@@ -33,7 +32,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         names.ts              the final name of each binding (not written yet)
         numbers.ts            numeric literals (not written yet)
         statement.ts          statements, with the labels of blocks and loops (not written yet)
-        shader.ts             WGSL source and positions (not written yet)
         strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks (not written yet)
         types.ts              types (not written yet)
@@ -76,12 +74,11 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           space.rs              a variable that Rust does not follow (not written yet)
           unknown.rs            values of a library without a type (not written yet)
         text/                 text and patterns
-          pattern/
-            pattern.rs          RegExp, Match and their operations (not written yet)
-            create.rs           new RegExp (not written yet)
-            matches.rs          the sequence of findAll (not written yet)
-            search.rs           the search of a pattern in a text (not written yet)
-            steps.rs            from the text of a pattern to its steps (not written yet)
+          pattern.rs            RegExp, Match and their operations (not written yet)
+          pattern_create.rs     new RegExp (not written yet)
+          pattern_matches.rs    the sequence of findAll (not written yet)
+          pattern_search.rs     the search of a pattern in a text (not written yet)
+          pattern_steps.rs      from the text of a pattern to its steps (not written yet)
           position.rs           places in a text (not written yet)
           split.rs              split, join, replaceAll (not written yet)
           text.rs               the form of a text, copies, comparison, extension in place (not written yet)
@@ -91,7 +88,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         box.ts                types that contain themselves, and which arm of a union is in a block (not written yet)
         class.ts              the struct of a class or a record: fields, what is derived (not written yet)
         constant.ts           where a constant is (not written yet)
-        device.ts             storage sizes and offsets of device values (not written yet)
+        device.ts             host packing from shared WGSL layouts (not written yet)
         environment.ts        the environment of each closure: in the frame or in a block (not written yet)
         layout.ts             the answers of all files (not written yet)
         loan.ts               the form of each loan, and which types contain one (not written yet)
@@ -133,11 +130,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           part.ts               a complete block with the value that it ends with (not written yet)
           scope.ts              which releases belong to each way out (not written yet)
           suspend.ts            waits, items, and requests of a sequence (not written yet)
-        device/               shader emission
-          body.ts               statements and control, entry and calls (not written yet)
-          value.ts              operations on operands (not written yet)
-          place.ts              checked places and fault recording (not written yet)
-          link.ts               native and static links (not written yet)
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree (not written yet)
           frame.ts              the state of one body: names, open expressions, statements (not written yet)
@@ -204,7 +196,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       describe.ts             the answer to the shared compiler (not written yet)
       document.ts             the items of one crate, as rows (not written yet)
       forms.ts                the form of a type in Tsonic, and its conversion (not written yet)
-      functions.ts            what a function, a method or a constructor of Rust is in Tsonic (not written yet)
+      overloads.ts            what a function, a method or a constructor of Rust is in Tsonic (not written yet)
       homes.ts                the public path, the names and the ids of the declarations (not written yet)
       json.ts                 the form in which cargo and rustdoc answer (not written yet)
       lifetimes.ts            where a loan of an input can go (not written yet)
@@ -215,7 +207,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       tool.mjs                the same functions on Node, only for building (not written yet)
       tool.rs                 the same functions in the finished command (not written yet)
       tool.rules.json         the statements about them (not written yet)
-      types.ts                the form of a type of Rust in Tsonic (not written yet)
+      signatures.ts           the form of a type of Rust in Tsonic (not written yet)
     compiler/
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript (not written yet)
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
@@ -247,7 +239,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic (not written yet)
       crates.mjs              release check of the crates in a new project (not written yet)
       native-command.mjs      the finished command as a crate (not written yet)
-      pattern-reader.mjs      pattern/reader.rs from src/patterns of the shared compiler (not written yet)
+      pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler (not written yet)
       target-sources.mjs      the modules of src, and the functions on text that have no body
       target.mjs              what the build of the shared compiler has to know about this package
       unicode.mjs             writes unicode.rs from the tables of the shared compiler (not written yet)
@@ -257,8 +249,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       describe.ts             the answers of the reader as calls of the shared command (not written yet)
       links.ts                the links of the reader as calls of the backend (not written yet)
       main.ts                 tsonic-rust: makes the target and runs the shared command (not written yet)
-      manifest.ts             the text of manifest.json (not written yet)
-      settings.ts             the fields of rust in tsonic.json (not written yet)
       target.ts               the class that implements Target (not written yet)
     test/                     part 8, section 1
       architecture/
@@ -320,7 +310,7 @@ The folders have one order: tree, runtime, printer, layout, selection, emit, pro
 
 `src` and `libraries` do not know each other. `command` knows both.
 
-Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says what each module needs. Nothing outside of `async` needs the loop, except the sequence of `text/pattern/matches`.
+Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says what each module needs. Nothing outside of `async` needs the loop, except the sequence of `text/pattern_matches`.
 
 ### Common module names
 
@@ -337,7 +327,7 @@ roots, borrowing, traits, explicit lifetimes and Cargo discovery.
 
 | Question | Answer in Program | Read by |
 | --- | --- | --- |
-| device-only bodies, static inputs, launch edges, guarded requirements, capture paths | `kernels`, `KernelPlan`, `KernelChecks` | `selection/kernels`, `emit/device`, `emit/adapters/kernel` |
+| device-only bodies, static inputs, launch edges, guarded requirements, capture paths | `kernels`, `KernelPlan`, `KernelChecks` | `selection/kernels`, shared WGSL component, `emit/adapters/kernel` |
 | functions, closures, their inputs, results, slots | `instances`, `closure`, signatures | `emit/body`, `emit/frame/source` |
 | operations and blocks, in their order | core, `written`, `Outline` | `emit` |
 | whether an operation can be reached | `reached` | `emit/frame/source` |
@@ -434,10 +424,10 @@ One `Tree` for each output module: rows that refer to each other by position, li
 | `words` | trim, upper and lower, counts, bytes, characters | `text`, `unicode` |
 | `split` | split, join, also with numbers as parts, replaceAll with a text | `text`, `number_text`, `fault` |
 | `position` | `Position` and its functions | `text`, `fault` |
-| `pattern`, `pattern/steps`, `pattern/search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
-| `pattern/matches` | the sequence of `findAll` | `pattern`, `sequence` |
-| `pattern/create` | `new RegExp` | `pattern`, `pattern/reader` |
-| `pattern/reader` | the reader of patterns of the shared compiler, compiled by this backend. `scripts/pattern-reader.mjs` writes it into the crate that is built, and it is no file of `src`. | the crate itself |
+| `pattern`, `pattern_steps`, `pattern_search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
+| `pattern_matches` | the sequence of `findAll` | `pattern`, `sequence` |
+| `pattern_create` | `new RegExp` | `pattern`, `pattern_reader` |
+| `pattern_reader` | the reader of patterns of the shared compiler, compiled by this backend. `scripts/pattern-reader.mjs` writes it into the crate that is built, and it is no file of `src`. | the crate itself |
 | `block` | `Block`: a block with one owner that a loan can point into | |
 | `releases` | what is still to be released of types that contain themselves | `block`, `fault` |
 | `count` | the strong and the weak count at the beginning of a block, plain or atomic | |

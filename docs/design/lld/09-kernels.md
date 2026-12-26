@@ -26,19 +26,16 @@ to the backend unless a package is named.
 
 | File | Owns |
 | --- | --- |
-| `src/tree/shader.ts` | Typed shader declarations, bindings, address spaces, values and statements. No source AST. |
-| `src/printer/shader.ts` | WGSL spelling, names, precedence and line ranges for those rows. |
-| `src/layout/device.ts` | Storage size, alignment, field and array strides, register and transfer forms. |
+| Optional WGSL component of `tsonic` | Translate device bodies, check capabilities, compute layouts, construct and print the shader tree with source ranges. Rust and C# consume the same result. |
+| `src/layout/device.ts` | Pack and unpack host data using the offsets, alignment and strides returned with the shader. |
 | `src/selection/kernels.ts` | Select the published launches of host entries, native device links and representable variants. Report target limits. |
 | `src/emit/adapters/kernel.ts` | Rust submission, ordered capture values, requirement checks, bindings and site table. |
-| `src/emit/device/body.ts` | Closed calls, statements, structured branches, loops, exits and the entry. |
-| `src/emit/device/value.ts` | Arithmetic, conversions, constants, fields, alternatives and arrays. |
-| `src/emit/device/place.ts` | Local and device places, loads, stores and checked failure paths. |
-| `src/emit/device/link.ts` | Calls of selected shader functions, binding slots and static allocation sites. |
 | `src/project/files.ts`, `manifest.ts` | Shader files, identity of their inputs, entries and source locations. |
 | `libraries/native.ts`, `links.ts` | Match a native provider and its device declarations to the selected description. |
 | `command/links.ts` | Transfer links into backend options. Report each read file to the command. |
 | `test/kernels/kernels.test.mjs` | Generated projects, validation, refusals, hardware runs and cost. |
+
+Sections below describe the contract of the shared WGSL component wherever they concern device code. Rust supplies provider limits and bindings, maps diagnostics, packages the result and emits host launches.
 
 Keep a single selection of host entries, paths and links. Extend
 `src/emit/operations/call.ts`, `closure.ts` and `src/emit/frame/link.ts`

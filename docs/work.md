@@ -71,7 +71,7 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 | | |
 | --- | --- |
 | Language | numbers, truth values, texts with `+`, templates and comparison, functions, branches, `while` and `for (;;)`, modules, classes with a hook and constructors, loans as inputs, in variables and in fields of a class, lists with a literal, `add`, `count` and an index, `throw` and errors through calls |
-| `src/tree`, `src/printer` | everything except `enum` and `shader` |
+| `src/tree`, `src/printer` | everything except `enum` |
 | `src/runtime` | `Cargo.toml`, `lib.rs`, `catalog`, `fault`, `storage/place`, `storage/space`, `text/text`, `numbers/{number,small}`, `collections/list`, `collections/slice` with the check, `async/start` with `plain` |
 | `src/layout` | `layout`, `class`, `shape`, `loan`, `raising`, `release` |
 | `src/selection` | everything except `links`, `native`, `closures`, `arguments` and `kernels`. An external function is refused with RUST_UNSUPPORTED. |
@@ -174,10 +174,10 @@ The links come from the test support, as the shared adapter gives them. The read
 
 | | |
 | --- | --- |
-| Files | `runtime/text/{pattern,pattern/create,pattern/matches,pattern/search,pattern/steps}`; `emit/values/pattern`; `scripts/pattern-reader` |
+| Files | `runtime/text/{pattern,pattern_create,pattern_matches,pattern_search,pattern_steps}`; `emit/values/pattern`; `scripts/pattern-reader` |
 | Proof | the list of patterns, texts and results of Node that the Mojo engine passes; the proofs of [part 4](design/lld/04-functions.md#14-tests) for patterns |
 
-`pattern/reader.rs` is the first part of the shared compiler that this backend compiles. Until this slice the first pattern of a program is refused with its place.
+`pattern_reader.rs` is the first part of the shared compiler that this backend compiles. Until this slice the first pattern of a program is refused with its place.
 
 ### Slice 8: crates and native files
 
@@ -190,8 +190,8 @@ It is the largest part that has no model in the Mojo backend. It is written in t
 
 1. `cargo`, `tool`: locked offline metadata and the cache of signatures. Verify the no-tool path and invalidation of stale answers.
 2. `document`, `homes`: the public items of `core`, `alloc`, `std`, `regex` and `indexmap` with their public paths, compared with the paths that the documentation has.
-3. `types`, `forms`, `lifetimes`, `bounds`: each row of the tables in [part 6](design/lld/06-libraries.md#5-forms), with a small crate.
-4. `functions`, `shapes`, `describe`: the answer to the shared compiler. A count of what is left out of `std`, with the reasons, shows which form is worth adding.
+3. `signatures`, `forms`, `lifetimes`, `bounds`: each row of the tables in [part 6](design/lld/06-libraries.md#5-forms), with a small crate.
+4. `overloads`, `shapes`, `describe`: the answer to the shared compiler. A count of what is left out of `std`, with the reasons, shows which form is worth adding.
 5. `links`, `native`: calls that are built and run.
 
 ### Slice 9: the compiler builds itself
@@ -219,7 +219,7 @@ files in the inventory of parts 1 and 9.
 1. Consume kernel instances, call sites and capture plans. Test shared
    findings, closed function parameters, host and device uses of a body,
    declaration links and refusal of unsupported device operations.
-2. Emit shader types, packing, structured operations, source positions
+2. Consume shared WGSL shader types, packing, structured operations, source positions
    and fault notes. Prove byte layout including subranges, no crossing
    of adjacent values on writes and uniform progress after an error.
 3. Link the common package. Exercise discovery with and without a device,
@@ -293,7 +293,7 @@ The product is as large as that of Mojo: about 1,950 lines disappear from `src`,
 | `layout/size`, `project/start` | 180 |
 | `scripts/crates` | 120 |
 
-**The native runtime** is written new in Rust, with the decisions of the Mojo files. `pattern/steps`, `pattern/search`, `map`, `position`, `inbox`, `poller` and `pool` keep their structure line by line. `text`, `list`, `block`, `function` and `task` have another form.
+**The native runtime** is written new in Rust, with the decisions of the Mojo files. `pattern_steps`, `pattern_search`, `map`, `position`, `inbox`, `poller` and `pool` keep their structure line by line. `text`, `list`, `block`, `function` and `task` have another form.
 
 **Tests.** The Mojo backend has 19,700 lines of tests. Its drivers and support (about 4,000) are changed as `src` is. The programs, the packages of the command and the additional cases (about 7,100) are taken, except for native files. The programs by hand for the cost are written in Rust, and the tests of the runtime are written in the files of the runtime. That is about 7,000 lines to be written.
 

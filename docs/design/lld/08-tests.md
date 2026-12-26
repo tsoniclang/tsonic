@@ -18,7 +18,7 @@ The tests run after a piece of work is written, not after each change.
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
 | `support/miri.mjs` | runs a program in Miri with one of its models | |
-| `support/patterns.mjs` | patterns, texts and what Node finds, for `runtime/text/pattern/pattern.rs` | |
+| `support/patterns.mjs` | patterns, texts and what Node finds, for `runtime/text/pattern.rs` | |
 | `support/program.mjs` | compiles the sources of a folder and writes the output | `cargo build` |
 
 ## 2. Groups

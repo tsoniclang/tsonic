@@ -13,9 +13,10 @@ How the target reads crates and describes them to the shared compiler, and how g
 | `libraries/document` | what `rustdoc` gives, as rows: items, types, bounds, impls | meaning |
 | `libraries/homes` | the public path, the names and the ids of the declarations | |
 | `libraries/lifetimes` | where a loan of an input can go | |
+| `libraries/signatures` | structured Rust type inputs and paths | Tsonic mapping |
 | `libraries/forms` | the form of a type in Tsonic, for inputs and results, with its conversion | functions, classes |
 | `libraries/bounds` | what a bound of a type parameter says: an input that takes several types, a function, a trait with a form | |
-| `libraries/functions` | what a function, a method or a constructor is in Tsonic, or why nothing | names, modules |
+| `libraries/overloads` | what a function, a method or a constructor is in Tsonic, or why nothing | names, modules |
 | `libraries/shapes` | structs, enums, traits and constants: category, fields, copies, threads | |
 | `libraries/describe` | the answer: modules, declarations, facts, omissions | the rules of the checker |
 | `libraries/native` | the functions and structs of native files against their declarations | which of them are used |
