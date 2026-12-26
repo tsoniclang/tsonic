@@ -97,6 +97,15 @@ the order of the reductions. The private `Packed` value and operations
 have one description in `src/vector.rules.json`. They receive a checked
 range, never replace a slice and never keep an input.
 
+The private operations `within`, `masked` and `Packed.ordered`
+let Mojo test a block of positions by its maximum, read a checked
+mask without reading inactive positions and accumulate short vectors
+in registers in increasing order. An empty block fits and has sum
+zero. Skip an all-false block before forming an address. Keep the
+position diagnostic and the checks of the mask in `vector.ts`.
+The explicit `maskedLoadAt` still uses language subscripts so
+`--test` checks the caller's assertion.
+
 `src/vector.mojo` shares `numeric_type` from `tsonic_runtime.number` with
 the kernel operations of `@tsonic/gpu`. It uses native SIMD operations on power-of-two blocks
 and handles the remaining lanes without reading padding. The storage is
@@ -111,7 +120,7 @@ Installed clients cover every element type, odd and even lane counts,
 full and partial slices, the last valid offset, a failed store, masks,
 arithmetic, conversion and reduction order. Check the two permutations,
 signed and unsigned saturation, bit operations, sparse masks, repeated
-indices, refusal of all four unacknowledged calls and unchanged bytes
+indices, refusal of all six unacknowledged calls and unchanged bytes
 on a failed write. A GPU client imports both
 module paths and transfers vectors. The CPU comparisons time a dot
 product, multiply-add, shuffle, saturating addition and masked load
