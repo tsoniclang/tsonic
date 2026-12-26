@@ -1,5 +1,12 @@
 # C# target for Tsonic
 
+`tsonic build` writes the target files and ends there. It prints the next
+command as text. The user invokes .NET tools for setup, restore, compilation,
+publication and execution. Tsonic reads assembly metadata and project assets.
+It starts no .NET tool and forwards no options. Platform settings belong in
+the SDK project.
+
+
 ## 1. Scope and status
 
 The target takes a closed Tsonic program and produces C# source and an SDK
