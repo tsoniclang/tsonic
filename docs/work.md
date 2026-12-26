@@ -84,7 +84,7 @@ round waits for this list to empty and for permission to use the machine.
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
 | 1 and 4 | Audit the emitted Bound.check(test) paths for list, slice and array writes and reads. Device lowering belongs to part 9. |
 | 1 and 8 | Check record alias identity and duplicate exported symbols across closed declarations. |
-| 1 and 4 | CPU vector layouts and operations, including masks, lane semantics, CPU dispatch and cost comparisons. |
+| 1 and 4 | Link staged CPU vectors and compare lane semantics, native blocks and costs on both hosts. |
 | 2 and 4 | Link the staged memory and pointer adapters and check selected allocators with partial release and Miri coverage. |
 
 ### Slice 1: from the command to a program

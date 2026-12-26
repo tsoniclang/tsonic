@@ -204,7 +204,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
             index.rs          plain addresses and heap blocks
         simd/
           src/
-            vector.rs         CPU vector operations (not written yet)
+            vector.rs         CPU vector operations
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node
