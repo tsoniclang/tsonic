@@ -67,7 +67,7 @@ export class Writer {
                     continue;
                 }
             }
-            if (is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.fails)) {
+            if (is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.check(this.frame.test))) {
                 if (!this.ending.needed(id)) continue;
                 const end = this.ending.write(tree, program, code, id, null);
                 if (end === null) return unsupported("RUST", "cleanup after a marker", siteOf(program, row.origin));

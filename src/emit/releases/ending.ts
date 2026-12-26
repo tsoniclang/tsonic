@@ -130,7 +130,7 @@ export class Ending {
         const ends = this.edge(tree, program, code, route);
         if (ends === null) return null;
         const failure = passage(this.outline, code, new Edge(id, closing ? wayClosed : wayFailed), null);
-        let failed = this.edge(tree, program, code, failure);
+        let failed = statement === null ? new IdList<Statement>() : this.edge(tree, program, code, failure);
         if (failed === null) return null;
         const handler = failure.to;
         if (fallible && handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));

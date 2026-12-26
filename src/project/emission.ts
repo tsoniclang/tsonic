@@ -55,7 +55,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         if (is<Refusal>(mark)) return refused(mark);
         appendRow(attributes, mark);
     }
-    const layout = new Layout(program, move(attributes));
+    const layout = new Layout(program, move(attributes), options.test);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();

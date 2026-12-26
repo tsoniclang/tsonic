@@ -64,3 +64,4 @@ export function linkValue(options: RustOptions, conversion: string): void;
 export function linkNeeds(options: RustOptions, error: string, waits: boolean): void;
 
 export function linkMarker(options: RustOptions, id: string, path: string, derive: boolean): void;
+export function testMode(options: RustOptions, test: boolean): void;

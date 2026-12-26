@@ -16,12 +16,14 @@ import { Releasing } from "@program/targets/releasing";
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
     readonly attributes: List<Mark>;
+    readonly test: boolean;
     readonly starts: Reached;
     readonly frames: Frames;
     readonly owners: SharedOwners;
     readonly releasing: Releasing;
 
-    constructor(program: Program, attributes: owned<List<Mark>>) {
+    constructor(program: Program, attributes: owned<List<Mark>>, test: boolean) {
+        this.test = test;
         this.attributes = move(attributes);
         const bodies = new BodyList(program);
         this.starts = new Callers(program, bodies).startsTask();

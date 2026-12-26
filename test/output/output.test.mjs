@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 
-function emit(text, application = false) {
+function emit(text, application = false, testBuild = false) {
     const source = api.createProject(application);
     api.addModule(source, "project", "main.ts", Buffer.from(text));
     api.addRoot(source, "project", "main.ts");
     const checked = api.checkSource(source);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
+    api.testMode(options, testBuild);
     if (!application) api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
     return api.emitRust(checked.program, options);
 }
@@ -435,4 +436,19 @@ test("cname checks the ABI and attaches a symbol on the declaration", () => {
     assert.equal(bad.project, null);
     assert.equal(bad.diagnostic.code, "RUST_ATTRIBUTE");
     assert.equal(bad.diagnostic.site.source, "main.ts");
+});
+
+test("only the acknowledged subscript loses its check, and only outside test mode", () => {
+    const source = `
+        export function read(values: int32[], i: uint32, j: uint32): int32 {
+            return unsafe(() => values[i]) + values[j];
+        }
+    `;
+    for (const testBuild of [false, true]) {
+        const { project, diagnostic } = emit(source, false, testBuild);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        assert.equal(text.match(/tsonic_runtime::slice::check\(/g)?.length, testBuild ? 2 : 1);
+        assert.equal(text.match(/\.as_ptr\(\)\.add\(/g)?.length, 2);
+    }
 });

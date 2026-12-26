@@ -35,3 +35,7 @@ export function linkNeeds(options: mut<RustOptions>, error: string, waits: boole
 export function linkMarker(options: mut<RustOptions>, id: string, path: string, derive: boolean): void {
     if (validPath(path)) options.markers.add(id, path, derive);
 }
+
+export function testMode(options: mut<RustOptions>, test: boolean): void {
+    options.test = test;
+}

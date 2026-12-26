@@ -10,8 +10,10 @@ export class RustOptions {
     entries: IdList<Entry>;
     links: Links;
     markers: Markers;
+    test: boolean;
 
     constructor() {
+        this.test = false;
         this.markers = new Markers();
         this.links = new Links();
         this.entries = new IdList<Entry>();
