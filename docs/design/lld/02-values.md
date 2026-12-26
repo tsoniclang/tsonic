@@ -350,3 +350,23 @@ and duplicate-symbol refusals, CPU lanes against scalar reference values
 on both hosts, and allocator traces including partial failures. Run pointer
 cases under both Miri models. Record the comparison with handwritten code
 under the same checks and platform features, with 1.1 times as the goal.
+
+### Rust attribute identities
+
+Part 27 supplies one row for each checked marker. Match a closed subject
+by its origin. Preserve record alias identity through layout selection.
+If the target cannot represent that distinction, diagnose the marker
+before emitting anything. Use the row's site for unavailable attributes.
+A Rust parameter cannot carry a working deprecation warning on its own.
+Refuse a request for one at the parameter instead of moving the warning
+to its function.
+
+A described derive macro arrives through an ordinary import. For example,
+`import { Serialize } from "serde";` followed by `attr(Serialize);` on
+a class requests `#[derive(serde::Serialize)]`. Look up its native path
+by the bound item ID. An alias in the source cannot change this path.
+Preserve all requested derives and omit a duplicate of a trait generated
+by the layout itself. A text supplied by the program cannot name a derive.
+An attribute macro needs a described argument contract. Macros called
+with an exclamation mark and helpers with untyped syntax stay in native
+files. The shared reader reports unknown imports and invalid marker sites.
