@@ -125,16 +125,28 @@ starts another. Check the absence of an active loop at a Rust export.
 
 ## 6. Cost
 
-Each pair is a function of the output and the same function written by hand in ordinary Rust: references, iterators, `Vec`, `Box<dyn …>`, `HashMap`, `async fn`. Both are built with `-O3` in one crate, with inputs from outside. Each runs 15 times and the best time counts. The answers are compared first.
+The first test round includes the cost suite. Pair each Tsonic function
+with handwritten Rust using the same algorithm, input, checks and
+observable result. Keep correctness, conformance and readable source
+even when a pair misses its goal.
 
-| Operations | Limit |
-| --- | --- |
-| numbers, loops, calls, lists, releases | 1.1 times |
-| a sort by exchanges, whose positions are checked | 1.2 times |
-| extending a text and a list | 1.2 times |
-| calls of function values and interface values, texts, unions, errors that are caught, shared owners | 1.5 times |
-| maps, against `IndexMap` | 1.5 times |
-| 12 nested awaits, items of a sequence, against the same on the same loop by hand | 1.5 times |
+The time goal is **at most 1.1 times** the handwritten time for every
+pair. A limit above 1.1 and at most 1.5 requires a reason beside the
+individual limit in the test and this document. Anything above 1.5 is
+a defect. There are currently no exceptions.
+
+`test/cost` keeps the portable inputs and a Rust `hand.rs` together
+under `basics`, `growth`, `lists`, `operations` and `waits`. Compare the
+answers first. Build both sides in one Cargo package at optimization
+level 3. Hide inputs and results from constant propagation, alternate
+measurement order and compare the best of 15 times per side. Batch
+small operations equally. Report both times and retain failing pairs.
+The float timing input is an exactly representable non-midpoint. R26
+checks the other cases independently. The waits group requires slice 6.
+
+For a checked read, inspect the emitted path too. One comparison selects
+failure or one read of the requested element. Never initialize a temporary
+to zero or form a pointer to a substitute element.
 
 - **Blocks.** The number must not be larger than by hand, except for the block of a sequence.
 - **Size of a frame** of an async function is compared with that by hand, with a limit of 1.5 times.

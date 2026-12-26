@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import * as api from "@tsonic/rust";
+import { execute } from "../support/build.mjs";
+
+const file = path => fileURLToPath(new URL(path, import.meta.url));
+const runtime = file("../../runtime");
+const sample = "100_003";
+const name = "&name";
+const pairs = {
+    basics: {
+        chains: ["25_000"], calls: ["28"], divisions: [sample, "17"], series: [sample], texts: ["10_000", name],
+    },
+    growth: { localText: [sample, name], fieldText: [sample, name] },
+    lists: {
+        sieve: [sample], matrix: ["96"], sorted: ["40_000"], points: [sample], words: ["10_000", name],
+        counted: [sample], spread: ["&bytes"], middle: ["&bytes", "37", "61_007"], transfer: ["bytes.clone()"],
+        copyWords: ["&words"],
+    },
+    operations: {
+        methods: [sample, "17"], captures: [sample, "17"], joined: ["10_000", name], cuts: [sample, name],
+        largeCut: ["2000", "&text"], compared: [sample, name], spelling: [sample], records: [sample],
+        countedWords: [sample, name], removals: [sample], choices: [sample], optional: [sample],
+        caught: [sample], owners: [sample, "17"], floatText: ["12345.625f64"],
+    },
+    waits: { items: [sample], nested: [sample] },
+};
+const checked = new Set(["divisions", "sieve", "matrix", "sorted", "points", "middle", "cuts", "largeCut", "countedWords", "owners"]);
+const repeats = { spread: 512, transfer: 512, middle: 512, copyWords: 32, floatText: 4096 };
+
+function compile(group, selected) {
+    const source = api.createProject(false);
+    const input = readFileSync(file(group + "/main.ts"));
+    api.addModule(source, "project", "main.ts", input);
+    api.addRoot(source, "project", "main.ts");
+    const result = api.checkSource(source);
+    assert.ok(result.program, JSON.stringify(result.diagnostics));
+    const options = api.createOptions();
+    const names = [];
+    api.programEntries(result.program).forEach((entry, index) => {
+        names.push(entry.name);
+        if (selected.includes(entry.name)) api.selectEntry(options, index);
+    });
+    assert.deepEqual(names.sort(), Object.keys(pairs[group]).sort());
+    const emitted = api.emitRust(result.program, options);
+    assert.equal(emitted.diagnostic, null, JSON.stringify(emitted.diagnostic));
+    return emitted.project;
+}
+
+function line(group, entry) {
+    const { name, symbol, fails, waits } = entry;
+    const args = pairs[group][name].map(arg => "black_box(" + arg + ")").join(", ");
+    const functionName = name.replace(/[A-Z]/g, c => "_" + c.toLowerCase());
+    const wrap = (call, check) => (waits ? "measure::ready(" + call + ")" : call) + (check ? ".unwrap()" : "");
+    const hand = wrap("hand::" + functionName + "(" + args + ")", checked.has(name));
+    const generated = wrap("generated::" + symbol + "(" + args + ")", fails);
+    return '    measure::pair("' + name + '", ' + (repeats[name] ?? 1) + ", || " + hand + ", || " + generated + ");";
+}
+
+function client(group, project) {
+    const dir = mkdtempSync(join(tmpdir(), "rust-cost-"));
+    for (const row of project.files) {
+        const path = join(dir, row.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, row.text);
+    }
+    writeFileSync(join(dir, "Cargo.toml"), `[package]
+name = "cost"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[lib]
+name = "generated"
+path = "lib.rs"
+[[bin]]
+name = "cost"
+path = "main.rs"
+[dependencies]
+tsonic_runtime = { path = ${JSON.stringify(runtime)} }
+[profile.release]
+opt-level = 3
+lto = "thin"
+`);
+    writeFileSync(join(dir, "main.rs"), `#![allow(dead_code, unused_variables)]
+#[path = ${JSON.stringify(file(group + "/hand.rs"))}] mod hand;
+#[path = ${JSON.stringify(file("measure.rs"))}] mod measure;
+use std::hint::black_box;
+use tsonic_runtime::Text;
+fn main() {
+    let name = Text::literal("alpha-λ");
+    let text = Text::from(format!("{}{{abc}}", "prefix".repeat(2048)).as_str());
+    let bytes = vec![17u8; 65536];
+    let words = vec![Text::from("counted text"); 4096];
+${project.manifest.exports.map(entry => line(group, entry)).join("\n")}
+}
+`);
+    return dir;
+}
+
+for (const group of Object.keys(pairs)) {
+    test("Rust cost pairs " + group, context => {
+        const selected = Object.keys(pairs[group]);
+        const project = compile(group, selected);
+        const folder = client(group, project);
+        const run = execute(folder, "cargo", ["run", "--release", "--offline", "--quiet"]);
+        assert.equal(run.status, 0, run.stderr);
+        const rows = run.stdout.trim().split("\n").map(row => row.split(" "));
+        assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
+        const defects = [];
+        for (const [name, hand, emitted] of rows) {
+            const ratio = Number(emitted) / Number(hand);
+            context.diagnostic(name + " " + hand + " ns by hand, " + emitted + " ns generated");
+            if (!(Number(hand) > 0 && Number(emitted) > 0 && ratio <= 1.1)) defects.push(name + " ratio " + ratio);
+        }
+        assert.deepEqual(defects, []);
+    });
+}

@@ -276,7 +276,23 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       self/
         self.test.mjs (not written yet)
       cost/
-        cost.test.mjs (not written yet)
+        measure.rs            compare answers and alternate the runs
+        basics/
+          main.ts
+          hand.rs
+        growth/
+          main.ts
+          hand.rs
+        lists/
+          main.ts
+          hand.rs
+        operations/
+          main.ts
+          hand.rs
+        waits/
+          main.ts
+          hand.rs
+        cost.test.mjs
       kernels/
         kernels.test.mjs (not written yet)
       support/
