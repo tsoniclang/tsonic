@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import type { Constant } from "@core/storage/constant";
-import { SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
+import { stepType, SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -87,7 +87,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             value = tree.expressions.add(new Element(value, at, access.write));
         } else return null;
         if (!is<FieldStep>(step)) content = ownedPassing;
-        type = step.type;
+        type = stepType(step);
     }
     if (access.view && !erased) return unbox(tree, frame, type, value);
     return value;

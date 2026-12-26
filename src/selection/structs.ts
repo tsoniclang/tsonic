@@ -16,7 +16,6 @@ import type { BodyRows } from "@core/bodies/body";
 import { BodyList } from "@program/rows/body-list";
 import { Operands } from "@program/rows/operands";
 import { CallableConstant } from "@core/storage/constant";
-import type { OperationRow } from "@core/operations/operation";
 import type { Slot } from "@core/storage/slot";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -49,9 +48,7 @@ export class OutputStructs {
             for (let j: uint32 = 0; j < rows.slots.count(); j += 1) {
                 this.add(program, rows.slots.at(new Id<Slot>(j)).type);
             }
-            for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {
-                const id = new Id<OperationRow>(j);
-                if (!code.facts.operations.at(id).reached) continue;
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = rows.operations.at(id).operation;
                 if (is<InterfaceBuild>(op) && seen.at(op.delivery.position) === 0) {
                     this.deliveries.append(op.delivery);

@@ -70,12 +70,20 @@ export class Repeat implements ImplicitlyCopyable {
 
 export class Jump implements ImplicitlyCopyable {
     readonly label: uint32;
-    readonly next: boolean;
+    readonly target: string;
 
-    constructor(label: uint32, next: boolean) {
+    constructor(label: uint32, target: string) {
         this.label = label;
-        this.next = next;
+        this.target = target;
     }
+}
+
+export function exitLoop(label: uint32): Jump {
+    return new Jump(label, "break 'outer");
+}
+
+export function nextIteration(label: uint32): Jump {
+    return new Jump(label, "break 'step");
 }
 
 export class Store implements ImplicitlyCopyable {

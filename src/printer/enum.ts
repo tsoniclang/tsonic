@@ -1,6 +1,5 @@
 import { is, type mut, type uint32 } from "@platform/core";
 import { enumStep } from "./step.js";
-import type { Tag } from "../tree/expression.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
@@ -15,12 +14,13 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
         out.line();
     }
     out.text("pub enum ");
-    out.text(row.name);
+    out.text(is<LoanEnum>(row) ? row.name : row.name);
     out.text(" {");
     out.depth += 1;
+    const arms = is<LoanEnum>(row) ? row.arms : row.arms;
     let recursive = false;
-    for (let i: uint32 = 0; i < row.arms.count; i += 1) {
-        const arm = tree.variants.at(tree.variants.item(row.arms, i));
+    for (let i: uint32 = 0; i < arms.count; i += 1) {
+        const arm = tree.variants.at(tree.variants.item(arms, i));
         if (arm.recursive) recursive = true;
         out.line();
         out.text(arm.name);
@@ -34,17 +34,6 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     if (is<LoanEnum>(row)) return;
     if (recursive) return enumStep(out, tree, row);
     if (row.releases) release(out, tree, row);
-}
-
-export function pattern(out: mut<Writer>, tag: Tag, bind: boolean): void {
-    if (tag.path === "") {
-        out.text("None");
-        return;
-    }
-    if (tag.optional) out.text("Some(");
-    out.text(tag.path);
-    out.text(bind ? "(payload)" : "(_)");
-    if (tag.optional) out.text(")");
 }
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {

@@ -10,9 +10,9 @@ import { releasedElement, type Releasing } from "@program/targets/releasing";
 
 // A mutation can own the previous element even though it borrows the receiver.
 export function releasedInputs(program: Program, code: Verified, releasing: Releasing): Uint32Vector {
-    const count = code.body.rows.operations.count();
-    let inputs = zeros(count);
-    for (let i: uint32 = 0; i < count; i += 1) {
+    const allOperations = code.body.rows.operations.count();
+    let inputs = zeros(allOperations);
+    for (let i: uint32 = 0; i < allOperations; i += 1) {
         const op = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
         if (!is<Call>(op)) continue;
         const target = op.target;

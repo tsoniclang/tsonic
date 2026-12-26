@@ -12,34 +12,40 @@ import { domainBFloat16, domainFloat16, type NumericDomain } from "@names/declar
 import { floating, Kind } from "@types/domains/domains";
 import { modeChecked, type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "@types/domains/operators";
-import { BinaryOperator } from "../../tree/operator.js";
+import { type BinaryOperator,
+    rustLess, rustAtMost, rustGreater, rustAtLeast, rustEqual, rustDifferent,
+    rustAnd, rustOr, rustXor, rustPlus, rustMinus, rustTimes,
+    rustDivide, rustRemainder, rustWrappingAdd, rustWrappingSub, rustWrappingMul, rustWrappingPow,
+    rustPowf, rustWrappingShl, rustWrappingShr, rustWrappingDiv, rustWrappingRem, rustCheckedAdd,
+    rustCheckedSub, rustCheckedPow, rustCheckedMul,
+} from "../../tree/operator.js";
 
 export function relation(which: Relation): BinaryOperator {
-    if (which.same(relationLess)) return new BinaryOperator("<", false);
-    if (which.same(relationLessEqual)) return new BinaryOperator("<=", false);
-    if (which.same(relationGreater)) return new BinaryOperator(">", false);
-    if (which.same(relationGreaterEqual)) return new BinaryOperator(">=", false);
-    return new BinaryOperator(which.same(relationEqual) ? "==" : "!=", false);
+    if (which.same(relationLess)) return rustLess;
+    if (which.same(relationLessEqual)) return rustAtMost;
+    if (which.same(relationGreater)) return rustGreater;
+    if (which.same(relationGreaterEqual)) return rustAtLeast;
+    return which.same(relationEqual) ? rustEqual : rustDifferent;
 }
 
 export function arithmetic(row: Arithmetic): BinaryOperator | null {
     const op = row.operator;
     const whole = !floating(row.domain);
-    if (op.same(opBitAnd)) return new BinaryOperator("&", false);
-    if (op.same(opBitOr)) return new BinaryOperator("|", false);
-    if (op.same(opBitXor)) return new BinaryOperator("^", false);
+    if (op.same(opBitAnd)) return rustAnd;
+    if (op.same(opBitOr)) return rustOr;
+    if (op.same(opBitXor)) return rustXor;
     if (op.same(opPower)) {
-        return new BinaryOperator(whole ? "wrapping_pow" : "powf", true);
+        return whole ? rustWrappingPow : rustPowf;
     }
-    if (op.same(opShiftLeft)) return new BinaryOperator("wrapping_shl", true);
-    if (op.same(opShiftRight)) return new BinaryOperator("wrapping_shr", true);
-    if (whole && op.same(opDivide)) return new BinaryOperator("wrapping_div", true);
-    if (whole && op.same(opRemainder)) return new BinaryOperator("wrapping_rem", true);
-    if (op.same(opAdd)) return new BinaryOperator(whole ? "wrapping_add" : "+", whole);
-    if (op.same(opSubtract)) return new BinaryOperator(whole ? "wrapping_sub" : "-", whole);
-    if (op.same(opMultiply)) return new BinaryOperator(whole ? "wrapping_mul" : "*", whole);
-    if (!whole && op.same(opDivide)) return new BinaryOperator("/", false);
-    if (!whole && op.same(opRemainder)) return new BinaryOperator("%", false);
+    if (op.same(opShiftLeft)) return rustWrappingShl;
+    if (op.same(opShiftRight)) return rustWrappingShr;
+    if (whole && op.same(opDivide)) return rustWrappingDiv;
+    if (whole && op.same(opRemainder)) return rustWrappingRem;
+    if (op.same(opAdd)) return whole ? rustWrappingAdd : rustPlus;
+    if (op.same(opSubtract)) return whole ? rustWrappingSub : rustMinus;
+    if (op.same(opMultiply)) return whole ? rustWrappingMul : rustTimes;
+    if (!whole && op.same(opDivide)) return rustDivide;
+    if (!whole && op.same(opRemainder)) return rustRemainder;
     return null;
 }
 
@@ -58,8 +64,8 @@ export function checked(tree: mut<Tree>, row: Arithmetic, left: Id<Expression>, 
         args.append(right);
     } else {
         if (!op.same(opAdd) && !op.same(opSubtract) && !op.same(opMultiply) && !op.same(opPower)) return null;
-        const method = op.same(opAdd) ? "checked_add" : op.same(opSubtract) ? "checked_sub" : op.same(opPower) ? "checked_pow" : "checked_mul";
-        args.append(tree.expressions.add(new Binary(left, new BinaryOperator(method, true), right)));
+        const method = op.same(opAdd) ? rustCheckedAdd : op.same(opSubtract) ? rustCheckedSub : op.same(opPower) ? rustCheckedPow : rustCheckedMul;
+        args.append(tree.expressions.add(new Binary(left, method, right)));
     }
     args.append(tree.expressions.add(new TextValue(place, false)));
     const inputs = tree.expressions.run(args);
@@ -114,6 +120,6 @@ export function convert(tree: mut<Tree>, row: Convert, value: Id<Expression>, pl
 export function logicalRight(tree: mut<Tree>, row: Arithmetic, left: Id<Expression>, right: Id<Expression>): Id<Expression> {
     const width = decimal(widthOf(row.domain));
     const bits = tree.expressions.add(new Cast(left, concat("u", width)));
-    const shifted = tree.expressions.add(new Binary(bits, new BinaryOperator("wrapping_shr", true), right));
+    const shifted = tree.expressions.add(new Binary(bits, rustWrappingShr, right));
     return tree.expressions.add(new Cast(shifted, concat("i", width)));
 }

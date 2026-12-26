@@ -27,14 +27,14 @@ export class Environments {
     private positions: Uint32Vector;
 
     constructor(code: Verified) {
-        const count = code.body.rows.operations.count();
+        const allOperations = code.body.rows.operations.count();
         this.positions = zeros(0);
-        for (let i: uint32 = 0; i < count; i += 1) {
+        for (let i: uint32 = 0; i < allOperations; i += 1) {
             const first = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
             if (!is<ClosureBuild>(first) || first.captures.count === 0) continue;
-            this.positions = zeros(count);
+            this.positions = zeros(allOperations);
             const stays = new Stays(code.body);
-            for (let j = i; j < count; j += 1) {
+            for (let j = i; j < allOperations; j += 1) {
                 const id = new Id<OperationRow>(j);
                 const row = code.body.rows.operations.at(id).operation;
                 if (!code.reached(id) || !is<ClosureBuild>(row) || row.captures.count === 0) continue;

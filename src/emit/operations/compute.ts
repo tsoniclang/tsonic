@@ -20,12 +20,12 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
     const operation = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (is<Unary>(row) || is<Convert>(row)) {
-        const value = operand(tree, frame, program, code, row.operand);
+        const value = operand(tree, frame, program, code, is<Unary>(row) ? row.operand : row.operand);
         if (value === null) return null;
         const place = placeText(program, operation.origin);
         const expression = is<Unary>(row) ? single(tree, row, value, place) : convert(tree, row, value, place);
         if (expression === null) return null;
-        return new Assign(frame.name(row.result), expression);
+        return new Assign(frame.name(is<Unary>(row) ? row.result : row.result), expression);
     }
     if (is<Not>(row)) {
         const value = operand(tree, frame, program, code, row.operand);
@@ -33,9 +33,9 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
         return new Assign(frame.name(row.result), tree.expressions.add(new Negated(value)));
     }
     if (!is<Arithmetic>(row) && !is<Compare>(row)) return null;
-    const left = operand(tree, frame, program, code, row.left);
+    const left = operand(tree, frame, program, code, is<Arithmetic>(row) ? row.left : row.left);
     if (left === null) return null;
-    const right = operand(tree, frame, program, code, row.right);
+    const right = operand(tree, frame, program, code, is<Arithmetic>(row) ? row.right : row.right);
     if (right === null) return null;
     if (is<Compare>(row)) {
         const subject = row.subject;
@@ -64,7 +64,7 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
     }
     const operator = is<Arithmetic>(row) ? arithmetic(row) : relation(row.relation);
     if (operator === null) return null;
-    return new Assign(frame.name(row.result), tree.expressions.add(new Binary(left, operator, right)));
+    return new Assign(frame.name(is<Arithmetic>(row) ? row.result : row.result), tree.expressions.add(new Binary(left, operator, right)));
 }
 
 function positionFunction(order: Relation): string {

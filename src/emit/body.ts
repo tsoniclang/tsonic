@@ -23,7 +23,7 @@ import { structPath } from "../layout/class.js";
 import { extension } from "./slots/append.js";
 import { literal } from "./slots/literal.js";
 import { Builtin, type Expression, Method, Variable } from "../tree/expression.js";
-import { Evaluate, ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { Evaluate, ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, exitLoop, nextIteration, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -155,8 +155,8 @@ export class Writer {
         const op = code.body.rows.operations.at(id).operation;
         if (is<Leave>(op)) {
             const exit = op.exit;
-            if (is<BreakExit>(exit)) return new Jump(exit.loop.position, false);
-            if (is<ContinueExit>(exit)) return new Jump(exit.loop.position, true);
+            if (is<BreakExit>(exit)) return exitLoop(exit.loop.position);
+            if (is<ContinueExit>(exit)) return nextIteration(exit.loop.position);
             if (is<ThrowExit>(exit)) {
                 const error = taken(tree, this.frame, program, exit.error);
                 if (error === null) return null;

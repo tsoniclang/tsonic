@@ -86,19 +86,7 @@ version="${version()}"`);
     write("node_modules/@tsonic/rust/runtime/src/lib.rs", "");
     write("math/Cargo.toml", '[package]\nname="reader-math"\nversion="1.2.3"\nedition="2024"');
     write("math/src/lib.rs", "pub fn twice(n:i32)->i32 {n*2} pub fn take<T: Clone>(value:T)->T { value } pub mod more {pub fn inc(n:i32)->i32 {n+1}}");
-    const facts = { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [{}] };
-    for (const name of ["render", "shared", "unused"]) {
-        write("src/" + name + ".ts", `export declare function ${name}(n: int32): int32;`);
-        write("src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
-    }
-    write("src/data.ts", "export declare class Pair implements ImplicitlyCopyable { left: int32; }");
-    write("src/data.rules.json", JSON.stringify({ Pair: { category: "value" } }));
-    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 }");
-    write("src/make.ts", 'import { Pair } from "./data"; export declare function make(n: int32): Pair;');
-    write("src/make.rules.json", JSON.stringify({ make: facts }));
-    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n } }");
-    write("src/render.rs", "pub fn render(n:i32)->i32 {crate::app_shared_native::shared(n)}");
-    write("src/shared.rs", "pub fn shared(n:i32)->i32 {n/2}");
+    nativeFiles(write);
     write("src/main.ts", `import { render } from "./render";
 import { shared } from "./shared";
 import { make } from "./make";
@@ -144,3 +132,19 @@ test("reached siblings share a probe, repeated package modules have one manifest
     assert.match(check.stderr, /render\.ts:.*RUST_LINK.*result/);
     assert.equal(readFileSync(join(app, "out/rust/main.rs"), "utf8"), root);
 });
+
+function nativeFiles(write) {
+    const facts = { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [{}] };
+    for (const name of ["render", "shared", "unused"]) {
+        write("src/" + name + ".ts", `export declare function ${name}(n: int32): int32;`);
+        write("src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
+    }
+    write("src/data.ts", "export declare class Pair implements ImplicitlyCopyable { left: int32; }");
+    write("src/data.rules.json", JSON.stringify({ Pair: { category: "value" } }));
+    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 }");
+    write("src/make.ts", 'import { Pair } from "./data"; export declare function make(n: int32): Pair;');
+    write("src/make.rules.json", JSON.stringify({ make: facts }));
+    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n } }");
+    write("src/render.rs", "pub fn render(n:i32)->i32 {crate::app_shared_native::shared(n)}");
+    write("src/shared.rs", "pub fn shared(n:i32)->i32 {n/2}");
+}

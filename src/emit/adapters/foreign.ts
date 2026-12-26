@@ -1,4 +1,3 @@
-import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";

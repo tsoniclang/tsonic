@@ -33,11 +33,11 @@ export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin:
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
         const mark = rowAt(layout.attributes, i);
-        if (mark.kind === "notice") continue;
+        if (mark.name === "notice") continue;
         if (row.subject.node.same(origin.node) && !row.place.same(attrField)) {
-            if (type !== null && program.copies(type) && mark.kind === "derive" &&
+            if (type !== null && program.copies(type) && mark.name === "derive" &&
                 (mark.text === "core::clone::Clone" || mark.text === "std::clone::Clone")) continue;
-            if (type !== null && layout.bitwise(type) && mark.kind === "derive" &&
+            if (type !== null && layout.bitwise(type) && mark.name === "derive" &&
                 (mark.text === "core::marker::Copy" || mark.text === "std::marker::Copy")) continue;
             ids.append(tree.attributes.add(mark));
         } else if (type !== null && row.place.same(attrField)) {
@@ -47,7 +47,7 @@ export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin:
                 const field = program.rows.fields.at(program.rows.pool.at(fields, j));
                 const site = field.origin;
                 if (site !== null && row.subject.node.same(site.node)) {
-                    ids.append(tree.attributes.add(new Mark(mark.kind, mark.text, mark.bytes, j)));
+                    ids.append(tree.attributes.add(new Mark(mark.name, mark.text, mark.bytes, j)));
                 }
             }
         }

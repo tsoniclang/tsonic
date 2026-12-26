@@ -15,24 +15,24 @@ export function attributes(out: mut<Writer>, tree: Tree, rows: Run<Mark> | null,
         const position = mark.field;
         if (field === null ? position !== null : position === null || position !== field) continue;
         out.text("#[");
-        if (mark.kind === "align") {
+        if (mark.name === "align") {
             out.text("repr(align(");
             out.text(decimal(mark.bytes));
             out.text("))");
-        } else if (mark.kind === "derive") {
+        } else if (mark.name === "derive") {
             out.text("derive(");
             out.text(mark.text);
             out.text(")");
-        } else if (mark.kind === "cname") {
+        } else if (mark.name === "cname") {
             c = true;
             out.text("unsafe(export_name = ");
             quote(out, mark.text);
             out.text(")");
-        } else if (mark.kind === "deprecated") {
+        } else if (mark.name === "deprecated") {
             out.text("deprecated(note = ");
             quote(out, mark.text);
             out.text(")");
-        } else out.text(mark.kind);
+        } else out.text(mark.name);
         out.text("]");
         out.line();
     }

@@ -299,7 +299,7 @@ export class Payload implements ImplicitlyCopyable {
     }
 }
 
-export class Tag implements ImplicitlyCopyable {
+export class VariantPath implements ImplicitlyCopyable {
     readonly path: string;
     readonly optional: boolean;
 
@@ -311,9 +311,9 @@ export class Tag implements ImplicitlyCopyable {
 
 export class Matches implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly tags: Run<Tag> | boolean;
+    readonly tags: Run<VariantPath> | boolean;
 
-    constructor(value: Id<Expression>, tags: Run<Tag> | boolean) {
+    constructor(value: Id<Expression>, tags: Run<VariantPath> | boolean) {
         this.value = value;
         this.tags = tags;
     }
@@ -321,12 +321,12 @@ export class Matches implements ImplicitlyCopyable {
 
 export class Extract implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly tag: Tag;
+    readonly tag: VariantPath;
     readonly write: boolean;
     readonly consume: boolean;
 
     readonly boxed: boolean;
-    constructor(value: Id<Expression>, tag: Tag, write: boolean, consume: boolean, boxed: boolean) {
+    constructor(value: Id<Expression>, tag: VariantPath, write: boolean, consume: boolean, boxed: boolean) {
         this.boxed = boxed;
         this.value = value;
         this.tag = tag;
@@ -343,10 +343,10 @@ export class Lent implements ImplicitlyCopyable {
 }
 
 export class Mapping implements ImplicitlyCopyable {
-    readonly source: Tag;
-    readonly target: Tag;
+    readonly source: VariantPath;
+    readonly target: VariantPath;
     readonly action: string;
-    constructor(source: Tag, target: Tag, action: string) {
+    constructor(source: VariantPath, target: VariantPath, action: string) {
         this.source = source;
         this.target = target;
         this.action = action;
@@ -433,11 +433,11 @@ export class Dispatch implements ImplicitlyCopyable {
 }
 
 export class Projection implements ImplicitlyCopyable {
-    readonly tag: Tag;
+    readonly tag: VariantPath;
     readonly boxed: boolean;
     readonly name: string;
 
-    constructor(tag: Tag, boxed: boolean, name: string) {
+    constructor(tag: VariantPath, boxed: boolean, name: string) {
         this.tag = tag;
         this.boxed = boxed;
         this.name = name;
@@ -460,13 +460,13 @@ export class Common implements ImplicitlyCopyable {
 export class Converted implements ImplicitlyCopyable {
     readonly source: Id<Expression>;
     readonly local: Id<Binding>;
-    readonly kind: string;
+    readonly container: string;
     readonly body: Id<Expression>;
 
-    constructor(source: Id<Expression>, local: Id<Binding>, kind: string, body: Id<Expression>) {
+    constructor(source: Id<Expression>, local: Id<Binding>, container: string, body: Id<Expression>) {
         this.source = source;
         this.local = local;
-        this.kind = kind;
+        this.container = container;
         this.body = body;
     }
 }

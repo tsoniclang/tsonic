@@ -11,7 +11,7 @@ import { type Forms, valueType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { plain } from "../adapters/plain.js";
 import { literalPattern } from "./pattern.js";
-import { PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import { StaticConstant, PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type Constant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -47,7 +47,8 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
         if (value === null) return null;
         const item = program.rows.constants.at(part);
         if (is<CallableConstant>(item) || is<PatternConstant>(item) || is<ScalarConstant>(item) || is<AggregateConstant>(item) || is<FilledConstant>(item)) {
-            return pack(tree, forms, row.type, item.type, value);
+            const arm = constantType(item);
+            return arm === null ? null : pack(tree, forms, row.type, arm, value);
         }
         if (!is<TextConstant>(item)) return null;
         for (let i: uint32 = 0; i < program.types.memberCount(row.type); i += 1) {
@@ -133,7 +134,8 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, type: Type, index:
 // anonymous constant one stable home in the module which lends it.
 export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
     const row = forms.program.rows.constants.at(id);
-    const type = is<TextConstant>(row) ? new Type("tsonic_runtime::Text", null, null, null) : valueType(tree, forms, row.type);
+    const stored = constantType(row);
+    const type = stored === null ? new Type("tsonic_runtime::Text", null, null, null) : valueType(tree, forms, stored);
     if (type === null) return null;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
@@ -141,4 +143,16 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     }
     if (!store(tree, forms, id, type, id.position)) return null;
     return tree.expressions.add(new Global(id.position, true));
+}
+
+function constantType(row: Constant): TypeId | null {
+    if (is<TextConstant>(row)) return null;
+    if (is<ScalarConstant>(row)) return row.type;
+    if (is<CallableConstant>(row)) return row.type;
+    if (is<AbsentConstant>(row)) return row.type;
+    if (is<AggregateConstant>(row)) return row.type;
+    if (is<FilledConstant>(row)) return row.type;
+    if (is<StaticConstant>(row)) return row.type;
+    if (is<PatternConstant>(row)) return row.type;
+    return row.type;
 }

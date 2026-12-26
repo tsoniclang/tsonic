@@ -2,7 +2,7 @@ import { printType } from "./types.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import { pattern } from "./enum.js";
+import type { VariantPath } from "../tree/expression.js";
 import { Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
@@ -99,7 +99,7 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
 
 function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void {
     out.text(is<Minus>(row) ? "(-" : "(");
-    expression(out, tree, row.value);
+    expression(out, tree, is<Cast>(row) ? row.value : is<Minus>(row) ? row.value : row.value);
     if (is<Cast>(row)) {
         out.text(" as ");
         out.text(row.type);
@@ -198,9 +198,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.text(row.name);
     }
     out.text("(");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
-        expression(out, tree, tree.expressions.item(row.inputs, i));
+        expression(out, tree, tree.expressions.item(inputs, i));
     }
     out.text(")");
     if (is<Foreign>(row)) {
@@ -500,7 +501,7 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
         out.text(row.range ? (row.position === 0 ? "start" : "end") : decimal(row.position));
     } else {
         const name = binding(tree, row.local);
-        if (row.kind === "product") {
+        if (row.container === "product") {
             out.text("{ let ");
             out.text(name);
             out.text(" = ");
@@ -510,15 +511,15 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
             out.text(" }");
             return;
         }
-        const iterator = row.kind === "iterator";
+        const iterator = row.container === "iterator";
         out.text(iterator ? "tsonic_runtime::native_iterator(" : "(");
         expression(out, tree, row.source);
         if (iterator) out.text(", |");
-        else out.text(row.kind === "vec" ? ").into_iter().map(|" : ").map(|");
+        else out.text(row.container === "vec" ? ").into_iter().map(|" : ").map(|");
         out.text(name);
         out.text("| ");
         expression(out, tree, row.body);
-        out.text(row.kind === "vec" ? ").collect::<Vec<_>>()" : ")");
+        out.text(row.container === "vec" ? ").collect::<Vec<_>>()" : ")");
     }
 }
 
@@ -537,4 +538,15 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     out.text("| -> Result<_, tsonic_runtime::Failure> { Ok(");
     expression(out, tree, row.result);
     out.text(") } }");
+}
+
+function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
+    if (tag.path === "") {
+        out.text("None");
+        return;
+    }
+    if (tag.optional) out.text("Some(");
+    out.text(tag.path);
+    out.text(bind ? "(payload)" : "(_)");
+    if (tag.optional) out.text(")");
 }

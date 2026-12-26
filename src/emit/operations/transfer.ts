@@ -6,7 +6,7 @@ import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { Lent, Common, Load, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -16,9 +16,10 @@ import { Access, place } from "../values/place.js";
 
 export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Store | null {
     const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
-    const path = code.body.rows.places.at(row.place);
+    const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
+    const path = code.body.rows.places.at(id);
     const view = is<Borrow>(row) && row.access.read() && program.types.kind(path.type).same(kindInterface);
-    const variable = place(tree, frame, program, code, new Access(row.place, write, view));
+    const variable = place(tree, frame, program, code, new Access(id, write, view));
     if (variable === null) return null;
     if (is<Write>(row)) {
         const value = taken(tree, frame, program, row.value);
@@ -29,7 +30,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) return new Initialize(variable, value);
         return new Store(variable, value);
     }
-    const result = frame.name(row.result);
+    const result = frame.name(is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result);
     if (is<Borrow>(row)) {
         if (row.access.read() && program.types.kind(path.type).same(kindUnion)) {
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));

@@ -13,7 +13,7 @@ import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
 import { absence, armPath, loanArm, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
+import { Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -55,11 +55,11 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     }
     if (tagged(program, type)) {
         const option = nullable(program, type);
-        let tags = new IdList<Tag>();
+        let tags = new IdList<VariantPath>();
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
             const member = code.body.rows.pool.at(row.arms, i);
             const path = absence(program, member) ? "" : is<Lent>(tree.expressions.at(value)) ? loanArm(type, member) : armPath(type, member);
-            tags.append(tree.tags.add(new Tag(path, option)));
+            tags.append(tree.tags.add(new VariantPath(path, option)));
         }
         const run = tree.tags.run(tags);
         return new Assign(result, tree.expressions.add(new Matches(value, run)));
@@ -69,10 +69,10 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     return new Assign(result, tree.expressions.add(new Method(value, method)));
 }
 
-function tag(program: Program, union: TypeId, arm: TypeId, loan: boolean): Tag {
-    if (absence(program, arm)) return new Tag("", false);
-    if (onlyArm(program, union) !== null) return new Tag("Some", false);
-    return new Tag(loan ? loanArm(union, arm) : armPath(union, arm), nullable(program, union));
+function tag(program: Program, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
+    if (absence(program, arm)) return new VariantPath("", false);
+    if (onlyArm(program, union) !== null) return new VariantPath("Some", false);
+    return new VariantPath(loan ? loanArm(union, arm) : armPath(union, arm), nullable(program, union));
 }
 
 // The storage type can have more arms than the value that reaches
@@ -160,11 +160,11 @@ export function lift(tree: mut<Tree>, forms: Forms, element: TypeId, output: Typ
     }
     if (nullable(program, element)) return tree.expressions.add(new Method(value, "flatten"));
     let pairs = new IdList<Mapping>();
-    const none = new Tag("", false);
+    const none = new VariantPath("", false);
     pairs.append(tree.mappings.add(new Mapping(none, none, "same")));
     for (let i: uint32 = 0; i < program.types.memberCount(element); i += 1) {
         const member = program.types.member(element, i);
-        const source = new Tag(armPath(element, member), true);
+        const source = new VariantPath(armPath(element, member), true);
         const target = tag(program, output, member, false);
         pairs.append(tree.mappings.add(new Mapping(source, target, "same")));
     }

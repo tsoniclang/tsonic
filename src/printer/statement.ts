@@ -84,7 +84,7 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         repeat(out, tree, row);
         return;
     } else if (is<Jump>(row)) {
-        out.text(row.next ? "break 'step" : "break 'outer");
+        out.text(row.target);
         out.text(decimal(row.label));
     }
     out.text(";");
@@ -140,7 +140,7 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
                 out.text(tree.bindings.at(action.target).manual ? ".write(" : " = ");
             }
             out.text("match ");
-            printExpression(out, tree, action.value, false);
+            printExpression(out, tree, is<Assign>(action) ? action.value : is<Pair>(action) ? action.value : action.value, false);
             out.text(" { Ok(value) => value, Err(error) => {");
             out.depth += 1;
             out.line();
@@ -149,7 +149,7 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
                 if (out.handler === "") out.text("return Err(error);");
                 else {
                     out.text("break 'catch");
-                    out.text(out.handler);
+                    handlerName(out);
                     out.text(" error;");
                 }
             }
@@ -242,7 +242,7 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
         const thrown = row.value;
         if (thrown === null) throw new Error("Missing thrown error");
         out.text("break 'catch");
-        out.text(out.handler);
+        handlerName(out);
         out.text(" ");
         expression(out, tree, thrown);
         return;
@@ -275,7 +275,7 @@ function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
     if (target === null) {
         if (out.handler !== "") {
             out.text("break 'catch");
-            out.text(out.handler);
+            handlerName(out);
             out.text(" ");
             pending(out, tree, row);
             out.text(";");
@@ -361,7 +361,7 @@ function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | n
         else if (out.handler === "") out.text("return Err(error);");
         else {
             out.text("break 'catch");
-            out.text(out.handler);
+            handlerName(out);
             out.text(" error;");
         }
     }
@@ -444,4 +444,9 @@ function closeRoute(out: mut<Writer>, tree: Tree, row: CloseRoute): void {
         pause(out, tree, new Pause(target, row.number, true, null, null));
     }
     out.text(" }");
+}
+
+function handlerName(out: mut<Writer>): void {
+    const name = out.handler;
+    out.text(name);
 }

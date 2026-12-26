@@ -14,9 +14,10 @@ import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
 
 export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Unpack | UnpackList): Decompose | null {
-    const owner = taken(tree, frame, program, row.value);
+    const source = is<Unpack>(row) ? row.value : row.value;
+    const owner = taken(tree, frame, program, source);
     if (owner === null) return null;
-    const type = code.body.rows.slots.at(row.value).type;
+    const type = code.body.rows.slots.at(source).type;
     let named = new IdList<Destination>();
     if (is<Unpack>(row)) {
         for (let i: uint32 = 0; i < row.parts.count; i += 1) {

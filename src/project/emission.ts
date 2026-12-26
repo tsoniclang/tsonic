@@ -117,7 +117,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
 function notices(root: mut<Tree>, program: Program, layout: Layout): void {
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const mark = rowAt(layout.attributes, i);
-        if (mark.kind === "notice") root.items.add(new Notice(program.attributes.at(i).label, mark.text));
+        if (mark.name === "notice") root.items.add(new Notice(program.attributes.at(i).label, mark.text));
     }
 }
 

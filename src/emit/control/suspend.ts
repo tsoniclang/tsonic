@@ -26,10 +26,10 @@ export class Suspension {
     readonly body: uint32 | null;
 
     constructor(layout: Layout, body: uint32 | null, code: Verified, program: Program) {
-        const count = code.body.rows.operations.count();
-        let inner = zeros(count);
-        let releases = zeros(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
+        const allOperations = code.body.rows.operations.count();
+        let inner = zeros(allOperations);
+        let releases = zeros(allOperations);
+        for (let i: uint32 = 0; i < allOperations; i += 1) {
             const id = new Id<OperationRow>(i);
             const op = code.body.rows.operations.at(id).operation;
             if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) continue;

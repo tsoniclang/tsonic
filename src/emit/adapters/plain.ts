@@ -1,8 +1,11 @@
+import type { Origin } from "@core/storage/origin";
+import type { BodyForm } from "@core/bodies/function";
+import type { TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { CallableConstant } from "@core/storage/constant";
 import type { InstanceKey } from "@core/storage/key";
 import type { Forms } from "../types/typing.js";
-import type { Instance, Closure } from "@core/bodies/function";
+import { Instance, type Closure } from "@core/bodies/function";
 import { placeText } from "../frame/link.js";
 import { is, type borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -12,10 +15,10 @@ import { arrowPath, externalName, functionName } from "../../selection/names.js"
 import { FunctionValue, TaskStart } from "../../tree/expression.js";
 
 export function invocationEffect(forms: Forms, body: Instance | Closure): TaskStart | boolean {
-    if (body.form.yields) return false;
-    if (!body.form.waits) return body.code.facts.fails;
-    const output = forms.program.types.argument(body.signature.result, 0);
-    return new TaskStart(placeText(forms.program, body.origin), forms.layout.releasePolicy(output));
+    if (is<Instance>(body)) {
+        return effect(forms, body.form, body.code.facts.fails, body.signature.result, body.origin);
+    }
+    return effect(forms, body.form, body.code.facts.fails, body.signature.result, body.origin);
 }
 
 export function plain(forms: Forms, row: CallableConstant): FunctionValue {
@@ -29,4 +32,11 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     }
     const external = program.rows.externals.at(target);
     return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), count, external.rules.effects.mayFail);
+}
+
+function effect(forms: Forms, form: BodyForm, fails: boolean, result: TypeId, origin: Origin): TaskStart | boolean {
+    if (form.yields) return false;
+    if (!form.waits) return fails;
+    const output = forms.program.types.argument(result, 0);
+    return new TaskStart(placeText(forms.program, origin), forms.layout.releasePolicy(output));
 }
