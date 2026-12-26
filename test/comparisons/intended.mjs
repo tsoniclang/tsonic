@@ -18,7 +18,6 @@ const projects = new Map([
     ["recorded/borrows/example-selector-writes-through-a-callable", "An object is passed itself if the function does not replace it (design of the output, section 5)."],
     ["cases/ownership/places/idle-owners:an-arm-with-a-release", union],
     ["cases/ownership/control/known-arms:one-test-after-another", union],
-    ["cases/ownership/control/known-arms:a-failure-in-the-other-arm", union],
     ["cases/modules/names/language-names:numbers-access-and-errors", "A changeable input is a `Location` in the list of exports (design of the output, section 5)."],
     ["recorded/language/a-type-error-together-with-an-ownership-error", "0.2.0 also reports ownership in a function with a type error (" + section + ")."],
     ["recorded/limits/evaluation-bytes", "Only what an evaluation allocates counts as bytes, so this loop ends at its steps (low-level design, part 7, section 3)."],

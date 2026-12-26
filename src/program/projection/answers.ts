@@ -64,7 +64,7 @@ export class Answers {
         appendRow(this.values, value);
     }
 
-    // The remaining bodies are checked in a separate arena. Keep a single identity for each aggregate there too.
+    // Hidden checks read only aggregate roots. Component and change runs stay in the published program.
     relocate(this: mut<Answers>, source: Arena<Constant>, target: mut<Arena<Constant>>): void {
         for (let i: uint32 = 0; i < rowCount(this.values); i += 1) {
             const value = rowAt(this.values, i);

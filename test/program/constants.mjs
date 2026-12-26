@@ -14,6 +14,19 @@ export function checkConstants(client, check, accepted) {
         assert.equal(client().constantCount(program), 100);
     });
 
+    test("a method outside the published program reads a nested aggregate", () => {
+        const program = accepted(check({ "entry.ts": `
+            type Entry = { inner: { value: int32 } };
+            function table(): Entry[2] { return [{ inner: { value: 3 } }, { inner: { value: 7 } }]; }
+            class Reader {
+                read(): int32 { return comptime(table())[1].inner.value; }
+            }
+            export function run(): int32 { return comptime(new Reader().read()); }
+        ` }));
+        assert.equal(client().instanceCount(program), 1);
+        assert.equal(client().moduleConstantCount(program), 0);
+    });
+
     test("a typed read in a skipped arm does not request the value", () => {
         accepted(check({ "entry.ts": `
             const left: boolean = true || right;

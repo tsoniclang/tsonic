@@ -431,6 +431,8 @@ export function slowCallee(program: Program, body: uint32, operation: uint32): u
     const code = bodies.code(program, body);
     const rows: borrow<BodyRows> = code.body.rows;
     const id = new Id<OperationRow>(operation);
+    // A call with no entry cannot contribute an edge, even when its result would stay in the caller.
+    if (!code.facts.operations.at(id).reached) return null;
     const call = rows.operations.at(id).operation;
     if (!is<Call>(call) || call.result === null) return null;
     const target = bodyOfTarget(call.target);
