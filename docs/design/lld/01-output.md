@@ -163,9 +163,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         sequence.rs           sequences and async sequences
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close
-        times.rs              the times that are waited for (not written yet)
+        times.rs              the times that are waited for
         turns.rs              the loop of a thread
-        wait.rs               what a native file can wait for (not written yet)
+        wait.rs               what a native file can wait for
       collections/          lists, slices and maps
         list.rs               what a list needs beside Vec
         map.rs                the map and the set in insertion order

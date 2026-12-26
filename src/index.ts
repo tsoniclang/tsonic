@@ -22,6 +22,11 @@ export function emitRust(program: Program, options: RustOptions): RustEmission {
 export function externals(program: Program): List<ExternalSite> { return externalSites(program); }
 export function externalClasses(program: Program): List<ExternalType> { return externalTypes(program); }
 
+export function linkLoop(options: mut<RustOptions>, site: uint32): void {
+    if (!isUint32(site)) invalidRange("Invalid external position");
+    appendRow(options.loops, site);
+}
+
 export function linkField(options: mut<RustOptions>, id: string, source: string, native: string): void {
     appendRow(options.fields, new FieldName(id, source, native));
 }

@@ -26,6 +26,7 @@ export class Link {
     arguments: string[];
     result: string;
     error: string;
+    requiresLoop: boolean;
     waits: boolean;
     receiver: boolean;
     unsafe: boolean;
@@ -42,6 +43,7 @@ export class Link {
         this.arguments = [];
         this.result = "";
         this.error = "none";
+        this.requiresLoop = false;
         this.waits = false;
         this.receiver = false;
         this.unsafe = false;
@@ -59,6 +61,7 @@ export class Link {
         for (const value of this.arguments) { link.arguments.add(value); }
         link.result = this.result;
         link.error = this.error;
+        link.requiresLoop = this.requiresLoop;
         link.waits = this.waits;
         link.receiver = this.receiver;
         link.unsafe = this.unsafe;

@@ -18,7 +18,7 @@ import { closeLink, compareAt, Declaration, installed, Match } from "../librarie
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
-import { externalClasses, linkClass, linkField, linkTrait, linkMarker, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
+import { externalClasses, linkClass, linkField, linkTrait, linkMarker, linkLoop, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
 
 export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
     const entries = selectExports(program, options);
@@ -223,6 +223,7 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
         }
     }
     linkInstance(options, key.position, link.path);
+    if (link.requiresLoop) linkLoop(options, key.position);
     for (const value of link.conversions) linkValue(options, value);
     linkNeeds(options, link.error, link.waits);
 }

@@ -12,6 +12,7 @@ import type { Entry } from "@program/rows/boundary";
 export class RustOptions {
     entries: IdList<Entry>;
     bounds: Bounds;
+    loops: List<uint32>;
     fields: List<FieldName>;
     classes: Links;
     links: Links;
@@ -22,6 +23,7 @@ export class RustOptions {
         this.bounds = new Bounds();
         this.test = false;
         this.markers = new Markers();
+        this.loops = createList<uint32>();
         this.fields = createList<FieldName>();
         this.classes = new Links();
         this.links = new Links();

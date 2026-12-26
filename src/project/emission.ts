@@ -14,7 +14,7 @@ import { Refusal } from "@program/targets/refusal";
 import { emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
 import { checkSymbols, resolved } from "../layout/attributes.js";
-import { Layout } from "../layout/layout.js";
+import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
@@ -96,7 +96,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         appendRow(files, new RustFile("tsonic_types.rs", printModule(types, false)));
     }
     const main = program.main;
-    if (main !== null) root.items.add(startModule(program, main, layout.starts.body(main.position)));
+    if (main !== null) root.items.add(startModule(program, main, layout.needsLoop(main.position)));
     else {
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
@@ -133,7 +133,13 @@ function plan(program: Program, options: RustOptions, structs: OutputStructs, re
         const field = rowAt(options.fields, i);
         appendRow(fields, field);
     }
-    const layout = new Layout(program, move(attributes), options.test, structs.deliveries, move(fields));
+    for (let i: uint32 = 0; i < rowCount(options.loops); i += 1) {
+        if (rowAt(options.loops, i) >= program.rows.externals.count()) {
+            return new Refusal("RUST_LINK", "Unknown external site for loop registration", null);
+        }
+    }
+    const context = new EntryContext(program, options.test, options.loops);
+    const layout = new Layout(program, move(attributes), context, structs.deliveries, move(fields));
     const bound = checkArguments(program, layout, reach, structs, options.bounds);
     if (bound !== null) return bound;
     return move(layout);

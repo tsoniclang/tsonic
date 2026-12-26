@@ -58,6 +58,10 @@ pub mod mutex;
 #[path = "storage/function.rs"]
 pub mod function;
 
+#[path = "async/times.rs"]
+mod times;
+#[path = "async/wait.rs"]
+pub mod wait;
 #[path = "async/turns.rs"]
 mod turns;
 #[path = "async/sequence.rs"]

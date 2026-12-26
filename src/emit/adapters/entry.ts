@@ -74,7 +74,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const signature = instance.signature;
     const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
     const waits = instance.form.waits && !instance.form.yields;
-    const starts = waits || forms.layout.starts.body(entry.instance.position);
+    const starts = waits || forms.layout.needsLoop(entry.instance.position);
     const site = siteOf(forms.program, instance.origin);
     if (loan && (instance.form.waits || instance.form.yields)) return unsupported("RUST", "suspending loan boundary", site);
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;

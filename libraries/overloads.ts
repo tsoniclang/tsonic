@@ -85,6 +85,9 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
     }
     item.link.error = result.failure;
     item.link.waits = result.waits;
+    for (const line of j.field(row, "docs").split("\n")) {
+        if (line.trim() === "tsonic:loop") item.link.requiresLoop = true;
+    }
     item.link.result = result.text;
     const args = inputs(item, forms, j.get(sig, "inputs"), result.origin);
     if (!item.reason.isEmpty) { return; }

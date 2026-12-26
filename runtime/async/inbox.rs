@@ -5,6 +5,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Wake, Waker};
 use std::thread::{self, Thread};
+use std::time::Instant;
+
+pub(crate) enum Ready {
+    Task(usize),
+    Timer,
+}
 
 pub(crate) struct Inbox {
     owner: Thread,
@@ -58,16 +64,24 @@ impl Inbox {
         self.owner.unpark();
     }
 
-    pub fn next(&self) -> Option<usize> {
+    pub fn next(&self, deadline: Option<Instant>, prefer_timer: bool) -> Option<Ready> {
         loop {
+            if prefer_timer && deadline.is_some_and(|at| at <= Instant::now()) {
+                return Some(Ready::Timer);
+            }
             if let Some(id) = self.ready.lock().unwrap().pop_front() {
-                return Some(id);
+                return Some(Ready::Task(id));
             }
-            if self.live.load(Ordering::Acquire) == 0 {
+            if let Some(at) = deadline {
+                let delay = at.saturating_duration_since(Instant::now());
+                if delay.is_zero() { return Some(Ready::Timer); }
+                thread::park_timeout(delay);
+            } else if self.live.load(Ordering::Acquire) == 0 {
                 // A sender enqueues before dropping the last token.
-                return self.ready.lock().unwrap().pop_front();
+                return self.ready.lock().unwrap().pop_front().map(Ready::Task);
+            } else {
+                thread::park();
             }
-            thread::park();
         }
     }
 }

@@ -175,6 +175,17 @@ shared reason at use.
 
 ## 7. Links and calls
 
+A synchronous native operation which needs the loop without taking a
+callback declares a separate Rustdoc line `/// tsonic:loop`. For example,
+a function reporting an error later can register a timer internally.
+The reader carries this requirement through overload selection. The
+command calls `linkLoop(options, site)` for that closed external. The
+shared call graph propagates it to applications and exported functions.
+Applications create the loop before the call. Exports require an active
+loop and return a failure before entering the body if it is absent.
+This marker changes neither the signature nor the failure contract of
+the native operation.
+
 A link has the path of the function, one conversion for each input and the result, and what the call needs: whether it fails and with which type, whether it is async, and which bounds the types have to fulfil. `selection/links` consumes `Supply` and requires exactly one for each reached external id, shared by its applications. A missing or repeated required link is RUST_LINK. Ignore unused links.
 
     const text = readText(path);      // fn read_to_string<P: AsRef<Path>>(path: P) -> io::Result<String>

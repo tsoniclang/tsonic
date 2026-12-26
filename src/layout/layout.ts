@@ -4,9 +4,9 @@ import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import type { FieldName } from "./class.js";
-import type { List } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { move, type owned, type uint32 } from "@platform/core";
+import { move, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
 import { Frames } from "@program/targets/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
@@ -16,6 +16,17 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
+
+export class EntryContext {
+    readonly test: boolean;
+    readonly timers: Uint32Vector;
+    constructor(program: Program, test: boolean, sites: List<uint32>) {
+        this.test = test;
+        let timers = zeros(rowCount(sites) === 0 ? 0 : program.rows.externals.count());
+        for (let i: uint32 = 0; i < rowCount(sites); i += 1) timers.replace(rowAt(sites, i), 1);
+        this.timers = move(timers);
+    }
+}
 
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
@@ -36,13 +47,18 @@ export class Layout {
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
-    readonly starts: Reached;
+    private readonly starts: Reached;
+    private readonly registers: Reached | null;
+    needsLoop(position: uint32): boolean {
+        const registrations: borrow<Reached | null> = this.registers;
+        return this.starts.body(position) || (registrations !== null && registrations.body(position));
+    }
     readonly bodies: BodyList;
     readonly frames: Frames;
     readonly owners: SharedOwners;
     readonly releasing: Releasing;
 
-    constructor(program: Program, attributes: owned<List<Mark>>, test: boolean, deliveries: IdList<DeliveryKey>, fields: owned<List<FieldName>>) {
+    constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, deliveries: IdList<DeliveryKey>, fields: owned<List<FieldName>>) {
         this.fields = move(fields);
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
@@ -53,10 +69,12 @@ export class Layout {
         const places = placesOf(program);
         this.boxes = new Boxes(places);
         this.clones = needsClone(program, places, this.boxes);
-        this.test = test;
+        this.test = context.test;
         this.attributes = move(attributes);
         const bodies = new BodyList(program);
-        this.starts = new Callers(program, bodies).startsTask();
+        const callers = new Callers(program, bodies);
+        this.starts = callers.startsTask();
+        this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
         this.frames = new Frames(program, bodies);
         this.owners = new SharedOwners(program, bodies);
         const contents = new TypeContents(program);

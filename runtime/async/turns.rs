@@ -1,4 +1,4 @@
-use crate::{Failure, Text, inbox::Inbox};
+use crate::{Failure, Text, inbox::{Inbox, Ready}, times::Times};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
@@ -18,6 +18,7 @@ thread_local! {
 
 pub(crate) struct Loop {
     inbox: Arc<Inbox>,
+    pub times: Rc<Times>,
     unhandled: Cell<Option<Failure>>,
     next: Cell<usize>,
     polling: RefCell<Option<(usize, Waker)>>,
@@ -35,6 +36,7 @@ impl Loop {
     fn install() -> Result<Rc<Self>, Failure> {
         let turns = Rc::new(Self {
             inbox: Inbox::new(),
+            times: Rc::new(Times::default()),
             unhandled: Cell::new(None),
             next: Cell::new(1),
             polling: RefCell::new(None),
@@ -118,15 +120,13 @@ impl Loop {
         Ok(())
     }
 
-    fn drain(&self, mut error: Failure) -> Failure {
+    fn drain(&self, result: &mut Result<(), Failure>) {
         loop {
             let id = self.detached.borrow().keys().next().copied();
-            let Some(id) = id else { return error };
+            let Some(id) = id else { return };
             let owner = self.detached.borrow_mut().remove(&id).unwrap();
             self.forget(id);
-            if let Err(next) = owner.finish() {
-                error = next;
-            }
+            crate::remember(result, owner.finish());
         }
     }
 
@@ -147,25 +147,29 @@ impl Loop {
     fn run<T>(&self, entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
         let mut entry = pin!(entry);
         let mut output = None;
-        let mut id = 0;
+        let mut ready = Ready::Task(0);
         let failure = loop {
-            if id == 0 && output.is_none() {
-                if let Poll::Ready(result) = self.poll(0, |cx| entry.as_mut().poll(cx)) {
-                    output = Some(result?);
+            let prefer_timer = matches!(ready, Ready::Task(_));
+            match ready {
+                Ready::Task(0) => {
+                    if output.is_none() {
+                        if let Poll::Ready(result) = self.poll(0, |cx| entry.as_mut().poll(cx)) {
+                            output = Some(result?);
+                        }
+                    }
                 }
-            } else if id != 0 {
-                if let Err(error) = self.turn(id) { break error; }
+                Ready::Task(id) => if let Err(error) = self.turn(id) { break error; },
+                Ready::Timer => if let Err(error) = self.times.fire() { break error; },
             }
+            self.times.retire();
             if let Some(error) = self.unhandled.take() { break error; }
             if self.detached.borrow().is_empty() {
-                if let Some(value) = output.take() {
-                    return Ok(value);
-                }
+                if let Some(value) = output.take() { return Ok(value); }
             }
-            let Some(next) = self.inbox.next() else {
+            let Some(next) = self.inbox.next(self.times.deadline(), prefer_timer) else {
                 break Failure::new(Text::literal("No task can wake this thread"), "main");
             };
-            id = next;
+            ready = next;
         };
         if output.is_some() { return Err(failure); }
         Err(self.interrupt(entry.as_mut(), failure))
@@ -188,7 +192,19 @@ impl Waiter {
 
 pub fn drive<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
     let turns = Loop::install()?;
-    turns.run(entry).map_err(|error| turns.drain(error))
+    let result = turns.run(entry);
+    // A finalizer may register another handler or detach a task. Close
+    // these owners before uninstalling the loop, without polling for work.
+    let mut ended = Ok(());
+    loop {
+        turns.drain(&mut ended);
+        crate::remember(&mut ended, turns.times.finish());
+        if let Some(error) = turns.unhandled.take() { ended = Err(error); }
+        if turns.detached.borrow().is_empty() { break; }
+    }
+    CURRENT.with_borrow_mut(|slot| *slot = Weak::new());
+    ended?;
+    result
 }
 #[cfg(test)]
 mod tests {

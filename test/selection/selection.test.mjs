@@ -342,3 +342,16 @@ export function run(): int32 { return twice(provide); }`);
     const text = project.files.find(row => row.path === "lib.rs").text;
     assert.match(text, /move \|\| -> Result<[\s\S]*?Held::new\([\s\S]*?move \|\| -> Result</);
 });
+
+test("a synchronous native registration needs a loop through its callers", () => {
+    for (const registration of [true, false]) {
+        const { program, options } = example();
+        api.linkInstance(options, 0, "native::tick");
+        if (registration) api.linkLoop(options, 0);
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", false);
+        const { project, diagnostic } = api.emitRust(program, options);
+        assert.equal(diagnostic, null);
+        assert.equal(project.files.some(file => file.text.includes("start::require(")), registration);
+    }
+});

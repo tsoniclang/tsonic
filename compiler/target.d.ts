@@ -6,6 +6,7 @@ export interface RustExport {
     readonly name: string;
     readonly module: string;
     readonly symbol: string;
+    readonly types: readonly string[];
     readonly fails: boolean;
     readonly waits: boolean;
 }
@@ -66,3 +67,10 @@ export function linkCallback(options: RustOptions, input: number, bound: "Fn" | 
 export function linkNeeds(options: RustOptions, error: string, waits: boolean): void;
 
 export function linkMarker(options: RustOptions, id: string, path: string, derive: boolean): void;
+export function linkLoop(options: RustOptions, site: number): void;
+export function linkField(options: RustOptions, id: string, source: string, native: string): void;
+export function linkInstance(options: RustOptions, site: number, path: string): void;
+export function linkTrait(options: RustOptions, id: string, trait: string): void;
+export function linkBound(options: RustOptions, id: string, position: number, trait: string): void;
+export function linkActual(options: RustOptions, site: number, position: number, trait: string): void;
+export function linkParameter(options: RustOptions, site: number, input: number, path: readonly number[], trait: string): void;

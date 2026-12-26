@@ -11,7 +11,8 @@ The current runtime keeps the pinned future and its result in one thread-local
 This lets a crate wake a task from another thread without exposing its
 frame. The inbox coalesces pending numbers. An internal waiter stores the
 number of its parent, so it cannot keep an otherwise dead loop alive.
-The loop currently parks its thread. The head layout below, allocation
+The loop parks its thread until the earliest timer or a task wake.
+When both are ready it alternates timers and tasks. The head layout below, allocation
 and timing targets, descriptor polling and externally registered waits are
 still to be verified or implemented. The measurements describe the design
 experiments. They are not measurements of this implementation.
@@ -25,7 +26,8 @@ ordinary error. A detached failure or a stall causes one closing poll of
 the still-pinned pending entry before the loop drains the detached tasks.
 Library calls requiring an eager start still need boundary work. The application owns the loop before
 entering any body that can start tasks. The plain entry omits it when
-`Callers.startsTask()` proves that no reachable body needs it.
+`Callers.startsTask()` and `Callers.uses` exclude both task starts and
+native registrations. The latter takes the closed links marked in part 6.
 
 ## 1. Files
 
@@ -305,6 +307,16 @@ Everything that ends later ends outside of the program: a descriptor, a time, an
 and `cancel(&self)` return unit. A handler error ends the registration
 and reaches the loop unchanged. The future returned by `sleep` has
 output `Result<(), Failure>`.
+
+Generated native files can use `program_timer(duration, handler) -> Timer`
+under this entry guarantee. Handwritten hosts use the fallible form.
+Dropping the handle leaves the registration alive. Cancellation wins
+over refresh, and a refresh inside a call overrides its next delay.
+A zero delay schedules the next available timer turn. Immediates and
+microtasks use this same mechanism. Neither registrations nor ref/unref
+affect liveness. Only background tasks extend a completed entry.
+During shutdown the loop closes any tasks detached by cleanup before
+it releases the thread-local loop.
 
 - **A handler** can own a function value of the program. It is ended once, on this thread, after a call that is running has returned: after its last call, a failure, `cancel` from a handler or the end of the loop. `cancel` from outside puts it aside for the next turn. A failure of its end goes the way of an uncaught error.
 - **The pool** belongs to the process and has at most 4 threads, each started when there is work and all others are busy. Work that runs when a loop ends is not waited for: its thread drops the result.
