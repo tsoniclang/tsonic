@@ -587,3 +587,13 @@ test("a single integer and the byte count of a temporary slice use direct runtim
     assert.match(code, /position::slice_byte_count\(.*"main.ts:\d+:\d+"\)\?/);
     assert.match(code, /position::slice\(/);
 });
+
+test("two stored loans tie their providers but leave a third read independent", () => {
+    const { project, diagnostic } = emit(`
+        class Pair { x: borrow<string, a>; y: borrow<string, b>;
+            constructor(a: string, b: string) { this.x = a; this.y = b; } }
+        export function pair(a: string, b: string, c: string): origins<Pair, a | b> { return new Pair(a, b); }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.find(file => file.path === "lib.rs").text, /a0: &'a tsonic_runtime::Text, a1: &'a tsonic_runtime::Text, a2: &\s*tsonic_runtime::Text.*Borrowed<'a,/);
+});
