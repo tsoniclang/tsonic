@@ -19,6 +19,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.line();
     }
     const c = attributes(out, tree, row.effects.attributes, null);
+    if (row.effects.inline && !c) {
+        out.text("#[inline]");
+        out.line();
+    }
     if (c) out.text("pub extern \"C\" fn ");
     else out.text(row.effects.waits && !row.effects.yields ? "pub async fn " : "pub fn ");
     out.text(row.name);

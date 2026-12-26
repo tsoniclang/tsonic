@@ -6,11 +6,13 @@ import type { Parameter, Type } from "./type.js";
 
 export class Effects implements ImplicitlyCopyable {
     readonly fails: boolean;
+    readonly inline: boolean;
     readonly waits: boolean;
     readonly yields: boolean;
     readonly attributes: Run<Mark> | null;
 
-    constructor(fails: boolean, waits: boolean, yields: boolean, attributes: Run<Mark> | null) {
+    constructor(fails: boolean, waits: boolean, yields: boolean, attributes: Run<Mark> | null, inline: boolean) {
+        this.inline = inline;
         this.attributes = attributes;
         this.yields = yields;
         this.fails = !yields && (fails || waits);

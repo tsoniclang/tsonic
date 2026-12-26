@@ -121,7 +121,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const parameters = tree.parameters.run(inputs);
     const block = tree.block(statements);
     const attributes = marks(tree, program, layout, instance.origin, null);
-    const effects = new Effects(instance.code.facts.fails, waits, yields, attributes);
+    const allOperations = body.rows.operations.count();
+    const inline = instance.signature.receiver && !waits && !yields && allOperations <= 64;
+    const effects = new Effects(instance.code.facts.fails, waits, yields, attributes, inline);
     tree.items.add(new Routine(instance.name, parameters, result, block, effects));
     return null;
 }

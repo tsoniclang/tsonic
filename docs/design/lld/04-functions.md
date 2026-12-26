@@ -144,7 +144,7 @@ Three places need care:
 - The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
 - **The result** is `T`, or `Result<T, Failure>` if the function can fail. A result that is a loan has the form of part 3. No input or result has a written lifetime: the references are only inputs, and the results are pointers.
 - **A function that can fail** uses `?` only when a direct return performs its entire failure edge. Otherwise follow the planned releases, handler and finalizers ([part 3](03-loans-and-releases.md#7-releases)). A result that is not used is `let _ = …;` for an automatic value, which frees it at once.
-- Rust decides about inlining unless the program supplies an inline attribute.
+- Give synchronous receiver methods up to 64 verified operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Omit the hint on exported C symbols, tasks and generators.
 - **A known target.** If `ValueTarget.known` names the function behind a value, the call is written directly with the environment as its first input.
 
 ## 6. Function values

@@ -75,7 +75,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     rows.append(tree.addStatement(new Return(call, fails, false)));
     const body = tree.block(rows);
     const inputs = tree.parameters.run(parameters);
-    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, false, false, null)));
+    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, false, false, null, false)));
     return null;
 }
 

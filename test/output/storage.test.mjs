@@ -554,3 +554,13 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
     }
 });
+
+test("a small receiver gets an inline hint and the free entry stays unmarked", () => {
+    const { project, diagnostic } = emit(`
+class Item { next(n: int32): int32 { return n + 1; } }
+export function run(n: int32): int32 { return new Item().next(n); }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /#\[inline\]\s+pub fn f\d+\(mut _v\d+: &/);
+    assert.doesNotMatch(code, /inline\(always\)|#\[inline\]\s+pub fn entry_/);
+});
