@@ -189,7 +189,10 @@ $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
 > Wrote tsconfig.json
-> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
 = 0
 + tsonic.json
 {
@@ -219,7 +222,10 @@ $ new --library node:
 > Wrote tsonic.json
 > Wrote src/index.ts
 > Wrote tsconfig.json
-> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
 = 0
 + tsonic.json
 {
@@ -261,7 +267,10 @@ $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
 > Left tsconfig.json as it is
-> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
 = 0
 + tsconfig.json
 mine
@@ -271,11 +280,17 @@ mine
 { "main": "src/main.ts", "targets": ["y", "x"] }
 $ new
 > Wrote tsconfig.json
-> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
 = 0
 $ new
 > Left tsconfig.json as it is
-> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
 = 0
 $ new --library a
 ! There is a tsonic.json in this folder already.
@@ -286,7 +301,10 @@ $ new --library a
 { "main": "src/main.ts", "targets": { "x": { "output": "here/{target}" } }, "output": "there" }
 $ new
 > Wrote tsconfig.json
-> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
 = 0
 + tsconfig.json
 {

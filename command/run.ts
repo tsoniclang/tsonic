@@ -56,6 +56,7 @@ export function run<T extends Target>(target: mut<T>, words: Slice<string>): int
     }
     try {
         if (request.command === "--help") say(usage(program));
+        else if (request.command === "help") setup(target);
         else if (request.command === "--version") say(target.program());
         else if (request.command === "new") return create(target, request);
         else return make(target, request);
@@ -66,10 +67,17 @@ export function run<T extends Target>(target: mut<T>, words: Slice<string>): int
     }
 }
 
-function listCreated(created: Created, handbook: string): void {
+function setup<T extends Target>(target: T): void {
+    say("Set up the platform project yourself.");
+    say(target.setup());
+    say(`In tsonic.json use "targets": ["${target.name()}"]`);
+    say(`https://tsonic.org/handbook/${target.handbook()}/build/`);
+}
+
+function listCreated<T extends Target>(created: Created, target: T): void {
     for (const path of created.written) say(`Wrote ${path}`);
     for (const path of created.kept) say(`Left ${path} as it is`);
-    say(`Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/`);
+    setup(target);
 }
 
 function create<T extends Target>(target: mut<T>, request: Request): int32 {
@@ -85,7 +93,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
             complain(`Nothing was written, because this exists: ${created.kept.join(", ")}`);
             return misused;
         }
-        listCreated(created, target.handbook());
+        listCreated(created, target);
         return done;
     }
     if (request.library !== null) {
@@ -96,7 +104,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    listCreated(newTarget(folder, target.name()), target.handbook());
+    listCreated(newTarget(folder, target.name()), target);
     return done;
 }
 

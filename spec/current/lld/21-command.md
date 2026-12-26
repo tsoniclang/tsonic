@@ -9,6 +9,7 @@ The command line of every backend: `tsonic-js`, `tsonic-mojo`, `tsonic-csharp`, 
 ## 1. Commands
 
     tsonic-<target> new   [--library NAME]
+    tsonic-<target> help
     tsonic-<target> check [--diagnostics COUNT]
     tsonic-<target> build [--diagnostics COUNT]
     tsonic-<target> --help | --version
@@ -17,6 +18,7 @@ The folder in which the command runs is the package. No other folder can be name
 
 | Command | Does | Writes |
 | --- | --- | --- |
+| `help` | prints the platform setup for this target | nothing |
 | `new` | creates the Tsonic files, or adds missing editor settings (section 8) | files that do not exist yet |
 | `check` | checks the same program as `build`. For a library without an entry, checks its modules. | only inspection products under B1 |
 | `build` | checks the program and writes the output | the folder `output` |
@@ -206,6 +208,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
         installed(folder: string, application: boolean): Installed[];
         describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
         emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
+        setup(): string;
         handbook(): string;                                            // "javascript"
     }
 
@@ -217,7 +220,8 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `installed` | once for each package that asks for a name | The target calls `package/npm` with the requesting folder and whether it is the project. Each `Installed` contains the real folder and its name and version followed by the project-relative path when nonempty. The command looks for `tsonic.json`. |
 | `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
-| `handbook` | in `new` | the folder of the target in the handbook |
+| `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
+| `handbook` | in `new` and `help` | the folder of the target in the handbook |
 
 If a prerequisite for the entire question is missing, `describe` calls `answer.refuse(code, sentence)` once and returns. This works even when there are no imports. The command reports that one finding at `tsonic.json`, ends collection and returns 1. No individual replies are required and no missing names are reported. A missing module on a working platform still gets its own `missing` reply.
 
@@ -325,10 +329,15 @@ editor settings. The author sets up the platform project separately.
 `new` invokes no platform tool and neither writes nor updates package
 manifests, platform settings or tasks.
 
-After listing the files, print one final line. The folder of the build
-page comes from `Target.handbook()`.
+After listing the files, print the same setup as `help`. Tell the author
+to set up the platform project, give `Target.setup()`, show the line for
+`targets` in `tsonic.json` and print the address of the build page using
+`Target.handbook()`. The command `help` reads no project, runs no
+platform tool and writes no files. The platform findings of `check` and
+`build` name the missing line or command and link to the same build page.
 
-    Set up the platform project yourself. See https://tsonic.org/handbook/javascript/build/
+The shared backend cases compare the printed setup commands of both
+`new` and `help` with the first two shell blocks of that handbook page.
 
 ## 9. How it is built
 
@@ -399,13 +408,12 @@ Each backend has a small manifest and an entry that starts the compiler. Its `op
 | Package suffix | `os` | `cpu` | `libc` |
 | --- | --- | --- | --- |
 | `linux-x64` | `["linux"]` | `["x64"]` | `["glibc"]` |
-| `darwin-arm64` | `["darwin"]` | `["arm64"]` | omit |
 
-This table is the sole list of supported hosts. Use the same rows to pack, to select the executable and to report supported hosts. The selector has a separate inactive row for Linux ARM64 with glibc. Enable it for packing and selection together after validation. npm applies the [package filters](https://docs.npmjs.com/cli/configuring-npm/package-json/) at installation. No install script fetches a compiler. The host identifies the machine running the compiler, independently of the type of output it writes.
+This table is the sole list of supported hosts. Use the same rows to pack, to select the executable and to report supported hosts. The selector has inactive rows for macOS on Apple silicon and Linux ARM64 with glibc. Enable a row for packing and selection together after validation. npm applies the [package filters](https://docs.npmjs.com/cli/configuring-npm/package-json/) at installation. No install script fetches a compiler. The host identifies the machine running the compiler, independently of the type of output it writes.
 
 ### Command selection
 
-1. Read `tsonic.json` in the working folder with the same rules as section 4. Preserve the order of `targets`, whether an array or the keys of an object. Resolve only the package names in the target table. An unknown key is a settings error with its position.
+1. For `help <target>` pass `help` to the named backend without reading settings. Otherwise read `tsonic.json` in the working folder with the same rules as section 4. Preserve the order of `targets`, whether an array or the keys of an object. Resolve only the package names in the target table. An unknown key is a settings error with its position.
 2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the sole configured target or require an explicitly selected member if there are several. Bare `--help` and `--version` belong to the launcher.
 3. For `check` or `build` resolve every selected entry before starting the first command. Resolve each relative to the project, then resolve its binary relative to that backend package, allowing npm to hoist dependencies. Never search the shell path or install a missing package. Reject a binary version that differs from the exact requirement.
 4. Invoke the installed commands in order. Forward SIGINT, SIGTERM and SIGHUP to the active child. If it ends by signal, stop and terminate by that signal. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.

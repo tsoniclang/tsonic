@@ -9,7 +9,9 @@ For a new JavaScript project, install the launcher and one backend in the
 project folder.
 
 ```sh
+npm init -y
 npm install --save-dev tsonic @tsonic/javascript
+npx tsonic help js
 npx tsonic new js
 npx tsonic check
 npx tsonic build
@@ -35,11 +37,11 @@ as an array or the keys of an object, in order. For example,
 locates every executable before starting the first one, then stops on
 the first failure. An earlier successful build stays in place.
 
+Use `npx tsonic help <target>` for the platform setup and the link to its handbook page.
 Run `npx tsonic --help` for the command forms and `npx tsonic --version`
 for the launcher's version. Install platform tools and libraries
 separately. The Mojo output still requires the Mojo compiler.
 
-The package selects a binary for Linux x64 with glibc or macOS on Apple
-silicon. Keep npm optional dependencies enabled. If an executable is
+The package selects a binary for Linux x64 with glibc. Keep npm optional dependencies enabled. If an executable is
 missing, run `npm install --include=optional`. If versions differ, reinstall
 from the lock file with `npm ci --include=optional`.

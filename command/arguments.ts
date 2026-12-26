@@ -1,7 +1,7 @@
 // The words after the name of the program.
 
 export class Request {
-    // `new`, `check`, `build`, `--help` or `--version`.
+    // `new`, `check`, `build`, `help`, `--help` or `--version`.
     readonly command: string;
     // The name of the library that `new` makes.
     readonly library: string | null;
@@ -20,9 +20,11 @@ export function usage(program: string): string {
     return `Usage: ${program} new   [--library NAME]
        ${program} check [--diagnostics COUNT]
        ${program} build [--diagnostics COUNT]
+       ${program} help
        ${program} --help | --version
 
-new      makes a package in this folder, or adds the files of this target to one
+new      creates the Tsonic files in this folder
+help     prints the setup commands and handbook page for this platform
 check    finds everything that build finds, and writes nothing
 build    checks the package and writes the output
 `;
@@ -33,7 +35,7 @@ export function requestOf(words: Slice<string>): Request | null {
     if (words.count === 0) return null;
     const command = words[0];
     const alone = words.count === 1;
-    if (command === "--help" || command === "--version") return alone ? new Request(command, null, defaultFindings) : null;
+    if (command === "help" || command === "--help" || command === "--version") return alone ? new Request(command, null, defaultFindings) : null;
     if (command !== "new" && command !== "check" && command !== "build") return null;
     if (alone) return new Request(command, null, defaultFindings);
     if (words.count !== 3) return null;

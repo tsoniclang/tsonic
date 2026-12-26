@@ -22,6 +22,8 @@ export interface Target {
     installed(folder: string, application: boolean): Installed[];
     describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
     emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
+    // The commands and settings printed by new and help.
+    setup(): string;
     // The handbook folder with the instructions for setting up this platform.
     handbook(): string;
 }

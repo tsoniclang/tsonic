@@ -79,7 +79,7 @@ test("launcher options need no backend or project", () => {
     const cwd = project();
     assert.match(run(cwd, ["--help"]).stdout, /tsonic new/);
     assert.equal(run(cwd, ["--version"]).stdout, "tsonic " + version + "\n");
-    for (const words of [[], ["new"], ["new", "other"], ["check"], ["run"], ["js", "build"]]) {
+    for (const words of [[], ["help"], ["help", "js", "extra"], ["help", "bad"], ["new"], ["new", "other"], ["check"], ["run"], ["js", "build"]]) {
         assert.equal(run(cwd, words).status, 2);
     }
     assert.match(run(cwd, ["new", "mojo"]).stderr, /npm install --save-dev @tsonic\/mojo/);
@@ -87,6 +87,7 @@ test("launcher options need no backend or project", () => {
 
 test("one backend, the packed bin link, a workspace and another install from the lock", () => {
     const cwd = project(js);
+    assert.deepEqual(reports(run(cwd, ["help", "js"])), [["js", cwd, ["help"], "note"]]);
     assert.deepEqual(reports(run(cwd, ["new", "--library", "a b"])), [["js", cwd, ["new", "--library", "a b"], "note"]]);
     npm(cwd, "ci");
     const inner = join(cwd, "subfolder");
@@ -173,8 +174,8 @@ test("one table sets dependency versions, host filters and selection errors", ()
         assert.deepEqual(data.optionalDependencies, Object.fromEntries(hosts.map(row => [name + "-" + suffix(row), version])));
     }
     for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
-    for (const row of [["linux", "arm64", "glibc"], ["linux", "x64", "musl"], ["darwin", "x64"]]) {
-        assert.throws(() => select(...row), /Unsupported host.*linux-x64 glibc.*darwin-arm64/);
+    for (const row of [["linux", "arm64", "glibc"], ["linux", "x64", "musl"], ["darwin", "x64"], ["darwin", "arm64"]]) {
+        assert.throws(() => select(...row), /Unsupported host.*linux-x64 glibc\.$/);
     }
 });
 

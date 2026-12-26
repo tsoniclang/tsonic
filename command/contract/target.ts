@@ -122,6 +122,7 @@ export class Invented<Backend extends Target> implements Target {
         output.next("Start it with x.");
     }
 
+    setup(): string { return "example init"; }
     handbook(): string { return "example"; }
 }
 

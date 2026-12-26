@@ -4,6 +4,7 @@ import { executable, installed, machine, run, targets } from "./program.mjs";
 import { configured } from "./settings.mjs";
 
 const help = `Usage: tsonic new [target] [--library NAME]
+       tsonic help <target>
        tsonic check [--diagnostics COUNT]
        tsonic build [--diagnostics COUNT]
        tsonic --help | --version`;
@@ -17,6 +18,10 @@ function backend(key) {
 }
 
 function select(args) {
+    if (args[0] === "help") {
+        if (args.length !== 2 || !targets.has(args[1])) usage("Use tsonic help <target>.");
+        return args.splice(1, 1);
+    }
     const names = configured();
     if (args[0] !== "new") return names ?? usage("No tsonic.json in the working folder.");
     if (args.length > 1 && !args[1].startsWith("-")) {
@@ -36,7 +41,7 @@ async function main(args) {
         const data = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"));
         return console.log("tsonic " + data.version);
     }
-    if (!["new", "check", "build"].includes(args[0])) usage(help);
+    if (!["new", "help", "check", "build"].includes(args[0])) usage(help);
     const keys = select(args), host = machine();
     const paths = keys.map(key => {
         const located = backend(key);

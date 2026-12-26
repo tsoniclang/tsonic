@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,17 +22,35 @@ export function checkPackages(folder, target) {
     });
 }
 
-const scenarios = ({ name, version, handbook, next }) => `== the name of the program
+function help(name, handbook) {
+    const file = new URL(`../../../docs/handbook/${handbook}/build.md`, import.meta.url);
+    const steps = [...readFileSync(file, "utf8").matchAll(/^\x60{3}sh\n([\s\S]*?)\n\x60{3}$/gm)];
+    if (steps.length < 2) throw Error("Missing setup commands in " + file);
+    const lines = [steps[0][1], steps[1][1]].join("\n").replaceAll("\n", "\n> ");
+    return `> Set up the platform project yourself.
+> ${lines}
+> In tsonic.json use "targets": ["${name}"]
+> https://tsonic.org/handbook/${handbook}/build/`;
+}
+
+const scenarios = ({ name, version, handbook, next }, setup = help(name, handbook)) => `== the name of the program
 $ --version
 > tsonic-${name} ${version}
 = 0
+
+== help gives the setup commands from the handbook
+$ help
+${setup}
+= 0
+- tsonic.json
+- tsconfig.json
 
 == a new program is built and runs
 $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
 > Wrote tsconfig.json
-> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
+${setup}
 = 0
 + tsonic.json
 {
@@ -49,7 +68,7 @@ $ @run
 = 0
 $ new
 > Left tsconfig.json as it is
-> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
+${setup}
 = 0
 
 == new and build with an output set for this target
@@ -59,7 +78,7 @@ $ new
 export function main(): void {}
 $ new
 > Wrote tsconfig.json
-> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
+${setup}
 = 0
 $ build
 > Wrote built/${name}
@@ -71,7 +90,7 @@ $ new --library acme
 > Wrote tsonic.json
 > Wrote src/index.ts
 > Wrote tsconfig.json
-> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
+${setup}
 = 0
 $ check
 > Checked 1 modules
