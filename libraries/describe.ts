@@ -3,7 +3,7 @@ import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
 import { Library, Link } from "./links";
-import { describeItem } from "./shapes";
+import { describeItem, wrappers } from "./shapes";
 
 export function describe(module: string, rows: owned<string[]>): Library {
     let lib = new Library(module);
@@ -36,6 +36,7 @@ export function describe(module: string, rows: owned<string[]>): Library {
     for (const home of homes.entries) {
         if (home.module === module) { describeItem(lib, doc, homes, home); }
     }
+    wrappers(lib);
     return move(lib);
 }
 

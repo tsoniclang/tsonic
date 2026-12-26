@@ -136,7 +136,7 @@ function inspect(folder, alias, compiler, target) {
         mkdirSync(base, { recursive: true });
         const work = mkdtempSync(join(base, "inspection-"));
         run(folder, "cargo", ["rustdoc", "--locked", "--offline", "--package", pkg.id, "--lib",
-            ...featureArgs(features), "--target", target, "--target-dir", work, "--", "-Z", "unstable-options", "--output-format", "json"], true);
+            ...graph.workspace_members.includes(pkg.id) ? featureArgs(features) : [], "--target", target, "--target-dir", work, "--", "-Z", "unstable-options", "--output-format", "json"], true);
         text = readFileSync(join(work, target, "doc", lib.name + ".json"), "utf8");
         const after = snapshot(metadata(folder, target), selected, compiler, target);
         if (after.key !== before.key) throw Error("Dependency inputs changed during documentation inspection");

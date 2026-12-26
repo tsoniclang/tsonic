@@ -146,12 +146,25 @@ export class Forms {
         if (args.count === 1 && (name === "alloc::vec::Vec" || name === "core::option::Option")) {
             return this.container(args[0], name === "alloc::vec::Vec" ? "vec" : "option", "", side);
         }
+        if (side === "result" && (name === "core::io::error::Result" || name === "std::io::error::Result") && args.count === 1) {
+            let io = this.read(args[0], "result");
+            io.failure = "display";
+            return move(io);
+        }
         if (side === "result" && name === "core::result::Result" && args.count === 2) {
             let value = this.read(args[0], "result");
             if (value.failure !== "none") { return missing("nested Result"); }
             const err = nativePath(this.doc, j.get(args[1], "resolved_path"));
             value.failure = err === "tsonic_runtime::Failure" ? "failure" : this.errorMode(args[1]);
             return move(value);
+        }
+        if (wrapper(name) && args.count === 1) {
+            const inside = this.read(args[0], "inner");
+            const target = this.doc.item(j.field(j.get(args[0], "resolved_path"), "id"));
+            if (inside.error.isEmpty && target !== 0 && this.homes.names.has(target)) {
+                return direct(wrapperName(name) + "<" + inside.text + ">", false);
+            }
+            return missing("wrapper without a public crate type");
         }
         const item = this.doc.item(j.field(row, "id"));
         const local = this.homes.names.get(item) ?? "";
@@ -278,4 +291,14 @@ export function inputText(form: Form): string {
     if (form.copy || form.conversion === "&" || form.conversion === "&mut" || form.conversion === "str" ||
         form.conversion === "ref-string" || form.conversion === "usize" || form.conversion === "isize") { return form.text; }
     return "owned<" + form.text + ">";
+}
+
+
+export function wrapper(name: string): boolean {
+    return name === "alloc::boxed::Box" || name === "alloc::rc::Rc" || name === "alloc::sync::Arc" || name === "alloc::borrow::Cow";
+}
+
+export function wrapperName(name: string): string {
+    const parts = name.split("::");
+    return "Rust_" + parts[parts.count - 1];
 }

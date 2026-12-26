@@ -385,3 +385,15 @@ Compare the graph before using its signatures. Reject a probe that
 cannot reproduce the selected dependencies. Never edit the original
 manifest, lock or source. Put each probe in a separate directory to
 allow simultaneous command invocations.
+
+Class constants use static zero-input readers because the shared
+external class grammar has no static data fields. The link selects the
+named Rust value. For an exhaustive data enum, describe a union of
+external classes named from the enum and each variant. Preserve the
+case order and named fields. Treat non-exhaustive enums as opaque.
+A type alias is a type declaration, with the form of its expansion.
+
+Cargo rejects explicit feature flags on a package outside the workspace.
+Use the resolved dependency selection there. For a workspace member
+pass the selected features explicitly with defaults disabled. The
+selected feature list belongs to the cache identity in either case.
