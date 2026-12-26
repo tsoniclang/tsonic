@@ -212,11 +212,12 @@ export function taskType(shapes: Shapes, type: TypeId): Type | null {
     const kind = program.types.kind(inner);
     const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : elementType(shapes, inner);
     if (part === null || part.handle === "Guard") return null;
-    const args = `${part.keyword}, ${policy(part)}`;
+    const release = policy(part);
+    const args = `${part.keyword}, ${release}`;
     const generator = steps(program.types.kind(type));
     let result = new Type(generator ? `Cursor<${part.keyword}>` : `Job<${args}>`);
     result.runner = generator ? `Producer<${args}>` : `Execution<${args}>`;
-    if (generator) result.item = part.keyword;
+    if (generator) { result.item = part.keyword; result.itemPolicy = release; }
     result.policy = part.handle === "" ? part.policy : null;
     result.retained = true;
     result.moveOnly = true;

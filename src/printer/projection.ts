@@ -1,4 +1,4 @@
-import { read, table } from "./collections.js";
+import { read, table, sequence } from "./collections.js";
 import type { Projection, Publication } from "../tree/publication.js";
 import { converted } from "./native.js";
 
@@ -75,7 +75,7 @@ export function projections(lines: mut<string[]>, rows: Publication[]): void {
     for (const row of rows) for (const shape of row.shapes) {
         const slot = shape.slot;
         if (!seen.add(slot.conversion)) continue;
-        if (!slot.type.union && !slot.type.block && !slot.type.table) {
+        if (slot.type.item.isEmpty && !slot.type.union && !slot.type.block && !slot.type.table) {
             lines.add(`public struct ${slot.native.startsWith("@") ? "" : "@"}${slot.native} {`);
             for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
                 lines.add(`    public ${shape.fields[i].native} @${shape.names[i]} { get; set; }`);
@@ -83,7 +83,8 @@ export function projections(lines: mut<string[]>, rows: Publication[]): void {
             lines.add("}");
         }
         lines.add(`internal static class ${slot.conversion} {`);
-        if (slot.type.table) table(lines, shape);
+        if (!slot.type.item.isEmpty) sequence(lines, shape);
+        else if (slot.type.table) table(lines, shape);
         else if (slot.type.union) variant(lines, shape);
         else copy(lines, shape);
         lines.add("}");

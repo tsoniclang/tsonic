@@ -12,6 +12,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     private readonly CancellationTokenSource ending = new();
     private readonly CancellationToken end;
     private Loop() => end = ending.Token;
+    internal CancellationToken Ending => end;
 
     private Action? beforeExit;
     private Action? exit;

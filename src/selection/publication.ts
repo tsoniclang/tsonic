@@ -12,10 +12,10 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import { kindShared, kindWeak, kindAtomic, kindMutex, kindPosition, kindMatch, kindRegExp, kindAbsence, kindInterface, kindSequence, kindAsyncSequence } from "@types/domains/domains";
-import { kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
+import { steps, kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
-import { managedType, aggregateType, sequenceStorage, sequenceType, tableType } from "../layout/shape.js";
+import { managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection } from "../tree/publication.js";
@@ -129,6 +129,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names): Publication | 
         const slice = program.types.kind(input.type).same(kindSlice);
         let field = slice ? forms.slice(shapes, input.type, input.content.mutable(), !waits) :
             hostInput(program, input.type, input.content) ?? forms.boundary(shapes, input.type);
+        if (field !== null && !field.type.item.isEmpty) return forms.error(program, input.type, remedy(program, input.type));
         if (field === null || field.native === "void" || field.exportOnly) {
             return forms.error(program, input.type, "Pass an owned value with a public CLR representation.");
         }
@@ -246,6 +247,11 @@ class Forms {
         for (const row of this.rows) if (row.slot.conversion === name) return row.slot;
         if (!this.active.add(id.position)) return null;
         const kind = program.types.kind(id);
+        if (steps(kind)) {
+            const value = this.sequence(shapes, id, name);
+            this.active.remove(id.position);
+            return value;
+        }
         if (kind.same(kindMap) || kind.same(kindSet)) {
             const value = this.table(shapes, id, name);
             this.active.remove(id.position);
@@ -278,6 +284,24 @@ class Forms {
             slot = this.rows[this.rows.count - 1].slot;
         }
         this.active.remove(id.position);
+        return slot;
+    }
+
+    private sequence(this: mut<Forms>, shapes: Shapes, id: TypeId, name: string): Transport | null {
+        const program: borrow<Program> = shapes.program;
+        const type = taskType(shapes, id);
+        const child = this.select(shapes, program.types.argument(id, 0));
+        if (type === null || child === null || child.native === "void") return null;
+        const asynchronous = program.types.kind(id).same(kindAsyncSequence);
+        const ns = "global::System.Collections.Generic.";
+        const native = asynchronous ? "IAsyncEnumerable" : "IEnumerable";
+        let slot = new Transport(type, type, 0, ns + native + "<" + child.native + ">");
+        slot.conversion = name;
+        slot.spelling = asynchronous ? "PublishedAsyncValues" : "PublishedValues";
+        slot.exportOnly = true;
+        let shape = new Projection(slot);
+        shape.fields.add(child);
+        this.rows.add(move(shape));
         return slot;
     }
 

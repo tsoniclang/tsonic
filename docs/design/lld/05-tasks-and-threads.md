@@ -182,6 +182,14 @@ transferred with the cursor on success. End and failure consume the
 cursor. A pending async advance temporarily owns the producer. An item
 waiting for delivery is released before closing its producer.
 
+At a CLR exit return one single-use enumerable of copied public items.
+Transfer the producer to the enumerable and clear the handle target, so
+ordinary result cleanup can still free the handle in a nested value.
+Exhaustion, early disposal, conversion failure and host exit close once.
+A pending asynchronous read uses the producer’s existing listener and
+returns to the dispatcher. Cancellation from another thread only posts
+to that dispatcher. Close an unopened producer by its normal close edge.
+
 For an async sequence use a native async method. Its first gate waits
 for a request. `Yield` hands over the current owned item and waits for the
 next request or close. A producer can wait inside an `Advance`. It must

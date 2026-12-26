@@ -193,3 +193,29 @@ async function pause():Task<void> {}
 export async function update(x:mut<int32>):Task<void> { x=31; await pause(); }`);
     assert.match(command(cwd,"build",1),/CSHARP_EXPORT.*x.*CLR ref cannot survive suspension/);
 });
+
+test("CLR cursors copy each item and dispose synchronous and asynchronous producers", () => {
+    const cwd = library(["numbers","words"], `
+export function* numbers(): Sequence<int32> { yield 2; yield 3; }
+export async function* words(): AsyncSequence<string> { yield "alpha"; yield "beta"; }`);
+    run(cwd,`class Probe {
+    static void Main() => CallerHost.Run(async () => {
+        var values = Api.numbers();
+        using (var e = values.GetEnumerator()) {
+            if (!e.MoveNext() || e.Current != 2) throw new Exception("first");
+        }
+        try { values.GetEnumerator(); throw new Exception("second reader"); }
+        catch (InvalidOperationException) {}
+        var text = "";
+        await foreach (var s in Api.words()) text += s;
+        if (text != "alphabeta") throw new Exception("all");
+        await using var early = Api.words().GetAsyncEnumerator();
+        if (!await early.MoveNextAsync() || early.Current != "alpha") throw new Exception("early");
+    });
+}`);
+});
+
+test("foreign cursor input names the array alternative", () => {
+    const cwd = library(["consume"], `export function consume(input: owned<Sequence<int32>>): void {}`);
+    assert.match(command(cwd,"check",1),/CSHARP_EXPORT.*cursor.*array/);
+});

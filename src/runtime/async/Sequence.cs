@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Tsonic.Generated;
 
@@ -63,7 +65,7 @@ internal readonly struct Turn<T> where T : unmanaged
 
 internal struct Cursor<T> where T : unmanaged
 {
-    private GCHandle<Source<T>> root;
+    private GCHandle<Source<T>?> root;
     internal Cursor(Source<T> producer) => root = new(producer);
     internal readonly bool Live => root.IsAllocated;
     private readonly Source<T> Source => root.Target!;
@@ -84,9 +86,16 @@ internal struct Cursor<T> where T : unmanaged
     internal void End()
     {
         if (!Live) return;
-        var source = Source;
+        var source = root.Target;
         root.Dispose();
-        source.Close();
+        source?.Close();
+    }
+
+    internal P Project<P>(Func<Source<T>, P> create)
+    {
+        var view = create(Source);
+        root.Target = null;
+        return view;
     }
 
     private Source<T> Begin()
@@ -184,4 +193,167 @@ internal struct Cursor<T> where T : unmanaged
     }
 
     internal void Forget() => root.Dispose();
+}
+
+// A published cursor has one reader. The original result still owns its
+// GC handle, but the enumerator owns the source until end, disposal or exit
+// from the host. This also works for cursors nested in copied containers.
+internal abstract class PublishedCursor<T, Policy, P>
+    where T : unmanaged where Policy : struct, ReleaseItem<T>
+{
+    protected readonly Loop Owner = Loop.Current;
+    protected Source<T>? source;
+    private readonly Func<T, P> convert;
+    private readonly System.Threading.CancellationTokenRegistration ending;
+    private bool claimed;
+    public P Current { get; private set; } = default!;
+
+    protected PublishedCursor(Source<T> input, Func<T, P> convert)
+    {
+        this.convert = convert;
+        source = input;
+        ending = Owner.Ending.UnsafeRegister(static state => ((PublishedCursor<T, Policy, P>)state!).Close(), this);
+    }
+
+    protected void Check()
+    {
+        if (Loop.Current != Owner) throw new InvalidOperationException("Use the sequence on its host thread");
+    }
+
+    protected void Claim()
+    {
+        Check();
+        if (claimed || source == null) throw new InvalidOperationException("Sequence already consumed");
+        claimed = true;
+    }
+
+    protected bool Accept(bool more, T item)
+    {
+        if (!more) { Close(); return false; }
+        try { Current = convert(item); }
+        finally { Policy.End(ref item); }
+        return true;
+    }
+
+    protected virtual void Close()
+    {
+        var active = source;
+        if (active == null) return;
+        source = null;
+        Current = default!;
+        ending.Unregister();
+        active.Close();
+    }
+}
+
+internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> convert)
+    : PublishedCursor<T, Policy, P>(input, convert), IEnumerable<P>, IEnumerator<P>
+    where T : unmanaged where Policy : struct, ReleaseItem<T>
+{
+    public IEnumerator<P> GetEnumerator() { Claim(); return this; }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    object? System.Collections.IEnumerator.Current => Current;
+    public void Reset() => throw new NotSupportedException();
+    public void Dispose() { if (source != null) { Check(); Close(); } }
+
+    public bool MoveNext()
+    {
+        Check();
+        if (source == null) return false;
+        try { return Accept(source.MoveNext(out var item), item); }
+        catch { Close(); throw; }
+    }
+}
+
+internal sealed class PublishedAsyncValues<T, Policy, P>(Source<T> input, Func<T, P> convert)
+    : PublishedCursor<T, Policy, P>(input, convert), IAsyncEnumerable<P>, IAsyncEnumerator<P>
+    where T : unmanaged where Policy : struct, ReleaseItem<T>
+{
+    private CancellationToken token;
+    private CancellationTokenRegistration cancellation;
+    private TaskCompletionSource<bool>? pending;
+
+    public IAsyncEnumerator<P> GetAsyncEnumerator(CancellationToken token = default)
+    {
+        Claim();
+        this.token = token;
+        return this;
+    }
+
+    public ValueTask<bool> MoveNextAsync()
+    {
+        Check();
+        if (pending != null) throw new InvalidOperationException("Overlapping advance");
+        if (source == null) return new(false);
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            source.Request();
+            var flow = source.Worker;
+            if (flow == null || flow.Available) return new(Read());
+            var promise = pending = new TaskCompletionSource<bool>();
+            flow.Listen(Complete);
+            if (token.CanBeCanceled)
+                cancellation = token.UnsafeRegister(static state => {
+                    var self = (PublishedAsyncValues<T, Policy, P>)state!;
+                    self.Owner.Events.Post(self.Cancel, external: true);
+                }, this);
+            return new(promise.Task);
+        }
+        catch (Exception error)
+        {
+            Close();
+            return ValueTask.FromException<bool>(error);
+        }
+    }
+
+    private bool Read()
+    {
+        token.ThrowIfCancellationRequested();
+        return Accept(source!.Read(out var item), item);
+    }
+
+    // Flow.Listen posts to the owner. A queued notification can race close.
+    private void Complete()
+    {
+        var promise = pending;
+        if (promise == null) return;
+        pending = null;
+        cancellation.Unregister();
+        try { promise.SetResult(Read()); }
+        catch (Exception error)
+        {
+            try { Close(); }
+            catch (Exception failure) { promise.SetException(failure); return; }
+            if (error is OperationCanceledException) promise.SetCanceled(token);
+            else promise.SetException(error);
+        }
+    }
+
+    private void Cancel()
+    {
+        if (pending == null) return;
+        Close();
+    }
+
+    protected override void Close()
+    {
+        var promise = pending;
+        pending = null;
+        cancellation.Unregister();
+        if (source?.Worker is Flow flow) flow.Recipient = null;
+        try { base.Close(); }
+        catch (Exception error) when (promise != null)
+        {
+            promise.SetException(error);
+            return;
+        }
+        promise?.SetCanceled(token);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (source != null) { Check(); Close(); }
+        return default;
+    }
 }
