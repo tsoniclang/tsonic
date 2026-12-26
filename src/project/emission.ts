@@ -12,6 +12,7 @@ import { Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
+import { resolveLinks } from "../selection/links.js";
 import { selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
@@ -50,15 +51,12 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return refused(entries);
     const reach = new Reach(program, entries);
+    const links = resolveLinks(program, reach, options.links);
+    if (is<Refusal>(links)) return refused(links);
     const conflict = checkSymbols(program, reach);
     if (conflict !== null) return refused(conflict);
-    let attributes = createList<Mark>();
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const mark = resolved(program, options.markers, i);
-        if (is<Refusal>(mark)) return refused(mark);
-        appendRow(attributes, mark);
-    }
-    const layout = new Layout(program, move(attributes), options.test);
+    const layout = plan(program, options);
+    if (is<Refusal>(layout)) return refused(layout);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();
@@ -66,7 +64,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     let root = new Tree();
     notices(root, program, layout);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const reason = foreign(root, program, reach.externals.at(i), options.links, layout);
+        const reason = foreign(root, new Forms(program, layout), reach.externals.at(i), options.links, rowAt(links, i));
         if (reason !== null) return refused(reason);
     }
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
@@ -112,4 +110,14 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
         const mark = rowAt(layout.attributes, i);
         if (mark.kind === "notice") root.items.add(new Notice(program.attributes.at(i).label, mark.text));
     }
+}
+
+function plan(program: Program, options: RustOptions): Layout | Refusal {
+    let attributes = createList<Mark>();
+    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
+        const mark = resolved(program, options.markers, i);
+        if (is<Refusal>(mark)) return mark;
+        appendRow(attributes, mark);
+    }
+    return new Layout(program, move(attributes), options.test);
 }

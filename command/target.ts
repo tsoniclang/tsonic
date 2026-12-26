@@ -53,8 +53,7 @@ export class Rust implements Target {
         output.uses(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         if (output.refusals.count > 0) return;
         for (const file of this.files) output.uses(file);
-        links(this.reader, program, options, output);
-        if (output.refusals.count > 0) return;
+        links(this.reader, program, options);
         const emission = emitRust(program, options);
         const refused = emission.diagnostic;
         if (refused !== null) {

@@ -1,11 +1,10 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { is, type mut, type uint32 } from "@platform/core";
-import type { External } from "@program/rows/boundary";
+import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
-import { type Link, type Links, validPath } from "../../selection/links.js";
+import type { Link, Links } from "../../selection/links.js";
 import { externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
@@ -14,31 +13,13 @@ import { Effects, Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type Type, Parameter } from "../../tree/type.js";
-import type { Layout } from "../../layout/layout.js";
 import { Forms, contentType } from "../types/typing.js";
-
-function checked(program: Program, external: External, links: Links): Link | Refusal {
-    const site = siteOf(program, external.origin);
-    const link = links.find(external.rules.id);
-    if (link === null) return unsupported("RUST", "unlinked native function", site);
-    if (!validPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
-    if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
-    if (link.waits || !external.signature.content.owned()) return unsupported("RUST", "native conversion", site);
-    if (external.rules.effects.device !== null) return unsupported("RUST", "device function", site);
-    if (link.error !== "none" && link.error !== "failure" && link.error !== "debug" && link.error !== "name" && link.error !== "display") return unsupported("RUST", "native error conversion", site);
-    if (link.error !== "none" && !external.rules.effects.mayFail) {
-        return new Refusal("RUST_LINK", "A fallible native call needs a failure edge", site);
-    }
-    return link;
-}
 
 // One wrapper per closed external function. Callers retain the signature
 // verified by the shared compiler even when the Rust function is infallible.
-export function foreign(tree: mut<Tree>, program: Program, id: ExternalId, links: Links, layout: Layout): Refusal | null {
-    const forms = new Forms(program, layout);
+export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links, link: Link): Refusal | null {
+    const program: borrow<Program> = forms.program;
     const external = program.rows.externals.at(id);
-    const link = checked(program, external, links);
-    if (is<Refusal>(link)) return link;
     const signature = external.signature;
     const site = siteOf(program, external.origin);
     let parameters = new IdList<Parameter>();

@@ -519,7 +519,7 @@ A launch adds the device links selected in [part 9](09-kernels.md). Device-only 
 
     options -> exports -> reach -> links -> layout -> modules, names -> emit, printer -> root, manifest
 
-Every step before `emit` is finished for the whole program first. If one of them finds something, nothing is emitted. Layout does not depend on links, but both are refusals of the settings, so links come first.
+Every step before `emit` is finished for the whole program first. If one of them finds something, nothing is emitted. The command supplies available recipes. Only selection knows which declarations are reached. It checks missing, duplicate and incomplete recipes at the declaration and passes the checked rows to emission in reach order. Layout starts after this check.
 
     Cargo.toml                        in the root of the package, written by the user or by `new`
     src/                              the sources, with native files beside them
