@@ -198,3 +198,13 @@ known. Remove superseded paths in the same slice. Check that documentation,
 actual codes, examples, paths and installation instructions agree. An
 unproved language change is an owner question. A test result alone
 cannot settle it.
+
+### Native links and emission order in slice 8
+
+The reader describes CLR members. Emission still refuses a reached native
+call in `src/project/emission.ts`. Layout discovery currently happens while
+emitting methods, before `emitTypes`. In slice 8 implement `selectLinks` and
+`OutputNames`, collect the closed representations up front and follow
+[part 1](design/lld/01-output.md#2-files) by emitting types before each
+module's bodies. Check that each reachable link and layout has one owner
+before removing the refusal.
