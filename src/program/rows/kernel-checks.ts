@@ -1,4 +1,4 @@
-import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -100,15 +100,48 @@ export class KernelPlan {
     queries: List<FeatureUse>;
     guards: List<FeatureGuard>;
     requirements: List<FeatureUse>;
+    private paths: PairIndex;
     fields: List<CaptureField>;
+    // One-based links in insertion order for each (capture, path). A zero ends the list.
+    private starts: PairIndex;
+    private tails: Uint32Vector;
+    private links: Uint32Vector;
     accesses: List<KernelAccess>;
 
     constructor() {
         this.queries = createList<FeatureUse>();
         this.guards = createList<FeatureGuard>();
         this.requirements = createList<FeatureUse>();
+        this.paths = new PairIndex();
         this.fields = createList<CaptureField>();
+        this.starts = new PairIndex();
+        this.tails = new Uint32Vector(0xffff_ffff);
+        this.links = new Uint32Vector(0xffff_ffff);
         this.accesses = createList<KernelAccess>();
+    }
+
+    part(outer: uint32, position: uint32): uint32 | null { return this.paths.lookup(outer, position); }
+
+    field(this: mut<KernelPlan>, outer: uint32, position: uint32): uint32 {
+        const prior = this.paths.insert(outer, position, rowCount(this.fields) + 1);
+        if (prior !== null) return prior;
+        appendRow(this.fields, new CaptureField(outer, position));
+        return rowCount(this.fields);
+    }
+
+    firstAccess(capture: uint32, path: uint32): uint32 { return this.starts.lookup(capture, path) ?? 0; }
+    nextAccess(link: uint32): uint32 { return this.links.at(link - 1); }
+
+    record(this: mut<KernelPlan>, use: KernelAccess): void {
+        appendRow(this.accesses, use);
+        const link = rowCount(this.accesses);
+        this.links.append(0);
+        const first = this.starts.insert(use.capture, use.path, link);
+        this.tails.append(link);
+        if (first === null) return;
+        const last = this.tails.at(first - 1);
+        this.links.replace(last - 1, link);
+        this.tails.replace(first - 1, link);
     }
 
     query(this: mut<KernelPlan>, name: string, guard: uint32): void {

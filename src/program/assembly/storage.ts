@@ -24,7 +24,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import { Call as CallNode } from "../../syntax/nodes/expression.js";
 import type { Span } from "../../source/span.js";
 import { BodyList } from "../rows/body-list.js";
-import { CaptureField, type FeatureGuard, KernelAccess, type KernelPlan } from "../rows/kernel-checks.js";
+import { type CaptureField, type FeatureGuard, KernelAccess, type KernelPlan } from "../rows/kernel-checks.js";
 import type { Program } from "../rows/program.js";
 import { transferred } from "./features.js";
 import { argument } from "./functions.js";
@@ -46,15 +46,6 @@ export class Visit implements ImplicitlyCopyable {
     }
 }
 
-function field(plan: mut<KernelPlan>, outer: uint32, position: uint32): uint32 {
-    for (let i: uint32 = 0; i < rowCount(plan.fields); i += 1) {
-        const part = rowAt(plan.fields, i);
-        if (part.outer === outer && part.position === position) return i + 1;
-    }
-    appendRow(plan.fields, new CaptureField(outer, position));
-    return rowCount(plan.fields);
-}
-
 function coincide(plan: KernelPlan, left: uint32, right: uint32): boolean {
     for (let first = left; first !== 0; ) {
         const a = rowAt(plan.guards, first - 1);
@@ -70,15 +61,14 @@ function coincide(plan: KernelPlan, left: uint32, right: uint32): boolean {
 
 function recordAccess(plan: mut<KernelPlan>, use: KernelAccess, bindings: Bindings, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
-    for (let i: uint32 = 0; i < rowCount(plan.accesses); i += 1) {
-        const prior = rowAt(plan.accesses, i);
-        if (prior.capture !== use.capture || prior.path !== use.path) continue;
+    for (let link = plan.firstAccess(use.capture, use.path); link !== 0; link = plan.nextAccess(link)) {
+        const prior = rowAt(plan.accesses, link - 1);
         if ((prior.role === "read") === (use.role === "read")) continue;
         if (!coincide(plan, prior.guard, use.guard)) continue;
         reports.report(Finding.plain(issueKERNEL05, syntax.span(use.site.node), syntax.span(prior.site.node)));
         return false;
     }
-    appendRow(plan.accesses, use);
+    plan.record(use);
     return true;
 }
 
@@ -317,7 +307,7 @@ class Trace {
         let path: uint32 = 0;
         for (let part = source.path; part !== 0; ) {
             const step: CaptureField = rowAt(plan.fields, part - 1);
-            path = field(plan, path, step.position);
+            path = plan.field(path, step.position);
             part = step.outer;
         }
         this.found = true;
@@ -387,16 +377,16 @@ class Trace {
                     const path = paths.at(j);
                     if (index === null) {
                         if (!reports.admitWork(chargePublication, size, visits.site(source.visit))) return false;
-                        for (let n: uint32 = 1; n < size; n += 1) paths.append(field(plan, path, n));
+                        for (let n: uint32 = 1; n < size; n += 1) paths.append(plan.field(path, n));
                     }
-                    paths.replace(j, field(plan, path, index ?? 0));
+                    paths.replace(j, plan.field(path, index ?? 0));
                 }
             } else {
                 const position = is<FieldStep>(part) ? part.position : is<ArmStep>(part) ? part.type.position : null;
                 if (position === null) return false;
                 for (let j: uint32 = 0; j < count; j += 1) {
                     const path = paths.at(j);
-                    paths.replace(j, field(plan, path, position));
+                    paths.replace(j, plan.field(path, position));
                 }
             }
         }
