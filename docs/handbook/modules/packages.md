@@ -120,7 +120,7 @@ export function main(): void {}
 
 ```errors
 import { read } from "@tsonic/json/reader";
-                     ^ LINK07 "@tsonic/json/reader" No installed library and no library of the target has this name. No installed package provides the name @tsonic/json/reader. A package does with the name @tsonic/json in its package.json, or in its tsonic.json if it is written in Tsonic.
+                     ^ LINK07 "@tsonic/json/reader" No installed library and no library of the target has this name. Only the library @tsonic/json@0.3.0:node_modules/@tsonic/json itself can import @tsonic/json/reader.
 ```
 
 Use the public `parse` function above. Names of the language, such as `int32`, need no import at all. The names `tsonic` and those starting with `tsonic/` or `tsonic:` are reserved.
