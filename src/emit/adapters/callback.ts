@@ -14,6 +14,17 @@ import { contentType, type Forms, valueType } from "../types/typing.js";
 // ordinary link. A borrowed scalar uses the arrow ABI's by-value read.
 function argument(tree: mut<Tree>, forms: Forms, value: Id<Expression>, kind: string, side: Side): Id<Expression> | null {
     const name = side.type.name;
+    if (kind === "string" && name === "&") {
+        const text = tree.expressions.add(new Adapt(value, "from-string"));
+        return tree.expressions.add(new Address(text, false, true));
+    }
+    const inner = side.type.inner;
+    if (kind === "option(string)" && name === "Option" && inner !== null &&
+        tree.types.at(inner).name === "core::ptr::NonNull") {
+        const text = convert(tree, forms, value, kind, side);
+        if (text === null) return null;
+        return tree.expressions.add(new Adapt(text, "option-read"));
+    }
     if (kind === "&mut") return name === "&mut" ? value : null;
     if (kind === "&") return name === "&" ? value : tree.expressions.add(new Adapt(value, "copy"));
     if (kind === "ref-copy(copy)") {

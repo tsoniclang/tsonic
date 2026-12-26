@@ -9,12 +9,13 @@ import { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
-import { kindTask } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { kindCallable, kindTask } from "@types/domains/domains";
 import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
-import { closeLink, compareAt, Declaration, installed, Match } from "../libraries/native";
+import { closeLink, compareAt, CallbackShape, Declaration, installed, Match } from "../libraries/native";
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
@@ -80,6 +81,18 @@ function inputName(receiver: boolean, position: uint32): string {
     return receiver && position === 0 ? "this" : `arg${position}`;
 }
 
+function callbackShape(program: Program, type: TypeId, index: uint32, ownedInput: boolean): CallbackShape {
+    let shape = new CallbackShape(index, textOfType(program, program.types.resultType(type)), ownedInput);
+    for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
+        const field = program.types.input(type, i);
+        const text = textOfType(program, field.type);
+        if (field.access.mutable()) shape.inputs.add("mut<" + text + ">");
+        else if (field.access.owned()) shape.inputs.add("owned<" + text + ">");
+        else shape.inputs.add(text);
+    }
+    return move(shape);
+}
+
 function declaration(program: Program, row: External, module: string): Declaration {
     const signature = row.signature;
     const owner = row.application.owner;
@@ -109,6 +122,10 @@ function declaration(program: Program, row: External, module: string): Declarati
         let text = textOfType(program, input.type);
         if (input.content.mutable()) text = "mut<" + text + ">";
         else if (input.content.owned() && !program.types.kind(input.type).numeric() && text !== "boolean") text = "owned<" + text + ">";
+        if (program.types.kind(input.type).same(kindCallable) && !input.content.mutable() &&
+            program.types.resultBinding(input.type).access.value()) {
+            wanted.callbacks.add(callbackShape(program, input.type, i, input.content.owned()));
+        }
         wanted.input(inputName(signature.receiver, i), text);
     }
     return move(wanted);

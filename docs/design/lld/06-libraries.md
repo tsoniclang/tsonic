@@ -220,6 +220,13 @@ A link has the path of the function, one conversion for each input and the resul
     native(|| each(&*rows, |n| (f.code.call)(f.environment, n)));
 
 - The inputs of the closure get the conversions of results, and its result that of an input. Resolve Fn, FnMut and FnOnce at the conversion leaf, including a function returned by a callback or held in a transferred container. A function flowing in from Rust requires a separate ownership and failure contract for its environment. Refuse it until that contract is available.
+- Compare callback inputs by position, ignoring synthetic Rustdoc parameter names.
+  When Rust supplies `String` or `Option<String>` to a read parameter,
+  convert to an owned temporary and lend it only for the invocation.
+  An optional loan points into the converted option, never into the body
+  of its map closure. Owned parameters take the converted value instead.
+  The callback must return `Result<T, tsonic_runtime::Failure>` to carry
+  a failure across this boundary.
 - For `passes`, preserve the original failure through the closure and the enclosing call. Under shared part 14 a use with `accepts: "no"`, a cross-thread callback, missing thread information or overlapping calls that may mutate is LINK10, even when taking the function as a value. Keep unused declarations harmless. Apply the contract to nested callbacks and callbacks reached through results. `accepts: "kernel"` has its own path in [part 9](09-kernels.md).
 - **An owned function** moves into the closure as `Held(f)`, a type of the runtime whose `Drop` releases the value when the crate drops the closure. An error of this release has no caller and goes to `unhandled` ([part 5](05-tasks-and-threads.md#11-an-entry-that-waits)).
 - A panic in the crate while a function of the program is running ends at the `native` around the outer call. A function of the program itself never panics.

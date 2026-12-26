@@ -355,3 +355,24 @@ test("a synchronous native registration needs a loop through its callers", () =>
         assert.equal(project.files.some(file => file.text.includes("start::require(")), registration);
     }
 });
+
+test("a callback lends converted String and Option<String> until the call returns", () => {
+    const edge = input("edge", "export declare function notify(f: (message: string, code: string | null) => void): void;");
+    const facts = { fails: true, reenters: true, thread: "program", requires: "nothing",
+        inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }] };
+    edge.named = [{ name: "notify", id: "edge#notify", facts }];
+    const entry = input("entry", 'import { notify } from "./edge"; export function run(): void { notify((message: string, code: string | null): void => {}); }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkFunction(options, "edge#notify", "native::notify");
+    api.linkValue(options, "FnMut(string,option(string),direct)");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "failure", false);
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(root, /&tsonic_runtime::Text::from/);
+    assert.match(root, /\.as_ref\(\)\.map\(core::ptr::NonNull::from\)/);
+});

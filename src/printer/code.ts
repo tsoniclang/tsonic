@@ -407,6 +407,7 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     expression(out, tree, row.value);
     out.text(")");
     if (name === "future") out.text(" }");
+    else if (name === "option-read") out.text(".as_ref().map(core::ptr::NonNull::from)");
     else if (name === "option(borrow)") out.text(".map(core::ptr::NonNull::from)");
     else if (name === "option-block") out.text(".map(tsonic_runtime::Block::new)");
     else if (name === "option(copy)") out.text(".copied()");

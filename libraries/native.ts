@@ -25,7 +25,38 @@ function refused(module: string, reason: string): Library {
     return move(lib);
 }
 
+// Rustdoc signatures carry synthetic argument names. Match each position
+// against the checked callback, preserving the outer ownership mode.
+export class CallbackShape {
+    readonly position: uint32;
+    readonly result: string;
+    readonly ownedInput: boolean;
+    inputs: string[];
+
+    constructor(position: uint32, result: string, ownedInput: boolean) {
+        this.position = position;
+        this.result = result;
+        this.ownedInput = ownedInput;
+        this.inputs = [];
+    }
+
+    matches(actual: string): boolean {
+        let prefix = this.ownedInput ? "owned<(" : "(";
+        for (let i: uint32 = 0; i < this.inputs.count; i += 1) {
+            if (i !== 0) prefix += ", ";
+            prefix += `arg${i}: `;
+            const text = this.inputs[i];
+            const ownedText = "owned<" + text + ">";
+            if ((text === "string" || text === "string | null") && actual.startsWith(prefix + ownedText)) {
+                prefix += ownedText;
+            } else prefix += text;
+        }
+        return actual === prefix + ") => " + this.result + (this.ownedInput ? ">" : "");
+    }
+}
+
 export class Declaration {
+    callbacks: CallbackShape[];
     readonly path: string;
     readonly result: string;
     readonly fails: boolean;
@@ -39,6 +70,7 @@ export class Declaration {
     requires: string;
 
     constructor(path: string, ordinal: uint32, result: string, fails: boolean, waits: boolean) {
+        this.callbacks = [];
         this.path = ordinal === 0 ? path : `${path}_${ordinal}`;
         this.result = result;
         this.fails = fails;
@@ -184,7 +216,12 @@ function difference(declaration: Declaration, link: Link, checkBounds: boolean):
     if (link.unsafe && declaration.requires.isEmpty) { return "missing safety condition"; }
     for (let i: uint32 = 0; i < link.inputs.count; i += 1) {
         const actual = instantiate(link.inputs[i], link, declaration.names, false);
-        if (actual !== declaration.inputs[i]) { return `input ${i} needs ${actual}, found ${declaration.inputs[i]}`; }
+        if (actual === declaration.inputs[i]) continue;
+        let matches = false;
+        for (const shape of declaration.callbacks) {
+            if (shape.position === i && shape.matches(actual)) matches = true;
+        }
+        if (!matches) return `input ${i} needs ${actual}, found ${declaration.inputs[i]}`;
     }
     const result = instantiate(link.result, link, declaration.names, false);
     if (result !== declaration.result) { return "result needs " + result + ", found " + declaration.result; }

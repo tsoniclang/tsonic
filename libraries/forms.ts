@@ -210,7 +210,7 @@ export class Forms {
             let value = this.read(args[0], "result");
             if (value.failure !== "none") { return missing("nested Result"); }
             const err = nativePath(this.doc, j.get(args[1], "resolved_path"));
-            value.failure = err === "tsonic_runtime::Failure" ? "failure" : this.errorMode(args[1]);
+            value.failure = (err === "tsonic_runtime::Failure" || err === "tsonic_runtime::fault::Failure") ? "failure" : this.errorMode(args[1]);
             return move(value);
         }
         if (side === "result" && args.count === 1) {
@@ -420,6 +420,7 @@ export class Forms {
         let result = this.read(j.get(sig, "output"), "result");
         if (!result.error.isEmpty) { return move(result); }
         if (!result.origin.isEmpty) { return missing("callback with a borrowed result"); }
+        if (result.failure !== "failure") { return missing("callback must return Result<T, tsonic_runtime::Failure>"); }
         conversions.add(this.leaf(result));
         let fn = new Form("(" + params.join(", ") + ") => " + result.text, kind + "(" + conversions.join(",") + ")");
         fn.callback = kind;
