@@ -188,10 +188,12 @@ export class TextLiteral implements ImplicitlyCopyable {
 }
 
 export class TextCall {
+    brain: boolean[];
     optional: Type | null;
     readonly method: string;
     arguments: Operand[];
     constructor(method: string) {
+        this.brain = [];
         this.optional = null;
         this.method = method;
         this.arguments = [];

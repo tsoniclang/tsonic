@@ -182,7 +182,7 @@ this list against the checkout in both directions.
         files.ts
         numbers/
           Number.cs
-          NumberText.cs (not written yet)
+          NumberText.cs
           SmallFloat.cs
         sharing/
           Atomic.cs (not written yet)
@@ -202,7 +202,7 @@ this list against the checkout in both directions.
         text/
           Case.cs (not written yet)
           Encoding.cs
-          Format.cs (not written yet)
+          Format.cs
           Parse.cs (not written yet)
           Pattern.cs (not written yet)
           PatternCreate.cs (not written yet)

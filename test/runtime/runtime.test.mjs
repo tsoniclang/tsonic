@@ -84,7 +84,7 @@ class Probe
 
 test("positions keep the original text and reject invalid boundaries and UTF-8", () => {
     run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Position.cs",
-        "text/Encoding.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+        "text/Format.cs", "numbers/NumberText.cs", "text/Encoding.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages {
     internal const string Bounds = "index", Order = "order", Foreign = "foreign", Separator = "separator";
@@ -93,7 +93,7 @@ class Probe
 {
     static void Main()
     {
-        var source = Text.Concat([Text.Literal("β"), Text.Literal("𐀀")]);
+        var source = Text.Concat([Text.Part.Of(Text.Literal("β")), Text.Part.Of(Text.Literal("𐀀"))]);
         var at = Text.At16(source, 1).Value;
         if (Text.At16(source, 2).HasValue) throw new Exception();
         var part = Text.Slice(source, at);
@@ -129,6 +129,25 @@ class Probe
         map.ValueAt(map.Require(1)) = 22;
         if (map.Get(1) != 22 || map.Get(2) != null) throw new Exception();
         map.End();
+    }
+}`);
+});
+
+test("interpolation uses shortest digits at each input width", () => {
+    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Format.cs",
+        "numbers/NumberText.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+static class Messages { internal const string Order = "order", Separator = "separator"; }
+class Probe
+{
+    static void Main()
+    {
+        var text = Text.Concat([Text.Part.Of(1000000000000000.25), Text.Part.Of(false), Text.Part.Of(-0.0),
+            Text.Part.Of(1e-6), Text.Part.Of(1e21), Text.Part.Of(ulong.MaxValue), Text.Part.Brain(0x3dcd),
+            Text.Part.Of(double.Epsilon)]);
+        if (Text.Compare(text, Text.Literal("1000000000000000.2false-00.0000011e+21184467440737095516150.15e-324")) != 0)
+            throw new Exception();
+        text.End();
     }
 }`);
 });

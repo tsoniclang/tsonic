@@ -7,11 +7,11 @@ import type { Program } from "@program/rows/program";
 import { storage } from "../../layout/shape.js";
 import { tagged } from "../../layout/union.js";
 import { Type } from "../../tree/type.js";
-import { kindString } from "@types/domains/domains";
+import { kindBFloat16, kindString } from "@types/domains/domains";
 import { type BuiltIn, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16,
     builtNext, builtPrevious, builtCode, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
     builtStartsWith, builtEndsWith, builtCodeAt, builtUnits, builtWidth } from "@types/builtins/operations";
-import { Reference, TextCall, TextLiteral } from "../../tree/expression.js";
+import { Literal, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
@@ -69,9 +69,13 @@ export function joinText(program: Program, rows: BodyRows, row: Join): Assign | 
         const part = rows.taken.at(rows.pool.at(row.parts, i));
         let value = whole(program, part);
         if (is<Reference>(value)) {
-            if (!is<Id<Slot>>(part) || !program.types.kind(rows.slots.at(part).type).same(kindString)) return null;
-            value.take = true;
-        } else if (!is<TextLiteral>(value)) return null;
+            if (!is<Id<Slot>>(part)) return null;
+            const kind = program.types.kind(rows.slots.at(part).type);
+            value.take = kind.same(kindString);
+            call.brain.add(kind.same(kindBFloat16));
+        } else if (is<Literal>(value)) call.brain.add(value.type.keyword === "BFloat");
+        else if (is<TextLiteral>(value)) call.brain.add(false);
+        else return null;
         call.arguments.add(move(value));
     }
     let assign = new Assign(row.result.position, move(call));

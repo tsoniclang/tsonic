@@ -7,6 +7,10 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.small) files.add("numbers/SmallFloat.cs");
     if (used.addresses) files.add("storage/Cell.cs");
     if (used.objects || used.tables || used.collections || used.text) files.add("storage/Allocation.cs");
+    if (used.format) {
+        files.add("text/Format.cs");
+        files.add("numbers/NumberText.cs");
+    }
     if (used.encoding) files.add("text/Encoding.cs");
     if (used.positions) files.add("text/Position.cs");
     if (used.text) {

@@ -5,6 +5,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    format: boolean;
     tables: boolean;
     textKey: boolean;
     encoding: boolean;
@@ -19,6 +20,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.format = false;
         this.tables = false;
         this.textKey = false;
         this.encoding = false;
@@ -63,6 +65,7 @@ export class Runtime {
         if (is<TextLiteral>(value)) this.operand(value);
         if (is<TextCall>(value)) {
             this.text = true;
+            if (value.method === "Concat") this.format = true;
             if (value.method === "ToBytes" || value.method === "FromBytes") {
                 this.encoding = true;
                 this.collections = true;

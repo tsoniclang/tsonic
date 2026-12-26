@@ -44,32 +44,6 @@ internal unsafe partial struct Text
         this = next;
     }
 
-    // Each part is transferred after all operand expressions have been evaluated.
-    internal static Text Concat(ReadOnlySpan<Text> parts)
-    {
-        if (parts.IsEmpty) return default;
-        ulong total = 0;
-        foreach (ref readonly Text part in parts) total += part.units;
-        if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        Text prefix = parts[0];
-        if (total == 0) return default;
-        uint size = (uint)total;
-        bool reuse = prefix.first == 0 && TextBlock.Unique(prefix.block) && prefix.block->Capacity >= size;
-        ulong doubled = (ulong)prefix.units * 2;
-        uint reserve = (uint)Math.Min(uint.MaxValue, Math.Max(total, doubled));
-        var output = new Text { block = reuse ? prefix.block : TextBlock.Create(reserve, false), units = size };
-        uint next = reuse ? prefix.units : 0;
-        for (int i = reuse ? 1 : 0; i < parts.Length; ++i)
-        {
-            Text part = parts[i];
-            ulong bytes = (ulong)part.units * sizeof(char);
-            if (bytes != 0) Buffer.MemoryCopy(part.Data, output.Data + next, bytes, bytes);
-            next += part.units;
-            part.End();
-        }
-        return output;
-    }
-
     internal static bool IsEmpty(Text value) => value.units == 0;
     internal static uint Units(Text value) => value.units;
     internal static uint Width(uint code) => code < 0x10000 ? 1u : 2u;

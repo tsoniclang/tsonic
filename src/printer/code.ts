@@ -117,7 +117,12 @@ function widening(row: Widening): string {
 
 function runtimeExpression(call: TextCall | MapCall): string {
     let parts: string[] = [];
-    for (const argument of call.arguments) parts.add(operand(argument));
+    for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
+        const text = operand(call.arguments[i]);
+        if (is<TextCall>(call) && call.method === "Concat") {
+            parts.add(call.brain[i] ? `Text.Part.Brain((${text}).Bits)` : `Text.Part.Of(${text})`);
+        } else parts.add(text);
+    }
     const inputs = parts.join(", ");
     const name = is<MapCall>(call) ? operand(call.receiver) : "Text";
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
