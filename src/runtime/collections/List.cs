@@ -138,6 +138,9 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
         count = size;
     }
 
+    // The pending release keeps the allocation live until this slot ends.
+    internal ref T DetachLast() => ref data[--count];
+
     internal void DiscardLast()
     {
         if (count != 0) Policy.End(ref data[--count]);

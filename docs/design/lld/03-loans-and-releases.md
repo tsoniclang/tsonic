@@ -192,6 +192,10 @@ C# async and iterator constructs must keep the protection across it.
   Each row owns the remaining storage, action, next field or descending
   index, and needed dispatch data. Enter the hook once, save the next part
   before descending, and free the containing storage after the last part.
+  A recursive list detaches the final slot before pushing its address.
+  A recursive map scans backwards across tombstones and detaches the
+  last live entry. Its key claim ends on detachment. Only an empty parent
+  frees the backing. No child address survives the enclosing allocation.
   Keep the live backing stable. Hold a pending error outside the loop and
   continue after individual failures. Use depth-proportional memory and
   bounded native stack for arbitrary data chains. Closing a task or

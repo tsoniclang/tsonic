@@ -9,6 +9,13 @@ function step(lines: mut<string[]>, row: Routine): void {
     lines.add(`    private static void Step${row.method}(ref Pending pending)`);
     lines.add("    {");
     lines.add(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
+    const element = row.element;
+    if (element !== null) {
+        lines.add(`        if (v0.Count() != 0) pending.Push(${element}U, ref v0.DetachLast());`);
+        lines.add("        else { v0.End(); pending.Pop(); }");
+        lines.add("    }");
+        return;
+    }
     lines.add("        switch (pending.Advance())");
     lines.add("        {");
     let next: uint32 = 0;

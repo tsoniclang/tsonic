@@ -111,6 +111,6 @@ Keep the shared owners responsible for language rules and the reader responsible
 for library metadata. Add target selection, tree items and printer support with
 each shared row, plus paired handwritten cases and handbook examples. Use the
 cost gate in [part 8](08-tests.md). The first round waits for all four subjects
-and the existing synchronous work. Compare changed cases against that baseline.
+and completion of the language and library work. Compare changed cases against that baseline.
 Host program checks do not substitute for the device evidence in
 [part 9](09-kernels.md).

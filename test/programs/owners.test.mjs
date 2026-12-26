@@ -84,3 +84,25 @@ export function main(): void {
 }
 `);
 });
+
+test("recursive lists and maps drain from their last live element", () => {
+    run(`class Many { rows: Many[]; constructor() { this.rows = []; } }
+class Named {
+    rows: Map<int32, Named>;
+    constructor() { this.rows = new Map<int32, Named>(); }
+}
+export function main(): void {
+    let many = new Many();
+    let named = new Named();
+    for (let i: int32 = 0; i < 150000; i += 1) {
+        let outer = new Many();
+        outer.rows.add(move(many));
+        many = move(outer);
+        let other = new Named();
+        other.rows.set(i, move(named));
+        named = move(other);
+    }
+    while (many.rows.count !== 1 || named.rows.count !== 1) {}
+}
+`);
+});

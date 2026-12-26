@@ -7,7 +7,7 @@ Construction starts with scalar applications. The shared host checks these sourc
 
 Write the cases with their slice. During the initial implementation only
 check the target sources or compile a small, isolated .NET 11 program.
-Defer the first test round until the list below is empty for slices 1–5. Keep a failure as a small reproducible case.
+Defer all test rounds and measurement series until the language and library work is written and the coordinator starts the common round. Keep a failure as a small reproducible case.
 Use the shared compiler for language decisions. A missing shared fact
 goes back to its owner, with an example. Update the affected design before
 dependent code. No project recognition, second verifier, per-case waiver
@@ -37,8 +37,8 @@ A refusal is temporary. A successful source check does not close a row.
 | 3 | Throwing recursive cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 3 | Widening involving indirect or borrowed aggregate fields and mixed user cleanup | 3 |
 | 3 | Loans and element views inside aggregates that also own native storage | 3 |
-| 4 | Recursive containers, unpack of hooked elements, mixed aggregates and failing element release | 4 |
-| 4 | Recursive map values, composite lookups and failing replacement | 4 |
+| 4 | Unpack of hooked elements, mixed aggregates and failing element release | 4 |
+| 4 | Composite lookups and failing replacement | 4 |
 | 5 | External function values, owned captures with user hooks, managed captures and throwing environments | 5 |
 | 5 | Interface payloads with release actions, consuming receivers, returned interface loans, slice deliveries and implicit iteration | 5 |
 | 5 | Recursive shared owners, mixed payloads and failing destruction | 5 |
@@ -47,14 +47,14 @@ A refusal is temporary. A successful source check does not close a row.
 | 3 | Unfilled storage, pointers and allocator pairing | 3 |
 | 4 | Single unchecked access and checked test mode | 4 with device evidence in 11 |
 
-Take recursive lists and maps first in slice 4. Then handle erased
+After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.
 All must use bounded stack space across a mixed chain.
 
 Freeze current results first. Follow [part 10](design/lld/10-target-access.md)
-as shared contracts arrive. The first test round includes the paired cost suite in part 8 and covers closed cases in slices 1–5. Report an unfinished cost case as blocked, with the compiler diagnostic. Its gate is all
-items due by slice 5. Native providers, platform exports and suspension
-are tested with their owning later slices. Small inline array placement
+as shared contracts arrive. The first common test round includes the paired cost suite in part 8,
+all closed synchronous cases and the new target features. Report an unfinished
+cost case with the compiler diagnostic. Small inline array placement
 is a performance choice subject to measurements after semantic coverage.
 
 ## 2. Slices

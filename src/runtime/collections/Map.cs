@@ -37,6 +37,22 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
         this = default;
     }
 
+    // Called only while destroying the entire table. Links no longer
+    // participate in lookups. Each live entry is detached exactly once.
+    internal ref V DetachLast()
+    {
+        while (used != 0)
+        {
+            ref var entry = ref entries[--used];
+            if (!entry.Live) continue;
+            entry.Live = false;
+            --count;
+            Policy.End(ref entry.Key);
+            return ref entry.Value;
+        }
+        throw new InvalidOperationException();
+    }
+
     internal void Clear()
     {
         while (used != 0)

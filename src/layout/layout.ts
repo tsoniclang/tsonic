@@ -12,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { dataRecord, handleType, tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { blockKind, dataRecord, handleType, tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -21,6 +21,7 @@ export class Layout {
     readonly owners: SharedOwners;
     private done: Set<uint32>;
     private active: Set<uint32>;
+    containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
 
@@ -40,13 +41,18 @@ export class Layout {
         this.owners = new SharedOwners(program, bodies);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
+        this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const recursive = this.releasing.group(type) !== null;
-        if (recursive && (nativeBlock(program.types.kind(type)) || this.releasing.throws(type))) return null;
+        if (recursive && this.releasing.throws(type)) return null;
+        if (recursive && nativeBlock(program.types.kind(type))) {
+            if (!blockKind(program.types.kind(type)) && !program.types.kind(type).same(kindMap)) return null;
+            this.containers.add(type.position);
+        }
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
         let handle = handleType(program, type);
@@ -104,7 +110,8 @@ export class Layout {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
-            if (part === null || (part.storage() && !part.indirect) || part.view || part.keyword === "Fault") return false;
+            if (part === null || part.view || part.keyword === "Fault") return false;
+            if (part.storage() && !part.indirect && !part.block && !part.table) return false;
         }
         return true;
     }

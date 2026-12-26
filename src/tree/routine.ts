@@ -3,6 +3,7 @@ import type { Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
 export class Routine {
+    element: uint32 | null;
     readonly method: uint32;
     readonly result: Type;
     flags: uint32[];
@@ -19,6 +20,7 @@ export class Routine {
     statements: Statement[];
 
     constructor(method: uint32, result: Type) {
+        this.element = null;
         this.method = method;
         this.result = result;
         this.flags = [];

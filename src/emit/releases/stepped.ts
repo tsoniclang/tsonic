@@ -1,3 +1,4 @@
+import { kindMap } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
@@ -14,6 +15,13 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         let policy = new Routine(id, armType(program, type));
         stepRelease(program, layout.releasing, type, new Reference(0), policy, null);
         tree.policies.add(move(policy));
+    }
+    for (const id of layout.containers) {
+        const type = new Id<TypeRow>(id);
+        const element = program.types.argument(type, program.types.kind(type).same(kindMap) ? 1 : 0);
+        let step = new Routine(id, armType(program, type));
+        step.element = element.position;
+        tree.steps.add(move(step));
     }
     for (const type of layout.structs) {
         if (layout.releasing.group(type) === null) continue;
