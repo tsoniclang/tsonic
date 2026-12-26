@@ -71,7 +71,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
 
     internal static int MainProgram(Action entry)
     {
-        try { Run(entry); return 0; }
+        try { Run(entry); return Environment.ExitCode; }
         catch (Fault error) { Uncaught.Print(error); return 1; }
     }
 

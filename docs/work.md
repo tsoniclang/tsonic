@@ -386,3 +386,20 @@ refusal of foreign Send, cross-thread Post, liveness, end cancellation,
 late posts, exceptional exit and restoration of the previous context.
 Generated retained callback adapters still require explicit lifetime
 evidence. The context alone grants no right to retain a Tsonic loan.
+
+### Linux x64 NativeAOT comparison
+
+The first SDK callable set with successful execution comprises 3,659
+non-hosted and 97 hosted cases. Every one ran again in one of 21
+NativeAOT executables using the SDK batches' C# files with direct typed
+calls. All 5,266 observations agreed with both the expected answers and
+the SDK answers. The driver escapes Unicode line terminators for C#.
+The per-case table is in the local run directory `.temp/linux-x64.tsv`.
+FINN-1 remains a failed SDK compilation and was excluded from native
+execution. Compile-only and refused outputs are outside the comparison.
+These results precede the SynchronizationContext change.
+
+The SDK allocation probes count ordinary and aligned blocks in a staged
+runtime. After warming constants they measured ten failed constructions
+each with a text, list or reference field. All three returned to the
+baseline. Storage cleanup is independent of the presence of a user hook.

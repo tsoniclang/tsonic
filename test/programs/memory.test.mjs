@@ -177,3 +177,43 @@ export function main(): void {
     if (y.get(15) !== 65535 || y.get(18) !== 65535) throw new Error("high");
 }`);
 });
+
+for (const [type,init] of [["string",'name + "!"'], ["int32[]","[1,2,3]"], ["Box","new Box(name)"]]) {
+    test("failed construction frees native field " + type, () => {
+        const cwd = mkdtempSync(join(tmpdir(),"csharp partial "));
+        application(cwd);
+        mkdirSync(join(cwd,"src"));
+        writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+        writeFileSync(join(cwd,"src/main.ts"), `@reference class Box {
+    name: string;
+    constructor(name: string) { this.name = name + "!"; }
+}
+class Pair {
+    first: ${type};
+    second: int32;
+    constructor(name: string, divisor: int32) { this.first = ${init}; this.second = 10 / divisor; }
+}
+export function main(): void {
+    try { const pair = new Pair("value", 0); }
+    catch (error) { return; }
+    throw new Error("missing error");
+}`);
+        execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],{cwd,timeout:30000});
+        const file = join(cwd,"out/csharp/runtime/storage/Allocation.cs");
+        const source = readFileSync(file,"utf8")
+            .replace("    internal static T* Create","    internal static long Live;\n    internal static T* Create")
+            .replaceAll("            return ", "            Live++; return ")
+            .replace(/=> NativeMemory\.(AlignedFree|Free)\(data\);/g,"{ if (data != null) Live--; NativeMemory.$1(data); }");
+        writeFileSync(file,source);
+        writeFileSync(join(cwd,"Probe.cs"),`namespace Tsonic.Generated;
+static class Probe {
+    public static void Main() {
+        Start.Main(); // initialize process-lifetime constants
+        var before = Allocation.Live;
+        for (int i = 0; i < 10; i++) Start.Main();
+        if (Allocation.Live != before) throw new System.Exception("live delta " + (Allocation.Live - before));
+    }
+}`);
+        execFileSync("dotnet",["run","--project","Example.csproj","-p:StartupObject=Tsonic.Generated.Probe"],{cwd,timeout:45000});
+    });
+}

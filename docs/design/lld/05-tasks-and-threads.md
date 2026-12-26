@@ -278,3 +278,7 @@ remaining operations and drains internal disposal notifications. External
 posts after admission ends retain no references. Native duties stay with
 the provider until delivery or cancellation as specified in
 [part 6](06-libraries.md#5-facts-loans-and-callbacks).
+
+A hosted entry that completes normally returns Environment.ExitCode after
+the loop ends, matching an ordinary void Main. An uncaught program failure
+exits with status 1. Worker providers own parent-channel termination.
