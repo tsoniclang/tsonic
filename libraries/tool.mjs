@@ -195,20 +195,20 @@ function inspect(folder, alias, compiler, target) {
     const { pkg, lib, features } = selected;
     const before = snapshot(graph, selected, compiler, target);
     const base = join(folder, "target/tsonic/read", before.key);
-    const cache = join(base, "signature.json");
+    const cache = join(base, "signature-private.json");
     let text;
     if (before.reusable && existsSync(cache)) text = readFileSync(cache, "utf8");
     else {
         mkdirSync(base, { recursive: true });
         const work = mkdtempSync(join(base, "inspection-"));
         run(folder, "cargo", ["rustdoc", ...intermediates(folder, graph, compiler, target), "--locked", "--offline", "--package", pkg.id, "--lib",
-            ...graph.workspace_members.includes(pkg.id) ? featureArgs(features) : [], "--target", target, "--target-dir", work, "--", "-Z", "unstable-options", "--output-format", "json"], true);
+            ...graph.workspace_members.includes(pkg.id) ? featureArgs(features) : [], "--target", target, "--target-dir", work, "--", "-Z", "unstable-options", "--document-private-items", "--document-hidden-items", "--output-format", "json"], true);
         text = readFileSync(join(work, target, "doc", lib.name + ".json"), "utf8");
         const after = snapshot(metadata(folder, target), selected, compiler, target);
         if (after.key !== before.key) throw Error("Dependency inputs changed during documentation inspection");
         if (before.reusable && after.reusable) {
             JSON.parse(text);
-            const temporary = join(work, "signature.json");
+            const temporary = join(work, "signature-private.json");
             writeFileSync(temporary, text);
             renameSync(temporary, cache);
         }
@@ -394,7 +394,7 @@ export function application(folder, modules) {
         if (JSON.stringify(dependencies(probe, work)) !== JSON.stringify(dependencies(graph, folder)))
             throw Error("Native probe does not reproduce the locked dependency graph");
         run(work, "cargo", ["rustdoc", ...intermediates(folder, graph, compiler, target), "--lib", "--locked", "--offline", "--target", target,
-            "--target-dir", work, "--", "-Z", "unstable-options", "--output-format", "json"], true);
+            "--target-dir", work, "--", "-Z", "unstable-options", "--document-private-items", "--document-hidden-items", "--output-format", "json"], true);
         if (files.some((file, i) => digest(readFileSync(file)) !== before[i])) throw Error("Native inputs changed");
         const text = readFileSync(join(work, target, "doc/tsonic_probe.json"), "utf8");
         return result({ files, text, identity: pkg.id + "#" + digest(JSON.stringify([compiler, target, before, lines])) });

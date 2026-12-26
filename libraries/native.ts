@@ -202,12 +202,14 @@ function signature(receiver: boolean, inputs: string[], result: string, waits: b
 function disagreement(declaration: Declaration, link: Link, reason: string): string {
     const expected = signature(declaration.receiver, declaration.inputs, declaration.result, declaration.waits, declaration.fails);
     const found = signature(link.receiver, link.inputs, link.result, link.waits, link.immediate !== "none" || link.error !== "none");
+    if (expected === found) return declaration.path + ": " + reason + ". Signature " + expected;
     return declaration.path + ": " + reason + ". Expected " + expected + " from the declaration, found " + found + " in Rust.";
 }
 
 function difference(declaration: Declaration, link: Link, checkBounds: boolean): string {
     if (link.receiver !== declaration.receiver) { return "receiver mode"; }
-    if (link.inputs.count !== declaration.inputs.count || declaration.names.count !== link.names.count) { return "input count"; }
+    if (link.inputs.count !== declaration.inputs.count) return "input count";
+    if (declaration.names.count !== link.names.count) return `expected ${declaration.names.count} input names, found ${link.names.count}`;
     if (link.immediate !== "none" && !declaration.fails) { return "undeclared failure"; }
     if (link.waits !== declaration.waits) { return "waiting for the result"; }
     if (link.unsafe && declaration.requires.isEmpty) { return "missing safety condition"; }

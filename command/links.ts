@@ -1,3 +1,4 @@
+import { attrCname } from "@program/rows/attributes";
 import type { ClassLayout } from "@core/storage/layout";
 import { dependency, feature } from "../libraries/tool";
 import { Output } from "@command/output/output";
@@ -53,6 +54,14 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
     if (output.refusals.count > 0) return "";
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
+        const core = row.core;
+        if (core !== null && core.same(attrCname)) {
+            const name = program.attributes.text(row);
+            if (reader.symbols.has(name)) {
+                const site = siteOf(program, row.site);
+                output.refuseAt(site.instance, site.source, site.start, "RUST_ATTRIBUTE", "Native Rust already exports the C symbol " + name);
+            }
+        }
         if (!row.library) continue;
         const marker = reader.marker(row.marker);
         if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
@@ -235,7 +244,7 @@ class NativeFiles {
 
     dependencies(this: mut<NativeFiles>, plan: Plan, reader: mut<Reader>, output: mut<Output>): void {
         for (const entry of this.paths) reader.files.add(entry.key);
-        if (this.modules.count > 0) this.libraries = applicationModules(plan.folder, this.modules, reader.files);
+        if (this.modules.count > 0) this.libraries = applicationModules(plan.folder, this.modules, reader);
         let aliases = new Map<string, string>();
         let names = new Map<string, string>();
         for (const item of this.packages) {
@@ -265,7 +274,7 @@ class NativeFiles {
                 paths.add(item.path);
                 modules.add(name.isEmpty ? pair.value : pair.value + "::" + name);
             }
-            let group = installedModules(plan.folder, pair.value, modules, reader.files);
+            let group = installedModules(plan.folder, pair.value, modules, reader);
             while (group.count > 0) {
                 const last = group.count - 1;
                 this.paths.set(paths[last], this.libraries.count);

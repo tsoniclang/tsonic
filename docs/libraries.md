@@ -253,3 +253,23 @@ child environment snapshots use this table. Release the lock before
 starting a child or invoking user code. Set the child environment on
 its command. Never mutate the host environment with `set_var` or
 `remove_var` while native libraries and worker threads may read it.
+
+## CPU vectors, memory and pointers
+
+Use the Rust entries in the shared `libs` packages. Each package lists
+Rust in `tsonic.json` and uses `src/native.rs` as its crate root.
+Paths here are relative to the package.
+
+- `@tsonic/simd` checks indexes and slice extents in `src/vector.ts`.
+  `src/vector.rs:152–258` indexes lanes in array order, selects by mask
+  and interprets gather positions as element indexes. Integer shifts
+  wrap the distance in `src/whole.rs:10`.
+- `@tsonic/memory` provides unfilled lists and arrays for Plain values.
+  `src/index.rs:9–38` initializes zero-valid storage before exposing a
+  typed value. No user allocator is an input of these two operations.
+- `@tsonic/pointers` stores the selected allocator in AllocatedList and
+  AllocatedBox. `src/index.ts:49–67` allocates before replacing a block,
+  copies only the initialized prefix and increments length after writing.
+  Lines 87–116 release the original capacity or single element through
+  that allocator. Only Heap uses the global allocation pair in
+  `src/index.rs:46–72`. Plain elements require no per-element drop.

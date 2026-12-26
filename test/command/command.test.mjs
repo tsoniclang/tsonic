@@ -571,3 +571,28 @@ pub fn nested() -> Result<Result<i32,String>,String> { Ok(Ok(1)) }
         }
     }
 });
+
+test("private and public native C names are reserved before output", async () => {
+    for (const command of await commandsForInputs()) {
+        const app = mkdtempSync(join(tmpdir(), "rust symbols "));
+        const write = project(app);
+        write("src/render.rs", `
+pub fn render(n:i32)->i32 { n }
+#[unsafe(no_mangle)] pub extern "C" fn exposed() {}
+#[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
+`);
+        const main = name => `import { render } from "./render";
+attr(cname("${name}")); export function twice(n: int32): int32 { return n + n; }
+export function main(): void { const x = render(twice(1)); }`;
+        write("src/main.ts", main("available"));
+        commandResult(command, app, "build", 0);
+        const file = join(app, "out/rust/main.rs");
+        const before = readFileSync(file, "utf8");
+        for (const name of ["exposed", "occupied"]) {
+            write("src/main.ts", main(name));
+            const report = commandResult(command, app, "build", 1);
+            assert.match(report, new RegExp("main.ts:.*RUST_ATTRIBUTE.*" + name));
+            assert.equal(readFileSync(file, "utf8"), before);
+        }
+    }
+});

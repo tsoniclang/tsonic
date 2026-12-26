@@ -25,26 +25,40 @@ function header(lib: mut<Library>, rows: string[]): uint32 {
     return count + 7;
 }
 
-function selected(module: string, rows: owned<string[]>, requested: string[], files: mut<Set<string>>): Library {
+function selected(module: string, rows: owned<string[]>, requested: string[], reader: mut<Reader>): Library {
     const modules: string[] = [module];
-    let result = indexed(module.split("::")[0], move(rows), modules, requested, files);
+    let result = indexed(module.split("::")[0], move(rows), modules, requested, reader);
     return result.remove(0);
 }
 
-export function applicationModules(folder: string, modules: string[], files: mut<Set<string>>): Library[] {
+export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
     let paths: string[] = [];
     for (let i: uint32 = 0; i < modules.count; i += 2) paths.add("crate::" + modules[i]);
     const all: string[] = [];
-    return indexed("crate", application(folder, modules), paths, all, files);
+    return indexed("crate", application(folder, modules), paths, all, reader);
 }
 
-export function installedModules(folder: string, alias: string, modules: string[], files: mut<Set<string>>): Library[] {
+export function installedModules(folder: string, alias: string, modules: string[], reader: mut<Reader>): Library[] {
     const all: string[] = [];
-    return indexed(alias, documentation(folder, alias), modules, all, files);
+    return indexed(alias, documentation(folder, alias), modules, all, reader);
+}
+
+// A private item can export an unmangled linker symbol. Restrict the scan
+// to this crate, independently of the public paths exposed by Homes.
+function collectSymbols(j: Json, symbols: mut<Set<string>>): void {
+    const index = j.get(j.root, "index");
+    for (let item = j.first(index); item !== 0; item = j.next(index, item)) {
+        if (j.field(item, "crate_id") !== "0") continue;
+        const attrs = j.get(item, "attrs");
+        for (let attr = j.first(attrs); attr !== 0; attr = j.next(attrs, attr)) {
+            const name = j.text(attr) === "no_mangle" ? j.field(item, "name") : j.field(attr, "export_name");
+            if (!name.isEmpty) symbols.add(name);
+        }
+    }
 }
 
 // Each crate has one document per inspection. All its reached modules use the same index.
-function indexed(root: string, rows: owned<string[]>, modules: string[], requested: string[], files: mut<Set<string>>): Library[] {
+function indexed(root: string, rows: owned<string[]>, modules: string[], requested: string[], reader: mut<Reader>): Library[] {
     let result: Library[] = [];
     let offset: uint32 = 0;
     for (const path of modules) {
@@ -53,8 +67,9 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
         result.add(move(lib));
     }
     if (offset === 0) return move(result);
-    for (let i: uint32 = 7; i < offset; i += 1) files.add(rows[i]);
+    for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
     const doc = new Document(new Json(move(rows), offset));
+    if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
     const homes = new Homes(doc, root);
     for (let i: uint32 = 0; i < result.count; i += 1) inModule(result[i], doc, homes, requested);
     return move(result);
@@ -86,6 +101,7 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
 
 export class Reader {
     files: Set<string>;
+    symbols: Set<string>;
     crates: Crate[];
     private described: Set<string>;
 
@@ -99,6 +115,7 @@ export class Reader {
 
     constructor() {
         this.files = new Set<string>();
+        this.symbols = new Set<string>();
         this.crates = [];
         this.described = new Set<string>();
         this.ids = new Map<string, uint32>();
@@ -113,11 +130,11 @@ export class Reader {
     select(this: mut<Reader>, folder: string, specifier: string, requested: string[]): Library {
         let parts = specifier.split("::");
         parts[0] = parts[0].replaceAll("-", "_");
-        let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested, this.files);
+        let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested, this);
         this.remember(lib);
         if (!lib.redirect.isEmpty) {
             const destination = lib.redirect;
-            lib = selected(destination, documentation(folder, destination.split("::")[0]), requested, this.files);
+            lib = selected(destination, documentation(folder, destination.split("::")[0]), requested, this);
             this.remember(lib);
         }
         for (const item of lib.items) {

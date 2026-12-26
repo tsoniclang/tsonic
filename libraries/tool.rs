@@ -306,7 +306,7 @@ pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
         let config = intermediates(&root, &graph, &compiler, &triple)?;
         let mut args = vec!["rustdoc", "--lib", "--locked", "--offline", "--target", &triple];
         if !config.is_empty() { args.extend(["--config", &config]); }
-        args.extend(["--target-dir", path(work)?, "--", "-Z", "unstable-options", "--output-format", "json"]);
+        args.extend(["--target-dir", path(work)?, "--", "-Z", "unstable-options", "--document-private-items", "--document-hidden-items", "--output-format", "json"]);
         run(work, "cargo", &args, true)?;
         if hashes(&files)? != before { return Err("Native inputs changed".into()); }
         let data = fs::read_to_string(work.join(&triple).join("doc/tsonic_probe.json"))?;
@@ -408,7 +408,7 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
     let (pkg, lib, features) = selected(&graph, root, alias)?;
     let (files, key, checksum) = snapshot(&graph, pkg, compiler, triple)?;
     let base = root.join("target/tsonic/read").join(&key);
-    let cached = base.join("signature.json");
+    let cached = base.join("signature-private.json");
     let id = string(&pkg["id"])?;
     let contents = if !files.uncertain && cached.exists() {
         fs::read_to_string(cached)?
@@ -423,7 +423,7 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
             args.push("--no-default-features");
             if !enabled.is_empty() { args.extend(["--features", &enabled]); }
         }
-        args.extend(["--target", triple, "--target-dir", path(work.path())?, "--", "-Z", "unstable-options", "--output-format", "json"]);
+        args.extend(["--target", triple, "--target-dir", path(work.path())?, "--", "-Z", "unstable-options", "--document-private-items", "--document-hidden-items", "--output-format", "json"]);
         run(root, "cargo", &args, true)?;
         let doc = work.path().join(triple).join("doc").join(format!("{}.json", string(&lib["name"])?));
         let contents = fs::read_to_string(&doc)?;

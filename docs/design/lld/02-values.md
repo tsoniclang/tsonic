@@ -394,8 +394,13 @@ Read argument names, values and sites from the arena. Shared diagnostics
 ATTR01–03 precede emission. Reject class alignment above 536870912 bytes
 and unsupported record alignment. Reserve C names across closed instances
 and native inputs. Require a non-generic synchronous infallible function
-with C-compatible arguments and result. Native collision checks and separate
-aligned alias layouts are still missing. General imported macros with typed
+with C-compatible arguments and result. The reader collects no_mangle and export_name from the inspected
+crate's Rustdoc index, including private and hidden definitions. Its
+cache is separate from public-only documentation. Reject a conflicting
+cname at its attribute before writing. Visibility still controls imports.
+Symbols contributed solely by binary objects, build scripts or transitive
+crates outside these documents require the final native linker.
+A structural alias has no independent layout. Use a class for alignment. General imported macros with typed
 arguments still require descriptor support.
 
 Use [Bound.check(test)](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md)
