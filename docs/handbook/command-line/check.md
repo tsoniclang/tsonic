@@ -20,7 +20,9 @@ export function stock(): int32 { return 10; }
 import { stock } from "./stock.ts";
 
 export function main(): void {
-    if (stock() < 1) throw new Error("No stock");
+    if (stock() < 1) {
+        throw new Error("No stock");
+    }
 }
 ```
 

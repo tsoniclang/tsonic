@@ -24,7 +24,12 @@ Start with a nonempty buffer whose length is a power of two. Each thread reads t
 import { type Buffer, type Gpu } from "gpu:core";
 
 // One step of a reduction: `to` has half as many elements as `from`.
-function halve(gpu: Gpu, from: Buffer<float32>, to: Buffer<float32>, join: (a: float32, b: float32) => float32): void {
+function halve(
+    gpu: Gpu,
+    from: Buffer<float32>,
+    to: Buffer<float32>,
+    join: (a: float32, b: float32) => float32
+): void {
     gpu.each(from.count / 2, at => {
         const all = at.read(from);
         at.set(to, join(all[at.index * 2], all[at.index * 2 + 1]));
@@ -32,7 +37,10 @@ function halve(gpu: Gpu, from: Buffer<float32>, to: Buffer<float32>, join: (a: f
 }
 
 // The largest value. The number of elements is a power of two.
-export async function largest(gpu: Gpu, values: Buffer<float32>): Task<float32> {
+export async function largest(
+    gpu: Gpu,
+    values: Buffer<float32>
+): Task<float32> {
     let from = values;
     while (from.count > 1) {
         const to = gpu.empty<float32>(from.count / 2);

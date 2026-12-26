@@ -20,7 +20,7 @@ A [compile-time expression](../compile-time/comptime.md) runs in the compiler. A
 
 ```ts {file="index.ts" call="total()" gives="6"}
 function tiers(rows: int32): int32 {
-    if (rows === 0) return 0;
+    if (rows === 0) { return 0; }
     return rows + tiers(rows - 1);
 }
 
@@ -32,7 +32,8 @@ export function total(): int32 {
 With `comptime(tiers(300))` on the same line, the next call would need more than 256 open calls. The compiler stops and reports the limit.
 
 ```text
-The budget for evaluationFrames is exceeded during constant: 256 used, 1 requested, 256 allowed.
+The budget for evaluationFrames is exceeded during constant: 256 used, 1
+requested, 256 allowed.
   at src/index.ts:3:19, 255 times
   at src/index.ts:7:21
   at src/index.ts:7:12
@@ -47,7 +48,9 @@ The number of rows can change while one calculation stays open. A loop carries t
 ```ts {file="index.ts" call="total()" gives="45150"}
 function tiers(rows: int32): int32 {
     let seats = 0;
-    for (let row = 1; row <= rows; row += 1) seats += row;
+    for (let row = 1; row <= rows; row += 1) {
+        seats += row;
+    }
     return seats;
 }
 
@@ -60,7 +63,9 @@ The loop still costs steps. If the program learns the number of rows only after 
 
 ```ts {file="rows.ts" call="seats(300)" gives="45150"}
 export function seats(rows: int32): int32 {
-    if (rows < 0 || rows > 300) throw new Error("Invalid hall size");
+    if (rows < 0 || rows > 300) {
+        throw new Error("Invalid hall size");
+    }
     return rows * (rows + 1) / 2;
 }
 ```

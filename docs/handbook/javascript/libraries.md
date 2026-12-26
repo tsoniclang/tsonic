@@ -19,11 +19,22 @@ The name `js:globals` selects a module of `@tsonic/globals-js`. Install this pac
 For a name outside the installed Tsonic libraries, the JavaScript target reads the package's TypeScript declarations. For example, a package describing a function from `number` to `number` gives Tsonic a function from `float64` to `float64`. Here a small installed package contains an implementation and its declaration.
 
 ```json {file="package.json" project="measure" target="js"}
-{ "private": true, "type": "module", "dependencies": { "measures": "1.0.0" } }
+{
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "measures": "1.0.0"
+    }
+}
 ```
 
 ```json {file="node_modules/measures/package.json" project="measure" target="js"}
-{ "name": "measures", "version": "1.0.0", "type": "module", "types": "index.d.ts" }
+{
+    "name": "measures",
+    "version": "1.0.0",
+    "type": "module",
+    "types": "index.d.ts"
+}
 ```
 
 ```js {file="node_modules/measures/index.js" project="measure" target="js"}
@@ -43,7 +54,9 @@ import { metres } from "measures";
 
 export function main(): void {
     const distance: float64 = metres(1.5);
-    if (distance !== 1500.0) throw new Error("Unexpected length");
+    if (distance !== 1500.0) {
+        throw new Error("Unexpected length");
+    }
 }
 ```
 

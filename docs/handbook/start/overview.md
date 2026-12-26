@@ -66,7 +66,9 @@ A price of zero and an unknown price are different. The type `int32 | null` admi
 
 ```ts {file="label.ts" call="[label(0), label(null)]" gives='["0 cents", "Ask at the counter"]'}
 export function label(price: int32 | null): string {
-    if (price === null) return "Ask at the counter";
+    if (price === null) {
+        return "Ask at the counter";
+    }
     return `${price} cents`;
 }
 ```
@@ -96,7 +98,7 @@ Write `mut<Stock>` to borrow the record for a change. At the call, the compiler 
 type Stock = { left: int32 };
 
 function sell(stock: mut<Stock>): void {
-    if (stock.left > 0) stock.left -= 1;
+    if (stock.left > 0) { stock.left -= 1; }
 }
 
 export function afterSale(): int32 {
@@ -115,7 +117,9 @@ In a fixed array the size is part of the type. A function can use that size as a
 ```ts {file="sales.ts" call="sales()" gives="12"}
 function sum<N extends comptime<uint32>>(days: int32[N]): int32 {
     let result = 0;
-    for (const count of days) result = checked(result + count);
+    for (const count of days) {
+        result = checked(result + count);
+    }
     return result;
 }
 
@@ -147,7 +151,7 @@ export function order(text: string): string {
     for (const line of lines) {
         number += 1;
         const entry = line.trim();
-        if (entry.isEmpty) continue;
+        if (entry.isEmpty) { continue; }
 
         const count = uint32.parse(entry);
         if (count === null) {

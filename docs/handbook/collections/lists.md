@@ -70,7 +70,7 @@ export function selected(): uint32 {
     const sizes = [3, 10, 7, 20];
     let large: int32[] = [];
     for (const size of sizes) {
-        if (size >= 10) large.add(size);
+        if (size >= 10) { large.add(size); }
     }
     return large.count;
 }

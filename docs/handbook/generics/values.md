@@ -11,7 +11,9 @@ Write `N extends comptime<uint32>` to give a name to a size. The argument `3` fi
 ```ts {file="row.ts" call='third()' gives='9'}
 function filled<N extends comptime<uint32>>(value: int32): int32[N] {
     let result = new int32[N]();
-    for (let i: uint32 = 0; i < N; i++) result[i] = value;
+    for (let i: uint32 = 0; i < N; i++) {
+        result[i] = value;
+    }
     return move(result);
 }
 
@@ -41,7 +43,10 @@ export function count(): uint32 {
 Use the same parameter on both inputs. A mismatch prevents the call before an index can go out of range.
 
 ```ts {file="pair.ts" refused="CALL06"}
-function length<N extends comptime<uint32>>(a: int32[N], b: int32[N]): uint32 {
+function length<N extends comptime<uint32>>(
+    a: int32[N],
+    b: int32[N]
+): uint32 {
     return N;
 }
 
@@ -60,7 +65,10 @@ return length(left, right);
 With matching lengths, one bound covers both rows throughout the calculation.
 
 ```ts {file="sum.ts" call='cost()' gives='550'}
-function total<N extends comptime<uint32>>(units: int32[N], prices: int32[N]): int32 {
+function total<N extends comptime<uint32>>(
+    units: int32[N],
+    prices: int32[N]
+): int32 {
     let sum = 0;
     for (let i: uint32 = 0; i < N; i++) {
         sum += units[i] * prices[i];

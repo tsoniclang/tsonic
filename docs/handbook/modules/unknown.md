@@ -54,14 +54,15 @@ An unknown can contain no value. `isAbsent` answers that question. In `Unknown |
 
 ```ts {file="name.ts" call="names()" gives='"Missing, Empty, Tea"'}
 function name(value: Unknown | null): string {
-    if (value === null) return "Missing";
-    if (value.isAbsent()) return "Empty";
+    if (value === null) { return "Missing"; }
+    if (value.isAbsent()) { return "Empty"; }
     return value.asString() ?? "Wrong type";
 }
 
 export function names(): string {
     const empty = Unknown.from(null);
-    return name(null) + ", " + name(empty) + ", " + name(Unknown.from("Tea"));
+    return name(null) + ", " +
+        name(empty) + ", " + name(Unknown.from("Tea"));
 }
 ```
 
@@ -88,12 +89,14 @@ Give defaults to absent preferences and reject malformed ones. This reader disti
 
 ```ts {file="preferences.ts" call='[settings(true), settings(false)]' gives='["Tea 20", "Menu 10"]'}
 function title(text: string | null): Unknown {
-    if (text === null) return Unknown.from(null);
+    if (text === null) {
+        return Unknown.from(null);
+    }
     return Unknown.from(text);
 }
 
 function pageSize(input: Unknown): int32 {
-    if (input.isAbsent()) return 10;
+    if (input.isAbsent()) { return 10; }
     const size = input.asNumber<int32>();
     if (size === null || size < 1) {
         throw new Error("Invalid size");

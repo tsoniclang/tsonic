@@ -65,7 +65,7 @@ function reduce(price: mut<int32>): void {
 export function offer(drink: string): int32 | null {
     let prices = new Map<string, int32>();
     prices.set("Tea", 125);
-    if (!prices.has(drink)) return null;
+    if (!prices.has(drink)) { return null; }
     reduce(prices[drink]);
     return prices[drink];
 }
@@ -93,9 +93,11 @@ When the value type can itself contain `null`, `get`, `replace` and `remove` are
 export function status(drink: string): string {
     let prices = new Map<string, int32 | null>();
     prices.set("Tea", null);
-    if (!prices.has(drink)) return "Unknown drink";
+    if (!prices.has(drink)) {
+        return "Unknown drink";
+    }
     const price = prices[drink];
-    if (price === null) return "Set price";
+    if (price === null) { return "Set price"; }
     return `${price} cents`;
 }
 ```
@@ -109,7 +111,7 @@ export function table(): string {
     let orders = new Map<string, string[]>();
     orders.set("6", ["Tea", "Water"]);
     const drinks = orders.get("6");
-    if (drinks === null) return "Empty";
+    if (drinks === null) { return "Empty"; }
     return drinks.join(", ");
 }
 ```

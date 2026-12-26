@@ -25,10 +25,16 @@ A single thread that stops can leave other threads waiting at a barrier. Instead
 ```ts {file="invert.ts" result="compiles"}
 import { type Buffer, type Gpu } from "gpu:core";
 
-export async function invert(gpu: Gpu, values: Buffer<float32>, out: Buffer<float32>): Task<void> {
+export async function invert(
+    gpu: Gpu,
+    values: Buffer<float32>,
+    out: Buffer<float32>
+): Task<void> {
     gpu.each(values.count, at => {
         const value = at.read(values)[at.index];
-        if (value === 0) at.fail("Zero has no inverse");
+        if (value === 0) {
+            at.fail("Zero has no inverse");
+        }
         at.set(out, 1 / value);
     });
     await gpu.done();       // throws an Error: Zero has no inverse

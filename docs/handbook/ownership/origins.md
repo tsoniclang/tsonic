@@ -27,7 +27,7 @@ The compiler uses the signature to work out the source. It does not inspect the 
 
 ```ts {file="which.ts" refused="ORIGIN01"}
 function lower(a: int32, b: int32): borrow<int32> {
-    if (a < b) return a;
+    if (a < b) { return a; }
     return b;
 }
 ```
@@ -41,7 +41,7 @@ Write `a | b` when either can supply the borrow. Here the returned place can als
 
 ```ts {file="low.ts" call='prices()' gives='"8 7"'}
 function lower(a: mut<int32>, b: mut<int32>): mut<int32, a | b> {
-    if (a < b) return a;
+    if (a < b) { return a; }
     return b;
 }
 
@@ -104,7 +104,10 @@ class Interval {
     }
 }
 
-function bounds(a: int32, b: int32): origins<Interval, { low: a; high: b }> {
+function bounds(
+    a: int32,
+    b: int32
+): origins<Interval, { low: a; high: b }> {
     return new Interval(a, b);
 }
 
@@ -133,7 +136,10 @@ class Range {
 }
 type Reading = { limits: Range };
 
-function report(a: int32, b: int32): origins<Reading, { limits: { low: a; high: b } }> {
+function report(
+    a: int32,
+    b: int32
+): origins<Reading, { limits: { low: a; high: b } }> {
     return { limits: new Range(b, a) };
 }
 ```
@@ -157,7 +163,10 @@ class Range {
 
 type Reading = { limits: Range };
 
-function report(a: int32, b: int32): origins<Reading, { limits: { low: a; high: b } }> {
+function report(
+    a: int32,
+    b: int32
+): origins<Reading, { limits: { low: a; high: b } }> {
     return { limits: new Range(a, b) };
 }
 

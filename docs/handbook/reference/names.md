@@ -47,7 +47,7 @@ A numeric name in a type position selects the type. In a call it converts one nu
 ```ts {file="packs.ts" call='[packs("23"),packs("none")]' gives='[46,null]'}
 export function packs(text: string): int32 | null {
     const pairs = int32.parse(text);
-    if (pairs === null) return null;
+    if (pairs === null) { return null; }
     return checked(pairs * 2);
 }
 ```
@@ -118,7 +118,7 @@ export function same(): boolean {
 export function ticket(line: string): string {
     const ticket: RegExp = /AB[0-9]+/;
     const found: Match | null = ticket.find(line);
-    if (found === null) return "";
+    if (found === null) { return ""; }
     const start: Position = found.start;
     return line.slice(start, found.end);
 }

@@ -99,7 +99,9 @@ class Counter {
 
     sell(count: int32): boolean {
         using current = this.stock.value.lock();
-        if (count <= 0 || count > current.value) return false;
+        if (count <= 0 || count > current.value) {
+            return false;
+        }
         current.value -= count;
         return true;
     }

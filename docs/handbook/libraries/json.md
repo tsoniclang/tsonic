@@ -110,7 +110,9 @@ class Stock {
     constructor(name: string, quantity: int32) {
         this.name = name;
         this.quantity = quantity;
-        if (quantity <= 0) throw new Error("Quantity must be positive");
+        if (quantity <= 0) {
+            throw new Error("Quantity must be positive");
+        }
     }
 }
 
@@ -141,7 +143,9 @@ type Delivery = { id: int32, service: string };
 
 export function delivery(): string {
     const order = parse<Order | Delivery>('{"id":3,"service":"express"}');
-    if (is<Delivery>(order)) return order.service;
+    if (is<Delivery>(order)) {
+        return order.service;
+    }
     return "collection";
 }
 ```

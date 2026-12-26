@@ -41,10 +41,10 @@ A [loop over a string](../functions/for-of.md) gives a `uint32` for each charact
 
 ```ts {file="lines.ts" call='lines("one\ntwo\nthree")' gives="3"}
 export function lines(text: string): uint32 {
-    if (text.isEmpty) return 0;
+    if (text.isEmpty) { return 0; }
     let total: uint32 = 1;
     for (const code of text) {
-        if (code === "\n".code) total += 1;
+        if (code === "\n".code) { total += 1; }
     }
     return total;
 }
@@ -66,7 +66,7 @@ A `Position` keeps the text and a place within it. The start lies before the fir
 export function first(text: string): string {
     const start: Position = text.start;
     const code = start.code;
-    if (code === null) return "";
+    if (code === null) { return ""; }
     return string.fromCode(code) ?? "";
 }
 ```
@@ -76,7 +76,7 @@ Move one whole character with `next()` or `previous()`. Trying to move past eith
 ```ts {file="last.ts" call='[last("go😀"), last("")]' gives='["😀", ""]'}
 export function last(text: string): string {
     const from = text.end.previous();
-    if (from === null) return "";
+    if (from === null) { return ""; }
     return text.slice(from, text.end);
 }
 ```
@@ -99,7 +99,7 @@ Editors often count UTF-16 units from zero. Use `at16` to read such an offset an
 export function highlight(offset: uint32): uint32 | null {
     const text = "a😀b";
     const place = text.at16(offset);
-    if (place === null) return null;
+    if (place === null) { return null; }
     return text.offset16(place);
 }
 ```

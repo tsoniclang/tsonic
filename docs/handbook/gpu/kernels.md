@@ -18,7 +18,7 @@ function steps(x: float32, y: float32, limit: uint32): uint32 {
         const next = a * a - b * b + x;
         b = 2 * a * b + y;
         a = next;
-        if (a * a + b * b > 4) return i;
+        if (a * a + b * b > 4) { return i; }
     }
     return limit;
 }
@@ -31,7 +31,13 @@ function pixel(at: At, area: Area, out: Buffer<uint32>): void {
     at.set(out, steps(x, y, 100));
 }
 
-export function mandelbrot(gpu: Gpu, area: Area, width: uint32, height: uint32, out: Buffer<uint32>): void {
+export function mandelbrot(
+    gpu: Gpu,
+    area: Area,
+    width: uint32,
+    height: uint32,
+    out: Buffer<uint32>
+): void {
     gpu.eachPlane(width, height, at => pixel(at, area, out));
 }
 ```
@@ -45,11 +51,24 @@ The compiler must be able to select the function before device execution. Give i
 ```ts {file="map.ts" result="compiles"}
 import { type Buffer, type Gpu } from "gpu:core";
 
-export function map<T extends Plain & ImplicitlyCopyable, R extends Plain>(gpu: Gpu, from: Buffer<T>, to: Buffer<R>, change: (value: T) => R): void {
-    gpu.each(from.count, at => at.set(to, change(at.read(from)[at.index])));
+export function map<
+    T extends Plain & ImplicitlyCopyable,
+    R extends Plain
+>(
+    gpu: Gpu,
+    from: Buffer<T>,
+    to: Buffer<R>,
+    change: (value: T) => R
+): void {
+    gpu.each(from.count, at =>
+        at.set(to, change(at.read(from)[at.index])));
 }
 
-export function squares(gpu: Gpu, from: Buffer<float32>, to: Buffer<float32>): void {
+export function squares(
+    gpu: Gpu,
+    from: Buffer<float32>,
+    to: Buffer<float32>
+): void {
     map(gpu, from, to, x => x * x);
 }
 ```
@@ -64,13 +83,25 @@ The same type can describe one body with three scalar fields or three buffers co
 import { type At, type Buffer, type Gpu } from "gpu:core";
 
 type Value<T> = T;
-type Body<F extends typefn<[Plain]>> = { x: F<float32>, y: F<float32>, mass: F<float32> };
+type Body<F extends typefn<[Plain]>> = {
+    x: F<float32>,
+    y: F<float32>,
+    mass: F<float32>
+};
 
 function load(at: At, all: Body<Buffer>, i: uint32): Body<Value> {
-    return { x: at.read(all.x)[i], y: at.read(all.y)[i], mass: at.read(all.mass)[i] };
+    return {
+        x: at.read(all.x)[i],
+        y: at.read(all.y)[i],
+        mass: at.read(all.mass)[i]
+    };
 }
 
-export function weights(gpu: Gpu, bodies: Body<Buffer>, out: Buffer<float32>): void {
+export function weights(
+    gpu: Gpu,
+    bodies: Body<Buffer>,
+    out: Buffer<float32>
+): void {
     gpu.each(out.count, at => {
         const body = load(at, bodies, at.index);
         at.set(out, body.mass * (body.x + body.y));

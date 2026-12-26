@@ -11,11 +11,19 @@ A device starts with one queue. Create another with `gpu.queue()`. Their work ca
 ```ts {file="overlap.ts" result="compiles"}
 import { type Buffer, type Gpu, type Queue } from "gpu:core";
 
-export function overlap(gpu: Gpu, second: Queue, next: Buffer<float32>, values: Buffer<float32>, fresh: float32[]): void {
-    second.write(next, fresh.slice(0));       // copies while the first queue calculates
+export function overlap(
+    gpu: Gpu,
+    second: Queue,
+    next: Buffer<float32>,
+    values: Buffer<float32>,
+    fresh: float32[]
+): void {
+    // copies while the first queue calculates
+    second.write(next, fresh.slice(0));
     const ready = second.mark();
     gpu.each(values.count, at => at.set(values, float32(at.index)));
-    gpu.after(ready);                         // later work of the first queue waits for the copy
+    // later work of the first queue waits for the copy
+    gpu.after(ready);
     gpu.each(next.count, at => {
         const cells = at.cells(next);
         cells.store(at.index, cells.load(at.index) + 1);
@@ -50,7 +58,9 @@ export async function onAll(parts: owned<float32[][]>): Task<float32[]> {
     let result: float32[] = [];
     for (let i: uint32 = 0; i < buffers.count; i += 1) {
         const buffer = buffers[i];
-        for (const value of await buffer.read()) result.add(value);
+        for (const value of await buffer.read()) {
+            result.add(value);
+        }
     }
     return move(result);
 }

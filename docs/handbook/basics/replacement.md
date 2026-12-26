@@ -90,9 +90,11 @@ A second argument to `find` sets the first position to search. A match may start
 ```ts {file="unit.ts" call='[unit("10kg"), unit("10 kg")]' gives='["kg", "unknown"]'}
 export function unit(label: string): string {
     const amount = /^\d+/.find(label);
-    if (amount === null) return "unknown";
+    if (amount === null) { return "unknown"; }
     const name = /(?<=\d)[a-z]+/.find(label, amount.end);
-    if (name === null || name.start !== amount.end) return "unknown";
+    if (name === null || name.start !== amount.end) {
+        return "unknown";
+    }
     return name.text;
 }
 ```

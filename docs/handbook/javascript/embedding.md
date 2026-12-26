@@ -122,7 +122,9 @@ assert.equal(price, 12);
 assert.deepEqual([...shop.ids()], [1, 2]);
 
 const names = [];
-for await (const name of shop.names()) names.push(name);
+for await (const name of shop.names()) {
+    names.push(name);
+}
 assert.deepEqual(names, ["Tea", "Rice"]);
 ```
 
@@ -162,7 +164,9 @@ import { library as api } from "./load.mjs";
 
 if (isMainThread) {
     const counter = api.create();
-    const worker = new Worker(new URL(import.meta.url), { workerData: counter });
+    const worker = new Worker(
+        new URL(import.meta.url), { workerData: counter }
+    );
     const [status] = await once(worker, "exit");
     assert.equal(status, 0);
     assert.equal(api.read(counter), 1);
@@ -183,7 +187,8 @@ node sale.mjs
 In a separate project, if the package is a source library, `build` returns status 2 and prints this message.
 
 ```text
-This package is a library. It is installed with its sources, so there is nothing to build. Use check.
+This package is a library. It is installed with its sources, so there is
+nothing to build. Use check.
 ```
 
 To produce JavaScript for a host, name the functions the host needs. This example tests a price calculation from an ES module.
@@ -202,7 +207,9 @@ export function net(price: int32, discount: int32): int32 {
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
-const { entries } = JSON.parse(readFileSync("out/js/manifest.json", "utf8"));
+const { entries } = JSON.parse(
+    readFileSync("out/js/manifest.json", "utf8")
+);
 const { module, name } = entries[0];
 const price = await import("./out/js/" + module);
 assert.equal(price[name](300, 25), 275);

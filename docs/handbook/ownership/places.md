@@ -162,7 +162,7 @@ function bump(value: mut<int32>): void { value++; }
 function clear(value: mut<int32 | null>): void { value = null; }
 
 function update(value: mut<int32 | null>): int32 {
-    if (value === null) return 0;
+    if (value === null) { return 0; }
     bump(value);
     const before = value;
     clear(value);
@@ -183,7 +183,7 @@ Changing a union to `null` would remove the integer that `amount` borrows.
 
 ```ts {file="remove.ts" refused="LOAN02"}
 function read(count: mut<int32 | null>): int32 {
-    if (count === null) return 0;
+    if (count === null) { return 0; }
     let amount: mut<int32> = count;
     count = null;
     return amount;
@@ -199,7 +199,7 @@ Save the number first. Once the borrow ends the whole slot is available again.
 
 ```ts {file="save.ts" call='take()' gives='6'}
 function read(count: mut<int32 | null>): int32 {
-    if (count === null) return 0;
+    if (count === null) { return 0; }
     let amount: mut<int32> = count;
     amount++;
     const saved: int32 = amount;

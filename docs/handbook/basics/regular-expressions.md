@@ -24,7 +24,7 @@ A plus means one or more. Use `find` for the first occurrence of a pattern. It g
 ```ts {file="weight.ts" call='[weight("bag 12 kg"), weight("unknown")]' gives='["12", "unknown"]'}
 export function weight(label: string): string {
     const match = /\d+/.find(label);
-    if (match === null) return "unknown";
+    if (match === null) { return "unknown"; }
     return match.text;
 }
 ```
@@ -38,7 +38,7 @@ Parentheses capture part of a match. Read a group by its number, counting openin
 ```ts {file="date.ts" call='month("paid 2026-12")' gives='"12 of 2026"'}
 export function month(line: string): string {
     const match = /(?<year>\d{4})-(\d{2})/.find(line);
-    if (match === null) return "";
+    if (match === null) { return ""; }
     const year = match.group("year") ?? "";
     const month = match.group(2) ?? "";
     return month + " of " + year;
@@ -50,7 +50,7 @@ A question mark after a group makes it optional. A star allows zero or more occu
 ```ts {file="extension.ts" call='[extension("desk"), extension("desk:"), extension("desk:23")]' gives='["none", "", "23"]'}
 export function extension(label: string): string {
     const found = /^desk(?::(\d*))?$/.find(label);
-    if (found === null) return "bad label";
+    if (found === null) { return "bad label"; }
     return found.group(1) ?? "none";
 }
 ```
@@ -60,7 +60,7 @@ The outer `(?:…)` groups the colon and digits without giving them a number. As
 ```ts {file="ticket.ts" call='prefix("AB-123")' throws="The pattern has no such group"}
 export function prefix(text: string): string {
     const found = /([A-Z]+)-\d+/.find(text);
-    if (found === null) return "";
+    if (found === null) { return ""; }
     return found.group(2) ?? "";
 }
 ```
@@ -72,10 +72,12 @@ A lookbehind checks what comes before a match. Here it checks for a currency fol
 ```ts {file="amount.ts" call='amount("paid EUR 15")' gives='"15 EUR"'}
 export function amount(line: string): string {
     const found = /(?<=(?<currency>[A-Z]{3}) )\d+/.find(line);
-    if (found === null) return "";
+    if (found === null) { return ""; }
     const start = found.groupStart("currency");
     const end = found.groupEnd(1);
-    if (start === null || end === null) return "";
+    if (start === null || end === null) {
+        return "";
+    }
     return found.text + " " + line.slice(start, end);
 }
 ```

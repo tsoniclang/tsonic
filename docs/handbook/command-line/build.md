@@ -45,7 +45,9 @@ Set `output` in [`tsonic.json`](../modules/settings.md). Here `build` writes to 
 ```ts {file="main.ts" project="out"}
 export function main(): void {
     const labels = ["First", "Second"];
-    if (labels[0] !== "First") throw new Error("Order changed");
+    if (labels[0] !== "First") {
+        throw new Error("Order changed");
+    }
 }
 ```
 

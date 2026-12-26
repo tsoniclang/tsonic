@@ -49,11 +49,13 @@ import { readFileSync } from "node:fs";
 const file = new URL("./out/js/manifest.json", import.meta.url);
 const manifest = JSON.parse(readFileSync(file, "utf8"));
 const entry = manifest.entries.find(item => item.name === "charge");
-if (!entry) throw new Error("Missing charge");
+if (!entry) { throw new Error("Missing charge"); }
 
 const library = await import(new URL(entry.module, file));
 const total = library[entry.name](4);
-if (total !== 325) throw new Error("Wrong charge");
+if (total !== 325) {
+    throw new Error("Wrong charge");
+}
 console.log(total);
 ```
 

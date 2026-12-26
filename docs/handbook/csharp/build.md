@@ -28,7 +28,8 @@ Restore the project's NuGet dependencies first. For [native C# files](libraries.
 dotnet restore app.csproj
 npx tsonic check
 npx tsonic build
-dotnet publish out/csharp/Tsonic.Program.csproj -c Release -o out/csharp/publish
+dotnet publish out/csharp/Tsonic.Program.csproj -c Release \
+    -o out/csharp/publish
 ./out/csharp/publish/Tsonic.Program
 ```
 
@@ -41,7 +42,10 @@ The Tsonic build writes the SDK project, `manifest.json`, C# sources under `gene
 ```json
 {
     "main": "src/main.ts",
-    "targets": { "csharp": { "project": "app.csproj", "output": "out/csharp" } }
+    "targets": {
+        "csharp": {
+        "project": "app.csproj", "output": "out/csharp"
+    } }
 }
 ```
 

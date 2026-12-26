@@ -64,7 +64,7 @@ export function route(): string {
     stops.add("Market");
 
     let result: string[] = [];
-    for (const name of stops) result.add(name);
+    for (const name of stops) { result.add(name); }
     return result.join(", ");
 }
 ```
@@ -96,9 +96,11 @@ export function remaining(): uint32 {
 
     let expired: uint32[] = [];
     for (const seat of seats) {
-        if (seat < 10) expired.add(seat);
+        if (seat < 10) { expired.add(seat); }
     }
-    for (const seat of expired) seats.remove(seat);
+    for (const seat of expired) {
+        seats.remove(seat);
+    }
     return seats.count;
 }
 ```
@@ -117,7 +119,7 @@ function firstNames(lines: Slice<string>): string[] {
 
     for (const line of lines) {
         const name = line.trim();
-        if (name.isEmpty) continue;
+        if (name.isEmpty) { continue; }
 
         const key = name.lower();
         if (seen.add(key)) {

@@ -102,7 +102,7 @@ function format(number: int32): string { return `No. ${number}`; }
 function format(text: string): string { return text; }
 
 function show(value: int32 | string): string {
-    if (is<int32>(value)) return format(value);
+    if (is<int32>(value)) { return format(value); }
     return format(value);
 }
 

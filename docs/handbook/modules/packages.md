@@ -21,7 +21,9 @@ import { basename } from "node:path";
 
 export function main(): void {
     const file = basename("orders/report.txt");
-    if (file !== "report.txt") throw new Error(file);
+    if (file !== "report.txt") {
+        throw new Error(file);
+    }
 }
 ```
 
@@ -95,7 +97,16 @@ For other names the backend reads the platform's libraries. See [npm packages](.
 The optional `ambient` list in [project settings](settings.md) gives library module names such as `js:globals`. Add this entry to an application with the globals package installed to use `console` in every file.
 
 ```json
-{ "main": "src/main.ts", "targets": ["js", "mojo"], "ambient": ["js:globals"] }
+{
+    "main": "src/main.ts",
+    "targets": [
+        "js",
+        "mojo"
+    ],
+    "ambient": [
+        "js:globals"
+    ]
+}
 ```
 
 Both targets use the same name `js:globals`.

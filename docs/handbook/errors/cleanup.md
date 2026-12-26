@@ -218,7 +218,7 @@ class PrintJob {
 
 function print(busy: mut<boolean>, pages: int32): void {
     const job = new PrintJob(busy);
-    if (pages < 1) throw new Error("No pages");
+    if (pages < 1) { throw new Error("No pages"); }
 }
 
 export function readyAfter(pages: int32): boolean {

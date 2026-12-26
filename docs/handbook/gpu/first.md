@@ -23,7 +23,9 @@ import { Gpu } from "gpu:core";
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();
-    if (gpu === null) throw new Error("This computer has no usable GPU");
+    if (gpu === null) {
+        throw new Error("This computer has no usable GPU");
+    }
 
     const values = gpu.buffer<float32>([1, 2, 3, 4]);
     const factor: float32 = 3;

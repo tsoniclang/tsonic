@@ -16,7 +16,9 @@ export async function main(): Task<void> {
     const server = createServer();
     const address = await server.listen(0, "127.0.0.1");
     try {
-        if (address.port > 0) stdout().write("Listening\n");
+        if (address.port > 0) {
+            stdout().write("Listening\n");
+        }
     } finally {
         await server.close();
     }
@@ -84,7 +86,9 @@ export function describe(): string {
 Pass a function to `createServer`. For each request the function gets an incoming message and a response to fill. It [owns](../ownership/ownership.md) both. Set headers before writing the body. Finish the response with `end`.
 
 ```ts {file="tea.ts" prints="Tea\n"}
-import { createServer, get, IncomingMessage, RequestOptions, ServerResponse } from "node:http";
+import {
+    createServer, get, IncomingMessage, RequestOptions, ServerResponse
+} from "node:http";
 import { text } from "node:stream/consumers";
 import { stdout } from "node:process";
 
@@ -150,7 +154,9 @@ In the client programs on this page, `main` waits for the exchange. A `catch` cl
 For a POST, use `request` and end the outgoing request yourself. The following server accepts a short message and returns a receipt. A status of 201 means that it created something. Receiving an HTTP error status also gives the client a reply. Check its status before treating the body as a success.
 
 ```ts {file="receipt.ts" prints="201 Received Rice\n"}
-import { createServer, request, IncomingMessage, RequestOptions, ServerResponse } from "node:http";
+import {
+    createServer, request, IncomingMessage, RequestOptions, ServerResponse
+} from "node:http";
 import { text } from "node:stream/consumers";
 import { stdout } from "node:process";
 
@@ -173,7 +179,9 @@ export async function main(): Task<void> {
         const reply = await client.response();
         const status = reply.statusCode ?? 0;
         const body = await text(move(reply));
-        if (status !== 201) throw new Error(body);
+        if (status !== 201) {
+            throw new Error(body);
+        }
         stdout().write(`${status} ${body}\n`);
     } catch (error) {
         await server.close();

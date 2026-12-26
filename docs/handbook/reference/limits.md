@@ -34,7 +34,7 @@ Use [Index.from](../collections/indexes.md) to check an input before reading. Th
 export function label(number: uint32): string {
     const labels = ["A", "B", "C"];
     const position = Index.from<3>(number);
-    if (position === null) return "Missing";
+    if (position === null) { return "Missing"; }
     return labels[position];
 }
 ```
@@ -80,7 +80,9 @@ Returning from a call frees a frame. Steps and bytes already charged stay on the
 ```ts {file="labels.ts" call="cards()" gives="120"}
 function foldedCards(packs: int32): int32 {
     let cards = 0;
-    for (let pack = 0; pack < packs; pack++) cards += 12;
+    for (let pack = 0; pack < packs; pack++) {
+        cards += 12;
+    }
     return cards;
 }
 
@@ -106,7 +108,7 @@ Check the divisor first if no units is a valid input.
 
 ```ts {file="cost.ts" call="cost()" gives="0"}
 function each(cents: int32, units: int32): int32 {
-    if (units === 0) return 0;
+    if (units === 0) { return 0; }
     return cents / units;
 }
 

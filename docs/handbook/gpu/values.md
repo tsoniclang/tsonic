@@ -15,7 +15,11 @@ import { type Buffer, type Gpu } from "gpu:core";
 
 type Body = { x: float32, y: float32, mass: float32 };
 
-export function pull(gpu: Gpu, bodies: Buffer<Body>, force: Buffer<float32>): void {
+export function pull(
+    gpu: Gpu,
+    bodies: Buffer<Body>,
+    force: Buffer<float32>
+): void {
     gpu.each(bodies.count, at => {
         const all = at.read(bodies);
         const me = all[at.index];
@@ -36,7 +40,8 @@ export function pull(gpu: Gpu, bodies: Buffer<Body>, force: Buffer<float32>): vo
 
 ```ts sketch
 gpu.each(weights.count, at => {
-    const wide = float32(at.read(weights)[at.index]);     // weights: Buffer<bfloat16>
+    // weights: Buffer<bfloat16>
+    const wide = float32(at.read(weights)[at.index]);
     at.set(out, bfloat16(wide * scale));
 });
 ```
@@ -52,12 +57,20 @@ The next example multiplies four pairs at each index. Each thread sums its vecto
 ```ts {file="dot.ts" result="compiles"}
 import { type Buffer, type Gpu, type Vector } from "gpu:core";
 
-// Dot product: four numbers at once, one sum for each wave, one atomic addition for each wave.
-export function dot(gpu: Gpu, a: Buffer<Vector<float32, 4>>, b: Buffer<Vector<float32, 4>>, total: Buffer<float32>): void {
+// Dot product: four numbers at once, one sum for each wave, one atomic
+// addition for each wave.
+export function dot(
+    gpu: Gpu,
+    a: Buffer<Vector<float32, 4>>,
+    b: Buffer<Vector<float32, 4>>,
+    total: Buffer<float32>
+): void {
     gpu.each(a.count, at => {
         const product = at.read(a)[at.index] * at.read(b)[at.index];
         const sum = at.wave.sum(product.sum());
-        if (at.wave.lane === 0) at.cells(total).add(0, sum);
+        if (at.wave.lane === 0) {
+            at.cells(total).add(0, sum);
+        }
     });
 }
 ```

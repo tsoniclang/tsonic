@@ -75,7 +75,9 @@ export class Printer {
     }
 
     issue() {
-        if (this.last === 2147483647) throw new Error("No tickets left");
+        if (this.last === 2147483647) {
+            throw new Error("No tickets left");
+        }
         this.last += 1;
         return this.prefix + this.last;
     }
@@ -127,7 +129,7 @@ A handle declared with `const` keeps pointing to the same printer even as its nu
 import { Printer } from "./printer.ts";
 
 function check(condition: boolean, message: string): void {
-    if (!condition) throw new Error(message);
+    if (!condition) { throw new Error(message); }
 }
 
 export function main(): void {

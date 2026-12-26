@@ -86,7 +86,9 @@ export async function main(): Task<void> {
         signal.value.store(true);
     }), 1);
     console.log("Started");
-    while (!done.value.load()) await schedulerWait(1);
+    while (!done.value.load()) {
+        await schedulerWait(1);
+    }
 }
 ```
 
@@ -129,8 +131,8 @@ async function waitForReport(): Task<boolean> {
     let reports = new Reports();
     for (let attempt = 1; attempt <= 3; attempt += 1) {
         console.log(`Attempt ${attempt}`);
-        if (reports.ready()) return true;
-        if (attempt < 3) await schedulerWait(1);
+        if (reports.ready()) { return true; }
+        if (attempt < 3) { await schedulerWait(1); }
     }
     return false;
 }

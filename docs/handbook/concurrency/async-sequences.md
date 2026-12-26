@@ -20,7 +20,7 @@ async function* readings(): AsyncSequence<int32> {
 export async function peak(): Task<int32> {
     let highest = 0;
     for await (const value of readings()) {
-        if (value > highest) highest = value;
+        if (value > highest) { highest = value; }
     }
     return highest;
 }
@@ -37,13 +37,15 @@ function* parts(): Sequence<int32> { yield 3; }
 
 export async function total(): Task<int32> {
     let result = 0;
-    for await (const part of parts()) result += part;
+    for await (const part of parts()) {
+        result += part;
+    }
     return result;
 }
 ```
 
 ```errors
-for await (const part of parts()) result += part;
+for await (const part of parts()) {
                          ^ LOOP03 expected AsyncSequence found Sequence<int32> Only an array, a list, a map, a set, a text, a sequence or a value with exactly one Indexed<T> can stand after of. After for await it is an AsyncSequence.
 ```
 
@@ -79,7 +81,7 @@ async function* entries(): AsyncSequence<string> {
 export async function history(): Task<string> {
     let result = "";
     for await (const entry of entries()) {
-        if (result !== "") result += " ";
+        if (result !== "") { result += " "; }
         result += entry;
     }
     return result;
@@ -117,15 +119,15 @@ async function* names(): AsyncSequence<string> {
 }
 
 export async function page(limit: int32): Task<string> {
-    if (limit <= 0) return "";
+    if (limit <= 0) { return ""; }
     let text = "";
     let count = 0;
     try {
         for await (const name of names()) {
-            if (count > 0) text += ", ";
+            if (count > 0) { text += ", "; }
             text += name;
             count += 1;
-            if (count === limit) break;
+            if (count === limit) { break; }
         }
     } catch (error) {
         return text + " (" + error.message + ")";

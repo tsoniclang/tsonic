@@ -58,7 +58,9 @@ export class Report {
 
     constructor(settings: Settings) {
         const folder = settings.folder.trim();
-        if (folder.isEmpty) throw new Error("Choose an output folder");
+        if (folder.isEmpty) {
+            throw new Error("Choose an output folder");
+        }
         if (settings.rows === 0 || settings.rows > 1000) {
             throw new Error("Choose 1 to 1000 rows per page");
         }
@@ -68,7 +70,7 @@ export class Report {
     }
 
     pages(items: uint32): uint32 {
-        if (items === 0) return 0;
+        if (items === 0) { return 0; }
         return 1 + (items - 1) / this.rows;
     }
 }
@@ -86,7 +88,9 @@ For a nonempty report the first item starts page one. Every full group of `rows`
 The example writes a file inside a [temporary folder](../libraries/files.md), reads it, then tries the same calculation with an invalid page size. A report of 61 items at 30 per page needs three pages.
 
 ```ts {file="main.ts" project="config" prints="Sales in reports, 3 pages\nChoose 1 to 1000 rows per page\n"}
-import { readFileSync, mkdtempSync, rmSync, RmOptions, writeFileSync } from "node:fs";
+import {
+    readFileSync, mkdtempSync, rmSync, RmOptions, writeFileSync
+} from "node:fs";
 import { join } from "node:path";
 import { stdout } from "node:process";
 import { readReport } from "./report.ts";
@@ -95,7 +99,9 @@ function describe(file: string): void {
     const text = readFileSync(file, "utf8");
     const report = readReport(text);
     const pages = report.pages(61);
-    stdout().write(`${report.title} in ${report.folder}, ${pages} pages\n`);
+    stdout().write(
+        `${report.title} in ${report.folder}, ${pages} pages\n`
+    );
 }
 
 export function main(): void {

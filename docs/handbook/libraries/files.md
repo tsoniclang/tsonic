@@ -35,7 +35,9 @@ export function replaceExtension(): string {
 Functions ending in `Sync` run before the next statement. `writeFileSync` creates a file or replaces its contents. Pass `"utf8"` to `readFileSync` to decode the bytes into a string.
 
 ```ts {file="note.ts" call="readBack()" gives='"café"'}
-import { mkdtempSync, readFileSync, rmSync, RmOptions, writeFileSync } from "node:fs";
+import {
+    mkdtempSync, readFileSync, rmSync, RmOptions, writeFileSync
+} from "node:fs";
 import { join } from "node:path";
 
 export function readBack(): string {
@@ -59,7 +61,10 @@ export function readBack(): string {
 `appendFileSync` keeps the previous contents and adds the supplied text at the end. Include your own line break for a log. `readdirSync` returns entry names. It makes no promise about the order. Pass each name to `join` with its folder before reading.
 
 ```ts {file="log.ts" prints="orders.txt\nTea\nRice\n"}
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, RmOptions } from "node:fs";
+import {
+    appendFileSync, mkdtempSync, readdirSync,
+    readFileSync, rmSync, RmOptions
+} from "node:fs";
 import { join } from "node:path";
 import { stdout } from "node:process";
 
@@ -86,7 +91,9 @@ export function main(): void {
 Leave out the encoding to get a list of `uint8`. The last character of `café` occupies two bytes in UTF-8, so the file has five bytes.
 
 ```ts {file="bytes.ts" call="byteCount()" gives="5"}
-import { mkdtempSync, readFileSync, rmSync, RmOptions, writeFileSync } from "node:fs";
+import {
+    mkdtempSync, readFileSync, rmSync, RmOptions, writeFileSync
+} from "node:fs";
 import { join } from "node:path";
 
 export function byteCount(): uint32 {
@@ -120,7 +127,9 @@ async function preview(file: string): Task<string> {
         const lines = contents.split("\n");
         return lines[0];
     } catch (error) {
-        if (error.message.startsWith("ENOENT:")) return "No report yet";
+        if (error.message.startsWith("ENOENT:")) {
+            return "No report yet";
+        }
         throw move(error);
     }
 }

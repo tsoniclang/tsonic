@@ -43,7 +43,7 @@ type Readings = Slice<int32>;
 
 function sum(data: Readings): int32 {
     let result = 0;
-    for (const item of data) result += item;
+    for (const item of data) { result += item; }
     return result;
 }
 
@@ -128,7 +128,7 @@ A slice has no storage of its own. The type `borrow<Slice<string>, lines>` tells
 
 ```ts {file="heading.ts" call="table()" gives='"Tea, Coffee"'}
 function entries(lines: Slice<string>): borrow<Slice<string>, lines> {
-    if (lines.count === 0) return lines;
+    if (lines.count === 0) { return lines; }
     return lines.slice(1);
 }
 
@@ -157,7 +157,7 @@ A driver visits the first and last stops in order, but visits the stops in betwe
 
 ```ts {file="route.ts" call="trip()" gives='"Home, Park, Library, Pier, School"'}
 function reverse(part: mut<Slice<string>>): void {
-    if (part.count === 0) return;
+    if (part.count === 0) { return; }
 
     let first: uint32 = 0;
     let last = part.count - 1;

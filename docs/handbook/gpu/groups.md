@@ -30,7 +30,13 @@ const tile: uint32 = 32;
 const cells: uint32 = tile * tile;
 
 // Multiplies two square matrices in tiles. The size is a multiple of 32.
-export function multiply(gpu: Gpu, a: Buffer<float32>, b: Buffer<float32>, c: Buffer<float32>, size: uint32): void {
+export function multiply(
+    gpu: Gpu,
+    a: Buffer<float32>,
+    b: Buffer<float32>,
+    c: Buffer<float32>,
+    size: uint32
+): void {
     gpu.run(plane(size / tile, size / tile, tile, tile), at => {
         const left = at.shared<float32, cells>();
         const right = at.shared<float32, cells>();
@@ -43,7 +49,9 @@ export function multiply(gpu: Gpu, a: Buffer<float32>, b: Buffer<float32>, c: Bu
             left.store(y * tile + x, at.read(a)[row * size + k + x]);
             right.store(y * tile + x, at.read(b)[(k + y) * size + column]);
             at.barrier();
-            for (let i: uint32 = 0; i < tile; i += 1) sum += left.load(y * tile + i) * right.load(i * tile + x);
+            for (let i: uint32 = 0; i < tile; i += 1) {
+                sum += left.load(y * tile + i) * right.load(i * tile + x);
+            }
             at.barrier();
         }
         at.cells(c).store(row * size + column, sum);
@@ -61,7 +69,8 @@ A condition on a group coordinate or a captured number can select whole groups. 
 
 ```ts sketch
 gpu.run(line(4, 64), at => {
-    if (at.thread.x < 8) at.barrier();      // KERNEL04: threads of one group can decide differently
+    // KERNEL04: threads of one group can decide differently
+    if (at.thread.x < 8) { at.barrier(); }
 });
 ```
 

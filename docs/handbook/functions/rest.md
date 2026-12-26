@@ -11,7 +11,9 @@ Use `Slice<T>` when the function only reads. The caller can supply zero or more 
 ```ts {file="sum.ts" call='totals()' gives='9'}
 function total(...amounts: Slice<int32>): int32 {
     let cents = 0;
-    for (const amount of amounts) cents += amount;
+    for (const amount of amounts) {
+        cents += amount;
+    }
     return cents;
 }
 
@@ -29,7 +31,7 @@ Every parameter before the last needs an argument. The collected input comes las
 ```ts {file="ship.ts" call='invoice()' gives='365'}
 function invoiceTotal(fee: int32, ...prices: Slice<int32>): int32 {
     let sum = fee;
-    for (const price of prices) sum += price;
+    for (const price of prices) { sum += price; }
     return sum;
 }
 
@@ -46,7 +48,7 @@ Without `...` an array counts as one argument. A whole array cannot stand for on
 ```ts {file="array.ts" refused="CALL03"}
 function sum(...values: Slice<int32>): int32 {
     let result = 0;
-    for (const value of values) result += value;
+    for (const value of values) { result += value; }
     return result;
 }
 
@@ -102,7 +104,11 @@ A function type names one collection parameter. Calls through it supply the coll
 ```ts {file="callback.ts" call='largest()' gives='9'}
 function max(...values: Slice<int32>): int32 {
     let best = 0;
-    for (const value of values) if (value > best) best = value;
+    for (const value of values) {
+        if (value > best) {
+            best = value;
+        }
+    }
     return best;
 }
 

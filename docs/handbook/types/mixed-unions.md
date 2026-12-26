@@ -43,7 +43,9 @@ class Collection {
 type Order = Collection | { address: string };
 
 function routeTo(order: Order): string {
-    if (is<Collection>(order)) return order.desk();
+    if (is<Collection>(order)) {
+        return order.desk();
+    }
     return order.address;
 }
 
@@ -81,8 +83,12 @@ class WalkIn {
 }
 
 function correct(order: mut<WalkIn | { name: string }>): void {
-    if (is<WalkIn>(order)) order.name = "Lee";
-    else order.name = "Lee";
+    if (is<WalkIn>(order)) {
+        order.name = "Lee";
+    }
+    else {
+        order.name = "Lee";
+    }
 }
 
 export function name(): string {

@@ -57,7 +57,9 @@ import { trimLabel } from "./label.ts";
 
 export function main(): void {
     const name = trimLabel("  Rice  ");
-    if (name !== "Rice") throw new Error("Extra space in label");
+    if (name !== "Rice") {
+        throw new Error("Extra space in label");
+    }
 }
 ```
 
@@ -136,8 +138,12 @@ def tag(value: Int32) -> String:
 import { tag } from "./tag.ts";
 
 export function main(): void {
-    if (tag(4) !== "#4") throw new Error("Number label");
-    if (tag("rice") !== "#rice") throw new Error("Text label");
+    if (tag(4) !== "#4") {
+        throw new Error("Number label");
+    }
+    if (tag("rice") !== "#rice") {
+        throw new Error("Text label");
+    }
 }
 ```
 

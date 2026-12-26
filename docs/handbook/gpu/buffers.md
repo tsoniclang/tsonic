@@ -41,7 +41,11 @@ Several pixels can have the same value. Two threads that separately load a bin, 
 import { type Buffer, type Gpu } from "gpu:core";
 
 // Counts how often each value occurs. `bins` has 256 elements.
-export function histogram(gpu: Gpu, pixels: Buffer<uint8>, bins: Buffer<uint32>): void {
+export function histogram(
+    gpu: Gpu,
+    pixels: Buffer<uint8>,
+    bins: Buffer<uint32>
+): void {
     gpu.each(pixels.count, at => {
         const value = at.read(pixels)[at.index];
         at.cells(bins).add(uint32(value), 1);

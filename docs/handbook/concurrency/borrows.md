@@ -82,14 +82,16 @@ async function count(row: int32): Task<int32> { return row * 2; }
 
 export async function cartons(): Task<int32> {
     let sum = 0;
-    for (const row of [2, 3]) sum += await count(row);
+    for (const row of [2, 3]) {
+        sum += await count(row);
+    }
     return sum;
 }
 ```
 
 ```errors
-for (const row of [2, 3]) sum += await count(row);
-                                 ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Await it in a statement before, and put the result into a const.
+sum += await count(row);
+       ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Await it in a statement before, and put the result into a const.
 ```
 
 Save the answer and then add it.
@@ -181,14 +183,16 @@ async function labels(rows: owned<Shipment[]>): Task<string> {
     let text = "";
     for (const row of rows) {
         const quantity = await count(row.packs);
-        if (text !== "") text += ", ";
+        if (text !== "") { text += ", "; }
         text += `${row.name} ${quantity}`;
     }
     return text;
 }
 
 export async function manifest(): Task<string> {
-    const rows: Shipment[] = [new Shipment("Soap", 3), new Shipment("Rice", 2)];
+    const rows: Shipment[] = [
+        new Shipment("Soap", 3), new Shipment("Rice", 2)
+    ];
     return await labels(move(rows));
 }
 ```

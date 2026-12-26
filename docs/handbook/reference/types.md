@@ -94,7 +94,7 @@ Use [function results](../functions/functions.md) to distinguish returning nothi
 function missing(): never { throw new Error("Missing menu"); }
 
 export function price(item: string): int32 | null {
-    if (item === "") missing();
+    if (item === "") { missing(); }
     return item === "tea" ? 90 : null;
 }
 ```

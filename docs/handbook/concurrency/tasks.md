@@ -97,7 +97,7 @@ async function record(): Task<void> {}
 
 async function send(ready: boolean): Task<Receipt> {
     try {
-        if (!ready) throw new Error("missing");
+        if (!ready) { throw new Error("missing"); }
         const receipt = new Receipt("sent");
         return move(receipt);
     } finally {
@@ -154,7 +154,9 @@ async function quote(n: int32): Task<int32> {
 
 export async function total(): Task<int32> {
     let tasks: Task<int32>[] = [];
-    for (const n of [95, 80, 75]) tasks.add(quote(n));
+    for (const n of [95, 80, 75]) {
+        tasks.add(quote(n));
+    }
     let sum = 0;
     while (tasks.count > 0) {
         const task = tasks.remove(0);
@@ -174,7 +176,7 @@ import { schedulerWait } from "node:timers/promises";
 
 async function offer(cents: int32): Task<int32> {
     await schedulerWait(1);
-    if (cents <= 0) throw new Error("No stock");
+    if (cents <= 0) { throw new Error("No stock"); }
     return cents;
 }
 
@@ -192,10 +194,10 @@ export async function compare(): Task<string> {
     const a = await usable(move(first));
     const b = await usable(move(second));
     if (a === null) {
-        if (b === null) return "No offers";
+        if (b === null) { return "No offers"; }
         return `Order at ${b}`;
     }
-    if (b === null) return `Order at ${a}`;
+    if (b === null) { return `Order at ${a}`; }
     const best = a < b ? a : b;
     return `Order at ${best}`;
 }

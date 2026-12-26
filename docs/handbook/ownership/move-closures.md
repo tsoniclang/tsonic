@@ -149,7 +149,7 @@ A reporting function borrows the items for each print run. The arrow takes the i
 type Tray = { items: string[] };
 
 function print(items: string[], online: boolean): uint32 {
-    if (!online) throw new Error("Offline");
+    if (!online) { throw new Error("Offline"); }
     return items.count;
 }
 

@@ -10,8 +10,8 @@ A book can be free or have no recorded price. Use zero for a free book. Use `nul
 
 ```ts {file="book.ts" call='[price("free"), price("paper"), price("other")]' gives="[0, 500, null]"}
 export function price(edition: string): int32 | null {
-    if (edition === "free") return 0;
-    if (edition === "paper") return 500;
+    if (edition === "free") { return 0; }
+    if (edition === "paper") { return 500; }
     return null;
 }
 ```
@@ -20,7 +20,7 @@ A plain `int32` cannot hold `null`. The compiler checks that each path through t
 
 ```ts {file="book.ts" refused="BODY02"}
 export function price(known: boolean): int32 {
-    if (known) return 500;
+    if (known) { return 500; }
     return null;
 }
 ```
@@ -58,7 +58,7 @@ Return early for the missing case. In the remaining lines the compiler knows tha
 
 ```ts {file="postage.ts" call="[withPostage(null), withPostage(0)]" gives="[null, 95]"}
 export function withPostage(price: int32 | null): int32 | null {
-    if (price === null) return null;
+    if (price === null) { return null; }
     return price + 95;
 }
 ```
@@ -70,7 +70,11 @@ For a result from a call, store it once and test the stored value. A second call
 The operator `??` keeps the left value if it is present. It evaluates the right side only if the left side is absent. Zero, an empty string and `false` all count as present.
 
 ```ts {file="settings.ts" call='[label(null, null, null), label(0, "", false)]' gives='["5 days, name [guests], alerts true", "0 days, name [], alerts false"]'}
-export function label(days: int32 | null, name: string | null, alerts: boolean | null): string {
+export function label(
+    days: int32 | null,
+    name: string | null,
+    alerts: boolean | null
+): string {
     const limit = days ?? 5;
     const reader = name ?? "guests";
     const enabled = alerts ?? true;
@@ -119,11 +123,17 @@ function cleaned(address: string | null): string | null {
     return line;
 }
 
-function destination(order: string | null, account: string | null): string | null {
+function destination(
+    order: string | null,
+    account: string | null
+): string | null {
     return cleaned(order) ?? cleaned(account);
 }
 
-export function delivery(order: string | null, account: string | null): string {
+export function delivery(
+    order: string | null,
+    account: string | null
+): string {
     const address = destination(order, account);
 
     if (address === null) {

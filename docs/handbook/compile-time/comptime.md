@@ -48,7 +48,9 @@ The same operators, order of evaluation, checks and cleanup apply. A reached err
 
 ```ts {file="failure.ts" refused="CONST04"}
 function checkedSize(n: int32): int32 {
-    if (n <= 0) throw new Error("Use at least one seat");
+    if (n <= 0) {
+        throw new Error("Use at least one seat");
+    }
     return n;
 }
 
@@ -66,7 +68,9 @@ The helper can recover from an expected failure using normal control flow.
 
 ```ts {file="recovery.ts" call='seats()' gives='1'}
 function checkedSize(n: int32): int32 {
-    if (n <= 0) throw new Error("Use at least one seat");
+    if (n <= 0) {
+        throw new Error("Use at least one seat");
+    }
     return n;
 }
 
@@ -91,14 +95,14 @@ A request in an unreachable branch still has to succeed. An outer condition gove
 function fail(): int32 { throw new Error("No capacity"); }
 
 export function seats(): int32 {
-    if (false) return comptime(fail());
+    if (false) { return comptime(fail()); }
     return 1;
 }
 ```
 
 ```errors
-if (false) return comptime(fail());
-                  ^ CONST04 found Throw A required compile-time evaluation failed. No capacity
+if (false) { return comptime(fail()); }
+                    ^ CONST04 found Throw A required compile-time evaluation failed. No capacity
 ```
 
 A choice inside the request runs only its selected side. Both expressions must still pass type checking.
@@ -135,7 +139,7 @@ Compute the full table before the program starts. The caller still chooses a row
 
 ```ts {file="table.ts" call='quote(3)' gives='175'}
 function charge(boxes: int32): int32 {
-    if (boxes === 0) return 0;
+    if (boxes === 0) { return 0; }
     return 100 + boxes * 25;
 }
 

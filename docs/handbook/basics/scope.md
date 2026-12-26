@@ -61,7 +61,7 @@ Write a type if there is no initial value from which to infer it. A `let` withou
 ```ts {file="delivery.ts" refused="LOCAL01"}
 export function delivery(express: boolean): int32 {
     let days: int32;
-    if (express) days = 1;
+    if (express) { days = 1; }
     return days;
 }
 ```
@@ -76,8 +76,12 @@ When `express` is false, the function arrives at `return` without assigning `day
 ```ts {file="delivery.ts" call="[delivery(true), delivery(false)]" gives="[1, 4]"}
 export function delivery(express: boolean): int32 {
     let days: int32;
-    if (express) days = 1;
-    else days = 4;
+    if (express) {
+        days = 1;
+    }
+    else {
+        days = 4;
+    }
     return days;
 }
 ```
@@ -87,7 +91,7 @@ An early return also works. No call reaches the last line without first setting 
 ```ts {file="delivery.ts" call="[delivery(true), delivery(false)]" gives="[1, 4]"}
 export function delivery(express: boolean): int32 {
     let days: int32;
-    if (express) return 1;
+    if (express) { return 1; }
     days = 4;
     return days;
 }

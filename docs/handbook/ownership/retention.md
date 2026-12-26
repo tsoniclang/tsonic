@@ -32,7 +32,10 @@ The sources that keep a returned function alive describe its captures. A borrow 
 A result can depend on more than one input. The signature below tells the caller to keep both prices available for the returned calculation.
 
 ```ts {file="two.ts" call='total()' gives='23'}
-function quote(rate: int32, fee: int32): origins<(n: int32) => int32, rate | fee> {
+function quote(
+    rate: int32,
+    fee: int32
+): origins<(n: int32) => int32, rate | fee> {
     return n => n * rate + fee;
 }
 
@@ -49,7 +52,10 @@ export function total(): int32 {
 A borrowed local would disappear at return. A moving arrow can instead keep its own copy of the data. Taking owned inputs also makes the independence clear to callers.
 
 ```ts {file="independent.ts" call='total()' gives='35'}
-function quote(rate: owned<int32>, fee: owned<int32>): (n: int32) => int32 {
+function quote(
+    rate: owned<int32>,
+    fee: owned<int32>
+): (n: int32) => int32 {
     return move((n: int32) => n * rate + fee);
 }
 

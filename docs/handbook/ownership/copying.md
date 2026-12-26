@@ -167,7 +167,10 @@ store(value, value);
 Give `T` a bound that allows the first argument to be copied. The same operation then works for every allowed type.
 
 ```ts {file="snapshot.ts" call='save()' gives='9'}
-function store<T extends ImplicitlyCopyable>(previous: T, target: mut<T>): void {
+function store<T extends ImplicitlyCopyable>(
+    previous: T,
+    target: mut<T>
+): void {
     target = previous;
 }
 

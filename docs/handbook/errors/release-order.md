@@ -224,7 +224,9 @@ class Scanner {
 
     constructor(log: Log, numbered: boolean) {
         this.power = new Power(log);
-        if (!numbered) throw new Error("No number");
+        if (!numbered) {
+            throw new Error("No number");
+        }
         this.serial = 120;
         throw new Error("Test failed");
     }

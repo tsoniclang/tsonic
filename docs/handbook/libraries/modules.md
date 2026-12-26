@@ -185,7 +185,9 @@ import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     const child = await execFile("/usr/bin/printf", ["%s\n", "250"]);
-    if ((child.exitCode ?? -1) !== 0) throw new Error(child.stderr);
+    if ((child.exitCode ?? -1) !== 0) {
+        throw new Error(child.stderr);
+    }
     stdout().write(child.stdout);
 }
 ```

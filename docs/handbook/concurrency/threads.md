@@ -128,7 +128,7 @@ function dispatch<T extends Sendable>(value: owned<T>): T {
 function display(lines: string[]): string {
     let text = "";
     for (const line of lines) {
-        if (text !== "") text += ", ";
+        if (text !== "") { text += ", "; }
         text += line;
     }
     return text;

@@ -34,7 +34,9 @@ The public entry uses a relative import to reach the helper. It exports only the
 import { offPeak } from "./rates.ts";
 
 export function ticket(cents: int32, peak: boolean): int32 {
-    if (cents < 0) throw new Error("Negative fare");
+    if (cents < 0) {
+        throw new Error("Negative fare");
+    }
     return peak ? cents : offPeak(cents);
 }
 ```

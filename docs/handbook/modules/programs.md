@@ -88,7 +88,7 @@ A cycle of declarations is allowed. The compiler knows the exported names and th
 ```ts {file="first.ts" project="turns" call="first(5)" gives="3"}
 import { second } from "./second.ts";
 export function first(items: int32): int32 {
-    if (items <= 0) return 0;
+    if (items <= 0) { return 0; }
     return 1 + second(items - 1);
 }
 ```
@@ -96,7 +96,7 @@ export function first(items: int32): int32 {
 ```ts {file="second.ts" project="turns"}
 import { first } from "./first.ts";
 export function second(items: int32): int32 {
-    if (items <= 0) return 0;
+    if (items <= 0) { return 0; }
     return first(items - 1);
 }
 ```

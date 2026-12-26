@@ -190,7 +190,7 @@ function select<T, R>(
 ): origins<R[], items | keep | read> {
     let results: R[] = [];
     for (const item of items) {
-        if (keep(item)) results.add(read(item));
+        if (keep(item)) { results.add(read(item)); }
     }
     return move(results);
 }

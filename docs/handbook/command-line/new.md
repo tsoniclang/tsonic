@@ -61,7 +61,9 @@ Here is a small application with the default paths. This example needs both back
 export function main(): void {
     const delivery = 8;
     const pickup = 4;
-    if (delivery + pickup !== 12) throw new Error("Wrong total");
+    if (delivery + pickup !== 12) {
+        throw new Error("Wrong total");
+    }
 }
 ```
 
