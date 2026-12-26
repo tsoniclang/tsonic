@@ -134,6 +134,8 @@ test("a reached native class has exactly one Rust type path", () => {
     api.selectEntry(options, 0);
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
     api.linkClass(options, "edge#Pair", "native::Pair");
+    assert.match(api.emitRust(checked.program, options).diagnostic.message, /requires Rust Clone/);
+    api.linkTrait(options, "edge#Pair", "core::clone::Clone");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     assert.match(project.files.find(row => row.path === "tsonic_types.rs").text, /pub type \w+ = native::Pair;/);
@@ -311,6 +313,7 @@ test("native value fields keep their Rust spelling through projection", () => {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "edge#Pair", "native::Pair");
+    api.linkTrait(options, "edge#Pair", "core::marker::Copy");
     api.linkField(options, "edge#Pair", "type_", "type");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
@@ -397,6 +400,7 @@ test("native field mappings cannot collapse two source fields", () => {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "edge#Pair", "native::Pair");
+    api.linkTrait(options, "edge#Pair", "core::marker::Copy");
     api.linkField(options, "edge#Pair", "a", "b");
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
 });

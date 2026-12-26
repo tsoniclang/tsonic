@@ -51,8 +51,9 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         quote(out, row.text);
         if (row.ownedText) out.text(")");
     } else if (is<Cloned>(row)) {
+        out.text("core::clone::Clone::clone(&");
         expression(out, tree, row.value);
-        out.text(".clone()");
+        out.text(")");
     } else if (is<Variable>(row)) out.text(binding(tree, row.name));
     else if (is<Negated>(row)) {
         out.text("!(");

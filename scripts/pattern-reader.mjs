@@ -118,6 +118,9 @@ export async function stageRuntime(api, output) {
     await patternReader(api, output);
     const root = await readFile(new URL("lib.rs", original), "utf8");
     await writeFile(join(output, "lib.rs"), root + `
+#[cfg(not(test))]
+#[path = "text/pattern_create.rs"]
+mod pattern_create;
 extern crate self as tsonic_runtime;
 include!("pattern_reader.rs");
 

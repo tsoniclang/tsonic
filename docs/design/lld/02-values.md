@@ -286,7 +286,12 @@ A verified copy after narrowing may exclude a noncopyable arm. In that case matc
 
 The shared compiler checks implicit and explicit permissions separately. Rust receives the verified operation and the closed layout's copy permission. In `layout/box`, propagate the need for a clone through the same inline storage edges used for recursive boxing. Counted fields, native aliases, recursive blocks and fields without a permitted copy rule out a bitwise copy of the containing value. Read loans carry only a pointer or a copied scalar. A Rust derive never authorizes another source operation.
 
-Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. Emit the specified native copy call for a copyable external owner. A raw move or a count increment cannot replace that call. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
+Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. An explicit native owner declaration with `Copyable` promises an independent
+copy through the Rust `Clone` trait. A handle can instead promise another
+handle to the same object. Check the native trait at the reached class and
+emit a qualified trait call so an inherent method cannot shadow it. A
+missing implementation is RUST_LINK. Discovering `Clone` alone in Rust
+never grants a Tsonic owner the copy contract. A raw move or a count increment cannot replace that call. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
 
 A slot with a number is read as `x`, and a slot with an owner as `x`, which moves it. The tree says which one it is, and the printer writes both alike.
 

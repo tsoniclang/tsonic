@@ -120,6 +120,12 @@ export function checkArguments(program: Program, layout: Layout, reach: Reach, s
         if (row === null) continue;
         const external = row.form.external;
         if (external === null) continue;
+        // An explicit native declaration supplies the semantics of the
+        // copy. The representation must also implement the operation.
+        if (program.copies(type) && !bounds.conforms(external, "core::clone::Clone") &&
+            !bounds.conforms(external, "core::marker::Copy")) {
+            return new Refusal("RUST_LINK", concat(row.name, " requires Rust Clone for its copy contract"), siteOf(program, row.origin));
+        }
         const count = program.types.argumentCount(type);
         for (let j: uint32 = 0; j < count; j += 1) {
             if (!layout.releasing.has(program.types.argument(type, j))) continue;
