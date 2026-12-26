@@ -11,8 +11,10 @@ internal unsafe struct TextBlock
 
     internal static TextBlock* Create(uint capacity, bool literal)
     {
-        TextBlock* block = Allocation.Create<TextBlock>(1);
-        block->Data = Allocation.Create<char>(capacity);
+        // Header and UTF-16 units share a lifetime and one allocation.
+        nuint bytes = (nuint)sizeof(TextBlock) + (nuint)capacity * sizeof(char);
+        TextBlock* block = (TextBlock*)Allocation.Create<byte>(bytes);
+        block->Data = (char*)(block + 1);
         block->Capacity = capacity;
         block->references = literal ? -1 : 1;
         return block;
@@ -30,7 +32,6 @@ internal unsafe struct TextBlock
     {
         if (block == null || Volatile.Read(ref block->references) < 0) return;
         if (Interlocked.Decrement(ref block->references) != 0) return;
-        Allocation.Free(block->Data);
         Allocation.Free(block);
     }
 }

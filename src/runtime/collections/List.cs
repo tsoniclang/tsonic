@@ -119,14 +119,13 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
 
     private void Grow()
     {
-        if (count < capacity) return;
         if (count == uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         Reserve(count == 0 ? 4u : count > uint.MaxValue / 2 ? uint.MaxValue : count * 2);
     }
 
     internal void Add(T value)
     {
-        Grow();
+        if (count == capacity) Grow();
         data[count++] = value;
     }
 
@@ -137,7 +136,7 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
             Policy.End(ref value);
             throw new Fault(Messages.Bounds);
         }
-        Grow();
+        if (count == capacity) Grow();
         for (uint i = count; i > index; --i) data[i] = data[i - 1];
         data[index] = value;
         ++count;

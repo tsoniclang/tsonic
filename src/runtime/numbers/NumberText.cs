@@ -1,95 +1,100 @@
 using System;
 using System.Globalization;
-using System.Numerics;
 
 namespace Tsonic.Generated;
 
-// Work at the precision of the input. Midpoints are included only for even significands.
 internal static class NumberText
 {
-    internal static int Write(Span<char> output, ulong bits, int width, int bias)
+    internal static int Write(Span<char> output, ulong bits, int width)
     {
-        int largest = bias * 2 + 1;
-        int exponent = (int)((bits >> width) & (uint)largest);
-        bool negative = (bits >> width) > (uint)largest;
-        ulong fraction = bits & ((1UL << width) - 1);
-        if (exponent == largest && fraction != 0)
+        if (width == 7) return Brain(output, (ushort)bits);
+        int size;
+        var culture = CultureInfo.InvariantCulture;
+        bool fits = width switch
+        {
+            52 => BitConverter.UInt64BitsToDouble(bits).TryFormat(output, out size, "R", culture),
+            23 => BitConverter.UInt32BitsToSingle((uint)bits).TryFormat(output, out size, "R", culture),
+            10 => BitConverter.UInt16BitsToHalf((ushort)bits).TryFormat(output, out size, "R", culture),
+            _ => throw new ArgumentOutOfRangeException(nameof(width))
+        };
+        if (!fits) throw new System.Diagnostics.UnreachableException();
+        int mark = output[..size].IndexOf('E');
+        if (mark < 0) return size;
+
+        int start = output[0] == '-' ? 1 : 0;
+        Span<char> digits = stackalloc char[17];
+        int count = 0;
+        for (int i = start; i < mark; ++i)
+            if (output[i] != '.') digits[count++] = output[i];
+        int exponent = int.Parse(output[(mark + 1)..size], culture);
+        return start + Render(output[start..], digits[..count], exponent);
+    }
+
+    // .NET has no bfloat16 formatter. A widened float would use different
+    // rounding boundaries. Work in quarters of a significand unit instead.
+    private static int Brain(Span<char> output, ushort bits)
+    {
+        int exponent = (bits >> 7) & 255;
+        int mantissa = bits & 127;
+        if (exponent == 255 && mantissa != 0)
         {
             "NaN".AsSpan().CopyTo(output);
             return 3;
         }
         int at = 0;
-        if (negative) output[at++] = '-';
-        if (exponent == largest)
+        if (bits >= 32768) output[at++] = '-';
+        if (exponent == 255)
         {
             "Infinity".AsSpan().CopyTo(output[at..]);
             return at + 8;
         }
-        if (exponent == 0 && fraction == 0)
+        if (exponent == 0 && mantissa == 0)
         {
             output[at] = '0';
             return at + 1;
         }
-        ulong significand = exponent == 0 ? fraction : fraction + (1UL << width);
-        int scale = Math.Max(1, exponent) - bias - width;
-        var interval = new Interval(significand, scale, fraction == 0 && exponent > 1);
-        (ulong digits, int power) = interval.Shortest();
-        return at + Render(output[at..], digits, power);
+        if (exponent != 0) mantissa += 128;
+        int scale = Math.Max(1, exponent) - 136;
+        int power = (int)Math.Floor(Math.Log10(Math.ScaleB(mantissa, scale + 2)));
+        // Divide by 10^power before shifting. The exponent range is -41..38.
+        // The largest products, including the four-digit search, fit in 128 bits.
+        UInt128 factor = (UInt128)1 << Math.Max(0, scale - power);
+        UInt128 unit = (UInt128)1 << Math.Max(0, power - scale);
+        for (int i = power; i < 0; ++i) factor *= 5;
+        for (int i = 0; i < power; ++i) unit *= 5;
+        bool narrow = mantissa == 128 && exponent > 1;
+        return at + Shortest(output[at..], factor, unit, (4u * (uint)mantissa, narrow), power);
     }
 
-    private readonly struct Interval
+    private static int Shortest(Span<char> output, UInt128 factor, UInt128 unit,
+                                (uint Value, bool Narrow) interval, int power)
     {
-        private readonly BigInteger lower;
-        private readonly BigInteger value;
-        private readonly BigInteger upper;
-        private readonly BigInteger divisor;
-        private readonly bool inclusive;
-
-        internal Interval(ulong mantissa, int exponent, bool narrow)
+        var (value, narrow) = interval;
+        bool inclusive = (value & 4) == 0;
+        for (int places = 1; places <= 4; ++places)
         {
-            BigInteger factor = BigInteger.One << Math.Max(0, exponent - 2);
-            divisor = BigInteger.One << Math.Max(0, 2 - exponent);
-            value = mantissa * 4 * factor;
-            lower = value - (narrow ? factor : factor * 2);
-            upper = value + factor * 2;
-            inclusive = (mantissa & 1) == 0;
-        }
-
-        // Scale the denominator to one significant digit. At each width there
-        // are only two neighboring candidates, even at an asymmetric power of two.
-        internal (ulong, int) Shortest()
-        {
-            int power = (int)Math.Floor((value.GetBitLength() - divisor.GetBitLength()) * 0.3010299956639812);
-            BigInteger unit = divisor * BigInteger.Pow(10, Math.Max(0, power));
-            BigInteger factor = BigInteger.Pow(10, Math.Max(0, -power));
-            if (value * factor < unit) { factor *= 10; --power; }
-            if (value * factor >= unit * 10) { unit *= 10; ++power; }
-            while (true)
+            var (below, rest) = UInt128.DivRem(value * factor, unit);
+            UInt128 left = factor * (narrow ? 1u : 2u);
+            UInt128 right = factor * 2;
+            bool down = rest < left || (inclusive && rest == left);
+            bool up = unit - rest < right || (inclusive && unit - rest == right);
+            if (down || up)
             {
-                BigInteger below = BigInteger.DivRem(value * factor, unit, out BigInteger rest);
-                int low = (below * unit).CompareTo(lower * factor);
-                int high = ((below + 1) * unit).CompareTo(upper * factor);
-                bool down = low > 0 || (inclusive && low == 0);
-                bool up = high < 0 || (inclusive && high == 0);
-                if (down || up)
-                {
-                    int half = (rest * 2).CompareTo(unit);
-                    if (!down || (up && (half > 0 || (half == 0 && !below.IsEven)))) ++below;
-                    ulong digits = (ulong)below;
-                    while (digits % 10 == 0) { digits /= 10; ++power; }
-                    return (digits, power);
-                }
-                factor *= 10;
-                --power;
+                if (!down || (up && (rest * 2 > unit || (rest * 2 == unit && (below & 1) != 0)))) ++below;
+                Span<char> digits = stackalloc char[5];
+                ((uint)below).TryFormat(digits, out int size, provider: CultureInfo.InvariantCulture);
+                int exponent = power + size - places;
+                while (size > 1 && digits[size - 1] == '0') --size;
+                return Render(output, digits[..size], exponent);
             }
+            factor *= 10;
         }
+        throw new System.Diagnostics.UnreachableException();
     }
 
-    private static int Render(Span<char> output, ulong digits, int power)
+    private static int Render(Span<char> output, ReadOnlySpan<char> digits, int exponent)
     {
-        Span<char> buffer = stackalloc char[20];
-        digits.TryFormat(buffer, out int size, provider: CultureInfo.InvariantCulture);
-        int point = size + power;
+        int point = exponent + 1;
         int at = 0;
         if (point is >= -5 and <= 21)
         {
@@ -99,20 +104,20 @@ internal static class NumberText
                 output[at++] = '.';
                 for (int i = point; i < 0; ++i) output[at++] = '0';
             }
-            for (int i = 0; i < size; ++i)
+            for (int i = 0; i < digits.Length; ++i)
             {
                 if (i != 0 && i == point) output[at++] = '.';
-                output[at++] = buffer[i];
+                output[at++] = digits[i];
             }
             while (at < point) output[at++] = '0';
             return at;
         }
-        output[at++] = buffer[0];
-        if (size > 1) output[at++] = '.';
-        for (int i = 1; i < size; ++i) output[at++] = buffer[i];
+        output[at++] = digits[0];
+        if (digits.Length > 1) output[at++] = '.';
+        for (int i = 1; i < digits.Length; ++i) output[at++] = digits[i];
         output[at++] = 'e';
-        output[at++] = point < 1 ? '-' : '+';
-        Math.Abs(point - 1).TryFormat(output[at..], out int written, provider: CultureInfo.InvariantCulture);
+        output[at++] = exponent < 0 ? '-' : '+';
+        Math.Abs(exponent).TryFormat(output[at..], out int written, provider: CultureInfo.InvariantCulture);
         return at + written;
     }
 }

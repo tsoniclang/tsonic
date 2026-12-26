@@ -4,18 +4,19 @@ namespace Tsonic.Generated;
 
 internal readonly struct TextKey : KeyPolicy<Text>
 {
-    public static uint Hash(Text key)
-    {
-        var hash = new HashCode();
-        for (uint i = 0; i < Text.Units(key);)
-        {
-            uint code = Text.CodeAt(key, i);
-            hash.Add(code);
-            i += Text.Width(code);
-        }
-        return unchecked((uint)hash.ToHashCode());
-    }
-
+    public static uint Hash(Text key) => Text.KeyHash(key);
     public static bool Equal(Text first, Text second) => Text.Compare(first, second) == 0;
     public static void End(ref Text key) => key.End();
+}
+
+internal unsafe partial struct Text
+{
+    internal static uint KeyHash(Text key)
+    {
+        if (key.units <= int.MaxValue)
+            return unchecked((uint)string.GetHashCode(new ReadOnlySpan<char>(key.Data, (int)key.units)));
+        var hash = new HashCode();
+        for (uint i = 0; i < key.units; ++i) hash.Add(key.Data[i]);
+        return unchecked((uint)hash.ToHashCode());
+    }
 }

@@ -36,15 +36,15 @@ internal unsafe partial struct Text
             return part;
         }
 
-        internal static Part Of(double value) => Real(BitConverter.DoubleToUInt64Bits(value), 52, 1023);
-        internal static Part Of(float value) => Real(BitConverter.SingleToUInt32Bits(value), 23, 127);
-        internal static Part Of(Half value) => Real(BitConverter.HalfToUInt16Bits(value), 10, 15);
-        internal static Part Brain(ushort bits) => Real(bits, 7, 127);
+        internal static Part Of(double value) => Real(BitConverter.DoubleToUInt64Bits(value), 52);
+        internal static Part Of(float value) => Real(BitConverter.SingleToUInt32Bits(value), 23);
+        internal static Part Of(Half value) => Real(BitConverter.HalfToUInt16Bits(value), 10);
+        internal static Part Brain(ushort bits) => Real(bits, 7);
 
-        private static Part Real(ulong bits, int width, int bias)
+        private static Part Real(ulong bits, int width)
         {
             Part part = default;
-            part.Size = (uint)NumberText.Write(part.formatted, bits, width, bias);
+            part.Size = (uint)NumberText.Write(part.formatted, bits, width);
             return part;
         }
 

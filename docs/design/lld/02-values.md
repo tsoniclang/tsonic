@@ -279,6 +279,11 @@ the view directly. No view owns or frees its backing block.
 ## 6. Text, positions and maps
 
 A text points to immutable, well-formed UTF-16 with a length.
+The header and UTF-16 storage share one allocation. Compare matching
+prefixes in bounded spans and step back to the high surrogate when the
+first difference lies in a pair. Hash the same UTF-16 units for keys.
+Use span search when the lengths fit a CLR span and retain the full
+unsigned range for longer inputs.
 Data0.cs holds static read-only values for reached literals. Literal
 storage lives for the process. Dynamic blocks use atomic counts. Transfer
 clears the old owner, copying keeps the block, and a last release frees it.
@@ -313,7 +318,10 @@ whitespace, base prefix or names of exceptional values. Return absence on
 invalid input or range. For a float use shortest round-tripping digits at
 the original width, closest and then even on ties. Select digits from the
 interval bounded by the adjacent rounding midpoints when platform formatting
-is insufficient. Print `-0`, `NaN`, `Infinity` and `-Infinity` explicitly.
+is insufficient. Use invariant round-trip formatting on spans for CLR
+floating types and normalize exponent notation to the language thresholds.
+For bfloat16 search the exact rounding interval in UInt128 arithmetic.
+Print `-0`, `NaN`, `Infinity` and `-Infinity` explicitly.
 Use fixed form for zero and magnitudes from 10^-6 inclusive to 10^21
 exclusive in those digits. Otherwise use one leading digit, lowercase `e`,
 explicit sign and no exponent padding. Never let a library's native display

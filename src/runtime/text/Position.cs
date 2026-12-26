@@ -1,3 +1,5 @@
+using System;
+
 namespace Tsonic.Generated;
 
 internal struct Position
@@ -85,6 +87,12 @@ internal unsafe partial struct Text
     {
         if (part.units == 0) return new Position(source, start);
         if (part.units > source.units) return null;
+        if (source.units - start <= int.MaxValue && part.units <= int.MaxValue)
+        {
+            var haystack = new ReadOnlySpan<char>(source.Data + start, (int)(source.units - start));
+            int match = haystack.IndexOf(new ReadOnlySpan<char>(part.Data, (int)part.units));
+            return match < 0 ? null : new Position(source, start + (uint)match);
+        }
         for (uint i = start; i <= source.units - part.units; ++i)
             if (Matches(source, i, part)) return new Position(source, i);
         return null;
@@ -93,6 +101,12 @@ internal unsafe partial struct Text
     internal static Position? FindLast(Text source, Text part)
     {
         if (part.units > source.units) return null;
+        if (source.units <= int.MaxValue)
+        {
+            var haystack = new ReadOnlySpan<char>(source.Data, (int)source.units);
+            int match = haystack.LastIndexOf(new ReadOnlySpan<char>(part.Data, (int)part.units));
+            return match < 0 ? null : new Position(source, (uint)match);
+        }
         uint at = source.units - part.units;
         while (true)
         {

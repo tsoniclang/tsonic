@@ -6,16 +6,21 @@ internal unsafe partial struct Text
 {
     internal static int Compare(Text left, Text right)
     {
-        uint a = 0, b = 0;
-        while (a < left.units && b < right.units)
+        uint common = Math.Min(left.units, right.units);
+        uint at = 0;
+        while (at < common && left.Data != right.Data)
         {
-            uint x = CodeAt(left, a);
-            uint y = CodeAt(right, b);
-            if (x != y) return x < y ? -1 : 1;
-            a += Width(x);
-            b += Width(y);
+            int size = (int)Math.Min(common - at, int.MaxValue);
+            var a = new ReadOnlySpan<char>(left.Data + at, size);
+            var b = new ReadOnlySpan<char>(right.Data + at, size);
+            int same = a.CommonPrefixLength(b);
+            at += (uint)same;
+            if (same == size) continue;
+            // A shared high surrogate means both differing units are low surrogates.
+            if (char.IsLowSurrogate(left.Data[at])) --at;
+            return CodeAt(left, at) < CodeAt(right, at) ? -1 : 1;
         }
-        return a != left.units ? 1 : b != right.units ? -1 : 0;
+        return left.units.CompareTo(right.units);
     }
 
     private static bool Matches(Text text, uint at, Text part)
