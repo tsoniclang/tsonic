@@ -73,7 +73,7 @@ These ten common forms show where Tsonic expects a different choice. The [comple
 | `if (count)` | `if (count > 0)` for a positive count | [Booleans and comparisons](../basics/comparisons.md) |
 | `any` | Use a union of the permitted types. | [Unions and narrowing](../types/unions.md) |
 | `fee(price?: number)` | Accept `int32` or `null` and pass `null` explicitly. | [Missing values](../basics/absence.md) |
-| `Promise<number>` | `Task<int32>` and `Promise<int32>` name the same type | [Async functions and tasks](../concurrency/async.md) |
+| `Promise<number>` | `Task<int32>`. The compiler accepts `Promise<T>` as the same type. | [Async functions and tasks](../concurrency/async.md) |
 | `a.push(5)` | `a.add(5)` | [Lists](../collections/lists.md) |
 | `a.map(convert)` | Build a new list in a loop. | [Map, filter, reduce and sort](../collections/algorithms.md) |
 
