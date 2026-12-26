@@ -59,6 +59,9 @@ export function guardNode(flow: LoanFlow, type: uint32): uint32 | null { return 
 export function viewNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.view(new Id<TypeRow>(type)); }
 export function releasedNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.released(new Id<TypeRow>(type)); }
 
+export function requiresFinish(program: Program, position: uint32): boolean {
+    return program.rows.classes.at(new Id<ClassLayout>(position)).requiresFinish;
+}
 export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
 export function className(program: Program, position: uint32): string { return program.rows.classes.at(new Id<ClassLayout>(position)).name; }
 export function fieldCount(program: Program, position: uint32): uint32 { return program.rows.classes.at(new Id<ClassLayout>(position)).fields.count; }

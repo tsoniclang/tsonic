@@ -84,6 +84,7 @@ export class ClassForm implements ImplicitlyCopyable {
 
 // A closed class. A `FieldStep` is a position in `fields`.
 export class ClassLayout implements ImplicitlyCopyable {
+    requiresFinish: boolean;
     readonly origin: Origin;
     readonly type: TypeId;
     readonly name: string;
@@ -91,6 +92,7 @@ export class ClassLayout implements ImplicitlyCopyable {
     readonly fields: Run<Field>;
 
     constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field>) {
+        this.requiresFinish = false;
         this.origin = origin;
         this.type = type;
         this.name = name;

@@ -390,7 +390,9 @@ export class Layouts {
         const form = new ClassForm(header.reference, category, header.compares(), this.external(owner),
             header.rule === null ? null : header.rule.device);
         if (header.rule !== null) rows.nativeArguments(types, owner, types.actuals(type));
-        rows.addClass(new ClassLayout(origin, type, text, form, fields));
+        let layout = new ClassLayout(origin, type, text, form, fields);
+        layout.requiresFinish = headers.requiresFinish(owner);
+        rows.addClass(layout);
         if (this.releasesValue(type)) {
             const cleanup = new Cleanup(type, hook, rows.pool.run(parts));
             rows.addCleanup(cleanup);

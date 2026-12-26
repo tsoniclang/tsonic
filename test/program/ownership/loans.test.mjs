@@ -26,6 +26,15 @@ function compile(text, native = null) {
     return result.program;
 }
 
+test("closed classes report their own mandatory finish independently of drop", () => {
+    const program = compile(`
+class Work { @finish end(this: owned<Work>): void {} }
+class File { @drop close(this: mut<File>): void {} }
+export function run(w: owned<Work>, f: owned<File>): void { move(w).end(); }`);
+    const rows = range(api.classCount(program)).map(i => [api.className(program,i),api.requiresFinish(program,i)]);
+    assert.deepEqual(Object.fromEntries(rows), {Work:true, File:false});
+});
+
 // The named nodes of a program: `f.x` a slot, `f` a result, `arrow 1` the first arrow, `Class#x` a field.
 function flowOf(text, native = null) {
     const program = compile(text, native), flow = api.loanFlow(program), nodes = new Map();
