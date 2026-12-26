@@ -1,0 +1,74 @@
+import { Json } from "./json";
+import { Document } from "./document";
+
+export class Home {
+    readonly item: uint32;
+    readonly module: string;
+    readonly name: string;
+    readonly path: string;
+    constructor(item: uint32, module: string, name: string) {
+        this.item = item;
+        this.module = module;
+        this.name = name;
+        this.path = module + "::" + name;
+    }
+}
+
+// Breadth first traversal puts the shortest public path first. Preserve aliases.
+export class Homes {
+    entries: Home[];
+    names: Map<uint32, string>;
+    modules: Set<string>;
+
+    constructor(doc: Document, alias: string) {
+        this.entries = [];
+        this.names = new Map<uint32, string>();
+        this.modules = new Set<string>();
+        this.modules.add(alias);
+        let seen = new Set<uint32>();
+        seen.add(doc.root);
+        this.visit(doc, doc.root, alias, seen);
+        let modules = new Map<string, uint32>();
+        let at: uint32 = 0;
+        while (at < this.entries.count) {
+            const item = this.entries[at].item;
+            const path = this.entries[at].path;
+            at += 1;
+            if (doc.json.key(doc.inner(item)) !== "module") { continue; }
+            this.modules.add(path);
+            let ancestor = alias;
+            let cycle = item === doc.root;
+            const parts = path.split("::");
+            for (let i: uint32 = 1; i < parts.count; i += 1) {
+                if (this.modules.has(ancestor) && modules.get(ancestor) === item) { cycle = true; }
+                ancestor += "::" + parts[i];
+            }
+            if (cycle) { continue; }
+            modules.set(path, item);
+            let active = new Set<uint32>();
+            active.add(item);
+            this.visit(doc, item, path, active);
+        }
+    }
+
+    private visit(this: mut<Homes>, doc: Document, parent: uint32, module: string, seen: mut<Set<uint32>>): void {
+        const j: borrow<Json> = doc.json;
+        for (const ref of j.children(j.get(doc.inner(parent), "items"))) {
+            let item = doc.item(j.text(ref));
+            if (j.field(item, "visibility") !== "public") { continue; }
+            let name = j.field(item, "name");
+            const inner = doc.inner(item);
+            if (j.key(inner) === "use") {
+                name = j.field(inner, "name");
+                item = doc.item(j.field(inner, "id"));
+                if (j.field(inner, "is_glob") === "true") {
+                    if (item !== 0 && seen.add(item)) { this.visit(doc, item, module, seen); }
+                    continue;
+                }
+            }
+            if (name.isEmpty) { continue; }
+            if (!this.names.has(item)) { this.names.set(item, name); }
+            this.entries.add(new Home(item, module, name));
+        }
+    }
+}
