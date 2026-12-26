@@ -146,7 +146,9 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
     private void Grow()
     {
         if (count == uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        Reserve(count == 0 ? 4u : count > uint.MaxValue / 2 ? uint.MaxValue : count * 2);
+        // A single small literal grows straight to the same minimum as an empty list.
+        if (count == 0 || (count == 1 && sizeof(T) <= 16)) Reserve(4);
+        else Reserve(count > uint.MaxValue / 2 ? uint.MaxValue : count * 2);
     }
 
     internal void Add(T value)
