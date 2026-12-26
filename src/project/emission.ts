@@ -85,7 +85,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         const path = filePath(file.id);
         root.items.add(new Module(moduleName(file.id), path));
         appendRow(paths, path);
-        appendRow(files, new RustFile(path, printModule(tree, false)));
+        appendRow(files, new RustFile(path, printModule(tree, false), concat(moduleName(file.id), "::"), tree));
     }
     const types = emitTypes(program, reach, layout, structs);
     if (is<Refusal>(types)) return refused(types);
@@ -93,7 +93,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     if (types.items.count() !== 0) {
         root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
         appendRow(paths, "tsonic_types.rs");
-        appendRow(files, new RustFile("tsonic_types.rs", printModule(types, false)));
+        appendRow(files, new RustFile("tsonic_types.rs", printModule(types, false), "tsonic_types::", types));
     }
     const main = program.main;
     if (main !== null) root.items.add(startModule(program, main, layout.needsLoop(main.position)));
@@ -109,7 +109,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     }
     const start = main === null ? "lib.rs" : "main.rs";
     appendRow(paths, start);
-    appendRow(files, new RustFile(start, printModule(root, true)));
+    appendRow(files, new RustFile(start, printModule(root, true), "", root));
     const manifest = new RustManifest(main !== null, move(paths), move(exports));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }

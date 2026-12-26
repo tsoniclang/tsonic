@@ -52,7 +52,12 @@ The tests run after a piece of work is written, not after each change.
 - **The boundary module** has a native file in Rust. Its functions with types that only the program can name are in `boundary.rust.ts`.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
 - **An ended task** goes on at once ([part 5](05-tasks-and-threads.md#4-await)), as on Mojo. Exact traces for immediate close go in Rust programs. A shared case always has one expected result on every target.
-- **No lost block.** `support/heap.rs` counts after each call.
+- **No lost block.** `support/heap.rs` compares live blocks and bytes before and after each call, including
+  release of the result or failure. It checks allocation size and alignment
+  on deallocation. The client initializes standard output, the current
+  thread handle and emitted lazy statics outside the count. The file
+  metadata lists these statics directly from the output tree. The cost
+  client uses the ordinary allocator.
 - **Generated sets.** The generators of the shared compiler for closures, nested releases, chains, generic functions and combinations run with the same seeds as on Mojo. The goal for the ordinary run is below 25 minutes on the reference machine. `TSONIC_FULL=1` takes all seeds.
 - **Quirks of this target** are not in the shared cases. They have tests in `test/programs`: exact texts of errors of `std`, digits of `powf`, the order of two ready tasks.
 

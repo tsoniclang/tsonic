@@ -1,0 +1,57 @@
+// Only the shared-call client installs this allocator. Its bookkeeping
+// performs no allocation and cannot unwind through GlobalAlloc.
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+struct Checked;
+
+#[global_allocator]
+static ALLOCATOR: Checked = Checked;
+static BLOCKS: AtomicUsize = AtomicUsize::new(0);
+static BYTES: AtomicUsize = AtomicUsize::new(0);
+
+#[repr(C)]
+struct Header {
+    size: usize,
+    align: usize,
+}
+
+unsafe impl GlobalAlloc for Checked {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let Ok((full, offset)) = Layout::new::<Header>().extend(layout) else {
+            return std::ptr::null_mut();
+        };
+        let base = unsafe { System.alloc(full) };
+        if base.is_null() { return base; }
+        let value = unsafe { base.add(offset) };
+        let header = Header { size: layout.size(), align: layout.align() };
+        unsafe { value.cast::<Header>().sub(1).write(header); }
+        if BLOCKS.fetch_add(1, Relaxed) == usize::MAX ||
+            BYTES.fetch_add(layout.size(), Relaxed) > usize::MAX - layout.size() {
+            std::process::abort();
+        }
+        value
+    }
+
+    unsafe fn dealloc(&self, value: *mut u8, layout: Layout) {
+        let header = unsafe { value.cast::<Header>().sub(1).read() };
+        if header.size != layout.size() || header.align != layout.align() ||
+            BLOCKS.fetch_sub(1, Relaxed) == 0 || BYTES.fetch_sub(header.size, Relaxed) < header.size {
+            std::process::abort();
+        }
+        let Ok((full, offset)) = Layout::new::<Header>().extend(layout) else {
+            std::process::abort();
+        };
+        unsafe { System.dealloc(value.sub(offset), full); }
+    }
+}
+
+fn live() -> (usize, usize) {
+    (BLOCKS.load(Relaxed), BYTES.load(Relaxed))
+}
+
+pub fn measure(call: fn()) {
+    let before = live();
+    call();
+    assert_eq!(before, live(), "live blocks and bytes changed after a shared call");
+}

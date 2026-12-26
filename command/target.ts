@@ -12,6 +12,7 @@ import { Fields } from "@command/settings/fields";
 import { Installed, Target } from "@command/target";
 import { join } from "node:path";
 import { createOptions, emitRust, selectEntry } from "../src/index";
+import type { RustFile } from "../src/project/files";
 import { RustProject } from "../src/project/emission";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
@@ -74,7 +75,7 @@ export class Rust implements Target {
 
 function write(project: RustProject, output: mut<Output>, manifest: string, native: string): void {
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
-        const file = rowAt(project.files, position);
+        const file: borrow<RustFile> = rowAt(project.files, position);
         const root = project.manifest.start ? "main.rs" : "lib.rs";
         if (file.path === root && !native.isEmpty) output.text(file.path, file.text + "\n" + native + "\n");
         else output.text(file.path, file.text);

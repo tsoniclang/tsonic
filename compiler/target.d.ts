@@ -1,7 +1,7 @@
 export type RustOptions = Handle<"RustOptions"> & { test: boolean };
 
 export type TargetCode = "RUST_ATTRIBUTE" | "RUST_LINK" | "RUST_EXPORT" | "RUST_UNSUPPORTED";
-export interface RustFile { readonly path: string; readonly text: string }
+export interface RustFile { readonly path: string; readonly text: string; readonly statics: readonly string[] }
 export interface RustExport {
     readonly name: string;
     readonly module: string;

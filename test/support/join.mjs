@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { execute } from "./build.mjs";
 import { invocation } from "./emission.mjs";
 
+const heap = fileURLToPath(new URL("./heap.rs", import.meta.url));
 const runtime = fileURLToPath(new URL("../../runtime", import.meta.url));
 
 // Each case is its own crate. The batch links all clients to one runtime.
@@ -72,7 +73,10 @@ function client(folder, row) {
         mkdirSync(dirname(path), { recursive: true });
         let text = file.text;
         if (file.path === "lib.rs") {
-            text += support + "\npub fn client() {\n" + row.calls.map(call => invocation(row.output, call)).join("\n") + "\n}\n";
+            const warm = row.output.files.flatMap(file => file.statics)
+                .map(name => `    std::sync::LazyLock::force(&${name});`);
+            const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + "\n    });");
+            text += support + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n";
         }
         writeFileSync(path, text);
     }
@@ -89,7 +93,7 @@ function batch(rows) {
         const manifest = `[package]\nname = "${name}"\nversion = "0.0.0"\nedition = "2024"\n[lib]\npath = "lib.rs"\n`;
         writeFileSync(join(path, "Cargo.toml"), manifest + `[dependencies]\ntsonic_runtime = { path = ${JSON.stringify(runtime)} }\n`);
         dependencies.push(`${name} = { path = "${name}" }`);
-        lines.push(name + "::client();");
+        lines.push(name + "::client(heap::measure);");
     }
     writeFileSync(join(folder, "Cargo.toml"), `[package]
 name = "calls"
@@ -101,7 +105,13 @@ path = "main.rs"
 [dependencies]
 ${dependencies.join("\n")}
 `);
-    writeFileSync(join(folder, "main.rs"), "fn main() {\n" + lines.join("\n") + "\n}\n");
+    writeFileSync(join(folder, "main.rs"), `#[path = ${JSON.stringify(heap)}] mod heap;
+fn main() {
+    drop(std::io::stdout().lock());
+    let _owner = std::thread::current();
+    ${lines.join("\n    ")}
+}
+`);
     const run = execute(folder, "cargo", ["run", "--offline", "--quiet"]);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.stderr, "");

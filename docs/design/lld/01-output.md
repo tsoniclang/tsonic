@@ -330,7 +330,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         command.mjs           the command, built once (not written yet)
         emission.mjs          every accepted case with its output
         handbook.mjs          examples of the handbook (not written yet)
-        heap.rs               the allocator that counts (not written yet)
+        heap.rs               the allocator that counts
         join.mjs              many cases as one crate
         miri.mjs              runs in Miri
         patterns.mjs          patterns and what Node finds (not written yet)
