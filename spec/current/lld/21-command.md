@@ -344,3 +344,52 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 | the whole folder of the output is replaced on every target | tools that keep something there |
 | fixed names for the new and the older folder while writing, which also keep two builds apart | a lock beside folders with random names |
 | numbers are read, because the rules file has them (part 14, section 4) | a rules file with another form |
+
+## 12. Proposal for installation with npm
+
+**Waiting for Jeswin's confirmation.** This section describes the proposed installation and launcher. Sections 1–11 describe the backend commands the launcher invokes. The launcher here replaces the explicit target argument to `tsonic … build` proposed in part 13.
+
+### Packages
+
+Run `npm install --save-dev tsonic` in the project. Its `package.json` declares `bin.tsonic` for a small launcher. Install one development dependency for each target the project builds. Installing the launcher alone never brings in a backend.
+
+| Key in `targets` | Backend package |
+| --- | --- |
+| `js` | `@tsonic/javascript` |
+| `mojo` | `@tsonic/mojo` |
+| `csharp` | `@tsonic/csharp` |
+| `rust` | `@tsonic/rust` |
+
+Each backend has a small manifest and an entry that starts the compiler. Its `optionalDependencies` give an exact matching version for each binary package, for example `@tsonic/mojo-linux-x64`. Generate those fields for all four packages from the platform table below. The binary package has the backend name plus the suffix, `version`, `os`, `cpu`, `libc` where applicable, and `files` containing the executable, its permitted runtime files and notices. Export the executable as `./compiler`. Preserve execute permission when packing.
+
+| Package suffix | `os` | `cpu` | `libc` |
+| --- | --- | --- | --- |
+| `linux-x64` | `["linux"]` | `["x64"]` | `["glibc"]` |
+| `darwin-arm64` | `["darwin"]` | `["arm64"]` | omit |
+
+This table is the sole list of supported hosts. Use the same rows to pack, to select the executable and to report supported hosts. Linux ARM64 would add a row and a binary package per backend after validation. npm applies the [package filters](https://docs.npmjs.com/cli/configuring-npm/package-json/) at installation. No install script fetches a compiler. The host identifies the machine running the compiler, independently of the type of output it writes.
+
+### Command selection
+
+1. Read `tsonic.json` in the working folder with the same rules as section 4. Preserve the order of `targets`, whether an array or the keys of an object. Resolve only the package names in the target table. An unknown key is a settings error with its position.
+2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the configured target or an explicitly selected member of the list. Bare `--help` and `--version` belong to the launcher.
+3. For `check` or `build` resolve every selected entry before starting the first command. Resolve each relative to the project, then resolve its binary relative to that backend package, allowing npm to hoist dependencies. Never search the shell path or install a missing package. Reject a binary version that differs from the exact requirement.
+4. Invoke the installed commands in order. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.
+5. Installation of the target toolchain and libraries is separate. For example, the Mojo backend writes Mojo source. Building that source still requires Modular's compiler.
+
+### Messages and checks
+
+| Condition | Message or action |
+| --- | --- |
+| Missing backend | `Target mojo requires @tsonic/mojo. Run npm install --save-dev @tsonic/mojo.` |
+| Unsupported host | Name the observed system and CPU, and libc on Linux. Print the supported rows. |
+| Supported host, absent binary | `Missing @tsonic/mojo-linux-x64. Run npm install --include=optional in this project.` Mention [`--omit=optional`](https://docs.npmjs.com/cli/v11/using-npm/config/) as a possible cause. |
+| Version mismatch | Name the binary, installed and required versions, and ask for a fresh installation from the lock file. |
+| Failed to start | Name the executable and the operating system's error. Retain the old output. |
+
+Exercise the packed launcher with no backend, one backend and two. Check both settings forms, missing or duplicate targets, the order and arguments for each command, stopping on failure, and that a missing second backend leaves both outputs untouched. On each host install from the same lock file with scripts disabled. Verify the chosen files, a build and the first program. Repeat omitting optional dependencies and with a wrong binary version. Check an unsupported CPU and libc using the selector's inputs. A compiler on Linux must start without an unrelated Mojo development environment on the host.
+
+### Open decisions
+
+- The Linux compiler depends on `libKGENCompilerRTShared`, `libAsyncRTRuntimeGlobals`, `libMSupportGlobals` and `libLLVMSupport`. Confirm permission to redistribute each file and any notice or corresponding source obligations before including them. If this is unavailable, specify how the user supplies them and how startup checks them.
+- Confirm the launcher syntax for creating a project with several installed backends, handling mixed releases and the final C# target key. Confirm the minimum system library versions from the packaged binaries.
