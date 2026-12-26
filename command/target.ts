@@ -17,13 +17,14 @@ import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
 import { version } from "../libraries/tool";
 import { buildLine } from "./build";
-import { projectIssue } from "./project";
+import { handbook, projectIssue, setup } from "./project";
 import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
 export class Rust implements Target {
     name(): string { return "rust"; }
+    setup(): string { return setup(); }
     program(): string { return "tsonic-rust " + version(); }
     ending(): string { return ".rs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
@@ -50,7 +51,7 @@ export class Rust implements Target {
         const project: borrow<RustProject | null> = emission.project;
         if (project !== null) {
             const reason = projectIssue(plan.folder, plan.output, project.manifest.start);
-            if (reason !== null) return output.refuse("RUST_LINK", reason);
+            if (reason !== null) return output.refuse("RUST_LINK", reason + "\n" + handbook);
             write(project, output, this.program());
         }
     }

@@ -50,6 +50,10 @@ The crates, their versions and features, the profiles and the options for the li
 
 ## 3. New packages
 
+`tsonic new rust` and `tsonic help rust` print the setup steps and
+[the Rust handbook](https://tsonic.org/handbook/rust/build/). Include
+this address with each Cargo project diagnostic.
+
 The shared command writes tsonic.json, tsconfig.json and src/main.ts
 (or src/index.ts with `--library NAME`). Rust supplies no project files.
 For a new application use Rust 1.98.1 or later and run these steps in an empty folder.

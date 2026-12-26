@@ -21,3 +21,25 @@ export function projectIssue(folder: string, output: string, start: boolean): st
     if (fields[3] !== "abort") return 'In Cargo.toml set panic = "abort" under [profile.release].';
     return null;
 }
+
+export const handbook = "https://tsonic.org/handbook/rust/build/";
+
+export function setup(): string {
+    return `Use Rust 1.98.1 or newer. In a new application run cargo init --bin --name app.
+Move the unused src/main.rs outside src. Keep edition = "2024" in [package].
+Add to Cargo.toml (adjust the output path if configured):
+[[bin]]
+name = "app"
+path = "out/rust/main.rs"
+
+[profile.release]
+panic = "abort"
+
+For library output use [lib] with path = "out/rust/lib.rs" instead of [[bin]].
+cargo add --path node_modules/@tsonic/rust/runtime
+cargo fetch
+npx tsonic build
+cargo build --release
+For an application run cargo run --release.
+${handbook}`;
+}
