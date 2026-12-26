@@ -232,6 +232,8 @@ An associated constant is an input identified by its declaration and the argumen
 - An interface can require a method with matching parameter and result types. A requirement valid for only one value of an open parameter cannot prove a generic implementation. Interfaces have no associated storage and introduce no class constant. Class inheritance remains outside the grammar.
 - In an open method the owner and a method parameter have separate identities. Specialize the owner first. A declaration outside the class must already have a name for a size it writes into a signature. This rule adds no computed expression to the type grammar.
 
+A switch label must satisfy the ordinary case-label rule at the definition. An open class constant cannot stand there, just as a static parameter cannot.
+
 ### Arrows that leave out inputs
 
 An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
