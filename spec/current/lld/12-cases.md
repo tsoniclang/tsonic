@@ -53,6 +53,11 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/comparison/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. `reasonOf` says for both commands whether an outcome of 0.2.0 is the listed one. | differences that nobody decided |
 | `test/cases/comparison/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
+| `test/cost/basics.ts` | integer chains, recursion, checked division, a floating series and text formatting | target timing |
+| `test/cost/lists.ts` | sieve, matrix multiplication, heapsort, points, words, map counts and spreading a list | target storage |
+| `test/cost/growth.ts` | appending the same text to a local and to a field | target representation |
+| `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors and shared owners | target adapters |
+| `test/cost/waits.ts` | iterating a sequence and waiting through five calls | target scheduling |
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluation.mjs` | making a constant for each call and comparing the results or required refusals of the interpreter | running a backend |
@@ -65,6 +70,18 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, every case agrees with the current compiler and every call has its required outcome in the interpreter. No list names the cases, so a new one cannot be left out. | |
 
 The comparison with the released compiler uses `check(project)` and `call(project, calls)` of `released.mjs` and `current.mjs`. Only these files need to know the two compiler interfaces. `current` checks a case without a backend. `compiler(api, emit)` of `current.mjs` also takes the function that emits a program. Checking once gives both the outcome for comparison and the program for emission. The program belongs to this project and this check. A check at a lower limit or with an added text cannot replace it.
+
+### Cost on each target
+
+Each backend builds the same five Tsonic sources in `test/cost` as libraries. The sources contain no timing code.
+A backend pairs each measured function with one written by hand in the target language. The inputs, checks and
+observable results must agree. Each backend owns its measurements, limits and reasons in part 8 of its design.
+Compare elapsed time with a goal of at most 1.1 times the handwritten time. A limit above 1.1 needs a reason
+beside it and may never exceed 1.5. A higher ratio is a defect. Keep the checks and readable code on both sides.
+The GPU library measures kernels separately.
+
+The TypeScript project for the tests excludes these Tsonic inputs, as it does the programs with the
+`.tsonic.ts` suffix. The file inventory check covers all five inputs.
 
 ### All cases with a target
 
@@ -738,4 +755,5 @@ The structure check uses the same subject and size rules for source and test mod
 | `test/verify/random` | generated bodies compared with the ownership model | `test/verify/random/loans.test.mjs`, `test/verify/random/owners.test.mjs`, `test/verify/random/protected.test.mjs`, `test/verify/random/suspensions.test.mjs` |
 | `test/cases/comparison` | expected calls, refusals, limits and differences with the release | Case runner table above |
 | `test/comparisons/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
+| `test/cost` | Tsonic inputs for timed pairs on every target | Section 1 |
 | `test/applications` | application runner and its shared console declaration | See the tests of the corresponding rule. |
