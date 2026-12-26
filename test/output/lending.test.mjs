@@ -71,3 +71,19 @@ export function run(x: Row): boolean {
 }`);
     assert.match(text, /Clone::clone/);
 });
+
+test("one closed list type keeps distinct owned and borrowed representations", () => {
+    const { project, diagnostic } = emit(`
+function size(xs: int32[]): uint32 { return xs.count; }
+function grow(xs: mut<int32[]>): void { xs.add(1); }
+export function run(xs: owned<int32[]>): uint32 {
+    const n = size(xs);
+    grow(xs);
+    return n + size(xs);
+}`);
+    assert.equal(diagnostic, null);
+    const rust = project.files.map(f => f.text).join("\n");
+    assert.match(rust, /: Vec<i32>/);
+    assert.match(rust, /: &\s*Vec<i32>/);
+    assert.match(rust, /: &mut Vec<i32>/);
+});

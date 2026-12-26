@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import type { Mark } from "./attribute.js";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -18,6 +19,7 @@ export class Tree {
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
     types: Rows<Type>;
+    typeIndex: PairIndex;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
@@ -34,6 +36,7 @@ export class Tree {
         this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();
         this.types = new Rows<Type>();
+        this.typeIndex = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();

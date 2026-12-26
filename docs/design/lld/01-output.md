@@ -25,7 +25,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         run.ts                a list in the pool of one row type
         statement.ts          statements
         tree.ts               one output module
-        type.ts               types of Rust
+        type.ts               Rust value types, interned by closed type per tree
       printer/                the only place that produces text
         attributes.ts         print validated Rust attributes and escaped text
         code.ts               expressions and functions

@@ -1,3 +1,4 @@
+import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
 import type { borrow, mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
@@ -56,7 +57,25 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
     return valueType(tree, forms, id);
 }
 
+// Row ids belong to this module. Only the value representation is
+// independent of the input position and the passing mode.
+function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | null {
+    const known = tree.typeIndex.lookup(id.position, 0);
+    if (known !== null) return new Id<Type>(known);
+    const type = buildValue(tree, forms, id);
+    if (type === null) return null;
+    const row = tree.types.add(type);
+    tree.typeIndex.insert(id.position, 0, row.position);
+    return row;
+}
+
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    const row = valueRow(tree, forms, id);
+    if (row === null) return null;
+    return tree.types.at(row);
+}
+
+function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const kind = program.types.kind(id);
     if (kind.same(kindInterface)) return new Type(concat("Box<dyn ", concat(viewPath(id), ">")), null, null, null);
@@ -74,30 +93,29 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
     }
     const wrapper = resource(forms, id);
     if (wrapper !== null) {
-        const inside = valueType(tree, forms, program.types.argument(id, 0));
+        const inside = valueRow(tree, forms, program.types.argument(id, 0));
         if (inside === null) return null;
-        return new Type(wrapper, tree.types.add(inside), null, null);
+        return new Type(wrapper, inside, null, null);
     }
     if (hasEntries(kind)) {
-        const key = valueType(tree, forms, program.types.argument(id, 0));
-        if (key === null) return null;
-        const first = tree.types.add(key);
+        const first = valueRow(tree, forms, program.types.argument(id, 0));
+        if (first === null) return null;
         if (kind.same(kindSet)) return new Type("tsonic_runtime::map::Set", first, null, null);
-        const value = valueType(tree, forms, program.types.argument(id, 1));
+        const value = valueRow(tree, forms, program.types.argument(id, 1));
         if (value === null) return null;
-        return new Type("tsonic_runtime::map::Map", first, null, tree.types.add(value));
+        return new Type("tsonic_runtime::map::Map", first, null, value);
     }
     if (program.rows.fieldsOf(id) !== null || program.rows.classLayout(id) !== null) return new Type(structPath(id), null, null, null);
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return scalarType(kind);
-    const item = valueType(tree, forms, program.types.argument(id, 0));
+    const item = valueRow(tree, forms, program.types.argument(id, 0));
     if (item === null) return null;
-    if (kind.same(kindSlice)) return new Type("slice", tree.types.add(item), null, null);
+    if (kind.same(kindSlice)) return new Type("slice", item, null, null);
     if (kind.same(kindArray)) {
         const size = program.types.size(program.types.extent(id));
         if (size === null) return null;
-        return new Type("", tree.types.add(item), size, null);
+        return new Type("", item, size, null);
     }
-    return new Type("Vec", tree.types.add(item), null, null);
+    return new Type("Vec", item, null, null);
 }
 
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
@@ -114,10 +132,11 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
         const inner = tree.types.add(new Type(object, null, null, null));
         return new Type(input ? "&" : "*const", inner, null, null);
     }
-    const type = valueType(tree, forms, id);
-    if (type === null || !pointer(forms.program, id, mode, forms.layout)) return type;
-    if (input) return new Type(mode.mutable() ? "&mut" : "&", tree.types.add(type), null, null);
-    return new Type(mode.mutable() ? "*mut" : "*const", tree.types.add(type), null, null);
+    const row = valueRow(tree, forms, id);
+    if (row === null) return null;
+    if (!pointer(forms.program, id, mode, forms.layout)) return tree.types.at(row);
+    if (input) return new Type(mode.mutable() ? "&mut" : "&", row, null, null);
+    return new Type(mode.mutable() ? "*mut" : "*const", row, null, null);
 }
 
 // NonNull gives Option the null niche, including for trait objects.
