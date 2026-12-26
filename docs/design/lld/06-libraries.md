@@ -482,18 +482,14 @@ takes the requested item names and closes over their type dependencies.
 
 ### Installed standard library
 
-Run `$RUSTC -vV` and `$RUSTC --print sysroot` in the project folder,
-using `rustc` by default. Inspect that installation first, including
-standalone toolchains. Then try the versioned and stable Rustup roots.
-Use the selected compiler's sysroot for precompiled metadata when present.
-A rustdoc executable override does not select a compiler installation. The source
-component can be in another installed toolchain directory only if the
-complete rustdoc version report matches. Match the target triple as
-well. Inspect a source component with the same target architecture,
-backtrace setting and sysroot externs as its standard library. Cache by
-compiler, target, sources and metadata contents. A public module that
-passes through from core or alloc redirects lookup there. Keep the
-defining crate's identity. Never choose an arbitrary installed release.
+From the project run `$RUSTC -vV` and `$RUSTC --print sysroot` (default `rustc`).
+Inspect that installation first, even standalone, and use its precompiled
+metadata when present. A rustdoc override never selects the compiler.
+Then try versioned and stable Rustup roots for sources, requiring identical
+full rustdoc version reports and target triples. Match the standard library's
+architecture, backtrace setting and sysroot externs. Cache by compiler,
+target, sources and metadata contents. Resolve public modules forwarded
+from core or alloc there, preserving the defining crate's identity.
 
 A standard module reexport with no item in the local index has a
 destination in rustdoc paths. Resolve that module by its own document.
