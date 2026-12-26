@@ -59,6 +59,7 @@ export interface ExternalType {
 }
 export function externals(program: Program): readonly ExternalSite[];
 export function externalClasses(program: Program): readonly ExternalType[];
+export function linkClass(options: RustOptions, id: string, path: string): void;
 export function linkFunction(options: RustOptions, id: string, path: string): void;
 export function linkValue(options: RustOptions, conversion: string): void;
 export function linkNeeds(options: RustOptions, error: string, waits: boolean): void;
