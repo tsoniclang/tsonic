@@ -52,6 +52,7 @@ function shape(program: Program, id: TypeId): Stride {
     if (k.same(kindMap) || k.same(kindSet)) return new Stride(32, 8, true);
     if (k.same(kindArray)) {
         const count = program.types.size(program.types.extent(id));
+        if (count !== null && count === 0) return new Stride(1, 1, false);
         if (count !== null) return extent(shape(program, program.types.argument(id, 0)), count);
         return new Stride(16, 8, true);
     }
@@ -98,7 +99,7 @@ function variant(program: Program, id: TypeId): Stride {
 }
 
 export function fits(program: Program, element: TypeId, count: uint32): boolean {
-    return count <= 4096 / shape(program, element).bytes;
+    return count === 0 || count <= 4096 / shape(program, element).bytes;
 }
 
 export function tracked(program: Program, element: TypeId): boolean {

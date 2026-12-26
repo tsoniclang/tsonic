@@ -43,13 +43,16 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>): string 
 // another value type. Keep the pointer at the same offset and lend its type.
 function field(lines: mut<string[]>, type: Type, name: string, indent: string, offset: string): void {
     const value = typeName(type);
-    if (!type.erased) {
+    // Only a zero extent removes an inline element edge. A nonempty
+    // row may contain an indirect recursive field, erased in that field.
+    const empty = type.emptyArray;
+    if (!type.erased || (!type.inlineStorage.isEmpty && !empty)) {
         lines.add(`${indent}${offset}internal ${value} ${name};`);
         return;
     }
     // Generic arguments do not affect a collection header. Use a closed
     // nonrecursive instance so the CLR owns its size and alignment.
-    const raw = type.block ? "ListBlock<byte, PlainItems<byte>>" :
+    const raw = empty ? "byte" : type.block ? "ListBlock<byte, PlainItems<byte>>" :
         type.table ? "MapBlock<uint, uint, ScalarKey<uint>, PlainItems<uint>>" : "nuint";
     lines.add(`${indent}${offset}private ${raw} raw_${name};`);
     // A non-readonly getter on an in receiver would refer to a defensive copy.

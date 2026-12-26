@@ -43,8 +43,10 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         const type = new Id<TypeRow>(id);
         const element = program.types.argument(type, program.types.kind(type).same(kindMap) ? 1 : 0);
         let step = new Routine(id, armType(program, type));
-        step.element = element.position;
-        step.elementBinding = armType(program, element).keyword === "Binding";
+        if (!step.result.emptyArray) {
+            step.element = element.position;
+            step.elementBinding = armType(program, element).keyword === "Binding";
+        }
         tree.steps.add(move(step));
     }
     let actions = new Set<uint32>();

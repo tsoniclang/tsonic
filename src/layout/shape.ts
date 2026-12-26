@@ -185,9 +185,10 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
     const storage = count !== null && fits(program, element, count) ? `V${count}<${part.keyword}>` : "";
     const block = storage.isEmpty ? `ListBlock<${part.keyword}, ${policy(part)}>` :
-        tracked(program, element) ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>` : `Fixed<${part.keyword}, ${storage}>`;
+        count !== null && count !== 0 && tracked(program, element) ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>` : `Fixed<${part.keyword}, ${storage}>`;
     let result = new Type(view ? `Slice<${part.keyword}>` : block);
     result.inlineStorage = storage;
+    result.emptyArray = count !== null && count === 0;
     result.policy = part.handle === "" ? part.policy : null;
     result.textElement = text || part.textElement;
     result.elementHandle = part.handle === "" ? part.elementHandle : part.handle;
