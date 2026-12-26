@@ -1,3 +1,5 @@
+import { library } from "../printer/publication.js";
+import { encoded } from "../selection/publication.js";
 import type { Reach } from "@program/targets/reach";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles } from "../runtime/files.js";
@@ -17,10 +19,27 @@ import type { CSharpOptions } from "../selection/options.js";
 import { CSharpFile } from "./files.js";
 import { startModule } from "./start.js";
 
+export class Exported implements ImplicitlyCopyable {
+    readonly module: string;
+    readonly name: string;
+    readonly owner: string;
+    readonly waits: boolean;
+    readonly fails: boolean;
+    constructor(module: string, name: string, owner: string, waits: boolean, fails: boolean) {
+        this.module = module;
+        this.name = name;
+        this.owner = owner;
+        this.waits = waits;
+        this.fails = fails;
+    }
+}
+
 export class CSharpProject {
+    host: string | null;
+    exports: Exported[];
     files: CSharpFile[];
     runtime: string[];
-    constructor(runtime: owned<string[]>) { this.files = []; this.runtime = move(runtime); }
+    constructor(runtime: owned<string[]>) { this.host = null; this.exports = []; this.files = []; this.runtime = move(runtime); }
 }
 
 export class CSharpEmission {
@@ -51,11 +70,40 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
+    if (selection.main === null && used.text) used.boundary = true;
     let project = new CSharpProject(runtimeFiles(used));
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
-    project.files.add(startModule(selection.main, used.tasks, selection.waits));
+    const main = selection.main;
+    if (main !== null) project.files.add(startModule(main, used.tasks, selection.waits));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
     if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types)));
+    if (main === null) {
+        const problem = publish(project, options, selection, used.tasks);
+        if (problem !== null) return refused(problem);
+    }
     return new CSharpEmission(move(project), null);
+}
+
+function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: Selection, hosted: boolean): Refusal | null {
+    let key = "Package" + encoded(options.identity);
+    if (options.identity.isEmpty) {
+        const hash: borrow<((text: string) => string) | null> = options.digest;
+        if (hash === null) return new Refusal("CSHARP_EXPORT", "Supply the library identity or a content digest.", null);
+        let parts: string[] = [];
+        for (const row of selection.publications) parts.add(`${row.owner}:${row.method}`);
+        for (const file of project.files) parts.add(`${file.path}:${file.text}`);
+        key = "Content" + encoded(hash(parts.join("\n")));
+    }
+    const space = "Tsonic.Exports." + key;
+    if (hosted) {
+        project.host = space + ".Host";
+        project.runtime.add("async/Host.cs");
+        project.runtime.add("async/Publication.cs");
+    }
+    for (const item of selection.publications) {
+        project.exports.add(new Exported(item.module, item.method, space + "." + item.owner, item.waits, item.fails));
+    }
+    project.files.add(new CSharpFile("generated/Exports.cs", library(space, selection.publications, hosted)));
+    return null;
 }

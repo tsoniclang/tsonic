@@ -1,3 +1,5 @@
+import type { Publication } from "../tree/publication.js";
+import { publications } from "./publication.js";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -7,12 +9,14 @@ import type { CSharpOptions } from "./options.js";
 import { selectExports } from "./exports.js";
 
 export class Selection {
-    readonly main: uint32;
+    readonly main: uint32 | null;
+    publications: Publication[];
     readonly waits: boolean;
     readonly reach: Reach;
 
-    constructor(main: uint32, waits: boolean, reach: owned<Reach>) {
+    constructor(main: uint32 | null, waits: boolean, reach: owned<Reach>) {
         this.main = main;
+        this.publications = [];
         this.waits = waits;
         this.reach = move(reach);
     }
@@ -21,6 +25,13 @@ export class Selection {
 export function selectProgram(program: Program, options: CSharpOptions): Selection | Refusal {
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return entries;
+    if (program.main === null) {
+        const rows = publications(program, entries);
+        if (is<Refusal>(rows)) return rows;
+        let library = new Selection(null, false, new Reach(program, entries));
+        library.publications = move(rows);
+        return move(library);
+    }
     const main = rowAt(entries, 0).instance;
     const instance = program.rows.instances.at(main);
     const result = instance.signature.result;

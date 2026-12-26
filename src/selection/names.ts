@@ -29,3 +29,24 @@ export class OutputNames {
         return old === null || old === path ? null : old;
     }
 }
+
+// Never print an unvalidated metadata spelling as C# syntax.
+export function identifier(name: string): boolean {
+    let first = true;
+    for (const code of name) {
+        if (code !== 95 && !(code >= 65 && code <= 90) && !(code >= 97 && code <= 122) &&
+            (first || code < 48 || code > 57)) return false;
+        first = false;
+    }
+    return !first;
+}
+
+export function qualified(name: string): string | null {
+    let pieces: string[] = [];
+    for (const part of name.split(".")) {
+        if (!identifier(part)) return null;
+        pieces.add("@" + part);
+    }
+    return pieces.join(".");
+}
+

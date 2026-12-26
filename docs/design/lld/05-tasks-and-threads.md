@@ -16,7 +16,7 @@ emits the wait before acquiring the ref used for the result write.
 
 | Folder | Files |
 | --- | --- |
-| `src/runtime/async/` | `Loop.cs` owns the dispatch thread and ready work, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Host.cs` exposes the managed dispatcher scope, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
+| `src/runtime/async/` | `Loop.cs` owns the dispatch thread and ready work, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Host.cs` exposes the managed dispatcher scope, `Publication.cs` converts task results on the dispatcher, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
 | `src/runtime/sharing/` | `Shared.cs` manages strong and weak counts, `Atomic.cs` implements loads and stores, `Mutex.cs` owns lock and guard, `Entry.cs` starts and ends a worker, `Uncaught.cs` runs the thread's error hook. |
 
 Part 3 owns the `Closed` signal and cleanup paths. The release of an owner

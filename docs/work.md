@@ -209,7 +209,7 @@ Local project functions and exact static CLR methods accept ordinary numeric,
 boolean and text arguments with value results. The command tests cover a
 missing file and repeated use. Package providers, generic and instance
 members, byrefs, callbacks, asynchronous calls, non-scalar CLR values and
-exported entries still need adapters. The end-to-end checks remain pending.
+additional exported signatures still need adapters. The end-to-end checks remain pending.
 
 ### Patterns in slice 7
 
@@ -222,3 +222,12 @@ interpret an unchecked dynamic pattern in the instruction builder.
 The isolated .NET probe exercised a supplementary capture in lookbehind,
 case folding, a named backreference, empty split and replacement. End-to-end
 programs, callback unwinding and the differential corpus remain unrun.
+
+### Library entry points in slice 8
+
+The first public wrappers handle ordinary numbers, booleans, text and void.
+Waiting wrappers currently require owned inputs. A task-enabled library
+requires Host.Run for all its entries until per-entry dispatcher needs are
+known. The host drains pending task results and background work. Validate
+suspended calls, thread affinity and shutdown in the deferred integration
+round. The small direct probe covers immediate completion only.

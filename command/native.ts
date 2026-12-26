@@ -7,26 +7,15 @@ import { rowAt } from "@platform/list";
 import type { Library } from "../libraries/describe";
 import type { Item, Link } from "../libraries/links";
 import { className } from "../libraries/native";
-import { Supplier, type OutputNames } from "../src/selection/names";
+import { qualified, Supplier, type OutputNames } from "../src/selection/names";
 import type { Selection } from "../src/selection/modules";
-
-function qualified(name: string): string | null {
-    let parts: string[] = [];
-    for (const part of name.split(".")) {
-        if (part.isEmpty) return null;
-        const escaped = className(part);
-        if (escaped !== part && escaped !== "@" + part) return null;
-        parts.add(escaped);
-    }
-    return "global::" + parts.join(".");
-}
 
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {
     if (row.type || row.link.sites !== 0 || !known.add(row.id)) return;
     const link: borrow<Link> = row.link;
     const name = qualified(link.owner + "." + link.name);
     const supported = name !== null && !link.instance && link.method !== 0 && !link.waits && link.defaults === 0 && link.outputs.count === 0;
-    names.suppliers.add(new Supplier(row.id, name ?? "", link.assembly, link.signature, supported));
+    names.suppliers.add(new Supplier(row.id, "global::" + (name ?? ""), link.assembly, link.signature, supported));
 }
 
 export function metadata(modules: Library[], names: mut<OutputNames>): void {

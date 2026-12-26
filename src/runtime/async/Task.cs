@@ -6,7 +6,7 @@ namespace Tsonic.Generated;
 
 // A native slot owns exactly one root. The waiting body, the dispatcher,
 // or the releasing thread takes the only observation right.
-internal struct Job<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+internal partial struct Job<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
     private GCHandle root;
     internal Job(Execution<T, Policy> body) => root = GCHandle.Alloc(body);

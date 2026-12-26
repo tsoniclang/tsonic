@@ -1,7 +1,11 @@
 import { manifestText } from "./manifest";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
-import { unsupported } from "@program/targets/refusal";
+import { selectName } from "../src/selection/exports";
+import { jsonOf } from "@command/package/metadata";
+import { isFile } from "@command/package/sources";
+import { readFileSync } from "node:fs";
+import { content } from "../libraries/packages/digest";
 import { Output } from "@command/output/output";
 import { installed } from "@command/package/npm";
 import { projectReady, setup } from "./setup";
@@ -37,17 +41,29 @@ export class CSharp implements Target {
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
         if (!projectReady(plan.folder, plan.entries.count !== 0, output)) return;
-        if (plan.entries.count !== 0) {
-            const reason = unsupported("CSHARP", "library exports", null);
-            output.refuse(reason.code, reason.message);
-            return;
-        }
         if (!this.references.assets.isEmpty) output.uses(this.references.assets);
         for (const module of this.references.modules) {
             for (const file of module.files) output.uses(file);
         }
         let options = createOptions();
         options.test = plan.test;
+        for (const entry of plan.entries) {
+            const issue = selectName(program, options, entry.module, entry.name);
+            if (issue !== null) {
+                report(issue, output);
+                return;
+            }
+        }
+        if (plan.entries.count !== 0) {
+            const path = join(plan.folder, "package.json");
+            if (isFile(path)) {
+                const packageInfo = jsonOf(readFileSync(path, "utf8"));
+                const name = packageInfo.text("name");
+                if (!name.isEmpty) options.identity = name + "@" + packageInfo.text("version");
+                output.uses(path);
+            }
+            options.digest = fingerprint;
+        }
         for (const module of this.references.modules) {
             for (const row of module.items) {
                 if (row.link.sites === 0) continue;
@@ -85,3 +101,5 @@ function report(refused: Refusal, output: mut<Output>): void {
     if (site === null) output.refuse(refused.code, refused.message);
     else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
 }
+
+function fingerprint(text: string): string { return content(text.toBytes()); }

@@ -10,6 +10,7 @@ internal sealed class Loop
     [ThreadStatic] private static Loop? current;
     internal static Loop Current => current ?? throw new InvalidOperationException("Dispatcher required");
     internal readonly Events Events = new();
+    internal readonly Dictionary<Flow, Action> Publications = new();
     internal readonly HashSet<Flow> Background = new();
 
     internal static void Run(Action entry)
@@ -19,7 +20,7 @@ internal sealed class Loop
         try
         {
             entry();
-            while (loop.Background.Count != 0) loop.Events.Next();
+            while (loop.Background.Count != 0 || loop.Publications.Count != 0) loop.Events.Next();
         }
         finally
         {
@@ -62,6 +63,17 @@ internal sealed class Loop
 
     private void CloseRemaining()
     {
+        while (Publications.Count != 0)
+        {
+            using var items = Publications.GetEnumerator();
+            items.MoveNext();
+            var (flow, cancel) = items.Current;
+            Publications.Remove(flow);
+            flow.Recipient = null;
+            try { flow.Close(); }
+            catch (Fault error) { Uncaught.Print(error); }
+            finally { cancel(); }
+        }
         while (Background.Count != 0)
         {
             using var items = Background.GetEnumerator();

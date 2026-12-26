@@ -48,8 +48,12 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     assert.match(report, /main\.ts/);
     assert.doesNotMatch(report, /CSHARP_/);
     writeFileSync(source, "export async function main(): Promise<void> {}");
+    invoke(cwd, "build", 0);
+    const asyncSource = readFileSync(file, "utf8");
+    assert.notEqual(asyncSource, before);
+    writeFileSync(source, 'export function main(): void { const r = new RegExp("x"); if (!r.test("x")) throw new Error("test"); }');
     assert.match(invoke(cwd, "build", 1), /CSHARP_UNSUPPORTED/);
-    assert.equal(readFileSync(file, "utf8"), before);
+    assert.equal(readFileSync(file, "utf8"), asyncSource);
 });
 
 test("assembly imports require restored assets and resolve through one namespace", () => {
@@ -152,4 +156,32 @@ export function main(): void {
     assert.equal(code.match(/global::render\.width\(/g)?.length, 1);
     assert.match(code, /Text\.Export/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});
+
+test("selected library exports have matching managed names and no entry point", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp exports "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const project = join(cwd, "Example.csproj");
+    writeFileSync(project, readFileSync(project, "utf8").replace(">Exe<", ">Library<"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({
+        targets: { csharp: { exports: { "src/main.ts": ["echo", "seven"] } } }
+    }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function echo(value: string): string { return value; }
+export async function seven(): Task<int32> { return 7; }
+export function omitted(): boolean { return false; }
+`);
+    invoke(cwd, "build", 0);
+    const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
+    assert.equal(manifest.start, null);
+    assert.equal(manifest.files.includes("generated/Start.cs"), false);
+    assert.deepEqual(manifest.exports.map(row => row.name), ["echo", "seven"]);
+    assert.equal(manifest.exports[1].waits, true);
+    const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
+    assert.ok(source.includes("namespace " + manifest.host.slice(0, -5) + ";"));
+    for (const row of manifest.exports) {
+        assert.ok(source.includes("class " + row.type.split(".").at(-1)));
+        assert.ok(source.includes("@" + row.method + "("));
+    }
+    execFileSync("dotnet", ["build", "Example.csproj"], { cwd, timeout: 30000 });
 });

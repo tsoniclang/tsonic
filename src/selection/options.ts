@@ -3,6 +3,8 @@ import { IdList } from "@base/identity/list";
 import type { Entry } from "@program/rows/boundary";
 
 export class CSharpOptions {
+    identity: string;
+    digest: ((text: string) => string) | null;
     names: OutputNames;
     markers: Map<string, string>;
     sites: Map<string, uint32>;
@@ -10,6 +12,8 @@ export class CSharpOptions {
     entries: IdList<Entry>;
 
     constructor() {
+        this.identity = "";
+        this.digest = null;
         this.names = new OutputNames();
         this.markers = new Map<string, string>();
         this.sites = new Map<string, uint32>();

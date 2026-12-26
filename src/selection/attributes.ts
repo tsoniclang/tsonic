@@ -1,3 +1,4 @@
+import { identifier, qualified } from "./names.js";
 import { needsAddress } from "./properties.js";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
@@ -12,26 +13,6 @@ import { Literal } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { CSharpOptions } from "./options.js";
-
-// Never print an unvalidated metadata spelling as C# syntax.
-function identifier(name: string): boolean {
-    let first = true;
-    for (const code of name) {
-        if (code !== 95 && !(code >= 65 && code <= 90) && !(code >= 97 && code <= 122) &&
-            (first || code < 48 || code > 57)) return false;
-        first = false;
-    }
-    return !first;
-}
-
-function qualified(name: string): string | null {
-    let pieces: string[] = [];
-    for (const part of name.split(".")) {
-        if (!identifier(part)) return null;
-        pieces.add("@" + part);
-    }
-    return pieces.join(".");
-}
 
 function build(program: Program, options: CSharpOptions, row: Request, index: uint32 | null): Attribute | null {
     const core = row.core;

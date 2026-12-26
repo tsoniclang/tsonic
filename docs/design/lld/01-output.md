@@ -143,6 +143,7 @@ this list against the checkout in both directions.
         union.ts
         view.ts
       printer/
+        publication.ts
         async.ts
         attribute.ts
         code.ts
@@ -173,6 +174,7 @@ this list against the checkout in both directions.
           Host.cs
           Loop.cs
           Native.cs
+          Publication.cs
           Outcome.cs
           Sequence.cs
           Task.cs
@@ -230,6 +232,7 @@ this list against the checkout in both directions.
           TextItems.cs
           Unicode.cs
       selection/
+        publication.ts
         attributes.ts
         properties.ts
         arguments.ts (not written yet)
@@ -246,6 +249,7 @@ this list against the checkout in both directions.
         structs.ts (not written yet)
         taken.ts (not written yet)
       tree/
+        publication.ts
         attribute.ts
         binding.ts
         block.ts (not written yet)
@@ -481,7 +485,11 @@ nullable annotations within sources that need them.
 For exported entries the user selects a class library. Derive a namespace from the package identity with an injective identifier
 encoding. For an unnamed package use the canonical ordered module and public
 entry identities plus their content digest. Use `Tsonic.Exports.` followed by
-that key. Expose one class per selected module. Preserve method spellings when
+that key. Encode package identities as Package followed by each Unicode scalar
+as an underscore and decimal digits. For an unnamed library use Content
+followed by the encoded digest of the ordered module and entry names and
+rendered implementation files. Encode each module the same way with prefix
+Module. Expose one class per selected module. Preserve method spellings when
 representable, escaping keywords. Reject a public collision with CSHARP_EXPORT. Two different applications need no shared runtime singleton. For entries
 that need thread dispatch, include the public host type from part 5 in the
 same namespace and give its full name in the manifest.

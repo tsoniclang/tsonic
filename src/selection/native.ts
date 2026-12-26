@@ -8,7 +8,7 @@ import type { Type } from "../tree/type.js";
 import { Adapter } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
 
-function transport(program: Program, id: TypeId): Type | null {
+export function transport(program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);
     if (kind.same(kindAbsence) || kind.same(kindIndex) || kind.same(kindEntry)) return null;
     const type = plainType(kind);
