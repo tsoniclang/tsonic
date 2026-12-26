@@ -2,6 +2,7 @@ import { is, move, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
+import { patterns } from "../emit/values/pattern.js";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { emitTypes } from "../emit/types/struct.js";
@@ -60,6 +61,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         const file = rowAt(selected, i);
         const tree = emitModule(program, file, layout);
         if (is<Refusal>(tree)) return refused(tree);
+        patterns(root, tree, program);
         const path = filePath(file.id);
         root.items.add(new Module(moduleName(file.id), path));
         appendRow(paths, path);

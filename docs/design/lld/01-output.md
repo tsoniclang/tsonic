@@ -131,7 +131,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           array.ts              arrays and lists from their elements
           constant.ts           constants in place and of a module
           number.ts             arithmetic, comparison, conversion and their checks
-          pattern.ts            operations of patterns (not written yet)
+          pattern.ts            operations of patterns
           place.ts              a place as an expression of Rust
           shared.ts             Shared, Weak, Atomic, Mutex
           text.ts               texts from parts, operations on texts

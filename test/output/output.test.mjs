@@ -385,3 +385,21 @@ test("a named task starts before its wait and a detached task stays on the entry
     assert.match(code, /\.background\(/);
     assert.match(code, /\.wait\(\)\.await/);
 });
+
+test("two uses of a checked pattern share one lazy table", () => {
+    const { project, diagnostic } = emit(`
+        export function has(a: string, b: string): boolean {
+            return /(?<word>[a-z]+)/m.test(a) || /(?<word>[a-z]+)/m.test(b);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/static PATTERN_/g)?.length, 1);
+    assert.equal(code.match(/pattern::test\(/g)?.length, 2);
+});
+
+test("missing case folding refuses the expression before output", () => {
+    const { project, diagnostic } = emit("export function has(a: string): boolean { return /k/i.test(a); }");
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
+});

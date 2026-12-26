@@ -1,6 +1,8 @@
+import { decimal } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
-import { Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { quote } from "./words.js";
+import { Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure, trait } from "./struct.js";
@@ -45,7 +47,14 @@ export function printModule(tree: Tree, root: boolean): string {
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<Trait>(item)) trait(out, tree, item);
+        if (is<Pattern>(item)) {
+            out.text("static PATTERN_");
+            out.text(decimal(item.index));
+            out.text(": std::sync::LazyLock<tsonic_runtime::pattern::RegExp> = std::sync::LazyLock::new(|| tsonic_runtime::pattern::RegExp::literal(");
+            quote(out, item.text);
+            out.text(item.lines ? ", true" : ", false");
+            out.text(item.dotAll ? ", true));" : ", false));");
+        } else if (is<Trait>(item)) trait(out, tree, item);
         else if (is<Arrow>(item)) arrowType(out, tree, item);
         else if (is<Enumeration>(item)) enumeration(out, tree, item);
         else if (is<Struct>(item)) structure(out, tree, item);

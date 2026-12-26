@@ -56,7 +56,21 @@ export class Struct implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export class Pattern implements ImplicitlyCopyable {
+    readonly index: uint32;
+    readonly text: string;
+    readonly lines: boolean;
+    readonly dotAll: boolean;
+
+    constructor(index: uint32, text: string, lines: boolean, dotAll: boolean) {
+        this.index = index;
+        this.text = text;
+        this.lines = lines;
+        this.dotAll = dotAll;
+    }
+}
+
+export type Item = Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;
