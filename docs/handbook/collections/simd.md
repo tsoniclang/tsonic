@@ -99,5 +99,6 @@ the first write.
 
 The variants `gatherAt`, `scatterAt`, `maskedLoadAt` and `maskedStoreAt`
 require `unsafe`. Prove that each active position is in bounds before the
-call. These four methods use unchecked subscripts that `--test` checks
-again.
+call. With `--test` the compiler rechecks the subscripts in `scatterAt`,
+`maskedLoadAt` and `maskedStoreAt`. The native read in `gatherAt` stays
+unchecked. Use `gather` when you need the library to check the indices.

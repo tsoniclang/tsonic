@@ -81,13 +81,15 @@ A failed check changes no destination element. Writes go in increasing
 lane order, so the last lane wins at a repeated scatter position.
 
 The four forms ending in `At` require an `unsafe` call. Their caller must
-establish the same in-range positions for all active lanes. The bodies use
-the single unchecked subscript of part 28, so `--test` rechecks those
-accesses. As with `loadAt`, the native gather in `gatherAt` takes the
-positions directly and never checks them again. Both targets use the same
-Tsonic range checks. The native register
-width is unavailable as a Tsonic constant. Mojo chooses it for the target
-when it builds the generated program.
+establish the same in-range positions for all active lanes.
+`scatterAt`, `maskedLoadAt` and `maskedStoreAt` use the acknowledged
+subscripts of [part 28](28-access.md), so `--test` rechecks those accesses.
+`gatherAt` passes positions directly to the native gather. Like `loadAt`
+and `storeAt` it has no language subscript for `--test` to check.
+The ordinary checked forms use the same Tsonic range checks on both targets.
+
+The native register width is unavailable as a Tsonic constant. Mojo
+chooses it for the target when it builds the generated program.
 
 ## 4. Representation and checks
 

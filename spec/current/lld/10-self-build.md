@@ -16,7 +16,7 @@ must first demonstrate its self build.
 
 ## 1. Files
 
-The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.
+The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. For releases on Apple silicon, prepare `dist` for the frontend and each backend and assemble the portable command sources on Linux x64, then compile and package the native commands on the Mac. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.
 
 The recovery guide uses the scripts of each pinned checkout. The historical target has its scripts directly under `scripts`. Only the metadata for repacking is read from the current sibling `tsonic-js`.
 

@@ -78,7 +78,7 @@ Each backend builds the same five Tsonic sources in `test/cost` as libraries. Th
 A backend pairs each measured function with one written by hand in the target language.
 Use the same inputs and check observable results. Match the checks on both sides
 unless a recorded exception below specifies extra work. Each backend owns its measurements, limits and reasons in part 8 of its design.
-After warmup take 15 measurements per side under the same conditions. Check the results.
+Take 15 measurements per side under the same conditions. Exclude any warmup calls. Check the results.
 Divide the best generated time by the best handwritten time, even if they came from different rounds.
 The default limit is 1.1 times the handwritten time. A higher limit up to 1.5
 needs a written reason beside the limit. A limit above 1.5 requires a recorded
