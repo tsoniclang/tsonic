@@ -130,7 +130,8 @@ The shared command reads exports and formats JSON strings and lists. Rust suppli
 
 - `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform, and in `platform`.
 - Node builds and runs the command for the tests, until the command builds itself.
-- **The native command.** `scripts/command-package.mjs` writes the shared compiler, `command`, `libraries` and `src` as one package of Tsonic. `tsonic-rust build` compiles it, and `scripts/native-command.mjs` makes a crate of the output: the sources, `Cargo.toml` and `Cargo.lock`.
+- **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME NODE_RUST` to stage that inventory, the Rust platform sources, native tool bindings and the two local dependencies. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
+- **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
 - **`platform`** has for Rust what the shared compiler and `src` declare and leave to the platform. Write portable operations in Tsonic and platform bindings in Rust.
 
 | File of `platform` | In Tsonic | Native |

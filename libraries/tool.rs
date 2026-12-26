@@ -1,0 +1,543 @@
+// Cargo and rustdoc I/O for the native command. Signatures are interpreted by the shared reader.
+#![allow(non_snake_case)]
+use serde_json::{Value as Json, json};
+use sha2::{Digest, Sha256};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, path::{Path, PathBuf}, process::Command};
+use toml::{Table, Value as Toml};
+use tsonic_runtime::Text;
+
+type Checked<T> = Result<T, Box<dyn std::error::Error>>;
+type Rows = Vec<Text>;
+
+pub fn version() -> Text { Text::literal(env!("CARGO_PKG_VERSION")) }
+
+fn text(s: impl AsRef<str>) -> Text { Text::from(s.as_ref()) }
+fn path(p: &Path) -> Checked<&str> { p.to_str().ok_or_else(|| "Expected a UTF-8 path".into()) }
+fn cargo(root: &Path) -> Checked<Table> { Ok(fs::read_to_string(root.join("Cargo.toml"))?.parse()?) }
+fn problem(error: Box<dyn std::error::Error>) -> Rows { vec![text(error.to_string())] }
+fn field(row: Option<&Toml>, name: &str) -> Text {
+    match row.and_then(|r| r.get(name)) {
+        Some(value) => text(value.as_str().unwrap_or("<inherited or invalid>")),
+        None => text(""),
+    }
+}
+
+fn runtime(root: &Path, manifest: &Table) -> Option<Table> {
+    let dep = manifest.get("dependencies")?.get("tsonic_runtime")?;
+    if dep.get("optional").and_then(Toml::as_bool) == Some(true) { return None; }
+    if dep.get("package").is_some_and(|v| v.as_str() != Some("tsonic_runtime")) { return None; }
+    let folder = root.join(dep.get("path")?.as_str()?).canonicalize().ok()?;
+    if folder != root.join("node_modules/@tsonic/rust/runtime").canonicalize().ok()? { return None; }
+    cargo(&folder).ok()
+}
+
+pub fn manifest(folder: &str) -> Vec<Text> {
+    let root = Path::new(folder);
+    let doc = match cargo(root) { Ok(x) => x, Err(e) => return problem(e) };
+    let package = doc.get("package");
+    let rt = runtime(root, &doc);
+    let native = rt.as_ref().and_then(|m| m.get("package"));
+    vec![text(""), field(package, "edition"), field(package, "rust-version"), field(native, "name"), field(native, "version")]
+}
+
+pub fn roots(folder: &str) -> Vec<Text> {
+    let doc = match cargo(Path::new(folder)) { Ok(x) => x, Err(e) => return problem(e) };
+    let release = doc.get("profile").and_then(|row| row.get("release"));
+    let mut fields = vec![text(""), field(doc.get("package"), "name"), field(doc.get("lib"), "path"), field(release, "panic")];
+    if let Some(bins) = doc.get("bin").and_then(Toml::as_array) {
+        for bin in bins { fields.push(field(Some(bin), "path")); }
+    }
+    fields
+}
+
+fn run(root: &Path, program: &str, args: &[&str], inspect: bool) -> Checked<String> {
+    let mut cmd = Command::new(program);
+    cmd.current_dir(root).args(args).env("CARGO_NET_OFFLINE", "true").env("CARGO_BUILD_JOBS", "1");
+    if inspect { cmd.env("RUSTC_BOOTSTRAP", "1"); }
+    if let Some(target) = args.windows(2).find(|a| a[0] == "--target") {
+        if program.ends_with("/rustdoc") { cmd.env("STD_ENV_ARCH", target[1].split('-').next().unwrap_or_default()); }
+    }
+    let output = cmd.output()?;
+    if !output.status.success() { return Err(String::from_utf8_lossy(&output.stderr).into_owned().into()); }
+    Ok(String::from_utf8(output.stdout)?)
+}
+
+fn digest(data: impl AsRef<[u8]>) -> String {
+    use std::fmt::Write;
+    let mut result = String::with_capacity(64);
+    for byte in Sha256::digest(data) { write!(result, "{byte:02x}").unwrap(); }
+    result
+}
+fn property<'a>(report: &'a str, label: &str) -> Checked<&'a str> {
+    report.lines().find_map(|line| line.strip_prefix(label)).ok_or_else(|| format!("Missing {label}").into())
+}
+fn target(report: &str) -> Checked<String> {
+    let triple = env::var("CARGO_BUILD_TARGET").unwrap_or(property(report, "host: ")?.to_owned());
+    if triple.is_empty() || triple == "." || triple == ".." ||
+        !triple.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b)) {
+        return Err("Expected a Rust target triple".into());
+    }
+    Ok(triple)
+}
+fn metadata(root: &Path, triple: &str) -> Checked<Json> {
+    let data = run(root, "cargo", &["metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", triple], false)?;
+    Ok(serde_json::from_str(&data)?)
+}
+fn array(value: &Json) -> Checked<&[Json]> {
+    value.as_array().map(Vec::as_slice).ok_or_else(|| "Expected an array in Cargo metadata".into())
+}
+fn string(value: &Json) -> Checked<&str> { value.as_str().ok_or_else(|| "Expected a string in Cargo metadata".into()) }
+fn package<'a>(graph: &'a Json, id: &Json) -> Checked<&'a Json> {
+    array(&graph["packages"])?.iter().find(|p| p["id"] == *id).ok_or_else(|| "Missing package".into())
+}
+fn local<'a>(graph: &'a Json, root: &Path) -> Checked<&'a Json> {
+    let manifest = root.join("Cargo.toml").canonicalize()?;
+    for p in array(&graph["packages"])? {
+        if Path::new(string(&p["manifest_path"])?).canonicalize()? == manifest { return Ok(p); }
+    }
+    Err("Cannot find the application package".into())
+}
+fn node<'a>(graph: &'a Json, id: &Json) -> Checked<&'a Json> {
+    array(&graph["resolve"]["nodes"])?.iter().find(|n| n["id"] == *id).ok_or_else(|| "Missing resolved node".into())
+}
+fn direct<'a>(graph: &'a Json, root: &Path) -> Checked<Vec<&'a Json>> {
+    let row = node(graph, &local(graph, root)?["id"])?;
+    let mut deps = vec![];
+    for d in array(&row["deps"])? {
+        if array(&d["dep_kinds"])?.iter().any(|k| k["kind"].is_null()) { deps.push(d); }
+    }
+    Ok(deps)
+}
+
+fn selected<'a>(graph: &'a Json, root: &Path, alias: &str) -> Checked<(&'a Json, &'a Json, Vec<&'a str>)> {
+    let deps = direct(graph, root)?;
+    let mut matching = deps.into_iter().filter(|d| d["name"] == alias);
+    let message = || format!("Expected one active direct dependency named {alias}");
+    let edge = matching.next().ok_or_else(message)?;
+    if matching.next().is_some() { return Err(message().into()); }
+    let pkg = package(graph, &edge["pkg"])?;
+    let lib = array(&pkg["targets"])?.iter().find(|t| t["kind"].as_array().is_some_and(|kinds|
+        kinds.iter().any(|kind| kind == "lib" || kind == "rlib" || kind == "proc-macro")))
+        .ok_or_else(|| format!("No library target for {alias}"))?;
+    let enabled = array(&node(graph, &pkg["id"])?["features"])?.iter().map(string).collect::<Checked<_>>()?;
+    Ok((pkg, lib, enabled))
+}
+
+fn relative(root: &Path, to: &Path) -> Checked<String> {
+    let common = root.ancestors().find(|dir| to.starts_with(dir)).ok_or("No common path")?;
+    let mut joined = PathBuf::new();
+    for _ in root.strip_prefix(common)?.components() { joined.push(".."); }
+    joined.push(to.strip_prefix(common)?);
+    Ok(path(&joined)?.to_owned())
+}
+fn quote(word: &str) -> String {
+    if !word.is_empty() && word.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.,+/-".contains(&b)) { word.to_owned() }
+    else { format!("'{}'", word.replace('\'', "'\\''")) }
+}
+pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
+    let read = || -> Checked<Rows> {
+        let root = Path::new(folder).canonicalize()?;
+        let graph = metadata(&root, &target(&run(&root, "rustdoc", &["-vV"], false)?)?)?;
+        let installed = Path::new(packageFolder).canonicalize()?;
+        let expected = installed.join("Cargo.toml").canonicalize()?;
+        let mut matches = vec![];
+        for dep in direct(&graph, &root)? {
+            let p = package(&graph, &dep["pkg"])?;
+            if Path::new(string(&p["manifest_path"])?).canonicalize()? == expected {
+                matches.push(string(&dep["name"])?);
+            }
+        }
+        if let [name] = matches.as_slice() { return Ok(vec![text(""), text(name)]); }
+        Err(format!("Add a distinct direct dependency using cargo add --path {}", quote(&relative(&root, &installed)?)).into())
+    };
+    read().unwrap_or_else(problem)
+}
+
+pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Text {
+    let read = || -> Checked<String> {
+        let root = Path::new(folder).canonicalize()?;
+        let graph = metadata(&root, &target(&run(&root, "rustdoc", &["-vV"], false)?)?)?;
+        let (pkg, lib, enabled) = selected(&graph, &root, alias)?;
+        let source = fs::read_to_string(string(&lib["src_path"])?)?;
+        let mut missing = BTreeSet::new();
+        // The installed package root names each cfg-gated module with its file.
+        for declaration in source.split(';') {
+            let Some((attrs, module)) = declaration.rsplit_once("pub mod ") else { continue; };
+            if !modules.iter().any(|s| s.as_str() == module.trim()) { continue; }
+            let Some((_, cfg)) = attrs.rsplit_once("#[cfg(") else { continue; };
+            let Some((condition, _)) = cfg.split_once(")]") else { continue; };
+            let Some((key, value)) = condition.split_once('=') else { continue; };
+            if key.trim() != "feature" { continue; }
+            let flag = value.trim().trim_matches('"');
+            if !enabled.contains(&flag) { missing.insert(flag); }
+        }
+        if missing.is_empty() { return Ok(String::new()); }
+        let name = string(&pkg["name"])?;
+        let mut add = String::from("cargo add ");
+        if pkg["source"].is_null() {
+            let dir = Path::new(string(&pkg["manifest_path"])?).parent().ok_or("Missing package directory")?;
+            add += &format!("--path {}", quote(&relative(&root, dir)?));
+        } else { add += &quote(name); }
+        if name.replace('-', "_") != alias { add += &format!(" --rename {}", quote(alias)); }
+        let flags: Vec<_> = missing.into_iter().collect();
+        let subject = if flags.len() == 1 { "feature" } else { "features" };
+        Ok(format!("Missing {subject} {} of {name}. Run {add} --features {}", flags.join(", "), quote(&flags.join(","))))
+    };
+    text(read().unwrap_or_else(|e| e.to_string()))
+}
+
+fn flatten(rows: &mut Rows, key: &str, value: &Json, base: usize) {
+    let index = rows.len();
+    let (kind, scalar) = match value {
+        Json::Object(_) => ("object", text("")),
+        Json::Array(_) => ("array", text("")),
+        Json::String(s) => ("string", text(s)),
+        Json::Number(n) => ("number", text(n.to_string())),
+        Json::Bool(b) => ("boolean", text(b.to_string())),
+        Json::Null => ("null", text("")),
+    };
+    rows.extend([text(key), scalar, text(kind), text("")]);
+    if let Some(items) = value.as_array() {
+        for (i, item) in items.iter().enumerate() { flatten(rows, &i.to_string(), item, base); }
+    } else if let Some(entries) = value.as_object() {
+        // JavaScript enumerates index properties first in numeric order.
+        let mut fields: Vec<_> = entries.iter().collect();
+        fields.sort_by_key(|(name, _)| name.parse::<u32>().ok().filter(|n| n.to_string() == **name).unwrap_or(u32::MAX));
+        for (name, item) in fields { flatten(rows, name, item, base); }
+    }
+    rows[index+3] = text(((rows.len() - base) / 4).to_string());
+}
+
+fn result(identity: String, files: &[PathBuf], contents: &str, krate: [&str; 3]) -> Checked<Rows> {
+    let mut rows = vec![text(identity), text(digest(contents)), text(files.len().to_string())];
+    rows.insert(0, text(""));
+    rows.extend(krate.map(text));
+    for file in files { rows.push(text(path(file)?)); }
+    let base = rows.len();
+    flatten(&mut rows, "", &serde_json::from_str(contents)?, base);
+    Ok(rows)
+}
+
+fn absolute(folder: &Path, deps: Option<&mut Toml>) -> Checked<()> {
+    if let Some(table) = deps.and_then(Toml::as_table_mut) {
+        for (_, dep) in table.iter_mut() {
+            let Some(row) = dep.as_table_mut() else { continue; };
+            if row.get("workspace").and_then(Toml::as_bool) == Some(true) {
+                return Err("Cannot isolate an inherited workspace dependency".into());
+            }
+            if let Some(dir) = row.get("path").and_then(Toml::as_str) {
+                let value = path(&folder.join(dir))?.to_owned();
+                row.insert("path".into(), Toml::String(value));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn probe_manifest(root: &Path, pkg: &Json) -> Checked<String> {
+    let mut original = cargo(root)?;
+    let mut probe = Table::new();
+    let mut package = Table::new();
+    for key in ["name", "version", "edition"] { package.insert(key.into(), Toml::String(string(&pkg[key])?.to_owned())); }
+    for key in ["build", "autobins"] { package.insert(key.into(), Toml::Boolean(false)); }
+    probe.insert("package".into(), Toml::Table(package));
+    probe.insert("workspace".into(), Toml::Table(Table::new()));
+    probe.insert("lib".into(), Toml::Table("name='tsonic_probe'\npath='lib.rs'".parse()?));
+    absolute(root, original.get_mut("dependencies"))?;
+    if let Some(items) = original.get_mut("target").and_then(Toml::as_table_mut) {
+        for (_, row) in items.iter_mut() { absolute(root, row.get_mut("dependencies"))?; }
+    }
+    if let Some(items) = original.get_mut("patch").and_then(Toml::as_table_mut) {
+        for (_, row) in items.iter_mut() { absolute(root, Some(row))?; }
+    }
+    for key in ["features", "dependencies", "target", "patch"] {
+        if let Some(value) = original.remove(key) { probe.insert(key.into(), value); }
+    }
+    Ok(toml::to_string(&probe)?)
+}
+
+fn dependencies(graph: &Json, root: &Path) -> Checked<BTreeSet<String>> {
+    direct(graph, root)?.into_iter().map(|d| {
+        let features = &node(graph, &d["pkg"])?["features"];
+        Ok(json!([d["name"], d["pkg"], features]).to_string())
+    }).collect()
+}
+fn hashes(files: &[PathBuf]) -> Checked<Vec<String>> {
+    files.iter().map(|file| Ok(digest(fs::read(file)?))).collect()
+}
+
+pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
+    let read = || -> Checked<Rows> {
+        let root = Path::new(folder).canonicalize()?;
+        let compiler = run(&root, "rustdoc", &["-vV"], false)?;
+        let triple = target(&compiler)?;
+        let graph = metadata(&root, &triple)?;
+        let pkg = local(&graph, &root)?;
+        let lock = Path::new(string(&graph["workspace_root"])?).join("Cargo.lock");
+        let mut files = vec![PathBuf::from(string(&pkg["manifest_path"])?), lock.clone()];
+        let mut lines = vec![];
+        if modules.len() % 2 != 0 { return Err("Unpaired native module".into()); }
+        for pair in modules.chunks_exact(2) {
+            let name = pair[0].as_str();
+            let file = root.join(pair[1].as_str()).canonicalize()?;
+            let value = path(&file)?;
+            if name.is_empty() || name.bytes().enumerate().any(|(i,b)| !(b.is_ascii_alphabetic() || b == b'_' || (i != 0 && b.is_ascii_digit())))
+                || !value.ends_with(".rs") || value.chars().any(char::is_control) {
+                return Err(format!("Invalid native module {name}").into());
+            }
+            lines.push(format!("#[path = {}] pub mod {name};", serde_json::to_string(value)?));
+            files.push(file);
+        }
+        let base = root.join("target/tsonic/read/native");
+        fs::create_dir_all(&base)?;
+        let dir = tempfile::Builder::new().prefix("probe-").tempdir_in(base)?;
+        let work = dir.path();
+        let before = hashes(&files)?;
+        fs::write(work.join("Cargo.toml"), probe_manifest(&root, pkg)?)?;
+        fs::write(work.join("lib.rs"), lines.join("\n"))?;
+        fs::copy(lock, work.join("Cargo.lock"))?;
+        if dependencies(&metadata(work, &triple)?, work)? != dependencies(&graph, &root)? {
+            return Err("Native probe does not reproduce the locked dependency graph".into());
+        }
+        run(work, "cargo", &["rustdoc", "--lib", "--locked", "--offline", "--target", &triple,
+            "--target-dir", path(work)?, "--", "-Z", "unstable-options", "--output-format", "json"], true)?;
+        if hashes(&files)? != before { return Err("Native inputs changed".into()); }
+        let data = fs::read_to_string(work.join(&triple).join("doc/tsonic_probe.json"))?;
+        let key = digest(json!([compiler, triple, before, lines]).to_string());
+        result(format!("{}#{key}", string(&pkg["id"])?), &files, &data, ["", "", ""])
+    };
+    read().unwrap_or_else(problem)
+}
+
+#[derive(Default)]
+struct Sources {
+    entries: Vec<(PathBuf, String)>,
+    uncertain: bool,
+}
+
+impl Sources {
+    fn file(&mut self, file: &Path) -> Checked<()> {
+        if self.entries.iter().any(|(known, _)| known == file) { return Ok(()); }
+        let data = fs::read(file)?;
+        if file.extension().is_some_and(|suffix| suffix == "rs") {
+            let body = String::from_utf8_lossy(&data);
+            if body.contains("include") || body.contains("env!") || body.contains("path") ||
+                body.contains("env !") || body.contains("option_env") {
+                self.uncertain = true;
+            }
+        }
+        self.entries.push((file.to_owned(), digest(data)));
+        Ok(())
+    }
+
+    fn directory(&mut self, root: &Path) -> Checked<()> {
+        let mut children: Vec<_> = fs::read_dir(root)?.collect::<Result<_, _>>()?;
+        children.sort_by_key(|child| child.file_name());
+        for entry in children {
+            let kind = entry.file_type()?;
+            if kind.is_symlink() { self.uncertain = true; continue; }
+            if kind.is_file() { self.file(&entry.path())?; }
+            if kind.is_dir() && !matches!(entry.file_name().to_str(), Some(".git" | "target" | "node_modules")) {
+                self.directory(&entry.path())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn visit(&mut self, graph: &Json, pkg: &Json, seen: &mut BTreeSet<String>) -> Checked<()> {
+        let id = &pkg["id"];
+        if !seen.insert(string(id)?.to_owned()) { return Ok(()); }
+        for target in array(&pkg["targets"])? {
+            if array(&target["kind"])?.iter().any(|k| k == "custom-build" || k == "proc-macro") { self.uncertain = true; }
+        }
+        self.directory(Path::new(string(&pkg["manifest_path"])?).parent().ok_or("Missing package directory")?)?;
+        for edge in array(&node(graph, id)?["deps"])? {
+            if array(&edge["dep_kinds"])?.iter().any(|kind| kind["kind"] != "dev") {
+                self.visit(graph, package(graph, &edge["pkg"])?, seen)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn paths(&self) -> Vec<PathBuf> { self.entries.iter().map(|(file,_)| file.clone()).collect() }
+}
+
+fn snapshot(graph: &Json, pkg: &Json, compiler: &str, triple: &str) -> Checked<(Sources, String, String)> {
+    let workspace = Path::new(string(&graph["workspace_root"])?);
+    let lock = workspace.join("Cargo.lock");
+    let locked: Table = fs::read_to_string(&lock)?.parse()?;
+    let row = locked.get("package").and_then(Toml::as_array).and_then(|list| list.iter().find(|p| {
+        ["name", "version", "source"].iter().all(|&key| p.get(key).and_then(Toml::as_str) == pkg[key].as_str())
+    })).ok_or("Missing Cargo.lock entry")?;
+    let mut files = Sources::default();
+    files.file(&lock)?;
+    files.visit(graph, pkg, &mut BTreeSet::new())?;
+    let folder = Path::new(string(&pkg["manifest_path"])?).parent().ok_or("Missing package directory")?;
+    let checksum = match row.get("checksum").and_then(Toml::as_str) {
+        Some(sum) => sum.to_owned(),
+        None => {
+            let own: Vec<_> = files.entries.iter().filter_map(|(file, hash)| {
+                if file == &lock { return None; }
+                Some((file.strip_prefix(folder).ok()?, hash))
+            }).collect();
+            digest(serde_json::to_vec(&own)?)
+        }
+    };
+    let home = env::var_os("CARGO_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".cargo"));
+    for dir in std::iter::once(home).chain(workspace.ancestors().map(|p| p.join(".cargo"))) {
+        for name in ["config", "config.toml"] {
+            let file = dir.join(name);
+            if file.is_file() { files.file(&file)?; }
+        }
+    }
+    let environment: BTreeMap<_,_> = env::vars().filter(|(key,_)|
+        ["CARGO", "RUST", "HOST", "TARGET", "PATH"].iter().any(|prefix| key.starts_with(prefix))).collect();
+    let key = digest(serde_json::to_vec(&(compiler, triple, environment, &pkg["id"], graph, &files.entries))?);
+    Ok((files, key, checksum))
+}
+
+fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Rows> {
+    let graph = metadata(root, triple)?;
+    let (pkg, lib, features) = selected(&graph, root, alias)?;
+    let (files, key, checksum) = snapshot(&graph, pkg, compiler, triple)?;
+    let base = root.join("target/tsonic/read").join(&key);
+    let cached = base.join("signature.json");
+    let id = string(&pkg["id"])?;
+    let contents = if !files.uncertain && cached.exists() {
+        fs::read_to_string(cached)?
+    } else {
+        fs::create_dir_all(&base)?;
+        let work = tempfile::Builder::new().prefix("inspection-").tempdir_in(&base)?;
+        let mut args = vec!["rustdoc", "--locked", "--offline", "--package", id, "--lib"];
+        let enabled = features.join(",");
+        if array(&graph["workspace_members"])?.contains(&pkg["id"]) {
+            args.push("--no-default-features");
+            if !enabled.is_empty() { args.extend(["--features", &enabled]); }
+        }
+        args.extend(["--target", triple, "--target-dir", path(work.path())?, "--", "-Z", "unstable-options", "--output-format", "json"]);
+        run(root, "cargo", &args, true)?;
+        let doc = work.path().join(triple).join("doc").join(format!("{}.json", string(&lib["name"])?));
+        let contents = fs::read_to_string(&doc)?;
+        let next = metadata(root, triple)?;
+        let (after, later, _) = snapshot(&next, selected(&next, root, alias)?.0, compiler, triple)?;
+        if key != later { return Err("Dependency inputs changed during documentation inspection".into()); }
+        if !files.uncertain && !after.uncertain {
+            serde_json::from_str::<Json>(&contents)?;
+            fs::rename(doc, cached)?;
+        }
+        contents
+    };
+    result(format!("{id}#{key}"), &files.paths(), &contents, [string(&pkg["name"])?, string(&pkg["version"])?, &checksum])
+}
+
+fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked<PathBuf> {
+    let host = property(compiler, "host: ")?;
+    let release = property(compiler, "release: ")?;
+    let mut roots = Vec::new();
+    if let Some(bin) = env::var_os("RUSTDOC") {
+        if let Some(root) = fs::canonicalize(bin)?.ancestors().nth(2) { roots.push(root.to_owned()); }
+    }
+    let home = env::var_os("RUSTUP_HOME").map(PathBuf::from)
+        .or_else(|| env::home_dir().map(|home| home.join(".rustup")));
+    if let Some(home) = home {
+        for version in [release, "stable"] { roots.push(home.join("toolchains").join(format!("{version}-{host}"))); }
+    }
+    for root in roots {
+        let exe = root.join("bin/rustdoc");
+        if !exe.exists() || run(folder, path(&exe)?, &["-vV"], false)? != compiler { continue; }
+        if (host == triple && root.join(format!("share/doc/rust/json/{name}.json")).exists()) ||
+            root.join(format!("lib/rustlib/src/rust/library/{name}/src/lib.rs")).exists() { return Ok(root); }
+    }
+    Err(format!("Reading {name} needs matching rust-src or rust-docs-json").into())
+}
+
+fn standard_inputs(root: &Path, compiler: &str, triple: &str, name: &str) -> Checked<(Sources, String)> {
+    let mut files = Sources::default();
+    files.directory(&root.join("lib/rustlib/src/rust/library"))?;
+    let mut libs = fs::read_dir(root.join("lib/rustlib").join(triple).join("lib"))?
+        .collect::<Result<Vec<_>, _>>()?;
+    libs.sort_by_key(|entry| entry.file_name());
+    for entry in libs {
+        if entry.path().extension().is_some_and(|ext| ext == "rmeta") { files.file(&entry.path())?; }
+    }
+    let key = digest(serde_json::to_vec(&(name, compiler, triple, &files.entries))?);
+    Ok((files, key))
+}
+
+fn standard(folder: &Path, name: &str, compiler: &str, triple: &str) -> Checked<Rows> {
+    let root = toolchain(folder, compiler, name, triple)?;
+    let release = property(compiler, "release: ")?;
+    let file = root.join(format!("share/doc/rust/json/{name}.json"));
+    if triple == property(compiler, "host: ")? && file.exists() {
+        let data = fs::read_to_string(&file)?;
+        let key = digest(format!("{compiler}{triple}{data}"));
+        return result(format!("{name}#{key}"), &[file], &data, [name, release, &digest(&data)]);
+    }
+    let (files, key) = standard_inputs(&root, compiler, triple, name)?;
+    let out = folder.join("target/tsonic/read").join(&key);
+    let cached = out.join(format!("{name}.json"));
+    if !cached.exists() {
+        fs::create_dir_all(&out)?;
+        let work = tempfile::Builder::new().prefix("rustdoc-").tempdir_in(&out)?;
+        let source = root.join(format!("lib/rustlib/src/rust/library/{name}/src/lib.rs"));
+        let mut args = vec![path(&source)?, "--sysroot", path(&root)?, "--crate-name", name,
+            "--edition=2024", "--target", triple, "-Z", "unstable-options", "--output-format", "json", "-o", path(work.path())?];
+        if name == "std" {
+            args.extend(["-Zcrate-attr=feature(rustc_private)", "--cfg", "backtrace_in_libstd"]);
+            for dep in ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"] { args.extend(["--extern", dep]); }
+        }
+        run(folder, path(&root.join("bin/rustdoc"))?, &args, true)?;
+        if standard_inputs(&root, compiler, triple, name)?.1 != key { return Err("Rust sources changed".into()); }
+        let fresh = work.path().join(format!("{name}.json"));
+        serde_json::from_reader::<_, Json>(fs::File::open(&fresh)?)?;
+        fs::rename(fresh, &cached)?;
+    }
+    let data = fs::read_to_string(cached)?;
+    result(format!("{name}#{key}"), &files.paths(), &data, [name, release, &digest(&data)])
+}
+
+pub fn documentation(folder: &str, alias: &str) -> Rows {
+    let read = || -> Checked<Rows> {
+        let root = fs::canonicalize(folder)?;
+        let compiler = run(&root, "rustdoc", &["-vV"], false)?;
+        let triple = target(&compiler)?;
+        match alias {
+            "std" | "alloc" | "core" => standard(&root, alias, &compiler, &triple),
+            _ => inspect(&root, alias, &compiler, &triple),
+        }
+    };
+    read().unwrap_or_else(|err| vec![text(format!("{err}\nCheck Cargo.toml and run cargo fetch for missing locked dependencies."))])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn document_offsets_are_relative_to_the_first_row() {
+        let rows = result("demo".into(), &[], r#"{"z":[],"10":true,"2":{"n":null}}"#, ["n","v","sum"]).unwrap();
+        let values = rows.iter().skip(7).map(Text::as_str).collect::<Vec<_>>();
+        assert_eq!(values, ["", "", "object", "5", "2", "", "object", "3",
+            "n", "", "null", "3", "10", "true", "boolean", "4", "z", "", "array", "5"]);
+    }
+
+    #[test]
+    fn refuses_incomplete_toolchain_report() {
+        assert!(property("rustdoc\n", "host: ").is_err());
+        assert_eq!(property("rustdoc\nhost: x86_64-unknown-linux-gnu\n", "host: ").unwrap(), "x86_64-unknown-linux-gnu");
+    }
+
+    #[test]
+    fn changed_sources_change_the_snapshot() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("lib.rs");
+        fs::write(&file, "pub fn first() {}").unwrap();
+        let mut first = Sources::default();
+        first.directory(root.path()).unwrap();
+        fs::write(&file, "include!(\"extra.rs\");").unwrap();
+        let mut second = Sources::default();
+        second.directory(root.path()).unwrap();
+        assert!(second.uncertain);
+        assert_ne!(first.entries, second.entries);
+    }
+}

@@ -78,7 +78,7 @@ function resolveEdge(graph, folder, alias) {
 }
 
 function sources(root, state) {
-    for (const entry of readdirSync(root, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name))) {
+    for (const entry of readdirSync(root, { withFileTypes: true }).sort((a,b) => Buffer.compare(Buffer.from(a.name), Buffer.from(b.name)))) {
         const path = join(root, entry.name);
         if (entry.isSymbolicLink()) { state.reusable = false; continue; }
         if (entry.isDirectory()) {

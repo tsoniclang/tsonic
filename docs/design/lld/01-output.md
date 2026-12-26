@@ -228,7 +228,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
       tool.mjs                the same functions on Node, only for building
-      tool.rs                 the same functions in the finished command (not written yet)
+      tool.rs                 the same functions in the finished command
       tool.rules.json         the statements about them
       signatures.ts           the form of a type of Rust in Tsonic
     compiler/
@@ -261,7 +261,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       build.mjs               builds dist
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project (not written yet)
-      native-command.mjs      the finished command as a crate (not written yet)
+      native-command.mjs      the finished command as a crate
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
@@ -298,7 +298,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         command.test.mjs
         contract.test.mjs (not written yet)
       self/
-        self.test.mjs (not written yet)
+        self.test.mjs           compiler parity, nesting and host independence
       cost/
         measure.rs            compare answers and alternate the runs
         basics/
