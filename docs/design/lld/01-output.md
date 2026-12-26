@@ -422,6 +422,7 @@ this list against the checkout in both directions.
       output/
         output.test.mjs (not written yet)
       programs/
+        union-storage.test.mjs
         memory.test.mjs
         programs.test.mjs
         owners.test.mjs

@@ -212,7 +212,10 @@ introducing a loader cycle. For other alternatives place the tag before an align
 payload sized to the largest arm, using a closed unmanaged struct. Only
 the selected arm can be accessed, copied, moved or released. No overlap of
 CLR reference fields. Use an address for a large result after the final
-successful exit. A move clears the old storage ownership even when the
+successful exit. When an owned union temporary immediately transfers
+to the same typed result at a synchronous return, install its producer
+directly in the result slot. Keep the exit jump and every cleanup. The
+root owns that result until the last successful exit. A move clears the old storage ownership even when the
 tag remains meaningful for an enclosing value.
 
 Use the closed arm set for `Test`, including a generic pattern that now has
@@ -445,6 +448,9 @@ provide a narrowed arm through a single constant initializer. A ref bound
 in its original statement never moves a read across a sibling argument.
 
 A union end selects the active payload by tag. Zero owns no payload.
+A whole union transfer or completed end invalidates only its tag. Inactive
+payload bytes have no meaning. Never read or release them through an old
+tag. A partial move still clears the selected owner in its enclosing arm.
 A record with several independently testable owners may clear the row
 once when every field is inactive. A literal text or position needs no
 count change. Lists and maps check allocation, including reserved empty
@@ -455,5 +461,7 @@ An empty list literal installs the default descriptor. Adding an element
 to a full one-element list with stride at most 16 bytes grows it to four
 slots. Explicit reserve and fixed array initialization are unchanged.
 A record copy constructs each field once. A union copy duplicates the
-active retained payload directly into a fresh value. A move-only arm
+active retained payload directly into a fresh value. For a copy or
+materialization of a loan, start with one empty result, fill its selected
+field and set the tag after the field is ready. A move-only arm
 cannot be copied and the scalar path needs no field operations.

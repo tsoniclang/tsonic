@@ -78,7 +78,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
     }
     lines.add("    }");
     if (item.type.retained) variantStorage(lines, item);
-    readUnion(lines, item);
+    materialize(lines, item, true);
     if (item.fields.count === 1) {
         const name = item.type.keyword;
         const armIndex = item.tags[0];
@@ -90,9 +90,9 @@ function variant(lines: mut<string[]>, item: Struct): void {
 
 function variantStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
-    lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
+    lines.add(`    internal ${name} Take() { var value = this; Tag = 0; return value; }`);
     lines.add(`    internal void Set(${name} next) { End(); this = next; }`);
-    variantCopy(lines, item);
+    materialize(lines, item, false);
     lines.add("    internal void End()");
     lines.add("    {");
     lines.add("        switch (Tag)");
@@ -103,7 +103,7 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
         if (item.fields[i].storage()) lines.add(`            case ${armIndex}U: Data.a${armIndex}.End(); break;`);
     }
     lines.add("        }");
-    lines.add("        this = default;");
+    lines.add("        Tag = 0;");
     lines.add("    }");
 }
 
@@ -179,38 +179,30 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     lines.add("    }");
 }
 
-function variantCopy(lines: mut<string[]>, item: Struct): void {
+// Write only the chosen field. Constructing a Payload and then a union
+// makes NativeAOT move the largest alternative twice, even for a byte.
+function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     const name = item.type.keyword;
-    lines.add(`    internal readonly ${name} Copy()`);
+    const tag = loan ? "loan.Tag" : "Tag";
+    if (loan) lines.add(`    internal static ${name} Read(UnionLoan loan)`);
+    else lines.add(`    internal readonly ${name} Copy()`);
     lines.add("    {");
-    // Construct only the active owner. Copying a whole payload first
-    // moves the largest arm even when the active one is a small handle.
-    lines.add("        switch (Tag)");
+    lines.add(`        ${name} result = default;`);
+    lines.add(`        switch (${tag})`);
     lines.add("        {");
+    lines.add("            case 0: return result;");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const arm = item.tags[i];
         const part = item.fields[i];
-        if (!part.copyMethod()) lines.add(`            case ${arm}U: throw new global::System.Diagnostics.UnreachableException();`);
-        else if (part.storage()) lines.add(`            case ${arm}U: return new ${name} { Tag = ${arm}U, Data = new Payload { a${arm} = Data.a${arm}.Copy() } };`);
-    }
-    lines.add("            default: return this;");
-    lines.add("        }");
-    lines.add("    }");
-}
-
-function readUnion(lines: mut<string[]>, item: Struct): void {
-    const name = item.type.keyword;
-    lines.add(`    internal static ${name} Read(UnionLoan loan) => loan.Tag switch`);
-    lines.add("    {");
-    lines.add("        0U => default,");
-    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        const armIndex = item.tags[i];
-        const part = item.fields[i];
         if (!part.copyMethod()) continue;
+        const source = loan ? `loan.As<${typeName(part)}>()` : `Data.a${arm}`;
         const copy = part.storage() ? ".Copy()" : "";
-        const source = `loan.As<${typeName(part)}>()${copy}`;
-        lines.add(`        ${armIndex}U => new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = ${source} } },`);
+        lines.add(`            case ${arm}U: result.Data.a${arm} = ${source}${copy}; break;`);
     }
-    lines.add("        _ => throw new global::System.InvalidOperationException()");
-    lines.add("    };");
+    const error = loan ? "System.InvalidOperationException" : "System.Diagnostics.UnreachableException";
+    lines.add(`            default: throw new global::${error}();`);
+    lines.add("        }");
+    lines.add(`        result.Tag = ${tag};`);
+    lines.add("        return result;");
+    lines.add("    }");
 }

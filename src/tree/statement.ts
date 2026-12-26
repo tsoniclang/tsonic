@@ -11,7 +11,7 @@ export class Line implements ImplicitlyCopyable {
 }
 
 export class Assign {
-    readonly target: Reference | null;
+    target: Reference | null;
     value: Expression;
     bind: boolean;
     install: boolean;
