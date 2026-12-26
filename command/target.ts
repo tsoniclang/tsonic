@@ -1,4 +1,5 @@
 // The target `rust`.
+import { installed } from "@command/package/npm";
 import { Id } from "@base/identity/id";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
@@ -42,7 +43,7 @@ export class Rust implements Target {
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void { readExports(own, plan); }
 
-    installed(_folder: string, _application: boolean): Installed[] { return []; }
+    installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
 
     describe(this: mut<Rust>, question: Question, answer: mut<Answer>): void { describe(this.reader, question, answer, this.files); }
 
