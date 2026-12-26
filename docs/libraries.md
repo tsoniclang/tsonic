@@ -131,8 +131,8 @@ checked conversion or the shared rules for interpolation.
 | `url` | `url/{host,parser,params}` for the portable syntax, Unicode domains, escaping, ordered duplicates and mutation. Use the common parser where `System.Uri` normalizes differently. |
 | `intl` | `intl/{locale,tags,collator,dates,numbers,plurals,lists,relative,segmenter,display,parts,duration}`. Use `System.Globalization` and verified ICU bindings for required data and operations missing there. Record the data version. No silently invariant fallback. |
 | `streams` | `streams/{reader,writer,controller,transform,compression}` for single-reader ownership, pressure, cancellation, error propagation and compression. Use native streams inside these ownership rules. |
-| `fetch` | `fetch/{request,response,body,headers,formdata,blob,pool}`. Use `HttpClient` with explicit redirect, decompression, header and body policy where faithful. Enforce one consumption and timely disposal on abort. |
-| `websocket` | `websocket/{frames,lifetime}`. Use `ClientWebSocket` when its message and close semantics fit. Preserve framing, text validation, close codes and failure ordering through the shared transport otherwise. |
+| `fetch` | `fetch/{request,response,body,headers,formdata,blob,pool}`. Use the shared Tsonic HTTP/1 engine over `Socket` and `SslStream` with explicit redirect, decompression, header and body policy. Enforce one consumption and timely disposal on abort. |
+| `websocket` | `websocket/{frames,lifetime}`. Use the shared Tsonic WebSocket engine over `Socket` and `SslStream`. Preserve framing, text validation, close codes and failure ordering. |
 
 The [excluded globals](https://github.com/tsoniclang/globals-js/blob/main/docs/HLD.md)
 stay excluded. Language types, promises, atomics and collections have
@@ -162,8 +162,8 @@ and JSON have their own packages.
 | `dns`, `dns/promises` | `dns/{native,records}` for host resolution with `Dns` and a resolver binding for record-specific queries. Keep system lookup distinct from explicit DNS requests. |
 | `net`, `dgram` | `net/options`, `dgram/state` over `Socket`. Respect half-close, cancellation, address families, listener teardown, message boundaries and peer information. |
 | `tls` | `tls/{handles,peer}` over `SslStream` with explicit certificate validation, protocol, server name and close behavior. Record platform-dependent provider limits. |
-| `http`, `https` | `http/{client,server,pool,headers,body}` over the selected transport. Preserve request and response streams, trailers, reuse, abort and server events. Use managed HTTP facilities where they preserve the public contract. |
-| `http2` | `http2/{engine,frames,session}`. A request-only client cannot expose the required session and stream lifecycle. Check a native HTTP/2 binding where those controls are needed. |
+| `http`, `https` | `http/{client,server,pool,headers,body}` over the selected transport. Preserve request and response streams, trailers, reuse, abort and server events. Use the shared Tsonic HTTP/1 engine over `Socket` and `SslStream`. |
+| `http2` | `http2/{engine,frames,session}`. Use nghttp2 ABI 14, version 1.69 or later, through `LibraryImport` for session and stream control. |
 | `crypto` | `crypto/{native,state,handles,transform}` for the named operations via platform cryptography, streaming state and disposal. Test actual provider availability on both hosts. |
 | `zlib` | `zlib/{native,codec,brotli,zstd}` for framed and raw streams, flush/end states, dictionaries and byte counts. Use `System.IO.Compression` or the native codec when exact options require it. |
 | `worker_threads` | `worker_threads/{native,options,frames}` for workers, ports, broadcasts, messages and terminal events. Launch the selected executable for a file entry. Use isolated state and typed messages. No unmanaged sharing of caller locals or implicit execution of script text. |

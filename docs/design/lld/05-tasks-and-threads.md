@@ -259,3 +259,22 @@ the state of the target loop before executing the step or the statement
 after the loop. A loop entered within cleanup thus remains in cleanup.
 An enclosing handler can catch an ordinary failure after a transfer has
 replaced the close. The close itself continues to bypass source handlers.
+
+### CLR continuations and provider shutdown
+
+Each Loop is the SynchronizationContext of its program thread. Save the
+previous context on entry and restore it in a finally, including after
+failed cleanup. CreateCopy returns this dispatcher. Post queues work,
+including local posts. Send executes on the owning thread only. A foreign
+Send throws NotSupportedException instead of blocking either thread.
+
+OperationStarted and OperationCompleted count referenced outside operations.
+Under the event queue lock the dispatcher either takes a ready action,
+waits for referenced work, or ends admission. This closes the race between
+an empty queue and a last completion. Never hold the lock while calling
+application or provider code. An unreferenced registration does not keep
+the loop running. The owner cancels its end token at shutdown, closes
+remaining operations and drains internal disposal notifications. External
+posts after admission ends retain no references. Native duties stay with
+the provider until delivery or cancellation as specified in
+[part 6](06-libraries.md#5-facts-loans-and-callbacks).

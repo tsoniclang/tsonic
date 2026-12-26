@@ -1,14 +1,38 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Tsonic.Generated;
 
-internal sealed class Loop
+internal sealed class Loop : SynchronizationContext, IServiceProvider
 {
+    private readonly CancellationTokenSource ending = new();
+    private readonly CancellationToken end;
+    private Loop() => end = ending.Token;
+
+    public object? GetService(Type serviceType) => serviceType == typeof(CancellationToken) ? end : null;
+    public override SynchronizationContext CreateCopy() => this;
+    public override void OperationStarted() => Events.Start();
+    public override void OperationCompleted() => Events.Complete();
+
+    public override void Send(SendOrPostCallback callback, object? state)
+    {
+        if (current != this || end.IsCancellationRequested)
+            throw new NotSupportedException("Send requires the live program thread");
+        callback(state);
+    }
+
+    public override void Post(SendOrPostCallback callback, object? state)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        // Cancellation owns provider cleanup. Never dispose a foreign caller's state.
+        Events.Post(() => { if (!end.IsCancellationRequested) callback(state); }, external: true);
+    }
+
     [ThreadStatic] private static Loop? current;
-    internal static Loop Current => current ?? throw new InvalidOperationException("Dispatcher required");
+    internal new static Loop Current => current ?? throw new InvalidOperationException("Dispatcher required");
     internal readonly Events Events = new();
     internal readonly Dictionary<Flow, Action> Publications = new();
     internal readonly HashSet<Flow> Background = new();
@@ -16,20 +40,32 @@ internal sealed class Loop
     internal static void Run(Action entry)
     {
         if (current != null) throw new InvalidOperationException("Nested dispatcher");
+        var previous = SynchronizationContext.Current;
         var loop = current = new Loop();
+        SetSynchronizationContext(loop);
         try
         {
             entry();
-            while (loop.Background.Count != 0 || loop.Publications.Count != 0) loop.Events.Next();
+            while (loop.Events.Next(loop.Background.Count != 0 || loop.Publications.Count != 0)) { }
         }
         finally
         {
             try
             {
-                loop.CloseRemaining();
-                loop.Events.Finish();
+                loop.Events.EndAdmission();
+                try { loop.ending.Cancel(); }
+                finally
+                {
+                    try { loop.CloseRemaining(); }
+                    finally { loop.Events.Finish(); }
+                }
             }
-            finally { current = null; }
+            finally
+            {
+                current = null;
+                SetSynchronizationContext(previous);
+                loop.ending.Dispose();
+            }
         }
     }
 

@@ -498,3 +498,51 @@ internal static class Probe
     }
 }`);
 });
+
+test("provider continuations stay on the owning thread and end registration releases late work", () => {
+    run(tasks, `using System;
+using System.Threading;
+namespace Tsonic.Generated;
+static class Probe {
+    static void Main() {
+        var saved = new SynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(saved);
+        var thread = Environment.CurrentManagedThreadId;
+        var count = 0;
+        var ended = 0;
+        var refused = false;
+        SynchronizationContext context = null!;
+        Loop.Run(() => {
+            context = SynchronizationContext.Current!;
+            if (context == saved || context.CreateCopy() != context) throw new Exception("installation");
+            var token = (CancellationToken)((IServiceProvider)context).GetService(typeof(CancellationToken))!;
+            token.Register(() => {
+                if (Environment.CurrentManagedThreadId != thread) throw new Exception("foreign disposal");
+                ended++;
+            });
+            context.Send(_ => count++, null);
+            context.OperationStarted();
+            new Thread(() => {
+                try { context.Send(_ => count++, null); }
+                catch (NotSupportedException) { refused = true; }
+                context.Post(_ => {
+                    if (Environment.CurrentManagedThreadId != thread || ended != 0) throw new Exception("foreign post");
+                    count++;
+                }, null);
+                context.OperationCompleted();
+            }).Start();
+        });
+        context.Post(_ => throw new Exception("late"), null);
+        if (count != 2 || !refused || ended != 1 || SynchronizationContext.Current != saved)
+            throw new Exception("lost work");
+        try {
+            Loop.Run(() => {
+                context = SynchronizationContext.Current!;
+                context.Post(_ => throw new Exception("after failure"), null);
+                throw new ArgumentException();
+            });
+        } catch (ArgumentException) {}
+        if (SynchronizationContext.Current != saved) throw new Exception("restore");
+    }
+}`);
+});

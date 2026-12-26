@@ -11,27 +11,61 @@ internal sealed class Events
 {
     private readonly Queue<Action> ready = new();
     private bool stopped;
+    private bool ending;
+    private int operations;
 
-    internal bool Post(Action resume)
+    internal void Start()
     {
         lock (ready)
         {
-            if (stopped) return false;
+            if (ending) throw new InvalidOperationException("Dispatcher ended");
+            checked { operations++; }
+        }
+    }
+
+    internal void Complete()
+    {
+        lock (ready)
+        {
+            if (operations == 0) throw new InvalidOperationException("Unmatched operation");
+            if (--operations == 0) Monitor.Pulse(ready);
+        }
+    }
+
+    internal void EndAdmission()
+    {
+        lock (ready) ending = true;
+    }
+
+    internal bool Post(Action resume, bool external = false)
+    {
+        lock (ready)
+        {
+            if (stopped || external && ending) return false;
             ready.Enqueue(resume);
             Monitor.Pulse(ready);
             return true;
         }
     }
 
-    internal void Next()
+    internal bool Next(bool required = true)
     {
         Action resume;
         lock (ready)
         {
-            while (ready.Count == 0) Monitor.Wait(ready);
+            while (ready.Count == 0)
+            {
+                if (!required && operations == 0)
+                {
+                    ending = true;
+                    return false;
+                }
+                Monitor.Wait(ready);
+            }
             resume = ready.Dequeue();
         }
         resume();
+        return true;
     }
 
     internal void Finish()

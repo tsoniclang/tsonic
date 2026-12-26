@@ -378,3 +378,11 @@ Of 85 regressions in this step, 83 passed. The remaining two owner tests
 stop before emission with DROP01 on reference classes with a drop method.
 They remain unchanged pending clarification of FINN-2. The seven structural
 checks passed after extracting label printing from the statement printer.
+
+The dispatcher now installs a SynchronizationContext and exposes its end
+token through IServiceProvider. The provider probe and five existing
+runtime regressions passed on the SDK. The new probe covers local Send,
+refusal of foreign Send, cross-thread Post, liveness, end cancellation,
+late posts, exceptional exit and restoration of the previous context.
+Generated retained callback adapters still require explicit lifetime
+evidence. The context alone grants no right to retain a Tsonic loan.

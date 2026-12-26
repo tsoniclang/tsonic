@@ -226,6 +226,22 @@ checker enforces the contract on actual arguments. Use the shared `takes`
 policy at generic and nested positions, including the distinction between
 the boundary's `plain` and the language's `Plain`.
 
+A provider captures SynchronizationContext.Current on the program thread.
+The context implements IServiceProvider. GetService(typeof(CancellationToken))
+returns the loop end token. Register a synchronous, idempotent detach and
+close action for shared connections, timers and retained callbacks. Dispose
+the registration on early close. Cancellation runs on the program thread.
+Reference a live operation with OperationStarted and balance it once with
+OperationCompleted. Post is asynchronous. A late post loses its managed
+references without invoking the callback. Keep each native owner covered
+by cancellation until delivery takes it. A foreign framework state object
+does not transfer disposal rights merely by being passed to Post.
+
+For a generated callback transferred for retention, the provider removes
+the delegate first, then calls IDisposable.Dispose on its target exactly
+once on the program thread. Only a target supplied under this ownership
+contract grants disposal rights. No Tsonic runtime type crosses this ABI.
+
 An immediate delegate borrows the environment during the call. A retained
 callback needs a real terminal event. Its managed owner holds the environment,
 active count and detached flag. On detach deny new invocations. End once on
