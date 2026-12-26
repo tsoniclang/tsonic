@@ -102,7 +102,7 @@ function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId): Place
             const known = form.known;
             if (known === null) throw new Error("Unknown index in a captured place");
             const index = unsigned(frame, known);
-            const step = frame.builder.rows.steps.add(new ElementStep(index, row.type));
+            const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, null));
             frame.remember(current, step);
         }
         const next = base(rows, current);

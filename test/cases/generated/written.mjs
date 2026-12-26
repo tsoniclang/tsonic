@@ -10,7 +10,7 @@ import { started as beginItems } from "./boundary";
 class HeldItems { items: Sequence<int32>[]; constructor(items: owned<Sequence<int32>[]>) { this.items = move(items); } }
 function* failingItems(): Sequence<int32> { try { yield 1; } finally { throw new Error("released"); } }
 `;
-const integers = new Set(["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "nint", "nuint", "float32", "float64"]);
+const integers = new Set(["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "nint", "nuint", "float16", "bfloat16", "float32", "float64"]);
 const scalars = new Set([...integers, "boolean", "string"]);
 const capabilities = new Set(["Movable", "Copyable", "ImplicitlyCopyable", "Sendable", "Shareable"]);
 const wrappers = new Set(["owned", "mut", "borrow"]);

@@ -25,7 +25,7 @@ How an import finds its module, and how one program has different files for diff
 3. **A library adapts to Tsonic.** What has no form in Tsonic is left out of a description, with a reason. The language gets no feature for a library.
 4. **A target finds and describes. It does not check, and it does not change a rule.**
 5. **Every question has one answer.** Two possible answers are an error. There is no order of preference between them and no second attempt.
-6. **No platform is needed for another one.** Who builds for .NET or Mojo needs no Node, no npm and no `package.json`. The compiler, its settings and its packages exist on each platform in the form of that platform.
+6. **A backend needs only its own toolchain.** Node and npm install and select the compilers at build time. Native applications have no dependency on Node. Each platform manages its own libraries.
 7. **Nothing is generated into a project.** A description exists while the compiler runs. A cache is not part of the project and can be deleted at any time.
 
 ## 3. Form of a package
@@ -341,27 +341,7 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 | B8 | If the project has C# files, the caller runs `dotnet build` for them before step 1, because an assembly is what the reader reads. The reader compares each declaration with the compiled function. `dotnet publish` uses the same assembly, or compares its content and that of every library again and stops if one has changed. |
 | B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.mjs`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for exactly this text from the folder of the output, with the lookup of an `import` and its default conditions, and compares the real paths. Types beside the file and the options of the process that builds have no influence, and no code of a package runs. If Node finds another file or none, because the library lies inside of another library or its `exports` leave the file out or lead elsewhere, the path is used. Such an output works where it was built. |
 
-**The compiler on each platform.** The compiler is written in Tsonic, so it is compiled for each platform like any other program:
-
-| Program | Contains | Installed with |
-| --- | --- | --- |
-| `tsonic-js` | frontend, command line, backend js, reader for npm | npm, needs Node |
-| `tsonic-cil` | the same frontend and command line, backend cil, reader for assemblies | `dotnet tool`, a native program |
-| `tsonic-mojo` | the same, backend mojo, reader for `mojo doc` | pixi, a native program |
-| `tsonic-rust` | the same, backend rust, reader for `rustdoc` | cargo, a native program |
-
-**The command `tsonic`** is a small package on npm for those who have Node. `tsonic js build` starts `tsonic-js build`, with the same arguments, folder, environment, input, output and exit code. It reads no settings, contains no compiler and has no dependencies. Nobody needs it: `tsonic-cil build` is the same as `tsonic cil build`. It lives in the folder `launcher` of the repository `tsonic`.
-
-| Case | What `tsonic` does |
-| --- | --- |
-| `tsonic NAME …`, where `NAME` has small letters, digits and `-` and begins with a letter | It looks for the program `tsonic-NAME`, first in `node_modules/.bin` of the current folder and of each folder above it, as Node looks for a package, and then in the folders of the search path. It takes the first file that can be started. |
-| there is no such program | It says so on the error output, with the way to install it if the target is JavaScript, and otherwise with the short help. The exit code is 2, as for every wrong use of a command. It knows no other target by its name. |
-| `tsonic --help` | the short help, exit code 0 |
-| `tsonic` alone, or a first word that cannot be a target | the short help on the error output, exit code 2 |
-| SIGINT, SIGTERM or SIGHUP arrives | The program gets it too, and `tsonic` goes on waiting for it. |
-| the program is ended by a signal | `tsonic` ends itself by the same one. |
-
-On Windows the program is `tsonic-NAME.exe` or `tsonic-NAME.cmd`, in this order. npm makes the second one, a file of commands that starts Node. Windows starts it only through `cmd.exe`, which reads the line, and the file of commands makes a second line of it, which is read again. So each argument is quoted by the rules of the program and then protected twice from `cmd.exe`. An argument with a line break cannot be passed in this way and is refused with exit code 2.
+**The compiler on each platform.** Each backend combines the same frontend and commands with one code generator and a reader for its platform. A project with several targets invokes its backends separately. [Part 21, section 12](21-command.md#12-installation-with-npm) defines the npm packages, selection of the executable, order of calls and error handling.
 
 Each one builds for its own target. All of them have the same commands, `new`, `check` and `build`, and the same messages. A project with two targets uses two of them. Until a backend can compile the compiler, its command runs on Node. That is a state of the work and not of the design: nothing in the frontend or in `command` may need Node.
 
@@ -403,11 +383,13 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `launcher/start.mjs` | the start of the program: the help, input and output, signals, the exit code | finding the program |
-| `launcher/program.mjs` | where the program of a target is, and how each system is told to start it with its arguments. The system, the folders and the search path are inputs, so that a test can ask about Windows on every system. | starting it |
+| `launcher/start.mjs` | help, version and selection of the configured targets for `new`, `check` and `build` | package search |
+| `launcher/settings.mjs` | bounded reader for the target names, order and positions in `tsonic.json` | checking backend settings |
+| `launcher/program.mjs` | the target and platform tables, installed packages, executable selection, child process, signals and exit status | target settings |
+| `launcher/release.mjs` | prepare the backend and binary manifests from the same tables, only when staging packages | publication |
 | `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
 
-`test/architecture/launcher.test.mjs` starts it in projects with a stand-in for `tsonic-js`: arguments with blanks and quotes, input, output, exit codes, signals, the order of the folders, and programs that are not there. For Windows it checks the names, and that a line for `cmd.exe` gives the same arguments after both readings.
+`test/architecture/launcher.test.mjs` packs the launcher and installs local backend and executable packages. It exercises both forms of settings, ordering, detection of absent or mismatched packages before the first command starts, forwarding of arguments, environment, streams, signals and exit status, and host selection.
 
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. A reader runs on its own platform and may use its tools: the reader for npm uses the compiler of TypeScript. That part is a native file in the sense of section 4. The reader for .NET reads the metadata itself and is written in Tsonic, so that one program runs on Node and as a native program. What it finds becomes a description in Tsonic code: `packages` finds a library, `forms` translates, `links` makes the links.
 

@@ -459,6 +459,8 @@ A value of an unknown type `T` or an application `F<T>` might need explicit comp
 
 A class that may be copied never has to be finished. So with `T extends Copyable` a template can drop and overwrite a value of `T`. It still counts as a value that has to be released. A shared handle can be copied and each owner has to release its handle. A class with a cleanup hook cannot be copied ([ownership](../OWNERSHIP.md#capabilities)). With `T extends ImplicitlyCopyable` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
 
+A bound of `Plain` excludes loans and cleanup hooks, including in the fields of a value. A template can discard or overwrite an owned `T extends Plain` without a finish or a release. An ordinary move still consumes the old value. The bound grants no copy.
+
 **Where the duty goes.** A value has to be finished if its class has a `@finish` method, or if it owns a value that has to be finished. In some places nobody can finish a value any more. Putting it there is refused. For a value of an unknown type the instance decides that.
 
 | The value is in | Its class has to be finished | Its type is unknown |
@@ -577,7 +579,7 @@ At a completed call, project each bound of the callable in the receiver and call
 
 [GENERICS.md](../GENERICS.md#bounds-of-numeric-types) has the rules. This section says who keeps which fact.
 
-**The set.** `types/builtins/open-numbers` has `NumberSet`, one bit for each of the ten numeric types in the order of the rules. `types/formation/bounds` keeps one for a parameter, beside its claims and its shape. A set contains another one if it has all its bits. The first bit that is set is the first member that a finding names.
+**The set.** `types/builtins/open-numbers` has `NumberSet`, one bit for each of the twelve numeric types in the order of the rules. `types/formation/bounds` keeps one for a parameter, beside its claims and its shape. A set contains another one if it has all its bits. The first bit that is set is the first member that a finding names.
 
 **Forming it.** In the bound of a type parameter, and in an entry of [`typefn<[…]>`](../GENERICS.md#bounds-for-the-arguments-of-a-type-constructor), the parser takes `|` after a type. `signatures/inputs/kinds` lets a union and an alias pass. `signatures/inputs/numeric-bounds` reads the sets before any type is formed: a union of at least two numeric types that is the only bound of its parameter. The layouts come later and have to know that such a parameter has no loan inside (`signatures/inputs/loan-contents`, `signatures/inputs/origins`), and no type can be formed without the layouts. So it expands the aliases itself, over the written types. For each alias it has a frame with the node of the arguments and the frame in which they stand. A type parameter for a type constructor, as in `F<X>`, is followed to the name that was given for it. The order of the aliases (`names/resolution/type-order`) shows one that names itself, and nothing is expanded there. `signatures/contracts/contracts` collects the claims later. It leaves a parameter with a set alone, takes a record as a shape and an interface as a claim, and reports every other union as KIND01, also one of numeric types that stands beside another bound.
 

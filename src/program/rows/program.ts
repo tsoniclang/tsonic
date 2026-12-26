@@ -1,3 +1,4 @@
+import { Kernels } from "./kernels.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
@@ -163,6 +164,7 @@ export class ProgramRows {
 
 // Everything that a backend reads. Nothing changes after it was made.
 export class Program {
+    kernels: Kernels;
     readonly types: Types;
     readonly rows: ProgramRows;
     private readonly sites: Table<Node, Site>;
@@ -173,6 +175,7 @@ export class Program {
 
     constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, lines: owned<List<Lines>>,
         main: InstanceId | null) {
+        this.kernels = new Kernels();
         this.types = move(types);
         this.rows = move(rows);
         this.sites = move(sites);

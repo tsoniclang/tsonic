@@ -91,6 +91,7 @@ export class Conformance {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.bounds.shape(pair.required, slot) !== null
+                    || types.bounds.plainBound(pair.required, slot)
                     || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(definitionName(syntax, definition))))) return false;
@@ -124,6 +125,7 @@ function includesFields(types: Types, whole: TypeId, part: TypeId): boolean {
 
 // Whether the capabilities and the numeric types in the bounds of the first parameter include those of the second one.
 function grants(bounds: TypeBounds, given: Variable, asked: Variable): boolean {
+    if (bounds.plainBound(asked.declaration, asked.position) && !bounds.plainBound(given.declaration, given.position)) return false;
     const added = bounds.transferBound(asked.declaration, asked.position);
     const taken = bounds.numbers(asked.declaration, asked.position);
     const promised = bounds.numbers(given.declaration, given.position);

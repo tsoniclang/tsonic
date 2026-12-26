@@ -50,7 +50,7 @@ export function forwarded(context: mut<Context>, reports: mut<Reports>): TypedBo
         const read = rows.expression(local.site, local.type, new Read(id));
         inputs.append(local.content.owned() ? rows.expression(local.site, local.type, new Transfer(read, true)) : read);
     }
-    const call = rows.call(target, null, inputs, null);
+    const call = rows.call(target, null, inputs, null, false);
     const value = rows.expression(name, output.type, call);
     const exit = rows.statement(name, new Return(value));
     const root = expressionBody(rows, name, exit);

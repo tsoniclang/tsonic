@@ -54,8 +54,11 @@ classify over/underflow against the requested format or report a resource error.
 - Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
-- Floating formats are IEEE binary32 and binary64. Arithmetic uses the
-  target's native operations, rounding to nearest with ties to even.
+- `float16` is IEEE binary16 with five exponent bits and ten fraction bits.
+  `bfloat16` has eight exponent bits and seven fraction bits. `float32`
+  and `float64` are IEEE binary32 and binary64. Each has a distinct type.
+  Each operation rounds to its own type, to nearest with ties to even.
+  The context and operator rules above apply at every width.
   A target may contract a multiply and an addition or subtraction into
   one operation if that is its default. For example, `a * b + c` may round
   once or twice. Programs must not rely on the last digits across targets.
@@ -138,7 +141,14 @@ default. No conversions between boolean, string, identity and numbers.
 | Float | Integer | Truncate toward zero; fault if nonfinite or the truncated result is outside range. No saturation. |
 | Float | Float | Round in the requested format, preserving sign of zero and IEEE exceptional classes. Finite overflow in a conversion can produce infinity. |
 
-Counterexample: the integer 9,223,372,586,610,589,697 is one above the
+Round from the actual source. For example, `float16(1.0004882812500002)`
+rounds up to `1.0009765625`. Rounding first to `float32` would give the
+midpoint and the final result would be `1`. For `bfloat16`,
+`1.0039062500000002` similarly rounds up to `1.0078125`. A finite
+established integer such as `int32(65520)` converts to `float16`
+infinity. A literal required to fit directly in `float16` must be finite.
+
+The integer 9,223,372,586,610,589,697 is one above the
 midpoint between two adjacent binary32 values. Converting through binary64
 first produces the lower result, 9,223,372,036,854,775,808. Direct rounding
 produces 9,223,373,136,366,403,584. A backend must preserve the latter.

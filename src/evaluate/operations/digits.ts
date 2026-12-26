@@ -8,7 +8,7 @@ import { addWide, compareWide, lowWord, multiplyWide, quotientWide, remainderWid
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { floating } from "../../types/domains/domains.js";
 import { powerOfTen } from "../../types/domains/literals.js";
-import { widthOf } from "../../types/domains/numbers.js";
+import { biasOf, fractionOf, widthOf } from "../../types/domains/numbers.js";
 
 const zero: uint32 = 0x30;
 
@@ -161,24 +161,27 @@ function written(output: mut<TextPieces>, digits: Uint32Vector, point: uint32): 
     for (let left = size.count(); left > 0; left -= 1) appendScalar(output, zero + size.at(left - 1));
 }
 
-function real(bits: NumericBits, single: boolean): string {
-    const field = single ? bits.low : bits.high;
-    const fraction: uint32 = single ? 23 : 20;
-    const mask: uint32 = single ? 0x7f_ffff : 0xf_ffff;
-    const largest: uint32 = single ? 0xff : 0x7ff;
+function real(bits: NumericBits, domain: NumericDomain): string {
+    const size = widthOf(domain);
+    const lowOnly = size !== 64;
+    const width = fractionOf(domain);
+    const bias = biasOf(domain);
+    const field = lowOnly ? bits.low : bits.high;
+    const fraction: uint32 = lowOnly ? width : 20;
+    const one: uint32 = 1;
+    const mask = (one << fraction) - 1;
+    const largest = 2 * bias + 1;
     const exponent = (field >> fraction) & largest;
     const above = field & mask;
-    const empty = above === 0 && (single || bits.low === 0);
+    const empty = above === 0 && (lowOnly || bits.low === 0);
     if (exponent === largest && !empty) return "NaN";
     let output = createText();
-    if (field >> 31 !== 0) appendText(output, "-");
+    if (field >> (size === 16 ? 15 : 31) !== 0) appendText(output, "-");
     if (exponent === largest) appendText(output, "Infinity");
     else if (exponent === 0 && empty) appendText(output, "0");
     else {
-        const width: uint32 = single ? 23 : 52;
-        let significand = single ? wideWord(above) : addWide(shiftLeftWide(wideWord(above), 32), wideWord(bits.low));
+        let significand = lowOnly ? wideWord(above) : addWide(shiftLeftWide(wideWord(above), 32), wideWord(bits.low));
         if (exponent !== 0) significand = addWide(significand, shiftLeftWide(wideWord(1), width));
-        const bias: uint32 = single ? 127 : 1023;
         const power: uint32 = exponent === 0 ? 1 : exponent;
         let interval = new Interval(significand, power, bias + width, empty && exponent > 1);
         const number = shortest(interval);
@@ -190,5 +193,5 @@ function real(bits: NumericBits, single: boolean): string {
 // A number as text: whole numbers in full, others with the fewest digits that mean the same number.
 export function numberText(bits: NumericBits, domain: NumericDomain): string {
     if (!floating(domain)) return whole(bits, domain);
-    return real(bits, widthOf(domain) === 32);
+    return real(bits, domain);
 }

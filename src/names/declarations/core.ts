@@ -3,10 +3,10 @@ import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
+    domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
-    ThreadCapability, TransferCapability, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
+    ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -53,7 +53,7 @@ const referenceDecorator = new Decoration("reference");
 const dropDecorator = new Decoration("drop");
 const finishDecorator = new Decoration("finish");
 
-type Meaning = NumericDomain | Library | TransferCapability | ThreadCapability | Operation | Qualifier | Decoration;
+type Meaning = NumericDomain | Library | TransferCapability | PlainCapability | ThreadCapability | Operation | Qualifier | Decoration;
 export type CoreId = Id<CoreDeclaration>;
 
 export class CoreDeclaration implements ImplicitlyCopyable {
@@ -70,7 +70,8 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isScalar(): boolean { return is<NumericDomain>(this.meaning); }
     isLibrary(): boolean { return is<Library>(this.meaning); }
     isIndex(): boolean { return this.denotes(libraryIndex); }
-    isCapability(): boolean { return is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
+    isPlain(): boolean { return is<PlainCapability>(this.meaning); }
+    isCapability(): boolean { return this.isPlain() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
 
     arity(): uint32 {
         const meaning = this.meaning;
@@ -156,8 +157,12 @@ function spelling(meaning: Meaning): string {
     if (is<Qualifier>(meaning)) return meaning.name;
     if (is<Decoration>(meaning)) return meaning.name;
     if (is<TransferCapability>(meaning)) return meaning.name;
+    if (is<PlainCapability>(meaning)) return meaning.name;
     return meaning.name;
 }
+
+// An accepted spelling in source. It has no declaration of its own.
+export const taskAlias = "Promise";
 
 // The names of the language. A lookup comes here after everything that the program declares and imports.
 export class CoreCatalog {
@@ -175,6 +180,8 @@ export class CoreCatalog {
         this.declare(domainUInt16);
         this.declare(domainUInt32);
         this.declare(domainUInt64);
+        this.declare(domainFloat16);
+        this.declare(domainBFloat16);
         this.declare(domainFloat32);
         this.declare(domainFloat64);
         this.declare(overflowScope);
@@ -185,6 +192,7 @@ export class CoreCatalog {
         this.declare(movable);
         this.declare(copyable);
         this.declare(implicitlyCopyable);
+        this.declare(plainStorage);
         this.declare(copyOperation);
         this.declare(patternOperation);
         this.declare(shapeOperation);
@@ -234,7 +242,7 @@ export class CoreCatalog {
     }
 
     lookup(name: string): CoreDeclaration | null {
-        const slot = this.names.lookup(name);
+        const slot = this.names.lookup(name === taskAlias ? libraryTask.name : name);
         return slot === null ? null : this.at(slot);
     }
 }

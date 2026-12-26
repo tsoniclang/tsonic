@@ -119,17 +119,22 @@ list or claim one of its roles.
 
 | Kind | Canonical spelling and meaning |
 | --- | --- |
-| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64` |
+| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
 | Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
 | Selection and evaluation | `typefn`, `comptime`, `code`, `checked`, `is`, `has`, `unsafe`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | Decorators, written with `@` | `reference` on a class; `drop` or `finish` on a method as specified in [Resources](RESOURCES.md) |
-| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` |
+| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
 | Values with many elements | `Index`, `Slice`, `Indexed`, `Map`, `Set` |
 | Texts and patterns | `Position`, `RegExp`, `Match` |
 | Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
-| Suspension and errors | `Task`, `Sequence`, `AsyncSequence`, `Error` |
+| Suspension and errors | `Task` (also accepts `Promise`), `Sequence`, `AsyncSequence`, `Error` |
 | Libraries | `Unknown` |
 | [Code as data](lld/22-ast.md), only while the compiler runs code | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
+
+`Task` is the name used in the language, diagnostics and generated text.
+Where a type name is expected, the spelling `Promise<T>` means `Task<T>`.
+Both follow the same lookup and argument rules. Neither supplies a constructor
+or static methods. Write an `async` function and use `await` to read the result.
 
 `boolean`, `string`, `void`, `never`, `null` and `undefined`, which means the
 same as `null`, are syntax. As a value, `string` has only members, such as

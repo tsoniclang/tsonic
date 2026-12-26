@@ -23,8 +23,11 @@ export class SlotInput implements ImplicitlyCopyable {
     readonly slot: SlotId;
     readonly fixed: boolean;
     readonly taken: boolean;
+    // Present on the root slot, absent on the independent index operands.
+    readonly place: PlaceId | null;
 
-    constructor(slot: SlotId, fixed: boolean, taken: boolean) {
+    constructor(slot: SlotId, fixed: boolean, taken: boolean, place: PlaceId | null) {
+        this.place = place;
         this.slot = slot;
         this.fixed = fixed;
         this.taken = taken;
@@ -41,9 +44,9 @@ export class Inputs {
     count(): uint32 { return rowCount(this.rows); }
     at(position: uint32): SlotInput { return rowAt(this.rows, position); }
 
-    private slot(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, false)); }
+    private slot(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, false, null)); }
 
-    private consume(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, true)); }
+    private consume(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, true, null)); }
 
     private taken(this: mut<Inputs>, value: Taken): void {
         if (is<Id<Slot>>(value)) this.consume(value);
@@ -59,7 +62,7 @@ export class Inputs {
     private place(this: mut<Inputs>, body: BodyRows, id: PlaceId, addressed: boolean): void {
         const place = body.places.at(id);
         const root = place.root;
-        if (is<Id<Slot>>(root)) appendRow(this.rows, new SlotInput(root, addressed && referent(body, place), false));
+        if (is<Id<Slot>>(root)) appendRow(this.rows, new SlotInput(root, addressed && referent(body, place), false, id));
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(place.steps, position));
             const part = selector(step);

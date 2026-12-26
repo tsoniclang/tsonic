@@ -18,6 +18,7 @@ export class TypeBounds {
     private sends: PairIndex | null;
     private shares: PairIndex | null;
     private copyRights: PairIndex;
+    private plain: PairIndex;
     private claims: List<TransferCapability>;
     // The record type of a bound by shape.
     private shapes: PairIndex;
@@ -34,6 +35,7 @@ export class TypeBounds {
         this.sends = null;
         this.shares = null;
         this.copyRights = new PairIndex();
+        this.plain = new PairIndex();
         this.claims = createList<TransferCapability>();
         this.shapes = new PairIndex();
         this.sets = new PairIndex();
@@ -68,6 +70,16 @@ export class TypeBounds {
     binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
         const index = this.staticDomains.lookup(owner.position, position);
         return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    // Slot zero denotes the class itself. Parameters use their position plus one.
+    declarePlain(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null): void {
+        this.plain.insert(owner.position, slot === null ? 0 : slot + 1, 0);
+    }
+
+    plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
+        if (slot !== null && this.numbers(owner, slot) !== null) return true;
+        return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {

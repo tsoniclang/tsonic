@@ -203,6 +203,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 - `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. `ScopeId = Id<Scope>` identifies a lexical root and its parent. An occurrence indexes a table with its owner and scope.
 - A value symbol is a function family, class value, module constant, standard declaration, absence, local site, parameter slot or static binder. Each case carries just its target. A family retains source order and a distinct exported subset. A type target denotes a declaration, a binder with owner and slot, or a standard declaration. A name can have both targets. Unresolved, failed and resolved forwarding groups are distinct.
 - A core declaration has an identity, spelling and meaning. A numeric name carries its domain. A library constructor names its family. A capability carries its requirement. Operations, decorators and access words have their own choices. Standard lookup decides identity. Types decides what is legal for that identity.
+- After looking for a declaration or import, the core catalog accepts `Promise` as a spelling of `Task`. Its type lookup returns the same declaration, also when the name occurs inside a type argument. The spellings count separately for conflicts with ambient names. Only `Task` appears in the declaration table and in the types shown to users. A use of the language spelling `Promise` as a value gives BIND04 with the advice to use `async` and `await`.
 - A decorator must denote the language’s `reference` on a class or `drop` or `finish` on a method — otherwise the name gets BIND05 unless a broken link already accounts for it.
 - Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not look for a broken edge among the names of the language. For a list without a path, look for a declaration or import in the file, then a name of the language, then an ambient export ([part 16](16-our-libraries.md#3-ambient-modules), M3 and M10). Only a name that needs an ambient export can wait for it.
 - A file that passes on exports through a star assigns each spelling the number returned by interning it. A failure to store the spelling cannot silently remove an export. Only a value can lead to the function `ast` in a computed body. Its declaration in the source of the language identifies it even under another name.
@@ -234,12 +235,14 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/builtins/open-numbers | `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form | forming the set from a declaration, the rules of typing |
 | types/rows/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/relations/origin-projection | Project paths through actuals, fields and union arms | flow checks |
-| types/relations/relations | Identity, bottom, inclusion, compatible absence and copy requirements. A copy query walks only records and unions, charging each distinct composite once in field or arm order. Other types answer directly. | implicit numeric promotion |
+| types/relations/relations | Identity, bottom, inclusion, compatible absence, copy and plain storage requirements. A copy query walks only records and unions, charging each distinct composite once in field or arm order. Other types answer directly. | implicit numeric promotion |
 | types/relations/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/domains/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/domains/numbers | Read decimal text and encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
 | types/domains/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/domains/value | Exact scalar values and their domains | closed constants, which are in `core/storage/constant` because one can be a function; mutable evaluation frames |
+
+`types/domains/numbers` selects the fraction length and exponent bias by domain. These pairs are 10 and 15 for `float16`, 7 and 127 for `bfloat16`, 23 and 127 for `float32` and 52 and 1023 for `float64`. Literals and integer sources use the exact ratio once. For arithmetic, `widen16` preserves every finite value in a binary32 encoding. The evaluator uses its existing binary64 operation and passes the original result bits to `narrow16`. The high word contains every retained digit and the first omitted bit. The other bits, including the low word, distinguish a tie from a value above it. This also handles subnormal carry and conversion from `float64` without an intermediate rounding.
 
 `TypeId = Id<TypeRow>` indexes an interned row with its shape and derived facts about open variables and patterns. The row stores the shape directly. Static values keep the domain id and the exact bits. Class and interface applications have separate keys. A callable's input types determine its overload domain. Passing modes also enter the callable's identity. The parameter mode uses the corresponding access of a local. A result binding has a typed id and an ordered set of providers. Each provider names a parameter or receiver, whether the loan is carried, and the input depth. A substitution uses a retained range of arguments, with a separate key space for substitutions that bind self. `Type` is the union of the following shapes.
 
@@ -291,6 +294,29 @@ A scalar carries its domain and exact bits. Constants distinguish scalar, text, 
 
 Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/types/capabilities`, `signatures/types/storage` and `signatures/types/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
+**Plain storage.** The core declaration `Plain` names a capability of its
+own. `types/formation/bounds` records it on a parameter or a class. A
+numeric bound supplies it too. `types/relations/relations` checks a number
+directly, a parameter or class by its grant, a record by its fields, and
+a fixed array by its element type. Use the same charged, nonrecursive walk
+as for copy requirements, visiting each distinct composite once. A union
+does not satisfy this property. No transfer permission follows from it.
+Before origin inference, `signatures/inputs/numeric-bounds` marks every
+parameter with this requirement, including in an intersection, as unable
+to carry a loan. The same fact applies after formation. An open Plain
+parameter cannot denote absence, a union or a value containing loans.
+Its release cannot run a hook or fail.
+
+`signatures/types/capabilities` collects the class claim before checking
+the fields, independently of any copy claim. Identity and release hooks
+give CAP02. A stored loan or a field that is not plain gives CAP03 at its
+type with the claim as the related site. For an external class,
+`signatures/types/categories` also requires a device value without encoding
+and plain bounds on every nonstatic parameter. A mismatch gives EXTERNAL02.
+Applications, calls and type constructor entries use the same argument
+check. Matching a method forbids adding the bound and comparing two
+module forms requires it on both sides.
+
 ## 7. Signatures
 
 | File | Data and work | Excludes |
@@ -312,9 +338,9 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/inputs/origins | Eligible source positions, which of them count, complete maps and result bindings | inferring an ambiguous source |
 | signatures/types/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
 | signatures/relations/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
-| signatures/types/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
+| signatures/types/capabilities | Declared capabilities, plain storage, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
-| signatures/inputs/numeric-bounds | Form the numeric types of a bound that is a union, before the layouts, and mark the parameter as one without a loan | reporting a union that is no such bound |
+| signatures/inputs/numeric-bounds | Before forming layouts, find numeric bounds and Plain requirements and mark these parameters as having no loans | reporting a union that is no such bound |
 | signatures/relations/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/contracts/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/contracts/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |

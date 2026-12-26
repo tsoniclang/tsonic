@@ -10,6 +10,7 @@ import { Output } from "../output/output";
 import { Answer, OmittedInput, OmittedType } from "../project/answer";
 import { Plan } from "../project/plan";
 import { Question } from "../project/question";
+import { readExports } from "../settings/exports";
 import { Fields } from "../settings/fields";
 import { Installed, NewFile, Target } from "../target";
 
@@ -54,6 +55,7 @@ export class Invented<Backend extends Target> implements Target {
         if (more !== null) this.more = more.text;
         const reads = own.text("reads");
         if (reads !== null) this.reads = reads.text;
+        readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
     }

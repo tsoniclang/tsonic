@@ -17,8 +17,8 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
-    kindShared, kindRecord, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
+import { kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
+    kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
@@ -52,16 +52,14 @@ class Reachable {
     }
 }
 
-function open(kind: Kind): boolean { return kind.same(kindVariable) || kind.same(kindApplication); }
-
-// A type of a template whose values perhaps have to be finished. A value that can be copied never has to be.
+// A type of a template whose values perhaps have to be finished. Neither a copyable value nor a Plain value can need a finish.
 function undecided(headers: Headers, type: TypeId): boolean {
-    return open(headers.types().kind(type)) && !offersCopy(headers.types(), type, explicitCopy);
+    return headers.types().arbitrary(type) && !offersCopy(headers.types(), type, explicitCopy);
 }
 
 // A type of a template whose values perhaps have a release, although nobody has to finish them.
 function releasable(headers: Headers, type: TypeId): boolean {
-    return open(headers.types().kind(type)) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
+    return headers.types().arbitrary(type) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
 }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
@@ -399,7 +397,9 @@ export class Layouts {
         let parts = new IdList<CleanupPart>();
         const fields = this.fields(headers, type, parts, rows);
         const category = header.rule === null ? null : header.rule.category;
-        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner));
+        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner),
+            header.rule !== null && header.rule.device, header.rule !== null && header.rule.encoded,
+            header.rule === null ? null : header.rule.deviceFeature);
         const layout = new ClassLayout(origin, type, text, form, fields);
         rows.addClass(layout);
         if (this.releasesValue(type)) {

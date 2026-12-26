@@ -83,7 +83,7 @@ export function field(writer: mut<Writer>): void { writer.steps.append(writer.ro
 export function target(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new TargetStep(type()))); }
 export function payload(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new PayloadStep(type()))); }
 export function element(writer: mut<Writer>, index: uint32): void {
-    writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type())));
+    writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type(), null)));
 }
 
 export function place(writer: mut<Writer>, root: uint32): uint32 {
@@ -189,7 +189,7 @@ export function analyseLate(writer: owned<Writer>, root: uint32): Nesting {
     types.nominal(new Id<Declaration>(0), new IdList<TypeRow>(), kindNominal);
     let rows = new ProgramRows();
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    rows.addClass(new ClassLayout(origin, handle(), "Handle", new ClassForm(true, null, true, null), new Run<Field>(0, 0)));
+    rows.addClass(new ClassLayout(origin, handle(), "Handle", new ClassForm(true, null, true, null, false, false, null), new Run<Field>(0, 0)));
     const program = new Program(move(types), move(rows), new Table<Node, Site>(), createList<Lines>(), null);
     return lateNesting(new TypeContents(program), code(move(writer), root));
 }

@@ -30,16 +30,6 @@ function settingsText(target: string, library: string | null): string {
     return `{\n    ${first},\n    "targets": ["${target}"]\n}\n`;
 }
 
-// Whether a name can stand in the settings and in the files of every platform as it is.
-export function plainName(name: string): boolean {
-    for (const code of name) {
-        const letter = (code >= "a".code && code <= "z".code) || (code >= "A".code && code <= "Z".code);
-        const digit = code >= "0".code && code <= "9".code;
-        if (!letter && !digit && !"-_.:/@".contains(string.fromCode(code) ?? " ")) return false;
-    }
-    return !name.isEmpty;
-}
-
 // A new package. If its source exists, nothing is written. The files of the target stay as they are, because a package
 // manager has made one before it could install the command.
 export function newPackage<T extends Target>(folder: string, target: T, library: string | null): Created {

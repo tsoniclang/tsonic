@@ -138,7 +138,7 @@ export function stepElement(draft: mut<Draft>, types: Types, index: uint32, know
     const shape: borrow<Shape> = rowAt(types.shapes, draft.type.position);
     const type = rowAt(shape.fields, 0).type;
     const at: SlotId | ConstantId = known ? new Id<Constant>(index) : slotAt(index);
-    draft.steps.append(draft.builder.rows.steps.add(new ElementStep(at, type)));
+    draft.steps.append(draft.builder.rows.steps.add(new ElementStep(at, type, null)));
     draft.type = type;
 }
 

@@ -20,7 +20,7 @@ import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/f
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
 import { classRole } from "../syntax/tokens/declaration-roles.js";
-import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/nodes/declaration.js";
+import { Constructor, Contract, externalOperation, Field, Parameter, Routine } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
 import { externalClass } from "../syntax/nodes/production.js";
 import type { Syntax } from "../syntax/tree/tree.js";
@@ -410,8 +410,10 @@ function named(syntax: Syntax, file: uint32, name: string): NodeId | null {
     let found: NodeId | null = null;
     for (let position = syntax.firstDefinition(file); position < syntax.firstDefinition(file + 1); position += 1) {
         const node = syntax.definition(position);
-        if (!external(syntax, node)) continue;
         const owner = syntax.containingDeclaration(position);
+        if (is<Field>(syntax.production(node))) {
+            if (typed || owner === null || !externalClass(syntax.production(syntax.definition(owner)))) continue;
+        } else if (!external(syntax, node)) continue;
         const short = typed && !is<Contract>(syntax.production(node)) ? written(syntax, node)
             : spelling(syntax, definitionName(syntax, node));
         const own = owner === null ? short : memberName(spelling(syntax, definitionName(syntax, syntax.definition(owner))), short);

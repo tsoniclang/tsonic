@@ -78,7 +78,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | --- | --- | --- |
 | `FieldStep(position)` | object or record | the field at this position of its layout |
 | `SharedStep(name, type, members)` | union, or a type parameter in a template | the field with this name in the member that is active. `members` has a row `MemberField(member, position)` for each member that can be active here. The position is null only in a template, for a member that depends on a type parameter. In a closed body the step stands only below a union, and every row has its position. A row for a member that a test has excluded changes nothing. See [part 20](20-records-and-patterns.md#a-field-that-several-members-have). |
-| `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
+| `ElementStep(index, bound)` | array or list | element. The index is a constant or a slot. The optional position of the preceding `Bound` identifies its check, including when execution continues after failure. |
 | `EntryStep(entry, key)` | map or set | the key or the value of an entry. The entry is a slot that a `Find`, `first` or `following` has filled, and was found. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |
@@ -95,7 +95,7 @@ A temporary is written once on every path and taken once at most. A `loopSlot` c
 
 A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `int32[N]`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
 
-An `OpenNumber(type, whole, single, double)` belongs only to a template as well. It is a written number whose type is a parameter with [numeric types as its bound](05-generics.md#9-bounds-of-numeric-types). It holds the bits for each kind of member: the two's complement in 64 bits for the integers, and the number rounded once for `float32` and once for `float64`. Relocation takes those of the closed type and puts a `ScalarConstant` there. An open body knows nothing about its value.
+An `OpenNumber(type, whole, small, single, double)` belongs only to a template as well. It is a written number whose type is a parameter with [numeric types as its bound](05-generics.md#9-bounds-of-numeric-types). It holds the bits for each kind of member: the two's complement in 64 bits for the integers, and one direct rounding per floating format. `small` holds the `float16` bits in its high word and the `bfloat16` bits in its low word. A closed 16-bit scalar has the bits in the low word and a zero high word. Relocation takes those of the closed type and puts a `ScalarConstant` there. An open body knows nothing about its value.
 
 ## 3. Operations
 
@@ -449,6 +449,8 @@ A conversion that changes nothing is a read of the place. The result of a call k
 **Numbers and order.** `BodyList` gives instances and closures one number, and `SlotSpace` gives each slot of each body one. The result slots of a body share the number of its result. `Outline` numbers the blocks of a body: the root is 0, and a block has a larger number than the one around it. `written(rows, root)` lists the operations in the order of the source.
 
 **Reach.** `Reach(program, entries)` marks the instances, bodies, closures, constants and external operations that a list of entries needs, and which of them another module than their own uses. It follows calls, function values, the implementations behind an interface, module constants and releases. A built-in call can release elements even when the body has no step for releasing the collection. Follow the release of the element or mapped value from the module of the call, including the hooks of its parts ([part 24](24-native-targets.md#2-who-reaches-what)).
+
+**Grouping by module.** On request `ReachedModules(program, reach)` groups reached functions and module constants by their defining module, in program order. A target can include a module for another reason, such as an export or a struct. It takes each selected group once in module order. This temporary index adds no table to the program or to `Reach`. Each target chooses how to write constructors, closures, names and files.
 
 **Contents of a type.** `TypeContents(program)` answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan, a `Weak` or a `Guard` refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A `Weak` and a loan do not own. A field leads back to its class if the type of the field has the same group.
 

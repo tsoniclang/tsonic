@@ -112,6 +112,6 @@ export function appliedRules(bindings: Bindings, headers: mut<Headers>, operatio
     if (reason === null && effects.ends !== null && ends !== null && effects.ends !== ends) {
         reason = ends ? "it is stated that it never ends, but it has a result here" : "it is stated that it can end, but it has no result here";
     }
-    const closed = rules.applied(new OperationRule(effects.mayFail, ends, effects.independent, effects.condition, reason));
+    const closed = rules.applied(new OperationRule(effects.mayFail, ends, effects.independent, effects.condition, reason, effects.device));
     return headers.apply(operation.rules, owner, domain, move(closed));
 }

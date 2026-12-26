@@ -88,7 +88,10 @@ export class Accepts implements ImplicitlyCopyable {
     // The error comes out of this operation.
     readonly passes: boolean;
 
-    constructor(errors: boolean, passes: boolean) {
+    readonly kernel: boolean;
+
+    constructor(errors: boolean, passes: boolean, kernel: boolean) {
+        this.kernel = kernel;
         this.errors = errors;
         this.passes = passes;
     }
@@ -115,8 +118,7 @@ export class CallTime implements ImplicitlyCopyable {
 export const calledNever = new CallTime("never");
 export const calledDuring = new CallTime("during");
 export const calledLater = new CallTime("later");
-// No rule asks for it yet.
-const calledRepeated = new CallTime("repeated");
+export const calledRepeated = new CallTime("repeated");
 export const calledForeign = new CallTime("foreign");
 export const calledOverlapping = new CallTime("overlapping");
 
@@ -231,7 +233,21 @@ export class AllowedTruth implements ImplicitlyCopyable {
 
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 
-export type Fact = Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+// A native operation or type states its device properties independently of its name.
+export class DeviceFact implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly value: string;
+
+    constructor(name: string, value: string) {
+        this.name = name;
+        this.value = value;
+    }
+
+    forType(): boolean { return this.name === "device" || this.name === "encoded" || this.name === "deviceFeature"; }
+    forOperation(): boolean { return this.name !== "encoded"; }
+}
+
+export type Fact = DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -258,6 +274,8 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
+    if (is<DeviceFact>(fact)) return subject.same(subjectWhole);
+    if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
     if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
     if (subject.same(subjectResult)) return false;
@@ -269,10 +287,20 @@ export function fits(subject: Subject, fact: Fact): boolean {
 
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
+    if (name === "device" || name === "encoded" || name === "devicePlace") {
+        return truthNamed(value) === null ? null : new DeviceFact(name, value);
+    }
+    if (name === "deviceRole") {
+        if (value === "read" || value === "write" || value === "cells" || value === "shared" || value === "atomic" || value === "atomicBits" || value === "has"
+            || value === "barrier" || value === "uniform" || value === "fail") return new DeviceFact(name, value);
+        return null;
+    }
+    if (name === "deviceFeature") return validLabel(value) ? new DeviceFact(name, value) : null;
     if (name === "accepts") {
-        if (value === "native") return new Accepts(true, false);
-        if (value === "passes") return new Accepts(true, true);
-        return value === "no" ? new Accepts(false, false) : null;
+        if (value === "kernel") return new Accepts(false, false, true);
+        if (value === "native") return new Accepts(true, false, false);
+        if (value === "passes") return new Accepts(true, true, false);
+        return value === "no" ? new Accepts(false, false, false) : null;
     }
     if (name === "escapes") return value === "result" ? new Escapes(true) : value === "no" ? new Escapes(false) : null;
     if (name === "category") return categoryNamed(value);
@@ -312,6 +340,7 @@ export function threadNamed(place: string, position: uint32): ThreadFact | null 
 
 // Two rows of one kind about one subject contradict each other or repeat themselves. Only values, conditions and the times of calls can be several.
 export function sameKind(first: Fact, second: Fact): boolean {
+    if (is<DeviceFact>(first)) return is<DeviceFact>(second) && first.name === second.name;
     if (is<Fails>(first)) return is<Fails>(second);
     if (is<Ends>(first)) return is<Ends>(second);
     if (is<Reenters>(first)) return is<Reenters>(second);

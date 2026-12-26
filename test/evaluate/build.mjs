@@ -236,11 +236,17 @@ class Code {
     }
 }
 
-const numbers = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"];
+const numbers = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float16", "bfloat16", "float32", "float64"];
 const view = new DataView(new ArrayBuffer(8));
 // The bits of a number, the high word first.
 function bits(type, value) {
     if (type === "float64") { view.setFloat64(0, value); return [view.getUint32(0), view.getUint32(4)]; }
+    if (type === "float16") { view.setFloat16(0, value); return [0, view.getUint16(0)]; }
+    if (type === "bfloat16") {
+        view.setFloat32(0, value);
+        if (!Number.isNaN(value) && (view.getUint16(2) !== 0 || view.getFloat32(0) !== value)) throw new Error("Inexact bfloat16 fixture");
+        return [0, view.getUint16(0)];
+    }
     if (type === "float32") { view.setFloat32(0, value); return [0, view.getUint32(0)]; }
     const width = BigInt(type.match(/\d+/)[0]), whole = BigInt.asUintN(Number(width), BigInt(value));
     return [Number(whole >> 32n), Number(whole & 0xffffffffn)];
@@ -248,6 +254,8 @@ function bits(type, value) {
 function fromBits(type, high, low) {
     view.setUint32(0, high); view.setUint32(4, low);
     if (type === "float64") return view.getFloat64(0);
+    if (type === "float16") return view.getFloat16(6);
+    if (type === "bfloat16") { view.setUint32(0, low << 16); return view.getFloat32(0); }
     if (type === "float32") return view.getFloat32(4);
     const whole = BigInt(high) << 32n | BigInt(low), width = Number(type.match(/\d+/)[0]);
     const value = type.startsWith("u") ? whole : BigInt.asIntN(width, whole);

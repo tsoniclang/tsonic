@@ -207,7 +207,10 @@ export class ExternalUse implements ImplicitlyCopyable {
             reports.report(Finding.unavailable(issueLINK10, site, name, reason));
             return false;
         }
-        if (rules.unsafe !== unsafe) {
+        const device = rules.effects.device;
+        const role = device === null ? null : device.role;
+        const barrier = role !== null && role === "barrier";
+        if (rules.unsafe !== unsafe && !(unsafe && barrier)) {
             reports.report(unsafe ? Finding.plain(issueUNSAFE02, site, syntax.span(node))
                 : unacknowledged(context, this.target.declaration, rules, site));
             return false;

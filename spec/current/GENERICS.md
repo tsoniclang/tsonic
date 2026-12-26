@@ -36,6 +36,20 @@ and a parameter with such a bound fit. The body can read, copy and lend these
 fields, and cannot change or move them. `has<{ age: int32 }>(x)` asks the same
 in a body, and each instance has its own answer.
 
+### Plain values
+
+A bound `T extends Plain` permits a plain argument. It also fits an entry
+of a type constructor as in `F extends typefn<[Plain]>`. A numeric bound
+guarantees this property. A record or fixed array needs it for every field
+or element, including the element of an array of length zero. A class
+declares `implements Plain` and must satisfy that check with the bounds
+on its own parameters. A native class must also describe a device value
+that needs no conversion and has only plain type parameters.
+
+`boolean`, an index with a bound, a union, a loan and a value with identity
+or cleanup do not satisfy this bound. A body that also copies its argument
+writes `T extends Plain & Copyable` or `T extends Plain & ImplicitlyCopyable`.
+
 ### Bounds of numeric types
 
 ```ts
@@ -92,7 +106,7 @@ union together with another bound (KIND01). A bound has no parentheses.
    Descriptions hold the set in a fixed order, and two forms of a module have
    the same set. A finding names the first member in that order for which
    something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `uint8`,
-   `uint16`, `uint32`, `uint64`, `float32`, `float64`.
+   `uint16`, `uint32`, `uint64`, `float16`, `bfloat16`, `float32`, `float64`.
 
 ### Interfaces as bounds
 

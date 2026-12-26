@@ -1,3 +1,4 @@
+import { checkDevices } from "./device.js";
 import { Id } from "../../base/identity/id.js";
 import { Constants, Remains } from "../evaluation/constants.js";
 import { Bodies } from "../search/bodies.js";
@@ -26,6 +27,7 @@ import { Order } from "../evaluation/prerequisites.js";
 import { Program, ProgramRows } from "../rows/program.js";
 import { checkRefused } from "../templates/remaining.js";
 import { Rounds } from "./rounds.js";
+import { prepareKernels } from "./kernels.js";
 import { lines, sites } from "../applications/sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
@@ -170,5 +172,10 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
-    return new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
+    let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
+    const kernels = prepareKernels(program, bindings, reports);
+    if (kernels === null) return null;
+    program.kernels = move(kernels);
+    if (!checkDevices(program, bindings, reports)) return null;
+    return move(program);
 }

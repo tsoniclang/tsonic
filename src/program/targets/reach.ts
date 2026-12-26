@@ -7,14 +7,14 @@ import { ClosureBuild, InterfaceBuild } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, openTarget } from "../../core/operations/call.js";
 import { AggregateConstant, CallableConstant, FilledConstant, type Constant, type ConstantId } from "../../core/storage/constant.js";
 import { Yield } from "../../core/operations/control.js";
-import type { DeliveryId, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId } from "../../core/storage/key.js";
+import type { DeliveryId, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../core/storage/key.js";
 import { partType } from "../../core/storage/layout.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { Release, type ReleaseStep } from "../../core/bodies/release.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
@@ -105,8 +105,9 @@ export class Reach {
             const row = program.rows.constants.at(next);
             if (is<CallableConstant>(row)) {
                 const target = row.target;
-                if (is<Id<InstanceKey>>(target)) this.instance(program, from, target);
-                else this.external(target, origin);
+                if (is<Id<InstanceKey>>(target)) {
+                    if (!program.kernels.deviceOnly(target.position)) this.instance(program, from, target);
+                } else this.external(target, origin);
             } else if (is<AggregateConstant>(row)) {
                 const components = row.components;
                 for (let position = components.count; position > 0; position -= 1) open.append(program.rows.pool.at(components, position - 1));
@@ -200,8 +201,10 @@ export class Reach {
     // The function is written where it is built. It releases what it owns.
     private closure(this: mut<Reach>, program: Program, rows: BodyRows, from: ModuleId, build: ClosureBuild): void {
         const body = program.rows.instances.count() + build.body.position;
-        this.bodies.append(body);
-        this.homes.append(from);
+        if (!program.kernels.deviceOnly(body)) {
+            this.bodies.append(body);
+            this.homes.append(from);
+        }
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
             const value = rows.captures.at(rows.pool.at(build.captures, position)).value;
             const slot = rows.slots.at(value);
@@ -216,5 +219,50 @@ export class Reach {
             this.instance(program, from, program.rows.pool.at(row.functions, position));
         }
         this.release(program, from, row.concrete);
+    }
+}
+
+// A target takes these lists into its output file. A constructor is still a function here.
+export class ModuleMembers {
+    functions: IdList<InstanceKey>;
+    constants: IdList<ModuleConstantKey>;
+
+    constructor() {
+        this.functions = new IdList<InstanceKey>();
+        this.constants = new IdList<ModuleConstantKey>();
+    }
+}
+
+// Only targets that emit by module need the grouping. A missing row means no output.
+export class ReachedModules {
+    private rows: List<ModuleMembers | null>;
+
+    constructor(program: Program, reach: Reach) {
+        this.rows = createList<ModuleMembers | null>();
+        for (let i: uint32 = 0; i < program.rows.modules.count(); i += 1) appendRow<ModuleMembers | null>(this.rows, null);
+        for (let i: uint32 = 0; i < reach.instances.count(); i += 1) {
+            if (reach.instances.at(i) === 0) continue;
+            const id = new Id<InstanceKey>(i);
+            this.include(program.rows.instances.at(id).module).functions.append(id);
+        }
+        for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
+            if (reach.constants.at(i) === 0) continue;
+            const id = new Id<ModuleConstantKey>(i);
+            this.include(program.rows.moduleConstants.at(id).module).constants.append(id);
+        }
+    }
+
+    has(position: uint32): boolean { return rowAt(this.rows, position) !== null; }
+
+    include(this: mut<ReachedModules>, module: ModuleId): mut<ModuleMembers, this> {
+        const position = module.position;
+        if (!this.has(position)) exchangeRow<ModuleMembers | null>(this.rows, position, new ModuleMembers());
+        let members: mut<ModuleMembers | null> = editRow(this.rows, position);
+        if (members === null) throw new Error("Missing group after inclusion");
+        return members;
+    }
+
+    take(this: mut<ReachedModules>, position: uint32): ModuleMembers | null {
+        return exchangeRow<ModuleMembers | null>(this.rows, position, null);
     }
 }

@@ -1,0 +1,488 @@
+{
+  "rules": [
+    {
+      "rule": "literal tests select feature requirements and literal messages describe device errors",
+      "noRuntime": "The test declares the native launch and checks the compiler response. Installed GPU clients exercise launch and execution.",
+      "cases": [
+        {
+          "name": "queried-and-required",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, wide } from \"./native\"; export function run(x: uint32): void { each(i => { if (supports(\"wide\")) wide(i + x); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function wide(n: uint32): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#wide", "name": "wide", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceFeature": "wide", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "literal-error",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, fail } from \"./native\"; export function run(): void { each(i => { if (i === 0) fail(\"empty\"); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function fail(message: string): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#fail", "name": "fail", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "fail", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "transferred-choice",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, wide } from \"./native\"; export function run(): void { each(i => { const ok = supports(\"wide\"); if (!ok) return; wide(i); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function wide(n: uint32): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#wide", "name": "wide", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceFeature": "wide", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "opposite-test-facts",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, host } from \"./native\"; export function run(): void { each(i => { if (supports(\"wide\")) { if (!supports(\"wide\")) host(); } }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function host(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#host", "name": "host", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "module-literal",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, wide } from \"./native\"; const flag = \"wide\"; export function run(): void { each(i => { if (supports(flag)) wide(i); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function wide(n: uint32): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#wide", "name": "wide", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceFeature": "wide", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "runtime-query",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports } from \"./native\"; export function run(): void { each(i => { supports(i === 0 ? \"wide\" : \"other\"); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL06", "at": "supports(i === 0 ? \"wide\" : \"other\")", "start": 85, "end": 121, "related": [{"at": "each(i => { supports(i === 0 ? \"wide\" : \"other\"); })", "start": 73, "end": 125}]}]
+        },
+        {
+          "name": "runtime-error",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, fail } from \"./native\"; export function run(): void { each(i => { fail(i === 0 ? \"wide\" : \"other\"); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function fail(message: string): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#fail", "name": "fail", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "fail", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL06", "at": "fail(i === 0 ? \"wide\" : \"other\")", "start": 81, "end": 113, "related": [{"at": "each(i => { fail(i === 0 ? \"wide\" : \"other\"); })", "start": 69, "end": 117}]}]
+        }
+      ]
+    },
+    {
+      "rule": "device implementation facts fit the declared role and cannot raise",
+      "noRuntime": "Each declaration must be refused before a kernel can select it.",
+      "cases": [
+        {
+          "name": "shared-without-parameters",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): uint32;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [],
+                    "deviceRole": "shared",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): uint32;",
+              "start": 0,
+              "end": 39
+            }
+          ]
+        },
+        {
+          "name": "implicit-device-exception",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): void;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": []
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): void;",
+              "start": 0,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "name": "explicit-device-exception",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): void;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [],
+                    "fails": true
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): void;",
+              "start": 0,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "name": "test-needs-a-string",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(n: uint32): boolean;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [
+                      {}
+                    ],
+                    "deviceRole": "has",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(n: uint32):…",
+              "start": 0,
+              "end": 49
+            }
+          ]
+        },
+        {
+          "name": "message-cannot-return-a-value",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(s: string): uint32;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [
+                      {}
+                    ],
+                    "deviceRole": "fail",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(s: string):…",
+              "start": 0,
+              "end": 48
+            }
+          ]
+        },
+        {
+          "name": "missing-storage-input",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): void;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [],
+                    "deviceRole": "read",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): void;",
+              "start": 0,
+              "end": 37
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an atomic operation has a supported receiver element and only an integer supports bitwise updates",
+      "noRuntime": "The compiler checks the device declaration and its closed receiver. The installed kernel clients check execution.",
+      "cases": [
+        {
+          "name": "atomic-uint8",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Cells } from \"./native\"; export function run(cells: Cells<uint8>, value: uint8): void { each(i => { cells.change(i, value); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Cells<T extends Plain> implements ImplicitlyCopyable { change(i: uint32, value: T): void; }",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Cells", "name": "Cells", "facts": {"category": "handle", "device": true, "types": [{"takes": "any"}]}},
+                {"id": "test#Cells.change", "name": "Cells.change", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "atomic", "receiver": {}, "inputs": [{}, {"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL02", "at": "cells.change(i, value)", "start": 115, "end": 137, "related": [{"at": "each(i => { cells.change(i, value); })", "start": 103, "end": 141}]}]
+        },
+        {
+          "name": "atomic-float64",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Cells } from \"./native\"; export function run(cells: Cells<float64>, value: float64): void { each(i => { cells.change(i, value); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Cells<T extends Plain> implements ImplicitlyCopyable { change(i: uint32, value: T): void; }",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Cells", "name": "Cells", "facts": {"category": "handle", "device": true, "types": [{"takes": "any"}]}},
+                {"id": "test#Cells.change", "name": "Cells.change", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "atomic", "receiver": {}, "inputs": [{}, {"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL02", "at": "cells.change(i, value)", "start": 119, "end": 141, "related": [{"at": "each(i => { cells.change(i, value); })", "start": 107, "end": 145}]}]
+        },
+        {
+          "name": "atomicBits-float32",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Cells } from \"./native\"; export function run(cells: Cells<float32>, value: float32): void { each(i => { cells.change(i, value); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Cells<T extends Plain> implements ImplicitlyCopyable { change(i: uint32, value: T): void; }",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Cells", "name": "Cells", "facts": {"category": "handle", "device": true, "types": [{"takes": "any"}]}},
+                {"id": "test#Cells.change", "name": "Cells.change", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "atomicBits", "receiver": {}, "inputs": [{}, {"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL02", "at": "cells.change(i, value)", "start": 119, "end": 141, "related": [{"at": "each(i => { cells.change(i, value); })", "start": 107, "end": 145}]}]
+        },
+        {
+          "name": "atomic-float32",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Cells } from \"./native\"; export function run(cells: Cells<float32>, value: float32): void { each(i => { cells.change(i, value); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Cells<T extends Plain> implements ImplicitlyCopyable { change(i: uint32, value: T): void; }",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Cells", "name": "Cells", "facts": {"category": "handle", "device": true, "types": [{"takes": "any"}]}},
+                {"id": "test#Cells.change", "name": "Cells.change", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "atomic", "receiver": {}, "inputs": [{}, {"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "atomicBits-int64",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Cells } from \"./native\"; export function run(cells: Cells<int64>, value: int64): void { each(i => { cells.change(i, value); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Cells<T extends Plain> implements ImplicitlyCopyable { change(i: uint32, value: T): void; }",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Cells", "name": "Cells", "facts": {"category": "handle", "device": true, "types": [{"takes": "any"}]}},
+                {"id": "test#Cells.change", "name": "Cells.change", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "atomicBits", "receiver": {}, "inputs": [{}, {"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "ordinary-uint8",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Cells } from \"./native\"; export function run(cells: Cells<uint8>, value: uint8): void { each(i => { cells.change(i, value); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Cells<T extends Plain> implements ImplicitlyCopyable { change(i: uint32, value: T): void; }",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Cells", "name": "Cells", "facts": {"category": "handle", "device": true, "types": [{"takes": "any"}]}},
+                {"id": "test#Cells.change", "name": "Cells.change", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "receiver": {}, "inputs": [{}, {"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

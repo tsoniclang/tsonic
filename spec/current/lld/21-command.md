@@ -81,6 +81,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             value.ts            the values of a file of settings
             read.ts             text to values
             fields.ts           the fields of an object, and which of them nobody has asked for
+            exports.ts          functions named for callers on the target
             paths.ts            paths inside of a package
             package.ts          tsonic.json
         package/
@@ -98,6 +99,8 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             finding.ts          a finding of the command
             messages.ts         a sentence for each code
             report.ts           lines for findings
+            json.ts             strings and lists in a target manifest
+            line.ts             shell commands after a build
             output.ts           the files that a target makes
             destination.ts      whether the output can go to its place
             write.ts            the folder of the output
@@ -112,6 +115,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/value` | texts, truth values, numbers, lists and objects with their places | reading, writing |
 | `settings/read` | the form of the text, escapes, SET01 | which fields there are |
 | `settings/fields` | asking for a field with its type, SET02, SET03 | the meaning of a field |
+| `settings/exports` | `readExports` and the `Entries` interface for recording each selected function | names allowed by a target |
 | `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
@@ -129,7 +133,17 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `output/output` | the files and links of a target, their paths, what a target refuses | writing |
 | `output/destination` | whether the place of the output is free or can be replaced, FILE04, the text of the marker | changing anything |
 | `output/write` | writing the output, replacing the older one, and what remains after an error | what is in it |
+| `output/json` | `quoted` for a JSON string, `texts` for a list of strings and `listed` for a list of written objects | fields and order of the manifest |
+| `output/line` | names that need no quoting and the shell command following a build | selecting a tool or its arguments |
 | `output/create` | the files of `new` | the files of the platform, which the target gives |
+
+**The next command.** An application build prints the executable line
+without an introductory phrase. Each target supplies the program and
+arguments. `commandLine` separates them with one space. It quotes each
+word outside `plainName` with single quotes for a POSIX shell, closing
+and reopening them around an escaped apostrophe. A relative path starting
+with a dash gets a leading `./` before quoting so it stays a path.
+A library build prints no command.
 
 **Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/rows/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
@@ -156,6 +170,10 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
     fields.finish();                             // SET02 for each field that nobody has asked for
 
 So there is no second list of the known fields, and a target reads its settings in the same way as the command.
+
+A target that offers `exports` calls `readExports(own, plan)`. When the field is absent the plan stays as it was. When present it must name at least one module, with a nonempty list of function names for each module. An empty object gives SET03 at `exports`, an empty list at the module name. The reader calls `plan.entry` once per function in source order through the `Entries` interface.
+
+The target writes the fields of its manifest in order. The helpers in `output/json` escape quotes and backslashes with a backslash and write a control character below 32 as `\u00` and two lowercase hexadecimal digits. Other characters stay as written.
 
 **`tsonic.json`** has the fields of part 13, section 3. The command checks:
 
@@ -344,3 +362,54 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 | the whole folder of the output is replaced on every target | tools that keep something there |
 | fixed names for the new and the older folder while writing, which also keep two builds apart | a lock beside folders with random names |
 | numbers are read, because the rules file has them (part 14, section 4) | a rules file with another form |
+
+## 12. Installation with npm
+
+The launcher dispatches to the backend commands of [part 13](13-modules.md#8-building). They keep their own target-specific project readers. Package preparation and local installation tests perform no publication.
+
+### Packages
+
+Run `npm install --save-dev tsonic` in the project. Its `package.json` declares `bin.tsonic` for a small launcher. Install one development dependency for each target the project builds. Installing the launcher alone never brings in a backend.
+
+| Key in `targets` | Backend package |
+| --- | --- |
+| `js` | `@tsonic/javascript` |
+| `mojo` | `@tsonic/mojo` |
+| `csharp` | `@tsonic/csharp` |
+| `rust` | `@tsonic/rust` |
+
+Each backend has a small manifest and an entry that starts the compiler. Its `optionalDependencies` give an exact matching version for each binary package, for example `@tsonic/mojo-linux-x64`. Generate those fields for all four packages from the platform table below. The binary package has the backend name plus the suffix, `version`, `os`, `cpu`, `libc` where applicable, and `files` containing the executable, its permitted runtime files and notices. Export the executable as `./compiler`. The backend and binary have the same version. The package staging functions write those manifests in fresh release directories only. The development checkouts keep their bootstrap entry points. Preserve execute permission when packing.
+
+| Package suffix | `os` | `cpu` | `libc` |
+| --- | --- | --- | --- |
+| `linux-x64` | `["linux"]` | `["x64"]` | `["glibc"]` |
+| `darwin-arm64` | `["darwin"]` | `["arm64"]` | omit |
+
+This table is the sole list of supported hosts. Use the same rows to pack, to select the executable and to report supported hosts. The selector has a separate inactive row for Linux ARM64 with glibc. Enable it for packing and selection together after validation. npm applies the [package filters](https://docs.npmjs.com/cli/configuring-npm/package-json/) at installation. No install script fetches a compiler. The host identifies the machine running the compiler, independently of the type of output it writes.
+
+### Command selection
+
+1. Read `tsonic.json` in the working folder with the same rules as section 4. Preserve the order of `targets`, whether an array or the keys of an object. Resolve only the package names in the target table. An unknown key is a settings error with its position.
+2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the sole configured target or require an explicitly selected member if there are several. Bare `--help` and `--version` belong to the launcher.
+3. For `check` or `build` resolve every selected entry before starting the first command. Resolve each relative to the project, then resolve its binary relative to that backend package, allowing npm to hoist dependencies. Never search the shell path or install a missing package. Reject a binary version that differs from the exact requirement.
+4. Invoke the installed commands in order. Forward SIGINT, SIGTERM and SIGHUP to the active child. If it ends by signal, stop and terminate by that signal. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.
+5. Installation of the target toolchain and libraries is separate. For example, the Mojo backend writes Mojo source. Building that source still requires Modular's compiler.
+
+The launcher reads settings only to select targets. The backends validate the other project fields and each target's settings. Section 2 applies to the launcher too. A failed installation or operating system call gives exit code 3. A bad command or missing settings gives 2 and a settings finding gives 1.
+
+### Messages and checks
+
+| Condition | Message or action |
+| --- | --- |
+| Missing backend | `Target mojo requires @tsonic/mojo. Run npm install --save-dev @tsonic/mojo.` |
+| Unsupported host | Name the observed system and CPU, and libc on Linux. Print the supported rows. |
+| Supported host, absent binary | `Missing @tsonic/mojo-linux-x64. Run npm install --include=optional in this project.` Mention [`--omit=optional`](https://docs.npmjs.com/cli/v11/using-npm/config/) as a possible cause. |
+| Version mismatch | Name the binary, installed and required versions, and ask for a fresh installation from the lock file. |
+| Failed to start | Name the executable and the operating system's error. Retain the old output. |
+
+Exercise the packed launcher with no backend, one backend and two. Check both settings forms, missing or duplicate targets, the order and arguments for each command, stopping on failure, and that a missing second backend leaves both outputs untouched. On each host install from the same lock file with scripts disabled. Verify the chosen files, a build and the first program. Repeat omitting optional dependencies and with a wrong binary version. Check an unsupported CPU and libc using the selector's inputs. A compiler on Linux must start without an unrelated Mojo development environment on the host.
+
+### Open decisions
+
+- The Linux compiler depends on `libKGENCompilerRTShared`, `libAsyncRTRuntimeGlobals`, `libMSupportGlobals` and `libLLVMSupport`. Confirm permission to redistribute each file and any notice or corresponding source obligations before including them. If this is unavailable, specify how the user supplies them and how startup checks them.
+- Decide which releases of the launcher and backend packages can be mixed. Confirm the minimum system library versions from the packaged binaries.

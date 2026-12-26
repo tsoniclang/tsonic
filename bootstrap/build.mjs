@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { receipt } from "./integrity.mjs";
 import { compile } from "./compiler.mjs";
 
+export { formats, targetInputs, targetSources } from "./target-sources.mjs";
 export { loadCompiler } from "./load.mjs";
 export { verify } from "./integrity.mjs";
 export { compile } from "./compiler.mjs";

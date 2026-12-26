@@ -280,11 +280,11 @@ export class TypedRows {
     }
 
     call(this: mut<TypedRows>, target: Selected, receiver: ExpressionId | null,
-        inputs: IdList<TypedExpression>, quotes: Quotes | null): DirectCall {
+        inputs: IdList<TypedExpression>, quotes: Quotes | null, acknowledged: boolean): DirectCall {
         const first = this.arguments.count();
         if (receiver !== null) this.arguments.append(receiver);
         this.append(inputs);
-        return new DirectCall(target, first, this.arguments.count() - first, quotes);
+        return new DirectCall(target, first, this.arguments.count() - first, quotes, acknowledged);
     }
 
     private append(this: mut<TypedRows>, inputs: IdList<TypedExpression>): void {

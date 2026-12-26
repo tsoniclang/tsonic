@@ -101,7 +101,7 @@ A test compares the selected with the full description: the same program has the
 | `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
 | `keeps` | `no`, `yes`, for an input that is owned or copied | yes |
 | `calls` | during the call; later; how often; same or any thread; overlapping, also with itself | all of them: at once and later, often, on any thread, overlapping |
-| `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `passes`: it comes out of this operation | no: the function must not fail |
+| `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `kernel`: prepare a [device function](25-kernels.md); `passes`: it comes out of this operation | no: the function must not fail |
 | `reenters` | `no`, `yes` | yes |
 | `sendable`, `shareable` | `no`, `yes`, `if`: its fields and type arguments decide, as for a class of the program | no |
 | `identity` of a handle | `yes`: every copy of the handle names the same object, so `===` compares objects; `no` | no |
@@ -127,7 +127,7 @@ A test compares the selected with the full description: the same program has the
 Who can state facts: the target from the platform's data, and the author of a native file in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
 
 **The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
-- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`.
+- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`. A field of an external class may be named as `Class.field` for its uniformity statement. It has no argument list.
 - `name(types)` or `Class.member(types)` if the name has overloads. The types are those of the inputs as the source writes them. Blanks do not count.
 
     {
@@ -151,7 +151,9 @@ Who can state facts: the target from the platform's data, and the author of a na
 | `inputs` | a list with one object for each input, without the receiver | |
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
-| `accepts` of an input | `"no"`, `"native"`, `"passes"` | `stateFact` |
+| `device` of a class or function, `encoded` of a class, `devicePlace` of a function | boolean, see [kernels](25-kernels.md) | `stateFact` |
+| `deviceRole` of a function or `uniform` on a readonly device field, `deviceFeature` of a function or class | operation and feature in [part 25](25-kernels.md) | `stateFact` |
+| `accepts` of an input | `"no"`, `"native"`, `"passes"`, `"kernel"` | `stateFact` |
 | `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
 | `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. An empty list says that it is never called. | `stateCalls`, once for each word, or once with `"never"` |
 | `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |

@@ -80,6 +80,10 @@ export class Finding {
         return new Finding(span, new Reference(code.diagnostic, spelling), related);
     }
 
+    static explainedName(code: Code<Reference>, span: Span, spelling: string, reason: string): Finding {
+        return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
+    }
+
     static expectedName(code: Code<ExpectedName>, span: Span, related: Span | null,
         expected: Expected, spelling: string): Finding {
         return new Finding(span, new ExpectedName(code.diagnostic, expected, spelling), related);

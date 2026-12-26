@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
-import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
+import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
     type NumericDomain } from "../../../src/names/declarations/standard.js";
 import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../../src/core/storage/layout.js";
 import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMap, kindMutex, kindNominal,
@@ -26,6 +26,8 @@ export function domain(name: string): NumericDomain {
     if (name === "uint16") return domainUInt16;
     if (name === "uint32") return domainUInt32;
     if (name === "uint64") return domainUInt64;
+    if (name === "float16") return domainFloat16;
+    if (name === "bfloat16") return domainBFloat16;
     if (name === "float32") return domainFloat32;
     if (name === "float64") return domainFloat64;
     throw new Error("Unknown type");
@@ -127,7 +129,7 @@ export function classFields(builder: mut<Builder>, type: uint32, name: string): 
 function layoutOf(builder: mut<Builder>, type: TypeId, name: string): void {
     const fields = builder.rows.pool.run(builder.fields);
     builder.fields.clear();
-    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference, null), fields));
+    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference, null, false, false, null), fields));
 }
 
 export function fieldPart(builder: mut<Builder>, position: uint32, type: uint32): void {

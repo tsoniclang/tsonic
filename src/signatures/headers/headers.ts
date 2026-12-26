@@ -125,7 +125,7 @@ export class HeaderTasks {
             }
         }
         expectDefaults(bindings, order, this.table);
-        // A parameter with numeric types as its bound has no loan inside, so the layouts have to know it.
+        // Layouts need to know which parameters cannot contain loans.
         if (!declareNumbers(bindings, order, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
@@ -251,7 +251,7 @@ export class HeaderTasks {
             if (!hook.check(bindings, this.rows.hooks, reports)) return false;
         }
         if ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data) && !syntax.outlined(definition)) {
-            const rules = contractOf(bindings, new ExternalHead(definition, type, this.ownerType(bindings, id), receiver), this.table, reports);
+            const rules = contractOf(bindings, new ExternalHead(id, type, this.ownerType(bindings, id), receiver), this.table, reports);
             if (rules === null) return !reports.stopped();
             external = this.rows.contract(move(rules));
         }

@@ -1,14 +1,14 @@
 // Functions with a type parameter whose bound is a union of numeric types, and next to each one the same function with every type of
 // the bound written into it. The table below says from the rules which types have an operation. It does not ask the compiler.
-export const types = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"];
-const float = type => type.startsWith("float");
+export const types = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float16", "bfloat16", "float32", "float64"];
+const float = type => type.includes("float");
 const signed = type => type.startsWith("int");
 const width = type => Number(type.replace(/\D/g, ""));
 const whole = type => !float(type);
 const always = () => true;
 
 // The largest numbers that round to a finite one.
-const most = { float32: 3.4028235677973366e38, float64: Number.MAX_VALUE };
+const most = { float16: 65520, bfloat16: 2 ** 128 - 2 ** 119, float32: 3.4028235677973366e38, float64: Number.MAX_VALUE };
 export function has(type, text) {
     const written = !/[.e]/.test(text);
     if (float(type)) return Math.abs(Number(text)) < most[type] || text === "0";
@@ -97,7 +97,7 @@ export function* programs() {
 }
 
 // Some values of each type, as text.
-const values = type => float(type) ? ["0.0", "-0.0", "1.5", "-2.5", "100.0", "1e30", "0.1"]
+const values = type => float(type) ? ["0.0", "-0.0", "1.5", "-2.5", "100.0", type === "float16" ? "65504.0" : "1e30", "0.1"]
     : ["0", "1", "2", "7", "100", String(signed(type) ? (1n << BigInt(width(type) - 1)) - 1n : (1n << BigInt(width(type))) - 1n), ...signed(type) ? ["-1", "-3", String(-(1n << BigInt(width(type) - 1)))] : []];
 // A number as text that also shows the sign of a zero.
 const show = types.map(type => `function show(x: ${type}): string { return \`\${x}${float(type) ? "/${1.0 / x}" : ""}\`; }`).join("\n") + "\nfunction show(x: boolean): string { return `${x}`; }\n";

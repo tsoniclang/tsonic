@@ -10,8 +10,9 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, Identity, ofClass, Released, subjectType } from "../../source/facts.js";
+import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Identity, ofClass, Released, subjectType } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
+import { Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -28,7 +29,14 @@ export class ClassRule implements ImplicitlyCopyable {
     // The platform cannot release a value, so somebody has to give it to an operation that takes it.
     readonly finish: boolean;
 
-    constructor(category: Category, identity: boolean, finish: boolean) {
+    readonly device: boolean;
+    readonly encoded: boolean;
+    readonly deviceFeature: string | null;
+
+    constructor(category: Category, identity: boolean, finish: boolean, device: boolean, encoded: boolean, deviceFeature: string | null) {
+        this.deviceFeature = deviceFeature;
+        this.device = device;
+        this.encoded = encoded;
         this.category = category;
         this.identity = identity;
         this.finish = finish;
@@ -44,17 +52,28 @@ function stated(syntax: Syntax, node: NodeId): boolean { return !syntax.outlined
 
 // What is stated about the class as a whole.
 class Stated {
+    feature: string | null;
+    device: boolean;
+    encoded: boolean;
     category: Category | null;
     identity: boolean;
     release: Released | null;
 
     constructor(item: Item) {
+        this.feature = null;
+        this.device = false;
+        this.encoded = false;
         this.category = null;
         this.identity = false;
         this.release = null;
         for (let position: uint32 = 0; position < item.count(); position += 1) {
             const fact = item.at(position).fact;
-            if (is<Category>(fact)) this.category = fact;
+            if (is<DeviceFact>(fact)) {
+                if (fact.name === "device") this.device = fact.value === "yes";
+                if (fact.name === "deviceFeature") this.feature = fact.value;
+                if (fact.name === "encoded") this.encoded = fact.value === "yes";
+            }
+            else if (is<Category>(fact)) this.category = fact;
             else if (is<Identity>(fact)) this.identity = fact.possible;
             else if (is<Released>(fact)) this.release = fact;
         }
@@ -73,7 +92,7 @@ export function ruleOf(bindings: Bindings, owner: DeclarationId): ClassRule | nu
     const facts = new Stated(syntax.items.at(position));
     const category = facts.category;
     if (category === null) return null;
-    return new ClassRule(category, facts.identity, facts.release !== null && facts.release.finish);
+    return new ClassRule(category, facts.identity, facts.release !== null && facts.release.finish, facts.device, facts.encoded, facts.feature);
 }
 
 // The statements about the class and its head agree. Its members have rules of their own.
@@ -90,12 +109,22 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
     const count = typeParameterCount(syntax, node);
     for (let slot: uint32 = 0; slot < item.count(); slot += 1) {
         const row = item.at(slot);
-        if (row.subject.same(subjectType) ? row.position >= count : !ofClass(row.fact)) fits = false;
+        const fact = row.fact;
+        if (is<DeviceFact>(fact)) {
+            if (!fact.forType()) fits = false;
+        } else if (row.subject.same(subjectType) ? row.position >= count : !ofClass(fact)) fits = false;
     }
     const facts = new Stated(item);
     const category = facts.category;
+    if ((facts.encoded || facts.feature !== null) && !facts.device) fits = false;
     if (category === null) fits = false;
     else {
+        if (types.bounds.plainBound(owner, null)) {
+            if (!category.same(categoryValue) || !facts.device || facts.encoded) fits = false;
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                if (types.bounds.binderDomain(owner, slot) === null && !types.bounds.plainBound(owner, slot)) fits = false;
+            }
+        }
         const owned = category.same(categoryOwner);
         const handle = category.same(categoryHandle);
         if (types.nominalCapability(type).implicit() === owned || (facts.release !== null) !== owned) fits = false;
@@ -138,7 +167,19 @@ function used(types: Types, field: TypeId, owner: DeclarationId, found: mut<Pair
     }
 }
 
-// Nothing is stated about a field, and a copy of a value is made field by field, so each field has to be one that the platform can
+// A readonly device field may promise equality across a group. A native type cannot mark a writable field this way.
+export function uniformField(syntax: Syntax, node: NodeId): boolean {
+    const field = syntax.production(node);
+    if (!is<Field>(field) || !field.frozen) return false;
+    const place = itemOf(syntax, node);
+    if (place === null) return false;
+    const item = syntax.items.at(place);
+    if (item.count() !== 1) return false;
+    const fact = item.at(0).fact;
+    return is<DeviceFact>(fact) && fact.name === "deviceRole" && fact.value === "uniform";
+}
+
+// A copy of a value is made field by field, so each field has to be one that the platform can
 // copy too. Each type that an owner is given stands in one of its fields.
 function checkFields(bindings: Bindings, types: Types, annotations: Annotations, owner: DeclarationId,
     reports: mut<Reports>): boolean {
@@ -155,7 +196,9 @@ function checkFields(bindings: Bindings, types: Types, annotations: Annotations,
         const place = itemOf(syntax, node);
         const said: uint32 = place === null ? 0 : syntax.items.at(place).count();
         const variable = types.kind(type).same(kindVariable) && types.variable(type).declaration.same(owner);
-        if (said === 0 && (!rule.copied() || variable || plain(bindings, types, type))) continue;
+        if (said === 0 || (rule.device && uniformField(syntax, node))) {
+            if (!rule.copied() || variable || plain(bindings, types, type)) continue;
+        }
         if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) return false;
     }
     if (rule.copied()) return true;

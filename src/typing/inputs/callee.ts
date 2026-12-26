@@ -9,7 +9,7 @@ import { requiredCount } from "../../names/bindings/arguments.js";
 import { typeParameterCount, typeParameters } from "../../names/bindings/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
-import { Filled, permitsNumbers, permitsTransfer, ThreadInput } from "../../signatures/contracts/applications.js";
+import { Filled, permitsValue, ThreadInput } from "../../signatures/contracts/applications.js";
 import { type CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Contract } from "../../signatures/contracts/contracts.js";
@@ -71,15 +71,13 @@ export class Argument implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
             return null;
         }
-        const permission = types.bounds.transferBound(this.declaration, this.index);
-        if (!permitsNumbers(types, types.bounds.numbers(this.declaration, this.index), actual)
-            || !permitsTransfer(types, permission, actual, reports, syntax.span(site))) {
+        const parameter = new Variable(this.declaration, this.index, false);
+        if (!permitsValue(types, parameter, actual, reports, syntax.span(site))) {
             if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
             return null;
         }
         if (!types.bounds.threadConstrained(this.declaration, this.index)) return actual;
         const input = new ThreadInput(actual, syntax.span(site));
-        const parameter = new Variable(this.declaration, this.index, false);
         if (context.headers.permitsThreads(syntax, parameter, input, reports)) return actual;
         if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
         return null;

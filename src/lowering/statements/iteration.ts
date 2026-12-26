@@ -159,7 +159,7 @@ export class Walk implements ImplicitlyCopyable {
             if (is<Asking>(bound)) value = called(frame, rows, this.source, bound.at, index);
             else {
                 const list = through(frame, this.source);
-                const step = frame.builder.rows.steps.add(new ElementStep(index, local.type));
+                const step = frame.builder.rows.steps.add(new ElementStep(index, local.type, null));
                 const element = extended(frame, list, step, local.type);
                 value = read(frame, local.site, element, readPassing);
             }
