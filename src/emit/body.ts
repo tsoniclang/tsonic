@@ -76,11 +76,7 @@ export class Writer {
             if (is<Refusal>(used)) return used;
             if (used !== 0) {
                 i += used - 1;
-                const last = code.body.rows.operation(block, i);
-                if (!code.facts.operations.at(last).completes) {
-                    const stop = noSuccess(tree);
-                    out.append(tree.addStatement(stop));
-                }
+                closePath(tree, code, code.body.rows.operation(block, i), out);
                 continue;
             }
             const building = is<Begin>(op) ? program.rows.fieldsOf(op.type) : null;
@@ -119,10 +115,7 @@ export class Writer {
                 const end = this.ending.write(tree, program, code, id, action);
                 if (end === null) return internal("conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
-                if (!is<Leave>(op) && !code.facts.operations.at(id).completes) {
-                    const stop = noSuccess(tree);
-                    out.append(tree.addStatement(stop));
-                }
+                if (!is<Leave>(op)) closePath(tree, code, id, out);
             }
         }
         return null;
@@ -397,6 +390,13 @@ function pruned(tree: mut<Tree>, out: mut<IdList<Statement>>, index: uint32): Re
         out.append(tree.addStatement(stop));
     }
     return null;
+}
+
+// A fused operation has the same continuation as its last instruction.
+function closePath(tree: mut<Tree>, code: Verified, last: OperationId, out: mut<IdList<Statement>>): void {
+    if (code.facts.operations.at(last).completes) return;
+    const stop = noSuccess(tree);
+    out.append(tree.addStatement(stop));
 }
 
 function noSuccess(tree: mut<Tree>): Evaluate {
