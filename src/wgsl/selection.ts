@@ -193,17 +193,27 @@ export class Module {
             this.tree.line(null, binding.accessors());
         }
         this.tree.line(null, protocol());
-        for (let i: uint32 = 0; i < rowCount(this.types.layouts.rows); i += 1) {
-            const item = rowAt(this.types.layouts.rows, i);
-            const native = profile.find(item.type);
-            if (native !== null && native.decoder === "") continue;
-            if (!this.types.decoder(i)) return limitation("Cannot decode capture data");
-        }
+        if (!this.decoders()) return limitation("Cannot decode capture data");
         include(this.tree, this.types.declarations);
         include(this.tree, this.native);
         include(this.tree, this.functions);
         this.tree.line(null, entry(launch.entry, args));
         return this.tree.failure;
+    }
+
+    private decoders(this: mut<Module>): boolean {
+        const count = rowCount(this.types.layouts.rows);
+        let needed = zeros(count);
+        for (let i: uint32 = 0; i < rowCount(this.captures); i += 1) needed.replace(rowAt(this.captures, i).layout, 1);
+        for (let i = count; i !== 0; i -= 1) {
+            if (needed.at(i - 1) === 0) continue;
+            const layout = rowAt(this.types.layouts.rows, i - 1);
+            for (let j: uint32 = 0; j < rowCount(layout.members); j += 1) needed.replace(rowAt(layout.members, j).layout, 1);
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (needed.at(i) !== 0 && !this.types.decoder(i)) return false;
+        }
+        return true;
     }
 }
 
