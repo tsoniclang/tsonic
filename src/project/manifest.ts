@@ -1,9 +1,10 @@
-import type { List } from "@platform/list";
-import { type ImplicitlyCopyable, move, type owned } from "@platform/core";
+import { createList, type List } from "@platform/list";
+import { move, type owned } from "@platform/core";
 
 // A function that the caller of the output can use: its module as a path with points, its name there and in the source, and
 // whether it can fail and whether it returns a task.
-export class RustExport implements ImplicitlyCopyable {
+export class RustExport {
+    types: List<string>;
     readonly name: string;
     readonly module: string;
     readonly symbol: string;
@@ -11,6 +12,7 @@ export class RustExport implements ImplicitlyCopyable {
     readonly waits: boolean;
 
     constructor(name: string, module: string, symbol: string, fails: boolean, waits: boolean) {
+        this.types = createList<string>();
         this.name = name;
         this.module = module;
         this.symbol = symbol;

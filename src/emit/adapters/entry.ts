@@ -97,9 +97,9 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         if (stored || sliced || planned || optionalLoan(tree, type)) wrap = true;
         inputs.append(tree.types.add(exposed));
     }
-    if (!wrap) return new Export(module, name, alias, null);
     const run = tree.types.run(inputs);
+    if (!wrap) return new Export(module, name, alias, run, null);
     const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release);
-    const boundary = new Boundary(run, output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
-    return new Export(module, name, alias, boundary);
+    const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
+    return new Export(module, name, alias, run, boundary);
 }

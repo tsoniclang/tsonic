@@ -17,6 +17,7 @@ test("integer arithmetic keeps wrapping semantics in debug builds", () => {
     const { project, diagnostic } = emit("export function plus(a: int32, b: int32): int32 { return a + b; }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].name, "plus");
+    assert.deepEqual(project.manifest.exports[0].types, ["i32", "i32"]);
     assert.ok(project.files.some(file => file.text.includes(".wrapping_add(")));
 });
 
@@ -576,4 +577,13 @@ test("acknowledged writes to lists, arrays and slices keep their address and res
             assert.equal(text.match(/\.as_mut_ptr\(\)\.add\(/g)?.length, 1);
         }
     }
+});
+
+test("the client reads public input rows without looking at generated files", async () => {
+    const { invocation } = await import("../support/emission.mjs");
+    const project = { manifest: { exports: [
+        { name: "later", symbol: "entry_0", types: ["&'a i32"], waits: true, fails: true },
+    ] } };
+    assert.match(invocation(project, { call: "later", with: [7] }),
+        /start::finish\(entry_0\(&7i32\)\)/);
 });

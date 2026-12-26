@@ -1,3 +1,7 @@
+import type { Entry } from "@program/rows/boundary";
+import type { Export } from "../tree/item.js";
+import { printType } from "../printer/types.js";
+import { Writer } from "../printer/writer.js";
 import { checkArguments } from "../selection/arguments.js";
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -95,12 +99,11 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     else {
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            const instance = program.rows.instances.at(entry.instance);
             const alias = concat("entry_", decimal(i));
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return refused(item);
             root.items.add(item);
-            appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, instance.code.facts.fails || instance.form.waits || layout.starts.body(entry.instance.position), instance.form.waits));
+            appendRow(exports, describe(root, program, entry, item));
         }
     }
     const start = main === null ? "lib.rs" : "main.rs";
@@ -128,4 +131,18 @@ function plan(program: Program, options: RustOptions, structs: OutputStructs, re
     const bound = checkArguments(program, layout, reach, structs, options.bounds);
     if (bound !== null) return bound;
     return move(layout);
+}
+
+function describe(tree: Tree, program: Program, entry: Entry, item: Export): RustExport {
+    const instance = program.rows.instances.at(entry.instance);
+    const boundary = item.boundary;
+    const fails = boundary === null ? instance.code.facts.fails : boundary.fails || boundary.gate.site !== null;
+    const waits = boundary !== null && boundary.gate.waits;
+    let row = new RustExport(entry.name, program.rows.modules.at(entry.root).name, item.alias, fails, waits);
+    for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
+        let writer = new Writer();
+        printType(writer, tree, tree.types.at(tree.types.item(item.inputs, i)));
+        appendRow(row.types, writer.finish());
+    }
+    return move(row);
 }

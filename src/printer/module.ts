@@ -4,7 +4,7 @@ import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
-import { SliceView, Boundary, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
@@ -130,12 +130,12 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     out.text(gate.waits ? "pub async fn " : "pub fn ");
     out.text(item.alias);
     out.text(gate.mode !== "value" ? "<'a>(" : "(");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
         out.text("a");
         out.text(decimal(i));
         out.text(": ");
-        printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
+        printType(out, tree, tree.types.at(tree.types.item(item.inputs, i)));
     }
     out.text(") -> ");
     if (fails) out.text("Result<");
@@ -153,7 +153,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     }
     out.text("let result = ");
     if (gate.waits) out.text("tsonic_runtime::start::checked(async move { ");
-    invokeEntry(out, tree, item, row);
+    invokeEntry(out, tree, item);
     if (site !== null && gate.waits) {
         out.text(".await }, ");
         quote(out, site);
@@ -170,14 +170,14 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     out.text(fails ? ") }" : " }");
 }
 
-function invokeEntry(out: mut<Writer>, tree: Tree, item: Export, row: Boundary): void {
+function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
     out.text(item.module);
     out.text("::");
     out.text(item.name);
     out.text("(");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
-        const type = tree.types.at(tree.types.item(row.inputs, i));
+        const type = tree.types.at(tree.types.item(item.inputs, i));
         const inner = type.inner;
         if ((type.name === "&" || type.name === "&'a") && inner !== null && tree.types.at(inner).name === "borrowed-local") {
             out.text("unsafe { a");

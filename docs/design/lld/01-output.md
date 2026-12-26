@@ -534,7 +534,7 @@ Every step before `emit` is finished for the whole program first. If one of them
       tsonic_types.rs                 records, unions and function types, only if there are any
       tsonic_program/<package>/<path>.rs     one file for each module of the program
 
-During the scalar part of slice 1, modules use `tsonic_program/m<module-id>.rs` and functions use `f<instance-id>`. Library aliases are `entry_<selection-index>`. The manifest records the alias separately from the original name. These internal numbers are local to one emission. Replace temporary spellings with the names of section 5 when native links land.
+During the scalar part of slice 1, modules use `tsonic_program/m<module-id>.rs` and functions use `f<instance-id>`. Library aliases are `entry_<selection-index>`. The manifest records the alias separately from the original name. In memory the Rust export also carries one printed type per public input from the entry plan. Test clients consume those rows without parsing Rust source. They are private to the emitter API and absent from manifest.json. These internal numbers are local to one emission. Replace temporary spellings with the names of section 5 when native links land.
 
 **The manifest is that of the user.** `Cargo.toml` stands in the root of the package, as part 13 of the specification says, and names the output as its program:
 

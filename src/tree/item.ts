@@ -46,14 +46,12 @@ export class Gate implements ImplicitlyCopyable {
 
 export class Boundary implements ImplicitlyCopyable {
     readonly gate: Gate;
-    readonly inputs: Run<Type>;
     readonly output: Type;
     readonly changes: boolean;
     readonly fails: boolean;
 
-    constructor(inputs: Run<Type>, output: Type, changes: boolean, fails: boolean, gate: Gate) {
+    constructor(output: Type, changes: boolean, fails: boolean, gate: Gate) {
         this.gate = gate;
-        this.inputs = inputs;
         this.output = output;
         this.changes = changes;
         this.fails = fails;
@@ -64,10 +62,11 @@ export class Export implements ImplicitlyCopyable {
     readonly module: string;
     readonly name: string;
     readonly alias: string;
-
+    readonly inputs: Run<Type>;
     readonly boundary: Boundary | null;
 
-    constructor(module: string, name: string, alias: string, boundary: Boundary | null) {
+    constructor(module: string, name: string, alias: string, inputs: Run<Type>, boundary: Boundary | null) {
+        this.inputs = inputs;
         this.boundary = boundary;
         this.module = module;
         this.name = name;
