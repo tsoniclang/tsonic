@@ -198,3 +198,20 @@ test("spread, pop, skipped elements and a short rest", () => {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("positions, scalar decoding and UTF-8 through optional values", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp positions "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    const source = " β𐀀 ".trim();
+    const bytes = source.toBytes();
+    const roundtrip = string.fromBytes(bytes);
+    const at = source.find("𐀀");
+    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || at.code !== 65536) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

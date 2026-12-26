@@ -2,7 +2,7 @@ import type { BodyRows } from "@core/bodies/body";
 import { Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
 import type { Operation } from "@core/operations/operation";
 import type { Program } from "@program/rows/program";
-import { compareText, compareIdentity, PlainSubject, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
+import { comparePosition, compareText, compareIdentity, PlainSubject, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { Binary, Negated } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
@@ -34,7 +34,7 @@ export function compute(program: Program, rows: BodyRows, row: Operation): Assig
         if (op === null || left === null || right === null) return null;
         let comparisonValue = new Binary(move(left), op, move(right), null);
         const subject = row.subject;
-        comparisonValue.text = is<PlainSubject>(subject) && subject.same(compareText);
+        comparisonValue.text = is<PlainSubject>(subject) && (subject.same(compareText) || subject.same(comparePosition));
         return new Assign(row.result.position, move(comparisonValue));
     }
     if (is<Arithmetic>(row)) return binaryNumber(program, rows, row);

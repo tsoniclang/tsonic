@@ -201,7 +201,7 @@ this list against the checkout in both directions.
           TextBlock.cs
         text/
           Case.cs (not written yet)
-          Encoding.cs (not written yet)
+          Encoding.cs
           Format.cs (not written yet)
           Parse.cs (not written yet)
           Pattern.cs (not written yet)
@@ -209,7 +209,7 @@ this list against the checkout in both directions.
           PatternMatches.cs (not written yet)
           PatternSearch.cs (not written yet)
           PatternSteps.cs (not written yet)
-          Position.cs (not written yet)
+          Position.cs
           Search.cs
           Text.cs
           Unicode.cs (not written yet)

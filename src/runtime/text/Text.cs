@@ -5,8 +5,9 @@ namespace Tsonic.Generated;
 internal unsafe partial struct Text
 {
     private TextBlock* block;
+    private uint first;
     private uint units;
-    private readonly char* Data => block == null ? null : block->Data;
+    private readonly char* Data => block == null ? null : block->Data + first;
 
     // A generated literal lives as long as the application.
     internal static Text Literal(string source)
@@ -53,7 +54,7 @@ internal unsafe partial struct Text
         Text prefix = parts[0];
         if (total == 0) return default;
         uint size = (uint)total;
-        bool reuse = TextBlock.Unique(prefix.block) && prefix.block->Capacity >= size;
+        bool reuse = prefix.first == 0 && TextBlock.Unique(prefix.block) && prefix.block->Capacity >= size;
         ulong doubled = (ulong)prefix.units * 2;
         uint reserve = (uint)Math.Min(uint.MaxValue, Math.Max(total, doubled));
         var output = new Text { block = reuse ? prefix.block : TextBlock.Create(reserve, false), units = size };

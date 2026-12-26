@@ -25,4 +25,43 @@ function variant(lines: mut<string[]>, item: Struct): void {
         lines.add(`        [global::System.Runtime.InteropServices.FieldOffset(0)] internal ${typeName(item.fields[i])} a${item.tags[i]};`);
     }
     lines.add("    }");
+    if (item.type.retained) variantStorage(lines, item);
+    if (item.fields.count === 1) {
+        const name = item.type.keyword;
+        const tag = item.tags[0];
+        const field = typeName(item.fields[0]);
+        lines.add(`    internal static ${name} From(${field}? value) => value.HasValue`);
+        lines.add(`        ? new ${name} { Tag = ${tag}U, Data = new Payload { a${tag} = value.Value } } : default;`);
+    }
+}
+
+function variantStorage(lines: mut<string[]>, item: Struct): void {
+    const name = item.type.keyword;
+    lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
+    lines.add(`    internal void Set(${name} next) { End(); this = next; }`);
+    lines.add(`    internal readonly ${name} Copy()`);
+    lines.add("    {");
+    lines.add("        var value = this;");
+    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+        const tag = item.tags[i];
+        if (item.fields[i].storage()) lines.add(`        if (Tag == ${tag}U) value.Data.a${tag} = Data.a${tag}.Copy();`);
+    }
+    lines.add("        return value;");
+    lines.add("    }");
+    lines.add("    internal void End()");
+    lines.add("    {");
+    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+        const tag = item.tags[i];
+        if (item.fields[i].storage()) lines.add(`        if (Tag == ${tag}U) Data.a${tag}.End();`);
+    }
+    lines.add("        this = default;");
+    lines.add("    }");
+    if (item.type.retained) variantStorage(lines, item);
+    if (item.fields.count === 1) {
+        const name = item.type.keyword;
+        const tag = item.tags[0];
+        const field = typeName(item.fields[0]);
+        lines.add(`    internal static ${name} From(${field}? value) => value.HasValue`);
+        lines.add(`        ? new ${name} { Tag = ${tag}U, Data = new Payload { a${tag} = value.Value } } : default;`);
+    }
 }

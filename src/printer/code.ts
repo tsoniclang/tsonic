@@ -118,7 +118,9 @@ function textExpression(call: TextCall): string {
     let parts: string[] = [];
     for (const argument of call.arguments) parts.add(operand(argument));
     const inputs = parts.join(", ");
-    return call.method === "Concat" ? `Text.Concat([${inputs}])` : `Text.${call.method}(${inputs})`;
+    const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `Text.${call.method}(${inputs})`;
+    const optional = call.optional;
+    return optional === null ? value : `${optional.keyword}.From(${value})`;
 }
 
 function castExpression(value: Cast): string {

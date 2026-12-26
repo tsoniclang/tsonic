@@ -81,3 +81,31 @@ class Probe
     }
 }`);
 });
+
+test("positions keep the original text and reject invalid boundaries and UTF-8", () => {
+    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Position.cs",
+        "text/Encoding.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+static class Messages {
+    internal const string Bounds = "index", Order = "order", Foreign = "foreign", Separator = "separator";
+}
+class Probe
+{
+    static void Main()
+    {
+        var source = Text.Concat([Text.Literal("β"), Text.Literal("𐀀")]);
+        var at = Text.At16(source, 1).Value;
+        if (Text.At16(source, 2).HasValue) throw new Exception();
+        var part = Text.Slice(source, at);
+        source.End();
+        if (Text.Code(at) != 65536 || Text.CharacterCount(part) != 1) throw new Exception();
+        if (Text.Offset16(Text.Literal("β𐀀"), at) != 1) throw new Exception();
+        try { Text.Offset16(part, at); throw new Exception(); }
+        catch (Fault error) when (error.Message == Messages.Foreign) {}
+        var bytes = Text.ToBytes(part);
+        var result = Text.FromBytes(bytes.Part()).Value;
+        if (Text.FromBytes(bytes.Part(0,3)).HasValue || Text.Compare(result, part) != 0) throw new Exception();
+        bytes.End(); result.End(); part.End(); at.End();
+    }
+}`);
+});

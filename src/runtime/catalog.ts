@@ -5,6 +5,8 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    encoding: boolean;
+    positions: boolean;
     text: boolean;
     literals: Map<uint32, string>;
     collections: boolean;
@@ -15,6 +17,8 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.encoding = false;
+        this.positions = false;
         this.text = false;
         this.literals = new Map<uint32, string>();
         this.collections = false;
@@ -26,6 +30,10 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword === "Position") {
+            this.positions = true;
+            this.text = true;
+        }
         if (type.keyword === "Text") this.text = true;
         if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
@@ -44,7 +52,13 @@ export class Runtime {
 
     private expression(this: mut<Runtime>, value: Expression): void {
         if (is<TextLiteral>(value)) this.operand(value);
-        if (is<TextCall>(value)) this.text = true;
+        if (is<TextCall>(value)) {
+            this.text = true;
+            if (value.method === "ToBytes" || value.method === "FromBytes") {
+                this.encoding = true;
+                this.collections = true;
+            }
+        }
         if (is<CollectionCall>(value)) this.collections = true;
         if (is<Literal>(value)) this.type(value.type);
         if (is<NumericCall>(value) && value.method.name !== "Pow") this.numbers = true;

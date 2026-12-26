@@ -9,7 +9,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { nativeBlock, sequenceType, plainType } from "./shape.js";
+import { retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -44,6 +44,7 @@ export class Layout {
         if (this.releasing.throws(type)) return null;
         let name = new Type(`T${type.position}`);
         name.indirect = indirect;
+        name.retained = retainedVariant(program, type);
         if (this.done.has(type.position)) return name;
         if (this.active.has(type.position)) return null;
         this.active.add(type.position);
@@ -51,7 +52,7 @@ export class Layout {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
                 const part = this.select(program, arm);
-                if (part === null || part.view || part.storage() || part.keyword === "Fault") return null;
+                if (part === null || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);
@@ -65,7 +66,7 @@ export class Layout {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
-            if (part === null || part.block || part.keyword === "Text" || part.view || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
+            if (part === null || (part.storage() && !part.indirect) || part.view || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
         }
         return true;
     }

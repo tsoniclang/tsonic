@@ -1,10 +1,11 @@
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
+    if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
     if (kind.same(kindError)) return new Type("Fault");
@@ -27,21 +28,31 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return kind.same(kindString) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
 export function storage(program: Program, type: TypeId): boolean {
-    return program.rows.shared(type) || nativeBlock(program.types.kind(type));
+    return program.rows.shared(type) || retainedVariant(program, type) || nativeBlock(program.types.kind(type));
 }
 
 export function sequenceType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
     const part = plainType(program.types.kind(program.types.argument(type, 0)));
-    if (part === null || part.keyword === "Text" || part.keyword === "Fault" || part.keyword === "void") return null;
+    if (part === null || part.storage() || part.keyword === "Fault" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
     let result = new Type(`${view ? "Slice" : "ListBlock"}<${part.keyword}>`);
     result.block = !view;
     result.view = view;
     result.smallElement = part.small();
     return result;
+}
+
+// Optional text and position values carry a native owner in the active arm.
+export function retainedVariant(program: Program, type: TypeId): boolean {
+    if (!program.types.kind(type).same(kindUnion)) return false;
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const kind = program.types.kind(program.types.member(type, i));
+        if (kind.same(kindPosition) || kind.same(kindString)) return true;
+    }
+    return false;
 }

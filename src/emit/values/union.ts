@@ -3,7 +3,8 @@ import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
 import { armTag, includes, tagged } from "../../layout/union.js";
-import { Aggregate, ArmTest, Literal, Widening } from "../../tree/expression.js";
+import { storage, retainedVariant } from "../../layout/shape.js";
+import { Reference, Aggregate, ArmTest, Literal, Widening } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { operand, whole } from "../slots/operand.js";
@@ -24,17 +25,27 @@ export function test(program: Program, rows: BodyRows, operation: Test): Assign 
 }
 
 export function widenValue(program: Program, rows: BodyRows, operation: Widen): Assign | null {
-    const source = whole(program, operation.value);
+    let source = whole(program, operation.value);
     if (source === null || !rows.slots.at(operation.result).content.owned()) return null;
-    if (operation.from.same(operation.to)) return new Assign(operation.result.position, move(source));
+    const owns = storage(program, operation.to);
+    if (operation.from.same(operation.to)) {
+        if (owns && is<Reference>(source)) source.take = true;
+        let same = new Assign(operation.result.position, move(source));
+        same.install = owns;
+        return move(same);
+    }
     const name = new Type(`T${operation.to.position}`);
     if (!tagged(program, operation.from)) {
         if (!tagged(program, operation.to)) return null;
         let aggregate = new Aggregate(name);
         aggregate.tag = armTag(program, operation.from);
+        if (storage(program, operation.from) && is<Reference>(source)) source.take = true;
         aggregate.items.add(move(source));
-        return new Assign(operation.result.position, move(aggregate));
+        let assign = new Assign(operation.result.position, move(aggregate));
+        assign.install = owns;
+        return move(assign);
     }
+    if (retainedVariant(program, operation.from) || owns) return null;
     const destination = tagged(program, operation.to) ? name : null;
     let conversion = new Widening(move(source), destination);
     for (let i: uint32 = 0; i < program.types.memberCount(operation.from); i += 1) {
