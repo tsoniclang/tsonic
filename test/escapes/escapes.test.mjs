@@ -35,6 +35,19 @@ test("nothing is taken from a place that does not own it", () => { assert.equal(
 test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
 test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1227]); });
 test("a slot of an open type, or around a function, counts by its type", () => { assert.equal(check(functionHolders(), withLibrary), 2324); });
+test("a task started as a statement cannot fail the scope that starts it", () => {
+    const source = `
+        class Ticket { @finish end(this: owned<Ticket>): void { } }
+        async function start(): Task<void> { throw new Error("later"); }
+        export function run(): void {
+            const ticket = new Ticket();
+            start();
+            move(ticket).end();
+        }`;
+    assert.equal(outcome(alone(source)), "accepted");
+    assert.deepEqual(outcome(alone(source.replace("start();", "{ const t = start(); }"))), ["FINISH02"]);
+});
+
 test("a union has to be finished exactly where an arm is possible that needs it", () => { assert.deepEqual(decide(knownArms(4000), alone, ["FINISH02", "LOCAL01", "MOVE02"]), [1197, 2803]); });
 
 // These come in pairs too. With EVERY=1 a test takes all of them, which are many minutes. FROM is below EVERY and says which ones a

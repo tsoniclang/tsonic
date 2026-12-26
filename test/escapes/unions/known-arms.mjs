@@ -14,7 +14,7 @@ const lines = [
     "function may(fails: boolean): void { if (fails) throw new Error(\"on the way\"); }",
     "async function tick(): Task<void> { }",
     "async function start(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-    "function late(): void { start(); }",
+    "function late(): void { const t = start(); }",
 ];
 const values = { Tx: "new Tx(log)", Ty: "new Ty(log)", K: "new K(log)", null: "null", int32: "7", "int32[]": "[1, 2]" };
 const finished = ["Tx", "Ty"];

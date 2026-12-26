@@ -14,7 +14,7 @@ class Pair { a: R; b: R; constructor(l: Logs) { this.a = new R(l, 5); this.b = n
 class Holds { t: Task<void>; constructor(t: owned<Task<void>>) { this.t = move(t); } look(): int32 { return 1; } }
 class Closes { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Closes>): void { const t = start(); } }
 function fails(): void { throw new Error("x"); }
-function late(): void { start(); }
+function late(): void { const t = start(); }
 function take(r: owned<R>): void { }
 function look(r: owned<R>): int32 { return 3; }
 function swap(r: mut<R>, l: Logs): void { r = new R(l, 7); }
@@ -24,7 +24,7 @@ function swap(r: mut<R>, l: Logs): void { r = new R(l, 7); }
 const thrown = "fails();";
 const leads = [
     ["end of a scope", "{ const t = start(); }"],
-    ["temporary", "start();"],
+    ["temporary", "new Holds(start()).look();"],
     ["old value", "{ let t: Task<void> | null = start(); t = null; }"],
     ["elements", "{ let ts: Task<void>[] = [start()]; ts.clear(); }"],
     ["field", "{ const h = new Holds(start()); }"],

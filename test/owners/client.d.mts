@@ -140,6 +140,7 @@ export interface DiagnosticRow {
     readonly production: string | null;
     readonly expected: string | uint32 | null;
     readonly actual: string | uint32 | null;
+    readonly reason: string | null;
     readonly related: readonly SiteRow[];
 }
 export interface TrailRow {
