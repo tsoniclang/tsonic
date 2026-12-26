@@ -542,10 +542,10 @@ with exactly one owner of disposal, including on early close.
 ## Native signatures across modules
 
 Bind providers from slots, signatures, arms and type arguments even without calls.
-Inspect SDK Compile items for partial suppliers, excluding prior output. Bind each project with its own Using items (including aliases and static imports), LangVersion and DefineConstants after AddImplicitDefineConstants. Owner arrays require the declared element type.
+Inspect Compile items except prior output. Parse linked files in every owning scope with its Using items (aliases and static imports), LangVersion and DefineConstants after AddImplicitDefineConstants.
+Bind ProjectReference dependencies first, respecting ReferenceOutputAssembly and DisableTransitiveProjectReferences. Owner arrays require the declared element type.
 Fieldless copyable values require public unmanaged non-ref structs. Keep explicit widths and reject positive arrays of unknown stride.
-Bind inputs and result to one SDK symbol in the generated namespace with emitted Types0.cs in scope.
-Report CSHARP_LINK at the declaration with unresolved types or differing modules identified.
+Bind signatures to SDK symbols with Types0.cs and runtime carriers in scope. Report unresolved types or differing modules at the declaration (CSHARP_LINK).
 
 Read named scalar constructor fields in declaration order. Prepare an independent struct for instance calls.
 Write back on all exits only for exclusive receivers. Free functions returning tuples keep positional mapping.

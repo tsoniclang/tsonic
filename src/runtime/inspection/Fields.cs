@@ -16,19 +16,18 @@ internal sealed class Fields(SemanticModel model, int position)
         var projects = request[..^2].Select(text => new Scope(text)).ToArray();
         var references = Directory.GetFiles(paths[0], "*.dll")
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
-        var owners = new Dictionary<string, Scope>(StringComparer.Ordinal);
-        foreach (var scope in projects.Skip(1))
-            foreach (var file in scope.Files) owners.Add(file, scope);
         var app = projects[0];
-        var inputs = paths.Skip(1).Select(path =>
-            owners.GetValueOrDefault(path, app).Add(File.ReadAllText(path), path)).ToArray();
-        // Global imports and conditional symbols belong to their own assembly.
-        var providers = projects.Skip(1).Select((scope, index) =>
-            scope.Compile("Provider" + index, references).ToMetadataReference()).ToArray();
-        references.AddRange(providers);
+        var owners = projects.SelectMany(scope => scope.Files.Select(path => (path, scope)))
+            .ToLookup(pair => pair.path, pair => pair.scope, StringComparer.Ordinal);
+        var inputs = paths.Skip(1).Select(path => {
+            var source = File.ReadAllText(path);
+            // A linked file is parsed once per project with that project's symbols.
+            var trees = owners[path].DefaultIfEmpty(app).Select(owner => owner.Add(source, path)).ToArray();
+            return trees[0];
+        }).ToArray();
         app.Add(request[^2], "generated/Types0.cs");
         var query = app.Add("namespace Tsonic.Generated; internal class __TsonicQueries { void Here() { } }", "");
-        var program = app.Compile("Inspection", references);
+        var program = app.Compile(projects.ToDictionary(scope => scope.Path), references);
         var site = query.GetRoot().DescendantNodes().OfType<BlockSyntax>().Single().OpenBraceToken.Span.End;
         var reader = new Fields(program.GetSemanticModel(query), site);
         foreach (var line in request[^1].Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -42,14 +41,26 @@ internal sealed class Fields(SemanticModel model, int position)
     {
         readonly CSharpParseOptions options;
         readonly List<SyntaxTree> trees = new();
+        public readonly string Path;
         public readonly string[] Files;
+        readonly string[] dependencies;
+        readonly bool transitive;
+        readonly HashSet<MetadataReference> closure = new();
+        CSharpCompilation result;
+        MetadataReference reference;
+        bool active;
 
         public Scope(string evaluation)
         {
             using var document = JsonDocument.Parse(evaluation);
-            var properties = document.RootElement.GetProperty("Properties");
-            var items = document.RootElement.GetProperty("Items");
-            Files = items.GetProperty("Compile").EnumerateArray().Select(x => x.GetProperty("FullPath").GetString()).ToArray();
+            var root = document.RootElement;
+            var sdk = root.GetProperty("sdk");
+            var properties = sdk.GetProperty("Properties");
+            var items = sdk.GetProperty("Items");
+            Path = root.GetProperty("path").GetString();
+            Files = root.GetProperty("files").EnumerateArray().Select(x => x.GetString()).Distinct().ToArray();
+            dependencies = root.GetProperty("references").EnumerateArray().Select(x => x.GetString()).ToArray();
+            transitive = !Value(properties, "DisableTransitiveProjectReferences").Equals("true", StringComparison.OrdinalIgnoreCase);
             var flags = properties.GetProperty("DefineConstants").GetString()
                 .Split(new[] { ';', ',', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             var version = properties.GetProperty("LangVersion").GetString();
@@ -85,8 +96,25 @@ internal sealed class Fields(SemanticModel model, int position)
             return tree;
         }
 
-        public CSharpCompilation Compile(string name, IEnumerable<MetadataReference> references) =>
-            CSharpCompilation.Create(name, trees, references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        public CSharpCompilation Compile(Dictionary<string, Scope> projects, List<MetadataReference> framework)
+        {
+            if (result != null) return result;
+            if (active) throw new InvalidDataException("Circular ProjectReference at " + Path);
+            active = true;
+            foreach (var path in dependencies)
+            {
+                var dependency = projects[path];
+                dependency.Compile(projects, framework);
+                closure.Add(dependency.reference);
+                if (transitive) closure.UnionWith(dependency.closure);
+            }
+            var name = System.IO.Path.GetFileNameWithoutExtension(Path);
+            result = CSharpCompilation.Create(name, trees, framework.Concat(closure),
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            reference = result.ToMetadataReference();
+            active = false;
+            return result;
+        }
     }
 
     static string Namespace(SyntaxTree tree, string expected)

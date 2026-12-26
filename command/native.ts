@@ -199,6 +199,10 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             return null;
         }
     }
+    if (providers.evaluations.count > 1 || selection.reach.externals.count() !== 0) {
+        try { providers.dependencies(output); }
+        catch (error) { output.refuse("CSHARP_LINK", error.message); return null; }
+    }
     checks.include(providers.compile, plan.output, output);
     return move(checks);
 }

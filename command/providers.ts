@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { content } from "../libraries/packages/digest";
 import { Inputs } from "../libraries/packages/record";
 import { Native } from "../libraries/native";
+import { listed, quoted } from "@command/output/json";
 import { projectsAt } from "./setup";
 
 // Installed folders are supplied by the shared package reader. Do not
@@ -16,6 +17,7 @@ export class Providers {
     roots: string[];
     compile: string[];
     evaluations: string[];
+    private pending: string[];
     private paths: Map<string, string>;
     private packages: Map<string, string>;
     private projects: Set<string>;
@@ -28,6 +30,7 @@ export class Providers {
         this.roots = [];
         this.compile = [];
         this.evaluations = [];
+        this.pending = [];
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
         this.projects = new Set<string>();
@@ -37,12 +40,42 @@ export class Providers {
         this.identities = new Map<string, string>();
     }
 
+    private scope(this: mut<Providers>, project: string, result: Project, references: string[], files: string[]): void {
+        let edges: string[] = [];
+        for (const path of references) {
+            const target = realpathSync(path);
+            this.pending.add(target);
+            edges.add(quoted(target));
+        }
+        let inputs: string[] = [];
+        for (const path of files) inputs.add(quoted(realpathSync(path)));
+        this.evaluations.add(`{"path":${quoted(project)},"references":${listed(edges)},"files":${listed(inputs)},"sdk":${result.evaluation}}`);
+    }
+
+    dependencies(this: mut<Providers>, output: mut<Output>): void {
+        for (let i: uint32 = 0; i < this.pending.count; i += 1) {
+            const project = this.pending[i];
+            if (!this.projects.add(project)) continue;
+            let parts: string[] = [];
+            let references: string[] = [];
+            const provider = selectedPack(project, parts, references);
+            this.scope(project, provider, references, parts);
+            for (const part of parts) this.compile.add(part);
+            output.uses(project);
+        }
+    }
+
     select(this: mut<Providers>, project: string): string {
         const cached = this.sdk;
         if (cached !== null) return cached.root;
-        const selected = selectedPack(project, this.compile);
+        let references: string[] = [];
+        let parts: string[] = [];
+        const selected = selectedPack(project, parts, references);
         if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
-        this.evaluations.add(selected.evaluation);
+        const path = realpathSync(project);
+        this.projects.add(path);
+        this.scope(path, selected, references, parts);
+        for (const part of parts) this.compile.add(part);
         this.sdk = selected;
         return selected.root;
     }
@@ -105,8 +138,9 @@ export class Providers {
         if (this.projects.add(project)) {
             this.check(app, project, output);
             let parts: string[] = [];
-            const provider = selectedPack(project, parts);
-            this.evaluations.add(provider.evaluation);
+            let references: string[] = [];
+            const provider = selectedPack(project, parts, references);
+            this.scope(project, provider, references, parts);
             for (const part of parts) {
                 this.compile.add(part);
                 this.remember(name + "/" + within(folder, part), part);

@@ -35,8 +35,8 @@ public static class backend_libraries_packages_assets
             WorkingDirectory = Path.GetDirectoryName(project)!,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
-                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion",
-                "-getItem:KnownFrameworkReference,Compile,Using", "-target:AddImplicitDefineConstants" }
+                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences",
+                "-getItem:KnownFrameworkReference,Compile,Using,ProjectReference", "-target:AddImplicitDefineConstants" }
         };
         start.Environment["DOTNET_NOLOGO"] = "1";
         using var child = Process.Start(start) ?? throw new IOException("Cannot start dotnet msbuild");
@@ -63,7 +63,10 @@ public static class backend_libraries_packages_assets
         }
         return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot"), Name(properties, "MSBuildToolsPath"),
             Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"), Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "node_modules"), text,
-            ..data.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(row => Name(row, "FullPath"))];
+            ..data.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(row => Name(row, "FullPath")), "",
+            ..data.GetProperty("Items").GetProperty("ProjectReference").EnumerateArray()
+                .Where(row => !Name(row, "ReferenceOutputAssembly").Equals("false", StringComparison.OrdinalIgnoreCase))
+                .Select(row => Name(row, "FullPath"))];
     }
 
     static string RunReader(string folder, IEnumerable<string> arguments, string? input)

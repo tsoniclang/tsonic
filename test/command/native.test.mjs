@@ -329,3 +329,56 @@ export function main(): void { const value = fetch(); }`);
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
+
+test("a provider references another provider and both compile the same linked source", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "project links "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const app = join(cwd, "Example.csproj");
+    const a = join(cwd, "node_modules", "alpha");
+    const b = join(cwd, "node_modules", "beta");
+    const dependency = {alpha:"1.0.0"};
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({dependencies: {...dependency, beta:"1.0.0"}}));
+    writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>",
+        '<ProjectReference Include="node_modules/beta/beta.csproj"/></ItemGroup>'));
+    for (const [folder, name] of [[a, "alpha"], [b, "beta"]]) {
+        mkdirSync(join(folder, "src"), { recursive:true });
+        writeFileSync(join(folder, "package.json"), JSON.stringify({
+            name, version: "1.0.0", dependencies: folder === b ? dependency : {}
+        }));
+        writeFileSync(join(folder, "tsonic.json"), JSON.stringify({name:name+":", targets:["csharp"]}));
+        writeFileSync(join(folder, name+".csproj"), `<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net11.0</TargetFramework><DefineConstants>${name}</DefineConstants></PropertyGroup>
+<ItemGroup><Compile Include="../common.cs" Link="common.cs"/>
+${folder === b ? '<ProjectReference Include="../alpha/alpha.csproj"/>' : ""}
+</ItemGroup></Project>`);
+        writeFileSync(join(folder, "src/index.cs"), `namespace ${name}; public static partial class index {}`);
+    }
+    writeFileSync(join(cwd, "node_modules/common.cs"), `#if alpha
+namespace alpha;
+public static partial class index {
+    public sealed class Ticket {}
+    public static Ticket issue() => new Ticket();
+}
+#elif beta
+namespace beta;
+public static partial class index {
+    public static int use(alpha.index.Ticket item) => item != null ? 17 : 0;
+}
+#endif`);
+    const op = {thread:"program", requires:"nothing", fails:false, reenters:false, inputs:[]};
+    writeFileSync(join(a,"src/index.ts"), `export declare class Ticket implements ImplicitlyCopyable { private constructor(); }
+export declare function issue(): Ticket;`);
+    writeFileSync(join(a,"src/index.rules.json"), JSON.stringify({
+        Ticket:{category:"handle",identity:true,sendable:false,shareable:false}, "Ticket.constructor":op, issue:op
+    }));
+    writeFileSync(join(b,"src/index.ts"), `import type { Ticket } from "alpha:index";
+export declare function use(item: Ticket): int32;`);
+    writeFileSync(join(b,"src/index.rules.json"), JSON.stringify({use:{...op, inputs:[{}]}}));
+    writeFileSync(join(cwd, "src/main.ts"), `import { issue } from "alpha:index";
+import { use } from "beta:index";
+export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"); }`);
+    execFileSync("dotnet", ["restore", "Example.csproj", "-m:1"], {cwd, timeout:60000});
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], {cwd, timeout:90000});
+});

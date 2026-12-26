@@ -120,7 +120,7 @@ export class FieldChecks {
         if (this.paths.count === 0) return;
         for (const path of sources) {
             if (holds(generated, path) || !this.seen.add(realpathSync(path))) continue;
-            this.paths.add(path);
+            this.paths.add(realpathSync(path));
             output.uses(path);
         }
     }
