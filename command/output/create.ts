@@ -42,6 +42,7 @@ function editor(result: mut<Created>, folder: string, target: string): void {
         "moduleResolution": "bundler",
         "moduleDetection": "force",
         "noLib": true,
+        "useUnknownInCatchVariables": false,
         "types": ["tsonic"],
         "paths": {
             "node:*": ["./node_modules/@tsonic/node-${target}/types/*"],
