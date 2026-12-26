@@ -75,7 +75,7 @@ and [Rust](../rust/native-files.md) implementations.
 
 C# file `src/length.cs`
 
-```csharp
+```csharp {file="src/length.cs" project="checked" target="csharp"}
 public static class length
 {
     public static int magnitude(int n) => Math.Abs(n);
@@ -84,7 +84,7 @@ public static class length
 
 Rust file `src/length.rs`
 
-```rust
+```rust {file="src/length.rs" project="checked" target="rust"}
 pub fn magnitude(n: i32) -> i32 { n.abs() }
 ```
 
@@ -157,7 +157,7 @@ On Rust keep the files in `src`.
 
 C# file `src/chapter/clip.cs`
 
-```csharp
+```csharp {file="src/chapter/clip.cs" project="range" target="csharp"}
 public static class chapter_clip
 {
     public static int clip(int value, int low, int high) =>
@@ -167,7 +167,7 @@ public static class chapter_clip
 
 Rust file `src/clip.rs`
 
-```rust
+```rust {file="src/clip.rs" project="range" target="rust"}
 pub fn clip(value: i32, low: i32, high: i32) -> i32 {
     value.clamp(low, high)
 }

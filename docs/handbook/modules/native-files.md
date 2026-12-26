@@ -78,7 +78,7 @@ The `?` stops the scan immediately if the caller reports a failure.
 
 C# file `src/chapter/scan.cs`
 
-```csharp
+```csharp {file="src/chapter/scan.cs" project="words" target="csharp"}
 public static class chapter_scan
 {
     public static int scan(string line, Action<string> visit)
@@ -97,7 +97,7 @@ public static class chapter_scan
 
 Rust file `src/scan.rs`
 
-```rust
+```rust {file="src/scan.rs" project="words" target="rust"}
 use tsonic_runtime::{Failure, Text};
 
 /// tsonic:loop
@@ -185,7 +185,7 @@ These settings select JavaScript and Mojo. For C# use the
 `src/main.ts` and use `"targets": ["rust"]`.
 
 ```json {file="tsonic.json" project="words"}
-{ "main": "src/main.ts", "targets": ["js", "mojo"] }
+{ "main": "src/main.ts", "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```sh {project="words"}
@@ -264,7 +264,7 @@ requested part of the input.
 
 C# file `src/lines.cs`
 
-```csharp
+```csharp {file="src/lines.cs" project="bytes" target="csharp"}
 public static class lines
 {
     public static uint countBreaks(ReadOnlySpan<byte> data)
@@ -281,14 +281,14 @@ public static class lines
 
 Rust file `src/lines.rs`
 
-```rust
+```rust {file="src/lines.rs" project="bytes" target="rust"}
 pub fn countBreaks(data: &[u8]) -> u32 {
     data.iter().filter(|&&b| b == 10).count() as u32
 }
 ```
 
 ```json {file="tsonic.json" project="bytes"}
-{ "main": "src/lines.ts", "targets": ["js", "mojo"] }
+{ "main": "src/lines.ts", "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```sh {project="bytes"}

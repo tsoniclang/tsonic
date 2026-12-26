@@ -13,7 +13,7 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/16-our-libraries.md"]
 Put `tsonic.json` in the folder where you run the command. The only required field is `targets`. This file defines a library for two targets. The launcher runs both backends in order. The compiler looks for its sources under `src`.
 
 ```json {file="tsonic.json" project="source"}
-{ "targets": ["js", "mojo"] }
+{ "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```ts {file="index.ts" project="source"}
@@ -32,7 +32,7 @@ Give `main` the path of the entry source from the package root. Output normally 
 
 ```json {file="tsonic.json" project="app"}
 {
-    "targets": ["js", "mojo"],
+    "targets": ["js", "mojo", "csharp", "rust"],
     "main": "src/orders.ts",
     "output": "build/{target}"
 }
@@ -82,6 +82,26 @@ For Mojo, use this `tsonic.json`.
 }
 ```
 
+For C#, use this `tsonic.json`.
+
+```json {file="tsonic.json" project="preview" target="csharp"}
+{
+    "targets": { "csharp": { "output": "preview" } },
+    "output": "build/{target}",
+    "main": "src/preview.ts"
+}
+```
+
+For Rust, use this `tsonic.json`.
+
+```json {file="tsonic.json" project="preview" target="rust"}
+{
+    "targets": { "rust": { "output": "preview" } },
+    "output": "build/{target}",
+    "main": "src/preview.ts"
+}
+```
+
 ```ts {file="preview.ts" project="preview"}
 export function main(): void {}
 ```
@@ -104,7 +124,7 @@ The following settings put the sources and output under separate folders. The so
 
 ```json {file="tsonic.json" project="paths"}
 {
-    "targets": ["js", "mojo"],
+    "targets": ["js", "mojo", "csharp", "rust"],
     "source": "src/kiosk",
     "main": "src/kiosk/main.ts",
     "files": "{path}.{target}",

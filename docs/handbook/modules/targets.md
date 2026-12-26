@@ -35,6 +35,14 @@ export function label(): string { return "Screen"; }
 export function label(): string { return "Screen"; }
 ```
 
+```ts {file="label.csharp.ts" target="csharp" project="printer"}
+export function label(): string { return "Screen"; }
+```
+
+```ts {file="label.rust.ts" target="rust" project="printer"}
+export function label(): string { return "Screen"; }
+```
+
 ```ts {file="ticket.ts" project="printer" call="print()" gives='"Screen"'}
 import { label } from "./label.ts";
 
@@ -71,6 +79,26 @@ export function title(page: int32): string { return `Page ${page}`; }
                 ^ LINK08 "title" The file for this target has to offer what the file for all targets says, with the same types and values.
 ```
 
+```ts {file="page.csharp.ts" target="csharp" project="signature" refused="LINK08"}
+export function title(page: int32): string { return `Page ${page}`; }
+```
+
+```errors
+page.csharp.ts:1
+export function title(page: int32): string { return `Page ${page}`; }
+                ^ LINK08 "title" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
+```ts {file="page.rust.ts" target="rust" project="signature" refused="LINK08"}
+export function title(page: int32): string { return `Page ${page}`; }
+```
+
+```errors
+page.rust.ts:1
+export function title(page: int32): string { return `Page ${page}`; }
+                ^ LINK08 "title" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
 A function must keep its [overloads](../functions/overloads.md), parameter types, ownership rules and result type. Ordinary parameter names can differ. The implementation can use private helpers.
 
 ```ts {file="page.ts" project="title"}
@@ -84,6 +112,18 @@ export function title(text: string): string { return prefix() + text; }
 ```
 
 ```ts {file="page.mojo.ts" target="mojo" project="title"}
+function prefix(): string { return "Preview. "; }
+
+export function title(text: string): string { return prefix() + text; }
+```
+
+```ts {file="page.csharp.ts" target="csharp" project="title"}
+function prefix(): string { return "Preview. "; }
+
+export function title(text: string): string { return prefix() + text; }
+```
+
+```ts {file="page.rust.ts" target="rust" project="title"}
 function prefix(): string { return "Preview. "; }
 
 export function title(text: string): string { return prefix() + text; }
@@ -123,6 +163,26 @@ export const columns = 4;
              ^ LINK08 "columns" The file for this target has to offer what the file for all targets says, with the same types and values.
 ```
 
+```ts {file="grid.csharp.ts" target="csharp" project="grid" refused="LINK08"}
+export const columns = 4;
+```
+
+```errors
+grid.csharp.ts:1
+export const columns = 4;
+             ^ LINK08 "columns" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
+```ts {file="grid.rust.ts" target="rust" project="grid" refused="LINK08"}
+export const columns = 4;
+```
+
+```errors
+grid.rust.ts:1
+export const columns = 4;
+             ^ LINK08 "columns" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
 For an exported class keep the declared name, public fields in order, public constructor input names and methods. The program can inspect those names and fields [at compile time](../compile-time/fields.md). Private implementation details can differ as long as the class keeps its promises about copying, borrows, cleanup, completion and threads.
 
 ## Give a helper to just one target
@@ -137,6 +197,14 @@ export function screen(): string { return "Preview"; }
 export function screen(): string { return "Preview"; }
 ```
 
+```ts {file="screen.csharp.ts" target="csharp" project="helper"}
+export function screen(): string { return "Preview"; }
+```
+
+```ts {file="screen.rust.ts" target="rust" project="helper"}
+export function screen(): string { return "Preview"; }
+```
+
 ```ts {file="display.ts" project="helper"}
 export function mode(): string { return "Print"; }
 ```
@@ -147,6 +215,16 @@ export function mode(): string { return screen(); }
 ```
 
 ```ts {file="display.mojo.ts" target="mojo" project="helper"}
+import { screen } from "./screen.ts";
+export function mode(): string { return screen(); }
+```
+
+```ts {file="display.csharp.ts" target="csharp" project="helper"}
+import { screen } from "./screen.ts";
+export function mode(): string { return screen(); }
+```
+
+```ts {file="display.rust.ts" target="rust" project="helper"}
 import { screen } from "./screen.ts";
 export function mode(): string { return screen(); }
 ```

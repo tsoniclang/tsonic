@@ -57,6 +57,14 @@ export function unit(): string { return "m"; }
 export function unit(): string { return "m"; }
 ```
 
+```ts {file="unit.csharp.ts" target="csharp" project="scale"}
+export function unit(): string { return "m"; }
+```
+
+```ts {file="unit.rust.ts" target="rust" project="scale"}
+export function unit(): string { return "m"; }
+```
+
 For C# put the same implementation returning `"m"` in `unit.csharp.ts`.
 For Rust put it in `unit.rust.ts`. The importer below always names
 `unit.ts`.

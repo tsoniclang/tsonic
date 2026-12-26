@@ -72,10 +72,10 @@ or `cargo run --release` in the corresponding project.
 
 ## Fill in the entry function
 
-Here is a small application with the default paths. This example needs both backends in the list. The entry is `main` in `src/main.ts`. It checks the sum of a delivery and a pickup.
+Here is a small application with the default paths. Install each backend in the list. The entry is `main` in `src/main.ts`. It checks the sum of a delivery and a pickup.
 
 ```json {file="tsonic.json" project="delivery"}
-{ "main": "src/main.ts", "targets": ["js", "mojo"] }
+{ "main": "src/main.ts", "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```ts {file="main.ts" project="delivery"}
@@ -140,7 +140,7 @@ Here the application already uses `src/shop.ts`. Both targets will check that fi
 ```
 
 ```json {file="tsonic.json" project="existing"}
-{ "main": "src/shop.ts", "targets": ["js", "mojo"] }
+{ "main": "src/shop.ts", "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```ts {file="shop.ts" project="existing"}
@@ -153,6 +153,14 @@ npx tsonic new js
 
 ```sh {project="existing" target="mojo"}
 npx tsonic new mojo
+```
+
+```sh {project="existing" target="csharp"}
+npx tsonic new csharp
+```
+
+```sh {project="existing" target="rust"}
+npx tsonic new rust
 ```
 
 ```sh {project="existing"}

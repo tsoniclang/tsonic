@@ -19,7 +19,7 @@ An installed Tsonic library has a `name` in `tsonic.json` and no `main`. Here th
 ```json {file="tsonic.json" project="fare"}
 {
     "name": "fare",
-    "targets": ["js", "mojo"],
+    "targets": ["js", "mojo", "csharp", "rust"],
     "internal": ["rates"]
 }
 ```

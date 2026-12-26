@@ -137,7 +137,7 @@ counter, so two printers with the same prefix remain distinct.
 
 C# file `src/printer.cs`
 
-```csharp
+```csharp {file="src/printer.cs" project="tickets" target="csharp"}
 using System.Globalization;
 
 public static class printer
@@ -163,7 +163,7 @@ public static class printer
 
 Rust file `src/printer.rs`
 
-```rust
+```rust {file="src/printer.rs" project="tickets" target="rust"}
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -225,7 +225,10 @@ export function main(): void {
 ```
 
 ```json {file="tsonic.json" project="tickets"}
-{ "targets": ["js", "mojo"], "main": "src/main.ts" }
+{
+    "targets": ["js", "mojo", "csharp", "rust"],
+    "main": "src/main.ts"
+}
 ```
 
 ```sh {project="tickets"}
@@ -310,7 +313,7 @@ coordinates. Copying either value copies both numbers.
 
 C# file `src/point.cs`
 
-```csharp
+```csharp {file="src/point.cs" project="point" target="csharp"}
 public static class point
 {
     public struct Point(int a, int b)
@@ -325,7 +328,7 @@ public static class point
 
 Rust file `src/point.rs`
 
-```rust
+```rust {file="src/point.rs" project="point" target="rust"}
 #[derive(Clone, Copy)]
 pub struct Point {
     pub x: i32,

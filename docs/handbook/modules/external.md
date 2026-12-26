@@ -43,7 +43,7 @@ def trimLabel(label: String) -> String:
 
 C# file `src/label.cs`
 
-```csharp
+```csharp {file="src/label.cs" project="trim" target="csharp"}
 public static class label
 {
     public static string trimLabel(string text) => text.Trim();
@@ -52,7 +52,7 @@ public static class label
 
 Rust file `src/label.rs`
 
-```rust
+```rust {file="src/label.rs" project="trim" target="rust"}
 pub fn trimLabel(label: &str) -> String {
     label.trim().to_owned()
 }
@@ -91,7 +91,7 @@ export function main(): void {
 ```
 
 ```json {file="tsonic.json" project="trim"}
-{ "main": "src/main.ts", "targets": ["js", "mojo"] }
+{ "main": "src/main.ts", "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```sh {project="trim"}
@@ -170,7 +170,7 @@ The folder makes the class name `chapter_tag`. In Rust keep the files in
 
 C# file `src/chapter/tag.cs`
 
-```csharp
+```csharp {file="src/chapter/tag.cs" project="tags" target="csharp"}
 using System.Globalization;
 
 public static class chapter_tag
@@ -184,7 +184,7 @@ public static class chapter_tag
 
 Rust file `src/tag.rs`
 
-```rust
+```rust {file="src/tag.rs" project="tags" target="rust"}
 pub fn tag(text: &str) -> String { format!("#{text}") }
 
 pub fn tag_1(n: i32) -> String { format!("#{n}") }
@@ -208,7 +208,7 @@ use the entry above with `"targets": ["csharp"]`. For Rust use the same
 entry as below with `"targets": ["rust"]`.
 
 ```json {file="tsonic.json" project="tags"}
-{ "main": "src/main.ts", "targets": ["js", "mojo"] }
+{ "main": "src/main.ts", "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```sh {project="tags"}

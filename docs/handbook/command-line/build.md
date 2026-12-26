@@ -56,7 +56,7 @@ output folders.
 
 ```json {file="tsonic.json" project="out"}
 {
-    "targets": ["js", "mojo"],
+    "targets": ["js", "mojo", "csharp", "rust"],
     "main": "src/main.ts",
     "output": "artifacts/{target}"
 }

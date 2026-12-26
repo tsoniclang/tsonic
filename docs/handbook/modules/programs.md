@@ -120,7 +120,7 @@ export function second(items: int32): int32 {
 Leave `main` out of the settings. A [source library](writing-libraries.md) installs its source files. Another program compiles the modules it imports. Check a library on its own with `check`. That checks every module available to the target.
 
 ```json {file="tsonic.json" project="amounts"}
-{ "name": "amounts", "targets": ["js", "mojo"] }
+{ "name": "amounts", "targets": ["js", "mojo", "csharp", "rust"] }
 ```
 
 ```ts {file="index.ts" project="amounts"}
