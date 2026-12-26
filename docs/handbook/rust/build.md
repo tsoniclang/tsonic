@@ -6,6 +6,8 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 
 ## Setup
 
+This target is under development. Its backend is outside the 0.3.0 npm release. The commands below assume access to the development package.
+
 ### 1. Platform
 
 Install [Rust and Cargo](https://www.rust-lang.org/tools/install) on the [build host](../start/install.md). Use Rust 1.98.1 or later with edition 2024. For standard library imports install `rust-src` with `rustup component add rust-src`. In an empty folder use [cargo init](https://doc.rust-lang.org/cargo/commands/cargo-init.html). Remove the sample entry so Cargo has only the generated entry. Skip these commands in an existing project.

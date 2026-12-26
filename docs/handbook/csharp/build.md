@@ -6,6 +6,8 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 
 ## Setup
 
+This target is under development. Its backend is outside the 0.3.0 npm release. The commands below assume access to the development package.
+
 ### 1. Platform
 
 Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/). In an empty folder use [dotnet new](https://learn.microsoft.com/dotnet/core/tools/dotnet-new) to create the project that compiles the generated files. For an existing application keep its SDK project.
