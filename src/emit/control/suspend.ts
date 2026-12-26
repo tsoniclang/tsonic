@@ -39,7 +39,7 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
     return true;
 }
 
-export function request(frame: Frame, id: OperationId, op: Advance, routine: mut<Routine>): void {
+export function request(frame: Frame, id: OperationId, op: Advance, routine: mut<Routine>, guarded: boolean): void {
     const cursor = op.sequence.position;
     routine.statements.add(new RequestItem(cursor, op.result.position, routine.slots[cursor].type.item, op.waits));
     if (op.waits) {
@@ -48,7 +48,7 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
         routine.statements.add(new EndCondition(true));
         routine.statements.add(new End());
     }
-    routine.statements.add(new IfEnded(op.result.position));
+    routine.statements.add(new IfEnded(op.result.position, guarded ? id.position : null));
 }
 
 // Try/Cleanup pairs are nested independently of the source guards.

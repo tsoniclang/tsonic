@@ -49,7 +49,12 @@ function producer(value: Park | EndPark, iterator: boolean): string {
 function advance(value: RequestItem | IfEnded | ReceiveItem): string {
     const target = value.result;
     const turn = `turn${target}`;
-    if (is<IfEnded>(value)) return `if (!${turn}.More) {`;
+    if (is<IfEnded>(value)) {
+        const id = value.operation;
+        // Exhaustion leaves the protected region by a jump before item delivery.
+        const done = id === null ? "" : ` done${id} = true;`;
+        return `if (!${turn}.More) {${done}`;
+    }
     const cursor = `v${value.cursor}`;
     if (is<RequestItem>(value)) {
         if (!value.waits) return `var ${turn} = ${cursor}.Take().Next();`;

@@ -37,7 +37,7 @@ import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 import { operand } from "./slots/operand.js";
 
-function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refusal | null {
+function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>, guarded: boolean): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
     const code: borrow<Verified> = frame.plan.code;
     const row = code.body.rows.operations.at(id);
@@ -67,7 +67,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
         routine.statements.add(new End());
         return no;
     }
-    if (is<Advance>(operation)) return advance(frame, id, operation, routine);
+    if (is<Advance>(operation)) return advance(frame, id, operation, routine, guarded);
     if (is<Loop>(operation)) {
         const id = operation.mark.position;
         routine.statements.add(new Label(id, loopTest));
@@ -93,8 +93,8 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
     return data(id, routine, frame);
 }
 
-function advance(frame: mut<Frame>, id: OperationId, operation: Advance, routine: mut<Routine>): Refusal | null {
-    request(frame, id, operation, routine);
+function advance(frame: mut<Frame>, id: OperationId, operation: Advance, routine: mut<Routine>, guarded: boolean): Refusal | null {
+    request(frame, id, operation, routine, guarded);
     edge(frame, id, wayEnded, routine);
     const refused = writeStatements(frame, operation.end, routine);
     if (refused !== null) return refused;
@@ -201,7 +201,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         }
         const replaced = previous(frame, id, routine);
         const completes = facts.completes;
-        const invalid = write(id, routine, frame);
+        const invalid = write(id, routine, frame, catches);
         if (invalid !== null) return invalid;
         if (catches) {
             routine.statements.add(new Cleanup(id.position));

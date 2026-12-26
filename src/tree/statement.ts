@@ -112,7 +112,8 @@ export class RequestItem implements ImplicitlyCopyable {
 
 export class IfEnded implements ImplicitlyCopyable {
     readonly result: uint32;
-    constructor(result: uint32) { this.result = result; }
+    readonly operation: uint32 | null;
+    constructor(result: uint32, operation: uint32 | null) { this.result = result; this.operation = operation; }
 }
 
 export class ReceiveItem implements ImplicitlyCopyable {

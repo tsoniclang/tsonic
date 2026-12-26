@@ -290,3 +290,12 @@ shared region rules. A close uses its own transition, including when a
 child fails as it closes. A catch remains necessary to run a source
 handler, convert an exception or replace an earlier error. Preserve the
 rule that the last failing release wins and the remaining releases run.
+
+A sequence advance completes either by installing the next item or by
+observing exhaustion. Mark the latter complete before executing the end
+edge. Its jump leaves the protected operation without installing an item.
+
+When an in-place release can fail, select its failure exit only after a
+release actually failed. A successful close must leave the enclosing
+failure-only region unselected. A deferred release still needs its
+selector before control transfers to the enclosing finalizer.

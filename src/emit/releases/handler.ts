@@ -42,9 +42,6 @@ function select(frame: Frame, id: OperationId, way: EdgeWay, routine: mut<Routin
 export function edge(frame: Frame, id: OperationId, way: EdgeWay, routine: mut<Routine>): void {
     on(frame.plan.flags, id, way, routine);
     select(frame, id, way, routine);
-    if ((way.same(wayCompleted) || way.same(wayLeft)) && frame.plan.exits.endThrows(id)) {
-        select(frame, id, wayReleased, routine);
-    }
     let throws = false;
     let next = frame.plan.exits.first(id);
     while (next !== null) {
@@ -57,6 +54,13 @@ export function edge(frame: Frame, id: OperationId, way: EdgeWay, routine: mut<R
         release(frame.plan, list, routine);
         if (frame.plan.releases.throws(list)) throws = true;
     }
+    if ((way.same(wayCompleted) || way.same(wayLeft)) && frame.plan.exits.endThrows(id)) {
+        // An in-place release has reported its result. A deferred list still
+        // needs its selector before the jump through its enclosing finally.
+        if (throws) routine.statements.add(new IfReleaseFailed());
+        select(frame, id, wayReleased, routine);
+        if (throws) routine.statements.add(new End());
+    }
     if (throws) propagate(routine);
 }
 
@@ -64,8 +68,12 @@ export function previous(frame: Frame, id: OperationId, routine: mut<Routine>): 
     const before = frame.plan.code.facts.operations.at(id).previous;
     if (before === null) return false;
     const list = frame.plan.releases.of(before);
-    if (frame.plan.exits.replacedThrows(id)) select(frame, id, wayReleased, routine);
     release(frame.plan, list, routine);
+    if (frame.plan.exits.replacedThrows(id)) {
+        routine.statements.add(new IfReleaseFailed());
+        select(frame, id, wayReleased, routine);
+        routine.statements.add(new End());
+    }
     return frame.plan.releases.throws(list);
 }
 
