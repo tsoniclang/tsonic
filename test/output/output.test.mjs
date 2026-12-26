@@ -528,3 +528,20 @@ test("a recursive optional field uses stable arm storage and iterative release",
     assert.match(code, /unsafe impl tsonic_runtime::Step/);
     assert.match(code, /steps\.visit\(&raw mut \(\*at\)\.field0\)/);
 });
+
+test("position equality checks that both texts are equal", () => {
+    const { project, diagnostic } = emit(`
+        export function atStart(a: string, b: string): boolean { return a.start === b.start; }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /position::equal\(/);
+});
+
+test("reference comparison uses live object identity", () => {
+    const { project, diagnostic } = emit(`
+        @reference class Cell { constructor() {} }
+        export function same(left: Cell, right: Cell): boolean { return left === right; }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /core::ptr::eq\(/);
+});

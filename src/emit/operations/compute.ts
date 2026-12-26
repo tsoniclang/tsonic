@@ -3,7 +3,11 @@ import type { Verified } from "@core/bodies/verified";
 import { Arithmetic, Compare, Convert, Not, Unary } from "@core/operations/compute";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Binary, Negated } from "../../tree/expression.js";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { compareIdentity, PlainSubject, positions, relationEqual, relationLess, relationLessEqual,
+    relationGreater, relationGreaterEqual, type Relation } from "@types/domains/operators";
+import { Address, Builtin, TextValue, type Expression, Binary, Negated } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -33,6 +37,22 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
     if (left === null) return null;
     const right = operand(tree, frame, program, code, row.right);
     if (right === null) return null;
+    if (is<Compare>(row)) {
+        const subject = row.subject;
+        if (is<PlainSubject>(subject) && subject.same(compareIdentity)) {
+            let inputs = new IdList<Expression>();
+            inputs.append(left);
+            inputs.append(right);
+            const run = tree.expressions.run(inputs);
+            const equal = tree.expressions.add(new Builtin("core::ptr::eq", run, false));
+            const value = row.relation.same(relationEqual) ? equal : tree.expressions.add(new Negated(equal));
+            return new Assign(frame.name(row.result), value);
+        }
+        if (positions(subject)) {
+            const site = placeText(program, operation.origin);
+            return new Assign(frame.name(row.result), ordered(tree, row.relation, left, right, site));
+        }
+    }
     if (is<Arithmetic>(row) && row.fails) {
         const result = checked(tree, row, left, right, placeText(program, operation.origin));
         if (result === null) return null;
@@ -45,4 +65,21 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
     const operator = is<Arithmetic>(row) ? arithmetic(row) : relation(row.relation);
     if (operator === null) return null;
     return new Assign(frame.name(row.result), tree.expressions.add(new Binary(left, operator, right)));
+}
+
+function positionFunction(order: Relation): string {
+    if (order.same(relationLess)) return "tsonic_runtime::position::less";
+    if (order.same(relationLessEqual)) return "tsonic_runtime::position::less_equal";
+    if (order.same(relationGreater)) return "tsonic_runtime::position::greater";
+    if (order.same(relationGreaterEqual)) return "tsonic_runtime::position::greater_equal";
+    return order.same(relationEqual) ? "tsonic_runtime::position::equal" : "tsonic_runtime::position::different";
+}
+
+function ordered(tree: mut<Tree>, order: Relation, left: Id<Expression>, right: Id<Expression>, site: string): Id<Expression> {
+    let args = new IdList<Expression>();
+    args.append(tree.expressions.add(new Address(left, false, true)));
+    args.append(tree.expressions.add(new Address(right, false, true)));
+    args.append(tree.expressions.add(new TextValue(site, false)));
+    const run = tree.expressions.run(args);
+    return tree.expressions.add(new Builtin(positionFunction(order), run, true));
 }
