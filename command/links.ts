@@ -21,11 +21,21 @@ import { closeLink, compareAt, compareClass, CallbackShape, Declaration, Match }
 import { onlyArm } from "../src/layout/union";
 import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
+import { internalCode } from "../src/selection/diagnostic";
 import { pendingKernel } from "../src/selection/links";
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
 import { linkClass, linkField, linkTrait, linkCloneOn, linkMarker, linkLoop, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
+
+export function reportEmission(output: mut<Output>, reason: Refusal): void {
+    const site = reason.site;
+    if (reason.code === internalCode) {
+        if (site === null) output.fail(reason.message);
+        else output.fail(`${reason.message} at ${site.instance}/${site.source} (offset ${site.start})`);
+    } else if (site === null) output.refuse(reason.code, reason.message);
+    else output.refuseAt(site.instance, site.source, site.start, reason.code, reason.message);
+}
 
 export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
     const entries = selectExports(program, options);
@@ -33,9 +43,7 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
     const reach = new Reach(program, entries);
     const kernel = pendingKernel(program, reach);
     if (kernel !== null) {
-        const site = kernel.site;
-        if (site === null) output.refuse(kernel.code, kernel.message);
-        else output.refuseAt(site.instance, site.source, site.start, kernel.code, kernel.message);
+        reportEmission(output, kernel);
         return "";
     }
     let files = new NativeFiles();

@@ -1,9 +1,10 @@
+import { internal } from "../../selection/diagnostic.js";
 import { decimal } from "../../platform/format.js";
 import type { Program } from "@program/rows/program";
 import { IdList } from "@base/identity/list";
 import type { ModuleConstantKey } from "@core/storage/key";
 import type { Reach } from "@program/targets/reach";
-import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
+import { siteOf, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 import { Builtin, Global, PatternValue, FunctionValue } from "../../tree/expression.js";
@@ -114,7 +115,7 @@ export function globals(tree: mut<Tree>, forms: Forms, reach: Reach): Refusal | 
         const row = forms.program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
         const type = valueType(tree, forms, row.type);
         if (type === null || !store(tree, forms, row.value, type, i)) {
-            return unsupported("RUST", "module constant", siteOf(forms.program, row.origin));
+            return internal("module constant", siteOf(forms.program, row.origin));
         }
     }
     return null;

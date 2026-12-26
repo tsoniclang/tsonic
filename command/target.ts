@@ -21,7 +21,7 @@ import { version } from "../libraries/tool";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
 import { Reader } from "../libraries/describe";
-import { links } from "./links";
+import { links, reportEmission } from "./links";
 import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
@@ -56,14 +56,10 @@ export class Rust implements Target {
         if (output.refusals.count > 0) return;
         for (const file of this.files) output.uses(file);
         const native = links(this.reader, program, options, plan, output);
-        if (output.refusals.count > 0) return;
+        if (output.failure !== null || output.refusals.count > 0) return;
         const emission = emitRust(program, options);
         const refused = emission.diagnostic;
-        if (refused !== null) {
-            const site = refused.site;
-            if (site === null) output.refuse(refused.code, refused.message);
-            else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
-        }
+        if (refused !== null) return reportEmission(output, refused);
         const project: borrow<RustProject | null> = emission.project;
         if (project !== null) {
             const reason = projectIssue(plan.folder, plan.output, project.manifest.start);

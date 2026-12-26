@@ -1,3 +1,4 @@
+import { internal } from "../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { concrete, cursors, emitCursor } from "./control/cursor.js";
 import { Optional } from "../tree/expression.js";
@@ -12,7 +13,7 @@ import type { BodyId, InstanceKey } from "@core/storage/key";
 import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { Forms, contentType } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { rootScope } from "@core/storage/marks";
@@ -65,7 +66,7 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
     const row = program.rows.closures.at(id);
     const name = row.code.body.captures.count === 0 ? null : environmentName(id);
     if (name !== null && !environment(tree, new Forms(program, layout), id)) {
-        return unsupported("RUST", "capture representation or cleanup", siteOf(program, row.origin));
+        return internal("capture representation or cleanup", siteOf(program, row.origin));
     }
     const source = new Source(closureName(id), row.signature, row.origin, row.code, name);
     return write(tree, program, source, layout, layout.bodies.closure(id));
@@ -78,7 +79,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const waits = form.waits;
     const yields = form.yields;
     const result = contentType(tree, forms, waits && !yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
-    if (result === null) return unsupported("RUST", "result representation", place);
+    if (result === null) return internal("result representation", place);
     const body: borrow<Body> = instance.code.body;
     const outline = new Outline(body);
     const manual = manualSlots(instance.code, layout.releasing, outline, program);
@@ -86,7 +87,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     let inputs = new IdList<Parameter>();
     const receiver = environmentInput(tree, inputs, instance.captures);
     const plan = new ConstructionPlan(body, program, layout.releasing);
-    if (!declareFields(tree, forms, plan, body, statements)) return unsupported("RUST", "constructor field", place);
+    if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const direct = yields && !waits && bodyId < layout.bodies.instances && concrete(program, instance.code);
     let locals = new IdList<Parameter>();
     const suspension = new Suspension(layout, waits || yields ? bodyId : null, instance.code, program, cursors(program, layout, bodyId, instance.code, manual));
@@ -96,12 +97,12 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const future = (waits && suspension.futures.at(i) !== 0) || suspension.cursors.at(i) !== 0;
         const type = (future && manual.at(i) === 0) || uses.inferred(i) ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
-        if (type === null) return unsupported("RUST", "slot representation", place);
+        if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
         const role = slot.role;
         if (is<CaptureSlot>(role)) {
-            if (receiver === null) return unsupported("RUST", "missing capture environment", place);
+            if (receiver === null) return internal("the capture environment", place);
             tree.bindings.add(new Binding(0, null, slot.content.owned(), new Member(receiver, role.position)));
             continue;
         }
@@ -112,7 +113,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         if (direct && isLocal(slot)) locals.append(tree.parameters.add(new Parameter(binding, type)));
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
     }
-    if (!parametersOf(tree, forms, frame, body, inputs)) return unsupported("RUST", "input representation", place);
+    if (!parametersOf(tree, forms, frame, body, inputs)) return internal("input representation", place);
     const ending = new Ending(tree, instance.code, frame, program, move(outline));
     const closures = new Closures(tree, frame, instance.code, statements);
     const writer = new Writer(frame, move(ending), move(closures), move(suspension));
@@ -127,7 +128,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const effects = new Effects(instance.code.facts.fails, waits, yields, attributes, inline);
     const functionRow = new Routine(instance.name, parameters, result, block, effects);
     if (!direct) tree.items.add(functionRow);
-    else if (!emitCursor(tree, functionRow, locals)) return unsupported("RUST", "cursor loop", place);
+    else if (!emitCursor(tree, functionRow, locals)) return internal("cursor loop", place);
     return null;
 }
 

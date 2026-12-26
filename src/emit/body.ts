@@ -1,3 +1,4 @@
+import { internal } from "../selection/diagnostic.js";
 import { update } from "./slots/entry.js";
 import { wayClosed, wayCompleted, wayLeft, wayReleased, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
 import { failure } from "@program/targets/exits";
@@ -19,7 +20,7 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer
 import { Block } from "@core/storage/block";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
 import { extension } from "./slots/append.js";
 import { assembled, literal } from "./slots/literal.js";
@@ -79,7 +80,7 @@ export class Writer {
             }
             if (is<Begin>(op) && !this.frame.building(op.result)) {
                 const object = literal(tree, this.frame, program, code, new Block(block.first + i, block.count - i));
-                if (object === null) return unsupported("RUST", "literal value", siteOf(program, row.origin));
+                if (object === null) return internal("literal value", siteOf(program, row.origin));
                 out.append(tree.addStatement(object.statement));
                 for (let n: uint32 = 0; n < object.last; n += 1) {
                     this.ending.flags.on(tree, code.body.rows.operation(block, i + n), wayCompleted, out);
@@ -92,18 +93,18 @@ export class Writer {
                 if (reason !== null) return reason;
                 if (this.ending.needed(id)) {
                     const end = this.ending.write(tree, program, code, id, null);
-                    if (end === null) return unsupported("RUST", "scope cleanup", siteOf(program, row.origin));
+                    if (end === null) return internal("scope cleanup", siteOf(program, row.origin));
                     out.append(tree.addStatement(end));
                 }
             } else {
                 const statement = is<Await>(op) ? this.suspension.wait(tree, this.frame, code, block, i) : this.operation(tree, program, code, id);
-                if (statement === null) return unsupported("RUST", "operation in a function", siteOf(program, row.origin));
+                if (statement === null) return internal("a verified operation", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
                 const action = is<Call>(op) && !this.suspension.immediate(code, block, i)
                     ? this.suspension.launch(tree, program, code, id.position, statement) : statement;
-                if (action === null) return unsupported("RUST", "started task at a library boundary", siteOf(program, row.origin));
+                if (action === null) return internal("the binding for a started task", siteOf(program, row.origin));
                 const end = this.ending.write(tree, program, code, id, action);
-                if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
+                if (end === null) return internal("conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
                 if (!is<Leave>(op) && !code.facts.operations.at(id).completes) {
                     const stop = noSuccess(tree);
@@ -122,7 +123,7 @@ export class Writer {
         }
         if (!this.ending.needed(id)) return null;
         const end = this.ending.write(tree, program, code, id, null);
-        if (end === null) return unsupported("RUST", "cleanup after a marker", siteOf(program, row.origin));
+        if (end === null) return internal("cleanup after a marker", siteOf(program, row.origin));
         out.append(tree.addStatement(end));
         return null;
     }

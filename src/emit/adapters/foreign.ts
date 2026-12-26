@@ -1,10 +1,11 @@
+import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import { findUnits, lastUnits, sliceUnits, unitLength } from "@platform/strings";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Link, Links } from "../../selection/links.js";
 import { externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
@@ -29,7 +30,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
         const type = contentType(tree, forms, input.type, input.content, true);
-        if (type === null) return unsupported("RUST", "native argument", site);
+        if (type === null) return internal("native argument", site);
         const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         const variable = tree.expressions.add(new Variable(name));
@@ -38,12 +39,12 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         argumentsList.append(value);
     }
     const result = contentType(tree, forms, signature.result, signature.content, false);
-    if (result === null) return unsupported("RUST", "native result", site);
+    if (result === null) return internal("native result", site);
     const args = tree.expressions.run(argumentsList);
     const place = placeText(program, external.origin);
     const resultForm = links.conversion(link, signature.inputs.count);
     const target = foreignName(tree, forms, id, link.path, resultForm);
-    if (target === null) return unsupported("RUST", "native type argument", site);
+    if (target === null) return internal("native type argument", site);
     let rows = new IdList<Statement>();
     const native = tree.expressions.add(new Foreign(target, args));
     let value = tree.expressions.add(new NativeResult(native, link.error, place, false));

@@ -61,7 +61,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         view.ts               the classes behind each interface
       selection/              what is emitted, into which file, under which name
         arguments.ts          native class arguments, release plans and bounds at the use
-        closures.ts           the names of the arrows and of their environments (not written yet)
+        diagnostic.ts         failed compiler invariants with their original sites
         constructors.ts       which functions are constructors, and of which struct
         exports.ts            the functions that a caller of the output can use
         links.ts              external operations and what implements them

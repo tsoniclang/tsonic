@@ -154,7 +154,7 @@ A refusal has a code, a reason, a remedy and, where a source caused it, a site. 
 | RUST_EXPORT | the selection has no function or two functions have one name in one module | `selection/exports` |
 | RUST_VERSION | a required Rust tool is missing or too old, a declared version is incompatible, a signature format is unknown, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
 | RUST_ATTRIBUTE | unsupported marker, layout requirement or C boundary | `layout/attributes`, `emit/routine` |
-| RUST_UNSUPPORTED | something that this target does not have yet. No finished version uses it. | `Refusal` of the shared compiler |
+| RUST_INTERNAL | a compiler invariant failed. The API retains the operation site when present. The command stops with an internal failure before writing output. | `selection/diagnostic` |
 
 **Limits of the platform**
 

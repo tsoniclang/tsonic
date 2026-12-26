@@ -1,3 +1,4 @@
+import { internal } from "../../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { localField } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
@@ -12,7 +13,7 @@ import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
-import { siteOf, unsupported, Refusal } from "@program/targets/refusal";
+import { siteOf, Refusal } from "@program/targets/refusal";
 import { identity, structName } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { schedule } from "../releases/step.js";
@@ -34,18 +35,21 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindInterface)) {
-            if (!trait(tree, typesOf, type, structs.deliveries)) return unsupported("RUST", "interface delivery", null);
+            if (!trait(tree, typesOf, type, structs.deliveries)) {
+                const view = program.rows.interfaceLayout(type);
+                return internal("interface delivery", view === null ? null : siteOf(program, view.origin));
+            }
             continue;
         }
         if (program.types.kind(type).same(kindCallable)) {
-            if (!arrow(tree, typesOf, type)) return unsupported("RUST", "function signature", null);
+            if (!arrow(tree, typesOf, type)) return internal("function signature", null);
             continue;
         }
         if (program.types.kind(type).same(kindMap)) {
             continue;
         }
         if (tagged(program, type)) {
-            if (!variant(tree, program, type, forms, reach)) return unsupported("RUST", "union payload", null);
+            if (!variant(tree, program, type, forms, reach)) return internal("union payload", null);
             continue;
         }
         const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
@@ -55,7 +59,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
                 const arg = nativeArgument(tree, typesOf, program.types.argument(type, j));
-                if (arg === null) return unsupported("RUST", "native class type argument", site);
+                if (arg === null) return internal("native class type argument", site);
                 args.append(tree.types.add(arg));
             }
             const run = tree.types.run(args);
@@ -65,12 +69,12 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
         const method = releaseMethod(tree, program, forms, reach, type);
         if (is<Refusal>(method)) return method;
         const fields = program.rows.fieldsOf(type);
-        if (fields === null) return unsupported("RUST", "aggregate layout", site);
+        if (fields === null) return internal("aggregate layout", site);
         let types = new IdList<Type>();
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const field = program.rows.fields.at(program.rows.pool.at(fields, j));
             const form = contentType(tree, typesOf, field.type, field.content, false);
-            if (form === null) return unsupported("RUST", "field type", site);
+            if (form === null) return internal("field type", site);
             types.append(tree.types.add(form));
         }
         const run = tree.types.run(types);
@@ -103,13 +107,13 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach:
         body.append(tree.addStatement(instance.code.facts.fails ? new Attempt(call, true) : new Evaluate(call)));
     }
     if (recursive) {
-        if (!schedule(tree, program, layout.releasing, type, body)) return unsupported("RUST", "recursive field release", site);
+        if (!schedule(tree, program, layout.releasing, type, body)) return internal("recursive field release", site);
         return new Cleanup(tree.block(body), layout.releasing.throws(type), true);
     }
     if (cleanup === null) return null;
     for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
         const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
-        if (!is<FieldPart>(part)) return unsupported("RUST", "non-field release", site);
+        if (!is<FieldPart>(part)) return internal("the struct field cleanup invariant", site);
         if (!layout.releasing.has(part.type)) continue;
         const value = tree.expressions.add(new Field(receiver, localField(part.position)));
         body.append(tree.addStatement(layout.releasing.throws(part.type) ? new Attempt(value, false) : new Destroy(value, false)));

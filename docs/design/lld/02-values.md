@@ -377,7 +377,7 @@ shared diagnostic. No attribute executes or changes ownership or cleanup. Only
 `@reference`, `@drop` and `@finish` use the prefix form. The shared
 compiler diagnoses site errors and illegal markers. Rust reports unavailable
 representations at the selected operation and unsupported imported attributes
-at their use. Use `RUST_UNSUPPORTED` only during implementation.
+at their use with `RUST_ATTRIBUTE`.
 
 Check indexed reads and writes with effectful operands, nested bounds,
 test-mode faults and a release on overwrite. Compare attribute output
