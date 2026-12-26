@@ -31,6 +31,10 @@ test("only participating backends import WGSL and each host type has one identit
     for (const text of files.values()) assert.doesNotMatch(text, /from "\.\.\//);
 });
 
+function deviceBody(source) {
+    return source.slice(source.indexOf("fn device0("), source.indexOf("override threadsX"));
+}
+
 function shader(name, half = false, excluded = false) {
     const text = client.closed(name, half, excluded, 0);
     const features = [];
@@ -50,6 +54,7 @@ test("closed float arithmetic keeps conversion and bounds faults", () => {
 test("feature selection removes unused half types and enables", () => {
     const no = shader("choice");
     assert.doesNotMatch(no, /f16/);
+    assert.equal(deviceBody(no), "fn device0() {\nvar jump:u32; var resumeLoop:bool;\n}\n");
     const yes = shader("choice", true);
     assert.match(yes, /^enable f16;/);
     assert.equal(yes.match(/enable f16;/g).length, 1);
@@ -74,12 +79,18 @@ test("wide arithmetic preserves both words and needs the feature", () => {
 
 test("packed captures use aligned shader offsets", () => {
     const text = shader("captures", true);
+    assert.equal(deviceBody(text), [
+        "fn device0(a0: u32, a1: f16, a2: u64) {",
+        "var v0: u32;", "var v1: f16;", "var v2: u64;",
+        "v0 = a0;", "v1 = a1;", "v2 = a2;",
+        "var jump:u32; var resumeLoop:bool;", "}", "",
+    ].join("\n"));
     assert.ok(text.includes("device0(decode0(0u), decode1(2u), decode2(8u));"));
     assert.ok(text.includes("read_captures(p + 4u, 4294967295u)"));
 });
 
 test("linked errors map to the native bytes and the selected call", () => {
-    assert.match(shader("link"), /fn device0\(\) \{[\s\S]*linked\(\);/);
+    assert.equal(deviceBody(shader("link")), "fn device0() {\nvar jump:u32; var resumeLoop:bool;\nlinked();\n}\n");
     assert.equal(client.closed("missing", false, false, 0), "Missing or ambiguous shader link at 0");
     const invalid = client.closed("invalid", false, false, 0);
     const error = validate(invalid);

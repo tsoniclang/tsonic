@@ -5,8 +5,12 @@ import { opPower, opComplement, opNegate, opAdd, opSubtract, opMultiply, opDivid
     opShiftLeft, opShiftRight, opShiftRightUnsigned } from "../syntax/tokens/operators.js";
 import { Kind, kindInt64, kindUInt64, kindBoolean, kindIndex, kindInt8, kindInt16, kindInt32, kindUInt8, kindUInt16, kindUInt32,
     kindFloat16, kindFloat32, kindVoid } from "../types/domains/domains.js";
-import { type Relation, relationEqual, relationLess, relationGreater, relationLessEqual, relationGreaterEqual,
+import { type Fault, faultConversionRange, faultShiftRange, faultOverflow, faultZeroDivisor, type Relation, relationEqual, relationLess, relationGreater, relationLessEqual, relationGreaterEqual,
     modeChecked } from "../types/domains/operators.js";
+
+function join(a: string, b: string, c: string, d: string, e: string): string {
+    return concat(concat(a, b), concat(c, concat(d, e)));
+}
 
 export function scalar(kind: Kind): string | null {
     if (kind.same(kindInt64)) return "i64";
@@ -30,12 +34,13 @@ export function bits(kind: Kind): uint32 {
 export function narrow(_type: string, width: uint32, value: string): string {
     if (width >= 32) return value;
     const shift = 32 - width;
-    return concat(concat(concat(concat(concat(concat("(((", value), ") << "), decimal(shift)), "u) >> "), decimal(shift)), "u)");
+    const left = join("(((", value, ") << ", decimal(shift), "u)");
+    return join(left, " >> ", decimal(shift), "u", ")");
 }
 
 export function pair(type: string, high: string, low: string): string {
     const upper = concat("(u64(", concat(high, ") << 32u)"));
-    return concat(type, concat("(", concat(upper, concat(" | u64(", concat(low, "))")))));
+    return join(type, "(", upper, " | u64(", concat(low, "))"));
 }
 
 function unsigned(type: string): boolean { return type === "u32" || type === "u64"; }
@@ -74,8 +79,10 @@ export function relation(test: Relation): string {
 export class Calculation implements ImplicitlyCopyable {
     readonly value: string;
     readonly invalid: string;
-    readonly fault: string;
-    constructor(value: string, invalid: string, fault: string) {
+    readonly fault: Fault | null;
+    overflow: string;
+    constructor(value: string, invalid: string, fault: Fault | null) {
+        this.overflow = "";
         this.value = value;
         this.invalid = invalid;
         this.fault = fault;
@@ -108,46 +115,50 @@ function overflow(op: string, type: string, a: string, b: string, value: string)
     if (op === "+" || op === "-") {
         const left = concat(a, concat(" ^ ", op === "+" ? value : b));
         const right = concat(op === "+" ? b : a, concat(" ^ ", value));
-        return concat("((", concat(left, concat(") & (", concat(right, ")) < 0"))));
+        return join("((", left, ") & (", right, ")) < 0");
     }
     const min = minimum(type === "i64" ? 64 : 32);
-    const special = concat(b, concat(" == -1 && ", concat(a, concat(" == ", min))));
+    const special = join(b, " == -1 && ", a, " == ", min);
     const quotient = concat(value, concat(" / ", b));
-    const other = concat(b, concat(" != 0 && ", concat(quotient, concat(" != ", a))));
-    return concat("(", concat(special, concat(") || (", concat(other, ")"))));
+    const other = join(b, " != 0 && ", quotient, " != ", a);
+    return join("(", special, ") || (", other, ")");
 }
 
 export function arithmetic(row: Arithmetic, kind: Kind, a: string, b: string): Calculation | null {
     const type = scalar(kind);
     if (type === null) return null;
     if ((type === "f32" || type === "f16") && row.operator.same(opPower)) {
-        return new Calculation(concat("pow(", concat(a, concat(", ", concat(b, ")")))), "", "");
+        return new Calculation(concat("pow(", concat(a, concat(", ", concat(b, ")")))), "", null);
     }
     const op = symbol(row);
     if (op === null) return null;
     const width = bits(kind);
     const exact = row.policy.same(modeChecked);
-    const expr = concat(concat(concat(concat(concat(concat("(", a), " "), op), " "), b), ")");
-    if (type === "f32" || type === "f16") return new Calculation(expr, "", "");
+    const expr = join("(", a, concat(" ", op), concat(" ", b), ")");
+    if (type === "f32" || type === "f16") return new Calculation(expr, "", null);
     let result = narrow(type, width, expr);
     if (op === "/" || op === "%") {
+        let division = new Calculation(result, concat(b, " == 0"), faultZeroDivisor);
         if (!unsigned(type) && exact && op === "/") {
-            const min = minimum(width);
-            return new Calculation(result, concat(concat(concat(concat(concat(concat(concat(b, " == 0 || ("), a), " == "), min), " && "), b), " == -1)"), "division");
+            division.overflow = join(a, " == ", minimum(width), " && ", concat(b, " == -1"));
         }
-        return new Calculation(result, concat(concat(concat(b, " == "), type), "(0)"), "division");
+        return division;
     }
     if (op === "<<" || op === ">>") {
         if (row.operator.same(opShiftRightUnsigned) && !unsigned(type)) {
-            const masked = width === 64 ? concat("u64(", concat(a, ")")) : width === 32 ? concat(concat("u32(", a), ")") : concat(concat(concat(concat("(u32(", a), ") & "), width === 16 ? "65535u" : "255u"), ")");
-            result = narrow(type, width, concat(concat(concat(concat(concat(type, "("), masked), " >> "), b), ")"));
+            const cast = width === 64 ? "u64(" : "u32(";
+            let masked = concat(cast, concat(a, ")"));
+            if (width < 32) masked = join("(", masked, " & ", width === 16 ? "65535u" : "255u", ")");
+            result = narrow(type, width, join(type, "(", masked, " >> ", concat(b, ")")));
         }
-        const check = exact && op === "<<" ? concat(concat(concat(concat(concat(concat(" || ((", result), " >> "), b), ") != "), a), ")") : "";
-        return new Calculation(result, concat(concat(concat(concat(b, " >= "), decimal(width)), "u"), check), "shift");
+        const limit = concat(b, concat(" >= ", concat(decimal(width), "u")));
+        let shift = new Calculation(result, limit, faultShiftRange);
+        if (exact && op === "<<") shift.overflow = join("(", result, " >> ", b, concat(") != ", a));
+        return shift;
     }
-    if (!exact || (op !== "+" && op !== "-" && op !== "*")) return new Calculation(result, "", "");
+    if (!exact || (op !== "+" && op !== "-" && op !== "*")) return new Calculation(result, "", null);
     const bad = width >= 32 ? overflow(op, type, a, b, expr) : concat(concat(result, " != "), expr);
-    return new Calculation(result, bad, "overflow");
+    return new Calculation(result, bad, faultOverflow);
 }
 
 function outsideFloat(value: string, unsigned: boolean, width: uint32): string {
@@ -167,10 +178,10 @@ export function conversion(row: Convert, kind: Kind, value: string): Calculation
     if (type === null) return null;
     const width = bits(kind);
     const expression = narrow(type, width, concat(type, concat("(", concat(value, ")"))));
-    if (!row.fails) return new Calculation(expression, "", "");
+    if (!row.fails) return new Calculation(expression, "", null);
     if (row.from.label === "Float32" || row.from.label === "Float16") {
         const invalid = outsideFloat(value, unsigned(type), width);
-        return new Calculation(expression, invalid, "conversion");
+        return new Calculation(expression, invalid, faultConversionRange);
     }
     const source = scalar(new Kind(row.from));
     if (source === null) return null;
@@ -178,7 +189,7 @@ export function conversion(row: Convert, kind: Kind, value: string): Calculation
     let invalid = concat(back, concat(" != ", value));
     if (unsigned(source) && !unsigned(type)) invalid = concat(invalid, concat(" || ", concat(expression, " < 0")));
     if (!unsigned(source) && unsigned(type)) invalid = concat(invalid, concat(" || ", concat(value, " < 0")));
-    return new Calculation(expression, invalid, "conversion");
+    return new Calculation(expression, invalid, faultConversionRange);
 }
 
 export function unary(row: Unary, kind: Kind, value: string): Calculation | null {
@@ -187,9 +198,9 @@ export function unary(row: Unary, kind: Kind, value: string): Calculation | null
     const width = bits(kind);
     const sign = row.operator.same(opComplement) ? "~" : row.operator.same(opNegate) ? (unsigned(name) ? "0 - " : "-") : "";
     const expression = narrow(name, width, concat(sign, concat("(", concat(value, ")"))));
-    if (!row.fails) return new Calculation(expression, "", "");
+    if (!row.fails) return new Calculation(expression, "", null);
     const min = minimum(width);
-    return new Calculation(expression, concat(value, unsigned(name) ? " != 0" : concat(" == ", min)), "overflow");
+    return new Calculation(expression, concat(value, unsigned(name) ? " != 0" : concat(" == ", min)), faultOverflow);
 }
 
 // Each multiplication is checked at the source width. The final bit needs no square.
@@ -209,7 +220,7 @@ export function power(row: Arithmetic, kind: Kind, a: string, b: string): string
     if (type === null || type === "f32" || type === "f16") return null;
     const width = bits(kind);
     const exact = row.policy.same(modeChecked);
-    let text = concat("{ var base = ", concat(a, concat("; var exponent = ", concat(b, "; "))));
+    let text = join("{ var base = ", a, "; var exponent = ", b, "; ");
     text = concat(text, concat("var acc = ", concat(type, "(1); var failed = false;")));
     text = concat(text, "loop { if (exponent == 0u) { break; } if ((exponent & 1u) == 1u) { ");
     text = concat(text, product(type, width, false, exact));

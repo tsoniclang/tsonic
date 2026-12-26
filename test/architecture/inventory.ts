@@ -7,6 +7,8 @@ export const host = [
 export const standalone = ["platform/catalog.ts"];
 export const wgsl = [
     "wgsl/body.ts",
+    "wgsl/construction.ts",
+    "wgsl/control.ts",
     "wgsl/faults.ts",
     "wgsl/index.ts",
     "wgsl/layout.ts",

@@ -1,3 +1,4 @@
+import { faultBounds } from "@types/domains/operators";
 import { zeros } from "@base/identity/uint32-vector";
 import { KernelPlan } from "@program/rows/kernel-checks";
 import { Id } from "@base/identity/id";
@@ -58,10 +59,15 @@ export function notes(): boolean {
     const at = new Location(0, 0, new Origin(new Id<Node>(0), roleWritten));
     let faults = new Faults();
     let tree = new Tree(1);
-    faults.note(tree, at, "bounds");
+    faults.note(tree, at, faultBounds);
     if (rowCount(faults.sites) !== 1 || tree.failure !== null) return false;
-    tree.line(at, "return;");
-    return tree.failure !== null && faults.register(at, "literal") === 2;
+    const bounds = rowAt(faults.sites, 0);
+    if (bounds.message !== faultBounds.text) return false;
+    faults.literal(tree, at, "bounds");
+    const literal = rowAt(faults.sites, 1);
+    const fault = literal.kind;
+    return tree.failure !== null && fault !== null && fault.label === "Throw" && literal.message === "bounds"
+        && faults.register(at, null) === 3;
 }
 
 export function lanes(): boolean {

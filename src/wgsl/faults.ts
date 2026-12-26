@@ -1,3 +1,4 @@
+import { type Fault, faultThrow } from "../types/domains/operators.js";
 import { concat, decimal } from "./tree.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
@@ -5,27 +6,27 @@ import { type Location, type Tree } from "./tree.js";
 
 export class Site implements ImplicitlyCopyable {
     readonly at: Location;
-    readonly kind: string;
+    readonly kind: Fault | null;
     readonly message: string;
-    constructor(at: Location, kind: string, message: string) { this.at = at; this.kind = kind; this.message = message; }
+    constructor(at: Location, kind: Fault | null, message: string) { this.at = at; this.kind = kind; this.message = message; }
 }
 
 export class Faults {
     sites: List<Site>;
     constructor() { this.sites = createList<Site>(); }
 
-    register(this: mut<Faults>, at: Location, kind: string): uint32 {
-        appendRow(this.sites, new Site(at, kind, kind));
+    register(this: mut<Faults>, at: Location, kind: Fault | null): uint32 {
+        appendRow(this.sites, new Site(at, kind, kind === null ? "" : kind.text));
         return rowCount(this.sites);
     }
 
     literal(this: mut<Faults>, tree: mut<Tree>, at: Location, message: string): void {
-        appendRow(this.sites, new Site(at, "fail", message));
+        appendRow(this.sites, new Site(at, faultThrow, message));
         tree.line(at, concat(concat("note(", decimal(rowCount(this.sites))), "u);"));
     }
 
-    note(this: mut<Faults>, tree: mut<Tree>, at: Location, message: string): void {
-        const id = this.register(at, message);
+    note(this: mut<Faults>, tree: mut<Tree>, at: Location, fault: Fault): void {
+        const id = this.register(at, fault);
         tree.line(at, concat(concat("note(", decimal(id)), "u);"));
     }
 }

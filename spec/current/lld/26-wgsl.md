@@ -1,6 +1,6 @@
 # 26. Shared WGSL translation
 
-C# and Rust use the same optional component of tsonic. Part 25 decides which kernels are legal and publishes their closed instances. This part decides whether a selected instance has a faithful [WGSL](https://www.w3.org/TR/WGSL/) implementation. It introduces no language rules. Neither the compiler front end nor another target imports this component.
+The optional WGSL translator belongs to tsonic. Rust host integration is a proposal. The GPU package has no C# target, so ordinary package selection rejects that import. Part 25 decides which kernels are legal and publishes their closed instances. This part decides whether a selected instance has a faithful [WGSL](https://www.w3.org/TR/WGSL/) implementation. It introduces no language rules. Neither the compiler front end nor another target imports this component.
 
 ## 1. Files
 
@@ -15,8 +15,10 @@ Paths are relative to `src/` and omit `.ts`.
 | wgsl/selection | Closed calls, guards, fragments and dependencies | Source reachability and feature inference |
 | wgsl/layout | Byte layout, views and binding requirements | Host memory layout and allocation |
 | wgsl/tree | Typed declaration, statement, expression and place rows | Source syntax and host trees |
-| wgsl/body | Structured control, transfers and fixed calls | Host cleanup |
-| wgsl/numbers | Exact operations, rounding and conversions | Changing numeric policy |
+| wgsl/body | Selected blocks, local declarations and fixed calls | Host cleanup |
+| wgsl/construction | Transfers, loan scratch, aggregate construction and union widening | Source ownership proofs |
+| wgsl/control | Tests, bounds, loop exits and returns | Source reachability |
+| wgsl/numbers | Integer checks, native floating operations and conversions | Changing numeric policy |
 | wgsl/memory | Address spaces, checks, scratch and atomic access | Proving source loans |
 | wgsl/faults | Note protocol and site table | Waiting for completion |
 | wgsl/validate | Representation checks and validation of selected shader combinations | Rechecking source legality |
@@ -42,7 +44,7 @@ Paths are relative to `src/` and omit `.ts`.
 
 ## 4. Layout and access
 
-A layout records logical type, encoding, size, alignment, array stride, field offsets, arm layouts and native leaves. Use little-endian bytes. Compute with checked wide arithmetic. Round each field start up to its alignment and round aggregate size up to the largest alignment. Array stride is the aligned element size. Repeat lanes in index order even for non-native vector widths. Keep this transfer layout invariant across specializations, uploads, copies and readback.
+A layout records logical type, encoding, size, alignment, array stride, field offsets, arm layouts and native leaves. Use little-endian bytes. Compute with checked wide arithmetic. Round each field start up to its alignment and round aggregate size up to the largest alignment. Array stride is the aligned element size. Repeat vector elements in index order even for non-native vector widths. Keep this transfer layout invariant across specializations, uploads, copies and readback.
 
 | Value | Encoding |
 | --- | --- |
@@ -59,7 +61,7 @@ Use atomic words throughout potentially contested storage, including group memor
 
 ## 5. Execution and checks
 
-Check dimensions, products, group storage and device limits before dispatch. Coordinates and flattened indices are uint32 with x fastest. Keep explicit groups intact. For each, eachPlane and eachSpace with group participation use divisors of every nonempty extent. Only independent invocations may skip tail lanes. Empty work preserves queue order. A group barrier orders both storage and workgroup accesses within that group. Collectives preserve participation and fixed combiner order. Use actual active lanes and subgroup size.
+Check dimensions, products, group storage and device limits before dispatch. Coordinates and flattened indices are uint32 with x fastest. Keep explicit groups intact. For each, eachPlane and eachSpace with group participation use divisors of every nonempty extent. Only independent invocations may return early outside the requested extent. Empty work preserves queue order. A group barrier orders both storage and workgroup accesses within that group. Collectives preserve participation and fixed combiner order. Use the active invocations and the actual subgroup size.
 
 Use native WGSL float32 arithmetic and builtins. Use native float16 with the shader-f16 feature and the f16 enable directive. Do not emulate floating arithmetic or require bit agreement between devices. The GPU package chapter describes the accuracy of each operation and the limits on exceptional values. Keep float-to-integer range checks before conversion, widening a half to float32 for the check.
 
@@ -75,7 +77,7 @@ Use the selected instance's noted site and the supplied devicePlace for native c
 
 ## 6. Refusals
 
-Keep KERNEL01 through KERNEL06 with part 25. Missing or ambiguous native links use CSHARP_LINK or RUST_LINK. For each static restriction below issue CSHARP_KERNEL or RUST_KERNEL at the responsible use. A provider may exclude an optional path only when its feature answer rules it out.
+Keep KERNEL01 through KERNEL06 with part 25. Missing or ambiguous native links use RUST_LINK. For each static restriction below issue RUST_KERNEL at the responsible use. A provider may exclude an optional path only when its feature answer rules it out.
 
 | Selected requirement | Refuse when |
 | --- | --- |
@@ -85,15 +87,15 @@ Keep KERNEL01 through KERNEL06 with part 25. Missing or ambiguous native links u
 | Intergroup fence | The operation needs ordering across groups within one dispatch. Group barriers cannot implement it. |
 | Wide integers, floating formats, conversions or math | The selected operation requires float64, bfloat16 arithmetic, unavailable integer width or a missing device operation. Native floating accuracy is never a reason for refusal. |
 | Atomic or packed update | Width, ordering, alignment or coherent alias access cannot be expressed. |
-| Waves, tiles or printing | Required lane operations, matrix behavior or observable output lack a complete provider implementation. |
+| Waves, tiles or printing | Required subgroup operations, matrix behavior or observable output lack a complete provider implementation. |
 | Shader or resources | A fixed limit is exceeded or the complete linked module fails validation. Map to the responsible declaration or call. |
 
 Missing adapter features, dynamic overlap, invalid dimensions and device-specific limits give a launch Error before submission. A checked device fault reaches the wait. Never substitute CPU execution. Temporary target incompleteness uses the target's development refusal.
 
 ## 7. Offline validation
 
-Both targets supply the same validator using Naga 29.0.3 with wgsl-in. Parse each complete selected module and validate it with all validation flags and only the allowed capabilities. Report UTF-8 byte offsets. Map each refusal to its source operation or native input and caller. Keep this tool in the compiler distribution. It needs no device.
+Validate offline with Naga 29.0.3 with wgsl-in. Pass the selected requirements alongside the shader text. Parse each complete selected module and validate it with all validation flags and only the allowed capabilities. Report UTF-8 byte offsets. Map each refusal to its source operation or native input and caller. Keep this tool in the compiler distribution. It needs no device.
 
 ## 8. Evidence
 
-Compare both targets' fragments, layouts, requirements and mapped sites for identical requests. Exercise both feature answers, nested fixed captures, recursive and unreachable helpers, multiple callbacks, a bad native span and every refusal above. Check golden bytes for nested alternatives, signed narrow lanes, padding, empty views and non-native vectors. Race neighbouring packed writes and check old atomic values. Test a failed loan followed by another bound on the same index, a fault before a barrier, non-divisible extents, failed wait then reuse, and host mutation after submission. Separate offline validation from provider execution. Version 0.2.0 had no shared WGSL component.
+Compare generated fragments, layouts, requirements and mapped sites for identical requests. Exercise both feature answers, nested fixed captures, recursive and unreachable helpers, multiple callbacks, a bad native span and every refusal above. Check golden bytes for nested alternatives, narrow signed elements, padding, empty views and non-native vectors. Race neighbouring packed writes and check old atomic values. Test a failed loan followed by another bound on the same index, a fault before a barrier, non-divisible extents, failed wait then reuse, and host mutation after submission. Separate offline validation from provider execution. Version 0.2.0 had no shared WGSL component.

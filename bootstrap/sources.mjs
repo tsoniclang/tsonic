@@ -111,6 +111,8 @@ export const sources = [
 // Added only to a backend which opts in. The frontend root list stays unchanged.
 export const wgsl = [
     "wgsl/body.ts",
+    "wgsl/construction.ts",
+    "wgsl/control.ts",
     "wgsl/faults.ts",
     "wgsl/index.ts",
     "wgsl/layout.ts",

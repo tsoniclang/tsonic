@@ -1,8 +1,16 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const executable = process.env.TSONIC_WGSL_VALIDATOR ??
-    fileURLToPath(new URL("../../.temp/wgsl/debug/tsonic-wgsl", import.meta.url));
+function build() {
+    const root = fileURLToPath(new URL("../../", import.meta.url));
+    const target = join(root, ".temp", "wgsl");
+    execFileSync("cargo", ["build", "--quiet", "--locked", "--manifest-path",
+        join(root, "tools/wgsl/Cargo.toml"), "--target-dir", target], { cwd: root });
+    return join(target, "debug", "tsonic-wgsl");
+}
+
+const executable = process.env.TSONIC_WGSL_VALIDATOR ?? build();
 
 export function validate(input, features = []) {
     const result = spawnSync(executable, features, { input, encoding: "utf8" });
