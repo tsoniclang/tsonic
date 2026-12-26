@@ -24,7 +24,7 @@ import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
 import { checkExpression } from "../expressions/spine.js";
-import { resolve, sizeHint } from "../inputs/static.js";
+import { resolve } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
 
@@ -145,7 +145,7 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const source = is<Local>(data) ? data.value.of(node) : node;
     const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
-    const expected = annotation === null ? sizeHint(context, node, source) : context.headers.typeAt(annotation);
+    const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) return null;

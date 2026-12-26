@@ -1,4 +1,3 @@
-import { Conditional } from "../../syntax/nodes/expression.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -16,19 +15,13 @@ import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.j
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { kindBoolean, kindUInt32, kindUnion } from "../../types/domains/domains.js";
+import { kindBoolean, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId, Required, StaticRead } from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
 import type { Context } from "../context/context.js";
-
-// A question and its enclosing body give the arms of an unannotated size the same context.
-export function sizeHint(context: Context, node: NodeId, source: NodeId): TypeId | null {
-    if (!context.bindings.inputLocal(node) && !context.bindings.computedExtent(node)) return null;
-    return is<Conditional>(context.bindings.syntax().production(source)) ? context.headers.types().existingPrimitive(kindUInt32) : null;
-}
 
 // Whether a value of the type can be a static argument.
 function scalar(types: Types, type: TypeId): boolean { return types.kind(type).numeric() || types.kind(type).same(kindBoolean); }

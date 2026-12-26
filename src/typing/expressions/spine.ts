@@ -47,7 +47,7 @@ import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { waitingArrow } from "../calls/waiting.js";
 import { Operands, Request } from "../choices/operands.js";
 import { binaryOperator, secondType } from "../values/operators.js";
-import { decisive, recall, sizeHint } from "../inputs/static.js";
+import { decisive, recall } from "../inputs/static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -491,8 +491,9 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         const node = direct ? target : context.headers.input(target, i);
         if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) continue;
         const first = rows.expressions.count();
-        const expected = sizeHint(context, node, node);
-        const id = checkExpression(context, rows, new Request(node, expected, false, false), reports);
+        const hint = is<Conditional>(context.bindings.syntax().production(node))
+            ? context.headers.types().existingPrimitive(kindUInt32) : null;
+        const id = checkExpression(context, rows, new Request(node, hint, false, false), reports);
         if (id === null || rows.faulty()) return;
         const type = rows.expressions.at(id).type;
         const meaning = rows.expressions.at(id).meaning;

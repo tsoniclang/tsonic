@@ -23,7 +23,7 @@ import { Request } from "../choices/operands.js";
 import { named } from "../patterns/bindings.js";
 import { mayLend, rights, writable } from "../places/places.js";
 import { Grant } from "../places/transfers.js";
-import { resolve, sizeHint } from "../inputs/static.js";
+import { resolve } from "../inputs/static.js";
 import { uncertain } from "../branches/releases.js";
 import { checkExpression, checkLock, sizes } from "../expressions/spine.js";
 import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
@@ -63,8 +63,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const required = annotation === null ? null : declaredType(context, annotation);
     const first = rows.expressions.count();
-    const expected = required ?? sizeHint(context, node, source);
-    const checked = checkExpression(context, rows, new Request(source, expected, false,false), reports);
+    const checked = checkExpression(context, rows, new Request(source, required, false,false), reports);
     if (checked === null) return null;
     const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
     const expression = required === null ? checked : held(context, rows, Grant.binding(written, required), checked, reports);

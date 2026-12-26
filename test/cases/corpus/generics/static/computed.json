@@ -217,10 +217,10 @@
         },
         {
           "name": "static-open-effects",
-          "source": ["function f<N extends comptime<uint32>>(): uint32 { const width = N === 0 ? 1 : N; const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<4>(); }"],
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const width: uint32 = N === 0 ? 1 : N; const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<0>() + f<4>(); }"],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call":"run","gives":4}]
+          "calls": [{"call":"run","gives":5}]
         },
         {
           "name": "static-open-shift",
