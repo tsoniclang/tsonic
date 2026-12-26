@@ -98,7 +98,8 @@ export class Visits {
     readonly launch: uint32;
     private rows: List<Visit>;
     private reached: PairIndex;
-    private calls: PairIndex;
+    // Includes calls back to a visit already on this path.
+    calls: PairIndex;
     callbacks: List<Invocation>;
 
     constructor(program: Program, bindings: Bindings, launch: uint32) {
@@ -307,13 +308,23 @@ class Trace {
         return recordAccess(plan, use, visits.bindings, reports);
     }
 
-    private parameter(this: mut<Trace>, visits: Visits, source: Source, position: uint32): boolean {
-        if (source.visit === 0) return false;
-        const step = visits.at(source.visit);
-        const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(step.parent)).body.rows;
-        const call = rows.operations.at(step.call).operation;
-        if (!is<Call>(call) || externalOfTarget(call.target) !== null) return false;
-        return this.add(step.parent, argument(rows, call, position), source.path, source.guard);
+    private parameter(this: mut<Trace>, visits: Visits, source: Source, position: uint32, plan: mut<KernelPlan>): boolean {
+        let found = false;
+        for (let i: uint32 = 0; i < visits.calls.count(); i += 1) {
+            if (visits.calls.valueAt(i) !== source.visit) continue;
+            const parent = visits.calls.leftAt(i);
+            const id = new Id<OperationRow>(visits.calls.rightAt(i));
+            const test = visits.guard(parent, id);
+            if (test === null) continue;
+            const guard = both(plan, source.guard, test);
+            if (guard === null) continue;
+            const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(parent)).body.rows;
+            const call = rows.operations.at(id).operation;
+            if (!is<Call>(call) || externalOfTarget(call.target) !== null) return false;
+            if (!this.add(parent, argument(rows, call, position), source.path, guard)) return false;
+            found = true;
+        }
+        return found;
     }
 
     private returned(this: mut<Trace>, visits: Visits, source: Source, id: OperationId, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
@@ -355,7 +366,10 @@ class Trace {
         const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(source.visit)).body.rows;
         if (!reports.admitWork(chargePublication, rows.operations.count(), visits.site(source.visit))) return false;
         const role = rows.slots.at(source.slot).role;
-        if (is<InputSlot>(role)) return this.parameter(visits, source, role.position);
+        if (is<InputSlot>(role)) {
+            if (!reports.admitWork(chargePublication, visits.calls.count(), visits.site(source.visit))) return false;
+            return this.parameter(visits, source, role.position, plan);
+        }
         if (is<CaptureSlot>(role)) return this.capture(visits, source, role.position, plan, reports);
         let found = false;
         for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {

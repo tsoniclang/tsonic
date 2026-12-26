@@ -189,6 +189,12 @@ always applies. An inconsistent guard contributes nothing. An operation
 on a device type requires the feature of that type. Atomic floating-point
 and 64-bit integer operations additionally require their own feature.
 
+The first receiver type argument of an `atomic` or `atomicBits` operation
+must be int32, uint32, int64 or uint64. The role `atomic` also accepts
+float32. Other elements give KERNEL02 at the reached call. Both roles need
+atomic64 for 64-bit integers. A floating-point atomic needs atomicFloat.
+Ordinary cell loads and stores have neither role.
+
 Trace a storage input back through whole transfers, parameters, captures
 and field selection. A use records the capture, the field path, the mode,
 the site and its feature guard. An ordinary read conflicts with any write
@@ -201,7 +207,10 @@ input through assignments, projected fields, parameters and captures.
 Combine the guard of the use with the guard of each contributing write or
 return and discard contradictory paths. Visit each combination of body
 visit, slot, field path and guard once per input. Charge the work of
-looking for writes and returns to publication.
+looking for writes and returns to publication. Follow every incoming
+call of a recursive instance until no new source remains. For a variable
+assigned more than once, count all its possible values regardless of
+statement order. Use distinct constants to keep unrelated accesses separate.
 
 A choice such as `at.read(at.index === 0 ? left : right)` keeps both buffers.
 The same holds when the choice is in a helper. A dynamic room used by

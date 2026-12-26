@@ -321,7 +321,7 @@ function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint3
         const size = types.bounds.binderDomain(head.declaration, 1);
         return size !== null && types.kind(size).same(kindUInt32);
     }
-    if (role === "atomic") return head.receiver !== null && head.owner !== null && types.argumentCount(head.owner) !== 0;
+    if (role === "atomic" || role === "atomicBits") return head.receiver !== null && head.owner !== null && types.argumentCount(head.owner) !== 0;
     if (role === "read" || role === "write" || role === "cells") return count !== 0;
     return true;
 }

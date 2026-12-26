@@ -291,7 +291,7 @@ export function factNamed(name: string, value: string): Fact | null {
         return truthNamed(value) === null ? null : new DeviceFact(name, value);
     }
     if (name === "deviceRole") {
-        if (value === "read" || value === "write" || value === "cells" || value === "shared" || value === "atomic" || value === "has"
+        if (value === "read" || value === "write" || value === "cells" || value === "shared" || value === "atomic" || value === "atomicBits" || value === "has"
             || value === "barrier" || value === "uniform" || value === "fail") return new DeviceFact(name, value);
         return null;
     }

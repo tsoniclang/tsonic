@@ -157,7 +157,7 @@ const sentences = [
     "KERNEL02", "This operation cannot run on a device. Move it outside the kernel or use a device operation.",
     "KERNEL03", "The kernel needs a known function. Pass an arrow or the name of a function at each call.",
     "KERNEL04", "Every thread of the group must reach this barrier. Use a condition that is the same for the whole group.",
-    "KERNEL05", "This storage is both read and changed by the kernel. Use cells for all accesses to it.",
+    "KERNEL05", "This storage is both read and changed by the kernel. Use cells for all accesses to it. A reassigned buffer counts for all its values. Use separate constants to distinguish them.",
     "KERNEL06", "Use a constant name for the feature or a constant message for the error.",
     "UNSAFE01", "Acknowledge this unsafe operation at the call site.",
     "UNSAFE02", "The unsafe acknowledgement must cover an eligible operation directly.",
