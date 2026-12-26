@@ -2,7 +2,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { nativeIterator } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
-import { constants } from "./values/constant.js";
+import { constants, lentConstants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
 import { Alternatives } from "../layout/view.js";
 import { dispatch } from "./types/dispatch.js";
@@ -25,7 +25,7 @@ import { variable } from "./slots/variable.js";
 import { Frame } from "./frame/frame.js";
 import { scope } from "./body.js";
 
-function instanceBody(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure, choices: Alternatives): Routine | Refusal {
+function reserve(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
     const at = siteOf(program, instance.origin);
     let result = layout.select(program, instance.signature.result);
     if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {
@@ -63,6 +63,12 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
         routine.captures.add(slot);
         routine.slots[slot].captured = true;
     }
+    return move(routine);
+}
+
+function instanceBody(program: Program, layout: Layout, instance: Instance | Closure, choices: Alternatives, routine: mut<Routine>): Refusal | null {
+    const at = siteOf(program, instance.origin);
+    const body: borrow<Body> = instance.code.body;
     const plan = new Plan(program, instance.code, layout, choices);
     const missing = releaseIssue(plan);
     if (missing !== null) return unsupported("CSHARP", missing, at);
@@ -70,25 +76,39 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
     const refused = scope(frame, rootScope(), body.root, routine);
     if (refused !== null) return refused;
     routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
-    return move(routine);
+    return null;
 }
 
-export function emitModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
+export function reserveModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
-    const choices = new Alternatives(program, reach);
     const bodies = new BodyList(program);
     for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
         const method = reach.bodies.at(i);
         const row = method < bodies.instances ?
-            instanceBody(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method)), choices) :
-            instanceBody(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)), choices);
+            reserve(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method))) :
+            reserve(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)));
         if (is<Refusal>(row)) return row;
         tree.methods.add(move(row));
     }
     const badData = constants(program, reach, layout, tree);
     if (badData !== null) return badData;
+    return move(tree);
+}
+
+export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+    const choices = new Alternatives(program, reach);
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+        const method = tree.methods[i].method;
+        const issue = method < bodies.instances ?
+            instanceBody(program, layout, program.rows.instances.at(new Id<InstanceKey>(method)), choices, tree.methods[i]) :
+            instanceBody(program, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)), choices, tree.methods[i]);
+        if (issue !== null) return issue;
+    }
+    const data = lentConstants(program, layout, tree);
+    if (data !== null) return data;
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
     stepped(program, layout, tree);
-    return move(tree);
+    return null;
 }

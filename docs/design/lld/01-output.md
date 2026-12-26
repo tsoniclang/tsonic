@@ -149,6 +149,7 @@ this list against the checkout in both directions.
         line.ts (not written yet)
         module.ts
         names.ts (not written yet)
+        native.ts
         numbers.ts
         statement.ts
         strength.ts (not written yet)
@@ -189,6 +190,16 @@ this list against the checkout in both directions.
           Number.cs
           NumberText.cs
           SmallFloat.cs
+        patterns/
+          Pattern.cs
+          PatternCreate.cs
+          PatternData.cs
+          PatternSets.cs
+          PatternIterator.cs
+          PatternRewrite.cs
+          PatternMatches.cs
+          PatternSearch.cs
+          PatternSteps.cs
         sharing/
           Atomic.cs
           Block.cs
@@ -206,21 +217,13 @@ this list against the checkout in both directions.
           Root.cs
           TextBlock.cs
         text/
+          Boundary.cs
           Case.cs
           Encoding.cs
           Format.cs
           Message.cs
           Parse.cs
           Parts.cs
-          Pattern.cs
-          PatternCreate.cs
-          PatternData.cs
-          PatternSets.cs
-          PatternIterator.cs
-          PatternRewrite.cs
-          PatternMatches.cs
-          PatternSearch.cs
-          PatternSteps.cs
           Position.cs
           Search.cs
           Text.cs
@@ -235,16 +238,16 @@ this list against the checkout in both directions.
         diagnostic.ts (not written yet)
         exports.ts
         kernels.ts (not written yet)
-        links.ts (not written yet)
-        modules.ts (not written yet)
-        names.ts (not written yet)
-        native.ts (not written yet)
+        links.ts
+        modules.ts
+        names.ts
+        native.ts
         options.ts
         structs.ts (not written yet)
         taken.ts (not written yet)
       tree/
         attribute.ts
-        binding.ts (not written yet)
+        binding.ts
         block.ts (not written yet)
         expression.ts
         intrinsic.ts (not written yet)
@@ -259,6 +262,7 @@ this list against the checkout in both directions.
         tree.ts
         type.ts
     command/
+      native.ts
       manifest.ts
       build.ts
       describe.ts

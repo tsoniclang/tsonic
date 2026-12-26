@@ -131,3 +131,25 @@ export function main(): void {
     }
     assert.doesNotMatch(readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8"), /ObsoleteAttribute/);
 });
+
+test("a reached local native function needs its source and shares one adapter", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp native "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { width } from "./render";
+export function main(): void {
+    if (width("😀") !== 2 || width("x") !== 1) throw new Error("bad conversion");
+}
+`);
+    writeFileSync(join(cwd, "src/render.ts"), "export declare function width(value: string): uint32;");
+    writeFileSync(join(cwd, "src/render.rules.json"), JSON.stringify({
+        width: { thread: "any", requires: "nothing", fails: false, inputs: [{ keeps: false, escapes: "no" }] }
+    }));
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK/);
+    writeFileSync(join(cwd, "src/render.cs"), "public static class render { public static uint width(string value) => (uint)value.Length; }");
+    invoke(cwd, "build", 0);
+    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    assert.equal(code.match(/global::render\.width\(/g)?.length, 1);
+    assert.match(code, /Text\.Export/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

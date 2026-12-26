@@ -40,7 +40,7 @@ internal static class PatternData
 }
 `;
 if (generated.split("\n").length > 600) throw new Error("Split Unicode data by subject");
-const target = new URL("../src/runtime/text/PatternData.cs", import.meta.url);
+const target = new URL("../src/runtime/patterns/PatternData.cs", import.meta.url);
 if (process.argv.includes("--check")) {
     if (await readFile(target, "utf8") !== generated) throw new Error("Rebuild the shared Unicode pattern tables");
 } else await writeFile(target, generated);

@@ -124,7 +124,7 @@ export function expression(value: Expression): string {
         if (callee !== null) args.add(operand(callee));
         for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
         const slot = value.slot;
-        const name = slot === null ? `${value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
+        const name = slot === null ? `${value.native ? "N" : value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
         const call = `${name}(${args.join(", ")})`;
         return value.address ? call + ".Value" : call;
     }

@@ -7,6 +7,7 @@ import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
 import { RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
@@ -80,6 +81,7 @@ export function printModule(tree: Tree): string {
     for (const item of tree.policies) policy(lines, item);
     for (const end of tree.environments) work(lines, end, true);
     for (const end of tree.steps) work(lines, end, false);
+    for (const row of tree.adapters) adapter(lines, row);
     for (const row of tree.dispatches) dispatch(lines, row);
     for (const row of tree.methods) method(lines, row);
     lines.add("}");

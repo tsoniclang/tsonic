@@ -30,6 +30,13 @@ export function constants(program: Program, reach: Reach, layout: mut<Layout>, t
         }
         tree.constants.add(new Data(row.value.position, type, move(value)));
     }
+    return null;
+}
+
+// A constant passed by reference needs a stable cell even without a module declaration.
+export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+    let emitted = new Set<uint32>();
+    for (const cell of tree.constants) emitted.add(cell.id);
     let wanted = new Set<uint32>();
     for (const method of tree.methods) {
         for (const row of method.statements) {

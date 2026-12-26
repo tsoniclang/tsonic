@@ -10,8 +10,11 @@ import { Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { Installed, Target } from "@command/target";
-import { createOptions, emitCSharp } from "../src/index";
-import { CSharpProject } from "../src/project/emission";
+import { local, metadata } from "./native";
+import { Refusal } from "@program/targets/refusal";
+import { selectProgram } from "../src/selection/modules";
+import { createOptions } from "../src/index";
+import { CSharpProject, emitProject } from "../src/project/emission";
 import { program as identity, runtime } from "../libraries/tool";
 import { join } from "node:path";
 import { input } from "../libraries/bytes";
@@ -52,13 +55,16 @@ export class CSharp implements Target {
                 options.sites.set(row.id, row.link.sites);
             }
         }
-        const emission = emitCSharp(program, options);
-        const refused = emission.diagnostic;
-        if (refused !== null) {
-            const site = refused.site;
-            if (site === null) output.refuse(refused.code, refused.message);
-            else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
+        const selection = selectProgram(program, options);
+        if (is<Refusal>(selection)) {
+            report(selection, output);
+            return;
         }
+        metadata(this.references.modules, options.names);
+        if (!local(program, selection, plan, options.names, output)) return;
+        const emission = emitProject(program, options, selection);
+        const refused = emission.diagnostic;
+        if (refused !== null) report(refused, output);
         const project: borrow<CSharpProject | null> = emission.project;
         if (project !== null) write(project, output);
     }
@@ -72,4 +78,10 @@ function write(project: CSharpProject, output: mut<Output>): void {
     for (const name of project.runtime) output.copy("runtime/" + name, join(runtime(), name));
     output.text("manifest.json", manifestText(project, identity()));
     output.next(buildLine());
+}
+
+function report(refused: Refusal, output: mut<Output>): void {
+    const site = refused.site;
+    if (site === null) output.refuse(refused.code, refused.message);
+    else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
 }

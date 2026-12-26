@@ -201,13 +201,15 @@ cannot settle it.
 
 ### Native links and emission order in slice 8
 
-The reader describes CLR members. Emission still refuses a reached native
-call in `src/project/emission.ts`. Layout discovery currently happens while
-emitting methods, before `emitTypes`. In slice 8 implement `selectLinks` and
-`OutputNames`, collect the closed representations up front and follow
-[part 1](design/lld/01-output.md#2-files) by emitting types before each
-module's bodies. Check that each reachable link and layout has one owner
-before removing the refusal.
+The command and emitter share one selection. OutputNames tracks physical
+owners. Supply checks declaration ids once per closed use. The backend
+reserves method signatures, slots and module constants, emits types, then
+emits method bodies. A late structural layout receives CSHARP_UNSUPPORTED.
+Local project functions and exact static CLR methods accept ordinary numeric,
+boolean and text arguments with value results. The command tests cover a
+missing file and repeated use. Package providers, generic and instance
+members, byrefs, callbacks, asynchronous calls, non-scalar CLR values and
+exported entries still need adapters. The end-to-end checks remain pending.
 
 ### Patterns in slice 7
 

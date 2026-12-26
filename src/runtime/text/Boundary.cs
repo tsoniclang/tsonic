@@ -1,0 +1,39 @@
+#nullable enable
+using System;
+using System.Text;
+
+namespace Tsonic.Generated;
+
+internal unsafe partial struct Text
+{
+    internal static string Export(Text text)
+    {
+        if (text.units > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        return text.units == 0 ? string.Empty : new string(text.Data, 0, (int)text.units);
+    }
+
+    internal static Text Import(string? value)
+    {
+        if (value == null) throw new InvalidOperationException("Native text was null");
+        if (value.Length == 0) return default;
+        for (int i = 0; i < value.Length; ++i)
+        {
+            if (!char.IsSurrogate(value[i])) continue;
+            if (!char.IsSurrogatePair(value, i)) throw new InvalidOperationException("Malformed native text");
+            i++;
+        }
+        uint size = (uint)value.Length;
+        var result = new Text { block = TextBlock.Create(size, false), units = size };
+        value.AsSpan().CopyTo(new Span<char>(result.Data, value.Length));
+        return result;
+    }
+
+    internal static Fault Snapshot(Exception exception)
+    {
+        if (exception is Fault fault) return fault;
+        string value = exception.Message;
+        var text = new StringBuilder(value.Length);
+        foreach (var rune in value.EnumerateRunes()) text.Append(rune.ToString());
+        return new Fault(text.ToString());
+    }
+}

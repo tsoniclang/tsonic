@@ -14,7 +14,7 @@ import type { Slot } from "@core/storage/slot";
 import type { CallSignature } from "@core/storage/signature";
 import type { Alternatives } from "../../layout/view.js";
 import { SlotTarget, ValueTarget, BuiltInTarget, type Call } from "@core/operations/call";
-import type { InstanceKey } from "@core/storage/key";
+import type { InstanceKey, ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
 import { Reference, Invoke } from "../../tree/expression.js";
@@ -50,6 +50,11 @@ export function call(program: Program, rows: BodyRows, operation: Call, routine:
         object.take = program.rows.inputs.at(program.rows.pool.at(signature.inputs, 0)).content.owned();
         invoke.callee = move(object);
         return invokeCall(program, rows, operation, signature, move(invoke));
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        let adapter = new Invoke(target.position);
+        adapter.native = true;
+        return invokeCall(program, rows, operation, program.rows.externals.at(target).signature, move(adapter));
     }
     if (!is<Id<InstanceKey>>(target)) return null;
     const signature = program.rows.instances.at(target).signature;
