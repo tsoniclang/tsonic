@@ -82,7 +82,7 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>): Form {
     if (name.startsWith("System.ValueTuple\u0060")) {
         let fields: string[] = [];
         const labels = tupleFields();
-        if (args.count > labels.count) { throw new Error("Nested tuple needs flattened member names"); }
+        if (args.count > labels.count) { throw new Error("CLR tuples of eight or more elements have a nested tail. Expose a named record in the .NET signature."); }
         for (let i: uint32 = 0; i < args.count; i += 1) { fields.add(labels[i] + ": " + args[i]); }
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")", false);
     }

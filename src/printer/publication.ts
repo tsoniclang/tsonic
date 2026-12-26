@@ -62,7 +62,7 @@ class Arguments {
 
 function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     let plan = new Arguments();
-    for (const slot of row.inputs) plan.add(slot, row.waits);
+    for (const slot of row.inputs) plan.add(slot, row.waits && !row.inlineTask);
     const prefix = plan.waits ? "async " : "";
     lines.add(`    public static ${prefix}${signature(row)} @${row.native}(${plan.inputs.join(", ")})`);
     lines.add("    {");

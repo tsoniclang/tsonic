@@ -465,7 +465,9 @@ a public signature.
 Synchronous mutable parameters use CLR ref. Identical scalars pass
 directly. Converted values write back in a finally after all imports
 succeed and before any storage is released, including when the body
-throws. Reject a ref across a task with CSHARP_EXPORT. Index<N> uses
+throws. A ref may enter a task body only if no reachable operation can
+suspend. Perform the update synchronously before publishing its task.
+Otherwise give CSHARP_EXPORT at the parameter. Index<N> uses
 uint with an exclusive upper bound checked before entry. A bfloat16
 uses Single with rounding on import. A list of never accepts only an
 empty byte array. Report CSHARP_EXPORT with the module, function and
@@ -478,7 +480,7 @@ A projected record with a borrowed field is output only. Copy nested
 collections into jagged arrays. Release partial imports on failure.
 Use object and exact arm tests for distinct CLR types. Reject recursive
 shapes, identity, custom cleanup, separate storage and ambiguous arms.
-An immediate function input borrows a delegate until completion. A
+An immediate input borrows a delegate (up to 16 arguments). A
 consuming single-method interface takes a delegate and ends it after
 invocation or unused release. Both reuse provider dispatch. If no class
 or host can supply an interface, evaluate the call inputs but omit the

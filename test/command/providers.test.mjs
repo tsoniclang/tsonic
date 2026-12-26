@@ -500,7 +500,7 @@ test("managed projections copy scalar and text loans and distinguish lent and co
     const cwd = mkdtempSync(join(tmpdir(), "managed projections "));
     invoke(cwd, "new", 0);
     application(cwd);
-    const names = ["view", "run", "apply", "first", "read"];
+    const names = ["view", "run", "apply", "first", "read", "set"];
     writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({
         targets:{csharp:{exports:{"src/main.ts":names}}}
     }));
@@ -514,6 +514,7 @@ export function run(s: owned<Sink>): int32 { return move(s).take(); }
 export function apply(f: (x:int32)=>int32): int32 { return f(1); }
 export function first(xs: string[]): borrow<string,xs> { return xs[0]; }
 export function read(p:{é:int32}):int32 { return p.é; }
+export async function set(x: mut<int32>): Task<void> { x = 31; }
 `);
     invoke(cwd,"build",0);
     const manifest = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
@@ -524,14 +525,18 @@ class Probe : IDisposable {
     public void Dispose() { ++count; }
     int Take() => 9;
     int Add(int x) => x + 4;
-    static void Main() {
+    static void Main() => ${manifest.host}.Run(async () => {
         var p = new Probe();
+        int x = 0;
+        var ready = ${owner}.set(ref x);
+        if (x != 31) throw new Exception("synchronous prefix");
+        await ready;
         if (${owner}.view(27).n != 27) throw new Exception("scalar");
         if (${owner}.first(["ab", "c"]) != "ab") throw new Exception("text");
         if (${owner}.read(new() { Encoded_233 = 5 }) != 5) throw new Exception("name");
         if (${owner}.apply(p.Add) != 5 || p.count != 0) throw new Exception("lent");
         if (${owner}.run(p.Take) != 9 || p.count != 1) throw new Exception("owned");
-    }
+    });
 }`);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
 });
@@ -572,4 +577,24 @@ export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`);
     const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
     assert.match(code,/\/\/ source .*odd\\"file/);
     assert.doesNotMatch(code,/#line .*odd/);
+});
+
+test("export refusals name the declaration, offending path and colliding arms", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"export diagnostics "));
+    invoke(cwd,"new",0);
+    application(cwd);
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["f"]}}}}));
+    for (const [source, message] of [
+        ["export function f(x:int32[] | int32[2]):int32 { return 1; }",
+            /parameter x.*int32\[\].*int32\[2\].*export two functions/],
+        ["export function f(): (x:int32)=>int32 { return (n:int32):int32 => n; }",
+            /result.*int32.*returned or retained function/],
+        ["export function f(p: { cb: (x:int32)=>int32 }):int32 { return p.cb(1); }",
+            /parameter p\.cb.*int32.*immediate delegate/],
+    ]) {
+        writeFileSync(join(cwd,"src/main.ts"),source);
+        const report = invoke(cwd,"check",1);
+        assert.match(report,/main\.ts:1:.*CSHARP_EXPORT/);
+        assert.match(report,message);
+    }
 });

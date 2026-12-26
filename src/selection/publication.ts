@@ -1,3 +1,8 @@
+import type { Body } from "@core/bodies/body";
+import { textOfType } from "@program/types/type-text";
+import type { Verified } from "@core/bodies/verified";
+import type { Operation } from "@core/operations/operation";
+import { Await, Advance, Yield } from "@core/operations/control";
 import { hostInput } from "./delegate.js";
 import type { Shapes } from "../layout/size.js";
 import type { Field } from "@core/storage/layout";
@@ -5,8 +10,8 @@ import type { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
-import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
+import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
+import { kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 import { managedType, aggregateType, sequenceType } from "../layout/shape.js";
@@ -78,6 +83,16 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
     return new Transport(scalar, scalar, 0, name);
 }
 
+// The CLR wrapper may forward a ref only if the activation finishes
+// synchronously. A future task returned by a plain function has no such proof.
+function completesInline(code: Verified): boolean {
+    for (let p = code.nextReached(0); p !== null; p = code.nextReached(p.position + 1)) {
+        const op: borrow<Operation> = code.body.rows.operations.at(p).operation;
+        if (is<Await | Yield>(op) || is<Advance>(op) && op.waits) return false;
+    }
+    return true;
+}
+
 function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     const program: borrow<Program> = shapes.program;
     const instance = program.rows.instances.at(entry.instance);
@@ -86,13 +101,14 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     const module = program.rows.modules.at(entry.root).name;
     const owner = "Module" + encoded(module);
     const textLoan = sig.content.read() && program.types.kind(sig.result).same(kindString);
+    let forms = new Forms(`${module} ${entry.name} result`, at);
     if (sig.receiver || !sig.content.owned() && !textLoan) {
-        return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} has no public name or owned function result.`, at);
+        return forms.error(program, sig.result, "The CLR caller cannot keep this loan. Return an owned value.");
     }
     const waits = program.types.kind(sig.result).same(kindTask);
-    let forms = new Forms();
-    const result = forms.select(shapes, waits ? program.types.argument(sig.result, 0) : sig.result);
-    if (result === null) return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} result has no public value representation.`, at);
+    const payload = waits ? program.types.argument(sig.result, 0) : sig.result;
+    const result = forms.select(shapes, payload);
+    if (result === null) return forms.error(program, payload, "Return a value with a public CLR representation.");
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
     if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
         row.native = "Encoded" + encoded(entry.name);
@@ -102,12 +118,22 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
+        const body: borrow<Body> = instance.code.body;
+        const name = body.rows.slots.at(body.rows.pool.at(body.inputs, i)).name;
+        const label = name === null ? null : name.text;
+        forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
+        forms.at = name === null ? at : siteOf(program, name.origin);
         let field = hostInput(program, input.type, input.content) ?? forms.select(shapes, input.type);
         if (field === null || field.native === "void" || field.exportOnly) {
-            return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} has no public value representation.`, at);
+            return forms.error(program, input.type, "Pass an owned value with a public CLR representation.");
         }
         if (input.content.mutable()) {
-            if (waits) return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} cannot retain a CLR ref across a task.`, at);
+            if (waits) {
+                if (!instance.form.waits || !completesInline(instance.code)) {
+                    return forms.error(program, input.type, "A CLR ref cannot survive suspension. Export a synchronous update.");
+                }
+                row.inlineTask = true;
+            }
             field.mode = "ref ";
         }
         if (input.content.read() && field.callback === null) field.mode = "in ";
@@ -132,12 +158,35 @@ export function publications(shapes: Shapes, entries: List<Entry>): Publication[
 class Forms {
     rows: Projection[];
     active: Set<uint32>;
-    constructor() {
+    path: string;
+    at: SourceSite;
+    private issue: Refusal | null;
+    constructor(path: string, at: SourceSite) {
+        this.path = path;
+        this.at = at;
+        this.issue = null;
         this.rows = [];
         this.active = new Set<uint32>();
     }
 
+    error(program: Program, id: TypeId, message: string): Refusal {
+        const issue = this.issue;
+        if (issue !== null) return issue;
+        return new Refusal("CSHARP_EXPORT", `${this.path} (${textOfType(program, id)}). ${message}`, this.at);
+    }
+
     select(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
+        const slot = this.project(shapes, id);
+        if (slot === null && this.issue === null) {
+            const callable = shapes.program.types.kind(id).same(kindCallable);
+            const why = callable ? "A returned or retained function has no CLR ownership contract. Pass an immediate delegate instead." :
+                "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";
+            this.issue = this.error(shapes.program, id, why);
+        }
+        return slot;
+    }
+
+    private project(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
         const program: borrow<Program> = shapes.program;
         const scalar = simple(shapes, id);
         if (scalar !== null) return scalar;
@@ -178,7 +227,7 @@ class Forms {
     private variant(this: mut<Forms>, shapes: Shapes, id: TypeId, slot: Transport): boolean {
         const program: borrow<Program> = shapes.program;
         let shape = new Projection(slot);
-        let names = new Set<string>();
+        let names = new Map<string, TypeId>();
         for (let i: uint32 = 0; i < program.types.memberCount(id); i += 1) {
             const arm = program.types.member(id, i);
             if (absence(program, arm)) {
@@ -186,7 +235,13 @@ class Forms {
                 continue;
             }
             const field = this.select(shapes, arm);
-            if (field === null || field.native === "void" || field.native.endsWith("?") || !names.add(field.native)) return false;
+            if (field === null || field.native === "void" || field.native.endsWith("?")) return false;
+            const prior = names.get(field.native);
+            if (prior !== null) {
+                this.issue = this.error(program, id, `Arms ${textOfType(program, prior)} and ${textOfType(program, arm)} both use ${field.native}. To distinguish them, export two functions.`);
+                return false;
+            }
+            names.set(field.native, arm);
             if (field.exportOnly) shape.slot.exportOnly = true;
             shape.tags.add(armTag(program, arm));
             shape.fields.add(field);
@@ -204,18 +259,31 @@ class Forms {
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: borrow<Field> = fieldAt(program, id, i);
-            if (field.content.mutable()) return false;
+            const path = this.path;
+            const at = this.at;
+            this.path += "." + field.name;
+            const origin = field.origin;
+            if (origin !== null) this.at = siteOf(program, origin);
+            if (field.content.mutable()) {
+                this.issue = this.error(program, field.type, "A record cannot carry a CLR ref. Pass the field separately.");
+                return false;
+            }
             const child = this.select(shapes, field.type);
             if (child === null || child.native === "void") return false;
             let part = child;
             if (field.content.read()) {
-                if (part.type.storage() || part.type.union || part.conversion.startsWith("Projection")) return false;
+                if (part.type.storage() || part.type.union || part.conversion.startsWith("Projection")) {
+                    this.issue = this.error(program, field.type, "Export an owned field or a scalar read.");
+                    return false;
+                }
                 part.mode = "loan";
                 slotCopy.exportOnly = true;
             }
             if (part.exportOnly) slotCopy.exportOnly = true;
             const name = !identifier(field.name) || field.name === slot.native || field.name.startsWith("Encoded_") ?
                 "Encoded" + encoded(field.name) : field.name;
+            this.path = path;
+            this.at = at;
             shape.names.add(name);
             shape.fields.add(part);
         }

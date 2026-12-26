@@ -27,7 +27,7 @@ function name(args: string[], output: string): string {
 // shared signature supplies argument mode and the program supplies
 // exactly the same callable alternatives as an ordinary invocation.
 export function delegateName(program: Program, id: TypeId): string | null {
-    if (!program.types.kind(id).same(kindCallable)) return null;
+    if (!program.types.kind(id).same(kindCallable) || program.types.parameterCount(id) > 16) return null;
     const result = transport(program, program.types.resultType(id));
     if (result === null || !program.types.resultBinding(id).access.value()) return null;
     let args: string[] = [];
@@ -60,6 +60,7 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
     const row: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(id);
     if (row === null || row.requirements.count !== 1) return null;
     const sig = program.rows.requirements.at(program.rows.requirementAt(id, 0)).signature;
+    if (sig.inputs.count > 17) return null;
     const result = transport(program, sig.result);
     if (result === null || !sig.content.owned()) return null;
     let args: string[] = [];
@@ -88,7 +89,7 @@ export function hostInput(program: Program, id: TypeId, mode: PassingMode): Tran
     const method = program.rows.interfaceLayout(id) !== null;
     if (method && !mode.owned() || !method && !mode.read()) return null;
     const selected = method ? singleMethod(program, id, true) : exported(program, id, mode, false);
-    if (selected === null || !method && program.types.parameterCount(id) > 16) return null;
+    if (selected === null) return null;
     const binding = new Type("Binding");
     let slot = new Transport(binding, binding, 0, selected.native);
     slot.callback = id.position;
@@ -175,6 +176,7 @@ class Results {
         }
         const output = this.result(program, program.types.resultType(id), rules);
         if (output === null) return null;
+        if (args.count > 16) return null;
         const native = name(args, output.native);
         let call = new DelegateCall(id.position, native, output);
         call.inputs = move(inputs);

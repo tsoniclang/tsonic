@@ -167,7 +167,7 @@ Report only the first target refusal in deterministic selection order.
 | CSHARP_PROJECT | Missing project requirement, unresolved provider reference or missing restore assets. Show the exact line or user command from §1. |
 | CSHARP_METADATA | Malformed or unreadable metadata structure, unresolved type forward or incompatible assembly graph. Name the assembly and the offending reference or row. Restore or rebuild the provider. |
 | CSHARP_LINK | Missing native file, ambiguous supplier, incompatible closed boundary type or callback. Name the required signature, supplier and disagreement. Correct the native declaration or supply a bridge. |
-| CSHARP_EXPORT | Selected entry has no public C# form, requires an unrepresentable lifetime or collides with another public name. Name the selection and first offending path. Export a function with a representable signature. |
+| CSHARP_EXPORT | Selected entry has no public C# form, requires an unrepresentable lifetime or collides with another public name. Name the selection, parameter or result, first offending path and its type. Name both arms when they use one CLR type. Export a function with a representable signature. |
 | CSHARP_ATTRIBUTE | The CLR has no distinct or eligible metadata target or a cname signature lacks a C representation. Name the marker and declaration. |
 | CSHARP_INTERNAL | API invariant failure. Preserve the origin and call Output.fail in the command. |
 | CSHARP_LAYOUT | Reserved until proven necessary. A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
