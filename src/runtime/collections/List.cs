@@ -102,7 +102,7 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
 
     private void EndStorage()
     {
-        try { Clear(); }
+        try { if (Policy.Releases) Clear(); }
         finally
         {
             Allocation.Free(data);
