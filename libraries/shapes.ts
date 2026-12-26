@@ -74,6 +74,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         const name = j.field(row, "name");
         const form = forms.read(forms.doc.inner(row), "inner");
         let field = new Item(lib.instance, spelling(name), home.path + "::" + name, owner);
+        field.field = form.text;
         if (!form.error.isEmpty) { field.reason = form.error; }
         else if (copy) { field.text = field.name + ": " + form.text + ";"; }
         else {
@@ -112,6 +113,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     const copy = implementsTrait(doc, inner, "core::marker::Copy") === "yes";
     let item = new Item(lib.instance, name, home.path, "");
     item.type = true;
+    item.equality = implementsTrait(doc, inner, "core::cmp::PartialEq") === "yes";
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }

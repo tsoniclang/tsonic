@@ -43,5 +43,28 @@
             {},
             {}
         ]
+    },
+    "application": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {},
+            {
+                "escapes": "no"
+            }
+        ]
+    },
+    "feature": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {},
+            {},
+            {}
+        ]
     }
 }

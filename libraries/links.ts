@@ -61,6 +61,8 @@ export class Item {
     readonly owner: string;
     text: string;
     type: boolean;
+    equality: boolean;
+    field: string;
     facts: Fact[];
     link: Link;
     reason: string;
@@ -72,6 +74,8 @@ export class Item {
         this.owner = owner;
         this.text = "";
         this.type = false;
+        this.equality = false;
+        this.field = "";
         this.facts = [];
         this.link = new Link(path);
         this.reason = "";
