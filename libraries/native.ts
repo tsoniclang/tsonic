@@ -192,6 +192,19 @@ export function closeLink(link: Link, actuals: string[]): Match {
     return new Match(move(closed), "");
 }
 
+function signature(receiver: boolean, inputs: string[], result: string, waits: boolean, fails: boolean): string {
+    const mode = receiver ? "method" : "function";
+    const prefix = waits ? "async " : "";
+    const suffix = fails ? " (can fail)" : "";
+    return prefix + mode + "(" + inputs.join(", ") + "): " + result + suffix;
+}
+
+function disagreement(declaration: Declaration, link: Link, reason: string): string {
+    const expected = signature(declaration.receiver, declaration.inputs, declaration.result, declaration.waits, declaration.fails);
+    const found = signature(link.receiver, link.inputs, link.result, link.waits, link.immediate !== "none" || link.error !== "none");
+    return declaration.path + ": " + reason + ". Expected " + expected + " from the declaration, found " + found + " in Rust.";
+}
+
 function difference(declaration: Declaration, link: Link, checkBounds: boolean): string {
     if (link.receiver !== declaration.receiver) { return "receiver mode"; }
     if (link.inputs.count !== declaration.inputs.count || declaration.names.count !== link.names.count) { return "input count"; }
@@ -205,10 +218,10 @@ function difference(declaration: Declaration, link: Link, checkBounds: boolean):
         for (const shape of declaration.callbacks) {
             if (shape.position === i && shape.matches(actual)) matches = true;
         }
-        if (!matches) return `input ${i} needs ${actual}, found ${declaration.inputs[i]}`;
+        if (!matches) return `input ${i + 1} differs`;
     }
     const result = instantiate(link.result, link, declaration.names, false);
-    if (result !== declaration.result) { return "result needs " + result + ", found " + declaration.result; }
+    if (result !== declaration.result) { return "result differs"; }
     if (!checkBounds) { return ""; }
     for (const required of link.bounds) {
         let found = false;
@@ -279,7 +292,7 @@ function compareTypes(template: Link, declaration: Declaration, actuals: string[
     const link: borrow<Link | null> = matched.link;
     if (link === null) { return new Match(null, matched.error); }
     const reason = difference(declaration, link, checkBounds);
-    if (!reason.isEmpty) { return new Match(null, declaration.path + ": " + reason); }
+    if (!reason.isEmpty) { return new Match(null, disagreement(declaration, link, reason)); }
     return move(matched);
 }
 

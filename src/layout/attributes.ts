@@ -44,7 +44,7 @@ export function resolved(program: Program, markers: Markers, index: uint32): Mar
         const notice = row.place.same(attrRecord) || row.place.same(attrParameter) || (row.place.same(attrField) && row.member !== "");
         return new Mark(notice ? "notice" : "deprecated", program.attributes.text(row), 0, null);
     }
-    if (row.place.same(attrRecord)) return new Refusal("RUST_ATTRIBUTE", "Rust needs the distinct record alias for this attribute", site);
+    if (row.place.same(attrRecord)) return new Refusal("RUST_ATTRIBUTE", "A structural record alias has no separate Rust layout. Declare a class of its own and put the attribute on that class.", site);
     if (row.place.same(attrParameter)) return new Refusal("RUST_ATTRIBUTE", "Rust cannot attach this marker to a parameter", site);
     if (core === null) {
         const item = markers.find(row.marker);

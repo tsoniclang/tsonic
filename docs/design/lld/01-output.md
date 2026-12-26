@@ -64,6 +64,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         diagnostic.ts         failed compiler invariants with their original sites
         constructors.ts       which functions are constructors, and of which struct
         exports.ts            the functions that a caller of the output can use
+        identifiers.ts        Unicode XID ranges for Rust paths
         links.ts              external operations and what implements them
         modules.ts            which module becomes which file, and its name in the crate
         names.ts              the name of each function and constant in its module or class
@@ -269,6 +270,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
+      identifiers.mjs         writes the Rust identifier ranges for the pinned Unicode edition
       unicode.mjs             writes unicode.rs from the tables of the shared compiler
     command/
       build.ts                the build line for an application
@@ -558,11 +560,8 @@ Generated modules use `tsonic_program/m<module-id>.rs` and functions use `f<inst
     [profile.release]
     panic = "abort"
 
-Use `cargo add --path node_modules/@tsonic/rust/runtime` to add this dependency.
-npm resolves the source library. The user adds a Cargo path dependency on its installed folder only when it supplies Rust code. Resolve `path` relative to the root, including a custom output folder.
-For a library intended for callers in Rust the crate root is `lib.rs` in
-that folder, with no application entry. A source library has a different
-root, `src/native.rs`, and no generated output. Pure Tsonic packages need no Cargo project. A local Cargo scaffold for a multi-target library keeps its empty root outside the source folder.
+Use `cargo add --path node_modules/@tsonic/rust/runtime` to add this dependency. npm resolves the source library. The user adds a Cargo path dependency on its installed folder only when it supplies Rust code. Resolve `path` relative to the root, including a custom output folder.
+For a Rust library the root is `lib.rs` in that folder, with no application entry. A source library has a different root, `src/native.rs`, and no generated output. Pure Tsonic packages need no Cargo project. A local Cargo scaffold for a multi-target library keeps its empty root outside the source folder.
 
 `edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The release profile above is optional. The native guard aborts the process if a panic unwinds out of a crate, before it can cross a generated frame ([part 6](06-libraries.md#7-links-and-calls)).
 
@@ -572,7 +571,6 @@ root, `src/native.rs`, and no generated output. Pure Tsonic packages need no Car
 
     #[path = "tsonic_program/m1.rs"]
     mod m1;
-
     fn main() -> std::process::ExitCode {
         tsonic_runtime::start::plain(|| { m1::f0() })
     }

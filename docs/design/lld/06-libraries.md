@@ -126,7 +126,7 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | `&'a T`, `&'a mut T` as a result | `borrow<T, x>`, `mut<T, x>`, with the inputs that have `'a`. A number or a text is copied. | to a pointer at once |
 | `Option<&T>` | `T \| null` if `T` can be copied | Copy a copyable value. A shared loan with one source becomes `borrow<T \| null, source>`. A stored loan similarly uses `origins<T \| null, source>`. Keep the source alive across both outcomes. |
 | `Result<T, E>` | `T`, `fails yes` | section 7 |
-| a tuple | a record with `first`, `second`, … | field by field; `()` is `void` |
+| a tuple | a record with `first`, `second`, … through `twelfth` | reader supplies `name=conversion` for each field. Use a named struct beyond twelve. `()` is `void` |
 | a struct, an enum | a class or a union, below | none |
 | `impl Trait`, `T: Trait` as an input | the types that `bounds` knows, below | |
 | `impl Fn(A) -> R` and the like | a function type | section 7 |
@@ -438,14 +438,8 @@ significant. Use the declared effects of a native operation after
 checking the Rust signature. Preserve the declaration site on any
 refusal. Library features apply to files, before the name lookup.
 
-For explicit inheritance, read the workspace declared by package.workspace
-or the nearest enclosing [workspace]. Record its Cargo.toml as an input.
-Read edition and rust-version from workspace.package when requested.
-Resolve paths in workspace.dependencies and workspace patches against
-the workspace root. Merge member features into inherited features and
-honour optional dependencies. Check the resolved runtime path and
-version exactly as for a direct dependency. Cargo metadata supplies
-the workspace root for a native probe.
+Resolve inherited edition, rust-version and dependencies from package.workspace or the nearest [workspace]. Register its manifest, resolve paths and patches at the declaring root, merge features and check the installed runtime path and version. Use the Cargo metadata workspace root for probes.
+Validate non-ASCII path segments with Unicode 17 XID_Start and XID_Continue, excluding join controls. Show the expected declaration and the Rust signature together for mismatches.
 
 The application probe keeps the application package name, version and
 locked dependency graph. Use a separate manifest with absolute path

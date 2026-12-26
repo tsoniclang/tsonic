@@ -221,14 +221,14 @@ export class Forms {
         }
         if (side === "result" && (name === "core::io::error::Result" || name === "std::io::error::Result") && args.count === 1) {
             let io = this.read(args[0], "result");
-            if (io.immediate !== "none" || (!io.waits && io.failure !== "none")) return missing("nested Result");
+            if (io.immediate !== "none" || (!io.waits && io.failure !== "none")) return missing("Nested Result has two failure paths. Return one Result from a Rust wrapper that combines the errors.");
             if (io.waits) io.immediate = "display";
             else io.failure = "display";
             return move(io);
         }
         if (side === "result" && name === "core::result::Result" && args.count === 2) {
             let value = this.read(args[0], "result");
-            if (value.immediate !== "none" || (!value.waits && value.failure !== "none")) { return missing("nested Result"); }
+            if (value.immediate !== "none" || (!value.waits && value.failure !== "none")) { return missing("Nested Result has two failure paths. Return one Result from a Rust wrapper that combines the errors."); }
             const err = nativePath(this.doc, j.get(args[1], "resolved_path"));
             const mode = (err === "tsonic_runtime::Failure" || err === "tsonic_runtime::fault::Failure") ? "failure" : this.errorMode(args[1]);
             if (value.waits) value.immediate = mode;
@@ -366,12 +366,12 @@ export class Forms {
         const optional = kind === "option" && side === "result";
         let value = this.read(type, optional ? "result" : side === "input" || side === "element" ? "element" : "inner");
         if (!value.error.isEmpty) { return move(value); }
-        if (value.text === "void") { return missing("unit element"); }
+        if (value.text === "void") { return missing(kind === "vec" ? "Vec<()> carries only a count. Return its length from a Rust wrapper." : "A unit element has no Tsonic value. Use a named Rust type."); }
         const conversion = this.leaf(value);
         value.conversion = conversion;
         const copied = kind === "option" && copiedInput(value);
         if (kind === "option") {
-            if (value.text.split(" | null").count > 1) { return missing("absence inside absence"); }
+            if (value.text.split(" | null").count > 1) { return missing("Nested Option loses the distinction between None and Some(None). Use a Rust wrapper with an enum for the cases."); }
             if (!value.origin.isEmpty) {
                 if (value.conversion === "mut") { return missing("optional exclusive loan: read, change and insert again or use a Map entry"); }
                 const head = value.conversion === "borrow" ? "borrow<" : "origins<";
@@ -387,15 +387,16 @@ export class Forms {
     }
 
     private tuple(row: uint32, side: string): Form {
-        const names: string[] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
+        const names: string[] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
         let fields: string[] = [];
         let conversions: string[] = [];
         for (const type of this.doc.json.children(row)) {
-            if (fields.count === names.count) { return missing("tuple field has no ordinal name"); }
+            if (fields.count === names.count) { return missing("Tuple fields are named first through twelfth. Use a named Rust struct for a longer tuple."); }
             let value = this.read(type, side === "input" || side === "element" ? "element" : "inner");
             if (!value.error.isEmpty) { return move(value); }
-            fields.add(names[fields.count] + ": " + value.text);
-            conversions.add(this.leaf(value));
+            const name = names[fields.count];
+            fields.add(name + ": " + value.text);
+            conversions.add(name + "=" + this.leaf(value));
         }
         if (fields.count === 0) { return direct("void", true); }
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")");

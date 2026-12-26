@@ -1,3 +1,6 @@
+import { has } from "@base/text/scalar-rows";
+import { unitWidth } from "@platform/text";
+import { rustParts, rustStarts } from "./identifiers.js";
 import { internal } from "./diagnostic.js";
 import { concat, decimal } from "../platform/format.js";
 import { kindTask } from "@types/domains/domains";
@@ -22,6 +25,10 @@ export function validPath(text: string): boolean {
             const next = scalarAt(text, i);
             if (next === null || next !== 58) return false;
             first = true;
+        } else if (c >= 128) {
+            if (!has(first ? rustStarts : rustParts, c)) return false;
+            i += unitWidth(c) - 1;
+            first = false;
         } else if (c === 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) first = false;
         else if (first || c < 48 || c > 57) return false;
     }

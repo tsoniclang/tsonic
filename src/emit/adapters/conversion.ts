@@ -167,20 +167,9 @@ class Parts {
     }
 }
 
-function ordinal(i: uint32): string {
-    if (i === 0) return "first";
-    if (i === 1) return "second";
-    if (i === 2) return "third";
-    if (i === 3) return "fourth";
-    if (i === 4) return "fifth";
-    if (i === 5) return "sixth";
-    if (i === 6) return "seventh";
-    return "eighth";
-}
-
 function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Side, parts: Parts): Id<Expression> | null {
     const rows = forms.program.rows.fieldsOf(side.id);
-    if (rows === null || rows.count === 0 || rows.count > 8) return null;
+    if (rows === null || rows.count === 0) return null;
     if (parts.range) {
         if (side.input || rows.count !== 2 || rowCount(parts.items) !== 1) return null;
     } else if (rows.count !== rowCount(parts.items)) return null;
@@ -189,7 +178,12 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
     let args = new IdList<Expression>();
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < rows.count; i += 1) {
-        const name = parts.range ? (i === 0 ? "start" : "end") : ordinal(i);
+        const entry = rowAt(parts.items, parts.range ? 0 : i);
+        const split = parts.range ? null : findUnits(entry, "=", 0);
+        if (!parts.range && split === null) return null;
+        const name = split === null ? (i === 0 ? "start" : "end") : sliceUnits(entry, 0, split);
+        const child = split === null ? entry : sliceUnits(entry, split + 1, unitLength(entry));
+        if (name === null || child === null) return null;
         let j: uint32 = 0;
         while (j < rows.count && forms.program.rows.fields.at(forms.program.rows.pool.at(rows, j)).name !== name) j += 1;
         if (j === rows.count) return null;
@@ -198,8 +192,6 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
         if (type === null) return null;
         const field = side.input ? tree.expressions.add(new Field(source, localField(j)))
             : tree.expressions.add(new NativeField(source, i, parts.range));
-        const position: uint32 = parts.range ? 0 : i;
-        const child = rowAt(parts.items, position);
         const part = convert(tree, forms, field, child, new Side(id, type, side.input, side.temporary));
         if (part === null) return null;
         if (side.input) args.append(part);

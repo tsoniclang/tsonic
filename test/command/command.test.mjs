@@ -430,3 +430,144 @@ tsonic_runtime.workspace=true`;
     writeFileSync(file, parent.replace('edition="2024"', ""));
     assert.match(manifest(folder)[0], /workspace.package.edition/);
 });
+
+// Invoke both implementations whenever the native command has been staged.
+async function commandsForInputs() {
+    const commands = [[process.execPath, await executable()]];
+    if (process.env.TSONIC_RUST_NATIVE) commands.push([process.env.TSONIC_RUST_NATIVE]);
+    return commands;
+}
+
+function commandResult(command, cwd, action, status) {
+    const [bin, ...args] = command;
+    const run = spawnSync(bin, [...args, action], { cwd, encoding: "utf8" });
+    assert.ifError(run.error);
+    assert.equal(run.signal, null, run.stderr);
+    const report = run.stdout + run.stderr;
+    assert.equal(run.status, status, report);
+    return report;
+}
+
+// Rust HLD version rules and command project contract. The parent owns the path.
+test("workspace inheritance in a real application honors versions and the installed runtime", async () => {
+    for (const command of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust inherited application "));
+        const child = join(root, "members/app");
+        const write = project(child);
+        const file = join(root, "Cargo.toml");
+        const runtime = "members/app/node_modules/@tsonic/rust/runtime";
+        const parent = `[workspace]
+members=["members/app"]
+resolver="3"
+[workspace.package]
+edition="2024"
+rust-version="1.98.1"
+[workspace.dependencies]
+tsonic_runtime={path="${runtime}"}
+`;
+        const member = `[package]
+name="app"
+version="0.1.0"
+edition.workspace=true
+rust-version.workspace=true
+[[bin]]
+name="app"
+path="out/rust/main.rs"
+[dependencies]
+tsonic_runtime.workspace=true
+`;
+        write("src/main.ts", "export function main(): void {}");
+        write("Cargo.toml", member);
+        writeFileSync(file, parent);
+        commandResult(command, child, "check", 0);
+        commandResult(command, child, "build", 0);
+        const generated = join(child, "out/rust/main.rs");
+        const good = readFileSync(generated, "utf8");
+        write("Cargo.toml", member.replace("[package]", '[package]\nworkspace="../.."'));
+        commandResult(command, child, "build", 0);
+        for (const [wrong, expected] of [
+            [parent.replace('edition="2024"', 'edition="2021"'), /edition.*2021/],
+            [parent.replace("1.98.1", "1.97.1"), /rust-version.*1\.97\.1/],
+            [parent.replace(runtime, "members/app/other"), /tsonic_runtime|installed runtime/],
+        ]) {
+            // The wrong path leads to a real crate with the same identity.
+            write("other/Cargo.toml", readFileSync(join(root, runtime, "Cargo.toml"), "utf8"));
+            write("other/src/lib.rs", "");
+            writeFileSync(file, wrong);
+            const report = commandResult(command, child, "build", 1);
+            assert.match(report, /RUST_VERSION/);
+            assert.match(report, expected);
+            assert.equal(readFileSync(generated, "utf8"), good);
+        }
+    }
+});
+
+// Shared LLD 24 names. Native paths retain exact identifiers, including a pair
+// that would collide if every non-ASCII character became an underscore.
+test("two distinct Unicode Rust functions keep their names at the call site", async () => {
+    for (const command of await commandsForInputs()) {
+        const app = mkdtempSync(join(tmpdir(), "rust unicode provider "));
+        const write = project(app);
+        write("math/src/lib.rs", "pub fn café()->i32 { 17 } pub fn cafè()->i32 { 25 }");
+        write("src/main.ts", 'import { café, cafè } from "calc";\n' +
+            'export function main(): void { if (café() + cafè() !== 42) throw new Error("names"); }');
+        commandResult(command, app, "build", 0);
+        const output = readFileSync(join(app, "out/rust/main.rs"), "utf8");
+        assert.match(output, /calc::café\(/u);
+        assert.match(output, /calc::cafè\(/u);
+    }
+});
+
+// Shared LLD 14 and Rust HLD RUST_LINK. Include both complete signatures,
+// since a mismatched input and a mismatched result can mention the same types.
+test("native link diagnostics distinguish the two complete rendered signatures", async () => {
+    for (const command of await commandsForInputs()) {
+        const app = mkdtempSync(join(tmpdir(), "rust link details "));
+        const write = project(app);
+        write("src/main.ts", 'import { render } from "./render";\n' +
+            "export function main(): void { const value = render(2); }");
+        write("src/render.rs", "pub fn render(n:i32)->i32 { n }");
+        commandResult(command, app, "build", 0);
+        const path = join(app, "out/rust/main.rs");
+        const before = readFileSync(path, "utf8");
+        for (const [native, where, actual] of [
+            ["pub fn render(n:i32)->i64 { n as i64 }", /result/i, /\([^)]*\b(?:i32|int32)\b[^)]*\)\s*(?:->|:|=>)\s*(?:int64|i64)\b/],
+            ["pub fn render(n:i64)->i32 { n as i32 }", /input|parameter/i, /\([^)]*\b(?:i64|int64)\b[^)]*\)\s*(?:->|:|=>)\s*(?:int32|i32)\b/],
+        ]) {
+            write("src/render.rs", native);
+            const report = commandResult(command, app, "check", 1);
+            assert.match(report, /render\.ts:.*RUST_LINK/);
+            assert.match(report, where);
+            assert.match(report, /\([^)]*\bint32\b[^)]*\)\s*(?:->|:|=>)\s*int32\b/);
+            assert.match(report, actual);
+            assert.equal(readFileSync(path, "utf8"), before);
+        }
+    }
+});
+
+test("tuple ordinals, nested absence, unit elements and failures in Rust imports", async () => {
+    for (const command of await commandsForInputs()) {
+        const app = mkdtempSync(join(tmpdir(), "rust tuples "));
+        const write = project(app);
+        const tuple = length => "(" + Array(length).fill("i32").join(",") + ")";
+        write("math/src/lib.rs", `
+pub fn take(v: ${tuple(12)}) -> i32 { v.11 }
+pub fn make() -> ${tuple(12)} { (1,2,3,4,5,6,7,8,9,10,11,12) }
+pub fn many() -> ${tuple(13)} { unreachable!() }
+pub fn absent() -> Option<Option<i32>> { None }
+pub fn units() -> Vec<()> { vec![] }
+pub fn nested() -> Result<Result<i32,String>,String> { Ok(Ok(1)) }
+`);
+        write("src/main.ts", 'import { make, take } from "calc";\n' +
+            'export function main(): void { const row = make(); const a = row.ninth; const b = take(row); }');
+        commandResult(command, app, "build", 0);
+        assert.match(readFileSync(join(app, "out/rust/main.rs"), "utf8"), /\.11\b/);
+        for (const [name, message] of [["many", /named Rust struct/], ["absent", /Some\(None\).*enum/],
+            ["units", /length/], ["nested", /one Result/]]) {
+            write("src/main.ts", `import { ${name} } from "calc";\nexport function main(): void { ${name}(); }`);
+            const report = commandResult(command, app, "check", 1);
+            assert.match(report, /main\.ts:.*LINK10/);
+            assert.match(report, message);
+        }
+    }
+});

@@ -431,3 +431,18 @@ test("native conversion mismatches report the declaration site", () => {
         assert.match(diagnostic.message, reason);
     }
 });
+
+test("Rust paths use XID identifiers and advance over complete scalars", () => {
+    for (const [path, valid] of [["日本::café", true], ["𐐀::x́", true], ["x::́a", false], ["a‍b::x", false],
+        ["a::☀", false], ["a::x()", false], ["a::x;", false], ["a::²", false]]) {
+        const { program, options } = example();
+        api.linkFunction(options, "edge#tick", path);
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", null);
+        const { diagnostic, project } = api.emitRust(program, options);
+        if (valid) {
+            assert.equal(diagnostic, null);
+            assert.ok(project.files.some(row => row.text.includes(path + "()")));
+        } else assert.equal(diagnostic.code, "RUST_LINK");
+    }
+});

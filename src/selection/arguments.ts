@@ -122,9 +122,14 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     return false;
 }
 
+function releaseProblem(position: uint32): string {
+    return concat("Native type argument ", concat(decimal(position + 1),
+        " needs planned release. Rust cannot prove the type stores no such value. Expose a wrapper without this parameter."));
+}
+
 function problem(program: Program, layout: Layout, type: TypeId | null, bound: TypeBound, bounds: Bounds): string | null {
     if (type === null) return concat("Missing native parameter ", decimal(bound.position));
-    if (bound.actual && layout.releasing.has(type)) return concat("Planned release for native argument ", decimal(bound.position));
+    if (bound.actual && layout.releasing.has(type)) return releaseProblem(bound.position);
     if (satisfies(program, layout, type, bound.trait, bounds)) return null;
     const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
     const name = row === null ? concat("argument ", decimal(bound.position)) : row.name;
@@ -149,7 +154,7 @@ export function checkArguments(program: Program, layout: Layout, reach: Reach, s
         const count = program.types.argumentCount(type);
         for (let j: uint32 = 0; j < count; j += 1) {
             if (!layout.releasing.has(program.types.argument(type, j))) continue;
-            return new Refusal("RUST_LINK", concat(row.name, " cannot hold a value with planned release"), siteOf(program, row.origin));
+            return new Refusal("RUST_LINK", concat(row.name, concat(": ", releaseProblem(j))), siteOf(program, row.origin));
         }
         for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
             const bound: borrow<TypeBound> = rowAt(bounds.required, j);
