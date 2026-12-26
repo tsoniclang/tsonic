@@ -36,11 +36,11 @@ The host must supply a non-null `string`. Enable nullable metadata on the
 library. A Tsonic read input that the checker treats as a loan must have
 `"escapes": "no"` or a result origin. See the facts below.
 
-Build the root library with `dotnet build app.csproj -c Release`
-after [setup](07-command.md). Neither command starts an SDK tool.
+Compile the file with the generated sources in the [user project](07-command.md).
+No local assembly or pre-build is required.
 Use `plan.native` for the physical path. The rules file shares the native
 file's stem. A target-specific module `render.csharp.ts` has the same logical
-id as `render.ts`. No assembly refers back to the program that will be generated.
+id as `render.ts`.
 
 * Derive a public static class in the global namespace from the logical
   module path without its extension. Replace each slash and each character
@@ -54,10 +54,12 @@ id as `render.ts`. No assembly refers back to the program that will be generated
   by position. Compare actual substitutions and constraints for every use.
   A declared owner with platform release supplies an immediate `Dispose()`.
   Keep private state in static fields. Loading cannot have observable effects.
-* Match the compiled member against arity, closed input order including
-  receiver, read/change/ownership convention, nullability, result, callback
-  and task shape. Enforce exact type and member identity. A missing file,
-  colliding suppliers or a difference gives CSHARP_LINK at the declaration.
+* Generate a direct qualified call from the declaration with the closed
+  argument and return types, passing conventions and callback conversions.
+  Emit a source line for the Tsonic use. The SDK checks C# accessibility,
+  overload resolution and conversion when the user compiles. A missing
+  file, colliding suppliers or unsupported declaration gives CSHARP_LINK.
+  The native author remains responsible for declared behavior and facts.
   Use `Class.member(types)` or `Class.constructor(types)` in the rules file
   for overloads. The shared command reads facts once per file. Attributes
   on a package cannot silently override the file.
@@ -74,15 +76,13 @@ id as `render.ts`. No assembly refers back to the program that will be generated
    restored `obj/project.assets.json`, with package folders, target graph,
    compile and runtime assets, framework references and project identity.
    A custom project must supply the same resolved inputs. Do not interpret
-   conditions in MSBuild source. For nonstandard paths use the build record
-   of section 3. A missing or stale record names the command to refresh it.
+   conditions in MSBuild source. Report missing assets with the restore command.
 2. The shared npm reader resolves the direct Tsonic dependencies of
    each requesting package from package.json and node_modules. Keep its
    package-instance identity through reach, even when two copies have the
    same import name. Read tsonic.json at the package root. Select that
    package’s own .csproj for native work, use its restored NuGet assets
-   for .NET bindings and add a ProjectReference by path to the generated
-   SDK project. Never infer Tsonic imports from NuGet names or assets.
+   for .NET bindings and check the project reference in restored assets. Never infer Tsonic imports from NuGet names or assets.
    The shared command resolves relative names, library names, ambient names
    and visibility. For example an absent `node:fs` gives LINK07. A bare
    namespace is passed to the platform after shared lookup.
@@ -105,34 +105,17 @@ id as `render.ts`. No assembly refers back to the program that will be generated
    includes the content of each contributing assembly and reference pack.
    Keys and ordering cannot depend on absolute package locations.
 
-## 3. Build identity
+## 3. Identity at generation
 
-The user imports Tsonic.Native.targets to record native build inputs and output
-at `obj/tsonic/native.json` after a successful Release build. Its MSBuild
-target lists the project, imports, settings affecting compilation, effective
-source set with digests, target framework, reference and implementation
-assemblies, paths, identities and digests, dependency assets and the exact
-assembly produced. Include generated compile inputs if used. An existing
-project may import the same supplied `Tsonic.Native.targets` to produce
-this record. Include the selected SDK, native dependency digests and build properties.
-Resolve paths relative to their owner. The record is build
-output, outside the program's output folder.
-
-For a conventional restore alone use the assets graph and pinned framework
-pack. For a native build use the record to establish every input. A portable PDB
-alone cannot establish imports, build properties or source generators.
-Require the same evidence for custom builds. Check all reached paths.
-Changed sources, rules or providers require a fresh Tsonic check. When
-the assembly or record is missing, a build input is newer or the digests
-or input set disagree, report CSHARP_PROJECT with the required import
-if missing and the [user build command](07-command.md). Never start it.
-Third-party NuGet assemblies are checked against their supplied
-metadata. No rebuild occurs inside a NuGet installation. The SDK may run
-code from the project during its build. The metadata reader runs none.
-
-[Part 1](01-output.md) rechecks the exact selected assembly and package
-contents during SDK compilation. This keeps the identity check of rule B8. Reference assemblies and
-runtime implementations are separate inputs and can differ by design.
+Read package and project identities from restored assets. For a referenced
+native npm provider compare its resolved project path with the installed
+instance. If missing, name the exact `dotnet add reference` command and
+restore. Match external metadata by full identity. Preserve distinct
+compile and runtime assets and report conflicts with both origins.
+The user builds provider projects via project references. Neither their
+implementation assemblies nor a local assembly are inputs for binding
+Tsonic source declarations. The SDK owns C# compilation and diagnostics.
+No plugin or generated build file establishes identity after generation.
 
 ## 4. Description and boundary types
 
@@ -295,7 +278,7 @@ depend only on the shared public reader interface and platform services.
 
 | Folder | Files and responsibility |
 | --- | --- |
-| Root | `describe` answers one question, `identity` builds keys, `reasons` owns omissions, `links` records closed conversions, `native` matches compiled declarations, `guarantees` records versioned framework evidence. |
+| Root | `describe` answers one question, `identity` builds keys, `reasons` owns omissions, `links` records closed conversions, `native` maps native declarations, `guarantees` records versioned framework evidence. |
 | `packages/` | `sdk` selects packs, `assets` reads restored targets, `record` checks build inputs, `assemblies` resolves identities, `digest` computes content ids. |
 | `metadata/` | `bytes` bounds reads, `image` maps sections, `streams` indexes heaps, `tables` owns row widths, `signatures` decodes types, `attributes` decodes evidence, `forwards` follows aliases, `members` indexes visibility. |
 | Root | find and homes locate bindings, document indexes the assembly, forms translates type names, generics and nullability, signatures decodes callable shapes, overloads selects members, callbacks, interfaces and iteration describe their respective projections. |

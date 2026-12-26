@@ -1,6 +1,6 @@
 # Tsonic C# target
 
-This repository contains the design for generating C# and .NET 11 SDK
+This repository contains the design for generating C# for user-owned .NET 11 SDK
 projects from Tsonic, with a managed library or a native application as
 the result. The first compiler slices are under construction. The sources can be
 checked with the existing JavaScript host. Generated application tests,

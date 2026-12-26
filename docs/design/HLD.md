@@ -9,8 +9,7 @@ the SDK project.
 
 ## 1. Scope and status
 
-The target takes a closed Tsonic program and produces C# source and an SDK
-project for .NET 11. The SDK builds a library for a C# caller or publishes
+The target takes a closed Tsonic program and produces C# source for .NET 11. The SDK builds a library for a C# caller or publishes
 a native application. The repository contains a design and [handwritten
 trials](measurements.md). It has no working backend or released compiler
 package. Implementation has started.
@@ -30,8 +29,8 @@ and [implementation plan](../work.md).
 ## 2. Direction and owners
 
     project and installed assemblies -> descriptions -> shared compiler
-    Program -> entry reach -> verified links -> layout -> C# tree -> project
-    generated project + checked assemblies -> .NET SDK -> application or library
+    Program -> entry reach -> verified links -> layout -> C# tree -> source files
+    user project + generated and native sources -> .NET SDK -> application or library
 
 The target uses the same source collection, compiler and command as the other
 targets. There is no stage that calls the TypeScript checker or translates a
@@ -49,7 +48,7 @@ section 2 of the trials when the owner supplies a stable location.
 | `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks and threads](lld/05-tasks-and-threads.md) |
 | `src/tree/` and `src/printer/` | Typed C# units and their text, escaping and source positions | [1](lld/01-output.md) |
 | `src/runtime/` | Target services used by emitted code, in C# except shared data and pattern grammar | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
-| `src/project/` | SDK files, reference checks, manifest and generated entry | [1](lld/01-output.md) |
+| `src/project/` | Generated entry and source set | [1](lld/01-output.md) |
 | `platform/` | The shared compiler's private host primitives for this target | [8. Tests and self-build](lld/08-tests.md) |
 | `src/emit/adapters/kernel.ts` | Host launch adapters using shared WGSL for checked device instances | [9. Kernels](lld/09-kernels.md) |
 | `test/` and `scripts/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
@@ -57,10 +56,9 @@ section 2 of the trials when the owner supplies a stable location.
 Only `command` imports both `libraries` and `src`. Neither imports the other.
 No generated code calls the compiler. No compiler stage knows a library by
 its spelling. The target needs assembly identities and calling conventions
-to lay out native values. That is why linking precedes layout. Project
-assembly follows printing. SDK compilation of a reached native library is
-an input operation with existing restore assets. Neither Tsonic command
-compiles the generated application.
+to lay out native values. That is why linking precedes layout. Local native calls bind by declaration.
+The user's C# compiler verifies their implementations alongside the
+generated code in a single project. Only the user owns project files.
 
 ## 3. What is already decided when output begins
 

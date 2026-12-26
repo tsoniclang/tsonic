@@ -21,7 +21,7 @@ reserved provider for these modules.
 Install Tsonic libraries with npm. Their package.json dependencies identify
 other Tsonic libraries. The shared reader resolves them through node_modules.
 A provider that uses .NET packages declares them in its own SDK project
-with PackageReference. The generated project uses a ProjectReference by
+with PackageReference. The user adds a ProjectReference by
 path to that project. NuGet supplies the platform dependency graph.
 A direct `System.IO` import
 needs the reference pack and no Node provider. A missing installed

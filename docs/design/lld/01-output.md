@@ -1,4 +1,4 @@
-# 1. From a checked program to a C# project
+# 1. From a checked program to C# source
 
 ## 1. Inputs and selection
 
@@ -18,7 +18,7 @@ supply required runtime files. Identical input gives identical output.
    `Verified.nextReached` for inspection and `reached` in written order
    during emission. Use `completes` for fallthrough. Emit a reached
    operation even if it cannot complete. Omit dead successors. `Program.kernels` supplies device reach separately.
-3. The command supplies up-to-date native assembly links for the reached
+3. The command supplies native declaration and metadata links for the reached
    ids as in [part 7](07-command.md). Share this selection with emission.
    Match `Supply` against the used external declaration ids. One link covers
    every application of a declaration. Validate its actual types, callback
@@ -29,7 +29,7 @@ supply required runtime files. Identical input gives identical output.
    bodies. Select only runtime facilities implied by these forms and calls.
 5. Emit a typed tree of C# declarations, methods and statements for each
    unit. Validate references, visibility, labels, exits and unsafe contexts,
-   then print. Add the SDK project, input checks and manifest. No C# reader,
+   then print. Collect the source paths for the manifest. No C# reader,
    optimizer on printed strings or second traversal of source syntax.
 
 Use a pure selection operation to compute the reach requested in step 2
@@ -154,14 +154,9 @@ this list against the checkout in both directions.
         words.ts
         writer.ts (not written yet)
       project/
-        checks.ts (not written yet)
         emission.ts
         files.ts
-        manifest.ts
-        references.ts (not written yet)
-        sdk.ts
         start.ts
-        xml.ts (not written yet)
       runtime/
         Fault.cs
         async/
@@ -248,12 +243,10 @@ this list against the checkout in both directions.
         type.ts
     command/
       manifest.ts
-      Tsonic.Native.targets (not written yet)
       build.ts
       describe.ts
       links.ts (not written yet)
       main.ts
-      native.ts (not written yet)
       settings.ts
       target.ts
     compiler/
@@ -414,8 +407,6 @@ Under the selected output folder, normally `out/csharp/`, the design writes
 
     .tsonic
     manifest.json
-    Tsonic.Program.csproj       or Tsonic.Library.csproj
-    CheckedInputs.targets
     generated/
         Start.cs                 application only
         Exports.cs               library only
@@ -425,61 +416,36 @@ Under the selected output folder, normally `out/csharp/`, the design writes
         Data<ordinal>.cs         constants and source locations
         Launch<ordinal>.cs       only for device launches
     runtime/                     selected C# runtime sources in their subfolders
-    kernels/                     only with a device provider, see part 9
+
 
 The shared command owns `.tsonic` and replacement. The manifest names
 `target`, `program` with version, `profile` (net11.0), `framework` with SDK and reference pack,
-`assembly` with the CLR identity, `start` (null for a library), generated
+`start` (null for a library), generated
 `files`, `exports` with module, source
 name, CLR type, method, waiting and failure flags, `packages` with checked
 identities and content digests, and device artifacts by launch. Use stable
 relative paths. Do not include timestamps, scratch roots or installation
 prefixes. The SDK supplies `bin`, `obj` and the requested publish folder.
 
-The generated SDK project sets `TargetFramework` to `net11.0`, enables nullable
-and local unsafe scopes, selects the validated .NET 11 runtime async mode,
-disables default compile items, and lists the generated and runtime sources
-explicitly. Preserve warnings and AOT analysis. For the executable set
-`OutputType` to `Exe`, `PublishAot` to true, `AssemblyName` to `Tsonic.Program`
-and the native host runtime identifier (`linux-x64` or `osx-arm64`).
-Use `Release` for the published application. No copied Tsonic sources,
-recompilation of a native file in the generated project or project glob into
-the parent. The root project remains a separate library.
+This is the whole output. A project in memory represents these files.
+The user's [SDK project](07-command.md) includes generated and runtime
+sources alongside any local native files. Use one static Main independent
+of the project name. Use explicit namespace qualification and enable
+nullable annotations within sources that need them.
 
-For exported entries set `OutputType` to `Library`. Derive a unique managed
-assembly and namespace from the package identity with an injective identifier
+For exported entries the user selects a class library. Derive a namespace from the package identity with an injective identifier
 encoding. For an unnamed package use the canonical ordered module and public
 entry identities plus their content digest. Use `Tsonic.Exports.` followed by
 that key. Expose one class per selected module. Preserve method spellings when
-representable, escaping keywords. Reject a public collision with CSHARP_EXPORT. Set the assembly name explicitly after inherited
-properties and verify it before compile. Record the actual name in the
-manifest. Two different applications need no shared runtime singleton. For entries
+representable, escaping keywords. Reject a public collision with CSHARP_EXPORT. Two different applications need no shared runtime singleton. For entries
 that need thread dispatch, include the public host type from part 5 in the
 same namespace and give its full name in the manifest.
 
-## 5. SDK inputs and the second build
+## 5. User build
 
-Use project references by installed path for native npm libraries and the root library and explicit resolved references
-for required assets. Keep the same framework, configuration and runtime
-selection as the reader. A library with a native assembly needs its runtime
-dependencies, including native assets. Preserve their relative paths.
-Use `extern alias` for equal type names in distinct assemblies. Refuse an
-actual assembly identity collision. A root project and generated project
-must have distinct names even under inherited `Directory.Build.props`.
-
-`CheckedInputs.targets` uses SDK build tasks to compare the expected graph
-to resolved inputs after resolution, before C# compilation and again before
-native compilation or publication. Verify presence, identity, content and
-the selected compile/runtime role. Check resolved copies and original
-implementation bytes, even for an incremental build with an unchanged
-public interface. Allow SDK-generated intermediates only from these inputs.
-An automatic rebuild of the root library must reproduce the checked bytes.
-An unexpected version, path substitution, changed method body, additional
-conflicting reference or mismatched framework stops the SDK step with the
-name of the changed input and the earlier step to repeat. A reference pack
-is compared with itself, never with a runtime implementation. Do not load
-a compiler plugin from the Tsonic installation.
-
-The terminal [commands](07-command.md) use this same project. A change of
-inputs after checking is a build error. If unchanged, valid inputs cannot
-compile because of generated code, the backend or its description is wrong.
+The user references native npm library projects from their project.
+Read restored assets for external library metadata. The user is responsible
+for rebuilding from the same inputs. Regenerate after changes to sources,
+references, framework or restore graph. No SDK hook runs at publish.
+The compiler cannot detect edits after generation. If unchanged valid
+inputs fail to compile because of generated code, the backend or its description is wrong.

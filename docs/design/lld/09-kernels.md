@@ -96,9 +96,8 @@ Generate a typed shader fragment for each reachable, distinct choice and
 the common declarations it needs. Resolve `has` before module creation.
 An unavailable branch contributes no types, instructions or required
 features. Avoid a Cartesian product of irrelevant tests. Keep the same
-resource budgets as the host compiler. Write `kernels/<launch>/<part>.wgsl`
-and `generated/Launch<ordinal>.cs`. Embed the fragments, binding layout
-and source sites through the SDK project. List deterministic paths and
+resource budgets as the host compiler. Embed WGSL fragments, binding layout
+and source sites as constants in `generated/Launch<ordinal>.cs`. List deterministic paths and
 entry ids in the manifest. Both commands generate the same bytes without
 asking for hardware.
 

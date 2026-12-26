@@ -94,10 +94,11 @@ compiler id, host, exact inputs and per-case result.
   callbacks, incomplete contracts, writable fields, slices, array identity
   and iteration. Supply truncated metadata, two versions of one type and
   a changed implementation with the same signature. Check a clean restore,
-  missing restore, cold and reused assembly, one input newer, removed input,
-  custom project, a missing import and a stale assembly. Require the
-  exact build instruction, repeated check and SDK substitution between
-  check and publish. Assert zero tool invocations on all command paths.
+  missing restore, absent provider reference, missing unsafe property
+  and a custom project. Check that the user build finds a native type
+  mismatch at its mapped source line. Assert zero tool invocations on
+  all command paths and no emitted SDK files. Include a provider with
+  duplicate source names under node_modules to test the exclusion.
   Compare every refusal with its code,
   sentence, path and UTF-16 location through both commands. Verify the
   previous output survives failures.
@@ -140,11 +141,11 @@ Use the released bootstrap and a working host for
 generation 0. The first host needs equivalent implementations of the
 private services including filesystem, process and metadata access. Keep
 the metadata reader in Tsonic over bytes so the bootstrap can run it.
-Use that compiler to produce the first C# project. Build each generation
+Use that compiler to produce the first C# source set. Build each generation
 in a new process and directory with the same SDK and source identities.
 Use the previous generated command for the next generation. Generation 1
 must pass the catalog client and the common cases. Require the same file
-set and byte-for-byte generated sources and project for 1, 2 and 3.
+set and byte-for-byte generated sources and manifest for 1, 2 and 3.
 Compare actual diagnostics separately. Binary reproducibility of the
 external linker is a separate question. Minimize a self-build failure
 into a case. Do not change valid compiler sources to avoid it.

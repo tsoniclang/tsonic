@@ -14,39 +14,48 @@ development libraries required for NativeAOT on the build machine separately.
 On Linux x64 use a glibc system with the [NativeAOT prerequisites](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/) for that distribution.
 For macOS use Apple silicon and the Xcode command line tools.
 
-    dotnet new classlib -n app -o . -f net11.0 --no-restore
+    dotnet new console -n app -o . -f net11.0
 
-In app.csproj add the following line in PropertyGroup.
+Remove the template Program.cs to leave only the generated Main.
+Add this block before the closing Project tag in app.csproj. The SDK
+includes src and out/csharp by default. Exclude npm dependencies to
+avoid compiling provider source and generated intermediates twice.
 
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-
-Add this group immediately before the closing Project tag.
-
+    <PropertyGroup>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <Features>$(Features);runtime-async=on</Features>
+    </PropertyGroup>
     <ItemGroup>
-      <Compile Include="src/**/*.cs" />
+      <Compile Remove="node_modules/**/*.cs" />
     </ItemGroup>
 
-For local native files also add this import before the closing Project
-tag to record the build inputs. The target ships in the npm package.
+For native publication add `<PublishAot>true</PublishAot>` in PropertyGroup.
 
-    <Import Project="node_modules/@tsonic/csharp/Tsonic.Native.targets" />
-
-Class1.cs is outside that input set and can be removed. Keep the generated
-output outside src. For a different source root, adjust the glob. Keep SDK
-intermediates and dependencies outside it. Then run these commands.
+Then set up Tsonic and emit source.
 
     npm init -y
     npm install --save-dev tsonic @tsonic/csharp
     npx tsonic new
-    dotnet build app.csproj -c Release
     npx tsonic check
     npx tsonic build
-    dotnet publish out/csharp/Tsonic.Program.csproj -c Release -o out/csharp/publish
-    ./out/csharp/publish/Tsonic.Program
 
-With several backends installed, use `npx tsonic new csharp`. Neither command invokes the SDK.
-A project with no native files or package dependencies may omit the root
-project and the restore. Direct framework imports use the SDK reference pack.
+With several backends installed use `npx tsonic new csharp`. The user
+then compiles and runs the application separately.
+
+    dotnet build -c Release
+    dotnet run -c Release --no-build
+
+For a native executable use `dotnet publish -c Release -o publish` and
+run `./publish/app`. For C# callers use `dotnet new classlib -n app -o . -f net11.0`,
+remove Class1.cs, use the same properties and exclusion, select exports
+and run `dotnet build -c Release`. No Main is emitted for that case.
+
+After installing a native Tsonic provider, for example node-csharp, add
+its reference and restore before checking.
+
+    dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
+    dotnet restore
+
 The SDK builds and publishes on the host. Cross-compilation is outside this plan.
 
 The launcher checks **all** configured backends and their binaries before
@@ -55,22 +64,20 @@ failure and preserves arguments, working folder, environment, status, signals
 and standard streams. An earlier successful target keeps its output.
 The direct backend accepts `new [--library NAME]`, `check [--diagnostics COUNT]`,
 `build [--diagnostics COUNT]`, `--help` and `--version`. It never invokes
-another backend. A build prints the next command with the actual output
-path quoted. There is no `run` command.
+another backend. A build prints the next command as text. There is no `run` command.
 
 ## 2. Settings
 
 A minimal application has `{ "main": "src/main.ts", "targets": ["csharp"] }`.
-The equivalent object form below gives the project explicitly.
+The equivalent object form below gives the output explicitly.
 
     {
       "main": "src/main.ts",
-      "targets": { "csharp": { "project": "app.csproj", "output": "out/csharp" } }
+      "targets": { "csharp": { "output": "out/csharp" } }
     }
 
 | Field in `targets.csharp` | Default | Rule |
 | --- | --- | --- |
-| `project` | The single root `.csproj` if present | Select a root library project by relative file name. Required with more than one. Reject a missing named file, path outside the root or wrong extension. |
 | `exports` | None | Only without `main`. A nonempty object from source paths to nonempty lists of public function names. Reject duplicates. Call `plan.entry` once per selection. |
 | `output` | Shared output, normally `out/csharp` | A folder inside the package. All output belongs to the shared command. |
 
@@ -95,38 +102,29 @@ platform options. No compiler switch grants trust to native code.
 | `main.ts` | Create one target per run. Hand words to shared `run`, return its status. |
 | `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, ending `.cs`. Route each phase and deliver emission to Output. |
 | `manifest.ts` | Supply C# manifest fields with the shared command JSON functions. |
-| `settings.ts` | `configure` uses shared `Fields` for project. The shared command reads exports, provides JSON writing and owns output. |
+| `settings.ts` | Use shared export selection. No .NET options. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
-| `native.ts` | Inspect native build evidence and diagnose missing or stale inputs. |
-| `Tsonic.Native.targets` | Record the inspected native build inputs and library identity under `obj/tsonic/`. Include this file with the compiler. |
 | `links.ts` | Translate member and native file references into backend links by declaration id. |
-| `build.ts` | Quote the SDK invocation from project kind and destination. |
+| `build.ts` | Print the next command as text. |
 
 Only `command` joins the reader and emitter. `input` transfers the owned byte
 array to `InputBytes`. Shared `new` owns tsonic.json, tsconfig.json and
 the initial source. No platform files or tool invocations during initialization.
-Check and build diagnose a missing required native project with CSHARP_PROJECT
-and the exact dotnet new command above. Show the missing property or Compile
-item verbatim for the default project. Accept equivalent evaluated inputs.
-Only the generated output project belongs to the backend.
+Use one root SDK project. For a known missing requirement report
+CSHARP_PROJECT once with all missing XML lines together or the exact command from §1. Do not
+evaluate arbitrary MSBuild code. For custom configurations rely on
+restored evidence where available and leave final validation to the SDK.
 
-1. The shared command reads npm dependencies and finds the installed
-   source packages. Keep resolved instance paths. For every reached
-   Tsonic library with native requirements, include its own SDK project
-   by path. A library without platform requirements needs no SDK project.
+1. Resolve installed npm dependencies and check the user's references for
+   reached native providers. Never add or modify a reference.
 2. `describe` reads the SDK, pack and assets once and answers platform
    names from installed metadata. No compiler invocation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.
    Preserve asset-read failures with their originating project for this diagnosis.
 3. The shared compiler checks and closes the program. For an application
-   or selected entries, `emit` asks for the reached native declarations. If
-   a reached project has no current assembly or matching build record,
-   issue CSHARP_PROJECT with the affected path, cause and
-   `dotnet build <project> -c Release` for the user. A restore alone is
-   sufficient only for dependencies without local compilation.
-   Verify links and create the entire
-   [project](01-output.md) in memory. Declare all input files read privately
-   with `output.uses`. Never invoke platform tools.
+   or selected entries, `emit` uses the reached declarations and native
+   paths, checks the links and constructs the [source set](01-output.md).
+   Declare all private file dependencies with `output.uses`.
 4. `check` validates the same destination and drops the generated files.
    A source-only
    library checks all its modules without emission. Its `build` exits 2.
@@ -134,9 +132,8 @@ Only the generated output project belongs to the backend.
    recovery. Never update selected files in place. A refusal leaves the old
    output intact. A later successful build replaces even `bin`, `obj` and
    `publish` inside it. Move a binary to be kept elsewhere.
-5. For selected exports print `dotnet build out/csharp/Tsonic.Library.csproj -c Release`
-   with the configured path. That build produces a managed library for a C#
-   caller. Publish a native application at the consuming program.
+5. Print `dotnet build -c Release` as text. Tsonic starts no platform tool,
+   passes no arguments to one and writes no project, targets or props file.
 
 ## 4. Diagnostics
 
@@ -152,9 +149,9 @@ Report only the first target refusal in deterministic selection order.
 | Code | Condition and remedy |
 | --- | --- |
 | CSHARP_VERSION | SDK, target framework, reference pack or host outside the validated combination. Print required and found versions and architecture. Select .NET 11 and a supported host. |
-| CSHARP_PROJECT | Missing, stale or inconsistent restore or native build inputs, an ambiguous assembly identity or conflicting generated assembly name. Name the file and the restore, build or rename needed. |
+| CSHARP_PROJECT | Missing project requirement, unresolved provider reference or missing restore assets. Show the exact line or user command from §1. |
 | CSHARP_METADATA | Malformed or unreadable metadata structure, unresolved type forward or incompatible assembly graph. Name the assembly and the offending reference or row. Restore or rebuild the provider. |
-| CSHARP_LINK | Missing native file, missing, duplicate or mismatched implementation, incompatible closed boundary type or callback. Name the required signature, supplier and disagreement. Correct the native declaration or supply a bridge. |
+| CSHARP_LINK | Missing native file, ambiguous supplier, incompatible closed boundary type or callback. Name the required signature, supplier and disagreement. Correct the native declaration or supply a bridge. |
 | CSHARP_EXPORT | Selected entry has no public C# form, requires an unrepresentable lifetime or collides with another public name. Name the selection and first offending path. Export a function with a representable signature. |
 | CSHARP_LAYOUT | A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
 | CSHARP_KERNEL | The selected device backend cannot express a statically known kernel, for example a recursive call in WGSL. Show the use and limitation. Use a nonrecursive kernel or a supporting target. |
@@ -190,6 +187,6 @@ An application has no dependency on the launcher or compiler installation.
 The build first packages shared sources, private platform modules, reader,
 emitter and command for a working host compiler. Build the same inputs again
 with this target and publish the command with NativeAOT. The new command
-must reproduce its generated C# project and diagnostics from the same
+must reproduce its generated C# sources and diagnostics from the same
 inputs. [Part 8](08-tests.md) defines comparison, packing and installation
 checks. No native binary is claimed to exist here.

@@ -55,7 +55,7 @@ operation during construction uses the temporary unsupported code only.
   full. Retain explicit conversion, visible alias and mutation behavior.
 * Growth beyond a `uint32` count exhausts storage and ends the program.
   Exempt one public entry file per library module from the 20-unit count.
-* Parts 13 and 21 require user-built native inputs. The command reads
+* Parts 13 and 21 must allow local C# files compiled with the generated sources. The command reads
   metadata and reports missing or stale builds with the exact remedy.
 * Part 14 requires agreement with platform overload selection. A metadata
   reader without the SDK compiler in the checking process needs an exact
