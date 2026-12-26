@@ -15,8 +15,8 @@ pub struct Match {
 impl RegExp {
     // Only the shared reader may validate the source. This constructor is
     // used by generated literal initializers after the target capability check.
-    pub fn literal(source: &'static str, lines: bool, dot_all: bool) -> Self {
-        Self(pattern_steps::compile(source, lines, dot_all).into())
+    pub fn literal(source: &'static str, lines: bool, dot_all: bool, fold: bool) -> Self {
+        Self(pattern_steps::compile(source, lines, dot_all, fold).into())
     }
 
     fn name(&self, name: &str) -> Option<usize> {
@@ -201,7 +201,7 @@ pub fn split(text: &Text, pattern: &RegExp) -> Vec<Text> {
 mod tests {
     use super::*;
     fn re(s: &'static str) -> RegExp {
-        RegExp::literal(s, false, false)
+        RegExp::literal(s, false, false, false)
     }
     fn source(s: &'static str) -> Text {
         Text::literal(s)
@@ -224,6 +224,17 @@ mod tests {
         assert_eq!(named(&m, &source("lead"), "x").unwrap(), Some(source("a")));
         assert_eq!(group(&m, 2, "x").unwrap(), None);
         assert!(group(&m, 3, "x").is_err());
+    }
+
+    #[test]
+    fn unicode_sets_and_case_insensitive_backreferences() {
+        let folded = |s| RegExp::literal(s, false, false, true);
+        assert!(test(&folded(r"^(k)\1$"), &source("kK")));
+        assert!(test(&folded(r"^\b\w\b$"), &source("ſ")));
+        assert!(!test(&folded(r"^\W$"), &source("K")));
+        assert!(test(&folded(r"^\P{Lowercase_Letter}$"), &source("a")));
+        assert!(test(&re(r"^\p{Script=Greek}+$"), &source("αβ")));
+        assert!(test(&re(r"^[\p{L}\d]+$"), &source("ह7")));
     }
 
     #[test]

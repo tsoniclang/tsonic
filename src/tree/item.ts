@@ -60,9 +60,11 @@ export class Pattern implements ImplicitlyCopyable {
     readonly index: uint32;
     readonly text: string;
     readonly lines: boolean;
+    readonly fold: boolean;
     readonly dotAll: boolean;
 
-    constructor(index: uint32, text: string, lines: boolean, dotAll: boolean) {
+    constructor(index: uint32, text: string, lines: boolean, dotAll: boolean, fold: boolean) {
+        this.fold = fold;
         this.index = index;
         this.text = text;
         this.lines = lines;

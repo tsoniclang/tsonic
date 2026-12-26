@@ -1,8 +1,6 @@
 import { Id } from "@base/identity/id";
 import { type Constant, type ConstantId, PatternConstant } from "@core/storage/constant";
 import { is, type mut, type uint32 } from "@platform/core";
-import { scalarAt, unitLength } from "@platform/strings";
-import { unitWidth } from "@platform/text";
 import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtDivide,
     builtMatchText, builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd,
@@ -11,22 +9,7 @@ import { type Expression, PatternValue } from "../../tree/expression.js";
 import { Pattern } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 
-// Capability check only. The shared reader has already checked all escapes.
-function needsProperties(text: string): boolean {
-    let escaped = false;
-    const length = unitLength(text);
-    for (let i: uint32 = 0; i < length;) {
-        const c = scalarAt(text, i);
-        if (c === null) return true;
-        if (escaped && (c === 0x50 || c === 0x70)) return true;
-        escaped = !escaped && c === 0x5c;
-        i += unitWidth(c);
-    }
-    return false;
-}
-
 export function literalPattern(tree: mut<Tree>, program: Program, id: ConstantId, row: PatternConstant): Id<Expression> | null {
-    if (row.value.flags.ignoresCase || needsProperties(row.value.text)) return null;
     for (let i: uint32 = 0; i < id.position; i += 1) {
         const other = program.rows.constants.at(new Id<Constant>(i));
         if (is<PatternConstant>(other) && other.value.same(row.value)) return tree.expressions.add(new PatternValue(i));
@@ -51,7 +34,7 @@ export function patterns(root: mut<Tree>, tree: Tree, program: Program): void {
         const row = program.rows.constants.at(new Id<Constant>(entry.index));
         if (is<PatternConstant>(row)) {
             const flags = row.value.flags;
-            root.items.add(new Pattern(entry.index, row.value.text, flags.everyLine, flags.dotAll));
+            root.items.add(new Pattern(entry.index, row.value.text, flags.everyLine, flags.dotAll, flags.ignoresCase));
         }
     }
 }

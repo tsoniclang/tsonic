@@ -53,7 +53,8 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text(": std::sync::LazyLock<tsonic_runtime::pattern::RegExp> = std::sync::LazyLock::new(|| tsonic_runtime::pattern::RegExp::literal(");
             quote(out, item.text);
             out.text(item.lines ? ", true" : ", false");
-            out.text(item.dotAll ? ", true));" : ", false));");
+            out.text(item.dotAll ? ", true" : ", false");
+            out.text(item.fold ? ", true));" : ", false));");
         } else if (is<Trait>(item)) trait(out, tree, item);
         else if (is<Arrow>(item)) arrowType(out, tree, item);
         else if (is<Enumeration>(item)) enumeration(out, tree, item);

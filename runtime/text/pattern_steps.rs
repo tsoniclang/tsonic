@@ -88,6 +88,31 @@ impl Reader {
         high
     }
 
+    fn property(&mut self, negative: bool) -> i32 {
+        assert!(self.take('{'));
+        let mut name = String::new();
+        while !self.take('}') {
+            name.push(self.next());
+        }
+        let (kind, value) = match name.split_once('=') {
+            Some(("Script" | "sc", value)) => (2, value),
+            Some(("Script_Extensions" | "scx", value)) => (3, value),
+            Some((_, value)) => (0, value),
+            None => (0, name.as_str()),
+        };
+        let properties = crate::unicode::PROPERTIES;
+        let find = |k| {
+            let key = format!("{k}{value}");
+            properties
+                .binary_search_by_key(&key.as_str(), |pair| pair.0)
+                .ok()
+        };
+        let index = find(kind)
+            .or_else(|| find(1))
+            .expect("checked Unicode property");
+        -100 - 2 * properties[index].1 as i32 - negative as i32
+    }
+
     fn scalar(&mut self) -> i32 {
         if !self.take('\\') {
             return self.next() as i32;
@@ -109,7 +134,8 @@ impl Reader {
             't' => 9,
             'v' => 11,
             'c' => self.next() as i32 % 32,
-            'p' | 'P' => unreachable!("Unicode property requires property tables"),
+            'p' => self.property(false),
+            'P' => self.property(true),
             c => c as i32,
         }
     }
@@ -332,7 +358,7 @@ impl Table {
     }
 }
 
-pub(crate) fn compile(source: &str, lines: bool, dot_all: bool) -> Vec<i32> {
+pub(crate) fn compile(source: &str, lines: bool, dot_all: bool, fold: bool) -> Vec<i32> {
     let mut reader = Reader {
         text: source.chars().collect(),
         at: 0,
@@ -341,7 +367,12 @@ pub(crate) fn compile(source: &str, lines: bool, dot_all: bool) -> Vec<i32> {
     };
     let alts = reader.alternatives();
     let mut table = Table {
-        words: vec![reader.groups, 0, lines as i32, dot_all as i32],
+        words: vec![
+            reader.groups,
+            0,
+            lines as i32,
+            dot_all as i32 | (fold as i32) << 1,
+        ],
         names: reader.names,
         slots: 2 * reader.groups + 2,
     };

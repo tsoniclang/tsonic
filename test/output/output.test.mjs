@@ -398,8 +398,8 @@ test("two uses of a checked pattern share one lazy table", () => {
     assert.equal(code.match(/pattern::test\(/g)?.length, 2);
 });
 
-test("missing case folding refuses the expression before output", () => {
+test("case-insensitive literal keeps the folding flag", () => {
     const { project, diagnostic } = emit("export function has(a: string): boolean { return /k/i.test(a); }");
-    assert.equal(project, null);
-    assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /literal\("k", false, false, true\)/);
 });
