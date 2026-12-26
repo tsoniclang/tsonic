@@ -1,0 +1,147 @@
+# 30. Storage and addresses
+
+[Design index](README.md) · [Declarations and conditions](14-descriptions.md) · [Lists](17-arrays.md) · [Index checks](28-access.md)
+
+## 1. Two libraries
+
+Use ordinary package resolution, type arguments and [conditions](14-descriptions.md).
+The shared compiler has no list of memory operation names.
+Both libraries constrain the element type to `Plain`. This rules out
+an element that needs release, a loan, a reference to an object and a
+value with an invalid tag. The capability grants no implicit copy.
+For other elements reserve space and add each initialized value.
+
+| Package | Targets | Responsibility |
+| --- | --- | --- |
+| `@tsonic/memory` | JavaScript, Mojo | A list or fixed array without a promised initial value |
+| `@tsonic/pointers` | Mojo | Raw addresses and containers with a caller-supplied allocator |
+
+On JavaScript, importing `@tsonic/pointers` fails at the import. The
+ordinary package finding names the installed package and the target.
+There is no simulated heap or numeric substitute for an address.
+
+## 2. Unfilled storage
+
+```ts
+import { unfilled, unfilledArray } from "@tsonic/memory";
+
+let page = unsafe(() => unfilled<uint8>(4096));
+let pair = unsafe(() => unfilledArray<int32, 2>());
+for (let i: uint32 = 0; i < page.count; i += 1) page[i] = uint8(i % 256);
+pair[0] = 20;
+pair[1] = 22;
+```
+
+`unfilled<T>(count: uint32)` gives `T[]` with that count.
+`unfilledArray<T, N>()` gives `T[N]` for `N extends comptime<uint32>`.
+Zero is valid. The caller must write each element in full before reading
+or copying it, exposing it to another operation or changing storage in
+a way that reads the unwritten elements. Reading the count and writing
+individual elements are valid immediately. If filling fails, release the
+storage as usual. There is no cleanup to run on an unwritten element.
+
+The private adapter receives the count and the representation selected
+from the actual element type. On JavaScript use the ordinary array
+representation, including `Uint8Array` for bytes and `Float16Array` for
+a fixed array of `float16`. A platform may initialize the memory.
+The caller cannot rely on any such initialization. On Mojo create a list
+with uninitialized length or an uninitialized fixed array of the native
+element type and extent.
+
+## 3. Raw addresses
+
+```ts
+import { pointer } from "@tsonic/pointers";
+
+let values: int32[] = [10, 20, 30];
+const base = unsafe(() => pointer(values.slice(1)));
+const last = unsafe(() => base.offset(1));
+unsafe(() => last.write(42));
+const answer = unsafe(() => last.read());
+if (values[2] !== answer) throw new Error("write");
+```
+
+`pointer<T>(source: mut<Slice<T>>)` gives the first address of that
+view. This operation requires a writable source. The returned
+`Pointer<T>` is an implicitly copyable address. It has no owner,
+loan, right of access, conversion from an integer or authority to
+cross threads. The callee keeps no Tsonic loan. Every operation on
+the address has a condition of its own.
+
+| Operation | Obligation |
+| --- | --- |
+| `offset(delta: int64)` | Count elements of T. Stay in the allocation or one element past it. The signed displacement must fit the target address calculation. |
+| `read(): T` | Read a complete initialized element at a live, aligned address with no conflicting access. |
+| `write(value: T): void` | Hold exclusive access to the addressed element. Write the entire value. |
+
+The last two operations transfer the plain representation, including
+an array or plain class. Never dereference an empty or one-past address.
+An offset carries no length. Raw reads and writes are unchecked even
+with `--test`. The separate rule for [one index](28-access.md) concerns
+a container or slice with bounds.
+
+Keep the source live, stationary and at its original capacity. Because
+the address carries no loan, the compiler can release or move the owner
+after its last visible use. The example reads `values[2]` after the last
+pointer operation for this reason. A source that the target only
+materializes for the duration of a call cannot supply a lasting address.
+Use a slice for a checked view with a tracked origin.
+
+## 4. Allocators
+
+```ts
+export interface Allocator<T extends Plain> {
+    allocate(this: mut<this>, count: uint32): Pointer<T>;
+    release(this: mut<this>, first: Pointer<T>, count: uint32): void;
+}
+```
+
+Counts measure elements. Each positive allocation either throws or
+gives exclusive, correctly aligned storage for at least that many T.
+The block must stay at the same address even if its allocator moves.
+Live positive allocations do not overlap. A zero allocation may give
+a sentinel. The condition on `release` requires the original allocator,
+first address and count, with no future access through that allocation.
+A call through the interface or a bound must acknowledge it. A heap
+implementation needs this condition on its own method. An arena that
+ignores release can supply the method without any condition. The
+rules for suppliers and calls belong to [part 14](14-descriptions.md).
+
+`Heap<T>` is the system heap. `AllocatedList<T, A>` and
+`AllocatedBox<T, A>` take an owned `A extends Allocator<T>` at
+construction. Acknowledge that it meets this contract, including its
+release behavior. A failed allocation cannot invalidate an existing
+block. Releasing a valid block must work once. No user code runs
+between a successful allocation and installing the block. Only the
+two owning containers store an allocator. Ordinary lists and classes
+keep their usual representation.
+
+The list starts empty. `reserve(n)` grows to at least n. `add(value)`
+grows geometrically as needed. Check the element count before growing.
+Copy only the initialized prefix into new space. Adopt the new block
+and release the old allocation with its original capacity. A loan from
+`slice()` covers exactly the initialized prefix and comes from the
+owner. It prevents growth or destruction while in use. The box owns
+one initialized element including a value of a plain class. Its
+`read` and `write` operate on that element. Each owner releases its
+final allocation once before releasing the allocator. No closure or
+per-block dispatch table is required.
+
+## 5. Files and checks
+
+In each package `src/index.ts` owns the public operations and
+`src/index.rules.json` their conditions. `src/index.mojo` owns the
+native representations and operations. The unfilled package also has
+`src/index.mjs`. Package settings and dependencies are in `tsonic.json`,
+`package.json` and `pixi.toml`. No operation can run in required
+compile-time evaluation or as a device operation.
+
+Build installed clients on both targets. Check zero and ordinary
+lengths, byte and half-precision storage, fixed arrays and plain classes,
+a partial fill that throws, refusal of an element with cleanup and
+missing acknowledgements. On Mojo check offsets in both directions,
+the owner's use after the final access, capacity, growth, preservation
+on allocation failure, a nested plain value and exact releases under
+the address checker. Refuse a read-only pointer source. Never run an
+invalid raw access. Compare filling and reading with the same loop
+written by hand, and an arena with a direct Mojo arena.
