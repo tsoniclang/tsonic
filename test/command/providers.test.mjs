@@ -311,3 +311,26 @@ export function main(): void {
     assert.match(code,/v\d+ \/ unchecked/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
+
+test("only a pure shared payload accessor can replace a counted list copy", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"shared access "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), `function read(item: owned<Shared<int32>>): int32 { return item.value; }
+function offset(item: owned<Shared<int32>>): int32 { return item.value + 1; }
+function arm(i: int32): int32 | boolean { return (i & 3) === 0 ? true : i & 15; }
+export function main():void {
+    const items = [new Shared<int32>(2), new Shared<int32>(3)];
+    let i: int32 = 1;
+    const v = read(copy(items[uint32(i)]));
+    const choice = arm(v);
+    if (!is<int32>(choice) || choice !== 3) throw new Error("bad");
+    if (offset(copy(items[uint32(i)])) !== 4) throw new Error("offset");
+}`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    assert.match(code,/\.Element\(v\d+\)\.Data/);
+    assert.match(code,/\.Element\(v\d+\)\.Copy\(\)/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});

@@ -1,17 +1,16 @@
 # C# target for Tsonic
 
-`tsonic build` writes the target files and ends there. It prints the next
-command as text. The user invokes .NET tools for setup, restore, compilation,
-publication and execution. Tsonic reads assembly metadata and project assets.
-It starts no .NET tool and forwards no options. Platform settings belong in
-the SDK project.
-
+C# is one of four targets in Tsonic 0.3.0 alongside JavaScript, Mojo
+and Rust. The [coverage table](coverage.md) tracks C# support and limits.
 
 ## 1. Scope and status
 
-The target takes a closed Tsonic program and produces C# source for .NET 11. The SDK builds a library for a C# caller or publishes
-a native application. The repository contains a design and [handwritten
-trials](measurements.md). The backend is partially implemented. No release package or application test round has been verified.
+The target writes C# source for a closed Tsonic program. During check and
+build it queries MSBuild for the evaluated SDK project properties and
+reference pack. It reads assembly metadata and restored assets as needed.
+The user controls the SDK project and invokes restore, compilation,
+publication and execution. The command prints the next build command.
+The [measurements](measurements.md) record the original platform trials.
 
 Tsonic owns native storage for lists, immutable texts, objects and capture
 environments. There is one representation for a closed type.

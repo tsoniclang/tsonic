@@ -266,3 +266,12 @@ and result origins, even if no concrete class is reached. Only deliveries
 supply target bodies. Consult each concrete signature for the receiver
 adaptation at its call. Do not infer a slot contract from delivery order.
 Use the same requirement for a single-method delegate conversion.
+
+For a direct call whose sole argument is an adjacent owned copy of a
+Shared list element, inspect the entire closed callee before removing a
+claim. Only a single payload read, release of that same plain owner and
+return of the read value qualify. The list keeps its claim through the
+read. Preserve the checked index and all surrounding failure edges. Any
+other operation, hook, escape or indirect invocation keeps the full call.
+A non-owning union result still crosses by value. The CLR can inline its
+construction and remove the aggregate when the caller tests its tag.

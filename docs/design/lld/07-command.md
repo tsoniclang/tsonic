@@ -146,8 +146,8 @@ restored evidence where available and leave final validation to the SDK.
    recovery. Never update selected files in place. A refusal leaves the old
    output intact. A later successful build replaces even `bin`, `obj` and
    `publish` inside it. Move a binary to be kept elsewhere.
-5. Print `dotnet build -c Release` as text. Tsonic starts no platform tool,
-   passes no arguments to one and writes no project, targets or props file.
+5. Print `dotnet build -c Release` as text. The only SDK invocation is
+   the MSBuild evaluation above. No project, targets or props file is written.
 
 ## 4. Diagnostics
 

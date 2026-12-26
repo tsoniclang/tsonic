@@ -1,3 +1,4 @@
+import { foldAccessors } from "./slots/accessor.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
@@ -111,6 +112,7 @@ export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, 
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
     stepped(program, layout, tree);
+    foldAccessors(tree);
     selectReady(tree);
     return null;
 }

@@ -194,7 +194,7 @@ from ordinary language operations. They are boundary links.
 **Selection.** Keep the native signature for each exposed form and the
 evidence that an explicitly typed C# call selects it. Use the SDK compiler
 as the authority in the provider comparison tests. The reader resolves
-exact supported forms from metadata without starting a tool in `describe`.
+exact supported forms from metadata after the one MSBuild evaluation.
 If the proof requires dynamic binding or an unavailable fact, omit the
 form with a reason. Keep the generic argument, optional field and receiver
 conditions. Distinguish static option values that give different results

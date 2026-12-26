@@ -100,6 +100,7 @@ this list against the checkout in both directions.
           stepped.ts
         routine.ts (not written yet)
         slots/
+          accessor.ts
           append.ts
           incoming.ts (not written yet)
           level.ts (not written yet)

@@ -1,8 +1,8 @@
 # C# and the shared specification
 
 This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/main/spec/current)
-to the [target design](HLD.md). The backend is under development.
-Each row describes a requirement.
+to the [target design](HLD.md). Tsonic 0.3.0 includes JavaScript, Mojo,
+C# and Rust. The rows below state the C# requirements and limits.
 Shared language checks apply to all targets. A native operation also
 needs a provider for the selected target. A design entry alone does
 not establish that an operation is available.
