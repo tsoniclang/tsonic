@@ -50,6 +50,8 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 The `TextDecoder` from `node:util` uses the host ICU library for legacy encodings on Mojo. Constructing a decoder for `iso-8859-16` or `x-user-defined` gives `ERR_ENCODING_NOT_SUPPORTED` there. Node 26 accepts both labels.
 
+On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program. Both clocks start at program startup, but marks from one library are invisible to the other.
+
 ## Choose a JavaScript module
 
 For the `js:` modules, install `@tsonic/globals-js@0.1.0` for JavaScript or `globals-mojo` for Mojo. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
