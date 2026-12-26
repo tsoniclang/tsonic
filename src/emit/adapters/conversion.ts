@@ -1,3 +1,4 @@
+import { CallbackInput, callback } from "./callback.js";
 import { localField } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -83,6 +84,10 @@ export function children(text: string, start: uint32): List<string> {
 }
 
 export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: string, side: Side): Id<Expression> | null {
+    if (side.input && (text === "Fn" || text === "FnOnce" || text === "FnMut")) {
+        const direct = createList<string>();
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct));
+    }
     const simple = side.input ? incoming(tree, value, text, side.type) : outgoing(tree, value, text, side.type);
     if (simple !== null) return simple;
     const at = findUnits(text, "(", 0);
@@ -93,6 +98,9 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
     if (kind === null) return null;
     const items = children(text, at + 1);
     if (rowCount(items) === 0) return null;
+    if (side.input && (kind === "Fn" || kind === "FnOnce" || kind === "FnMut")) {
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items));
+    }
     if (kind === "tuple" || kind === "range") return product(tree, forms, value, side, new Parts(items, kind === "range"));
     if (rowCount(items) !== 1) return null;
     const child = rowAt(items, 0);

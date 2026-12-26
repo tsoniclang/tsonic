@@ -318,3 +318,27 @@ test("native value fields keep their Rust spelling through projection", () => {
     api.linkField(options, "edge#Pair", "type_", "other");
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
 });
+
+test("a callback returning a callback transfers the inner function to Held", () => {
+    const edge = input("edge", "export declare function twice(f: () => () => int32): int32;");
+    const facts = { fails: true, reenters: true, thread: "program", requires: "nothing",
+        inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }] };
+    edge.named = [{ name: "twice", id: "edge#twice", facts }];
+    const entry = input("entry", `
+import { twice } from "./edge";
+function three(): int32 { return 3; }
+function provide(): () => int32 { return three; }
+export function run(): int32 { return twice(provide); }`);
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkFunction(options, "edge#twice", "native::twice");
+    api.linkValue(options, "FnOnce(FnOnce(direct))");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "failure", false);
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(text, /move \|\| -> Result<[\s\S]*?Held::new\([\s\S]*?move \|\| -> Result</);
+});
