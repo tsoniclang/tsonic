@@ -6,6 +6,8 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 
 ## Setup
 
+Use matching 0.3.0 versions of the launcher, backend and host compiler.
+
 ### 1. Platform
 
 Use Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on
@@ -114,3 +116,14 @@ Each successful Tsonic build replaces that folder. If you change the
 check that the SDK compiles the new folder exactly once. Exclude a stale
 copy under the old path. Run `dotnet build` and `dotnet publish` against
 the SDK project at the root.
+
+## Local files
+
+Keep the project manifest and lock files. Add these directories to your existing `.gitignore` if needed.
+
+```text
+/node_modules/
+/out/
+/bin/
+/obj/
+```

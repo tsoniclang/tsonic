@@ -1,4 +1,4 @@
-// Usage: node launcher/archives.mjs SNAPSHOT JS_INSTALL MOJO_INSTALL RUNTIME_LIB NOTICE_DIR
+// Usage: node launcher/archives.mjs SNAPSHOT JS_INSTALL MOJO_INSTALL RUNTIME_LIB NOTICE_DIR [CSHARP_INSTALL|-] [RUST_INSTALL|-]
 // SNAPSHOT has tsonic, tsonic-js, tsonic-mojo, node-js, node-mojo, globals-js, globals-mojo and libs.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -9,11 +9,15 @@ import { machine, suffix } from "./program.mjs";
 import { binaryLicense, distribution, includeDistribution, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
 
 // A dash for one installation prepares a trial with only the available backend.
-const inputs = process.argv.slice(2).map((path, index) =>
-    path === "-" && (index === 1 || index === 2) ? null : realpathSync(path));
+// Optional C# and Rust paths each contain bin/tsonic-<target>, LICENSE and
+// NOTICE-dotnet.txt or NOTICE-rust.txt. C# supplies share/tsonic-csharp. Rust supplies the
+// staged runtime crate with its generated pattern reader under runtime/.
+const [cs, rs] = process.argv.slice(7).map(path => path === "-" ? null : realpathSync(path));
+const inputs = process.argv.slice(2,7).map((path, index) =>
+    path === "-" && index > 0 ? null : realpathSync(path));
 assert.equal(inputs.length, 5, "Expected snapshot, JS and Mojo installs, platform library and notices directories");
 const [root, js, mojo, library, notices] = inputs;
-assert.ok(js || mojo, "Expected at least one native installation");
+assert.ok(js || mojo || cs || rs, "Expected at least one native installation");
 const host = machine();
 const launcher = join(root, "tsonic/launcher");
 const json = path => JSON.parse(readFileSync(path, "utf8"));
@@ -25,8 +29,8 @@ const work = mkdtempSync(join(cache, "npm-"));
 console.log(work);
 const packages = join(work, "packages");
 mkdirSync(packages);
-const env = { PATH: process.env.PATH, HOME: homedir(), LC_ALL: "C" };
-const release = distribution(library, notices, root);
+const env = { PATH: process.env.PATH, HOME: homedir(), LC_ALL: "C", npm_config_cache: join(work, "npm-cache"), npm_config_update_notifier: "false" };
+const release = js || mojo ? distribution(library, notices, root) : null;
 const run = (cwd, file, args) => execFileSync(file, args, { cwd, env, encoding: "utf8", maxBuffer: 16 << 20 });
 
 function searchPaths(folder, executable) {
@@ -47,6 +51,40 @@ function relocate(folder, executable) {
         run(folder, "patchelf", ["--set-rpath", "$ORIGIN/../lib", executable]);
         assert.equal(run(folder, "patchelf", ["--print-rpath", executable]).trim(), "$ORIGIN/../lib");
     }
+}
+
+function nativeStage(key, installation) {
+    const program = "tsonic-" + key;
+    assert.equal(manifest(join(root, program)).version, version);
+    const backend = join(work, key), binary = join(work, key + "-" + suffix(host));
+    stageBackend(backend, key, version);
+    const path = join("bin", program);
+    mkdirSync(join(binary, "bin"), {recursive:true});
+    copyFileSync(join(installation, path), join(binary, path));
+    if (key === "rust") {
+        const crate = join(installation, "runtime");
+        assert.ok(readFileSync(join(crate, "Cargo.toml"), "utf8").split("\n").includes('version = "' + version + '"'));
+        assert.ok(readFileSync(join(crate, "pattern_reader.rs")).length);
+        cpSync(crate, join(backend, "runtime"), {recursive:true});
+        const data = manifest(backend);
+        data.files.push("runtime");
+        writeFileSync(join(backend, "package.json"), JSON.stringify(data, null, 2) + "\n");
+    } else {
+        const share = join("share", program);
+        assert.equal(readFileSync(join(installation, share, "version"), "utf8").trim(), version);
+        assert.ok(readFileSync(join(installation, share, "runtime/reader/Bridge.cs")).length);
+        cpSync(join(installation, share), join(binary, share), {recursive:true});
+    }
+    for (const file of ["LICENSE", key === "rust" ? "NOTICE-rust.txt" : "NOTICE-dotnet.txt"]) {
+        assert.ok(readFileSync(join(installation,file),"utf8").trim());
+        copyFileSync(join(installation,file), join(binary,file));
+    }
+    copyFileSync(join(root, "tsonic/spec/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
+    stageBinary(binary, key, version, host);
+    const descriptions = join(launcher, "readmes", key);
+    copyFileSync(join(descriptions,"backend.md"), join(backend,"README.md"));
+    copyFileSync(join(descriptions,suffix(host) + ".md"), join(binary,"README.md"));
+    return [backend, binary];
 }
 
 function stage(key, project, installation) {
@@ -121,6 +159,11 @@ function files(directory) {
 // Require precisely the runtime sources shipped by the installer. The pattern
 // reader is generated from the shared compiler, so only its filename is fixed.
 function binaryFiles(source, folder, program) {
+    if (program === "tsonic-csharp" || program === "tsonic-rust") {
+        const names = ["bin/" + program, "NOTICE-frontend.md", "README.md"];
+        if (program === "tsonic-rust") return names.concat("NOTICE-rust.txt");
+        return names.concat("NOTICE-dotnet.txt", files(join(source,"share")).map(f => "share/" + f));
+    }
     const base = "share/" + program + "/";
     const expected = ["NOTICE-frontend.md", "README.md", "bin/" + program, base + "version", ...release.keys()];
     const project = join(root, program);
@@ -162,9 +205,22 @@ function expectedFiles(source, folder, data) {
         assert.equal(data.types, "./types/index.d.ts");
         return always.concat("README.md", "start.mjs", "program.mjs", "settings.mjs", "types/index.d.ts");
     }
+    if (data.name === "@tsonic/rust") {
+        const crate = files(join(source,"runtime"));
+        assert.ok(crate.every(f => f.endsWith(".rs") || f === "Cargo.toml"));
+        return always.concat("README.md", "program.mjs", crate.map(f => "runtime/" + f));
+    }
     if (data.optionalDependencies) return always.concat("README.md", "program.mjs");
     const names = files(join(source, "src")).map(name => "src/" + name);
-    if (data.files.includes("pixi.toml")) names.push("pixi.toml");
+    for (const item of data.files) {
+        if (item === "src" || item === "types" || item === "tsonic.json") continue;
+        if (item === "licenses" || item === "runtimes") {
+            names.push(...files(join(source,item)).map(path => item + "/" + path));
+        } else {
+            if (item !== "docs/differences.md") assert.match(item, /^(pixi\.toml|Cargo\.toml|[a-z-]+\.csproj)$/);
+            names.push(item);
+        }
+    }
     for (const name of files(join(source, "types"))) names.push("types/" + name);
     return always.concat("README.md", "tsonic.json", names);
 }
@@ -201,6 +257,10 @@ function checkDarwin(folder, program) {
 
 function checkRuntime(folder, data, names) {
     const program = resolve(folder, data.exports["./compiler"]);
+    if (["tsonic-csharp","tsonic-rust"].includes(basename(program))) {
+        assert.equal(run(folder,program,["--version"]).trim(),basename(program) + " " + version);
+        return;
+    }
     const hashes = verifyDistribution(folder, release);
     writeFileSync(join(work, basename(program) + ".runtime.json"), JSON.stringify(hashes, null, 2) + "\n");
     if (host.os === "darwin") checkDarwin(folder, program);
@@ -236,12 +296,18 @@ function archive(source) {
 const sources = [launcher];
 if (js) sources.push(...stage("js", "tsonic-js", js));
 if (mojo) sources.push(...stage("mojo", "tsonic-mojo", mojo));
+if (cs) sources.push(...nativeStage("csharp",cs));
+if (rs) sources.push(...nativeStage("rust",rs));
 for (const name of [
-    "node-js", "globals-js", "node-mojo", "globals-mojo", "libs/json",
+    ...(cs ? ["node-csharp","globals-csharp"] : []),
+    ...(rs ? ["node-rust","globals-rust"] : []),
+    ...(js ? ["node-js", "globals-js"] : []),
+    ...(mojo ? ["node-mojo", "globals-mojo"] : []), "libs/json",
     "libs/simd", "libs/gpu", "libs/memory", "libs/pointers",
 ]) {
+    if (name.endsWith("-csharp")) run(join(root,name), process.execPath, ["test/package.mjs"]);
     sources.push(stageLibrary(name));
 }
 const rows = sources.map(archive);
 writeFileSync(join(work, "sizes.tsv"), rows.join("\n") + "\n");
-console.log(js && mojo ? "Release" : "Single-backend trial", rows.length, "local archives in", packages);
+console.log(js && mojo && cs && rs ? "Release" : "Partial trial", rows.length, "local archives in", packages);

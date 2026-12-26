@@ -6,6 +6,8 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 
 ## Setup
 
+Use matching 0.3.0 versions of the launcher, backend and host compiler.
+
 ### 1. Platform
 
 Use Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on
@@ -104,3 +106,13 @@ The starter program exits without printing anything. The binary goes
 in `target/release`. After editing Tsonic source, rerun the Tsonic build
 before Cargo. Keep `Cargo.lock` so the reader and Cargo use the same
 dependency versions.
+
+## Local files
+
+Keep the project manifest and lock files. Add these directories to your existing `.gitignore` if needed.
+
+```text
+/node_modules/
+/out/
+/target/
+```

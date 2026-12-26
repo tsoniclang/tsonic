@@ -465,8 +465,7 @@ no additional command on PATH. The script starts each selected native compiler. 
 | `csharp` | `@tsonic/csharp` |
 | `rust` | `@tsonic/rust` |
 
-The JavaScript and Mojo packages are in the 0.3.0 distribution. The C# and Rust rows
-reserve names for later packages. Each backend has a small manifest and an entry that starts the compiler. Its `optionalDependencies` give an exact matching version for each binary package, for example `@tsonic/mojo-linux-x64`. Generate those fields for all four packages from the platform table below. The binary package has the backend name plus the suffix, `version`, `os`, `cpu`, `libc` where applicable, and `files` containing the executable, its permitted runtime files and notices. Export the executable as `./compiler`. The backend and binary have the same version. The package staging functions write those manifests in fresh release directories only. The development checkouts keep their bootstrap entry points. Preserve execute permission when packing.
+Each backend has a small manifest and an entry that starts the compiler. Its `optionalDependencies` give an exact matching version for each binary package, for example `@tsonic/mojo-linux-x64`. Generate those fields for all four packages from the platform table below. The binary package has the backend name plus the suffix, `version`, `os`, `cpu`, `libc` where applicable, and `files` containing the executable, its permitted runtime files and notices. Export the executable as `./compiler`. The backend and binary have the same version. The package staging functions write those manifests in fresh release directories only. The development checkouts keep their bootstrap entry points. Preserve execute permission when packing.
 
 | Package suffix | `os` | `cpu` | `libc` |
 | --- | --- | --- | --- |
@@ -477,22 +476,33 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 
 ### Release archives
 
-`launcher/archives.mjs` accepts a snapshot of all repositories, the two
-native installations made by the Mojo backend, a directory with the
-four runtime libraries and the corresponding notices. Use a fresh
-directory under `.temp` each time. Require one exact version across all
-fourteen archives per host. The launcher, both backend wrappers and the
-nine libraries are identical on both hosts. With the two native commands
-per host this gives sixteen distinct packages. Use `launcher/README.md`
-for `tsonic`, the files in `launcher/readmes/javascript` and `launcher/readmes/mojo` for the backends and
-their native commands, and each library's own `README.md` for that library.
-A trial can start while one native compiler still builds
-by giving `-` for that installation. This trial includes the launcher,
-the available backend and binary, and all nine libraries. Each backend has
-its own Node and globals packages. Pack JSON, SIMD, GPU, memory and
-pointers as their own packages. GPU imports SIMD. A package can supply
-different targets, as in [part 30](target-access/30-memory.md). Run the full
-release preparation with both installations before publication.
+`launcher/archives.mjs` accepts a snapshot of the repositories and the four native installations.
+Pass the JavaScript and Mojo installations, their runtime library and notice directories,
+then the C# and Rust installations. Use a fresh folder under `.temp` for each run.
+
+A full run prepares 22 archives per host at one version. The launcher, four backend
+wrappers, eight platform libraries and five shared libraries are identical on both hosts.
+Each host adds four native command packages, giving 26 distinct packages across both hosts.
+Each target's Node and globals packages include any files needed for both hosts.
+Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
+supply different targets, as in [part 30](target-access/30-memory.md).
+
+Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
+each backend and its native commands. Each library supplies its own `README.md`.
+For a partial trial, use `-` for each missing installation. Include the launcher,
+the wrapper, native command, Node and globals libraries of each selected target,
+and all five shared libraries. Run `launcher/starter.mjs` on the local C# and Rust
+archives with network access and package scripts disabled. Verify the launcher
+version, initial files, editor suffix and setup instructions. Run the complete
+preparation with all four installations before publication.
+
+The C# command carries `share/tsonic-csharp` with its version and runtime,
+including the generated reader. The Rust wrapper carries the runtime crate
+with its versioned `Cargo.toml` and generated `pattern_reader.rs`. Each command
+package includes the frontend licence, its own `LICENSE` and the corresponding
+`NOTICE-dotnet.txt` or `NOTICE-rust.txt`. Verify the installed version.
+The C# Node and globals archives include their project files, `docs/differences.md`,
+licences and runtime files. Check the native assets of both hosts before packing.
 
 Pack only the native commands. The installation tree of each command
 contains its executable and target files. No Node-hosted compiler,
@@ -505,7 +515,7 @@ without changing the launcher, the target layouts or the npm archive checks.
 
 Keep the JavaScript reader's TypeScript package as an
 npm bundled dependency of its binary so npm includes it and its notices.
-The two compilers carry a copy of Modular's terms and third-party notices,
+The JavaScript and Mojo compilers carry a copy of Modular's terms and third-party notices,
 the frontend licence and their own licences. Use `SEE LICENSE IN LICENSE`
 for the two binary packages. The licence distinguishes Tsonic’s MIT code,
 the four files in `lib` and linked Mojo runtime code under the terms in
@@ -513,13 +523,13 @@ the four files in `lib` and linked Mojo runtime code under the terms in
 names Modular Inc. and disclaims product affiliation and endorsement.
 The launcher, backend wrappers and Tsonic libraries stay MIT.
 
-Use the four shared libraries and both notices from the same installed
+For JavaScript and Mojo use the four shared libraries and both notices from the same installed
 `mojo-compiler` release used for the build. Match the Pixi subdirectory
 to the host (`linux-64` or `osx-arm64`). On Linux the four files have
 the suffix `.so`. Set the executable's search path to `$ORIGIN/../lib`
 and inspect the resolved paths with `ldd`.
 
-For Darwin, compile each release command with `MACOSX_DEPLOYMENT_TARGET=11.0`
+For Darwin, compile these two commands with `MACOSX_DEPLOYMENT_TARGET=11.0`
 and `--target-triple arm64-apple-macosx11.0`. Use the Apple M1 instruction
 set. This floor comes from Mojo 1.3.0 and its four runtime libraries.
 The launcher needs Node 26.13.1, whose own macOS minimum is 13.5.
@@ -535,7 +545,7 @@ Never change the library objects. Compare
 their SHA-256 hashes and the notices with that package at packing time
 and after the clean installation. Reject unexpected files, including
 Modular sources, packaged Mojo modules or platform tools. Only Tsonic’s
-own runtime sources go into Mojo output. Both Linux x64 binaries of
+own runtime sources go into Mojo output. The JavaScript and Mojo Linux x64 binaries of
 0.3.0 require glibc 2.38 or later. Check their versioned symbols again
 when changing the build platform.
 
@@ -570,6 +580,6 @@ Exercise the packed launcher with no backend, one backend and two. Check both se
 
 ### Version compatibility
 
-The launcher and both backend packages are released together at 0.3.0.
+The launcher and all four backend packages use the same version for the 0.3.0 release.
 The launcher checks each backend's exact binary dependency. Combinations
 of separate launcher and backend releases remain untested.

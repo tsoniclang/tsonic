@@ -391,9 +391,13 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 | `launcher/program.mjs` | the target and platform tables, installed packages, executable selection, child process, signals and exit status | target settings |
 | `launcher/release.mjs` | prepare backend and binary manifests, pack local test packages, include and verify runtime libraries and notices | publication |
 | `launcher/archives.mjs` | stage native installations and library sources, run editor declaration generation, compare npm inventories and verify local archive contents | building compilers and publishing packages |
+| `launcher/starter.mjs` | install local C# or Rust archives offline and check the new project and its setup instructions | platform build and publication |
 | `launcher/types/index.d.ts` | language declarations for editors | executing the compiler |
 | `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
-| `launcher/readmes/javascript/backend.md`, `launcher/readmes/mojo/backend.md` | installation and use of the two backend packages | |
+| `launcher/readmes/javascript/backend.md`, `launcher/readmes/mojo/backend.md` | installation and use of the JavaScript and Mojo packages | |
+| `launcher/readmes/csharp/backend.md`, `launcher/readmes/rust/backend.md` | installation and use of the C# and Rust packages | |
+| `launcher/readmes/csharp/linux-x64.md`, `launcher/readmes/csharp/darwin-arm64.md` | C# command packages | |
+| `launcher/readmes/rust/linux-x64.md`, `launcher/readmes/rust/darwin-arm64.md` | Rust command packages | |
 | `launcher/readmes/javascript/linux-x64.md`, `launcher/readmes/javascript/darwin-arm64.md` | JavaScript command packages and notices | |
 | `launcher/readmes/mojo/linux-x64.md`, `launcher/readmes/mojo/darwin-arm64.md` | Mojo command packages and notices | |
 

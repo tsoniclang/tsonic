@@ -15,3 +15,8 @@ npx tsonic build
 For Mojo follow the [platform setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/mojo/build.md) and install `@tsonic/mojo` instead. Use `npx tsonic new mojo`. The command generates source files. Run the command printed by the build to compile them with Mojo.
 
 Use `npx tsonic --help` for commands and `npx tsonic help js` for JavaScript setup. If npm skipped the host package, run `npm install --include=optional` on the build machine. See [installation](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/start/install.md).
+
+For C# install `@tsonic/csharp` and run `npx tsonic new csharp`.
+For Rust install `@tsonic/rust` and run `npx tsonic new rust`.
+Follow the printed setup instructions before running `npx tsonic build`.
+Use the printed platform command to compile the generated source.
