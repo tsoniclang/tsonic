@@ -1,0 +1,24 @@
+import { IdList } from "@base/identity/list";
+import type { Verified } from "@core/bodies/verified";
+import type { ArrayBuild } from "@core/operations/build";
+import type { mut, uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { kindList } from "@types/domains/domains";
+import { type Expression, Vector } from "../../tree/expression.js";
+import { Assign } from "../../tree/statement.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Frame } from "../frame/frame.js";
+import { taken } from "../slots/operand.js";
+
+export function array(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: ArrayBuild): Assign | null {
+    if (!program.types.kind(row.type).same(kindList)) return null;
+    let values = new IdList<Expression>();
+    for (let i: uint32 = 0; i < row.elements.count; i += 1) {
+        const item = code.body.rows.taken.at(code.body.rows.pool.at(row.elements, i));
+        const value = taken(tree, frame, program, item);
+        if (value === null) return null;
+        values.append(value);
+    }
+    const run = tree.expressions.run(values);
+    return new Assign(frame.name(row.result), tree.expressions.add(new Vector(run)));
+}

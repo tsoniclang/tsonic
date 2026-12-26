@@ -31,7 +31,7 @@ test("integer arithmetic keeps wrapping semantics in debug builds", () => {
 });
 
 test("unsupported output returns only the refusal", () => {
-    const { project, diagnostic } = emit("export function list(): int32[] { return [1, 2]; }");
+    const { project, diagnostic } = emit("export async function work(): Task<int32> { return 1; }");
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
     assert.equal(diagnostic.site.source, "main.ts");
@@ -51,4 +51,20 @@ test("templates count and format parts without treating source braces as syntax"
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /format_args!/);
     assert.match(code, /literal\("\{count\} "\)/);
+});
+
+test("list growth, bounds and element reads preserve operation order", () => {
+    const { project, diagnostic } = emit("export function last(i: uint32): int32 { let a: int32[] = [1]; a.add(2); return a[i]; }");
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    const order = ["vec![", "list::add(", "list::length(", "slice::check(", ".as_ptr().add("].map(term => code.indexOf(term));
+    assert.ok(order.every((offset, i) => offset >= 0 && (!i || order[i - 1] < offset)), code);
+});
+
+test("change through a local raw loan keeps references at the input boundary", () => {
+    const { project, diagnostic } = emit("export function set(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }");
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /: &mut i32/);
+    assert.match(code, /: \*mut i32/);
 });

@@ -2,6 +2,9 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
+import { pointer } from "../../layout/loan.js";
+import type { Slot } from "@core/storage/slot";
+import { listFunction } from "./list.js";
 import { builtError } from "@types/builtins/operations";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import type { InstanceKey } from "@core/storage/key";
@@ -9,7 +12,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
-import { Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -26,7 +29,13 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         const input = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, i));
         const value = taken(tree, frame, program, input);
         if (value === null) return null;
-        args.append(value);
+        if (is<Id<Slot>>(input)) {
+            const slot = code.body.rows.slots.at(input);
+            if (pointer(program, slot.type, slot.content)) {
+                const place = tree.expressions.add(new Load(value));
+                args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
+            } else args.append(value);
+        } else args.append(value);
     }
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
         const slot = row.result;
@@ -35,6 +44,15 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         const parts = tree.expressions.run(args);
         const made = tree.expressions.add(new Builtin("tsonic_runtime::Failure::new", parts, false));
         return new Assign(frame.name(slot), made);
+    }
+    if (is<BuiltInTarget>(target)) {
+        const name = listFunction(target.operation);
+        if (name === null) return null;
+        const values = tree.expressions.run(args);
+        const call = tree.expressions.add(new Builtin(name, values, false));
+        const slot = row.result;
+        if (slot === null) return new Evaluate(call);
+        return new Assign(frame.name(slot), call);
     }
     if (!is<Id<InstanceKey>>(target)) return null;
     const instance = program.rows.instances.at(target);

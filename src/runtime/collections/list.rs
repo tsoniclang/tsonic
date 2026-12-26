@@ -62,3 +62,7 @@ mod tests {
         assert_eq!(v, [1, 2, 3, 4, 5, 6, 7, 8]);
     }
 }
+
+// A loan of the vector header does not borrow the range of live elements.
+#[allow(clippy::ptr_arg)]
+pub fn length<T>(items: &Vec<T>) -> u32 { count(items.len()) }

@@ -5,7 +5,10 @@ import type { Id } from "@base/identity/id";
 export class Type implements ImplicitlyCopyable {
     readonly name: string;
 
-    constructor(name: string) {
+    readonly inner: Id<Type> | null;
+
+    constructor(name: string, inner: Id<Type> | null) {
+        this.inner = inner;
         this.name = name;
     }
 }

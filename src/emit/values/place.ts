@@ -1,0 +1,46 @@
+import { Id } from "@base/identity/id";
+import type { Verified } from "@core/bodies/verified";
+import type { Constant } from "@core/storage/constant";
+import { ElementStep, type PlaceId, TargetStep } from "@core/storage/place";
+import type { Slot } from "@core/storage/slot";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { kindList } from "@types/domains/domains";
+import { pointer } from "../../layout/loan.js";
+import { Element, type Expression, Load, Variable } from "../../tree/expression.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Frame } from "../frame/frame.js";
+import { constant } from "./constant.js";
+
+// Whether an element needs its writable address is a property of the operation.
+export class Access implements ImplicitlyCopyable {
+    readonly id: PlaceId;
+    readonly write: boolean;
+
+    constructor(id: PlaceId, write: boolean) {
+        this.id = id;
+        this.write = write;
+    }
+}
+
+export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, access: Access): Id<Expression> | null {
+    const path = code.body.rows.places.at(access.id);
+    const root = path.root;
+    if (!is<Id<Slot>>(root)) return null;
+    const slot = code.body.rows.slots.at(root);
+    let value = tree.expressions.add(new Variable(frame.name(root)));
+    let type = slot.type;
+    for (let i: uint32 = 0; i < path.steps.count; i += 1) {
+        const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
+        if (is<TargetStep>(step) && i === 0) {
+            if (pointer(program, type, slot.content)) value = tree.expressions.add(new Load(value));
+        } else if (is<ElementStep>(step) && program.types.kind(type).same(kindList)) {
+            const index = step.index;
+            const at = is<Id<Constant>>(index) ? constant(tree, program, index) : tree.expressions.add(new Variable(frame.name(index)));
+            if (at === null) return null;
+            value = tree.expressions.add(new Element(value, at, access.write));
+        } else return null;
+        type = step.type;
+    }
+    return value;
+}

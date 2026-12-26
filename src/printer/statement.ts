@@ -1,9 +1,10 @@
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
+import { printType } from "./types.js";
 import { expression } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
@@ -12,7 +13,7 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     out.text("mut ");
     out.text(binding(tree, row.name));
     out.text(": ");
-    out.text(row.type.name);
+    printType(out, tree, row.type);
 }
 
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
@@ -31,6 +32,10 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Declare>(row)) {
         out.text("let ");
         parameter(out, tree, row.variable);
+    } else if (is<Store>(row)) {
+        expression(out, tree, row.place);
+        out.text(" = ");
+        expression(out, tree, row.value);
     } else if (is<Assign>(row)) {
         out.text(binding(tree, row.target));
         out.text(" = ");

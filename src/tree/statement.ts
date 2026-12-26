@@ -77,4 +77,14 @@ export class Jump implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Store implements ImplicitlyCopyable {
+    readonly place: Id<Expression>;
+    readonly value: Id<Expression>;
+
+    constructor(place: Id<Expression>, value: Id<Expression>) {
+        this.place = place;
+        this.value = value;
+    }
+}
+
+export type Statement = Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;

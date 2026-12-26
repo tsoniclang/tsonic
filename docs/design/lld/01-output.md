@@ -34,7 +34,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         statement.ts          statements, with the labels of blocks and loops
         strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks (not written yet)
-        types.ts              types (not written yet)
+        types.ts              types
         words.ts              reserved words, identifiers with r#, quoting
         writer.ts             the growing text with its indentation
       runtime/                the crate tsonic_runtime
@@ -91,7 +91,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         device.ts             host packing from shared WGSL layouts (not written yet)
         environment.ts        the environment of each closure: in the frame or in a block (not written yet)
         layout.ts             the answers of all files (not written yet)
-        loan.ts               the form of each loan, and which types contain one (not written yet)
+        loan.ts               the form of each loan, and which types contain one
         raising.ts            which operations and bodies can end with an error (not written yet)
         release.ts            which types Rust releases by itself (not written yet)
         shape.ts              the type of Rust for a closed type
@@ -140,7 +140,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           call.ts               calls: inputs, results, errors
           closure.ts            function values and calls of them (not written yet)
           compute.ts            arithmetic, comparisons and tests as an operation
-          list.ts               operations of lists and slices (not written yet)
+          list.ts               operations of lists and slices
           map.ts                operations of maps and sets (not written yet)
           parts.ts              taking a record, an array or a list apart (not written yet)
           transfer.ts           moves, copies, loans, stores
@@ -168,15 +168,15 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           environment.ts        the struct of what an arrow has captured, and its two ends (not written yet)
           interface.ts          the trait of an interface and its impl for each class (not written yet)
           struct.ts             the struct of a class or a record with its release (not written yet)
-          typing.ts             the type of Rust for a value, a loan, an input and a function value (not written yet)
+          typing.ts             the type of Rust for a value, a loan, an input and a function value
           variant.ts            the enum of a union, its loan, and the ways between two unions (not written yet)
         values/               operations on values and places
           arm.ts                an owned value as an arm of a union (not written yet)
-          array.ts              arrays and lists from their elements (not written yet)
+          array.ts              arrays and lists from their elements
           constant.ts           constants in place and of a module
           number.ts             arithmetic, comparison, conversion and their checks
           pattern.ts            operations of patterns (not written yet)
-          place.ts              a place as an expression of Rust (not written yet)
+          place.ts              a place as an expression of Rust
           shared.ts             Shared, Weak, Atomic, Mutex (not written yet)
           text.ts               texts from parts, operations on texts
           union.ts              tests of an arm, a value in a wider union (not written yet)

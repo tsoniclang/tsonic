@@ -1,6 +1,6 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
-import { Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -11,6 +11,7 @@ import type { Writer } from "./writer.js";
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
     if (is<Literal>(row)) out.text(numberText(row));
+    else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
     else if (is<Template>(row)) {
         out.text("tsonic_runtime::template(format_args!(\"");
         for (let i: uint32 = 0; i < row.parts.count; i += 1) out.text("{}");
@@ -55,5 +56,30 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
         }
         out.text(")");
         if (is<Builtin>(row) ? row.propagate : row.fails) out.text("?");
+    }
+}
+
+function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
+    if (is<Address>(row)) {
+        if (row.reference) out.text(row.mutable ? "&mut " : "&");
+        else out.text(row.mutable ? "&raw mut " : "&raw const ");
+        expression(out, tree, row.place);
+    } else if (is<Load>(row)) {
+        out.text("(*");
+        expression(out, tree, row.pointer);
+        out.text(")");
+    } else if (is<Element>(row)) {
+        out.text("(*(");
+        expression(out, tree, row.list);
+        out.text(row.mutable ? ").as_mut_ptr().add(" : ").as_ptr().add(");
+        expression(out, tree, row.index);
+        out.text(" as usize))");
+    } else {
+        out.text("vec![");
+        for (let i: uint32 = 0; i < row.elements.count; i += 1) {
+            if (i !== 0) out.text(", ");
+            expression(out, tree, tree.expressions.item(row.elements, i));
+        }
+        out.text("]");
     }
 }

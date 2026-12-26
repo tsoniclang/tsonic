@@ -80,4 +80,38 @@ export class Template implements ImplicitlyCopyable {
     constructor(parts: Run<Expression>) { this.parts = parts; }
 }
 
-export type Expression = Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class Address implements ImplicitlyCopyable {
+    readonly place: Id<Expression>;
+    readonly mutable: boolean;
+    readonly reference: boolean;
+
+    constructor(place: Id<Expression>, mutable: boolean, reference: boolean) {
+        this.place = place;
+        this.mutable = mutable;
+        this.reference = reference;
+    }
+}
+
+export class Load implements ImplicitlyCopyable {
+    readonly pointer: Id<Expression>;
+    constructor(pointer: Id<Expression>) { this.pointer = pointer; }
+}
+
+export class Element implements ImplicitlyCopyable {
+    readonly list: Id<Expression>;
+    readonly index: Id<Expression>;
+    readonly mutable: boolean;
+
+    constructor(list: Id<Expression>, index: Id<Expression>, mutable: boolean) {
+        this.list = list;
+        this.index = index;
+        this.mutable = mutable;
+    }
+}
+
+export class Vector implements ImplicitlyCopyable {
+    readonly elements: Run<Expression>;
+    constructor(elements: Run<Expression>) { this.elements = elements; }
+}
+
+export type Expression = Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;

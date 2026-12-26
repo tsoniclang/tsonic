@@ -8,12 +8,13 @@ import type { Item } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import type { Statement } from "./statement.js";
-import type { Parameter } from "./type.js";
+import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
+    types: Rows<Type>;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
@@ -21,6 +22,7 @@ export class Tree {
     constructor() {
         this.bindings = new Rows<Binding>();
         this.expressions = new Rows<Expression>();
+        this.types = new Rows<Type>();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();

@@ -1,27 +1,35 @@
 import type { Verified } from "@core/bodies/verified";
-import { Copy, Move, Write } from "@core/operations/transfer";
+import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindError, kindString } from "@types/domains/domains";
-import { Cloned, Variable } from "../../tree/expression.js";
-import { Assign } from "../../tree/statement.js";
+import { kindError, kindList, kindString } from "@types/domains/domains";
+import { pointer } from "../../layout/loan.js";
+import { Address, Cloned } from "../../tree/expression.js";
+import { Assign, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
-import { taken, whole } from "../slots/operand.js";
+import { taken } from "../slots/operand.js";
+import { Access, place } from "../values/place.js";
 
-export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Copy | Move | Write): Assign | null {
-    const slot = whole(code, row.place);
-    if (slot === null) return null;
+export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Store | null {
+    const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
+    const variable = place(tree, frame, program, code, new Access(row.place, write));
+    if (variable === null) return null;
     if (is<Write>(row)) {
         if (row.view !== null) return null;
         const value = taken(tree, frame, program, row.value);
         if (value === null) return null;
-        return new Assign(frame.name(slot), value);
+        return new Store(variable, value);
     }
-    const variable = tree.expressions.add(new Variable(frame.name(slot)));
-    const kind = program.types.kind(code.body.rows.slots.at(slot).type);
-    if (is<Copy>(row) && (kind.same(kindString) || kind.same(kindError))) {
-        return new Assign(frame.name(row.result), tree.expressions.add(new Cloned(variable)));
+    const result = frame.name(row.result);
+    const path = code.body.rows.places.at(row.place);
+    if (is<Borrow>(row)) {
+        if (!pointer(program, path.type, row.access)) return new Assign(result, variable);
+        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }
-    return new Assign(frame.name(row.result), variable);
+    const kind = program.types.kind(path.type);
+    if (is<Copy>(row) && (kind.same(kindString) || kind.same(kindError) || kind.same(kindList))) {
+        return new Assign(result, tree.expressions.add(new Cloned(variable)));
+    }
+    return new Assign(result, variable);
 }

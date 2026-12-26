@@ -2,6 +2,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { Export, Module, Start } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
+import { printType } from "./types.js";
 import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 
@@ -15,10 +16,11 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(") -> ");
     if (row.fails) out.text("Result<");
-    out.text(row.result.name);
+    printType(out, tree, row.result);
     if (row.fails) out.text(", tsonic_runtime::Failure>");
-    out.text(" ");
+    out.text(" { unsafe ");
     block(out, tree, row.body);
+    out.text(" }");
 }
 
 export function printModule(tree: Tree): string {
