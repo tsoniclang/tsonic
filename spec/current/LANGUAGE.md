@@ -123,7 +123,7 @@ list or claim one of its roles.
 | Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
 | Selection and evaluation | `typefn`, `comptime`, `code`, `checked`, `is`, `has`, `unsafe`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | Decorators, written with `@` | `reference` on a class; `drop` or `finish` on a method as specified in [Resources](RESOURCES.md) |
-| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` |
+| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
 | Values with many elements | `Index`, `Slice`, `Indexed`, `Map`, `Set` |
 | Texts and patterns | `Position`, `RegExp`, `Match` |
 | Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
