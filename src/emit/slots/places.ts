@@ -4,7 +4,7 @@ import type { Routine, Variable } from "../../tree/routine.js";
 
 // A verified single definition dominates its reads. The C# block containing
 // it must also contain all of them, including uses inserted for cleanup.
-function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression): void {
+export function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression): void {
     if (is<Reference>(value)) {
         if (!value.constant) last.set(value.slot, index);
     } else if (is<Aggregate>(value)) {
@@ -25,7 +25,7 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
     }
 }
 
-function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
+export function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
     if (is<Assign>(item)) {
         // Count the binding itself. Even without a later read its producer
         // can call, mutate or throw. Only a slot absent from the tree is dead.

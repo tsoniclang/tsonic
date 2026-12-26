@@ -1,3 +1,4 @@
+import { selectLoops } from "./control/iteration.js";
 import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
@@ -138,5 +139,6 @@ export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, 
     stepped(program, layout, tree);
     foldAccessors(tree);
     selectReady(tree);
+    selectLoops(tree);
     return null;
 }

@@ -171,10 +171,18 @@ owned storage, nested advance or suspension other than yield. Permit
 local references only when their entire scope excludes every yield.
 The SDK iterator retains its parameters and live values. No separately
 allocated slot block or interruption flag is needed. An unopened
-iterator can be disposed without running its body. Use the existing
-IEnumerator adapter to dispose once on early exit, exhaustion or failure.
+iterator can be disposed without running its body.
 
-All producers use one cursor. A typed handle keeps the source live.
+A synchronous local loop may take the CLR iterator directly when the
+call result moves immediately to its sole loop cursor. Both slots must
+be local, uncaptured and unused elsewhere except for plain disposal.
+Evaluate the arguments once at the original call. Advance with MoveNext
+and read Current only on success. Keep the same release edges and storage
+finally. Clear the local before disposal so a later edge cannot close it
+twice. Passing a sequence to another consumer or suspending the caller
+retains the cursor adapter.
+
+All other producers use one cursor. A typed handle keeps the source live.
 A synchronous step transfers the item in place and drops the handle
 on failure or exhaustion. The native enumerator reads Current only on
 success. An asynchronous step separates request from receipt. Only the producer knows its implementation. The item is

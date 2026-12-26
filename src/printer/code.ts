@@ -84,13 +84,13 @@ export function projection(base: string, value: Reference): string {
     return value.take ? name + ".Take()" : name;
 }
 
-export function invocation(symbols: Symbols, value: Invoke, immediate: boolean): string {
+export function invocation(symbols: Symbols, value: Invoke, entry: string): string {
     let args: string[] = [];
     const callee: borrow<Operand | null> = value.callee;
     if (callee !== null) args.add(operand(symbols, callee));
     for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(symbols, value.arguments[i]));
     const slot = value.slot;
-    const name = slot === null ? `${immediate ? "Ready" : value.native ? "N" : value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
+    const name = slot === null ? `${value.native ? "N" : value.direct ? entry : "D"}${value.method}` : `I${value.method}_${slot}`;
     const call = `${name}(${args.join(", ")})`;
     return value.address ? call + ".Value" : call;
 }
@@ -142,7 +142,7 @@ export function expression(symbols: Symbols, value: Expression): string {
     if (is<Literal>(value)) return numberText(value);
     if (is<Negated>(value)) return "!" + operand(symbols, value.value);
     if (is<Binary>(value)) return binaryExpression(symbols, value);
-    if (is<Invoke>(value)) return invocation(symbols, value, false);
+    if (is<Invoke>(value)) return invocation(symbols, value, "F");
     throw new Error("Invalid C# expression");
 }
 

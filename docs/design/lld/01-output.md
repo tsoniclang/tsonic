@@ -66,6 +66,7 @@ this list against the checkout in both directions.
         control/
           finalizer.ts
           jump.ts
+          iteration.ts
           ready.ts
           scope.ts
           suspend.ts

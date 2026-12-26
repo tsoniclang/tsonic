@@ -147,7 +147,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
             mapping.write(lines, item);
             const target = end.result;
             const prefix = target === null ? "" : `v${target} = `;
-            lines.add(levels[levels.count - 1] + prefix + invocation(symbols, item.value, true) + ";");
+            lines.add(levels[levels.count - 1] + prefix + invocation(symbols, item.value, "Ready") + ";");
             terminal = false;
             i = wait + 3;
             continue;

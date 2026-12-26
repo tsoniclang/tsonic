@@ -1,4 +1,5 @@
-import { application } from "../support/project.mjs";
+import assert from "node:assert/strict";
+import { application, moduleSource } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +14,7 @@ function run(source) {
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
+    return cwd;
 }
 
 test("release a nullable chain of native owners without recursive calls", () => {
@@ -319,7 +321,7 @@ export async function main(): Task<void> {
 });
 
 test("direct and protected synchronous generators share one consumer", () => {
-    run(`function* direct(): Sequence<int32> {
+    const cwd = run(`function* direct(): Sequence<int32> {
     yield 1;
     yield 2;
 }
@@ -335,8 +337,17 @@ function check(values: owned<Sequence<int32>>): void {
 export function main(): void {
     check(direct());
     check(guarded());
+    let sum: int32 = 0;
+    for (const n of direct()) { sum += n; break; }
+    for (const n of direct()) sum += n;
+    if (sum !== 4) throw new Error("iteration");
 }
 `);
+    const code = moduleSource(cwd);
+    assert.equal(code.match(/ = Items\d+\(/g)?.length, 2);
+    assert.equal(code.match(/!\.Current;/g)?.length, 2);
+    assert.match(code,/\.MoveNext\(out var turn/);
+    assert.match(code,/using \(var closing = v\d+\)/);
 });
 
 test("an async sequence produces each owned task only on request", () => {

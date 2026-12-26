@@ -14,6 +14,7 @@ export class Routine {
     outcome: Type | null;
     iterator: boolean;
     directIterator: boolean;
+    localLoops: Map<uint32, uint32>;
     attributes: Attribute[];
     flags: uint32[];
     selectors: uint32[];
@@ -41,6 +42,7 @@ export class Routine {
         this.outcome = null;
         this.iterator = false;
         this.directIterator = false;
+        this.localLoops = new Map<uint32, uint32>();
         this.attributes = [];
         this.flags = [];
         this.selectors = [];
