@@ -211,7 +211,17 @@ script prepares the reader once, emits into three fresh projects, compares
 the full output trees and invokes the SDK separately for each generation.
 The application command never runs the SDK. The native installation has
 `bin/tsonic-csharp` and `share/tsonic-csharp/{runtime,version}`.
-Use `node scripts/binaries.mjs INSTALL NOTICES FRESH_DIRECTORY` with the
+
+Run `node scripts/notices.mjs GENERATION INSTALL` on the same host, using
+the project that produced the executable. The script reads the SDK and
+restored runtime, NativeAOT and platform ILCompiler packs recorded in
+`GENERATION/obj/project.assets.json`. It writes the combined LICENSE and
+NOTICE-dotnet.txt into INSTALL. Identical texts appear once under all
+their source names. The list includes the SDK and components that
+trimming may omit. The packer adds the shared compiler's separate
+NOTICE-frontend.md from its source tree.
+
+Use `node scripts/binaries.mjs INSTALL INSTALL FRESH_DIRECTORY` with the
 shared launcher checkout, matching versions, the combined LICENSE and
 NOTICE-dotnet.txt for the linked distribution. The script stages the two
 local archives with the shared release functions. Publication is separate.

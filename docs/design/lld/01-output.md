@@ -377,6 +377,7 @@ this list against the checkout in both directions.
       build.mjs
       command-package.mjs
       native-command.mjs
+      notices.mjs
       pattern-data.mjs
       pattern-reader.mjs
       target.mjs
