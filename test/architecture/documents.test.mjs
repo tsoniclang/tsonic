@@ -72,6 +72,18 @@ test("no page tells how the work on it was done", () => {
     assert.deepEqual(found, []);
 });
 
+test("the shared case inventory names every corpus file once", () => {
+    const folder = join(root, "test", "cases", "corpus");
+    const design = readFileSync(join(root, "spec", "current", "lld", "12-cases.md"), "utf8");
+    const table = design.split("| Group and subject | Files |")[1].split("\n\n")[0];
+    const named = table.split("\n").filter(line => line.startsWith("| `")).flatMap(line => {
+        const [group, ...files] = [...line.matchAll(/`([^`]+)`/g)].map(match => match[1]);
+        return files.map(file => join(group, file));
+    });
+    const actual = readdirSync(folder, { recursive: true }).filter(file => file.endsWith(".json"));
+    assert.deepEqual(named.toSorted(), actual.toSorted());
+});
+
 // The tables of files in parts 10, 12 and 13, and in part 12 the one of `test/comparisons`. The files of `src` and `command` have tests of their own,
 // and what is in the corpus stands in the part whose rules it shows.
 test("the design names every file of the build, the launcher and the comparisons, and no other", () => {

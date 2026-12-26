@@ -256,7 +256,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `code` | `bounds.json`, `closed-inputs.json`, `effects.json`, `findings.json`, `later-values.json`, `quote-contexts.json`, `quotes.json`, `reached.json`, `refused.json`, `requests.json`, `rounds.json`, `text-positions.json`, `text-values.json`, `texts.json`, `wrong-texts.json` |
 | `interfaces` | `bound-arguments.json`, `bounds.json`, `choices-by-arm.json`, `choices.json`, `computed-objects.json`, `indexed.json`, `interface-duties.json`, `interfaces.json`, `mutable-place.json`, `selected-slot.json`, `through-values.json`, `values.json` |
 | `limits` | `budgets.json`, `instances.json` |
-| `lists` | `elements.json`, `evaluation.json`, `exchange.json`, `extension.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
+| `lists` | `append-sources.json`, `elements.json`, `evaluation.json`, `exchange.json`, `extension.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
 | `loops` | `do.json`, `evaluation.json`, `form.json`, `generator-suspensions.json`, `indexed.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `suspensions.json`, `values.json` |
 | `maps` | `evaluation.json`, `generic.json`, `get-loans.json`, `loans.json`, `loops.json`, `operations.json`, `release.json`, `types.json` |
 | `patterns` | `literals.json`, `members.json`, `results.json`, `splits-and-groups.json` |
@@ -265,14 +265,14 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `slices` | `ends-in-instances.json`, `loans.json`, `parts-and-splits.json`, `parts.json`, `types.json` |
 | `syntax` | `arrays.json`, `arrow-endpoint.json`, `arrow-groups.json`, `bound-members.json`, `declarations.json`, `diagnostics.json`, `groups.json`, `import-aliases.json`, `incomplete-expressions.json`, `index-errors.json`, `keyword-names.json`, `left-out.json`, `member-names.json`, `names.json`, `operator-keys.json`, `recovery.json`, `source-surfaces.json`, `statement-operands.json`, `statements.json` |
 | `text` | `characters.json`, `joining.json`, `letter-cases.json`, `members.json`, `numbers.json`, `places.json`, `positions.json`, `replacing.json`, `templates.json` |
-| `unions` | `advice.json`, `arms-that-end.json`, `closed-selection.json`, `coalesce.json`, `conditional-flow.json`, `copies.json`, `copy-on-membership.json`, `disjunctions.json`, `moved-arms.json`, `never.json`, `null-results.json`, `open-parts.json`, `owners-in-another-union.json`, `switch.json`, `two-tests.json`, `type-tests.json`, `union.json`, `value-cases.json` |
+| `unions` | `advice.json`, `arms-that-end.json`, `closed-selection.json`, `coalesce.json`, `conditional-flow.json`, `copies.json`, `copy-on-membership.json`, `disjunctions.json`, `moved-arms.json`, `narrow-loans.json`, `never.json`, `null-results.json`, `open-parts.json`, `owners-in-another-union.json`, `switch.json`, `two-tests.json`, `type-tests.json`, `union.json`, `value-cases.json` |
 | `unknown` | `libraries.json`, `refused.json`, `values.json` |
 | `arrays/index` | `evaluation.json`, `grants.json`, `reads.json`, `storage.json` |
 | `closures/arrows` | `context.json`, `control.json`, `cuts.json`, `grants.json`, `inputs.json`, `instances.json`, `lexical.json`, `sizes.json`, `unions.json` |
 | `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `persistent.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
-| `closures/calls` | `arguments.json`, `callables.json`, `changing-functions.json`, `contextual-calls.json`, `function-ends.json`, `inferred-results.json` |
+| `closures/calls` | `arguments.json`, `callables.json`, `changing-functions.json`, `contextual-calls.json`, `inferred-results.json` |
 | `closures/captures` | `enclosing-constants.json`, `iteration-counters.json`, `lifetimes.json`, `moving-copies.json`, `request-captures.json`, `variables.json` |
-| `concurrency/async` | `arrows.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json` |
+| `concurrency/async` | `arrows.json`, `background.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json`, `reach.json` |
 | `concurrency/guards` | `guarded-values.json`, `lifetime.json`, `locks.json`, `owners-and-guards.json`, `resource-grants.json`, `storage-operands.json` |
 | `concurrency/inputs` | `advice.json`, `authority.json`, `boundaries.json`, `closure-frames.json`, `evaluation.json`, `external-finish.json`, `own-inputs.json`, `unnamed-releases.json` |
 | `concurrency/sequences` | `close-at-loop.json`, `close-at-yield.json`, `handler-close.json`, `results-without-values.json`, `results.json`, `traversal.json` |
@@ -285,8 +285,8 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
 | `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `union-members.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
-| `failure/releases` | `after-a-finalizer.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `hooks.json`, `many-owners.json`, `open-releases.json`, `order.json`, `partial-fields.json`, `tasks.json` |
-| `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `several-lost-results.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
+| `failure/releases` | `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json` |
+| `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
 | `functions/arguments` | `calls.json`, `entry.json`, `named-arguments.json`, `parameters.json`, `written-types.json` |
 | `functions/control` | `branches.json`, `ended-returns.json`, `loops.json`, `program-exits.json`, `refused-in-loops.json`, `return-expressions.json` |
 | `functions/overloads` | `literal-overloads.json`, `literal-ranking.json`, `resolution.json`, `slot-overloads.json` |
@@ -320,6 +320,8 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `ownership/transfers` | `advice.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `transfer.json` |
 | `records/instances` | `creation.json`, `handlers.json`, `members.json`, `values.json` |
 | `slices/split` | `forms.json`, `instances.json`, `loops.json`, `positions.json` |
+
+The table lists all shared case files. The document test compares the paths with the files on disk. The compiler checks the release edges of eleven closure forms in `test/program/ownership/ways.test.mjs` with its own inputs. The observations of immediate task cleanup belong to `test/cases/closures/calls/function-ends.json` in `tsonic-mojo`. In `test/program/prerequisites.mjs`, a budget that admits one evaluation distinguishes two methods of one class application from two applications.
 
 The following files have these particular obligations. The check of each branch of a disjunction calls it for all four pairs of present and absent inputs, as for a conjunction.
 
@@ -626,14 +628,15 @@ Both the comparison and the separate measurement of the compiler read their inpu
 
 ### Errors on the way out
 
-The rule is in [part 0](00-core-and-program.md), section 5: the last error leaves. The shared cases show it for every backend: a body throws E, and then two releases throw A and B. Each case checks the error that arrives and the order in which the releases ran. They are in `corpus/failure`:
+The last error leaves ([part 0](00-core-and-program.md), section 5). If a body throws E and releases throw A and B in that order, the caller receives B. The cases check both the error and the order. Shared paths below are relative to `test/cases/corpus/failure`. Cases that observe immediate task or sequence cleanup are relative to `test/cases/failure` in `tsonic-mojo`.
 
-| File | Way |
+| Files | Observation |
 | --- | --- |
-| `releases/failed-releases`, `releases/order` | out of a function, a scope, a loop and several calls; one value inside of another one |
-| `releases/after-a-finalizer`, `results/several-lost-results` | through finalizers, with a result that nobody gets |
-| `releases/hooks`, `releases/tasks`, `results/and-suspensions` | out of a cleanup method, and of a task or a sequence that is closed |
-| `handlers/released-handlers`, `releases/open-releases` | to a handler that only a release leads to, also with an open type |
+| Shared `releases/failed-releases`, `releases/order` | leaving a function, scope, loop or nested calls and releasing nested values |
+| Shared `handlers/released-handlers`, `releases/open-releases` | reaching a handler only through a release, including for an open type |
+| Shared and Mojo `results/and-suspensions` | leaving after a suspension |
+| Mojo `releases/after-a-finalizer`, `results/several-lost-results` | a finalizer prevents delivery of a result |
+| Mojo `releases/hooks`, `releases/tasks`, `releases/many-owners` | an error leaves a cleanup method or a closing task, including through nested owners |
 
 ### A project
 

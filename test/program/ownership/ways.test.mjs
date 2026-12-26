@@ -65,26 +65,66 @@ test("in every shared case each exit has its list, once with and once without a 
     assert.ok(bodies > 5000, String(bodies));
 });
 
-test("only the precise release of a known function loses the failure edge", async () => {
-    const expected = new Map([
-        ["known", ["f", false]], ["constant", ["f", false]], ["nested", ["g", false]], ["three", ["h", false]], ["owned", ["f", false]],
-        ["changed", ["g", true]], ["choice", ["f", true]], ["field", ["h", true]], ["list", ["fs", true]],
-        ["input", ["f", true]], ["replaced", ["f", true]],
-    ]);
-    for (const { name, content } of await readCases()) {
-        if (!name.startsWith("closures/calls/function-ends:")) continue;
-        const key = name.split(":")[1];
-        const { program } = api.checkSource(build(api, projectOf(content)));
+// Inspect the compiler's release edges here. Immediate cleanup of the waiting task is observed on Mojo.
+test("only the precise release of a known function loses the failure edge", () => {
+    let checked = 0;
+    const local = "(): void => { look(xs); }";
+    const bind = `const f = ${local};`;
+    const replacement = `let f = ${local};
+        let g = move((): void => {
+            f();
+            const ys: Task<void>[] = [start()];
+            f = move((): void => { look(ys); });
+        });
+        g();`;
+    const chain = `${bind} const g = move((): void => { keep(f); }); const h = move((): void => { keep(g); }); h();`;
+    for (const [name, owner, fails, body, helper = ""] of [
+        ["known", "f", false, `${bind} f();`],
+        ["constant", "f", false, "const f = plain; f();", "function plain(): void {}"],
+        ["nested", "g", false, `${bind} const g = move((): void => { f(); }); g();`],
+        ["three", "h", false, chain, "function keep(f: () => void): void {}"],
+        ["owned", "f", false, "const n = new Shared<int32>(5); const f = move((): void => { read(n); }); f();", "function read(n: Shared<int32>): void {}"],
+        ["changed", "g", true, replacement],
+        ["choice", "f", true, `const a = ${local}; const b = ${local}; const f = flag ? move(a) : move(b); f();`],
+        ["field", "h", true, `const h: Box = { f: ${local} }; h.f();`, "type Box = { f: () => void };"],
+        ["list", "fs", true, `const fs: (() => void)[] = [${local}];`],
+        ["input", "f", true, `take(${local});`, "function take(f: owned<() => void>): void { f(); }"],
+        ["replaced", "f", true, `let f = ${local}; f(); f = ${local}; f();`],
+    ]) {
+        const second = name === "changed" ? "" : `
+            function second(): void {
+                const ys: Task<void>[] = [start()];
+                const g = move((): void => { look(ys); });
+                g();
+            }`;
+        const source = `
+            import { later } from "./turn";
+            async function start(): Task<void> { try { await later(); } finally { throw new Error("x"); } }
+            function look(xs: Task<void>[]): void {}
+            ${helper}
+            function first(${name === "choice" ? "flag: boolean" : ""}): void {
+                const xs: Task<void>[] = [];
+                { ${body} }
+            }
+            ${second}
+            export function run(own: boolean): int32 {
+                try { ${second ? "if (own) second(); else " : ""}first(${name === "choice" ? "true" : ""}); }
+                catch { return 1; }
+                return 0;
+            }`;
+        const { program, diagnostics } = api.checkSource(build(api, projectOf({ source, turn: true, library: true })));
+        assert.deepEqual(diagnostics, [], name);
+        assert.ok(program, name);
         const ends = [...api.endings(program)];
-        const check = (body, owner, fails) => {
-            const observed = ends.filter(row => row.body === body && row.owner === owner);
-            assert.ok(observed.length > 0, name + " " + body + " " + owner);
-            for (const row of observed) assert.equal(row.fails, fails, name + " " + owner);
+        const check = (body, variable, failing) => {
+            const observed = ends.filter(row => row.body === body && row.owner === variable);
+            assert.ok(observed.length > 0, name + " " + body + " " + variable);
+            for (const row of observed) assert.equal(row.fails, failing, name + " " + variable);
         };
-        check(key === "input" ? "take" : "first", ...expected.get(key));
-        if (key !== "changed") check("second", "g", true);
-        if (key === "choice") for (const owner of ["a", "b"]) check("first", owner, false);
-        expected.delete(key);
+        check(name === "input" ? "take" : "first", owner, fails);
+        if (second) check("second", "g", true);
+        if (name === "choice") for (const variable of ["a", "b"]) check("first", variable, false);
+        checked += 1;
     }
-    assert.equal(expected.size, 0);
+    assert.equal(checked, 11);
 });
