@@ -12,6 +12,7 @@ can build the host program. It cannot start the kernel.
 | `bootstrap/sources.mjs` (module list), `bootstrap/statements.mjs`, `command/project/rules.ts` | reading the same fields from a native description | checking the signature |
 | `src/signatures/headers/applied.ts`, `src/core/storage/layout.ts`, `src/program/types/layouts.ts` | preserve the checked device facts on applications and class layouts | inferring facts from a native name |
 | `src/signatures/inputs/external.ts`, `types/categories.ts` | application of the facts to operations and types | use of the function at a call |
+| `src/core/bodies/inputs.ts` | the place behind a read of its root slot, separate from reads of element indices | interpreting a device field |
 | `src/core/bodies/fillers.ts` | whether an input or capture stays unchanged at a use | selecting the static function |
 | `src/program/rows/kernels.ts`, `program.ts` | closed device instances and launches | choice of an output language |
 | `src/program/assembly/kernels.ts` | preparation after verification and before publication | parsing or lowering a second body |
@@ -86,6 +87,11 @@ of a function even in a local variable or a borrowed parameter.
 An operation can take several functions. All such paths contribute checks
 and required features, including access through captured values. No native
 operation can keep a function to call later on a device.
+A native operation can invoke a supplied function a different number of
+times on each thread. Treat entry into that function as varying and report
+the native call as the cause when it would reach a barrier. Trace each
+captured value of a local device function back to the operation that
+built it before following the caller's storage path.
 
 The function table holds the closed body of each
 `FixedFunction` and, for a closure, the body and operation of its build.
@@ -185,8 +191,11 @@ also change the number of visits to a barrier inside the loop.
 Follow the taken values at a call to the inputs of the selected instance.
 A helper containing a barrier also requires the call to be reached by the
 whole group. Propagate the effects of loops and calls until no additional
-dependency follows. Keep the barrier and the condition that excludes a
-thread for KERNEL04. A varying argument that does not affect control is
+dependency follows. Each visit has separate slots, operation entries,
+decisions and a result in one graph. A repeated call on the same path
+links back to the active visit. A marked slot can make a decision vary.
+A marked decision can exclude threads from part of the body. Keep the
+barrier and the condition that excludes a thread for KERNEL04. A varying argument that does not affect control is
 permitted, as in a reduction.
 
 ## Tests

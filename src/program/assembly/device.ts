@@ -1,5 +1,4 @@
 import type { BodyRows } from "../../core/bodies/body.js";
-import { Fillers } from "../../core/bodies/fillers.js";
 import { Inputs, resultOf } from "../../core/bodies/inputs.js";
 import { blocksOf } from "../../core/bodies/walk.js";
 import { InterfaceBuild, Join, Quoted } from "../../core/operations/build.js";
@@ -21,12 +20,25 @@ import type { Span } from "../../source/span.js";
 import { builtCount, builtExchange, builtHalves, builtHalvesToChange, builtPart, builtPartToChange,
     builtReplaceValue } from "../../types/builtins/operations.js";
 import { kindArray, kindCallable, kindSlice, kindString } from "../../types/domains/domains.js";
-import { KernelPlan } from "../rows/kernel-checks.js";
+import { FeatureTest, KernelAccess, KernelPlan } from "../rows/kernel-checks.js";
 import { Operands } from "../rows/operands.js";
 import type { Program } from "../rows/program.js";
 import { DeviceTypes, inspectChoices, nativeFeatures } from "./features.js";
 import { argument } from "./functions.js";
 import { recordAccess, Visits } from "./storage.js";
+import { uniform } from "./uniformity.js";
+
+class Use implements ImplicitlyCopyable {
+    readonly guard: uint32;
+    readonly text: boolean;
+    readonly site: Span;
+
+    constructor(guard: uint32, text: boolean, site: Span) {
+        this.guard = guard;
+        this.text = text;
+        this.site = site;
+    }
+}
 
 class Guarded implements ImplicitlyCopyable {
     readonly block: Block;
@@ -38,8 +50,8 @@ class Guarded implements ImplicitlyCopyable {
     }
 }
 
-function enter(stack: mut<List<Guarded>>, plan: mut<KernelPlan>, block: Block, test: string, positive: boolean, guard: uint32): void {
-    const next = plan.guard(guard, test, positive);
+function enter(stack: mut<List<Guarded>>, plan: mut<KernelPlan>, block: Block, test: FeatureTest, guard: uint32): void {
+    const next = plan.guard(guard, test.name, test.positive);
     if (next !== null) appendRow(stack, new Guarded(block, next));
 }
 
@@ -90,24 +102,26 @@ class Inspection {
         return true;
     }
 
-    private slot(this: mut<Inspection>, rows: BodyRows, id: SlotId, guard: uint32, text: boolean, site: Span, reports: mut<Reports>): boolean {
+    private slot(this: mut<Inspection>, rows: BodyRows, id: SlotId, use: Use, reports: mut<Reports>): boolean {
         const item = rows.slots.at(id);
         const kind = this.program.types.kind(item.type);
         if (kind.same(kindCallable)) return true;
-        if (kind.same(kindString)) return text;
+        if (kind.same(kindString)) return use.text;
         if (kind.same(kindSlice)) return !item.content.owned()
-            && this.types.accepts(this.program.types.argument(item.type, 0), guard, site, reports);
-        return this.types.accepts(item.type, guard, site, reports);
+            && this.types.accepts(this.program.types.argument(item.type, 0), use.guard, use.site, reports);
+        return this.types.accepts(item.type, use.guard, use.site, reports);
     }
 
-    private values(this: mut<Inspection>, rows: BodyRows, op: Operation, guard: uint32, text: boolean, site: Span, reports: mut<Reports>): boolean {
-        const literal = text || is<Write | Borrow | Copy | Move>(op);
+    private values(this: mut<Inspection>, rows: BodyRows, op: Operation, use: Use, reports: mut<Reports>): boolean {
+        const literal = use.text;
+        const site = use.site;
+        const guard = use.guard;
         const result = resultOf(op);
-        if (result !== null && !this.slot(rows, result, guard, literal, site, reports)) return false;
+        if (result !== null && !this.slot(rows, result, use, reports)) return false;
         this.inputs.read(rows, op);
         for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
             const slot = this.inputs.at(i).slot;
-            if (!this.slot(rows, slot, guard, literal, site, reports)) return false;
+            if (!this.slot(rows, slot, use, reports)) return false;
         }
         this.operands.read(rows, op);
         for (let i: uint32 = 0; i < this.operands.values.count(); i += 1) {
@@ -130,23 +144,25 @@ class Inspection {
         return true;
     }
 
-    private apply(this: mut<Inspection>, index: uint32, id: OperationId, op: Call, guard: uint32,
-        fillers: Fillers, reports: mut<Reports>): boolean {
+    private apply(this: mut<Inspection>, index: uint32, id: OperationId, guard: uint32, reports: mut<Reports>): boolean {
         const instance = rowAt(this.program.kernels.devices, this.visits.at(index).device);
         const rows: borrow<BodyRows> = this.visits.bodies.code(this.program, instance.body).body.rows;
         const origin = rows.operations.at(id).origin;
+        const op = rows.operations.at(id).operation;
+        if (!is<Call>(op)) return false;
         const external = externalOfTarget(op.target);
         if (external === null) {
             if (!is<BuiltInTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
                 return this.visits.refuse(issueKERNEL02, origin, index, reports);
             }
-            this.visits.follow(index, id, guard, fillers);
+            this.visits.follow(index, id, guard, 0);
             return true;
         }
         const item = this.program.rows.externals.at(external);
         const device = item.rules.effects.device;
         if (device === null) return this.visits.refuse(issueKERNEL02, origin, index, reports);
         nativeFeatures(this.program, item, this.types.plan, guard);
+        for (let i: uint32 = 0; i < op.inputs.count; i += 1) this.visits.follow(index, id, guard, i + 1);
         const role = device.role;
         if (role === null) return true;
         if (role === "has" || role === "fail") {
@@ -157,8 +173,11 @@ class Inspection {
             const input: uint32 = item.signature.receiver ? 1 : 0;
             if (input >= op.inputs.count) return this.visits.refuse(issueKERNEL02, origin, index, reports);
             const value = argument(rows, op, input);
-            const use = this.visits.access(index, value, this.types.plan, role, guard, origin);
-            if (use !== null && !recordAccess(this.types.plan, use, this.bindings, reports)) return false;
+            const path = this.visits.access(index, value, this.types.plan);
+            if (path !== null) {
+                const use = new KernelAccess(path.capture, path.key, role, guard, origin);
+                if (!recordAccess(this.types.plan, use, this.bindings, reports)) return false;
+            }
         }
         return true;
     }
@@ -169,7 +188,6 @@ class Inspection {
         const code = this.visits.bodies.code(program, instance.body);
         const rows: borrow<BodyRows> = code.body.rows;
         if (!reports.admitWork(chargePublication, 1 + rows.operations.count(), this.visits.site(index))) return false;
-        const fillers = new Fillers(rows);
         let pending = createList<Guarded>();
         appendRow(pending, new Guarded(code.body.root, step.guard));
         while (rowCount(pending) !== 0) {
@@ -180,17 +198,19 @@ class Inspection {
             const id = rows.operation(block, 0);
             if (block.count > 1) appendRow(pending, new Guarded(new Block(block.first + 1, block.count - 1), guard));
             if (!code.reached(id)) continue;
+            this.visits.mark(index, id);
             const row = rows.operations.at(id);
             const op = row.operation;
             const site = this.bindings.syntax().span(row.origin.node);
-            if (is<Call>(op) && !this.apply(index, id, op, guard, fillers, reports)) return false;
-            if (!permitted(this.program, op) || !this.values(rows, op, guard, instance.checks.literal(id) !== null, site, reports)) {
+            if (is<Call>(op) && !this.apply(index, id, guard, reports)) return false;
+            const text = instance.checks.literal(id) !== null || is<Write | Borrow | Copy | Move>(op);
+            if (!permitted(this.program, op) || !this.values(rows, op, new Use(guard, text, site), reports)) {
                 return !reports.stopped() && this.visits.refuse(issueKERNEL02, row.origin, index, reports);
             }
             const choice = instance.checks.choice(id);
             if (choice !== null && is<Choose>(op)) {
-                enter(pending, this.types.plan, op.no, choice.name, !choice.positive, guard);
-                enter(pending, this.types.plan, op.yes, choice.name, choice.positive, guard);
+                enter(pending, this.types.plan, op.no, new FeatureTest(choice.name, !choice.positive), guard);
+                enter(pending, this.types.plan, op.yes, choice, guard);
             } else {
                 const blocks = blocksOf(op);
                 for (let i = rowCount(blocks); i > 0; i -= 1) appendRow(pending, new Guarded(rowAt(blocks, i - 1), guard));
@@ -204,7 +224,7 @@ class Inspection {
         for (let index: uint32 = 0; index < this.visits.count(); index += 1) {
             if (!this.visit(program, index, reports)) return false;
         }
-        return true;
+        return uniform(this.visits, reports);
     }
 
     finish(this: owned<Inspection>): KernelPlan {

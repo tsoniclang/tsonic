@@ -1,8 +1,10 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Fillers } from "../../core/bodies/fillers.js";
-import { Call, ValueTarget } from "../../core/operations/call.js";
+import { ClosureBuild } from "../../core/operations/build.js";
+import { Call, externalOfTarget } from "../../core/operations/call.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -20,7 +22,7 @@ import { BodyList } from "../rows/body-list.js";
 import { CaptureField, KernelAccess, type KernelPlan } from "../rows/kernel-checks.js";
 import type { Program } from "../rows/program.js";
 import { transferred } from "./features.js";
-import { argument, functionSource } from "./functions.js";
+import { argument } from "./functions.js";
 
 // A device call, with the feature choices and the argument bindings of this path.
 export class Visit implements ImplicitlyCopyable {
@@ -104,12 +106,37 @@ function through(rows: BodyRows, fillers: Fillers, taken: Taken, path: mut<Uint3
     return null;
 }
 
+export class StoragePath implements ImplicitlyCopyable {
+    readonly capture: uint32;
+    readonly key: uint32;
+
+    constructor(capture: uint32, key: uint32) {
+        this.capture = capture;
+        this.key = key;
+    }
+}
+
+class Invocation implements ImplicitlyCopyable {
+    readonly caller: uint32;
+    readonly id: OperationId;
+    readonly child: uint32;
+
+    constructor(caller: uint32, id: OperationId, child: uint32) {
+        this.caller = caller;
+        this.id = id;
+        this.child = child;
+    }
+}
+
 export class Visits {
     readonly program: borrow<Program, program>;
     readonly bindings: borrow<Bindings, bindings>;
     readonly bodies: BodyList;
     readonly launch: uint32;
     private rows: List<Visit>;
+    private reached: PairIndex;
+    private calls: PairIndex;
+    callbacks: List<Invocation>;
 
     constructor(program: Program, bindings: Bindings, launch: uint32) {
         this.program = program;
@@ -118,13 +145,20 @@ export class Visits {
         this.bodies = new BodyList(program);
         const item = rowAt(program.kernels.launches, launch);
         this.rows = createList<Visit>();
+        this.reached = new PairIndex();
+        this.calls = new PairIndex();
+        this.callbacks = createList<Invocation>();
         appendRow(this.rows, new Visit(item.entry, 0, item.operation, item.kernel, 0));
     }
 
     at(index: uint32): Visit { return rowAt(this.rows, index); }
     count(): uint32 { return rowCount(this.rows); }
 
-    private body(visit: uint32): uint32 { return rowAt(this.program.kernels.devices, this.at(visit).device).body; }
+    mark(this: mut<Visits>, index: uint32, id: OperationId): void { this.reached.insert(index, id.position, 0); }
+    includes(index: uint32, id: OperationId): boolean { return this.reached.lookup(index, id.position) !== null; }
+    child(index: uint32, id: OperationId): uint32 | null { return this.calls.lookup(index, id.position); }
+
+    body(visit: uint32): uint32 { return rowAt(this.program.kernels.devices, this.at(visit).device).body; }
 
     private caller(visit: uint32): uint32 {
         if (visit !== 0) return this.body(this.at(visit).parent);
@@ -147,25 +181,37 @@ export class Visits {
         return false;
     }
 
-    // Re-entering the same body on the same path cannot reveal another operation.
-    follow(this: mut<Visits>, parent: uint32, id: OperationId, guard: uint32, fillers: Fillers): void {
+    // A repeated instance on the same path links to the active visit.
+    follow(this: mut<Visits>, parent: uint32, id: OperationId, guard: uint32, key: uint32): void {
         const instance = rowAt(this.program.kernels.devices, this.at(parent).device);
-        const device = instance.calls.lookup(id.position, 0);
+        const device = instance.calls.lookup(id.position, key);
         if (device === null) return;
+        let child = this.count();
         for (let at = parent; ; at = this.at(at).parent) {
-            if (this.at(at).device === device) return;
+            if (this.at(at).device === device) {
+                child = at;
+                break;
+            }
             if (at === 0) break;
         }
-        const rows: borrow<BodyRows> = this.bodies.code(this.program, instance.body).body.rows;
-        const op = rows.operations.at(id).operation;
-        if (!is<Call>(op)) throw new Error("Expected a device call");
-        const target = op.target;
-        let fixed: uint32 | null = null;
-        if (is<ValueTarget>(target)) {
-            const value = functionSource(this.program, rows, fillers, target.callee);
-            if (is<Id<Slot>>(value)) fixed = this.program.kernels.fixed(instance.bindings, value);
+        if (child === this.count()) {
+            const fixed = instance.functions.lookup(id.position, key);
+            appendRow(this.rows, new Visit(device, parent, id, fixed, guard));
         }
-        appendRow(this.rows, new Visit(device, parent, id, fixed, guard));
+        if (key === 0) this.calls.insert(parent, id.position, child);
+        else appendRow(this.callbacks, new Invocation(parent, id, child));
+    }
+
+    private owner(visit: uint32, fixed: uint32, build: OperationId): uint32 | null {
+        let index = visit;
+        while (index !== 0) {
+            index = this.at(index).parent;
+            const instance = rowAt(this.program.kernels.devices, this.at(index).device);
+            const owner = rowAt(this.program.kernels.functions, fixed).owner;
+            const chosen = instance.functions.lookup(build.position, 0);
+            if (instance.body === owner && chosen !== null && chosen === fixed) return index;
+        }
+        return null;
     }
 
     private captured(fixed: uint32, position: uint32): uint32 | null {
@@ -177,7 +223,7 @@ export class Visits {
         return null;
     }
 
-    access(visit: uint32, input: Taken, plan: mut<KernelPlan>, role: string, guard: uint32, origin: Origin): KernelAccess | null {
+    access(visit: uint32, input: Taken, plan: mut<KernelPlan>): StoragePath | null {
         let path = new Uint32Vector(0xffff_ffff);
         let index = visit;
         let value = input;
@@ -188,17 +234,30 @@ export class Visits {
             if (source === null) return null;
             if (is<CaptureSlot>(source)) {
                 const fixed = step.fixed;
-                const capture = fixed === null ? null : this.captured(fixed, source.position);
-                if (capture === null) return null;
+                if (fixed === null) return null;
+                const capture = this.captured(fixed, source.position);
+                if (capture === null) {
+                    const build = rowAt(this.program.kernels.functions, fixed).build;
+                    if (build === null) return null;
+                    const outer = this.owner(index, fixed, build);
+                    if (outer === null) return null;
+                    const origin: borrow<BodyRows> = this.bodies.code(this.program, this.body(outer)).body.rows;
+                    const op = origin.operations.at(build).operation;
+                    if (!is<ClosureBuild>(op)) return null;
+                    value = origin.captures.at(origin.pool.at(op.captures, source.position)).value;
+                    index = outer;
+                    continue;
+                }
                 let key: uint32 = 0;
                 while (path.count() !== 0) key = field(plan, key, path.pop());
-                return new KernelAccess(capture, key, role, guard, origin);
+                return new StoragePath(capture, key);
             }
             if (index === 0) return null;
             index = step.parent;
             const caller: borrow<BodyRows> = this.bodies.code(this.program, this.body(index)).body.rows;
             const call = caller.operations.at(step.call).operation;
             if (!is<Call>(call)) throw new Error("Expected an enclosing call");
+            if (externalOfTarget(call.target) !== null) return null;
             value = argument(caller, call, source.position);
         }
     }
