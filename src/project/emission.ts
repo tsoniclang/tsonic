@@ -13,7 +13,7 @@ import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
-import { checkSymbols, resolved } from "../layout/attributes.js";
+import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
@@ -63,8 +63,6 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     let structs = new OutputStructs(program, reach);
     const problem = structs.resolve(program, options.classes, options.fields);
     if (problem !== null) return refused(problem);
-    const conflict = checkSymbols(program, reach);
-    if (conflict !== null) return refused(conflict);
     const layout = plan(program, options, structs, reach);
     if (is<Refusal>(layout)) return refused(layout);
     const selected = modules(program, reach);
