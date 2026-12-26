@@ -166,7 +166,7 @@ export function nativeDriver(target) {
         await platform.prepare(folder, packages);
         for (const line of lines) {
             const [prefix, name, verb, ...args] = line.trim().split(/\s+/);
-            if (prefix !== "npx" || name !== "tsonic" || !["new", "build", "check"].includes(verb)) {
+            if (prefix !== "npx" || name !== "tsonic" || !["new", "build", "check", "--version", "--help"].includes(verb)) {
                 throw new Error("Unrecognized handbook command " + line);
             }
             if (verb === "new" && args[0] === target) args.shift();
