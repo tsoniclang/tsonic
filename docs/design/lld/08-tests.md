@@ -1,4 +1,4 @@
-# 8. Tests and self-build
+# 8. Tests
 
 ## 1. Limits and files
 

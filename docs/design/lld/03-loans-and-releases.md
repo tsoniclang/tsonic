@@ -1,4 +1,4 @@
-# 3. Loans, releases and errors
+# 3. Loans and releases
 
 ## 1. Decisions and files
 

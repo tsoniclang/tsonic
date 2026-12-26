@@ -1,4 +1,4 @@
-# 2. Values and storage
+# 2. Values
 
 Tsonic owns native memory for lists, text and objects.
 Its comparison with managed storage is in [measurements](../measurements.md),

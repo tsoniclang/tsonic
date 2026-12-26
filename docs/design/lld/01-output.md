@@ -1,4 +1,4 @@
-# 1. From a checked program to C# source
+# 1. Output
 
 ## 1. Inputs and selection
 
@@ -62,25 +62,15 @@ this list against the checkout in both directions.
 
     src/
       emit/
-        adapters/
-          apply.ts (not written yet)
-          callback.ts (not written yet)
-          foreign.ts (not written yet)
-          plain.ts (not written yet)
         body.ts
         control/
-          control.ts (not written yet)
           finalizer.ts
           jump.ts
-          part.ts (not written yet)
           ready.ts
           scope.ts
           suspend.ts
         frame/
-          expression.ts (not written yet)
           frame.ts
-          link.ts (not written yet)
-          source.ts (not written yet)
         module.ts
         operations/
           build.ts
@@ -98,31 +88,20 @@ this list against the checkout in both directions.
           release.ts
           step.ts
           stepped.ts
-        routine.ts (not written yet)
         slots/
           accessor.ts
           append.ts
-          incoming.ts (not written yet)
           lending.ts
-          level.ts (not written yet)
-          literal.ts (not written yet)
-          mention.ts (not written yet)
-          moved.ts (not written yet)
           operand.ts
           plan.ts
-          space.ts (not written yet)
-          store.ts (not written yet)
           variable.ts
         types/
           dispatch.ts
-          arrow.ts (not written yet)
           environment.ts
           interface.ts
           struct.ts
-          typing.ts (not written yet)
           variant.ts
         values/
-          arm.ts (not written yet)
           array.ts
           constant.ts
           number.ts
@@ -135,21 +114,13 @@ this list against the checkout in both directions.
           view.ts
       index.ts
       layout/
-        box.ts (not written yet)
         class.ts
-        constant.ts (not written yet)
-        environment.ts (not written yet)
         layout.ts
         loan.ts
         platform.ts
-        raising.ts (not written yet)
-        release.ts (not written yet)
         shape.ts
         size.ts
         stride.ts
-        step.ts (not written yet)
-        struct.ts (not written yet)
-        thread.ts (not written yet)
         union.ts
         view.ts
       printer/
@@ -164,12 +135,10 @@ this list against the checkout in both directions.
         native.ts
         numbers.ts
         statement.ts
-        strength.ts (not written yet)
         struct.ts
         types.ts
         words.ts
         work.ts
-        writer.ts (not written yet)
       project/
         emission.ts
         files.ts
@@ -263,29 +232,20 @@ this list against the checkout in both directions.
         assembly.ts
         generic.ts
         public-names.ts
-        constructors.ts (not written yet)
         exports.ts
         links.ts
         modules.ts
         names.ts
         native.ts
         options.ts
-        structs.ts (not written yet)
-        taken.ts (not written yet)
       tree/
         publication.ts
         attribute.ts
         binding.ts
-        block.ts (not written yet)
         expression.ts
-        intrinsic.ts (not written yet)
         item.ts
-        literal.ts (not written yet)
         operator.ts
-        precedence.ts (not written yet)
         routine.ts
-        rows.ts (not written yet)
-        run.ts (not written yet)
         statement.ts
         tree.ts
         type.ts
@@ -301,8 +261,6 @@ this list against the checkout in both directions.
       settings.ts
       setup.ts
       target.ts
-    compiler/
-      target.d.ts (not written yet)
     libraries/
       tool.cs
       tool.ts
@@ -399,7 +357,6 @@ this list against the checkout in both directions.
         projection.test.mjs
         providers.test.mjs
         native.test.mjs
-        contract.test.mjs (not written yet)
       cost/
         Measure.cs
         cases.mjs
@@ -421,8 +378,6 @@ this list against the checkout in both directions.
           Hand.cs
       libraries/
         libraries.test.mjs
-      output/
-        output.test.mjs (not written yet)
       programs/
         union-storage.test.mjs
         memory.test.mjs
@@ -432,30 +387,12 @@ this list against the checkout in both directions.
         dispatcher.test.mjs
         probe.mjs
         runtime.test.mjs
-      selection/
-        selection.test.mjs (not written yet)
-      self/
-        self.test.mjs (not written yet)
       support/
         project.mjs
         adapter.mjs
         Caller.cs
         CaseProvider.cs
-        boundary/
-          boundary.csharp.ts (not written yet)
-          callbacks.cs (not written yet)
-          operations.cs (not written yet)
-          unknown.cs (not written yet)
         build.mjs
-        client.mjs (not written yet)
-        command.mjs (not written yet)
-        emission.mjs (not written yet)
-        handbook.mjs (not written yet)
-        heap.cs (not written yet)
-        join.mjs (not written yet)
-        native.mjs (not written yet)
-        patterns.mjs (not written yet)
-        program.mjs (not written yet)
 
 The tree is a small C# vocabulary. No Core node or token string asking the
 printer to choose a language action survives in it. Types distinguish named,
@@ -558,8 +495,9 @@ entry identities plus their content digest. Use `Tsonic.Exports.` followed by
 that key. Encode package identities as Package followed by each Unicode scalar
 as an underscore and decimal digits. For an unnamed library use Content
 followed by the encoded digest of the ordered module and entry names and
-rendered implementation files. Encode each module the same way with prefix
-Module. Expose one class per selected module. Preserve method spellings when
+rendered implementation files. A module class takes the leaf name without .ts.
+If two leaves collide or a method would bear the name of its class, use
+Module followed by the encoded module path. Preserve method spellings when
 representable, escaping keywords. Reject a public collision with CSHARP_EXPORT. Two different applications need no shared runtime singleton. For entries
 that need thread dispatch, include the public host type from part 5 in the
 same namespace and give its full name in the manifest.
@@ -590,6 +528,29 @@ module collisions by path. Use the shared public names for classes and interface
 collisions by module path. Use the first exported alias of a structural type
 in source order, else its kind and shared eight-character structural code.
 Report extended codes, public names, kinds, parts, aliases and origins in the manifest.
+For conflicting declarations append the encoded module path and shared code to
+each colliding name. The code distinguishes closed applications at one location.
+The function owner in the manifest gives the namespace for generated types.
+
+### Reference ownership
+
+Only a top-level owned reference result or direct reference input crosses
+as a handle. Keep reference fields inside Tsonic. Expose operations as
+module functions. A sealed handle has a private constructor. Its cell holds
+the native owner at a stable address. Acquire shared or exclusive access
+before the call, retaining loans until completion. Pass a consumed owner
+only after all conversions succeed. Return a mutable replacement to the
+caller even on a failing body. Transfer a task result only on successful
+conversion. Ordinary result cleanup continues to own failed conversions.
+
+The address indexes a weak handle reference. A transferred owner can
+return to the same handle. Forget the address before freeing the object
+so reuse cannot revive an old handle. Guard lookup, loan counts and
+transfer with one lock. Run no Tsonic cleanup under the lock. Dispose
+detaches the owner once and invokes its generated element release policy.
+The caller must dispose a live owner. There is no finalizer running user
+code. A consumed handle rejects access until the owner returns. Only
+libraries exposing reference handles need the registry.
 
 ## 6. User build
 The user references native npm library projects from their project.

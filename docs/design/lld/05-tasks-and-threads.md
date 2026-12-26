@@ -1,4 +1,4 @@
-# 5. Tasks and threads
+# 5. Tasks, sequences and threads
 
 ## 1. Files and choice
 

@@ -584,16 +584,16 @@ retain the dispatcher. The seven structure checks passed.
   Keep managed Release results distinct from native publications and
   schedule the Darwin checks with the coordinator.
 
-Build 67 caches aggregate layouts and placement.
-Lena measured 820 identical output files with Node and NativeAOT on Linux x64
-(22.47 and 41.04 seconds respectively, one run each, shared 1110ceba5).
+Build 67 cached aggregate layouts and placement. Lena measured 820 identical
+files from Node and NativeAOT on Linux x64 (22.47 and 41.04 seconds,
+one run each, shared 1110ceba5). Juno measured 35.97 and 36.34 seconds
+on build 74. Neither pair establishes a repeatable performance ratio.
 
-Native field validation uses one SDK reader per command with reached fields.
-The regression covers a missing public member, width mismatch, C# alias and
-private containment omitted in both source binding and generated adapters.
-
-Build 71 passed the Release probe for fixed arrays of lists, module reads,
-fresh and lent comptime values, empty arrays, null and sparse replacements.
-
-Build 73 passed Release probes of projected read fields, text, Unicode
-names, borrowed and consumed callbacks and a null-only native interface.
+Focused Linux checks passed for SDK field binding, opaque provider types,
+project settings, nested list ownership, borrowed and consumed callbacks,
+scalar and small record copies, writable slices, maps, sets and cursors.
+On d33d02012 public names remained stable under two selections. The CLR
+caller preserved reference identity and observed one nested drop after
+async transfer. Suspension with a mutable CLR input and an eight-element
+tuple in a local package produced their specified refusals. Build 87 passed
+Error message copying, re-export and closed generic and module collisions.

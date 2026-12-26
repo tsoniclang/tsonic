@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -31,7 +31,7 @@ function run(cwd, caller) {
     writeFileSync(join(cwd,"Probe.cs"), `using System;
 using Api = ${owner};
 ${manifest.host ? "using CallerHost = " + manifest.host + ";" : ""}
-${caller}`);
+${typeof caller === "function" ? caller(manifest) : caller}`);
     const report = execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],
         {cwd, timeout:90000, encoding:"utf8"});
     assert.doesNotMatch(report,/warning [A-Z]+[0-9]+/);
@@ -236,4 +236,41 @@ export async function* words(): AsyncSequence<string> { yield "alpha"; yield "be
 test("foreign cursor input names the array alternative", () => {
     const cwd = library(["consume"], `export function consume(input: owned<Sequence<int32>>): void {}`);
     assert.match(command(cwd,"check",1),/CSHARP_EXPORT.*cursor.*array/);
+});
+
+test("module and class collisions qualify every declaration and closed application", () => {
+    const cwd = library(["score"], `import type { Row } from "./shape";
+export type { Row } from "./shape";
+export class Cell<T extends Copyable> {
+    value:T;
+    constructor(value:owned<T>){ this.value=move(value); }
+}
+export function score(a:Cell<int32>,b:Cell<uint32>,c:Row):int32 { return a.value+c.score; }`);
+    writeFileSync(join(cwd,"src/shape.ts"),"export type Row = { score:int32 };");
+    const exports = {"src/main.ts":["score"]};
+    for (const root of ["left","right"]) {
+        mkdirSync(join(cwd,"src",root));
+        exports[`src/${root}/values.ts`] = ["read"];
+        writeFileSync(join(cwd,"src",root,"values.ts"),`
+export class Point { x:int32; constructor(x:int32){this.x=x;} }
+export function read(v:Point):int32 { return v.x; }`);
+    }
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports}}}));
+    run(cwd,manifest => {
+        const owners = manifest.exports.filter(row=>row.name==="read").map(row=>row.type);
+        assert.equal(new Set(owners).size,2);
+        for (const prefix of ["Cell","Point"]) {
+            const rows = manifest.types.filter(t=>t.name.startsWith(prefix));
+            assert.equal(new Set(rows.map(row=>row.name)).size,2);
+            assert.ok(rows.every(row=>row.name !== prefix));
+        }
+        assert.ok(manifest.types.some(t=>t.name==="Row"));
+        const score = manifest.exports.find(row=>row.name==="score").type;
+        return `class Probe {
+    static void Main() {
+        if (${score}.score(new(){value=2},new(){value=1},new(){score=7})!=9) throw new Exception();
+        if (${owners[0]}.read(new(){x=3})!=3 || ${owners[1]}.read(new(){x=4})!=4) throw new Exception();
+    }
+}`;
+    });
 });

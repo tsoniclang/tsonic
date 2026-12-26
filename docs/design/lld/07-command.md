@@ -1,4 +1,4 @@
-# 7. Command, settings and installation
+# 7. Command
 
 The public command is `tsonic`. The launcher selects the C# backend
 with `tsonic build csharp` or the project's targets. `tsonic-csharp` is its native executable.

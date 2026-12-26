@@ -1,4 +1,4 @@
-# 6. Assemblies, descriptions and native files
+# 6. Libraries
 
 The reader runs before the shared check. It reads metadata as bytes without
 loading assemblies. The emitter consumes the checked external ids and the
@@ -449,8 +449,8 @@ typed representation, including pointers stored in copied records.
 ### Export identity and internal roots
 
 The manifest keeps the source name separately from the public method.
-Use a legal ASCII identifier directly unless it is the enclosing class
-name or begins with `Encoded_`. Otherwise append each decimal scalar value
+Use a legal ASCII identifier directly unless it begins with `Encoded_`.
+For other names append each decimal scalar value
 with an underscore to `Encoded`. This reserves the escape prefix, including
 for a source name that looks like an encoded name. Do not normalize names.
 
@@ -477,7 +477,7 @@ Copy scalar read fields and returned text before releasing their origins.
 A projected record with a borrowed field is output only. Copy nested
 collections into jagged arrays. Release partial imports on failure.
 Use object and exact arm tests for distinct CLR types. Reject recursive
-shapes, identity, custom cleanup, separate storage and ambiguous arms.
+copies, nested identity, custom record cleanup, separate storage and ambiguous arms.
 An immediate input borrows a delegate (up to 16 arguments). A
 consuming single-method interface takes a delegate and ends it after
 invocation or unused release. Both reuse provider dispatch. If no class

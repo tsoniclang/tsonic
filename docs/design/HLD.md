@@ -36,6 +36,12 @@ JavaScript program. The C# compiler is the only producer of managed code.
 There is no second IL generator. C# can express the loans measured in
 section 2 of the trials when the owner supplies a stable location.
 
+For a CLR caller, [public signatures](lld/01-output.md#5-public-clr-signatures-for-030)
+use checked source names and structural identities from the shared compiler.
+The target maps them to CLR values, scoped spans, disposable reference handles
+or single-reader cursors. Generated wrappers preserve the source transfer and
+release rules. Report an incompatible boundary before emitting the project.
+
 | Path | Decision made there | Contract |
 | --- | --- | --- |
 | `command/` | Implement the shared Target, including settings, assembly freshness, output and package entry | [7. Command](lld/07-command.md) |
