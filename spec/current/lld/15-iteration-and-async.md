@@ -117,7 +117,7 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 
 ### Calls as statements
 
-A call that gives an owned task and stands alone starts [background work](09-concurrency.md#background-tasks). The thread owns that task until completion, including when its caller returns. This rule is the same for an async method or arrow and an ordinary function that gives a task. `move(t);` alone releases the moved task. Only the call itself transfers a task to the background. No sequence acquires this behaviour.
+A call that gives an owned task and stands alone starts [background work](09-concurrency.md#background-tasks). The thread owns that task until completion, including when its caller returns. This rule is the same for an async method or arrow and an ordinary function that gives a task. `move(t);` alone releases the moved task. Parentheses and each arm of a conditional inherit the statement context. In `yes() ? save() : other();` only the selected call runs and transfers its task. No sequence acquires this behaviour.
 
 ### A `main` that waits
 

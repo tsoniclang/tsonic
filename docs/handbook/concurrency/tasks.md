@@ -60,7 +60,7 @@ export async function both(): Task<int32> {
 
 ## Run work in the background
 
-Write the call as a statement. Every target keeps the task on its thread after the caller returns. The task owns its inputs. It cannot keep a loan of a local or give a result that needs explicit completion. The runtime releases an ordinary result when it arrives. An error reaches the platform's uncaught error handler. Use `await` if you need to handle a failure yourself.
+Write the call as a statement. In a callback, use a block such as `() => { save(); }`. In a conditional statement such as `local ? save() : upload();`, the selected call runs in the background. Every target keeps the task on its thread after the caller returns. The task owns its inputs. It cannot keep a loan of a local or give a result that needs explicit completion. The runtime releases an ordinary result when it arrives. An error reaches the platform's uncaught error handler. Use `await` if you need to handle a failure yourself.
 
 ```ts {file="main.ts" prints="Starting\nSaved\n"}
 import { schedulerWait } from "node:timers/promises";

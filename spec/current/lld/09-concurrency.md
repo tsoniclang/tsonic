@@ -270,7 +270,7 @@ To do work on another thread, a program sends the inputs and starts the task the
 
 ### Background tasks
 
-A call standing alone as an expression statement that produces an owned `Task<T>` transfers that task to the background on the same thread. This applies to a function, method, arrow or library call. A mere read of a place creates no owner. `move(t);` alone is a move followed by ordinary release. A declaration such as `const pending = save();` has a named owner and does not start background work. Neither a sequence nor a container holding a task is a task.
+A call standing alone as an expression statement that produces an owned `Task<T>` transfers that task to the background on the same thread. This applies to a function, method, arrow or library call. Parentheses preserve statement context. A conditional passes it to both arms recursively. Only the selected arm runs. A call in that position transfers its owned task, while a mere read of a place creates no owner. `move(t);` alone is a move followed by ordinary release. A declaration such as `const pending = save();` has a named owner and does not start background work. Neither a sequence nor a container holding a task is a task.
 
     async function handleRequest(): Task<void> {
         saveReport();
@@ -283,7 +283,7 @@ The prefix runs as for any other call, exactly once. If evaluating the expressio
 
 **Lifetime.** The thread owns its background tasks across returns, including the return from a worker entry. On normal completion it continues the platform loop for them until they end. A task can itself start another. An explicit process exit does not wait. On entry failure a target with immediate close closes outstanding tasks and reports the entry failure. JavaScript uses Node's native process lifetime and uncaught rejection behaviour. A promise with no event capable of settling it cannot by itself keep Node alive. These rules require neither transfer to another thread nor a particular implementation of a loop.
 
-**Shared tests.** Check output before and after the caller returns, normal entry completion before the task, an uncaught failure, release of a result, an escaping loan, a mandatory result and 10,000 starts from one loop. Include a method, a library call, an arrow and a plain read. Test unused and moved names in the targets.
+**Shared tests.** Check output before and after the caller returns, normal entry completion before the task, an uncaught failure, release of a result, an escaping loan, a mandatory result and 10,000 starts from one loop. Include a method, a library call, an arrow, a parenthesized call, the arms of a conditional and a plain read. Test unused and moved names in the targets.
 
 ### Ending ownership of a task
 
@@ -421,7 +421,7 @@ Differences from 0.2.0:
 - `test/verify`: hand-written bodies for `closed` and `released` on each kind of exit, with nested finalizers that end normally, fail, return and jump; for chains over branches and loops; and for `verify/obligations/threads` with bodies in both orders and in a cycle.
 - `test/evaluate`: every kind of body with a suspension stops the evaluation with its trail.
 - Random bodies with suspensions, compared with 0.2.0. A second implementation by enumeration of paths gives `live`, CLOSE01 and the releases of `closed`.
-- The interpreter does not run tasks. Every backend runs the emitted programs for completion, error, ownership and locks. Immediate close at every suspension, close before the first advance and failures of close are tested on Mojo. JavaScript tests its refusals, late outcomes and native iterator closing. See [the case table](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/async-cases.md).
+- The interpreter does not run tasks. Every backend runs the emitted programs for completion, error, ownership and locks. Immediate close at every suspension, close before the first advance and failures of close are tested on Mojo. JavaScript tests its refusals, late outcomes and native iterator closing. See [the JavaScript test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases).
 - Loops that wait: each kind of source and each owner; a source that is moved or gets another value in the loop, directly and through an arrow; an owned list on which another view exists; a loop in a loop, with the cursor of the outer one as the index; closing at the `await` and an error there, with a release that reads the item. The release runs once, after what the round made, and before that of the source.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 
