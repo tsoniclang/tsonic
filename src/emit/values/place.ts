@@ -82,14 +82,10 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const selected = entry(tree, frame, step, value, access.write);
             if (selected === null) return null;
             value = selected;
-        } else if (is<ElementStep>(step) && (program.types.kind(type).same(kindList) || program.types.kind(type).same(kindArray) || program.types.kind(type).same(kindSlice))) {
-            const index = step.index;
-            const at = is<Id<Constant>>(index) ? constant(tree, new Forms(program, frame.layout), index) : tree.expressions.add(new Variable(frame.name(index)));
-            if (at === null) return null;
-            const list = program.types.kind(type).same(kindList);
-            const item = list ? null : valueRow(tree, new Forms(program, frame.layout), program.types.argument(type, 0));
-            if (!list && item === null) return null;
-            value = tree.expressions.add(new Element(value, at, access.write, item));
+        } else if (is<ElementStep>(step)) {
+            const selected = element(tree, frame, program, type, step, value, access.write);
+            if (selected === null) return null;
+            value = selected;
         } else return null;
         if (!is<FieldStep>(step)) content = ownedPassing;
         type = stepType(step);
@@ -116,4 +112,17 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
     const run = tree.expressions.run(args);
     const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
     return tree.expressions.add(new Load(pointerToEntry));
+}
+
+function element(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId, step: ElementStep,
+    value: Id<Expression>, write: boolean): Id<Expression> | null {
+    const kind = program.types.kind(type);
+    if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return null;
+    const index = step.index;
+    const forms = new Forms(program, frame.layout);
+    const at = is<Id<Constant>>(index) ? constant(tree, forms, index) : tree.expressions.add(new Variable(frame.name(index)));
+    if (at === null) return null;
+    const item = kind.same(kindList) ? null : valueRow(tree, forms, program.types.argument(type, 0));
+    if (!kind.same(kindList) && item === null) return null;
+    return tree.expressions.add(new Element(value, at, write, item));
 }
