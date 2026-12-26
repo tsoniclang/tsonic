@@ -1,11 +1,12 @@
 import { Widening, Aggregate, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
-import { Assign, Guard, Try } from "../tree/statement.js";
+import { Park, Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
     tasks: boolean;
+    sequences: boolean;
     pending: boolean;
     records: boolean;
     bindings: boolean;
@@ -32,6 +33,7 @@ export class Runtime {
 
     constructor() {
         this.tasks = false;
+        this.sequences = false;
         this.pending = false;
         this.records = false;
         this.bindings = false;
@@ -59,6 +61,7 @@ export class Runtime {
 
     private type(this: mut<Runtime>, type: Type): void {
         if (type.runner !== "") this.tasks = true;
+        if (type.item !== "") this.sequences = true;
         if (type.keyword === "Binding") this.bindings = true;
         if (type.keyword === "Position") {
             this.positions = true;
@@ -154,6 +157,10 @@ export class Runtime {
             for (const slot of method.slots) this.type(slot.type);
             for (const item of method.statements) {
                 if (is<Try>(item) || is<Guard>(item)) this.faults = true;
+                if (is<Park>(item)) {
+                    const input: borrow<Operand | null> = item.item;
+                    if (input !== null) this.operand(input);
+                }
                 if (is<Assign>(item)) this.expression(item.value);
             }
         }

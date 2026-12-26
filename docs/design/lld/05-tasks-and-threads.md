@@ -139,17 +139,24 @@ A cursor owns the unopened parameters. Close before the first request runs
 the start list without entering the body. On first request transfer them
 once to the producer. No second enumeration.
 
-For a synchronous sequence use a C# iterator where yield sites are legal,
-the `finally` path implements the whole close and the state can be kept
-safely. Wrap the unopened state since disposing an unstarted C# iterator
-need not enter the body. A yield in a protected body with a handler, a
-handler itself or a finalizer, or a close redirecting control, can require
-an explicit cursor. For those bodies write the surviving slots, state
-discriminant and pending exits once. Dispatch to resume labels at the
-outer block, with structured regions entered at their start. Use the
-verified handlers for each segment and the same numbered cleanup lists.
-No jump into a C# block. Do not select an explicit cursor solely to win
-a tight-loop timing.
+For a synchronous sequence select a native C# iterator by default.
+[The producer probe](../measurements.md#14-synchronous-producer-choice)
+measured a runtime-async suspension per element at 11.54 times the
+native cost. `Iterator<T>` retains unopened inputs. On close before the
+first request, enter only the implicit `Start` operation in closing mode,
+run the verified start list and exit before the first source statement.
+On close at a yield, disposal runs its `closed` edge and enclosing cleanup.
+A native iterator cannot yield in a catch, a finally or the protected
+body of a try with catch. Inspect the emitted protection regions including
+target-generated handlers. Use the runtime-async producer for those bodies
+and resume it synchronously at each request. A plain try with finally
+around a yielding body remains eligible for native iteration.
+
+Both producers use one cursor and the same request, take and close
+operations. Only the producer knows its implementation. The item is
+transferred with the cursor on success. End and failure consume the
+cursor. A pending async advance temporarily owns the producer. An item
+waiting for delivery is released before closing its producer.
 
 For an async sequence use a native async method. Its first gate waits
 for a request. `Yield` hands over the current owned item and waits for the

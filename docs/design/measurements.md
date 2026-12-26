@@ -336,3 +336,26 @@ A file of 96,007 lines with 3,000 functions, each with a list, a loop, checks, a
 - The large heap more than once for each form.
 - Comparison with IL. Every form of the trial can be written in C#, so there was nothing to compare.
 - Other platforms than Linux x64.
+
+## 14. Synchronous producer choice
+
+On 2026-12-26, one isolated .NET 11.0.0 JIT probe on Linux x64 used
+SDK 11.0.100, optimization on, `runtime-async=on`, tiered compilation off,
+one pinned CPU and ordinary shared machine load. Each implementation
+yielded `int32` values 0 through 9,999,999. Both sums were 49,999,995,000,000.
+Warm each with 10,000 items before the one measured pass. Measure elapsed
+ticks with `Stopwatch` and allocated bytes on the calling thread.
+
+| Producer | Elapsed | Managed allocation |
+| --- | ---: | ---: |
+| `yield return`, direct concrete `MoveNext` and `Current` | 38.892223 ms | 32 B |
+| Runtime async, one reusable park awaiter, resume on each request | 448.620275 ms | 320 B |
+
+The first loop used a dynamic method with `call` to the generated iterator
+methods to exclude interface dispatch. The second loop used the backend's
+`Execution`, `Gate` and `Job` with a single current item. The cursor took
+11.54 times as long, above the 1.5 selection threshold. Use native iteration
+for synchronous producers wherever C# permits it. The probe isolates the
+resumption cost. It does not measure the shared cursor wrapper, generated
+clients, other processors or NativeAOT. Repeat the comparison in the
+scheduled cost round before drawing deployment conclusions.

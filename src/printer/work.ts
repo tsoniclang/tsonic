@@ -42,7 +42,7 @@ function body(lines: mut<string[]>, row: Routine): void {
             lines.add(`            case ${next}U:`);
             next += 1;
         }
-        lines.add("                " + statement(item, row.result, false));
+        lines.add("                " + statement(item, row.result, false, false));
         if (is<If>(item)) depth += 1;
         if (is<End>(item)) depth -= 1;
         if (depth === 0) lines.add("                break;");
@@ -64,7 +64,7 @@ export function policy(lines: mut<string[]>, row: Routine): void {
     lines.add(`        public static void End(ref ${type} v0)`);
     lines.add("        {");
     if (row.collecting) lines.add("            Fault? releaseError = null;");
-    for (const item of row.statements) lines.add("            " + statement(item, row.result, false));
+    for (const item of row.statements) lines.add("            " + statement(item, row.result, false, false));
     lines.add("            v0 = default;");
     if (row.collecting) lines.add("            if (releaseError != null) throw releaseError;");
     lines.add("        }");

@@ -1,5 +1,5 @@
-import { Await, Background } from "@core/operations/control";
-import { suspend } from "./control/suspend.js";
+import { Start, Yield, Advance, Await, Background } from "@core/operations/control";
+import { suspend, request } from "./control/suspend.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { Pin, Unpin } from "@core/operations/transfer";
@@ -24,14 +24,14 @@ import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
 import { unpackList, unpack } from "./operations/parts.js";
 import { rootScope, type ScopeId } from "@core/storage/marks";
-import { wayCompleted, wayLeft, wayYes, wayNo, wayFailed } from "@core/bodies/edge";
+import { wayEnded, wayCompleted, wayLeft, wayYes, wayNo, wayFailed } from "@core/bodies/edge";
 import type { Frame } from "./frame/frame.js";
 import { restoreCases } from "./control/scope.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { propagate } from "./releases/release.js";
 import { abandoned, previous, edge, handler, needsHandler } from "./releases/handler.js";
-import { Cleanup, Rethrow } from "../tree/statement.js";
+import { Cleanup, ReceiveItem, Rethrow } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 import { operand } from "./slots/operand.js";
@@ -64,6 +64,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
         routine.statements.add(new End());
         return no;
     }
+    if (is<Advance>(operation)) return advance(frame, id, operation, routine);
     if (is<Loop>(operation)) {
         const id = operation.mark.position;
         routine.statements.add(new Label(id, "test"));
@@ -89,12 +90,23 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
     return data(id, routine, frame);
 }
 
+function advance(frame: mut<Frame>, id: OperationId, operation: Advance, routine: mut<Routine>): Refusal | null {
+    request(frame, id, operation, routine);
+    edge(frame, id, wayEnded, routine);
+    const refused = writeStatements(frame, operation.end, routine);
+    if (refused !== null) return refused;
+    routine.statements.add(new End());
+    const result = operation.result.position;
+    routine.statements.add(new ReceiveItem(operation.sequence.position, result, routine.slots[result].type.storage()));
+    return null;
+}
+
 function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
     const rows: borrow<BodyRows> = frame.plan.code.body.rows;
     const row = rows.operations.at(id);
     const operation = row.operation;
-    if (is<Await>(operation) || is<Background>(operation)) {
+    if (is<Await | Background | Start | Yield>(operation)) {
         if (suspend(frame, id, operation, routine)) return null;
         return unsupported("CSHARP", "suspension operand", siteOf(program, row.origin));
     }
@@ -210,7 +222,9 @@ function protect(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Ref
         routine.statements.add(new Catch(handler.error.position));
         const invalid = writeStatements(frame, handler.body, routine);
         if (invalid !== null) return invalid;
-        routine.statements.add(new End());
+        let done = new End();
+        done.handler = true;
+        routine.statements.add(done);
     }
     if (finalizer !== null) {
         frame.guards.close();

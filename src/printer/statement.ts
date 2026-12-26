@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
-import { Binary, Cast, type Expression, type Reference } from "../tree/expression.js";
-import { Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
+import { Binary, Cast, type Operand, type Expression, type Reference } from "../tree/expression.js";
+import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
 import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
@@ -32,7 +32,33 @@ function suspension(value: Background | Wait | OnClose): string {
     return "} catch (Closed) {";
 }
 
-export function statement(value: Statement, resultType: Type, waits: boolean): string {
+function producer(value: Park | EndPark, iterator: boolean): string {
+    if (is<EndPark>(value)) {
+        if (!iterator) return "throw; }";
+        return value.start ? "yield break; }" : "} }";
+    }
+    const item: borrow<Operand | null> = value.item;
+    if (item === null) return iterator ? "if (Interrupted) {" : "try { await Open(); } catch (Closed) {";
+    if (iterator) return `try { yield return ${operand(item)}; } finally { if (Interrupted) {`;
+    return `try { await Offer(${operand(item)}); } catch (Closed) {`;
+}
+
+function advance(value: RequestItem | IfEnded | ReceiveItem): string {
+    const target = value.result;
+    const turn = `turn${target}`;
+    if (is<IfEnded>(value)) return `if (!${turn}.More) {`;
+    const cursor = `v${value.cursor}`;
+    if (is<RequestItem>(value)) {
+        if (!value.waits) return `var ${turn} = ${cursor}.Take().Next();`;
+        return `Turn<${value.item}> ${turn}; try { ${turn} = await ${cursor}.Take().Next(this);`;
+    }
+    const take = value.install ? `v${target}.Set(${turn}.Item);` : `v${target} = ${turn}.Item;`;
+    return `${cursor} = ${turn}.Rest; ${take}`;
+}
+
+export function statement(value: Statement, resultType: Type, waits: boolean, iterator: boolean): string {
+    if (is<Park | EndPark>(value)) return producer(value, iterator);
+    if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
     if (is<SavedCase>(value)) {
         const name = `saved${value.scope}_${value.operation}`;
@@ -53,11 +79,7 @@ export function statement(value: Statement, resultType: Type, waits: boolean): s
     if (is<Propagate>(value)) return "if (releaseError != null) { var last = releaseError; releaseError = null; throw last; }";
     if (is<ReleaseValue>(value)) return release(value);
     if (is<Storage>(value)) return "try {";
-    if (is<StorageEnd>(value)) {
-        let result = "} finally {";
-        for (const slot of value.slots) result += ` v${slot}.End();`;
-        return result;
-    }
+    if (is<StorageEnd>(value)) return endStorage(value);
     if (is<Try>(value)) {
         const slot = value.handler;
         return !waits || slot === null ? "try {" : `bool closing${slot} = Interrupted; try {`;
@@ -81,6 +103,7 @@ export function statement(value: Statement, resultType: Type, waits: boolean): s
     if (is<Assign>(value)) return assignment(value, waits);
     if (is<Return>(value)) {
         const slot = value.slot;
+        if (iterator) return "yield break;";
         if (slot === null) return waits ? "return default;" : "return;";
         if (resultType.address) return `return Address.Of(in v${slot});`;
         return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
@@ -107,4 +130,10 @@ function assignment(value: Assign, waits: boolean): string {
     if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow");
     if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow");
     return assign;
+}
+
+function endStorage(value: StorageEnd): string {
+    let result = "} finally {";
+    for (const slot of value.slots) result += ` v${slot}.End();`;
+    return result;
 }

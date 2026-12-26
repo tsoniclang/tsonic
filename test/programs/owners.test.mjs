@@ -306,3 +306,42 @@ export async function main(): Task<void> {
 }
 `);
 });
+
+test("direct and protected synchronous generators share one consumer", () => {
+    run(`function* direct(): Sequence<int32> {
+    yield 1;
+    yield 2;
+}
+function* guarded(): Sequence<int32> {
+    try { yield 1; throw new Error("continue"); }
+    catch (error) { yield 2; }
+}
+function check(values: owned<Sequence<int32>>): void {
+    let n: int32 = 0;
+    for (const v of move(values)) n = n * 10 + v;
+    while (n !== 12) {}
+}
+export function main(): void {
+    check(direct());
+    check(guarded());
+}
+`);
+});
+
+test("an async sequence produces each owned task only on request", () => {
+    run(`async function answer(): Task<int32> { return 6; }
+async function* items(): AsyncSequence<Task<int32>> {
+    yield answer();
+    yield answer();
+}
+export async function main(): Task<void> {
+    let n: int32 = 0;
+    for await (const item of items()) {
+        const value = await move(item);
+        n += value;
+        break;
+    }
+    while (n !== 6) {}
+}
+`);
+});

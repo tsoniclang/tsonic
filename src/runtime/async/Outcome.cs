@@ -16,12 +16,13 @@ internal abstract class Flow
     internal bool Interrupted;
     internal Action? Recipient;
     internal abstract bool Ready { get; }
+    internal virtual bool Available => Ready;
     internal abstract void Finish();
     internal abstract Fault? Discard(bool interrupted);
 
     internal void Notify()
     {
-        if (!Ready || Recipient == null) return;
+        if (!Available || Recipient == null) return;
         var signal = Recipient;
         Recipient = null;
         Dispatcher.Events.Post(signal);
@@ -59,6 +60,8 @@ internal class Execution<T, Policy> : Flow
 {
     private Task<T> body = null!;
     internal override bool Ready => body.IsCompleted;
+
+    protected void SetBody(Task<T> value) => body = value;
 
     internal Job<T, Policy> Attach(Task<T> value)
     {

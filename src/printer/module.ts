@@ -6,7 +6,7 @@ import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
-import { OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
@@ -60,8 +60,8 @@ function body(lines: mut<string[]>, row: Routine): void {
         }
         if (is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
         const indent = levels[levels.count - 1];
-        lines.add(indent + statement(item, outcome ?? row.result, outcome !== null));
-        if (is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
+        lines.add(indent + statement(item, outcome ?? row.result, outcome !== null, row.iterator));
+        if (is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
     }
 }
 

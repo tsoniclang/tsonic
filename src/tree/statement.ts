@@ -38,7 +38,8 @@ export class Else implements ImplicitlyCopyable {
 }
 
 export class End implements ImplicitlyCopyable {
-    constructor() {}
+    handler: boolean;
+    constructor() { this.handler = false; }
 }
 
 export class Label implements ImplicitlyCopyable {
@@ -75,7 +76,47 @@ export class Background implements ImplicitlyCopyable {
     constructor(task: uint32) { this.task = task; }
 }
 
-export type Statement = Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
+// A producer parks at its implicit start and after each offered item.
+export class Park {
+    readonly item: Operand | null;
+    constructor(item: owned<Operand | null>) { this.item = move(item); }
+}
+
+export class EndPark implements ImplicitlyCopyable {
+    readonly start: boolean;
+    constructor(start: boolean) { this.start = start; }
+}
+
+export class RequestItem implements ImplicitlyCopyable {
+    readonly cursor: uint32;
+    readonly result: uint32;
+    readonly item: string;
+    readonly waits: boolean;
+    constructor(cursor: uint32, result: uint32, item: string, waits: boolean) {
+        this.cursor = cursor;
+        this.result = result;
+        this.item = item;
+        this.waits = waits;
+    }
+}
+
+export class IfEnded implements ImplicitlyCopyable {
+    readonly result: uint32;
+    constructor(result: uint32) { this.result = result; }
+}
+
+export class ReceiveItem implements ImplicitlyCopyable {
+    readonly cursor: uint32;
+    readonly result: uint32;
+    readonly install: boolean;
+    constructor(cursor: uint32, result: uint32, install: boolean) {
+        this.cursor = cursor;
+        this.result = result;
+        this.install = install;
+    }
+}
+
+export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
 
 export class Try implements ImplicitlyCopyable {
     readonly handler: uint32 | null;

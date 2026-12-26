@@ -165,7 +165,7 @@ this list against the checkout in both directions.
       runtime/
         Fault.cs
         async/
-          AsyncSequence.cs (not written yet)
+          AsyncSequence.cs
           Background.cs
           Closed.cs
           Events.cs
@@ -173,7 +173,7 @@ this list against the checkout in both directions.
           Loop.cs
           Native.cs
           Outcome.cs
-          Sequence.cs (not written yet)
+          Sequence.cs
           Task.cs
           Wait.cs
         catalog.ts
@@ -193,7 +193,7 @@ this list against the checkout in both directions.
           Atomic.cs
           Block.cs
           Count.cs
-          Entry.cs (not written yet)
+          Entry.cs
           Mutex.cs
           Shared.cs
           Uncaught.cs

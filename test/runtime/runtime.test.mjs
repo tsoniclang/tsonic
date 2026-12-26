@@ -315,3 +315,63 @@ static class Probe {
     }
 }`);
 });
+
+test("a cursor holds its unopened inputs and disposes only the parked producer", () => {
+    run([...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"], `using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+static class Probe {
+    static int order;
+    sealed class Direct : Iterator<int> {
+        protected override IEnumerator<int> Produce() {
+            if (Interrupted) { order = 1; yield break; }
+            try { yield return 3; throw new Exception(); }
+            finally { order = order * 10 + 2; }
+        }
+    }
+    sealed class Protected : Producer<int, PlainItems<int>> {
+        internal async Task<Unit> Execute() {
+            await Open();
+            try { await Offer(3); throw new Exception(); }
+            finally { order = order * 10 + 3; }
+        }
+    }
+    static void One(Cursor<int> cursor) {
+        var turn = cursor.Take().Next();
+        if (!turn.More || turn.Item != 3) throw new Exception();
+        var rest = turn.Rest;
+        rest.End();
+        rest.End();
+    }
+    static void Main() => Loop.Run(() => {
+        var unopened = new Direct().Start();
+        unopened.End();
+        One(new Direct().Start());
+        var producer = new Protected();
+        One(producer.Start(producer.Execute()));
+        if (order != 123) throw new Exception();
+    });
+}`);
+});
+
+test("a worker completes its background result before handing back the join result", () => {
+    run([...tasks, "sharing/Entry.cs"], `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+static class Probe {
+    readonly struct Mark : ReleaseItem<int> {
+        internal static int ended;
+        public static void End(ref int value) => ended = value;
+    }
+    static void Main() {
+        var caller = Environment.CurrentManagedThreadId;
+        var result = Entry.Start<int,PlainItems<int>>(() => {
+            var work = new Execution<int,Mark>();
+            work.Attach(Task.FromResult(9)).Background();
+            return Environment.CurrentManagedThreadId;
+        }, () => throw new Exception());
+        if (result.GetAwaiter().GetResult() == caller || Mark.ended != 9) throw new Exception();
+    }
+}`);
+});

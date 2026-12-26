@@ -46,12 +46,16 @@ export function activation(lines: mut<string[]>, row: Routine, outcome: Type): v
         if (row.slots[id].mode === "") lines.add(`        flow.v${id} = v${id};`);
         else lines.add(`        flow.loan${id} = Address.Of(in v${id});`);
     }
-    lines.add("        return flow.Attach(flow.Execute());");
+    if (row.iterator) lines.add("        return flow.Start();");
+    else if (row.result.item !== "") lines.add("        return flow.Start(flow.Execute());");
+    else lines.add("        return flow.Attach(flow.Execute());");
     lines.add("    }");
-    lines.add(`    private sealed class A${row.method} : ${row.result.runner}`);
+    const base = row.iterator ? `Iterator<${row.result.item}>` : row.result.runner;
+    lines.add(`    private sealed class A${row.method} : ${base}`);
     lines.add("    {");
     fields(lines, row);
-    lines.add(`        internal async global::System.Threading.Tasks.Task<${typeName(outcome)}> Execute()`);
+    if (row.iterator) lines.add(`        protected override global::System.Collections.Generic.IEnumerator<${row.result.item}> Produce()`);
+    else lines.add(`        internal async global::System.Threading.Tasks.Task<${typeName(outcome)}> Execute()`);
     lines.add("        {");
     lines.add("        try {");
 }

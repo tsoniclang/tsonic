@@ -2,16 +2,7 @@ import type { Runtime } from "./catalog.js";
 
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
-    if (used.tasks) {
-        files.add("async/Closed.cs");
-        files.add("async/Events.cs");
-        files.add("async/Loop.cs");
-        files.add("async/Wait.cs");
-        files.add("async/Outcome.cs");
-        files.add("async/Task.cs");
-        files.add("async/Background.cs");
-        files.add("sharing/Uncaught.cs");
-    }
+    tasks(used, files);
     if (used.tasks || used.pending || used.bindings || used.numbers || used.faults || used.mutex || used.tables || used.text || used.collections) files.add("Fault.cs");
     if (used.numbers) files.add("numbers/Number.cs");
     if (used.message) files.add("text/Message.cs");
@@ -59,4 +50,21 @@ export function runtimeFiles(used: Runtime): string[] {
         files.add("storage/Object.cs");
     }
     return move(files);
+}
+
+function tasks(used: Runtime, files: mut<string[]>): void {
+    if (used.sequences) {
+        files.add("async/Sequence.cs");
+        files.add("async/AsyncSequence.cs");
+    }
+    if (used.tasks) {
+        files.add("async/Closed.cs");
+        files.add("async/Events.cs");
+        files.add("async/Loop.cs");
+        files.add("async/Wait.cs");
+        files.add("async/Outcome.cs");
+        files.add("async/Task.cs");
+        files.add("async/Background.cs");
+        files.add("sharing/Uncaught.cs");
+    }
 }
