@@ -1,3 +1,5 @@
+import { iteration } from "./iteration";
+import { valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Document } from "./document";
 import { Signature, Type } from "./metadata/signatures";
@@ -67,7 +69,8 @@ class Parameters {
         const write = type.reference && (flags & 1) === 0;
         const mode = write ? "ref:" : type.reference ? "in:" : "";
         const text = write ? "mut<" + form.text + ">" : form.text;
-        this.text.add(`arg${slot}: ${text}`);
+        const label = name.isEmpty || name === "this" || name.contains(" ") ? `arg${slot}` : name;
+        this.text.add(label + ": " + text);
         this.forms.add(text);
         item.link.conversions.add(mode + form.conversion);
         if (!text.startsWith("owned<")) { item.facts.add(new Fact("input", slot, "escapes", "no", "")); }
@@ -81,7 +84,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";
     item.link.defaults = defaults;
-    if (sig.generic !== 0) { throw new Error("Generic method requires a closed substitution"); }
+    const generic = genericParameters(source.doc, method, sig.generic);
     let params = new Parameters();
     let native: string[] = [];
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
@@ -101,14 +104,67 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         if (text !== "void") { params.outputs.add("returned: " + text); }
         text = "{ " + params.outputs.join("; ") + " }";
     }
+    if (name === "GetEnumerator" && sig.inputs.count === 0 && sig.result.definition !== 0 && (sig.result.definition & 3) === 0) {
+        text = iteration(source.doc, sig.result.definition >> 2);
+        item.link.result = "sequence:MoveNext:Current:Dispose";
+    }
     const prefix = item.link.instance ? "" : "static ";
     if (name.startsWith("get_") || name.startsWith("set_")) {
         item.name = name.replaceAll("get_", "").replaceAll("set_", "");
         if (item.name === "Item") { item.name = name.startsWith("get_") ? "get" : "set"; }
     }
-    const args = "(" + params.text.join(", ") + ")";
+    const declaring = source.members.parents.get(method) ?? 0;
+    if (item.link.instance && valueType(source.doc, declaring) && !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")) {
+        throw new Error("Mutable struct receiver needs a closed exclusive adapter");
+    }
+    const args = generic + "(" + params.text.join(", ") + ")";
     item.key = prefix + item.name + "(" + params.forms.join(",") + ")";
     item.text = name === ".ctor" ? "constructor" + args + ";" : prefix + item.name + args + ": " + text + ";";
+    if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute")) { item.whole("ends", "no"); item.text = prefix + item.name + args + ": never;"; }
     operation(item, source, params.risky || sig.result.reference || sig.result.name.endsWith("Ptr"));
+    return move(item);
+}
+
+function genericParameters(doc: Document, method: uint32, count: uint32): string {
+    if (count === 0) { return ""; }
+    let names: string[] = [];
+    for (let row: uint32 = 1; row <= doc.count(42); row += 1) {
+        if (doc.get(42, row, 2) !== method * 2 + 1) { continue; }
+        if (doc.get(42, row, 1) !== 0) { throw new Error("Special generic constraint"); }
+        for (let i: uint32 = 1; i <= doc.count(44); i += 1) {
+            if (doc.get(44, i, 0) === row) { throw new Error("Generic constraint requires a closed proof"); }
+        }
+        names.add(`M${doc.get(42, row, 0)}`);
+    }
+    if (names.count !== count) { throw new Error("Invalid generic arity"); }
+    return "<" + names.join(", ") + ">";
+}
+
+export function variadic(source: Assembly, method: uint32, sig: Signature): boolean {
+    const n = sig.inputs.count;
+    if (n === 0 || sig.inputs[n - 1].name !== "Array") { return false; }
+    const row = parameter(source.doc, method, n);
+    return row !== 0 && source.attrs.has(row * 32 + 4, "System.ParamArrayAttribute");
+}
+
+export function packed(source: Assembly, owner: string, method: uint32, sig: Signature, count: uint32): Item {
+    let item = methodItem(source, owner, method, sig, 1);
+    item.link.defaults = 0;
+    const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3);
+    const parts = item.text.split("): ");
+    if (parts.count !== 2) { throw new Error("Unsupported variadic member"); }
+    let head = parts[0];
+    const list = count === 9;
+    const total: uint32 = list ? 1 : count;
+    const type = list ? element.text + "[]" : element.text;
+    for (let i: uint32 = 0; i < total; i += 1) {
+        if (!head.endsWith("(")) { head += ", "; }
+        head += `value${i}: ${type}`;
+        item.facts.add(new Fact("input", sig.inputs.count - 1 + i, "escapes", "no", ""));
+    }
+    item.link.conversions.add(list ? "params:list" : `params:${count}`);
+    item.text = head + "): " + parts[1];
+    item.key = head;
+    item.id += `:params:${count}`;
     return move(item);
 }

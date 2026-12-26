@@ -1,3 +1,4 @@
+import { base, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Item, Link } from "./links";
 import { simple } from "./identity";
@@ -14,7 +15,9 @@ export function head(source: Assembly, path: string): Item {
     for (let i: uint32 = 0; i < arity; i += 1) { params.add(`T${i}`); }
     const suffix = arity === 0 ? "" : "<" + params.join(", ") + ">";
     item.text = "export declare class " + item.name + suffix + " implements ImplicitlyCopyable";
-    item.whole("category", "handle");
-    item.whole("identity", "yes");
+    const row = source.members.names.get(path) ?? 0;
+    const enumeration = base(source.doc, row) === "System.Enum";
+    item.whole("category", enumeration ? "value" : "handle");
+    if (!enumeration) { item.whole("identity", valueType(source.doc, row) ? "no" : "yes"); }
     return move(item);
 }

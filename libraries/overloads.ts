@@ -2,7 +2,7 @@ import { Assembly } from "./packages/assemblies";
 import { Signature } from "./metadata/signatures";
 import { Item } from "./links";
 import { Omission } from "./reasons";
-import { methodItem, optional } from "./signatures";
+import { methodItem, optional, variadic, packed } from "./signatures";
 
 export class Group {
     items: Item[];
@@ -30,6 +30,9 @@ export class Group {
             const sig = new Signature(source.doc, method);
             const count = optional(source, method, sig.inputs.count);
             for (let n: uint32 = 0; n <= count; n += 1) { this.add(methodItem(source, owner, method, sig, n)); }
+            if (variadic(source, method, sig)) {
+                for (let n: uint32 = 0; n <= 9; n += 1) { this.add(packed(source, owner, method, sig, n)); }
+            }
         } catch (error) {
             const id = source.id + "::" + owner;
             this.omissions.add(new Omission(`${id}::${name}#${method}`, id, name, error.message));
