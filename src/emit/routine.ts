@@ -1,3 +1,4 @@
+import { Outline } from "@program/rows/outline";
 import { kindTask } from "@types/domains/domains";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
@@ -73,11 +74,11 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const form = asyncBody === null ? null : layout.bodies.form(program, asyncBody);
     const waits = form !== null && form.waits;
     const yields = form !== null && form.yields;
-    const output = instance.signature.result;
-    const result = contentType(tree, forms, waits && !yields ? program.types.argument(output, 0) : output, instance.signature.content, false);
+    const result = contentType(tree, forms, waits && !yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
     if (result === null) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
-    const manual = manualSlots(instance.code, layout.releasing);
+    const outline = new Outline(body);
+    const manual = manualSlots(instance.code, layout.releasing, outline, program);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     const name = instance.captures;
@@ -114,7 +115,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         if (type === null) return unsupported("RUST", "input representation", place);
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
-    const ending = new Ending(tree, instance.code, frame, program, layout);
+    const ending = new Ending(tree, instance.code, frame, program, move(outline));
     const closures = new Closures(tree, frame, instance.code, statements);
     const writer = new Writer(frame, move(ending), move(closures), new Suspension(layout, asyncBody, instance.code, program));
     writer.ending.flags.declare(tree, instance.code, rootScope(), statements);

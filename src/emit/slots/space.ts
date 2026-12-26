@@ -1,3 +1,10 @@
+import type { Outline } from "@program/rows/outline";
+import type { Program } from "@program/rows/program";
+import type { OperationId } from "@core/operations/operation";
+import { Begin, Complete } from "@core/operations/build";
+import { Write } from "@core/operations/transfer";
+import { FieldStep } from "@core/storage/place";
+import type { ScopeExit } from "@core/bodies/release";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { failure } from "@program/targets/exits";
@@ -10,7 +17,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 
 // Rust's initialization analysis cannot relate a conditional move to a separate boolean.
-export function manualSlots(code: Verified, releasing: Releasing): Uint32Vector {
+export function manualSlots(code: Verified, releasing: Releasing, outline: Outline, program: Program): Uint32Vector {
     let manual = zeros(code.body.rows.slots.count());
     for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
         const id = new Id<ReleaseStep>(i);
@@ -24,6 +31,20 @@ export function manualSlots(code: Verified, releasing: Releasing): Uint32Vector 
         const row = code.facts.continuations.at(new Id<Continuation>(i));
         const slot = row.value;
         if (slot !== null && !failure(code, row.edge)) manual.replace(slot.position, 1);
+    }
+    // Do not fold field writes across a release, a scope exit or any
+    // intervening operation. Keep the verified places live in Space.
+    let barriers = zeros(code.body.rows.operations.count());
+    for (let i: uint32 = 0; i < code.facts.exits.count(); i += 1) {
+        const exit = code.facts.exits.at(new Id<ScopeExit>(i));
+        if (exit.releases !== null) barriers.replace(exit.edge.operation.position, 1);
+    }
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.rows.operations.at(id).operation;
+        if (!is<Begin>(op)) continue;
+        const fields = program.rows.fieldsOf(op.type);
+        if (fields === null || fields.count === 0) continue;
+        if (!contiguous(code, outline, id, fields.count, barriers)) manual.replace(op.result.position, 1);
     }
     return move(manual);
 }
@@ -39,4 +60,24 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): Uint32Vec
         if (is<Id<Slot>>(root) && (frame.building(root) || tree.bindings.at(frame.name(root)).manual)) kept.replace(i, 1);
     }
     return move(kept);
+}
+
+function contiguous(code: Verified, outline: Outline, start: OperationId, count: uint32, barriers: Uint32Vector): boolean {
+    const begin = code.body.rows.operations.at(start).operation;
+    if (!is<Begin>(begin)) return false;
+    let current = start;
+    for (let i: uint32 = 0; i <= count; i += 1) {
+        if (barriers.at(current.position) !== 0 || code.facts.operations.at(current).previous !== null) return false;
+        const next = outline.following(code.body.rows, current);
+        if (next === null || !code.reached(next)) return false;
+        const op = code.body.rows.operations.at(next).operation;
+        if (i === count) return is<Complete>(op) && op.object.same(begin.result);
+        if (!is<Write>(op)) return false;
+        const path = code.body.rows.places.at(op.place);
+        const root = path.root;
+        if (path.steps.count !== 1 || !is<Id<Slot>>(root) || !root.same(begin.result)) return false;
+        if (!is<FieldStep>(code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0)))) return false;
+        current = next;
+    }
+    return false;
 }

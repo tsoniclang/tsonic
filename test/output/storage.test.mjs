@@ -402,3 +402,22 @@ export function read(x: Score | null): int32 { return points<Score | null>(x); }
     assert.match(text, /\.is_some\(\)/);
     assert.match(text, /\.field0/);
 });
+
+test("a partially built record keeps the first field across a failing second call", () => {
+    const { project, diagnostic } = emit(`
+class Part {
+    value: int32;
+    constructor(n: int32) { this.value = n; }
+    @drop close(this: mut<this>): void { this.value = 0; }
+}
+function part(n: int32): Part { return new Part(12 / n); }
+export function run(n: int32): int32 {
+    try {
+        const a = { left: part(2), right: part(n) };
+        return a.left.value + a.right.value;
+    } catch (error) { return -1; }
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /Err\(error\) => \{[\s\S]*?Release::release\([\s\S]*?break 'catch/);
+});

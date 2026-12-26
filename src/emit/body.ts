@@ -67,7 +67,10 @@ export class Writer {
                     continue;
                 }
             }
-            if (is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.check(this.frame.test))) {
+            const building = is<Begin>(op) ? program.rows.fieldsOf(op.type) : null;
+            const partial = is<Begin>(op) && !this.frame.building(op.result) && tree.bindings.at(this.frame.name(op.result)).manual
+                && building !== null && building.count !== 0;
+            if (partial || is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.check(this.frame.test))) {
                 if (!this.ending.needed(id)) continue;
                 const end = this.ending.write(tree, program, code, id, null);
                 if (end === null) return unsupported("RUST", "cleanup after a marker", siteOf(program, row.origin));
@@ -76,17 +79,13 @@ export class Writer {
             }
             if (is<Begin>(op) && !this.frame.building(op.result)) {
                 const object = literal(tree, this.frame, program, code, new Block(block.first + i, block.count - i));
-                if (object === null) return unsupported("RUST", "non-contiguous literal", siteOf(program, row.origin));
+                if (object === null) return unsupported("RUST", "literal value", siteOf(program, row.origin));
                 out.append(tree.addStatement(object.statement));
-                for (let n: uint32 = 0; n <= object.last; n += 1) {
-                    const part = code.body.rows.operation(block, i + n);
-                    const previous = this.ending.lists.of(code.facts.operations.at(part).previous);
-                    if (previous !== 0 || this.ending.exits.first(part) !== null) {
-                        return unsupported("RUST", "cleanup within a literal", siteOf(program, row.origin));
-                    }
-                    this.ending.flags.on(tree, part, wayCompleted, out);
+                for (let n: uint32 = 0; n < object.last; n += 1) {
+                    this.ending.flags.on(tree, code.body.rows.operation(block, i + n), wayCompleted, out);
                 }
-                i += object.last;
+                // Complete still runs through the ordinary marker path.
+                i += object.last - 1;
             } else if (is<Scope>(op)) {
                 this.ending.flags.declare(tree, code, op.mark, out);
                 const reason = this.write(tree, program, code, op.body, out);

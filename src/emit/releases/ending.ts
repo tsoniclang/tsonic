@@ -8,14 +8,13 @@ import { Write } from "@core/operations/transfer";
 import { SharedStep, PayloadStep, EntryStep, ElementStep, TargetStep, type PlaceId } from "@core/storage/place";
 import type { ReleaseStep } from "@core/bodies/release";
 import { Outline } from "@program/rows/outline";
-import type { Layout } from "../../layout/layout.js";
 import { Flags } from "./flags.js";
 import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Await, Leave } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
+import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
 import { failure, Exits } from "@program/targets/exits";
@@ -39,20 +38,20 @@ export class Ending {
     readonly uses: Uint32Vector;
     readonly inputs: Uint32Vector;
 
-    constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, layout: Layout) {
+    constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, outline: owned<Outline>) {
         this.frame = frame;
         this.uses = uses(code);
-        this.inputs = releasedInputs(program, code, layout.releasing);
+        this.inputs = releasedInputs(program, code, frame.layout.releasing);
         const kept = keptStorage(code, frame, tree);
-        const lists = new Releases(code, layout.releasing, kept);
+        const lists = new Releases(code, frame.layout.releasing, kept);
         this.flags = new Flags(code, lists, tree);
-        this.outline = new Outline(code.body);
-        this.exits = new Exits(code, program.types, layout.releasing, lists, this.outline);
+        this.outline = move(outline);
+        this.exits = new Exits(code, program.types, frame.layout.releasing, lists, this.outline);
         this.lists = move(lists);
         let native = zeros(code.facts.releases.count());
         for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
             const step = code.facts.releases.at(new Id<ReleaseStep>(i));
-            if (is<Release>(step) && !layout.releasing.has(step.type)) native.replace(i, 1);
+            if (is<Release>(step) && !frame.layout.releasing.has(step.type)) native.replace(i, 1);
         }
         this.native = move(native);
     }
