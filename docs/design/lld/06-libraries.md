@@ -438,6 +438,15 @@ significant. Use the declared effects of a native operation after
 checking the Rust signature. Preserve the declaration site on any
 refusal. Library features apply to files, before the name lookup.
 
+For explicit inheritance, read the workspace declared by package.workspace
+or the nearest enclosing [workspace]. Record its Cargo.toml as an input.
+Read edition and rust-version from workspace.package when requested.
+Resolve paths in workspace.dependencies and workspace patches against
+the workspace root. Merge member features into inherited features and
+honour optional dependencies. Check the resolved runtime path and
+version exactly as for a direct dependency. Cargo metadata supplies
+the workspace root for a native probe.
+
 The application probe keeps the application package name, version and
 locked dependency graph. Use a separate manifest with absolute path
 dependencies, no application targets or application build script, and

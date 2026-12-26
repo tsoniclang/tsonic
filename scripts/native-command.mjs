@@ -71,6 +71,7 @@ export async function nativeCommand(destination, runtime, node) {
             if (rules !== null) {
                 if (stem !== "backend/libraries/tool") throw Error("Missing Rust implementation of " + file);
                 await writeFile(join(destination, "src", stem + ".rules.json"), JSON.stringify(rules));
+                await cp(join(root, "libraries/workspace.rs"), join(dirname(out), "workspace.rs"));
                 await cp(join(root, "libraries/tool.rs"), join(destination, "src", stem + ".rs"));
             }
         }

@@ -398,3 +398,35 @@ test("private containment needs no Rust field but a public readonly field does",
     assert.notEqual(missing.status, 0);
     assert.match(missing.stderr, /data\.ts:.*RUST_LINK.*lacks public field left/);
 });
+
+test("workspace fields and runtime paths resolve from the declaring root", () => {
+    const root = mkdtempSync(join(tmpdir(), "rust-workspace-"));
+    const folder = join(root, "members/app");
+    const runtime = "members/app/node_modules/@tsonic/rust/runtime";
+    mkdirSync(join(root, runtime), { recursive: true });
+    writeFileSync(join(root, runtime, "Cargo.toml"), `[package]\nname="tsonic_runtime"\nversion="${version()}"`);
+    const file = join(root, "Cargo.toml");
+    const parent = `[workspace]
+members=["members/app"]
+[workspace.package]
+edition="2024"
+rust-version="1.98.1"
+[workspace.dependencies]
+tsonic_runtime={path="${runtime}"}`;
+    writeFileSync(file, parent);
+    const child = `[package]
+edition.workspace=true
+rust-version.workspace=true
+[dependencies]
+tsonic_runtime.workspace=true`;
+    const local = join(folder, "Cargo.toml");
+    writeFileSync(local, child);
+    const expected = ["", "2024", "1.98.1", "tsonic_runtime", version(), file];
+    assert.deepEqual(manifest(folder), expected);
+    writeFileSync(local, child.replace("[package]", '[package]\nworkspace="../.."'));
+    assert.deepEqual(manifest(folder), expected);
+    writeFileSync(local, child + "\ntsonic_runtime.optional=true");
+    assert.equal(manifest(folder)[3], "");
+    writeFileSync(file, parent.replace('edition="2024"', ""));
+    assert.match(manifest(folder)[0], /workspace.package.edition/);
+});

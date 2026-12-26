@@ -6,6 +6,9 @@ use std::{collections::{BTreeMap, BTreeSet}, env, fs, path::{Path, PathBuf}, pro
 use toml::{Table, Value as Toml};
 use tsonic_runtime::Text;
 
+#[path = "workspace.rs"]
+mod workspace;
+
 type Checked<T> = Result<T, Box<dyn std::error::Error>>;
 type Rows = Vec<Text>;
 
@@ -31,13 +34,18 @@ fn runtime(root: &Path, manifest: &Table) -> Option<Table> {
     cargo(&folder).ok()
 }
 
-pub fn manifest(folder: &str) -> Vec<Text> {
+pub fn manifest(folder: &str) -> Vec<Text> { fields(folder).unwrap_or_else(problem) }
+
+fn fields(folder: &str) -> Checked<Rows> {
     let root = Path::new(folder);
-    let doc = match cargo(root) { Ok(x) => x, Err(e) => return problem(e) };
+    let mut doc = cargo(root)?;
+    let inherited = workspace::package(root, &mut doc)?;
     let package = doc.get("package");
     let rt = runtime(root, &doc);
     let native = rt.as_ref().and_then(|m| m.get("package"));
-    vec![text(""), field(package, "edition"), field(package, "rust-version"), field(native, "name"), field(native, "version")]
+    let mut result = vec![text(""), field(package, "edition"), field(package, "rust-version"), field(native, "name"), field(native, "version")];
+    if let Some(file) = inherited { result.push(text(path(&file)?)); }
+    Ok(result)
 }
 
 pub fn roots(folder: &str) -> Vec<Text> {
@@ -217,23 +225,7 @@ fn result(identity: String, files: &[PathBuf], contents: &str, krate: [&str; 3])
     Ok(rows)
 }
 
-fn absolute(folder: &Path, deps: Option<&mut Toml>) -> Checked<()> {
-    if let Some(table) = deps.and_then(Toml::as_table_mut) {
-        for (_, dep) in table.iter_mut() {
-            let Some(row) = dep.as_table_mut() else { continue; };
-            if row.get("workspace").and_then(Toml::as_bool) == Some(true) {
-                return Err("Cannot isolate an inherited workspace dependency".into());
-            }
-            if let Some(dir) = row.get("path").and_then(Toml::as_str) {
-                let value = path(&folder.join(dir))?.to_owned();
-                row.insert("path".into(), Toml::String(value));
-            }
-        }
-    }
-    Ok(())
-}
-
-fn probe_manifest(root: &Path, pkg: &Json) -> Checked<String> {
+fn probe_manifest(root: &Path, pkg: &Json, base: &Path) -> Checked<String> {
     let mut original = cargo(root)?;
     let mut probe = Table::new();
     let mut package = Table::new();
@@ -242,13 +234,7 @@ fn probe_manifest(root: &Path, pkg: &Json) -> Checked<String> {
     probe.insert("package".into(), Toml::Table(package));
     probe.insert("workspace".into(), Toml::Table(Table::new()));
     probe.insert("lib".into(), Toml::Table("name='tsonic_probe'\npath='lib.rs'".parse()?));
-    absolute(root, original.get_mut("dependencies"))?;
-    if let Some(items) = original.get_mut("target").and_then(Toml::as_table_mut) {
-        for (_, row) in items.iter_mut() { absolute(root, row.get_mut("dependencies"))?; }
-    }
-    if let Some(items) = original.get_mut("patch").and_then(Toml::as_table_mut) {
-        for (_, row) in items.iter_mut() { absolute(root, Some(row))?; }
-    }
+    workspace::probe(root, base, &mut original)?;
     for key in ["features", "dependencies", "target", "patch"] {
         if let Some(value) = original.remove(key) { probe.insert(key.into(), value); }
     }
@@ -289,8 +275,10 @@ pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
         let triple = target(&compiler)?;
         let graph = metadata(&root, &triple)?;
         let pkg = local(&graph, &root)?;
-        let lock = Path::new(string(&graph["workspace_root"])?).join("Cargo.lock");
+        let base = Path::new(string(&graph["workspace_root"])?);
+        let lock = base.join("Cargo.lock");
         let mut files = vec![PathBuf::from(string(&pkg["manifest_path"])?), lock.clone()];
+        if base != root { files.push(base.join("Cargo.toml")); }
         let mut lines = vec![];
         if modules.len() % 2 != 0 { return Err("Unpaired native module".into()); }
         for pair in modules.chunks_exact(2) {
@@ -304,12 +292,12 @@ pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
             lines.push(format!("#[path = {}] pub mod {name};", serde_json::to_string(value)?));
             files.push(file);
         }
-        let base = root.join("target/tsonic/read/native");
-        fs::create_dir_all(&base)?;
-        let dir = tempfile::Builder::new().prefix("probe-").tempdir_in(base)?;
+        let scratch = root.join("target/tsonic/read/native");
+        fs::create_dir_all(&scratch)?;
+        let dir = tempfile::Builder::new().prefix("probe-").tempdir_in(scratch)?;
         let work = dir.path();
         let before = hashes(&files)?;
-        fs::write(work.join("Cargo.toml"), probe_manifest(&root, pkg)?)?;
+        fs::write(work.join("Cargo.toml"), probe_manifest(&root, pkg, base)?)?;
         fs::write(work.join("lib.rs"), lines.join("\n"))?;
         fs::copy(lock, work.join("Cargo.lock"))?;
         if dependencies(&metadata(work, &triple)?, work)? != dependencies(&graph, &root)? {

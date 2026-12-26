@@ -7,13 +7,50 @@ export function version() {
     return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 }
 
+function workspaceRoot(folder, cargo) {
+    if (typeof cargo.package?.workspace === "string") return realpathSync(resolve(folder, cargo.package.workspace));
+    for (let dir = realpathSync(folder); ; dir = dirname(dir)) {
+        const file = join(dir, "Cargo.toml");
+        if (existsSync(file) && parse(readFileSync(file, "utf8")).workspace) return dir;
+        if (dir === dirname(dir)) throw Error("Cannot find [workspace] for inherited Cargo fields");
+    }
+}
+
+function resolved(folder, base, workspace, key, dep) {
+    if (dep?.workspace === true) {
+        const source = workspace?.dependencies?.[key];
+        if (!source) throw Error("Missing workspace.dependencies." + key);
+        const row = typeof source === "string" ? { version: source } : { ...source };
+        if (dep.features) row.features = [...row.features ?? [], ...dep.features];
+        for (const field of ["optional", "default-features", "public"])
+            if (dep[field] !== undefined) row[field] = dep[field];
+        dep = row;
+        folder = base;
+    }
+    return typeof dep?.path === "string" ? { ...dep, path: resolve(folder, dep.path) } : dep;
+}
+
 export function manifest(folder) {
     try {
         const cargo = parse(readFileSync(join(folder, "Cargo.toml"), "utf8"));
-        const dependency = cargo.dependencies?.tsonic_runtime;
+        let dependency = cargo.dependencies?.tsonic_runtime;
+        const keys = ["edition", "rust-version"];
+        const inputs = [];
+        if (dependency?.workspace === true || keys.some(key => cargo.package?.[key]?.workspace === true)) {
+            const base = workspaceRoot(folder, cargo);
+            inputs.push(join(base, "Cargo.toml"));
+            const parent = parse(readFileSync(inputs[0], "utf8")).workspace;
+            if (!parent) throw Error("Expected [workspace]");
+            for (const key of keys) if (cargo.package?.[key]?.workspace === true) {
+                const value = parent.package?.[key];
+                if (value === undefined) throw Error("Missing workspace.package." + key);
+                cargo.package[key] = value;
+            }
+            dependency = resolved(folder, base, parent, "tsonic_runtime", dependency);
+        }
         const [name, release] = runtime(folder, dependency);
         const fields = [cargo.package?.edition, cargo.package?.["rust-version"], name, release];
-        return ["", ...fields.map(field => field === undefined ? "" : typeof field === "string" ? field : "<inherited or invalid>")];
+        return ["", ...fields.map(field => field === undefined ? "" : typeof field === "string" ? field : "<inherited or invalid>"), ...inputs];
     } catch (error) {
         return [error.message];
     }
@@ -304,24 +341,23 @@ function dependencies(graph, folder) {
     }).sort();
 }
 
-function probeManifest(folder, pkg) {
+function probeManifest(folder, pkg, base) {
+    const parent = parse(readFileSync(join(base, "Cargo.toml"), "utf8"));
     const original = parse(readFileSync(pkg.manifest_path, "utf8"));
     const probe = {
         package: { name: pkg.name, version: pkg.version, edition: pkg.edition, build: false, autobins: false },
         lib: { name: "tsonic_probe", path: "lib.rs" }, workspace: {},
         features: original.features ?? {}, dependencies: original.dependencies ?? {},
-        target: original.target ?? {}, patch: original.patch ?? {}
+        target: original.target ?? {}, patch: parent.patch ?? {}
     };
-    function absolute(table) {
-        for (const dep of Object.values(table ?? {})) {
-            if (typeof dep === "string") continue;
-            if (dep.workspace) throw Error("Cannot isolate an inherited workspace dependency");
-            if (dep.path) dep.path = resolve(folder, dep.path);
-        }
+    function absolute(table, origin) {
+        for (const [name, dep] of Object.entries(table ?? {}))
+            table[name] = resolved(origin, base, parent.workspace, name, dep);
     }
-    absolute(probe.dependencies);
-    for (const group of Object.values(probe.target)) absolute(group.dependencies);
-    for (const group of Object.values(probe.patch)) absolute(group);
+    absolute(probe.dependencies, folder);
+    for (const group of Object.values(probe.target))
+        for (const key of ["dependencies", "build-dependencies", "dev-dependencies"]) absolute(group[key], folder);
+    for (const group of Object.values(probe.patch)) absolute(group, base);
     return stringify(probe);
 }
 
@@ -336,6 +372,7 @@ export function application(folder, modules) {
         const pkg = localPackage(graph, folder);
         const lock = join(graph.workspace_root, "Cargo.lock");
         const files = [pkg.manifest_path, lock];
+        if (graph.workspace_root !== folder) files.push(join(graph.workspace_root, "Cargo.toml"));
         const lines = [];
         for (let i = 0; i < modules.length; i += 2) {
             const name = modules[i];
@@ -350,7 +387,7 @@ export function application(folder, modules) {
         const work = mkdtempSync(join(base, "probe-"));
         const manifest = join(work, "Cargo.toml");
         const before = files.map(file => digest(readFileSync(file)));
-        writeFileSync(manifest, probeManifest(folder, pkg));
+        writeFileSync(manifest, probeManifest(folder, pkg, graph.workspace_root));
         writeFileSync(join(work, "lib.rs"), lines.join("\n"));
         writeFileSync(join(work, "Cargo.lock"), readFileSync(lock));
         const probe = metadata(work, target);

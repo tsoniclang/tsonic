@@ -230,6 +230,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
       tool.mjs                the same functions on Node, only for building
+      workspace.rs            inherited Cargo fields and dependencies for the native probe
       tool.rs                 the same functions in the finished command
       tool.rules.json         the statements about them
       signatures.ts           the form of a type of Rust in Tsonic

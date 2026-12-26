@@ -170,7 +170,7 @@ class Sources {
 }
 
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
-    const reason = mismatch(question.folder);
+    const reason = mismatch(question.folder, reader.files);
     if (reason !== null) return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
     let sources = new Sources();
     for (const use of question.uses) {
