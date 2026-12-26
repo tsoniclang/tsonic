@@ -88,7 +88,8 @@ export function expression(value: Expression): string {
         const index = value.index;
         const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
         const name = index === null ? "Remove" : "TakeAt";
-        const present = tagged(value.type, value.tag, `${source}.${name}(${at})`);
+        const item = `${source}.${name}(${at})`;
+        const present = value.tags.count === 0 ? tagged(value.type, value.tag, item) : convert(item, value.type, value.tags, false);
         return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
     }
     if (is<CollectionCall>(value)) {
@@ -158,10 +159,13 @@ function tagged(type: Type, tag: uint32, value: string): string {
 }
 
 function widening(row: Widening): string {
-    const source = operand(row.source);
-    const type = row.destination;
+    return convert(operand(row.source), row.destination, row.tags, false);
+}
+
+function convert(source: string, type: Type | null, tags: uint32[], nullable: boolean): string {
     let arms: string[] = [];
-    for (const tag of row.tags) {
+    if (nullable && type !== null) arms.add(`null => default(${type.keyword})`);
+    for (const tag of tags) {
         const item = tag === 0 ? "(byte)0" : `arm.Data.a${tag}`;
         const value = type === null ? item : tagged(type, tag, item);
         arms.add(`{ Tag: ${tag}U } arm => ${value}`);
@@ -182,6 +186,7 @@ function runtimeExpression(call: TextCall | MemberCall): string {
     const name = is<MemberCall>(call) ? operand(call.receiver) : "Text";
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
+    if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true);
     return optional === null ? value : `${optional.keyword}.From(${value})`;
 }
 

@@ -1,3 +1,4 @@
+import { optionalTags } from "../values/union.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Find } from "@core/operations/compute";
@@ -47,7 +48,12 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
     const name = method(built);
     if (type === null || name === null) return null;
     if (type.policy !== null && built.same(builtGet)) return null;
-    let call = new MemberCall(move(receiver), name);
+    const discard = slot === null && (type.ownsElements() || type.policy !== null);
+    let operation = name;
+    if (discard && built.same(builtReplace)) operation = "Put";
+    if (discard && built.same(builtTake)) operation = "Discard";
+    if (discard && built.same(builtGet)) operation = "ReadAndEnd";
+    let call = new MemberCall(move(receiver), operation);
     const takes = built.same(builtPut) || built.same(builtReplace) || built.same(builtInclude);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
@@ -56,8 +62,8 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
         call.arguments.add(move(value));
     }
     const optional = built.same(builtGet) || built.same(builtReplace) || built.same(builtTake);
-    if (slot === null && optional && (type.ownsElements() || type.policy !== null)) return null;
     if (slot !== null && optional) {
+        call.tags = optionalTags(program, program.types.argument(target.type, 1));
         call.optional = new Type(`T${rows.slots.at(slot).type.position}`);
     }
     let result = new Assign(slot === null ? null : slot.position, move(call));

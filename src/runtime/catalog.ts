@@ -140,7 +140,7 @@ export class Runtime {
         }
         for (const type of types) {
             if (type.tags.count !== 0) this.addresses = true;
-            if (type.type.retained && type.tags.count === 0) this.records = true;
+            if (type.type.retained) this.records = true;
             for (const field of type.fields) this.type(field);
         }
         for (const method of tree.methods) {

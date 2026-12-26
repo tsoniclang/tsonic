@@ -1,3 +1,4 @@
+import { optionalTags } from "../values/union.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import type { Call } from "@core/operations/call";
@@ -44,11 +45,15 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
         if (slot === null) return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
         const element = program.types.argument(rows.slots.at(source).type, 0);
         const result = new Type(`T${rows.slots.at(slot).type.position}`);
-        let pop = new Assign(slot.position, new OptionalElement(source.position, null, result, armTag(program, element)));
+        let read = new OptionalElement(source.position, null, result, armTag(program, element));
+        read.tags = optionalTags(program, element);
+        let pop = new Assign(slot.position, move(read));
         pop.install = storage(program, rows.slots.at(slot).type);
         return move(pop);
     }
-    let call = new CollectionCall(source.position, "", name);
+    const result = row.result;
+    const discarded = result === null && built.same(builtRemove);
+    let call = new CollectionCall(source.position, "", discarded ? "DiscardAt" : name);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
         if (value === null) return null;
@@ -56,10 +61,8 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
         if ((takes || (i === 2 && built.same(builtAppendOwned))) && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));
     }
-    const result = row.result;
-    if (result === null && built.same(builtRemove) && (type.ownsElements() || type.policy !== null)) return null;
     let assign = new Assign(result === null ? null : result.position, move(call));
-    assign.install = type.ownsElements() && built.same(builtRemove);
+    assign.install = !discarded && type.ownsElements() && built.same(builtRemove);
     return move(assign);
 }
 

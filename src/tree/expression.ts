@@ -199,13 +199,15 @@ export class CollectionCall {
 }
 
 // A Pop removes one item only on the present branch. A named element reads its position.
-export class OptionalElement implements ImplicitlyCopyable {
+export class OptionalElement {
+    tags: uint32[];
     readonly source: uint32;
     readonly index: uint32 | null;
     readonly type: Type;
     readonly tag: uint32;
     constructor(source: uint32, index: uint32 | null, type: Type, tag: uint32) {
         this.source = source;
+        this.tags = [];
         this.index = index;
         this.type = type;
         this.tag = tag;
@@ -236,11 +238,13 @@ export class TextCall {
 
 export class MemberCall {
     readonly receiver: Reference;
+    tags: uint32[];
     readonly method: string;
     arguments: Operand[];
     optional: Type | null;
     constructor(receiver: owned<Reference>, method: string) {
         this.receiver = move(receiver);
+        this.tags = [];
         this.method = method;
         this.arguments = [];
         this.optional = null;

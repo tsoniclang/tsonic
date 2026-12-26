@@ -52,7 +52,6 @@ export class Layout {
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const recursive = this.releasing.group(type) !== null;
-        if (recursive && this.releasing.throws(type)) return null;
         if (recursive && nativeBlock(program.types.kind(type)) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
             const kind = program.types.kind(type);
             if (!blockKind(kind) && !kind.same(kindMap) && !kind.same(kindShared) && !kind.same(kindMutex)) return null;
@@ -105,7 +104,6 @@ export class Layout {
         if (this.select(program, type) === null) return false;
         const policy = container.policy;
         if (policy === null) return true;
-        if (this.releasing.throws(type)) return false;
         this.policies.add(policy);
         return true;
     }

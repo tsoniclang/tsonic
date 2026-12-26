@@ -254,3 +254,21 @@ around the cleanup. No such action belongs on an ordinary successful return.
 If the result's own release fails, that error wins. Honor its cleared flag
 at outer scopes. A constructor's unfinished receiver stays with the
 constructor while its own handler can recover.
+
+### Collection release and partial results
+
+Trim detaches each last element before its release. A table visits live
+entries in reverse insertion order, ending each key even if the value
+fails. Keep the most recent `Fault` and rethrow after the remaining entries.
+Free exhausted backing storage in a `finally` on destruction. A replacement
+installs the new entry before releasing the displaced value. When a result is
+unused, explicitly end the removed value or lookup copy. The pending stack
+holds a single error across recursive actions, including environment steps.
+
+An unpack transfers named elements, skipped groups and the tail once. End
+remaining physical claims in descending position order. Set the source count
+to zero before freeing its block so a transferred position never runs a hook
+on default bits. For a dynamic position test the actual count even when the
+element type already contains absence. A union element retains its arm tag
+when widened into an optional result. Use the same conversion for pop and for
+a nullable return from the table, evaluating the removing operation once.

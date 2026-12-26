@@ -24,6 +24,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
             i -= 1;
             const field = body.rows.slots.at(new Id<Slot>(row.captures[i]));
             if (!field.content.owned() || !layout.releasing.has(field.type)) continue;
+            if (layout.releasing.throws(field.type)) end.collecting = true;
             let place = new Reference(0);
             place.fields.add(new Member("f", i));
             stepRelease(program, layout.releasing, field.type, place, end, layout.releasing.group(field.type));
@@ -33,6 +34,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
     for (const id of layout.policies) {
         const type = new Id<TypeRow>(id);
         let policy = new Routine(id, armType(program, type));
+        policy.collecting = layout.releasing.throws(type);
         stepRelease(program, layout.releasing, type, new Reference(0), policy, null);
         tree.policies.add(move(policy));
     }
@@ -46,6 +48,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
     for (const type of layout.structs) {
         if (layout.releasing.group(type) === null && !layout.boxes.has(type.position)) continue;
         let step = new Routine(type.position, armType(program, type));
+        step.collecting = layout.releasing.throws(type);
         expand(program, layout.releasing, type, new Reference(0), step);
         tree.steps.add(move(step));
     }

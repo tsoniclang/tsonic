@@ -31,6 +31,7 @@ function body(lines: mut<string[]>, row: Routine): void {
         lines.add("        else { v0.End(); pending.Pop(); }");
         return;
     }
+    if (row.collecting) lines.add("        ref var releaseError = ref pending.Error;");
     lines.add("        switch (pending.Advance())");
     lines.add("        {");
     let next: uint32 = 0;
@@ -57,8 +58,10 @@ export function policy(lines: mut<string[]>, row: Routine): void {
     lines.add("        public static bool Releases => true;");
     lines.add(`        public static void End(ref ${type} v0)`);
     lines.add("        {");
+    if (row.collecting) lines.add("            Fault? releaseError = null;");
     for (const item of row.statements) lines.add("            " + statement(item, row.result));
     lines.add("            v0 = default;");
+    if (row.collecting) lines.add("            if (releaseError != null) throw releaseError;");
     lines.add("        }");
     lines.add("    }");
 }

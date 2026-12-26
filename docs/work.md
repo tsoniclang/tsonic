@@ -33,13 +33,13 @@ A refusal is temporary. A successful source check does not close a row.
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
 | 2 | Large inline layouts | 3 |
-| 3 | Throwing recursive cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
+| 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 3 | Widening involving indirect or borrowed aggregate fields and mixed user cleanup | 3 |
-| 4 | Unpack of hooked elements, mixed aggregates and failing element release | 4 |
-| 4 | Composite lookups and failing replacement | 4 |
-| 5 | External function values, managed captures and throwing environments | 5 |
-| 5 | Throwing interface payloads, returned interface loans, slice deliveries and implicit iteration | 5 |
-| 5 | Mixed payloads and failing destruction | 5 |
+| 4 | Unpack of nested aggregates with mixed ownership | 4 |
+| 4 | Copying lookups with custom element policies | 4 |
+| 5 | External function values, managed captures | 5 |
+| 5 | Returned interface loans, slice deliveries and implicit iteration | 5 |
+| 5 | Mixed payloads with managed fields | 5 |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, stronger alignment, native symbols and class-only destinations | 2 with reader integration before the first round |
 | 3 | Unfilled storage, pointers and allocator pairing | 3 |

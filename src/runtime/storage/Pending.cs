@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Runtime.CompilerServices;
 
@@ -30,6 +31,7 @@ internal unsafe struct Pending
         internal uint Next;
     }
 
+    internal Fault? Error;
     private Frame* frames;
     private uint count;
     private uint capacity;
@@ -52,6 +54,7 @@ internal unsafe struct Pending
             }
         }
         finally { if (pending.allocated) Allocation.Free(pending.frames); }
+        if (pending.Error != null) throw pending.Error;
     }
 
     internal void Push(delegate* managed<ref Pending, void> action, void* value)

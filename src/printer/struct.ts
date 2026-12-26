@@ -6,7 +6,8 @@ import type { Struct } from "../tree/item.js";
 export function printTypes(declarations: Struct[]): string {
     let lines: string[] = ["namespace Tsonic.Generated;"];
     for (const item of declarations) {
-        const stored = item.type.retained && item.tags.count === 0;
+        let stored = item.type.retained;
+        for (const part of item.fields) if (!part.copyMethod()) stored = false;
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
         lines.add(`${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}`);
         lines.add("{");
@@ -16,7 +17,12 @@ export function printTypes(declarations: Struct[]): string {
             if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} f${i} { get; set; }`);
             else field(lines, item.fields[i], `f${i}`, prefix, "");
         }
-        if (stored) recordStorage(lines, item);
+        if (stored) {
+            const name = item.type.keyword;
+            lines.add(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
+            lines.add(`    public static void Release(ref ${name} value) => value.End();`);
+            if (item.tags.count === 0) recordStorage(lines, item);
+        }
         lines.add("}");
     }
     return lines.join("\n") + "\n";
@@ -77,8 +83,6 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
 
 function recordStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
-    lines.add(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
-    lines.add(`    public static void Release(ref ${name} value) => value.End();`);
     lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
     lines.add(`    internal void Set(${name} next) { End(); this = next; }`);
     lines.add(`    internal readonly ${name} Copy()`);

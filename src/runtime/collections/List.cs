@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 
 namespace Tsonic.Generated;
@@ -50,9 +51,12 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
 
     internal void End()
     {
-        Clear();
-        Allocation.Free(data);
-        this = default;
+        try { Clear(); }
+        finally
+        {
+            Allocation.Free(data);
+            this = default;
+        }
     }
 
     internal void Set(ListBlock<T, Policy> next)
@@ -133,13 +137,33 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
     internal void Resize(uint size, T value)
     {
         Reserve(size);
-        if (Policy.Releases) while (count > size) Policy.End(ref data[--count]);
+        if (count > size) Trim(size);
         for (uint i = count; i < size; ++i) data[i] = Policy.Copy(value);
         count = size;
     }
 
     // The pending release keeps the allocation live until this slot ends.
     internal ref T DetachLast() => ref data[--count];
+
+    internal void DiscardAt(uint index)
+    {
+        T old = Remove(index);
+        if (Policy.Releases) Policy.End(ref old);
+    }
+
+    internal void EndRange(uint first, uint end)
+    {
+        uint limit = Math.Min(count, end);
+        if (Policy.Releases) while (limit > first) Policy.End(ref data[--limit]);
+    }
+
+    // Every live position now belongs to a named slot, skipped, tail
+    // or one of the ranges already ended. A hole has no default hook.
+    internal void FinishUnpack()
+    {
+        count = 0;
+        End();
+    }
 
     internal void DiscardLast()
     {
@@ -186,9 +210,17 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
         source.End();
     }
 
-    internal void Clear()
+    private void Trim(uint size)
     {
-        if (Policy.Releases) while (count != 0) Policy.End(ref data[--count]);
-        else count = 0;
+        if (!Policy.Releases) { count = size; return; }
+        Fault? failure = null;
+        while (count > size)
+        {
+            try { Policy.End(ref data[--count]); }
+            catch (Fault error) { failure = error; }
+        }
+        if (failure != null) throw failure;
     }
+
+    internal void Clear() => Trim(0);
 }

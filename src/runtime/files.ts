@@ -2,7 +2,7 @@ import type { Runtime } from "./catalog.js";
 
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
-    if (used.numbers || used.faults || used.mutex || used.tables || used.text || used.collections) files.add("Fault.cs");
+    if (used.pending || used.bindings || used.numbers || used.faults || used.mutex || used.tables || used.text || used.collections) files.add("Fault.cs");
     if (used.numbers) files.add("numbers/Number.cs");
     if (used.message) files.add("text/Message.cs");
     if (used.parse) files.add("text/Parse.cs");

@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import type { BodyRows } from "@core/bodies/body";
 import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
@@ -9,6 +10,16 @@ import { Member, Reference, Aggregate, ArmTest, Literal, Widening } from "../../
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { operand, argumentValue } from "../slots/operand.js";
+
+export function optionalTags(program: Program, element: TypeId): uint32[] {
+    let tags: uint32[] = [];
+    if (tagged(program, element)) {
+        for (let i: uint32 = 0; i < program.types.memberCount(element); i += 1) {
+            tags.add(armTag(program, program.types.member(element, i)));
+        }
+    }
+    return move(tags);
+}
 
 export function test(program: Program, rows: BodyRows, operation: Test): Assign | null {
     const place = rows.places.at(operation.place);

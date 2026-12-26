@@ -1,5 +1,8 @@
 # 10. Access, attributes, CPU vectors and memory
 
+Shared sources under `spec/current/lld/target-access/` are
+`27-attributes.md`, `28-access.md`, `29-simd.md` and `30-memory.md`.
+
 The four additions belong to this release. They depend on shared specification,
 Core and reader changes. Until the shared contract is present, existing safe
 operations retain their checks. Unsupported new operations stop at selection

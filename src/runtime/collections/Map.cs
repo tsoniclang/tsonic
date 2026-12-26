@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 
 namespace Tsonic.Generated;
@@ -31,10 +32,13 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
 
     internal void End()
     {
-        Clear();
-        Allocation.Free(entries);
-        Allocation.Free(heads);
-        this = default;
+        try { Clear(); }
+        finally
+        {
+            Allocation.Free(entries);
+            Allocation.Free(heads);
+            this = default;
+        }
     }
 
     // Called only while destroying the entire table. Links no longer
@@ -55,15 +59,19 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
 
     internal void Clear()
     {
+        Fault? failure = null;
         while (used != 0)
         {
             ref var entry = ref entries[--used];
             if (!entry.Live) continue;
             heads[entry.Hash % capacity] = 0;
-            Values.End(ref entry.Value);
+            entry.Live = false;
+            --count;
+            try { Values.End(ref entry.Value); }
+            catch (Fault error) { failure = error; }
             Policy.End(ref entry.Key);
         }
-        count = 0;
+        if (failure != null) throw failure;
     }
 
     internal readonly uint First() => Following(0);
@@ -192,6 +200,16 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
             address = &item->Next;
         }
         return null;
+    }
+
+    internal void Discard(K key)
+    {
+        if (Remove(key) is V old) Values.End(ref old);
+    }
+
+    internal readonly void ReadAndEnd(K key)
+    {
+        if (Get(key) is V copy) Values.End(ref copy);
     }
 
     internal bool Include(K key) => !Replace(key, default).HasValue;

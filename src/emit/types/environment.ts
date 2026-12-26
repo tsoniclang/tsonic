@@ -24,7 +24,6 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
         const field = program.rows.closures.at(row.body).code.body.rows.slots.at(input);
         const loan = !field.content.owned() && !slot.type.view && slot.type.keyword !== "UnionLoan";
         if (slot.type.keyword === "Fault") return false;
-        if (!loan && plan.releasing.throws(field.type)) return false;
         closure.captures.add(new CaptureValue(source, loan, !loan && slot.type.storage()));
     }
     if (local) routine.environments.add(method);

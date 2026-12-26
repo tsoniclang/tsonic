@@ -40,6 +40,7 @@ export function stepRelease(program: Program, releasing: Releasing, type: TypeId
     call.binding = program.types.kind(type).same(kindInterface) || program.types.kind(type).same(kindCallable);
     call.group = type.position;
     call.push = group !== null && target === group;
+    call.collect = !call.push && routine.collecting && releasing.throws(type);
     routine.statements.add(move(call));
 }
 
@@ -48,7 +49,9 @@ export function stepRelease(program: Program, releasing: Releasing, type: TypeId
 export function expand(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>): void {
     const group = releasing.group(type);
     if (nativeBlock(program.types.kind(type))) {
-        routine.statements.add(new ReleaseValue(location(place), null, true));
+        let end = new ReleaseValue(location(place), null, true);
+        end.collect = routine.collecting && releasing.throws(type);
+        routine.statements.add(move(end));
         return;
     }
     const cleanup = program.rows.cleanup(type);
@@ -57,7 +60,7 @@ export function expand(program: Program, releasing: Releasing, type: TypeId, pla
         const hook = cleanup.hook;
         if (hook !== null) {
             let invoke = new ReleaseValue(location(place), hook.position, false);
-            invoke.collect = routine.collecting;
+            invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.statements.add(move(invoke));
         }
         for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {

@@ -10,7 +10,6 @@ export function view(plan: Plan, row: InterfaceBuild, routine: mut<Routine>): bo
     const delivery = plan.program.rows.deliveries.at(row.delivery);
     const type = routine.slots[source].type;
     if (type.keyword === "Fault" || type.view || row.access.mutable()) return false;
-    if (row.access.owned() && plan.releasing.throws(delivery.concrete)) return false;
     const loan = routine.slots[result].mode !== "";
     if (loan && row.access.owned()) return false;
     if (loan) routine.views.add(result);

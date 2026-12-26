@@ -52,6 +52,13 @@ export function dataRecord(program: Program, type: TypeId): Type | null {
 // A closed record or object that needs a user release gets a named
 // policy. Its representation is still the one used for ordinary calls.
 function elementRecord(program: Program, type: TypeId): Type | null {
+    if (program.types.kind(type).same(kindUnion)) {
+        let variant = new Type(`T${type.position}`);
+        variant.union = true;
+        variant.retained = retainedVariant(program, type);
+        if (program.rows.cleanup(type) !== null) variant.policy = type.position;
+        return variant;
+    }
     const data = dataRecord(program, type);
     if (data !== null) {
         const cleanup = program.rows.cleanup(type);
@@ -125,7 +132,7 @@ export function retainedVariant(program: Program, type: TypeId): boolean {
     if (!program.types.kind(type).same(kindUnion)) return false;
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
-        if (nativeBlock(program.types.kind(arm))) return true;
+        if (program.rows.shared(arm) || nativeBlock(program.types.kind(arm))) return true;
         const data = dataRecord(program, arm);
         if (data !== null && data.retained) return true;
     }

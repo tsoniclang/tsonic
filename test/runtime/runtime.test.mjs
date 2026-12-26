@@ -229,3 +229,37 @@ class Probe
     }
 }`);
 });
+
+test("failing value release retains replacement and visits every sibling", () => {
+    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs",
+        "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
+struct Failing : Items<int> {
+    public static bool Releases => true;
+    internal static int order;
+    public static void End(ref int value) {
+        int id = value; value = 0; order = order * 10 + id;
+        throw new Fault(id.ToString());
+    }
+}
+class Program {
+    static void Main() {
+        ListBlock<int,Failing> list = default;
+        list.Add(1); list.Add(2);
+        try { list.Clear(); throw new Exception(); }
+        catch (Fault e) when (e.Message == "1") {}
+        if (list.Count() != 0 || Failing.order != 21) throw new Exception();
+        list.End();
+        MapBlock<int,int,ScalarKey<int>,Failing> table = default;
+        table.Put(1, 3); table.Put(2, 4);
+        try { table.Put(1, 5); throw new Exception(); }
+        catch (Fault e) when (e.Message == "3") {}
+        if (table.ValueAt(table.Require(1)) != 5) throw new Exception();
+        try { table.End(); throw new Exception(); }
+        catch (Fault e) when (e.Message == "5") {}
+        if (Failing.order != 21345 || table.Count() != 0) throw new Exception();
+        table.End();
+    }
+}`);
+});

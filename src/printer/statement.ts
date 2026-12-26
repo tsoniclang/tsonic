@@ -9,15 +9,16 @@ function label(value: Label): string { return `L${value.number}_${value.part}`; 
 function release(value: ReleaseValue): string {
     const place = operand(value.place);
     const group = value.group;
+    const hook = value.hook;
+    let call = hook === null ? "" : `F${hook}(ref ${place});`;
     if (group !== null) {
         const action = value.binding ? "Binding" : `S${group}`;
         if (value.push) return `Work<${action}>.Push(ref pending, ref ${place});`;
-        return `Work<${action}>.Run(ref ${place});`;
+        call = `Work<${action}>.Run(ref ${place});`;
     }
-    const hook = value.hook;
-    const call = hook === null ? "" : `F${hook}(ref ${place});`;
+    if (value.free) call += place + ".End();";
     if (value.collect) return `try { ${call} } catch (Fault failure) { releaseError = failure; }`;
-    return value.free ? call + place + ".End();" : call;
+    return call;
 }
 
 export function statement(value: Statement, resultType: Type): string {

@@ -1,3 +1,4 @@
+import { optionalTags } from "../values/union.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import { Type } from "../../tree/type.js";
@@ -43,7 +44,7 @@ function clear(slot: uint32, routine: mut<Routine>): void {
 export function unpackList(program: Program, rows: BodyRows, row: UnpackList, routine: mut<Routine>): boolean {
     const type = rows.slots.at(row.value).type;
     const form = sequenceType(program, type);
-    if (form === null || !form.block || form.policy !== null) return false;
+    if (form === null || !form.block) return false;
     const slot = row.value.position;
     const count = row.count;
     const skipped = row.others.skipped;
@@ -57,7 +58,7 @@ export function unpackList(program: Program, rows: BodyRows, row: UnpackList, ro
         if (skipped !== null) range(skipped.position, slot, start, named.position, routine);
         start = named.position + 1;
         const target = named.slot.position;
-        if (count === null || rows.slots.at(named.slot).type.same(element)) {
+        if (count === null && rows.slots.at(named.slot).type.same(element)) {
             let at = new CollectionCall(slot, "", "TakeAt");
             at.arguments.add(new Literal(new Type("uint"), 0, named.position));
             let take = new Assign(target, move(at));
@@ -65,8 +66,10 @@ export function unpackList(program: Program, rows: BodyRows, row: UnpackList, ro
             routine.statements.add(move(take));
         } else {
             const result = routine.slots[target].type;
-            let get = new Assign(target, new OptionalElement(slot, named.position, result, armTag(program, element)));
-            get.install = form.ownsElements();
+            let read = new OptionalElement(slot, named.position, result, armTag(program, element));
+            read.tags = optionalTags(program, element);
+            let get = new Assign(target, move(read));
+            get.install = result.storage();
             routine.statements.add(move(get));
         }
     }
@@ -75,6 +78,27 @@ export function unpackList(program: Program, rows: BodyRows, row: UnpackList, ro
         clear(tail.position, routine);
         range(tail.position, slot, row.width, 4294967295, routine);
     }
-    clear(slot, routine);
+    if (skipped === null && (form.ownsElements() || form.policy !== null)) unused(rows, row, routine);
+    routine.statements.add(new Assign(null, new CollectionCall(slot, "", "FinishUnpack")));
     return true;
+}
+
+// Without a shared skipped slot, unclaimed positions owe no user
+// release. Their storage claims still have to end, in descending order.
+function unused(rows: BodyRows, row: UnpackList, routine: mut<Routine>): void {
+    let end: uint32 = row.others.tail === null ? 4294967295 : row.width;
+    let count = row.named.count;
+    while (true) {
+        const next: uint32 = count === 0 ? 0 : rows.elements.at(rows.pool.at(row.named, count - 1)).position;
+        const start: uint32 = count === 0 ? 0 : next + 1;
+        if (start < end) {
+            let call = new CollectionCall(row.value.position, "", "EndRange");
+            call.arguments.add(new Literal(new Type("uint"), 0, start));
+            call.arguments.add(new Literal(new Type("uint"), 0, end));
+            routine.statements.add(new Assign(null, move(call)));
+        }
+        if (count === 0) break;
+        count -= 1;
+        end = next;
+    }
 }

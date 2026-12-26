@@ -182,3 +182,34 @@ export function main(): void {
 }
 `);
 });
+
+test("skipped pattern elements have a single owner even after removing the source list", () => {
+    run(`class Ticket {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Ticket>): void { while (this.id === 0) {} this.id = 0; }
+}
+export function main(): void {
+    let tickets = [new Ticket(1), new Ticket(2), new Ticket(3), new Ticket(4)];
+    const [first, , third, ...tail] = move(tickets);
+    while (first === null || first.id !== 1 || third === null || third.id !== 3 || tail.count !== 1) {}
+}
+`);
+});
+
+test("pattern, pop and map conversion keep the active arm of a union", () => {
+    run(`export function main(): void {
+    let list: (int32 | string | null)[] = ["hello"];
+    const [first, missing] = move(list);
+    let table = new Map<int32, int32 | string>();
+    table.set(1, "text");
+    const old = table.replace(1, 42);
+    const last = table.remove(1);
+    const absent = table.remove(2);
+    let other: (int32 | string)[] = [42];
+    const popped = other.pop();
+    while (first !== "hello" || missing !== null || old !== "text" || last !== 42 ||
+           absent !== null || popped !== 42) {}
+}
+`);
+});
