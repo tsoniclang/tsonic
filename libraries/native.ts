@@ -72,29 +72,80 @@ export class Match {
     }
 }
 
-// Replace whole names, never a prefix of another type or origin.
-function instantiate(text: string, declaration: Declaration, link: Link): string {
+// Type names and input names occupy separate namespaces. Only the second
+// argument of a loan or origins form refers to an input.
+function instantiate(text: string, link: Link, names: string[], types: boolean): string {
     let result = "";
     let token = "";
+    let depth: uint32 = 0;
+    let loan: uint32 = 0;
+    let origin = false;
     for (const code of text + " ") {
         const ch = string.fromCode(code) ?? "";
-        if (",<>[]()|;: ={}".contains(ch)) {
-            result += substitution(token, declaration, link) + ch;
-            token = "";
-        } else { token += ch; }
+        if (!",<>[]()|;: ={}".contains(ch)) { token += ch; continue; }
+        if (ch === "<") {
+            depth += 1;
+            if (token === "borrow" || token === "mut" || token === "origins") { loan = depth; }
+        }
+        if (origin) { result += substitute(token, link.names, names); }
+        else if (!types || (ch === ":" && depth !== 0 && token.startsWith("arg"))) { result += token; }
+        else { result += substitute(token, link.parameters, link.arguments); }
+        if (ch === "," && depth === loan && loan !== 0) { origin = true; }
+        if (ch === ">" && depth !== 0) {
+            if (depth === loan) { loan = 0; origin = false; }
+            depth -= 1;
+        }
+        result += ch;
+        token = "";
     }
     return result.trim();
 }
 
-function substitution(name: string, declaration: Declaration, link: Link): string {
-    if (name.isEmpty) { return ""; }
-    for (let i: uint32 = 0; i < declaration.parameters.count; i += 1) {
-        if (name === declaration.parameters[i]) { return declaration.arguments[i]; }
-    }
-    for (let i: uint32 = 0; i < link.names.count; i += 1) {
-        if (name === link.names[i]) { return declaration.names[i]; }
+function substitute(name: string, keys: string[], values: string[]): string {
+    for (let i: uint32 = 0; i < keys.count; i += 1) {
+        if (name === keys[i]) { return values[i]; }
     }
     return name;
+}
+
+function scalarArgument(name: string): boolean {
+    return name === "boolean" || name === "int8" || name === "uint8" ||
+        name === "int16" || name === "uint16" || name === "int32" || name === "uint32" ||
+        name === "int64" || name === "uint64" || name === "float16" || name === "bfloat16" ||
+        name === "float32" || name === "float64";
+}
+
+// Keep the cached template independent of every reached application.
+export function closeLink(link: Link, actuals: string[]): Match {
+    if (link.parameters.count !== actuals.count || link.arguments.count !== 0) {
+        return new Match(null, link.path + ": wrong type argument count or already closed");
+    }
+    let closed = link.copy();
+    for (const actual of actuals) {
+        if (actual.trim().isEmpty) { return new Match(null, link.path + ": empty type argument"); }
+        closed.arguments.add(actual);
+    }
+    if (actuals.count === 0) { return new Match(move(closed), ""); }
+    if (link.conversions.count !== link.inputs.count + 1) {
+        return new Match(null, link.path + ": missing conversions");
+    }
+    for (let i: uint32 = 0; i < link.inputs.count; i += 1) {
+        let text = instantiate(link.inputs[i], closed, link.names, true);
+        for (let k: uint32 = 0; k < actuals.count; k += 1) {
+            if (link.inputs[i] !== "owned<" + link.parameters[k] + ">") { continue; }
+            if (scalarArgument(actuals[k])) { text = actuals[k]; }
+            if (actuals[k] === "string") { closed.conversions[i] = "string"; }
+        }
+        closed.inputs[i] = text;
+    }
+    const result = instantiate(link.result, closed, link.names, true);
+    closed.result = result;
+    if (result === "string" && link.result !== result) { closed.conversions[link.inputs.count] = "string"; }
+    for (let i: uint32 = 0; i < link.bounds.count; i += 1) {
+        const bound = instantiate(link.bounds[i], closed, link.names, true);
+        closed.bounds[i] = bound;
+    }
+    return new Match(move(closed), "");
 }
 
 function difference(declaration: Declaration, link: Link): string {
@@ -104,13 +155,12 @@ function difference(declaration: Declaration, link: Link): string {
     if (link.waits !== declaration.waits) { return "waiting for the result"; }
     if (link.unsafe && declaration.requires.isEmpty) { return "missing safety condition"; }
     for (let i: uint32 = 0; i < link.inputs.count; i += 1) {
-        const actual = instantiate(link.inputs[i], declaration, link);
+        const actual = instantiate(link.inputs[i], link, declaration.names, false);
         if (actual !== declaration.inputs[i]) { return `input ${i} needs ${actual}, found ${declaration.inputs[i]}`; }
     }
-    const result = instantiate(link.result, declaration, link);
+    const result = instantiate(link.result, link, declaration.names, false);
     if (result !== declaration.result) { return "result needs " + result + ", found " + declaration.result; }
-    for (const bound of link.bounds) {
-        const required = instantiate(bound, declaration, link);
+    for (const required of link.bounds) {
         let found = false;
         for (const given of declaration.bounds) { if (given === required) { found = true; } }
         if (!found) { return "missing bound " + required; }
@@ -132,10 +182,25 @@ export function compare(lib: Library, declaration: Declaration): Match {
         }
         return new Match(null, "No native operation " + declaration.path);
     }
-    const link: borrow<Link> = lib.items[found].link;
+    const template: borrow<Link> = lib.items[found].link;
+    if (template.parameters.count !== declaration.parameters.count || declaration.parameters.count !== declaration.arguments.count) {
+        return new Match(null, declaration.path + ": wrong type argument count");
+    }
+    let actuals: string[] = [];
+    for (const parameter of template.parameters) {
+        let argument = "";
+        for (let i: uint32 = 0; i < declaration.parameters.count; i += 1) {
+            if (parameter === declaration.parameters[i]) { argument = declaration.arguments[i]; }
+        }
+        if (argument.isEmpty) { return new Match(null, declaration.path + ": missing type argument " + parameter); }
+        actuals.add(argument);
+    }
+    let matched = closeLink(template, actuals);
+    const link: borrow<Link | null> = matched.link;
+    if (link === null) { return new Match(null, matched.error); }
     const reason = difference(declaration, link);
     if (!reason.isEmpty) { return new Match(null, declaration.path + ": " + reason); }
-    return new Match(link.copy(), "");
+    return move(matched);
 }
 
 export function compareClass(lib: Library, path: string, identity: boolean, fields: string[]): string {

@@ -91,6 +91,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
     item.link.conversions.add(result.conversion);
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     for (let i: uint32 = 0; i < forms.bounds.names.count; i += 1) {
+        item.link.parameters.add(forms.bounds.names[i]);
         item.facts.add(new Fact("type", i, "takes", "any", ""));
     }
     item.operation(result.failure !== "none");
