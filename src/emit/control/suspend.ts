@@ -21,12 +21,14 @@ import type { Frame } from "../frame/frame.js";
 // Only an adjacent await can start a lazy Rust future without changing
 // when the callee first runs. A stored task needs an eager runtime start.
 export class Suspension {
+    readonly futures: Uint32Vector;
     readonly inner: Uint32Vector;
     readonly releases: Uint32Vector;
     readonly body: uint32 | null;
 
     constructor(layout: Layout, body: uint32 | null, code: Verified, program: Program) {
         const allOperations = code.body.rows.operations.count();
+        let futures = zeros(code.body.rows.slots.count());
         let inner = zeros(allOperations);
         let releases = zeros(allOperations);
         for (let i: uint32 = 0; i < allOperations; i += 1) {
@@ -35,11 +37,14 @@ export class Suspension {
             if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) continue;
             const target = program.rows.instances.at(op.target);
             if (!target.form.waits || target.form.yields) continue;
+            const result = op.result;
+            if (result !== null && code.reached(id)) futures.replace(result.position, 1);
             const output = program.types.argument(target.signature.result, 0);
             releases.replace(i, layout.releasePolicy(output));
             if (body !== null) inner.replace(i, layout.frames.inside(body, id) ? 1 : 2);
         }
         this.releases = move(releases);
+        this.futures = move(futures);
         this.inner = move(inner);
         this.body = body;
     }

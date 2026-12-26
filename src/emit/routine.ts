@@ -1,6 +1,5 @@
 import { Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
-import { kindTask } from "@types/domains/domains";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -91,10 +90,11 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     }
     const plan = new ConstructionPlan(body, program, layout.releasing);
     if (!declareFields(tree, forms, plan, body, statements)) return unsupported("RUST", "constructor field", place);
+    const suspension = new Suspension(layout, asyncBody, instance.code, program);
     const frame = new Frame(tree.bindings.count(), plan, waits, yields, layout);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
-        const future = waits && !is<InputSlot>(slot.role) && program.types.kind(slot.type).same(kindTask);
+        const future = waits && suspension.futures.at(i) !== 0;
         const type = future && manual.at(i) === 0 ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
@@ -114,7 +114,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     if (!parametersOf(tree, forms, frame, body, inputs)) return unsupported("RUST", "input representation", place);
     const ending = new Ending(tree, instance.code, frame, program, move(outline));
     const closures = new Closures(tree, frame, instance.code, statements);
-    const writer = new Writer(frame, move(ending), move(closures), new Suspension(layout, asyncBody, instance.code, program));
+    const writer = new Writer(frame, move(ending), move(closures), move(suspension));
     writer.ending.flags.declare(tree, instance.code, rootScope(), statements);
     const refused = writer.write(tree, program, instance.code, body.root, statements);
     if (refused !== null) return refused;

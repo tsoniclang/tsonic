@@ -1,3 +1,4 @@
+import type { Reach } from "@program/targets/reach";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -8,7 +9,7 @@ import { CopyForm, Enumeration, LoanEnum, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Forms, armType, lentArm } from "./typing.js";
 
-export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout): boolean {
+export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout, reach: Reach): boolean {
     const forms = new Forms(program, layout);
     let releases = false;
     const group = layout.releasing.group(union);
@@ -22,11 +23,14 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         const lent = lentArm(tree, forms, arm);
         if (lent === null) return false;
         loans.append(tree.variants.add(new Variant(armName(arm), lent, false, false, false)));
-        const release = layout.releasing.has(arm);
+        // A known arm can leave another hook outside the linked program.
+        const cleanup = program.rows.cleanup(arm);
+        const hook = cleanup === null ? null : cleanup.hook;
+        const release = layout.releasing.has(arm) && (hook === null || reach.instances.at(hook.position) !== 0);
         if (release) releases = true;
         const child = layout.releasing.group(arm);
         const recursive = group !== null && child !== null && child === group;
-        arms.append(tree.variants.add(new Variant(armName(arm), type, release, layout.releasing.throws(arm), recursive)));
+        arms.append(tree.variants.add(new Variant(armName(arm), type, release, release && layout.releasing.throws(arm), recursive)));
     }
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);

@@ -44,7 +44,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
             continue;
         }
         if (tagged(program, type)) {
-            if (!variant(tree, program, type, forms)) return unsupported("RUST", "union payload", null);
+            if (!variant(tree, program, type, forms, reach)) return unsupported("RUST", "union payload", null);
             continue;
         }
         const layout = program.rows.classLayout(type);
