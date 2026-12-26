@@ -591,9 +591,8 @@ temporary Rust String can satisfy a shared reference during the call.
 Refuse a returned loan into that temporary, a mutable reference to it
 or a slice requiring storage conversion.
 
-For a Rust `'static` argument check the closed value and its named
-components using the shared TypeContents graph. An ordinary owned
-record of numbers qualifies. Loans, slices, opaque callbacks, interface
-values, suspended frames and unproven native storage block this proof.
-An explicit native marker can establish the bound on the external type.
-Check Send and Sync independently of the lifetime.
+For a Rust `'static` argument check the closed value and its named components using the shared TypeContents graph. An ordinary owned record of numbers qualifies. Loans, slices, opaque callbacks, interface values, suspended frames and unproven native storage block this proof. An explicit native marker can establish the bound on the external type. Check Send and Sync independently of the lifetime.
+
+## Native ownership and initialization
+
+Keep a native handle in its typed owner after a successful acquisition. Check the status, extent, initialization and lifetime required by the binding before exposing a Rust value. A callback borrows its registered context only for the interval guaranteed by the native library. Isolate each foreign operation, erased call, pin projection and transfer of uninitialized storage with its local safety reason. Use safe operations on typed values between those boundaries. Do not introduce a copy, extra allocation, second observable check or different release order to hide a native obligation.

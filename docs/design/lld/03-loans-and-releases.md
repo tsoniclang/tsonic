@@ -70,9 +70,11 @@ The form depends on the closed type and on the access. It is the same in a varia
 
 **Why a loan of a number is its value.** Nobody can change the place while the loan for reading lives, and a number has no address that a program can see.
 
-**A slot that names a place.** A temporary gets a loan and keeps it while it is there, so nothing can replace that place. If the way to the place has only fields and an input, the temporary has no variable. `x += 1` is such a loan in core, and `*x = x.wrapping_add(1)` in Rust.
+**A slot that names a place.** Keep the place of an immediate operation. A temporary that only names that place during the operation has no address variable. Evaluate the base, indices, arguments and right side once in the order and failure regions of Program. A field update on a local writes the field itself. For a call that takes a reference during the call only, pass a reference to the selected place with the requested access. Never reborrow the whole owner to access a field beside a live sibling.
 
-**Every other slot with a loan has a variable, also a local variable of the program:**
+A loan kept in a variable, field, capture, result or alongside another element loan keeps the verified address. Use the result origins of the selected signature, including lends and lendsInput. A guard, iterator, view or task that retains an input keeps its address even when the result is immediately consumed. Failed acquisition still runs its planned releases. Preserve the original allocation and access rights on projections. Do not infer retention from a type name or the result of a Rust compilation.
+
+**A retained loan has an address.**
 
     export function go(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }
 
@@ -81,7 +83,15 @@ The form depends on the closed type and on the access. It is the same in a varia
         unsafe { *p = 5; }
     }
 
-The enclosing routine groups these operations in one unsafe block. A raw address may only be used for the path, access and lifetime checked at that operation. Visibility alone supplies none of these facts.
+The crate denies unsafe_op_in_unsafe_fn. Each unsafe expression covers just the operation that requires it. The following rules give the justification once for each kind of generated expression. Runtime and library code state the reason at the operation. Keep operand evaluation, other calls and cleanup outside it. An address passed as data alone does not make a function unsafe. State the caller's obligation at an unsafe declaration and discharge it at every direct, erased or indirect call. A public safe wrapper must establish it from its own typed inputs.
+
+| Unsafe expression | Required proof |
+|---|---|
+| Kept loan or captured place | The selected path is live with the access of the original loan. Sibling access does not retag the owner. |
+| Pointer projection or element | The selected arm, extent, alignment and initialization are known at the access. An acknowledged projection has the source caller’s range obligation. |
+| Partial storage and release | The verified plan selects exactly the initialized part for one move, replacement or destruction. |
+| Internal call or dispatch | The selected signature supplies the input origins and access. An erased entry has its matching live environment. |
+| Native call or intrinsic | The binding supplies the ABI, layout and preconditions. Only a proved impossible arm may be unreachable. |
 
 **At a call** a pointer becomes a reference and ends with the call: `scale(&mut *p, 2)`. A place in a variable is lent as `&mut tx`. An input that is a reference is lent on as `&mut *a`.
 

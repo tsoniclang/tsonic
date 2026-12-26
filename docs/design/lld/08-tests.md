@@ -213,3 +213,7 @@ What Rust does not check has a program for each of the rules G1 to G8 whose resu
 | G6 | a loan of a temporary behind the branch that made it, also in an async function |
 | G7 | a loan into a node while its owner moves to another place |
 | G8 | a field behind a loan that gets a value after its value was taken |
+
+## Evidence for a new native form
+
+Compile all callable and public cases. Check the generated signatures, the scope and reason of each unsafe operation, retained guards on failure, sibling projections, checked replacement and nested cleanup. Exercise both Miri alias models. Compare optimized instructions of the handwritten pairs with the pinned baseline. Where instructions differ, require equal results, elapsed time and allocations within baseline variation. Record a regression and its cost before rejecting a form. Do not introduce a second emission mode or retry a rejected program with a weaker representation.
