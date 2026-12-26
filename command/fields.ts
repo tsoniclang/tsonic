@@ -126,6 +126,10 @@ export class FieldChecks {
     }
 
     operations(this: mut<FieldChecks>, program: Program, names: OutputNames, project: CSharpProject): void {
+        // Closed provider arguments can nest runtime carriers around generated ones.
+        if (project.adapters.count !== 0) {
+            for (const name of project.runtime) this.paths.add(join(runtime(), name));
+        }
         for (const file of project.files) {
             if (file.path === "generated/Types0.cs") this.declarations = file.text;
         }

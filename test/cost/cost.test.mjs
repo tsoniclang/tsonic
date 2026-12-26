@@ -12,20 +12,25 @@ const read = path => readFileSync(path, "utf8");
 // Each zero-argument probe occupies one source line. Bind by the ordinary source map.
 // A change in mapping must fail here rather than silently measuring a different routine.
 function driver(code, rows) {
-    const methods = [...code.matchAll(/internal static \S+ (F\d+)\(\)\s*\{([\s\S]*?)#line default/g)];
+    const methods = [...code.matchAll(/internal static [^\n()]+ (F\d+)\(\)\s*\{([\s\S]*?)#line default/g)];
     const calls = rows.map(row => {
         const matches = methods.filter(match => match[2].includes("#line " + row.line + " "));
         assert.equal(matches.length, 1, row.name + " must have one emitted probe");
-        const wait = row.waits ? ".GetAwaiter().GetResult()" : "";
+        const wait = row.waits ? ".Wait(caller).GetResult()" : "";
         return `        Pair("${row.name}", () => M0.${matches[0][1]}()${wait}, () => ${row.hand});`;
     });
+    // The immediate-task group needs one dispatcher and a caller for the ordinary Job wait.
+    const body = rows.some(row => row.waits) ? `        Loop.Run(() => {
+            var caller = new Execution<Unit, PlainItems<Unit>>();
+${calls.join("\n")}
+        });` : calls.join("\n");
     return `using Tsonic.Generated;
 namespace Cost;
 internal static partial class Measure
 {
     public static int Main()
     {
-${calls.join("\n")}
+${body}
         return failures;
     }
 }
