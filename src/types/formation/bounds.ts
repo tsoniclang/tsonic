@@ -145,7 +145,10 @@ export class TypeBounds {
 
     // A number can be sent, shared and copied.
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (this.numbers(owner, slot) !== null) return true;
+        return this.numbers(owner, slot) !== null || this.declaredThreadBound(owner, slot, requirement);
+    }
+
+    declaredThreadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
         if (requirement.send) return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
         return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
     }

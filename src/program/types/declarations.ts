@@ -116,6 +116,7 @@ export function publishExternal(bindings: Bindings, headers: Headers, key: Insta
     const rules = headers.rules(header.external).copied();
     const application = applicationOf(headers, key, rows);
     const declaringClass = bindings.parent(key.declaration);
+    rows.nativeArguments(headers.types(), key.declaration, key.actuals);
     const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration));
     rows.externals.append(new External(definition(bindings, key.declaration), overload, application, contract, move(rules)));
 }

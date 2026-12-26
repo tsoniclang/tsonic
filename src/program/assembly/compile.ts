@@ -129,7 +129,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     if (!bodies.prove(bindings, headers, reports)) return null;
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
-    bodies.finish(0, headers, demand, rows, reports);
+    if (!bodies.finish(0, headers, demand, rows, reports)) return null;
     return reports.hasErrors() || reports.stopped() ? null : new Start(main, move(places));
 }
 

@@ -9,21 +9,30 @@ before(async () => { api = await compileClient("test/program/entry/externals.tso
 const range = count => Array.from({ length: count }, (_, i) => i);
 const whole = { fails: false, thread: "any", requires: "nothing" };
 
-// The rows of a program with one file of external functions: the text of each application, and how often it is a value.
-function rowsOf(native, inputs, entry) {
+function compile(entry, { native, named, refused = [] }) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(native));
-    nameAll(api, project, { instance: "app", module: "native.ts" }, native, Object.entries(inputs).map(([name, inputs]) =>
-        ({ id: "native#" + name, name, facts: { ...whole, inputs } })));
+    nameAll(api, project, { instance: "app", module: "native.ts" }, native, named);
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
+    if (refused.length) {
+        assert.deepEqual([...result.diagnostics].map(row => row.code), refused);
+        assert.equal(result.program, null);
+        return null;
+    }
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
     assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
-    const program = result.program;
+    return result.program;
+}
+
+// The rows of a program with one file of external functions: the text of each application, and how often it is a value.
+function rowsOf(native, inputs, entry) {
+    const named = Object.entries(inputs).map(([name, inputs]) => ({ id: "native#" + name, name, facts: { ...whole, inputs } }));
+    const program = compile(entry, { native, named });
     return range(api.externalCount(program)).map(i => {
         const actuals = range(api.argumentCount(program, i)).map(slot => api.argumentText(program, i, slot)).join(", ");
         const inputs = range(api.inputCount(program, i)).map(slot => api.inputText(program, i, slot)).join(", ");
@@ -65,4 +74,78 @@ export function run(): int32 { const text = wrap("a"); return wrap(1) + each<str
 
 test("the contract of an application says whether it can end", () => {
     assert.deepEqual(rowsOf(native, inputs, names + "export function run(): int32 { make<never>(); }"), ["make<never>(): never, never ends"]);
+});
+
+function proofs(program, name) {
+    const type = api.closedType(program, name);
+    return [api.canSend(program, type), api.canShare(program, type)];
+}
+
+const use = { name: "use", id: "lib#0", facts: { ...whole, reenters: false, inputs: [{ escapes: "no" }] } };
+const holder = { name: "Holder", id: "lib#1", facts: { category: "owner", release: "platform" } };
+
+test("an external operation asks only for its explicit bounds, including forwarded ones", () => {
+    for (const [bound, expected] of [[" extends Sendable", [true, false]], [" extends Shareable", [false, true]],
+        [" extends Sendable & Shareable", [true, true]], ["", [false, false]]]) {
+        const native = `export declare function use<T${bound}>(x: T): void;`;
+        const program = compile(`import { use } from "./native.js";
+class P {}
+function pass<T${bound}>(x: T): void { use<T>(x); }
+export function run(x: Shared<P>): void { pass<Shared<P>>(x); }`, { native, named: [use] });
+        assert.deepEqual(proofs(program, "Shared<P>"), expected, bound);
+        assert.deepEqual(proofs(program, "P"), [false, false]);
+        assert.equal(api.instanceCount(program), 2);
+    }
+});
+
+test("native class bounds use the declared position, also in a signature without a call", () => {
+    const native = "export declare class Holder<A, B extends Sendable, C extends Shareable, D extends Sendable & Shareable> { private a: A[]; private b: B[]; private c: C[]; private d: D[]; }";
+    const program = compile(`import { Holder } from "./native.js";
+class P {} class Q {} class R {} class S {}
+export function run(h: Holder<P, Q, R, S>): void {}`, { native, named: [holder] });
+    assert.deepEqual(proofs(program, "P"), [false, false]);
+    assert.deepEqual(proofs(program, "Q"), [true, false]);
+    assert.deepEqual(proofs(program, "R"), [false, true]);
+    assert.deepEqual(proofs(program, "S"), [true, true]);
+    assert.equal(api.instanceCount(program), 1);
+});
+
+test("method checks still decide which native applications have a proof", () => {
+    const changing = "class A { m(this: mut<A>, k: () => void): void { k(); } }";
+    for (const cap of ["Shareable", "Sendable"]) {
+        const native = `export declare function use<T extends ${cap}>(x: T): void;`;
+        const options = { native, named: [use], refused: cap === "Sendable" ? ["SEND01"] : [] };
+        const program = compile(`import { use } from "./native.js"; ${changing}
+export function run(a: A): void { use<A>(a); }`, options);
+        if (cap === "Shareable") assert.deepEqual(proofs(program, "A"), [false, true]);
+    }
+    const native = "export declare function use<T extends Sendable>(x: T): void; export declare function local(): void;";
+    const local = { name: "local", id: "lib#2", facts: { ...whole, thread: "program", reenters: false, inputs: [] } };
+    compile(`import { use, local } from "./native.js";
+class A { @drop end(this: mut<A>): void { local(); } }
+export function run(a: A): void { use<A>(a); }`, { native, named: [use, local], refused: ["SEND01"] });
+});
+
+test("implicit numeric facts, uncalled operations and source bounds do not request native proofs", () => {
+    const native = "export declare function use<T extends int32 | float64>(x: T): void; export declare function other<T extends Shareable>(x: T): void;";
+    const other = { ...use, name: "other", id: "lib#3" };
+    const program = compile(`import { use, other } from "./native.js";
+class P {} interface R { get(): P; }
+function check<T extends Sendable>(v: T): void {}
+function skipped(p: P): void { other<P>(p); }
+export function run(x: int32, r: R): void { use<int32>(x); check<int32>(x); }`,
+        { native, named: [use, other] });
+    assert.deepEqual(proofs(program, "P"), [false, false]);
+    assert.deepEqual(proofs(program, "int32"), [false, false]);
+});
+
+test("an unselected overload cannot supply a native proof", () => {
+    const native = `export declare function choose<T extends Sendable>(x: T, flag: boolean): void;
+export declare function choose<T extends Shareable>(x: T, n: int32): void;`;
+    const named = ["boolean", "int32"].map((type, i) => ({ name: `choose(T, ${type})`, id: "choice" + i,
+        facts: { ...whole, reenters: false, inputs: [{ escapes: "no" }, { escapes: "no" }] } }));
+    const program = compile(`import { choose } from "./native.js";
+class Item {}
+export function run(item: Item): void { choose<Item>(item, 1); }`, { native, named });
+    assert.deepEqual(proofs(program, "Item"), [false, true]);
 });
