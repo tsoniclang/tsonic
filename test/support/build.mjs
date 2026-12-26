@@ -33,7 +33,7 @@ const [launch, ...guard] = launcher();
 // checks leaks in a second execution, only for a successful first exit.
 export function memoryCheck(...extra) {
     if (process.platform === "linux") {
-        return { name: "address", flags: ["-O1", ...extra, "--sanitize", "address"], leaks: false };
+        return { name: "address", flags: ["-O1", ...extra, "--sanitize", "address", "-D", "TSONIC_SANITIZER_TEST"], leaks: false };
     }
     if (process.platform === "darwin") {
         return { name: "leaks", flags: ["-O1", ...extra], leaks: true };
@@ -43,7 +43,7 @@ export function memoryCheck(...extra) {
 
 export function threadCheck() {
     const flags = ["-O1", "--sanitize", "thread"];
-    if (process.platform !== "darwin") return { name: "thread", flags };
+    if (process.platform !== "darwin") return { name: "thread", flags: [...flags, "-D", "TSONIC_SANITIZER_TEST"] };
     const object = join(scratch("thread"), "blocks.o");
     const source = join(import.meta.dirname, "blocks.c");
     const { code, errors } = limited("cc", ["-O2", "-DTSONIC_THREAD_CHECK", "-c", source, "-o", object]);
