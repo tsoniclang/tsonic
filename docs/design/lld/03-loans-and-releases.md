@@ -264,7 +264,24 @@ No second scan of captures or replacement expressions decides failure.
 
 **Flags.** An owner that is there only on some ways is kept in a `Space` beside a `bool`. The shared release plan owns guard selection, scope lists, flag reads and changes by operation. Rust only assigns storage and names and emits those changes. The facts `flags` say when the `bool` changes, and a release reads it. For automatic values none is needed: Rust has flags of its own for variables.
 
-**A `Space`** is storage for one value that Rust does not follow: `MaybeUninit<T>` with `at`, `fill` and `take`. A slot is in one if a flag belongs to it, if a part is moved out by an address and the plan releases the rest, if the object of a constructor is filled with other operations in between, or if it has the environment of a closure. For everything else a variable of Rust is enough, also for a field that is moved out, because Rust follows fields of variables. An automatic value in a `Space` has a release in the plan, which `Program` marks `plain`.
+**Construction.** Use a Rust local per field when the constructor can keep
+the fields separate until it returns. Writes initialize those locals in
+program order. A return moves them into the struct. An error leaves their
+destruction to Rust. Keep the shared release list for every hook. A use of
+the whole receiver before return, or a release of the whole receiver while
+a hook can run, requires the fields together. A projection of a single
+field may use that field's local directly.
+
+**A `Space`** is storage for one value outside Rust's ordinary initialization
+tracking. Use it for guarded moves, addressable construction, partial moves
+with explicit releases and closure environments. Its `MaybeUninit<T>` never
+drops a value. The Rust plan must account for storage on every exit.
+A shared `plain` step is sufficient when present. Implicit copies, including
+text, may have no such step. For an addressable object keep a guard for each
+such field that can own native memory. Arm it at initialization and disarm
+it on transfer or destruction. Never drop an unwritten field. An overwrite
+ends the old value before installing the new one. A finalizer that abandons
+a pending result also ends its native storage.
 
 **A call that never ends** has the type `!`, and Rust knows that nothing follows it. An owner that is still there is not an error.
 
