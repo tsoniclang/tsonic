@@ -165,13 +165,13 @@ export class Arrow implements ImplicitlyCopyable {
 }
 
 export class TraitMethod implements ImplicitlyCopyable {
-    readonly path: string;
+    readonly path: string | null;
     readonly inputs: Run<Type>;
     readonly result: Type;
     readonly changes: boolean;
     readonly fails: boolean;
 
-    constructor(path: string, inputs: Run<Type>, result: Type, changes: boolean, fails: boolean) {
+    constructor(path: string | null, inputs: Run<Type>, result: Type, changes: boolean, fails: boolean) {
         this.path = path;
         this.inputs = inputs;
         this.result = result;

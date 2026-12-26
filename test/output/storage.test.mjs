@@ -26,3 +26,12 @@ export function run(): void {
         assert.match(text, /&raw mut [^;]*environment\d+\)\.field0[^;]*\.write\(/);
     });
 }
+
+test("the frozen program cannot supply unused requirements without a delivery", () => {
+    const { project, diagnostic } = emit(`
+interface Read { number(): int32; other(x: int32): boolean; }
+export function use(x: Read): int32 { return x.number(); }`);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
+    assert.match(diagnostic.message, /interface delivery/);
+});

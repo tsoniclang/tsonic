@@ -74,12 +74,13 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32): void {
     out.text(") -> Result<");
     printType(out, tree, item.result);
     out.text(", tsonic_runtime::Failure>");
-    if (row.concrete === null) {
+    const path = item.path;
+    if (path === null) {
         out.text(";");
         return;
     }
     out.text(item.fails ? " { " : " { Ok(");
-    out.text(item.path);
+    out.text(path);
     out.text("(self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
         out.text(", a");
