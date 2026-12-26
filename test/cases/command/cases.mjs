@@ -34,9 +34,9 @@ export function casesOf(text) {
 }
 
 // Both commands under test can be run by the same host. The adapter supplies the executable and its arguments.
-export function launch(executable, prefix, folder, words, { before = [], env = process.env } = {}) {
+export function launch(executable, prefix, folder, words, { before = [], env = process.env, timeout = 60000 } = {}) {
     return new Promise((done, fail) => {
-        const child = spawn(executable, [...before, ...prefix, ...words], { cwd: folder, env, timeout: 60000 });
+        const child = spawn(executable, [...before, ...prefix, ...words], { cwd: folder, env, timeout });
         const out = [], error = [];
         child.stdout.on("data", part => out.push(part));
         child.stderr.on("data", part => error.push(part));
