@@ -64,7 +64,7 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
         {
             ref var entry = ref entries[--used];
             if (!entry.Live) continue;
-            heads[entry.Hash % capacity] = 0;
+            heads[Bucket(entry.Hash)] = 0;
             entry.Live = false;
             --count;
             try { Values.End(ref entry.Value); }
@@ -86,10 +86,13 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
     internal readonly ref K KeyAt(uint link) => ref entries[link - 1].Key;
     internal readonly ref V ValueAt(uint link) => ref entries[link - 1].Value;
 
+    // Scale the full 32-bit hash to the bucket range, including non-power-of-two reserves.
+    private readonly uint Bucket(uint hash) => (uint)(((ulong)hash * capacity) >> 32);
+
     private readonly uint Search(K key, uint hash)
     {
         if (count == 0) return 0;
-        uint link = heads[hash % capacity];
+        uint link = heads[Bucket(hash)];
         while (link != 0)
         {
             ref var item = ref entries[link - 1];
@@ -116,7 +119,7 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
 
     private void Insert(MapEntry<K, V> item)
     {
-        uint bucket = item.Hash % capacity;
+        uint bucket = Bucket(item.Hash);
         item.Next = heads[bucket];
         entries[used++] = item;
         heads[bucket] = used;
@@ -125,7 +128,7 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
     private void Compact()
     {
         for (uint i = 0; i < used; ++i)
-            if (entries[i].Live) heads[entries[i].Hash % capacity] = 0;
+            if (entries[i].Live) heads[Bucket(entries[i].Hash)] = 0;
         uint end = used;
         used = 0;
         for (uint i = 0; i < end; ++i)
@@ -182,7 +185,7 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
     {
         if (count == 0) return null;
         uint hash = Policy.Hash(key);
-        uint* address = heads + hash % capacity;
+        uint* address = heads + Bucket(hash);
         while (*address != 0)
         {
             var item = entries + (*address - 1);

@@ -61,6 +61,39 @@ internal unsafe partial struct Text
         }
     }
 
+    internal static Text Single(Part part)
+    {
+        if (part.Source.block != null) return part.Source;
+        if (part.Size == 0) return default;
+        var result = new Text { block = TextBlock.Create(part.Size, false), units = part.Size };
+        part.Write(result.Data);
+        return result;
+    }
+
+    // Both inputs have already been evaluated and own their references.
+    internal static Text Append(Text prefix, Text suffix, ref Text destination)
+    {
+        destination.End();
+        ulong total = (ulong)prefix.units + suffix.units;
+        if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        if (total == 0) return default;
+        if (prefix.first != 0 || !TextBlock.Unique(prefix.block) || prefix.block->Capacity < total)
+        {
+            uint reserve = (uint)Math.Min(uint.MaxValue, Math.Max(total, (ulong)prefix.units * 2));
+            var next = TextBlock.Create(reserve, false);
+            ulong bytes = (ulong)prefix.units * sizeof(char);
+            if (bytes != 0) Buffer.MemoryCopy(prefix.Data, next->Data, bytes, bytes);
+            TextBlock.Release(prefix.block);
+            prefix.block = next;
+            prefix.first = 0;
+        }
+        ulong length = (ulong)suffix.units * sizeof(char);
+        if (length != 0) Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, length, length);
+        suffix.End();
+        prefix.units = (uint)total;
+        return prefix;
+    }
+
     internal static Text Concat(ReadOnlySpan<Part> parts, ref Text destination)
     {
         // The parts own their text. Other live owners still prevent reuse.

@@ -379,3 +379,16 @@ evaluate all parts first. The concatenation then ends the overwritten
 claim. Reuse the first part's storage only for a unique block at offset
 zero with enough capacity. A saved copy, a slice or a repeated part
 prevents unsafe reuse. A throwing suffix leaves the destination intact.
+
+### Text replacement and table indexing
+
+Select Text.Append for a replacement with exactly two text operands
+already evaluated as literals or transferred claims. Release the former
+destination only after both arguments succeed. Reuse the prefix block
+only when unique, starting at offset zero and large enough for the sum.
+A single part uses Text.Single. Other joins retain the ordered part list.
+The one-unit search uses a span within the CLR length range. Compare
+valid UTF-16 by scalar order at the first differing unit, placing a
+supplementary code point after every BMP scalar. For a table multiply
+the unsigned hash by capacity and select the high 32 bits for every
+bucket access, including removal, compaction and rehash.

@@ -199,7 +199,7 @@ export function main(): void {
 }`);
     invoke(cwd, "build", 0);
     const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
-    assert.match(code, /Text\.Concat\(\[.*\], ref v\d+\)/);
+    assert.match(code, /Text\.Append\(.*, ref v\d+\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
 

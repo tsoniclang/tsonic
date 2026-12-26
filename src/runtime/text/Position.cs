@@ -81,7 +81,13 @@ internal unsafe partial struct Text
     internal static Position? Find(Text source, Text part, Position start) =>
         Locate(source, part, Offset16(source, start));
 
-    internal static Position? Find(Text source, Text part) => Locate(source, part, 0);
+    internal static Position? Find(Text source, Text part)
+    {
+        if (part.units != 1 || source.units > int.MaxValue) return Locate(source, part, 0);
+        var span = new ReadOnlySpan<char>(source.Data, (int)source.units);
+        int at = span.IndexOf(*part.Data);
+        return at < 0 ? null : new Position(source, (uint)at);
+    }
 
     private static Position? Locate(Text source, Text part, uint start)
     {

@@ -187,7 +187,15 @@ function convert(source: string, type: Type | null, tags: uint32[], nullable: bo
     return `(${source} switch { ${arms.join(", ")} })`;
 }
 
+function textInput(value: Operand): boolean {
+    return is<TextLiteral>(value) || (is<Reference>(value) && value.take);
+}
+
 function runtimeExpression(call: TextCall | MemberCall): string {
+    if (is<TextCall>(call) && call.method === "Concat" && call.replacing !== null
+        && call.arguments.count === 2 && textInput(call.arguments[0]) && textInput(call.arguments[1])) {
+        return `Text.Append(${operand(call.arguments[0])}, ${operand(call.arguments[1])}, ref v${call.replacing})`;
+    }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
         const text = operand(call.arguments[i]);
@@ -199,6 +207,7 @@ function runtimeExpression(call: TextCall | MemberCall): string {
     if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
     const inputs = parts.join(", ");
     const name = is<MemberCall>(call) ? operand(call.receiver) : call.owner;
+    if (is<TextCall>(call) && call.method === "Concat" && parts.count === 1) return `Text.Single(${inputs})`;
     if (is<TextCall>(call) && call.replacing !== null) return `Text.Concat([${inputs}], ref v${call.replacing})`;
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;

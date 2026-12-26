@@ -7,18 +7,20 @@ internal unsafe partial struct Text
     internal static int Compare(Text left, Text right)
     {
         uint common = Math.Min(left.units, right.units);
+        char* a = left.Data;
+        char* b = right.Data;
+        if (a == b || common == 0) return left.units.CompareTo(right.units);
         uint at = 0;
-        while (at < common && left.Data != right.Data)
+        while (at < common)
         {
             int size = (int)Math.Min(common - at, int.MaxValue);
-            var a = new ReadOnlySpan<char>(left.Data + at, size);
-            var b = new ReadOnlySpan<char>(right.Data + at, size);
-            int same = a.CommonPrefixLength(b);
+            int same = new ReadOnlySpan<char>(a + at, size).CommonPrefixLength(new ReadOnlySpan<char>(b + at, size));
             at += (uint)same;
             if (same == size) continue;
-            // A shared high surrogate means both differing units are low surrogates.
-            if (char.IsLowSurrogate(left.Data[at])) --at;
-            return CodeAt(left, at) < CodeAt(right, at) ? -1 : 1;
+            // Low surrogates here share a high surrogate. Their unit order is scalar order.
+            if (char.IsHighSurrogate(a[at]) != char.IsHighSurrogate(b[at]))
+                return char.IsHighSurrogate(a[at]) ? 1 : -1;
+            return a[at] < b[at] ? -1 : 1;
         }
         return left.units.CompareTo(right.units);
     }
