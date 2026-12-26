@@ -155,3 +155,33 @@ test("a handler consumes failures of calls and throws, with rethrow to the outer
     const targets = [...code.matchAll(/break 'catch(\d+) /g)].map(match => match[1]);
     assert.equal(new Set(targets).size, 2);
 });
+
+test("a finalizer runs once before returning or propagating an error", () => {
+    const { project, diagnostic } = emit(`
+        export function finish(n: int32, log: mut<int32[]>): int32 {
+            try { return 12 / n; }
+            finally { log.add(42); }
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/tsonic_runtime::list::add\(/g)?.length, 1);
+    assert.match(code, /break 'finish\d+ \d+u32/);
+    assert.match(code, /pending\d+ = Some\(error\)/);
+    assert.match(code, /match route\d+ \{/);
+});
+
+test("a finalizer intercepts loop exits before the step", () => {
+    const { project, diagnostic } = emit(`
+        export function count(n: int32): int32 {
+            let result = 0;
+            for (let i = 0; i < n; i += 1) {
+                try { if (i === 1) continue; if (i === 3) break; }
+                finally { result += 1; }
+            }
+            return result;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /match route\d+ \{[\s\S]*break 'step/);
+    assert.match(code, /match route\d+ \{[\s\S]*break 'outer/);
+});

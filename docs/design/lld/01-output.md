@@ -80,7 +80,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           plain.ts              a declared function or a native one as a function value (not written yet)
         control/              control flow and suspension
           control.ts            branches and loops (not written yet)
-          finalizer.ts          the ways through a finalizer, and how they go on behind it (not written yet)
+          finalizer.ts          the ways through a finalizer, and how they go on behind it
           jump.ts               ways out of a loop, a block and a function, with their labels (not written yet)
           part.ts               a complete block with the value that it ends with (not written yet)
           scope.ts              which releases belong to each way out (not written yet)

@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -29,6 +29,14 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<Finalized>(row)) return finalized(out, tree, row);
+    if (is<Resume>(row)) {
+        out.text(decimal(row.number));
+        out.text(" => ");
+        block(out, tree, row.body);
+        return;
+    }
+    if (is<Pause>(row)) return pause(out, tree, row);
     if (is<Handled>(row)) return handled(out, tree, row);
     if (is<Guarded>(row)) return guarded(out, tree, row);
     if (is<Storage>(row)) storage(out, tree, row);
@@ -141,11 +149,13 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
             out.depth += 1;
             out.line();
             sequence(out, tree, row.failed);
-            if (out.handler === "") out.text("return Err(error);");
-            else {
-                out.text("break 'catch");
-                out.text(out.handler);
-                out.text(" error;");
+            if (row.failed.count === 0 || !is<Pause>(tree.statement(row.failed, row.failed.count - 1))) {
+                if (out.handler === "") out.text("return Err(error);");
+                else {
+                    out.text("break 'catch");
+                    out.text(out.handler);
+                    out.text(" error;");
+                }
             }
             out.depth -= 1;
             out.line();
@@ -250,4 +260,81 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
         expression(out, tree, value);
     } else if (row.success) out.text("()");
     if (row.success || row.failure) out.text(")");
+}
+
+function pending(out: mut<Writer>, tree: Tree, row: Pause): void {
+    const value = row.thrown;
+    const source = row.source;
+    if (value !== null) expression(out, tree, value);
+    else if (source === null) out.text("error");
+    else {
+        out.text("pending");
+        out.text(decimal(source));
+        out.text(".take().expect(\"pending failure\")");
+    }
+}
+
+function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
+    const target = row.target;
+    if (target === null) {
+        if (out.handler !== "") {
+            out.text("break 'catch");
+            out.text(out.handler);
+            out.text(" ");
+            pending(out, tree, row);
+            out.text(";");
+        } else {
+            out.text("return Err(");
+            pending(out, tree, row);
+            out.text(");");
+        }
+        return;
+    }
+    if (row.failure) {
+        out.text("pending");
+        out.text(decimal(target));
+        out.text(" = Some(");
+        pending(out, tree, row);
+        out.text(");");
+        out.line();
+    }
+    out.text("break 'finish");
+    out.text(decimal(target));
+    out.text(" ");
+    out.text(decimal(row.number));
+    out.text("u32;");
+}
+
+function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
+    const label = decimal(row.label);
+    out.text("let mut pending");
+    out.text(label);
+    out.text(": Option<tsonic_runtime::Failure> = None;");
+    out.line();
+    out.text("let route");
+    out.text(label);
+    out.text(" = 'finish");
+    out.text(label);
+    out.text(": {");
+    out.depth += 1;
+    out.line();
+    sequence(out, tree, row.body);
+    out.text("0u32");
+    out.depth -= 1;
+    out.line();
+    out.text("};");
+    out.line();
+    block(out, tree, row.finalizer);
+    out.line();
+    if (row.routes.count === 0 && !row.completes) return;
+    out.text("match route");
+    out.text(label);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    sequence(out, tree, row.routes);
+    out.text(row.completes ? "_ => {}" : "_ => unreachable!()");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { ByFlag, Release, type ReleaseStep } from "@core/bodies/release";
+import { failure } from "@program/targets/exits";
+import { ByFlag, type Continuation, Release, type ReleaseStep } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import type { Slot } from "@core/storage/slot";
 import { is, move, type uint32 } from "@platform/core";
@@ -17,6 +18,12 @@ export function manualSlots(code: Verified, releasing: Releasing): Uint32Vector 
         if (!is<Release>(step) || !is<ByFlag>(step.when) || step.plain || !releasing.has(step.type)) continue;
         const root = code.body.rows.places.at(step.place).root;
         if (is<Id<Slot>>(root)) manual.replace(root.position, 1);
+    }
+    // A result waiting across a finalizer is live on its own route only.
+    for (let i: uint32 = 0; i < code.facts.continuations.count(); i += 1) {
+        const row = code.facts.continuations.at(new Id<Continuation>(i));
+        const slot = row.value;
+        if (slot !== null && !failure(code, row.edge)) manual.replace(slot.position, 1);
     }
     return move(manual);
 }

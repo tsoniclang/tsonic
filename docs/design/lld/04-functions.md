@@ -287,6 +287,13 @@ These cannot fail, except for `Split` and a `Bound` beside them. Each is one pas
 
 In an async function and a generator the handler begins with `if failure.closing { … }`, which goes on to the next one further out ([part 5](05-tasks-and-threads.md#6-closing)).
 
+During slice 2 the Rust tree keeps the number of each verified continuation
+within its protect operation. Zero means fallthrough. Split release lists
+at the scopes crossed by each continuation. A returned value stays in its
+slot until the finalizer finishes, and an error waits in a local option.
+The printer uses a labeled block and emits one copy of the finalizer.
+Coalescing identical routes and eliminating single-way tags are pending.
+
 **A finalizer** stands behind its `try` once, and the ways through it are kept in two variables (`emit/control/finalizer`):
 
     let mut way = 0u32;

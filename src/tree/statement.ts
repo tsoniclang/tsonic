@@ -160,4 +160,48 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export type Statement = Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+
+// A failed call has an error in the match arm. A throw names its
+// expression. A continuing failure takes the saved error of the inner try.
+export class Pause implements ImplicitlyCopyable {
+    readonly target: uint32 | null;
+    readonly number: uint32;
+    readonly failure: boolean;
+    readonly source: uint32 | null;
+    readonly thrown: Id<Expression> | null;
+
+    constructor(target: uint32 | null, number: uint32, failure: boolean, source: uint32 | null, thrown: Id<Expression> | null) {
+        this.target = target;
+        this.number = number;
+        this.failure = failure;
+        this.source = source;
+        this.thrown = thrown;
+    }
+}
+
+export class Resume implements ImplicitlyCopyable {
+    readonly number: uint32;
+    readonly body: Block;
+
+    constructor(number: uint32, body: Block) {
+        this.number = number;
+        this.body = body;
+    }
+}
+
+export class Finalized implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly body: Block;
+    readonly finalizer: Block;
+    readonly routes: Block;
+    readonly completes: boolean;
+
+    constructor(label: uint32, body: Block, finalizer: Block, routes: Block, completes: boolean) {
+        this.label = label;
+        this.body = body;
+        this.finalizer = finalizer;
+        this.routes = routes;
+        this.completes = completes;
+    }
+}

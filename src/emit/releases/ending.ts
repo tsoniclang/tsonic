@@ -9,16 +9,17 @@ import type { ReleaseStep } from "@core/bodies/release";
 import { Outline } from "@program/rows/outline";
 import type { Layout } from "../../layout/layout.js";
 import { Flags } from "./flags.js";
-import { type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
+import { Edge, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Leave } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
+import { passage, type Passage } from "../control/finalizer.js";
 import { Exits } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
-import { Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
+import { Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { keptStorage } from "../slots/space.js";
 import { Frame } from "../frame/frame.js";
@@ -29,6 +30,7 @@ export class Ending {
     readonly frame: Frame;
     readonly lists: Releases;
     readonly exits: Exits;
+    readonly outline: Outline;
 
     readonly flags: Flags;
     readonly native: Uint32Vector;
@@ -38,7 +40,8 @@ export class Ending {
         const kept = keptStorage(code, frame, tree);
         const lists = new Releases(code, layout.releasing, kept);
         this.flags = new Flags(code, lists, tree);
-        this.exits = new Exits(code, program.types, layout.releasing, lists, new Outline(code.body));
+        this.outline = new Outline(code.body);
+        this.exits = new Exits(code, program.types, layout.releasing, lists, this.outline);
         this.lists = move(lists);
         let native = zeros(code.facts.releases.count());
         for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
@@ -90,13 +93,15 @@ export class Ending {
         return true;
     }
 
-    private edge(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, way: EdgeWay): IdList<Statement> | null {
+    edge(tree: mut<Tree>, program: Program, code: Verified, route: Passage): IdList<Statement> | null {
         let out = new IdList<Statement>();
-        this.flags.on(tree, id, way, out);
+        const id = route.edge.operation;
+        const way = route.edge.way;
+        if (route.from === null) this.flags.on(tree, id, way, out);
         for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
             if (!this.exits.matters(exit)) continue;
             const row = code.facts.exits.at(exit);
-            if (!row.edge.way.same(way)) continue;
+            if (!row.edge.way.same(way) || !route.includes(this.outline, row.scope)) continue;
             if (!this.list(tree, program, code, this.lists.of(row.releases), out)) return null;
         }
         return move(out);
@@ -112,18 +117,28 @@ export class Ending {
         const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
         const fallible = code.facts.operations.at(id).fails && (is<Assign>(statement) || is<Evaluate>(statement));
-        if (previous === 0 && !this.needed(id) && !fallible) return statement;
+        if (previous === 0 && !this.needed(id) && !fallible && !leaves) return statement;
         let before = new IdList<Statement>();
         if (!this.list(tree, program, code, previous, before)) return null;
-        const ends = this.edge(tree, program, code, id, leaves ? wayLeft : wayCompleted);
+        const route = passage(this.outline, code, new Edge(id, leaves ? wayLeft : wayCompleted), null);
+        const ends = this.edge(tree, program, code, route);
         if (ends === null) return null;
-        const failed = this.edge(tree, program, code, id, wayFailed);
+        const failure = passage(this.outline, code, new Edge(id, wayFailed), null);
+        let failed = this.edge(tree, program, code, failure);
         if (failed === null) return null;
+        const handler = failure.to;
+        if (fallible && handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));
         if (failed.count() !== 0 && !is<Assign>(statement) && !is<Evaluate>(statement)) return null;
         if (leaves) for (let i: uint32 = 0; i < ends.count(); i += 1) before.append(ends.at(i));
         const first = tree.block(before);
         const last = leaves ? null : tree.block(ends);
         const error = tree.block(failed);
+        const target = route.to;
+        if (leaves && target !== null) {
+            const thrown = is<Return>(statement) && statement.failure ? statement.value : null;
+            const pause = new Pause(target.position, route.number, thrown !== null, null, thrown);
+            return new Guarded(first, tree.addStatement(pause), last, error, false);
+        }
         const action = this.action(tree, code, id, previous, statement);
         return new Guarded(first, action, last, error, fallible);
     }

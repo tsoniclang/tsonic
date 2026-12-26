@@ -1,4 +1,6 @@
-import { wayCompleted, wayYes, wayNo } from "@core/bodies/edge";
+import { wayCompleted, wayLeft, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
+import { failure } from "@program/targets/exits";
+import { passage } from "./control/finalizer.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { ArrayBuild, Begin, Complete, Join } from "@core/operations/build";
@@ -14,7 +16,7 @@ import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
 import { literal } from "./slots/literal.js";
 import { Method, Variable } from "../tree/expression.js";
-import { Construction, Branch, Handled, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -114,7 +116,7 @@ export class Writer {
             return new Return(result, code.facts.fails, false);
         }
         if (is<Protect>(op)) {
-            return this.protectedBlock(tree, program, code, op);
+            return this.protectedBlock(tree, program, code, id, op);
         }
         if (is<Choose>(op) || is<Loop>(op)) {
             let first = new IdList<Statement>();
@@ -137,17 +139,60 @@ export class Writer {
         return null;
     }
 
-    private protectedBlock(tree: mut<Tree>, program: Program, code: Verified, op: Protect): Statement | Refusal | null {
+    private protectedBlock(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, op: Protect): Statement | Refusal | null {
         const handler = op.handler;
-        if (op.finalizer !== null || handler === null) return null;
+        const finalizer = op.finalizer;
         let protectedRows = new IdList<Statement>();
-        let caught = new IdList<Statement>();
         const inside = this.write(tree, program, code, op.body, protectedRows);
         if (inside !== null) return inside;
-        const recovery = this.write(tree, program, code, handler.body, caught);
-        if (recovery !== null) return recovery;
-        const body = tree.block(protectedRows);
-        const rescue = tree.block(caught);
-        return new Handled(this.frame.name(handler.error), body, rescue);
+        let body = tree.block(protectedRows);
+        if (handler !== null) {
+            let caught = new IdList<Statement>();
+            const recovery = this.write(tree, program, code, handler.body, caught);
+            if (recovery !== null) return recovery;
+            const rescue = tree.block(caught);
+            const handled = new Handled(this.frame.name(handler.error), body, rescue);
+            if (finalizer === null) return handled;
+            let nested = new IdList<Statement>();
+            nested.append(tree.addStatement(handled));
+            body = tree.block(nested);
+        }
+        if (finalizer === null) return null;
+        let cleanup = new IdList<Statement>();
+        const finish = this.write(tree, program, code, finalizer.body, cleanup);
+        if (finish !== null) return finish;
+        const end = finalizer.body;
+        const completes = end.count === 0 || code.facts.operations.at(code.body.rows.operation(end, end.count - 1)).completes;
+        const routes = completes ? this.routes(tree, program, code, id) : new IdList<Statement>();
+        if (routes === null) return null;
+        const tail = tree.block(cleanup);
+        const cases = tree.block(routes);
+        return new Finalized(id.position, body, tail, cases, code.facts.operations.at(id).completes);
+    }
+
+    private routes(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): IdList<Statement> | null {
+        let rows = new IdList<Statement>();
+        const waiting = code.facts.operations.at(id).continuations;
+        for (let i: uint32 = 0; i < waiting.count; i += 1) {
+            const edge = code.facts.continuations.at(code.facts.pool.at(waiting, i)).edge;
+            if (!edge.way.same(wayFailed) && !edge.way.same(wayLeft)) continue;
+            if (edge.way.same(wayFailed) && !code.facts.operations.at(edge.operation).fails) continue;
+            const next = passage(this.ending.outline, code, edge, id);
+            let body = this.ending.edge(tree, program, code, next);
+            if (body === null) return null;
+            const target = next.to;
+            const fails = failure(code, edge);
+            if (fails || target !== null) {
+                const label = target === null ? null : target.position;
+                body.append(tree.addStatement(new Pause(label, next.number, fails, id.position, null)));
+            } else {
+                const exit = this.operation(tree, program, code, edge.operation);
+                if (exit === null || is<Refusal>(exit)) return null;
+                body.append(tree.addStatement(exit));
+            }
+            const block = tree.block(body);
+            rows.append(tree.addStatement(new Resume(i + 1, block)));
+        }
+        return move(rows);
     }
 }
