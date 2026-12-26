@@ -1,7 +1,7 @@
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
 import { IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
-import type { Tree } from "../tree/tree.js";
+import type { Dispatch, Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
 function method(lines: mut<string[]>, row: Routine): void {
@@ -31,7 +31,31 @@ function method(lines: mut<string[]>, row: Routine): void {
 
 export function printModule(tree: Tree): string {
     let lines: string[] = ["namespace Tsonic.Generated;", "internal static class M0", "{"];
+    for (const row of tree.dispatches) dispatch(lines, row);
     for (const row of tree.methods) method(lines, row);
     lines.add("}");
     return lines.join("\n") + "\n";
+}
+
+function dispatch(lines: mut<string[]>, row: Dispatch): void {
+    let parameters: string[] = ["uint target"];
+    let args: string[] = [];
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        parameters.add(`${input.mode}${typeName(input.type)} a${i}`);
+        args.add(`${input.mode}a${i}`);
+    }
+    const output = typeName(row.result);
+    lines.add(`    private static ${output} D${row.id}(${parameters.join(", ")})`);
+    lines.add("    {");
+    lines.add("        switch (target)");
+    lines.add("        {");
+    for (const method of row.targets) {
+        const call = `F${method}(${args.join(", ")});`;
+        const action = output === "void" ? call + " return;" : "return " + call;
+        lines.add(`            case ${method}U: ${action}`);
+    }
+    lines.add("            default: throw new global::System.InvalidOperationException();");
+    lines.add("        }");
+    lines.add("    }");
 }

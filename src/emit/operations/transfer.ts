@@ -5,11 +5,13 @@ import { wholeSlot } from "@core/bodies/fillers";
 import { test, widenValue } from "../values/union.js";
 import { Test } from "@core/operations/compute";
 import { joinText } from "../values/text.js";
-import { Join, Begin, Widen } from "@core/operations/build";
+import { BodyList } from "@program/rows/body-list";
+import { Type } from "../../tree/type.js";
+import { ClosureBuild, Join, Begin, Widen } from "@core/operations/build";
 import type { Operation } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
-import { Reference } from "../../tree/expression.js";
+import { Literal, Reference } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { operand, whole } from "../slots/operand.js";
 import { placeValue } from "../values/place.js";
@@ -17,6 +19,11 @@ import { begin } from "./build.js";
 import { compute } from "./compute.js";
 
 export function transfer(program: Program, rows: BodyRows, row: Operation): Assign | null {
+    if (is<ClosureBuild>(row)) {
+        if (row.captures.count !== 0) return null;
+        const bodies = new BodyList(program);
+        return new Assign(row.result.position, new Literal(new Type("uint"), 0, bodies.closure(row.body)));
+    }
     if (is<Join>(row)) return joinText(program, rows, row);
     if (is<Test>(row)) return test(program, rows, row);
     if (is<Widen>(row)) return widenValue(program, rows, row);

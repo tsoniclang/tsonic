@@ -8,7 +8,8 @@ import type { BodyRows } from "@core/bodies/body";
 import { builtError, builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
 import { createError, resourceCall } from "../values/shared.js";
-import { BuiltInTarget, type Call } from "@core/operations/call";
+import { valueCall } from "./closure.js";
+import { ValueTarget, BuiltInTarget, type Call } from "@core/operations/call";
 import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
@@ -18,6 +19,7 @@ import { whole } from "../slots/operand.js";
 
 export function call(program: Program, rows: BodyRows, operation: Call, routine: Routine): Assign | null {
     const target = operation.target;
+    if (is<ValueTarget>(target)) return valueCall(program, rows, operation, target);
     if (is<BuiltInTarget>(target)) {
         if (target.operation.same(builtError)) return createError(program, rows, operation, false);
         if (target.operation.same(builtErrorText)) return createError(program, rows, operation, true);

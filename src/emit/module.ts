@@ -1,9 +1,12 @@
+import { dispatch } from "./types/dispatch.js";
 import { rootScope } from "@core/storage/marks";
 import { releaseIssue } from "./releases/release.js";
 import { Plan } from "./slots/plan.js";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
-import type { InstanceKey } from "@core/storage/key";
+import { BodyList } from "@program/rows/body-list";
+import type { Closure, Instance } from "@core/bodies/function";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
@@ -15,8 +18,7 @@ import { variable } from "./slots/variable.js";
 import { Frame } from "./frame/frame.js";
 import { scope } from "./body.js";
 
-function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Routine | Refusal {
-    const instance = program.rows.instances.at(new Id<InstanceKey>(method));
+function instanceBody(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
     const at = siteOf(program, instance.origin);
     if (instance.form.waits || instance.form.yields) return unsupported("CSHARP", "suspending methods", at);
     let result = layout.select(program, instance.signature.result);
@@ -49,11 +51,16 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Ro
 
 export function emitModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
-    for (let method: uint32 = 0; method < program.rows.instances.count(); method += 1) {
-        if (reach.instances.at(method) === 0) continue;
-        const row = instanceBody(program, method, layout);
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
+        const method = reach.bodies.at(i);
+        const row = method < bodies.instances ?
+            instanceBody(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method))) :
+            instanceBody(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)));
         if (is<Refusal>(row)) return row;
         tree.methods.add(move(row));
     }
+    const missing = dispatch(program, layout, reach, tree);
+    if (missing !== null) return missing;
     return move(tree);
 }

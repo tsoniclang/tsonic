@@ -1,6 +1,8 @@
 import type { BodyRows } from "@core/bodies/body";
 import { armTag, tagged } from "../../layout/union.js";
-import { TextConstant, AbsentConstant, AggregateConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
+import { Id } from "@base/identity/id";
+import type { InstanceKey } from "@core/storage/key";
+import { CallableConstant, TextConstant, AbsentConstant, AggregateConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import { FieldStep, type Place } from "@core/storage/place";
 import type { Program } from "@program/rows/program";
 import { ownStruct } from "../../layout/class.js";
@@ -10,6 +12,10 @@ import { Type } from "../../tree/type.js";
 
 export function constantOperand(program: Program, id: ConstantId): Operand | null {
     const row = program.rows.constants.at(id);
+    if (is<CallableConstant>(row)) {
+        const target = row.target;
+        return is<Id<InstanceKey>>(target) ? new Literal(new Type("uint"), 0, target.position) : null;
+    }
     if (is<TextConstant>(row)) return new TextLiteral(id.position, row.value);
     if (is<AbsentConstant>(row)) return new Literal(new Type("byte"), 0, 0);
     if (is<ScalarConstant>(row)) {

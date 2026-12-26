@@ -1,11 +1,11 @@
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
-    if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
+    if (kind.same(kindCallable) || kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
     if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");

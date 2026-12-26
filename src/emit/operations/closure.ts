@@ -1,0 +1,48 @@
+import { Id } from "@base/identity/id";
+import type { BodyRows } from "@core/bodies/body";
+import type { Call, ValueTarget } from "@core/operations/call";
+import { CallableConstant, type Constant } from "@core/storage/constant";
+import { BodyList } from "@program/rows/body-list";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import type { Program } from "@program/rows/program";
+import { kindSlice } from "@types/domains/domains";
+import { storage } from "../../layout/shape.js";
+import { Invoke, Reference } from "../../tree/expression.js";
+import { Assign } from "../../tree/statement.js";
+import { whole } from "../slots/operand.js";
+import { mode } from "../slots/variable.js";
+
+export function valueCall(program: Program, rows: BodyRows, operation: Call, target: ValueTarget): Assign | null {
+    const callee = target.callee;
+    const known = target.known;
+    if (known !== null && !is<Id<InstanceKey>>(known) && !is<Id<ClosureKey>>(known)) return null;
+    const source = is<Id<Constant>>(callee) ? program.rows.constants.at(callee) : null;
+    if (source !== null && !is<CallableConstant>(source)) return null;
+    const type = is<Id<Constant>>(callee) ? (is<CallableConstant>(source) ? source.type : null) : rows.slots.at(callee).type;
+    if (type === null) return null;
+    const bodies = new BodyList(program);
+    const method = is<Id<ClosureKey>>(known) ? bodies.closure(known) : known === null ? type.position : known.position;
+    let invoke = new Invoke(method);
+    if (known === null) {
+        const value = whole(program, callee);
+        if (value === null) return null;
+        invoke.callee = move(value);
+    }
+    for (let i: uint32 = 0; i < operation.inputs.count; i += 1) {
+        let value = whole(program, rows.taken.at(rows.pool.at(operation.inputs, i)));
+        if (value === null) return null;
+        const input = program.types.input(type, i);
+        if (is<Reference>(value) && input.access.owned() && storage(program, input.type)) value.take = true;
+        invoke.modes.add(is<Reference>(value) && !program.types.kind(input.type).same(kindSlice) ? mode(input.access) : "");
+        invoke.arguments.add(move(value));
+    }
+    const output = program.types.resultType(type);
+    const gives = program.types.resultBinding(type).access.value();
+    const bind = !gives && !program.types.kind(output).same(kindSlice);
+    invoke.address = bind;
+    const result = operation.result;
+    let assign = new Assign(result === null ? null : result.position, move(invoke));
+    assign.bind = bind;
+    assign.install = gives && storage(program, output);
+    return move(assign);
+}

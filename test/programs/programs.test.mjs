@@ -321,3 +321,23 @@ test("map replacement transfers optional text owners through clear", () => {
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
 
+
+test("named function values use the chosen implementation and pass inputs once", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp functions "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function add(x: int32): int32 { return x + 1; }
+function subtract(x: int32): int32 { return x - 1; }
+function apply(f: (x: int32) => int32, value: int32): int32 { return f(value); }
+export function main(): void {
+    const known: (x: int32) => int32 = add;
+    const first = apply(add, 41);
+    const second = apply(subtract, 43);
+    const third = apply((x: int32) => x * 2, 21);
+    while (third !== 42 || known(0) !== 1 || first !== 42 || second !== 42) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

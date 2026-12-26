@@ -39,7 +39,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 3 | Loans and element views inside aggregates that also own native storage | 3 |
 | 4 | Lists and fixed arrays of non-scalar elements beyond text, including elements with user hooks | 4 |
 | 4 | Maps with values beyond scalars and text, including lent lookup and throwing cleanup on replacement | 4 |
-| 5 | Function constants, calls through values, captured environments and their release | 5 |
+| 5 | External function values, captured environments and their release | 5 |
 | 5 | Interface construction, delivered slots, reborrowing and implicit iteration | 5 |
 | 5 | Shared and mutex payloads beyond scalars and text, including failing destruction | 5 |
 

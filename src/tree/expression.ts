@@ -60,11 +60,13 @@ export class Negated {
 }
 
 export class Invoke {
+    callee: Operand | null;
     readonly method: uint32;
     arguments: Operand[];
     modes: string[];
     address: boolean;
     constructor(method: uint32) {
+        this.callee = null;
         this.method = method;
         this.arguments = [];
         this.modes = [];

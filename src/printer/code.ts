@@ -67,8 +67,10 @@ export function expression(value: Expression): string {
     if (is<Binary>(value)) return binaryExpression(value);
     if (is<Invoke>(value)) {
         let args: string[] = [];
+        const callee: borrow<Operand | null> = value.callee;
+        if (callee !== null) args.add(operand(callee));
         for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
-        const call = `F${value.method}(${args.join(", ")})`;
+        const call = `${callee === null ? "F" : "D"}${value.method}(${args.join(", ")})`;
         return value.address ? call + ".Value" : call;
     }
     throw new Error("Invalid C# expression");

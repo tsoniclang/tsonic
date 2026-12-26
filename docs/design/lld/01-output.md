@@ -78,7 +78,7 @@ this list against the checkout in both directions.
         operations/
           build.ts
           call.ts
-          closure.ts (not written yet)
+          closure.ts
           compute.ts
           list.ts
           map.ts
@@ -105,6 +105,7 @@ this list against the checkout in both directions.
           store.ts (not written yet)
           variable.ts
         types/
+          dispatch.ts
           arrow.ts (not written yet)
           environment.ts (not written yet)
           interface.ts (not written yet)

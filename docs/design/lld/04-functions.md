@@ -126,6 +126,13 @@ Keep a result private until the successful edge installs it.
 
 ## 6. Environments and interface deliveries
 
+For named functions and arrows use the shared body number as the implementation
+identity. For an indirect call emit one static dispatcher per callable
+type used indirectly. Its cases come from reached arrow constructions and function constants of
+that type. Use the type's parameter and result access including loans.
+An impossible identity signals a compiler invariant failure. A known
+target still consumes the prepared inputs once.
+
 For a function value store an implementation identity and, if present,
 the address of the environment. A captureless function needs no allocated
 environment. `ClosureBuild` takes the supplied captures in order, with
