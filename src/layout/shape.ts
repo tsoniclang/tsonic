@@ -1,10 +1,11 @@
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
+    if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
     if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
@@ -28,7 +29,7 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
 export function storage(program: Program, type: TypeId): boolean {
     return program.rows.shared(type) || retainedVariant(program, type) || nativeBlock(program.types.kind(type));
@@ -55,4 +56,19 @@ export function retainedVariant(program: Program, type: TypeId): boolean {
         if (kind.same(kindPosition) || kind.same(kindString)) return true;
     }
     return false;
+}
+
+export function tableType(program: Program, type: TypeId): Type | null {
+    const kind = program.types.kind(type);
+    if (!kind.same(kindMap) && !kind.same(kindSet)) return null;
+    const key = plainType(program.types.kind(program.types.argument(type, 0)));
+    const value = kind.same(kindSet) ? new Type("byte") : plainType(program.types.kind(program.types.argument(type, 1)));
+    if (key === null || value === null || value.storage() || value.keyword === "Fault" || value.keyword === "void") return null;
+    const text = key.keyword === "Text";
+    const policy = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
+    let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${policy}>`);
+    result.table = true;
+    result.textKey = text;
+    result.smallElement = value.small();
+    return result;
 }

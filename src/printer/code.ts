@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { MapCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
@@ -17,7 +17,8 @@ export function operand(value: Operand): string {
     for (const member of value.fields) {
         const index = member.index;
         if (index !== null) {
-            name += member.name === "variable" ? `.At(v${index})` : `.At(${index}U)`;
+            if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(v${index})`;
+            else name += member.name === "variable" ? `.At(v${index})` : `.At(${index}U)`;
             continue;
         }
         name += "." + member.name;
@@ -30,7 +31,7 @@ export function operand(value: Operand): string {
 
 export function expression(value: Expression): string {
     if (is<TextLiteral>(value)) return operand(value);
-    if (is<TextCall>(value)) return textExpression(value);
+    if (is<TextCall>(value) || is<MapCall>(value)) return runtimeExpression(value);
     if (is<OptionalElement>(value)) {
         const source = `v${value.source}`;
         const index = value.index;
@@ -114,11 +115,12 @@ function widening(row: Widening): string {
     return `(${source}.Tag switch { ${arms.join(", ")} })`;
 }
 
-function textExpression(call: TextCall): string {
+function runtimeExpression(call: TextCall | MapCall): string {
     let parts: string[] = [];
     for (const argument of call.arguments) parts.add(operand(argument));
     const inputs = parts.join(", ");
-    const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `Text.${call.method}(${inputs})`;
+    const name = is<MapCall>(call) ? operand(call.receiver) : "Text";
+    const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
     return optional === null ? value : `${optional.keyword}.From(${value})`;
 }

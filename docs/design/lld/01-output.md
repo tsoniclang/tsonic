@@ -81,7 +81,7 @@ this list against the checkout in both directions.
           closure.ts (not written yet)
           compute.ts
           list.ts
-          map.ts (not written yet)
+          map.ts
           parts.ts
           transfer.ts
         releases/
@@ -174,10 +174,10 @@ this list against the checkout in both directions.
           Wait.cs (not written yet)
         catalog.ts
         collections/
-          Entries.cs (not written yet)
+          Entries.cs
           List.cs
-          Map.cs (not written yet)
-          Set.cs (not written yet)
+          Map.cs
+          TextKey.cs
           Slice.cs
         files.ts
         numbers/

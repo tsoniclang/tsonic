@@ -1,0 +1,70 @@
+import type { BodyRows } from "@core/bodies/body";
+import type { BuiltInTarget, Call } from "@core/operations/call";
+import type { Find } from "@core/operations/compute";
+import type { Program } from "@program/rows/program";
+import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet,
+    builtInclude, builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
+import { tableType } from "../../layout/shape.js";
+import { Binary, DefaultValue, Literal, MapCall, Reference } from "../../tree/expression.js";
+import { Type } from "../../tree/type.js";
+import { Assign } from "../../tree/statement.js";
+import { operand, whole } from "../slots/operand.js";
+import { placeValue } from "../values/place.js";
+
+function method(built: BuiltIn): string | null {
+    if (built.same(builtGet)) return "Get";
+    if (built.same(builtPut)) return "Put";
+    if (built.same(builtReplace)) return "Replace";
+    if (built.same(builtTake)) return "Remove";
+    if (built.same(builtInclude)) return "Include";
+    if (built.same(builtExclude)) return "Exclude";
+    if (built.same(builtCount)) return "Count";
+    if (built.same(builtReserve)) return "Reserve";
+    if (built.same(builtClear)) return "Clear";
+    if (built.same(builtFirst)) return "First";
+    if (built.same(builtFollowing)) return "Following";
+    return null;
+}
+
+export function mapCall(program: Program, rows: BodyRows, row: Call, target: BuiltInTarget): Assign | null {
+    const built = target.operation;
+    const slot = row.result;
+    if (built.same(builtMap) || built.same(builtSet)) {
+        if (slot === null) return null;
+        let init = new Assign(slot.position, new DefaultValue());
+        init.install = true;
+        return move(init);
+    }
+    if (row.inputs.count === 0) return null;
+    const receiver = whole(program, rows.taken.at(rows.pool.at(row.inputs, 0)));
+    if (!is<Reference>(receiver)) return null;
+    if (built.same(builtFound)) {
+        if (slot === null) return null;
+        const zero = new Literal(new Type("uint"), 0, 0);
+        return new Assign(slot.position, new Binary(move(receiver), "!=", zero, null));
+    }
+    const type = tableType(program, target.type);
+    const name = method(built);
+    if (type === null || name === null) return null;
+    let call = new MapCall(move(receiver), name);
+    const takes = built.same(builtPut) || built.same(builtReplace) || built.same(builtInclude);
+    for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
+        let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
+        if (value === null) return null;
+        if (takes && i === 1 && type.textKey && is<Reference>(value)) value.take = true;
+        call.arguments.add(move(value));
+    }
+    if (slot !== null && (built.same(builtGet) || built.same(builtReplace) || built.same(builtTake))) {
+        call.optional = new Type(`T${rows.slots.at(slot).type.position}`);
+    }
+    return new Assign(slot === null ? null : slot.position, move(call));
+}
+
+export function find(program: Program, rows: BodyRows, row: Find): Assign | null {
+    const map = placeValue(program, rows, row.map);
+    const key = operand(program, rows, row.key);
+    if (map === null || key === null) return null;
+    let call = new MapCall(move(map), row.fails ? "Require" : "Find");
+    call.arguments.add(move(key));
+    return new Assign(row.result.position, move(call));
+}

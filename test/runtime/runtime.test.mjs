@@ -109,3 +109,26 @@ class Probe
     }
 }`);
 });
+
+test("compaction preserves order across holes and rehashing", () => {
+    run(["storage/Allocation.cs", "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+static class Messages { internal const string Key = "key"; }
+class Probe
+{
+    static void Main()
+    {
+        MapBlock<uint, int, ScalarKey<uint>> map = default;
+        for (uint i = 0; i < 100; ++i) map.Put(i, (int)i);
+        for (uint i = 1; i < 90; ++i) map.Remove(i);
+        map.Put(1, -1);
+        map.Reserve(1000);
+        if (map.Count() != 12 || map.Replace(90, 91) != 90) throw new Exception();
+        uint first = map.First();
+        if (map.KeyAt(first) != 0 || map.KeyAt(map.Following(first)) != 90) throw new Exception();
+        map.ValueAt(map.Require(1)) = 22;
+        if (map.Get(1) != 22 || map.Get(2) != null) throw new Exception();
+        map.End();
+    }
+}`);
+});

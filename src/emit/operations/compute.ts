@@ -1,5 +1,6 @@
 import type { BodyRows } from "@core/bodies/body";
-import { Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
+import { find } from "./map.js";
+import { Find, Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
 import type { Operation } from "@core/operations/operation";
 import type { Program } from "@program/rows/program";
 import { comparePosition, compareText, compareIdentity, PlainSubject, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
@@ -22,6 +23,7 @@ function comparison(row: Compare): string | null {
 }
 
 export function compute(program: Program, rows: BodyRows, row: Operation): Assign | null {
+    if (is<Find>(row)) return find(program, rows, row);
     if (is<Not>(row)) {
         const value = operand(program, rows, row.operand);
         if (value === null) return null;

@@ -242,7 +242,10 @@ exclusive in those digits. Otherwise use one leading digit, lowercase `e`,
 explicit sign and no exponent padding. Never let a library's native display
 format change interpolation.
 
-A map or set has ordered entries and an index table. Use equality on the
+A map or set has ordered entries and an index table. MapBlock uses
+one-based links with zero reserved for missing entries. A set shares the
+table and uses a byte for the unused value. A static key policy supplies
+hashing, equality and release. Reserve reindexes in insertion order. Use equality on the
 actual integer width, boolean or text contents. Use a process-seeded platform
 hash of the key. Keep load bounded, rehash on growth and compact in order
 when gaps exceed half the entries. Removal leaves a gap, replacement keeps

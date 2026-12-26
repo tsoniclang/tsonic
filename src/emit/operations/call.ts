@@ -1,4 +1,5 @@
 import { textCall } from "../values/text.js";
+import { mapCall } from "./map.js";
 import { listCall } from "./list.js";
 import { kindSlice } from "@types/domains/domains";
 import { storage } from "../../layout/shape.js";
@@ -20,7 +21,9 @@ export function call(program: Program, rows: BodyRows, operation: Call): Assign 
     if (is<BuiltInTarget>(target)) {
         const text = textCall(program, rows, operation, target.operation);
         if (text !== null) return move(text);
-        return listCall(program, rows, operation, target.operation);
+        const list = listCall(program, rows, operation, target.operation);
+        if (list !== null) return move(list);
+        return mapCall(program, rows, operation, target);
     }
     if (!is<Id<InstanceKey>>(target)) return null;
     const signature = program.rows.instances.at(target).signature;

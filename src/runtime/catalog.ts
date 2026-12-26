@@ -1,10 +1,12 @@
-import { TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { MapCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    tables: boolean;
+    textKey: boolean;
     encoding: boolean;
     positions: boolean;
     text: boolean;
@@ -17,6 +19,8 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.tables = false;
+        this.textKey = false;
         this.encoding = false;
         this.positions = false;
         this.text = false;
@@ -35,6 +39,11 @@ export class Runtime {
             this.text = true;
         }
         if (type.keyword === "Text") this.text = true;
+        if (type.table) this.tables = true;
+        if (type.textKey) {
+            this.textKey = true;
+            this.text = true;
+        }
         if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
         if (type.block || type.view) this.collections = true;
@@ -71,7 +80,7 @@ export class Runtime {
             if (value.exact) this.numbers = true;
             this.operand(value.value);
         }
-        if (is<Invoke>(value) || is<TextCall>(value) || is<CollectionCall>(value)) for (const input of value.arguments) this.operand(input);
+        if (is<Invoke>(value) || is<MapCall>(value) || is<TextCall>(value) || is<CollectionCall>(value)) for (const input of value.arguments) this.operand(input);
     }
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {

@@ -9,7 +9,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -36,6 +36,8 @@ export class Layout {
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
+        const table = tableType(program, type);
+        if (table !== null) return table;
         const sequence = sequenceType(program, type);
         if (sequence !== null) return sequence;
         const union = tagged(program, type);
@@ -52,7 +54,7 @@ export class Layout {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
                 const part = this.select(program, arm);
-                if (part === null || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
+                if (part === null || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);

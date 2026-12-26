@@ -1,0 +1,177 @@
+using System;
+
+namespace Tsonic.Generated;
+
+// One-based links leave zero for a miss, including at the largest uint count.
+// Entry storage is in insertion order. Only scalar values use this specialization.
+internal unsafe struct MapBlock<K, V, Policy>
+    where K : unmanaged where V : unmanaged where Policy : struct, KeyPolicy<K>
+{
+    private MapEntry<K, V>* entries;
+    private uint* heads;
+    private uint capacity;
+    private uint used;
+    private uint count;
+
+    internal readonly uint Count() => count;
+
+    internal MapBlock<K, V, Policy> Take()
+    {
+        var value = this;
+        this = default;
+        return value;
+    }
+
+    internal void Set(MapBlock<K, V, Policy> next)
+    {
+        End();
+        this = next;
+    }
+
+    internal void End()
+    {
+        Clear();
+        Allocation.Free(entries);
+        Allocation.Free(heads);
+        this = default;
+    }
+
+    internal void Clear()
+    {
+        while (used != 0)
+        {
+            ref var entry = ref entries[--used];
+            if (!entry.Live) continue;
+            heads[entry.Hash % capacity] = 0;
+            Policy.End(ref entry.Key);
+        }
+        count = 0;
+    }
+
+    internal readonly uint First() => Following(0);
+
+    internal readonly uint Following(uint link)
+    {
+        for (uint i = link; i < used; ++i)
+            if (entries[i].Live) return i + 1;
+        return 0;
+    }
+
+    internal readonly ref K KeyAt(uint link) => ref entries[link - 1].Key;
+    internal readonly ref V ValueAt(uint link) => ref entries[link - 1].Value;
+
+    private readonly uint Search(K key, uint hash)
+    {
+        if (count == 0) return 0;
+        uint link = heads[hash % capacity];
+        while (link != 0)
+        {
+            ref var item = ref entries[link - 1];
+            if (item.Hash == hash && Policy.Equal(item.Key, key)) return link;
+            link = item.Next;
+        }
+        return 0;
+    }
+
+    internal readonly uint Find(K key) => Search(key, Policy.Hash(key));
+
+    internal readonly uint Require(K key)
+    {
+        uint link = Find(key);
+        if (link == 0) throw new Fault(Messages.Key);
+        return link;
+    }
+
+    internal readonly V? Get(K key)
+    {
+        uint link = Find(key);
+        return link == 0 ? null : ValueAt(link);
+    }
+
+    private void Insert(MapEntry<K, V> item)
+    {
+        uint bucket = item.Hash % capacity;
+        item.Next = heads[bucket];
+        entries[used++] = item;
+        heads[bucket] = used;
+    }
+
+    private void Compact()
+    {
+        for (uint i = 0; i < used; ++i)
+            if (entries[i].Live) heads[entries[i].Hash % capacity] = 0;
+        uint end = used;
+        used = 0;
+        for (uint i = 0; i < end; ++i)
+            if (entries[i].Live) Insert(entries[i]);
+    }
+
+    internal void Reserve(uint size)
+    {
+        if (size <= capacity) return;
+        var previous = entries;
+        uint end = used;
+        entries = Allocation.Create<MapEntry<K, V>>(size);
+        Allocation.Free(heads);
+        heads = Allocation.Create<uint>(size);
+        used = 0;
+        capacity = size;
+        for (uint i = 0; i < end; ++i)
+            if (previous[i].Live) Insert(previous[i]);
+        Allocation.Free(previous);
+    }
+
+    private void Grow()
+    {
+        if (used < capacity) return;
+        if (count == uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        if (capacity == uint.MaxValue) Compact();
+        else Reserve(capacity == 0 ? 4u : capacity > uint.MaxValue / 2 ? uint.MaxValue : capacity * 2);
+    }
+
+    internal V? Replace(K key, V value)
+    {
+        uint hash = Policy.Hash(key);
+        uint link = Search(key, hash);
+        if (link != 0)
+        {
+            V old = ValueAt(link);
+            ValueAt(link) = value;
+            Policy.End(ref key);
+            return old;
+        }
+        Grow();
+        Insert(new MapEntry<K, V> { Hash = hash, Live = true, Key = key, Value = value });
+        ++count;
+        return null;
+    }
+
+    internal void Put(K key, V value) => Replace(key, value);
+
+    internal V? Remove(K key)
+    {
+        if (count == 0) return null;
+        uint hash = Policy.Hash(key);
+        uint* address = heads + hash % capacity;
+        while (*address != 0)
+        {
+            var item = entries + (*address - 1);
+            ref var entry = ref *item;
+            if (entry.Hash == hash && Policy.Equal(entry.Key, key))
+            {
+                V old = entry.Value;
+                *address = entry.Next;
+                entry.Live = false;
+                Policy.End(ref entry.Key);
+                --count;
+                if (used - count > count) Compact();
+                return old;
+            }
+            address = &item->Next;
+        }
+        return null;
+    }
+
+    internal bool Include(K key) => !Replace(key, default).HasValue;
+    internal bool Exclude(K key) => Remove(key).HasValue;
+}
