@@ -8,9 +8,12 @@ import { basename, join, resolve } from "node:path";
 import { machine, suffix } from "./program.mjs";
 import { stageBackend, stageBinary } from "./release.mjs";
 
-const inputs = process.argv.slice(2).map(path => realpathSync(path));
+// A dash for one installation prepares a trial with only the available backend.
+const inputs = process.argv.slice(2).map((path, index) =>
+    path === "-" && (index === 1 || index === 2) ? null : realpathSync(path));
 assert.equal(inputs.length, 5, "Expected snapshot, JS and Mojo installs, platform library and notices directories");
 const [root, js, mojo, library, notices] = inputs;
+assert.ok(js || mojo, "Expected at least one native installation");
 const host = machine();
 assert.equal(suffix(host), "linux-x64");
 const launcher = join(root, "tsonic/launcher");
@@ -116,10 +119,12 @@ function archive(source) {
     return row.join("\t");
 }
 
-const sources = [launcher, ...stage("js", "tsonic-js", js), ...stage("mojo", "tsonic-mojo", mojo)];
+const sources = [launcher];
+if (js) sources.push(...stage("js", "tsonic-js", js));
+if (mojo) sources.push(...stage("mojo", "tsonic-mojo", mojo));
 for (const name of ["node-js", "globals-js", "node-mojo", "globals-mojo", "libs/json", "libs/gpu"]) {
     sources.push(join(root, name));
 }
 const rows = sources.map(archive);
 writeFileSync(join(work, "sizes.tsv"), rows.join("\n") + "\n");
-console.log("Prepared", rows.length, "local archives in", packages);
+console.log(js && mojo ? "Release" : "Single-backend trial", rows.length, "local archives in", packages);

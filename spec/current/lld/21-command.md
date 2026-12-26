@@ -417,7 +417,12 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 native installations made by the Mojo backend, a directory with the
 four runtime libraries and the corresponding notices. Use a fresh
 directory under `.temp` each time. Require one exact version across all
-eleven archives. Keep the JavaScript reader's TypeScript package as an
+eleven archives. A trial can start while one native compiler still builds
+by giving `-` for that installation. This trial includes the launcher,
+the available backend and binary, and all six libraries. Run the full
+release preparation with both installations before publication.
+
+Keep the JavaScript reader's TypeScript package as an
 npm bundled dependency of its binary so npm includes it and its notices.
 The two compilers carry a copy of Modular's terms and third-party notices,
 the frontend licence and their own licences. Copy runtime objects unchanged
