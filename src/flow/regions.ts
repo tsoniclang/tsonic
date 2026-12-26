@@ -3,7 +3,7 @@ import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
-import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 class StepForm implements ImplicitlyCopyable {
     readonly label: string;
@@ -116,7 +116,7 @@ export class Regions {
         this.rest = new Uint32Vector(0xffff_ffff);
     }
 
-    at(id: RegionId): Region { return this.rows.at(id); }
+    at(id: RegionId): borrow<Region, this> { return this.rows.at(id); }
     firstBelow(id: RegionId): RegionId | null { return listed(this.below.at(id.position)); }
     next(id: RegionId): RegionId | null { return listed(this.rest.at(id.position)); }
 

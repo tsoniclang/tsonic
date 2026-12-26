@@ -84,7 +84,7 @@ class Directives {
         const inputs = this.attributes.addInputs(match.supplied);
         const request = new Attribute(target, site, match.id, core, inputs);
         for (let i: uint32 = 0; i < count; i += 1) {
-            const prior = this.attributes.at(i);
+            const prior: Attribute = this.attributes.at(i);
             if (prior.library !== request.library || prior.marker !== request.marker) continue;
             if (!match.repeatable && samePlace(prior, target)) {
                 return this.refuse(node, prior.site.node, phrase(request.marker, " is given twice on ", target.label));

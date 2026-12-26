@@ -262,7 +262,7 @@ export class TypeRow implements ImplicitlyCopyable {
     }
 
     kind(): Kind {
-        const shape = this.shape;
+        const shape: borrow<Type> = this.shape;
         if (is<Primitive>(shape)) return shape.domain;
         if (is<Wildcard>(shape)) return kindWildcard;
         if (is<SelfType>(shape)) return kindSelf;

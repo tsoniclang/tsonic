@@ -162,7 +162,7 @@ export class Declarations {
     }
 
     count(): uint32 { return this.headers.count(); }
-    at(id: DeclarationId): Header | null { return this.headers.at(id); }
+    at(id: DeclarationId): borrow<Header | null, this> { return this.headers.at(id); }
 
     contract(this: mut<Declarations>, rules: owned<ExternalRules>): RulesId {
         const id = new Id<ExternalRules>(this.contracts.count());

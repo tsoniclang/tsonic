@@ -10,7 +10,7 @@ import { Choose } from "../../core/operations/control.js";
 import { Borrow, Copy, Move, Pin, Write } from "../../core/operations/transfer.js";
 import { type Constant, TextConstant } from "../../core/storage/constant.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
-import type { Field } from "../../core/storage/layout.js";
+import type { ClassLayout, Field } from "../../core/storage/layout.js";
 import { type Place, type PlaceId, TargetStep, type Taken } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
@@ -65,7 +65,7 @@ export class DeviceTypes {
 
     private fields(this: mut<DeviceTypes>, type: TypeId, guard: uint32, pending: mut<IdList<TypeRow>>): boolean {
         const rows: borrow<ProgramRows> = this.program.rows;
-        const layout = rows.classLayout(type);
+        const layout: borrow<ClassLayout | null> = rows.classLayout(type);
         if (layout === null || layout.form.reference) return false;
         if (layout.form.category !== null) {
             if (!layout.form.device) return false;

@@ -178,7 +178,7 @@ class Publisher {
         if (known !== 0) return new Id<Flag>(known - 1);
         let set = new IdList<FlagChange>();
         let clear = new IdList<FlagChange>();
-        const row = this.records.subjects.at(subject);
+        const row: Subject = this.records.subjects.at(subject);
         const slot: Slot = this.records.body.rows.slots.at(this.records.subjects.root(subject));
         let start = is<InputSlot | CaptureSlot>(slot.role);
         if (is<ArrivalSubject>(row)) {
@@ -204,7 +204,7 @@ class Publisher {
     private step(this: mut<Publisher>, id: Id<ListStep>): Id<ReleaseStep> {
         const known = this.stepped.at(id.position);
         if (known !== 0) return new Id<ReleaseStep>(known - 1);
-        const row = this.records.lists.step(id);
+        const row: ListStep = this.records.lists.step(id);
         const made = is<OwnerStep>(row) ? this.owner(row) : is<PartStep>(row) ? this.part(row) : this.either(row);
         const step = this.facts.releases.add(made);
         this.stepped.replace(id.position, step.position + 1);

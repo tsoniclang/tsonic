@@ -422,7 +422,7 @@ export function parted(context: mut<Context>, rows: mut<TypedRows>, pattern: Nod
     context.exits.openScope();
     if (rows.locals.valueOf(local) !== null) naming.entry(context, rows, pattern, whole, reports);
     else {
-        const row = rows.locals.at(local);
+        const row: Local = rows.locals.at(local);
         const id = row.content.owned() ? taken(rows, whole.node, local) : rows.expression(whole.node, row.type, new Read(local));
         naming.divide(context, rows, pattern, id, reports);
     }

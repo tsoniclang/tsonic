@@ -2,7 +2,7 @@ import { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { type InstanceId, InstanceKey } from "../core/storage/key.js";
-import { type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type mut, type uint32 } from "../platform/core.js";
 
 // A family is one callable declaration at one applied receiver. Zero denotes no receiver. If a call gives it arrows as an AST,
 // each such call is a family of its own.
@@ -27,7 +27,7 @@ export class Keys {
 
     count(): uint32 { return this.order.count(); }
 
-    at(position: uint32): InstanceKey { return this.order.at(new Id<InstanceKey>(position)); }
+    at(position: uint32): borrow<InstanceKey, this> { return this.order.at(new Id<InstanceKey>(position)); }
 
     lookup(key: InstanceKey): InstanceId | null {
         const quotes = key.quotes;

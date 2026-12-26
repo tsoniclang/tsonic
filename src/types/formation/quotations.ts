@@ -3,7 +3,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { OpenNumber } from "../builtins/open-numbers.js";
@@ -150,8 +150,8 @@ export class Quotations {
     }
 
     count(): uint32 { return this.rows.count(); }
-    at(id: QuotationId): Quotation { return this.rows.at(id); }
-    term(id: TermId): Term { return this.terms.at(id); }
+    at(id: QuotationId): borrow<Quotation, this> { return this.rows.at(id); }
+    term(id: TermId): borrow<Term, this> { return this.terms.at(id); }
     input(quotation: Quotation, position: uint32): TypeId { return this.inputs.at(quotation.firstInput + position); }
 
     termCount(): uint32 { return this.terms.count(); }
@@ -176,7 +176,7 @@ export class Quotations {
 
     // Every type in the rows of the quotation, some of them more than once.
     collect(id: QuotationId, types: mut<TypeList>): void {
-        const quotation = this.at(id);
+        const quotation: Quotation = this.at(id);
         for (let position: uint32 = 0; position < quotation.inputCount; position += 1) types.append(this.input(quotation, position));
         for (let position = quotation.firstTerm; position <= quotation.result.position; position += 1) {
             types.append(termType(this.term(new Id<Term>(position))));
@@ -199,13 +199,13 @@ export class Quotations {
 
     // The same quotation of this table once more, with the types of an instance.
     close(this: mut<Quotations>, id: QuotationId, map: ClosedTypes): QuotationId {
-        const quotation = this.at(id);
+        const quotation: Quotation = this.at(id);
         let inputs = new IdList<TypeRow>();
         for (let position: uint32 = 0; position < quotation.inputCount; position += 1) inputs.append(map.type(this.input(quotation, position)));
         const start = this.terms.count();
         const moved = new Moved(quotation.firstTerm, start);
         for (let position = quotation.firstTerm; position <= quotation.result.position; position += 1) {
-            const term = this.term(new Id<Term>(position));
+            const term: Term = this.term(new Id<Term>(position));
             this.write(moved.term(term, map.type(termType(term))));
         }
         return this.add(quotation.place, inputs, start);

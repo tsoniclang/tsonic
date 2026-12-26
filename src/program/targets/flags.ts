@@ -7,7 +7,7 @@ import type { Verified } from "../../core/bodies/verified.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Run } from "../../core/storage/run.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Releases } from "./releases.js";
 
@@ -136,5 +136,5 @@ export class ReleaseFlags {
     begin(scope: ScopeId): uint32 { return this.begins.at(scope.position); }
     next(position: uint32): uint32 { return this.rest.at(position); }
     changes(operation: OperationId): uint32 { return this.first.at(operation.position); }
-    edge(position: uint32): FlagEdge { return rowAt(this.edges, position); }
+    edge(position: uint32): borrow<FlagEdge, this> { return rowAt(this.edges, position); }
 }

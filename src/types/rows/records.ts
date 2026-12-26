@@ -4,7 +4,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { compareScalars } from "../../base/text/text-order.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { Error, type int32, invalidRange, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type int32, invalidRange, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import { RecordNames } from "../domains/steps.js";
 import { type TypeId, type TypeList, type TypeRow } from "./type-rows.js";
@@ -16,7 +16,7 @@ export class FieldNames {
 
     append(this: mut<FieldNames>, name: string): void { appendRow(this.rows, name); }
     count(): uint32 { return rowCount(this.rows); }
-    at(position: uint32): string { return rowAt(this.rows, position); }
+    at(position: uint32): borrow<string, this> { return rowAt(this.rows, position); }
     compare(left: uint32, right: uint32): int32 { return compareScalars(this.at(left), this.at(right)); }
 }
 
@@ -86,7 +86,7 @@ export class Records {
         return names;
     }
 
-    owner(row: uint32): RecordNames { return rowAt(this.sets, row); }
+    owner(row: uint32): borrow<RecordNames, this> { return rowAt(this.sets, row); }
 
     name(names: RecordNames, position: uint32): string {
         if (position >= names.count) invalidRange("Invalid field of a record");

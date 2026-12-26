@@ -3,7 +3,7 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -277,7 +277,7 @@ export class TypedRows {
         return new ArrowValue(node, position, first, rowCount(places), moving);
     }
 
-    captured(arrow: ArrowValue, position: uint32): CapturedPlace { return rowAt(this.captures, arrow.first + position); }
+    captured(arrow: ArrowValue, position: uint32): borrow<CapturedPlace, this> { return rowAt(this.captures, arrow.first + position); }
 
     valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
         const first = this.arguments.count();
@@ -324,9 +324,9 @@ export class TypedRows {
         return first;
     }
 
-    sourceField(source: RecordSource, position: uint32): SourceField { return rowAt(this.fields, source.first + position); }
+    sourceField(source: RecordSource, position: uint32): borrow<SourceField, this> { return rowAt(this.fields, source.first + position); }
 
-    part(record: RecordValue, position: uint32): RecordPart { return rowAt(this.parts, record.first + position); }
+    part(record: RecordValue, position: uint32): borrow<RecordPart, this> { return rowAt(this.parts, record.first + position); }
 
     joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
         const first = this.arguments.count();

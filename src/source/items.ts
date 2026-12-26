@@ -49,7 +49,7 @@ export class Item {
     }
 
     count(): uint32 { return rowCount(this.statements); }
-    at(position: uint32): Statement { return rowAt(this.statements, position); }
+    at(position: uint32): borrow<Statement, this> { return rowAt(this.statements, position); }
 
     marker(): boolean { return this.count() !== 0 && is<MarkerFact>(this.at(0).fact); }
 
@@ -137,7 +137,7 @@ export class OmittedInput {
     kindCount(): uint32 { return rowCount(this.kinds); }
     kind(slot: uint32): InputForm { return rowAt(this.kinds, slot); }
     valueCount(): uint32 { return rowCount(this.values); }
-    value(slot: uint32): AllowedValue { return rowAt(this.values, slot); }
+    value(slot: uint32): borrow<AllowedValue, this> { return rowAt(this.values, slot); }
 
     addKind(this: mut<OmittedInput>, kind: InputForm): boolean {
         if (this.alias !== null) return false;

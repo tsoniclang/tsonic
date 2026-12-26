@@ -160,7 +160,7 @@ export class InputRules {
     }
 
     placeCount(): uint32 { return rowCount(this.places); }
-    placeAt(index: uint32): PlaceRule { return rowAt(this.places, index); }
+    placeAt(index: uint32): borrow<PlaceRule, this> { return rowAt(this.places, index); }
 
     place(number: uint32): CallRule {
         for (let index: uint32 = 0; index < rowCount(this.places); index += 1) {

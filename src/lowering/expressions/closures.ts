@@ -5,7 +5,7 @@ import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { ElementStep, type PlaceId } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -60,7 +60,7 @@ export class Arrows {
         for (let i: uint32 = 0; i < rowCount(other.rows); i += 1) appendRow(this.rows, rowAt(other.rows, i));
     }
 
-    at(closure: ClosureId): ArrowRow { return rowAt(this.rows, closure.position - this.first); }
+    at(closure: ClosureId): borrow<ArrowRow, this> { return rowAt(this.rows, closure.position - this.first); }
     node(closure: ClosureId): NodeId { return this.at(closure).node; }
     type(closure: ClosureId): TypeId { return this.at(closure).type; }
 }

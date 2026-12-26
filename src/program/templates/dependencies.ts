@@ -8,7 +8,7 @@ import { Question } from "../applications/translation.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, move, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, move, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { Finished, NeedConstant, NeedHeader, type Prerequisite } from "../../signatures/inputs/inputs.js";
@@ -201,7 +201,7 @@ export class Path {
     }
 
     count(): uint32 { return rowCount(this.entries); }
-    at(position: uint32): Entry { return rowAt(this.entries, position); }
+    at(position: uint32): borrow<Entry, this> { return rowAt(this.entries, position); }
 
     top(): Entry {
         if (this.count() === 0) throw new Error("No active step");

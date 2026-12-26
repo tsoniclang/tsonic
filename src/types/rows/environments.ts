@@ -4,7 +4,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange, TypeRow } from "./type-rows.js";
 
 export class Environment implements ImplicitlyCopyable {
@@ -48,7 +48,7 @@ export class Environments {
         this.rows = new Arena<Environment>();
     }
 
-    at(id: Id<Environment>): Environment { return this.rows.at(id); }
+    at(id: Id<Environment>): borrow<Environment, this> { return this.rows.at(id); }
 
     lookup(owner: DeclarationId, key: uint32, self: TypeId | null): Environment | null {
         const known = self === null ? this.ordinary.lookup(owner.position, key) : this.claims.lookup(owner.position, key);

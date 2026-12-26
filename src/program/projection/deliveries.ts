@@ -5,7 +5,7 @@ import { Table } from "../../base/identity/table.js";
 import { type DeliveryId, DeliveryKey, InstanceKey } from "../../core/storage/key.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
@@ -59,7 +59,7 @@ export class Deliveries {
     }
 
     count(): uint32 { return this.keys.count(); }
-    at(id: DeliveryId): DeliveryKey { return this.keys.at(id); }
+    at(id: DeliveryId): borrow<DeliveryKey, this> { return this.keys.at(id); }
 
     // Where the class or the type parameter names the interface.
     claim(id: DeliveryId): NodeId { return this.claims.at(id.position); }

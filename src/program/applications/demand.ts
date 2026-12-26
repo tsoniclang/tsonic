@@ -336,7 +336,7 @@ export class Demand {
         let output: mut<Descriptions> = editRow(this.descriptions, 0);
         for (let i: uint32 = 0; i < quotes.count; i += 1) {
             const id = new Id<Quotation>(quotes.first.position + i);
-            const quotation = headers.types().quoted.rows.at(id);
+            const quotation: Quotation = headers.types().quoted.rows.at(id);
             let list = new IdList<TypeRow>();
             headers.types().quoted.rows.collect(id, list);
             const inputs = parameters(syntax, quotation.place);

@@ -122,7 +122,7 @@ export class Known {
         if (records.subjects.varies(target)) setState(records.subjects, held, target, this.state);
         let places = new IdList<Subject>();
         for (let position: uint32 = 0; position < this.parts.count(); position += 1) {
-            const row = records.subjects.at(this.parts.at(position));
+            const row: Subject = records.subjects.at(this.parts.at(position));
             if (!is<FieldSubject>(row)) throw new Error("A part of an object is a field");
             const around = this.around.at(position);
             const place = records.subjects.field(around === 0 ? target : places.at(around - 1), row.position);

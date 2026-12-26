@@ -4,7 +4,7 @@ import type { CoreMarker } from "../../names/declarations/core.js";
 import type { AttributePlace } from "../../source/facts.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 export { attrInline, attrAlign, attrCname, attrDeprecated, type CoreMarker } from "../../names/declarations/core.js";
 export { attrFunction, attrClass, attrRecord, attrMethod, attrField, attrConstructor, attrParameter, type AttributePlace } from "../../source/facts.js";
@@ -107,7 +107,7 @@ export class Attributes {
     }
 
     count(): uint32 { return rowCount(this.requests); }
-    at(index: uint32): Attribute { return rowAt(this.requests, index); }
+    at(index: uint32): borrow<Attribute, this> { return rowAt(this.requests, index); }
 
     text(request: Attribute): string {
         const value = this.argument(request, 0).value;

@@ -21,7 +21,7 @@ import { Sequences } from "../rows/sequences.js";
 import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature,
     StaticCalculation, StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
-    type PassingMode, type TypeId, type TypeList, type TypeRange } from "../rows/type-rows.js";
+    type PassingMode, type Type, type TypeId, type TypeList, type TypeRange } from "../rows/type-rows.js";
 import { admitOrdering, normalized } from "../rows/unions.js";
 import { Scalar } from "../domains/value.js";
 import { QuotedArguments } from "./quotations.js";
@@ -89,14 +89,14 @@ export class Types {
     }
 
     count(): uint32 { return this.rows.count(); }
-    at(id: TypeId): TypeRow { return this.rows.at(id); }
+    at(id: TypeId): borrow<TypeRow, this> { return this.rows.at(id); }
     kind(id: TypeId): Kind { return this.at(id).kind(); }
     patterned(type: TypeId): boolean { return this.at(type).patterned; }
     open(type: TypeId): boolean { return this.at(type).open; }
 
     // The numeric types that a value of the type can have. Null for a type that is no number, or that a call has not found yet.
     numbers(type: TypeId): NumberSet | null {
-        const shape = this.at(type).shape;
+        const shape: borrow<Type> = this.at(type).shape;
         if (is<Variable>(shape)) return shape.asked ? null : this.bounds.numbers(shape.declaration, shape.position);
         const domain = numeric(this.kind(type));
         return domain === null ? null : NumberSet.of(domain);
@@ -122,12 +122,12 @@ export class Types {
     }
 
     selfOwner(id: TypeId): DeclarationId {
-        const shape = this.at(id).shape;
+        const shape: borrow<Type> = this.at(id).shape;
         if (!is<SelfType>(shape)) throw new Error("Expected interface self");
         return shape.owner;
     }
     private signature(id: TypeId): Signature {
-        const shape = this.at(id).shape;
+        const shape: borrow<Type> = this.at(id).shape;
         if (!is<Signature>(shape)) throw new Error("Expected callable type");
         return shape;
     }
@@ -220,20 +220,20 @@ export class Types {
     calculation(owner: DeclarationId, slot: uint32): StaticCalculation | null {
         const index = this.calculations.computations.lookup(owner.position, slot);
         if (index === null) return null;
-        const shape = this.at(new Id<TypeRow>(index)).shape;
+        const shape: borrow<Type> = this.at(new Id<TypeRow>(index)).shape;
         if (!is<StaticCalculation>(shape)) throw new Error("Expected a static calculation");
         return shape;
     }
 
     staticDomain(term: TypeId): TypeId | null {
-        const shape = this.at(term).shape;
+        const shape: borrow<Type> = this.at(term).shape;
         if (is<Variable>(shape)) return this.bounds.binderDomain(shape.declaration, shape.position);
         if (is<StaticCalculation>(shape)) return shape.domain;
         return is<StaticValue>(shape) ? shape.domain : null;
     }
 
     staticValue(term: TypeId): Scalar {
-        const shape = this.at(term).shape;
+        const shape: borrow<Type> = this.at(term).shape;
         if (!is<StaticValue>(shape)) throw new Error("Not a closed static argument");
         const domain = numeric(this.kind(shape.domain));
         return domain === null ? Scalar.logical(shape.bits.low === 1) : Scalar.number(domain, shape.bits);
@@ -257,7 +257,7 @@ export class Types {
     }
 
     constructorArity(type: TypeId): uint32 {
-        const shape = this.at(type).shape;
+        const shape: borrow<Type> = this.at(type).shape;
         if (is<Variable>(shape)) return this.bounds.binderArity(shape.declaration, shape.position);
         return is<ConstructorType>(shape) ? shape.arity : 0;
     }
@@ -270,7 +270,7 @@ export class Types {
     }
 
     constructorInfo(type: TypeId): ConstructorType {
-        const shape = this.at(type).shape;
+        const shape: borrow<Type> = this.at(type).shape;
         if (!is<ConstructorType>(shape)) throw new Error("Expected a type constructor");
         return shape;
     }
@@ -287,7 +287,7 @@ export class Types {
     }
 
     applicationHead(type: TypeId): TypeId {
-        const shape = this.at(type).shape;
+        const shape: borrow<Type> = this.at(type).shape;
         if (!is<Application>(shape)) throw new Error("Expected an abstract application");
         return shape.head;
     }
@@ -314,7 +314,7 @@ export class Types {
     }
 
     variable(id: TypeId): Variable {
-        const shape = this.at(id).shape;
+        const shape: borrow<Type> = this.at(id).shape;
         if (!is<Variable>(shape)) throw new Error("Expected a type variable");
         return shape;
     }
@@ -359,7 +359,8 @@ export class Types {
     }
 
     callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBindingId): TypeId {
-        const output = this.at(result);
+        const open = this.open(result);
+        const patterned = this.patterned(result);
         const referents = parameters.types();
         const domain = this.sequences.intern(referents);
         const inputs = this.sequences.inputs(domain, parameters);
@@ -370,7 +371,7 @@ export class Types {
         if (known !== null) return new Id<TypeRow>(known);
         const range = this.sequences.retain(this.rows, domain, referents);
         const signature = new Signature(range, this.sequences.passing(parameters), result, binding);
-        return this.rows.add(new TypeRow(signature, range.open || output.open, range.patterned || output.patterned));
+        return this.rows.add(new TypeRow(signature, range.open || open, range.patterned || patterned));
     }
 
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {
@@ -412,7 +413,7 @@ export class Types {
     }
 
     projectsStorage(type: TypeId): boolean {
-        const shape = this.at(type).shape;
+        const shape: borrow<Type> = this.at(type).shape;
         if (is<ConstructorType>(shape)) return true;
         return is<StaticValue>(shape) && this.kind(shape.domain).same(kindUInt32) && shape.bits.low === 0;
     }
@@ -442,7 +443,7 @@ export class Types {
     }
 
     specializedStorage(type: TypeId): boolean {
-        const shape = this.at(type).shape;
+        const shape: borrow<Type> = this.at(type).shape;
         return is<ClassType>(shape) && shape.fixed;
     }
 
@@ -463,7 +464,7 @@ export class Types {
     }
 
     nominalOwner(id: TypeId): DeclarationId {
-        const shape = this.at(id).shape;
+        const shape: borrow<Type> = this.at(id).shape;
         if (is<ClassType>(shape)) return shape.declaration;
         if (is<InterfaceType>(shape)) return shape.declaration;
         throw new Error("Expected a nominal type");
@@ -476,7 +477,7 @@ export class Types {
     }
 
     actuals(id: TypeId): TypeRange {
-        const shape = this.at(id).shape;
+        const shape: borrow<Type> = this.at(id).shape;
         if (is<ClassType>(shape)) return shape.actuals;
         if (is<InterfaceType>(shape)) return shape.actuals;
         if (is<LibraryType>(shape)) return shape.actuals;
@@ -544,16 +545,16 @@ export class Types {
         return this.rows.add(new TypeRow(new RecordType(names, range), range.open, range.patterned));
     }
 
-    recordNames(id: TypeId): RecordNames {
-        const shape = this.at(id).shape;
+    recordNames(id: TypeId): borrow<RecordNames, this> {
+        const shape: borrow<Type> = this.at(id).shape;
         if (!is<RecordType>(shape)) throw new Error("Expected a record");
         return shape.names;
     }
 
     fieldName(record: TypeId, position: uint32): string { return this.records.name(this.recordNames(record), position); }
     fieldPosition(record: TypeId, name: string): uint32 | null { return this.records.position(this.recordNames(record), name); }
-    private alternatives(id: TypeId): TypeRange {
-        const shape = this.at(id).shape;
+    private alternatives(id: TypeId): borrow<TypeRange, this> {
+        const shape: borrow<Type> = this.at(id).shape;
         if (!is<UnionType>(shape)) throw new Error("Expected a union");
         return shape.alternatives;
     }
@@ -570,7 +571,7 @@ export class Types {
 
     // What a value of the type is made of directly: one member of a union, or all fields of a record. Zero for other types.
     partCount(id: TypeId): uint32 {
-        const shape = this.at(id).shape;
+        const shape: borrow<Type> = this.at(id).shape;
         if (is<UnionType>(shape)) return shape.alternatives.count;
         return is<RecordType>(shape) ? shape.fields.count : 0;
     }

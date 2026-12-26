@@ -115,7 +115,7 @@ export class Subjects {
         this.sizes = move(sizes);
     }
 
-    at(id: SubjectId): Subject { return this.rows.at(id); }
+    at(id: SubjectId): borrow<Subject, this> { return this.rows.at(id); }
     count(): uint32 { return this.rows.count(); }
 
     parts(id: SubjectId): uint32 { return this.sizes.at(id.position); }

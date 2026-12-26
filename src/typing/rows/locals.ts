@@ -190,5 +190,5 @@ export class Locals {
     first(): uint32 { return this.receivers; }
     // The names after these belong to the body itself.
     count(): uint32 { return this.rows.count(); }
-    at(id: LocalId): Local { return this.rows.at(id); }
+    at(id: LocalId): borrow<Local, this> { return this.rows.at(id); }
 }

@@ -112,7 +112,7 @@ export class Order {
                 const step = this.path.at(i).step;
                 if (is<NeedResult>(step)) this.tried.insert(step.id.position, 0, 0);
             }
-            const entry = this.path.at(spare);
+            const entry: Entry = this.path.at(spare);
             return this.giveUp(entry);
         }
         return this.path.cycle(bindings, id, first, createList<Span>(), reports);
@@ -483,7 +483,7 @@ export class Order {
         const proposal = reports.stopped() ? null : this.path.proposal();
         if (proposal === null) return false;
         this.path.refuse(proposal, tasks, this.inputs);
-        const entry = this.path.at(proposal);
+        const entry: Entry = this.path.at(proposal);
         return this.giveUp(entry);
     }
 

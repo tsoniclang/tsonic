@@ -5,7 +5,7 @@ import { Table } from "../../base/identity/table.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { issueLINK01, issueLINK07 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { libraryReservation, type ModuleId } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
 
@@ -58,7 +58,7 @@ export class ModulePaths {
         this.answers = new Table<Address, Answer | null>();
     }
 
-    row(id: AddressId): Address { return this.rows.at(id); }
+    row(id: AddressId): borrow<Address, this> { return this.rows.at(id); }
 
     address(this: mut<ModulePaths>, address: Address): AddressId {
         const owner = this.owners.intern(address.owner);

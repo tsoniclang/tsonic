@@ -71,7 +71,7 @@ export class HeaderTasks {
     private claims: List<Claim> | null;
     // The signatures of the texts of `code`, by their declaration.
     private given: PairIndex;
-    at(id: DeclarationId): Header | null { return this.rows.at(id); }
+    at(id: DeclarationId): borrow<Header | null, this> { return this.rows.at(id); }
     constructor(syntax: Syntax) {
         this.members = new Members();
         this.inputs = new HeaderInputs();

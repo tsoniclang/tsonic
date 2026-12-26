@@ -16,7 +16,7 @@ import { Pool } from "../../core/storage/pool.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
-import { Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Lines, Position } from "../../source/position.js";
 import type { ModuleId, ModuleKey } from "../../source/project.js";
@@ -28,6 +28,8 @@ import { type Entry, type External, type Module, type ModuleConstant, Site } fro
 
 // The rows of a program while it is put together. All lists have the order of the sources.
 export class ProgramRows {
+    // The 0.2 bootstrap requires a place in the receiver for a missing row.
+    private readonly absent: null;
     modules: Table<ModuleKey, Module>;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
@@ -61,6 +63,7 @@ export class ProgramRows {
     private names: List<string>;
 
     constructor() {
+        this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.instances = new Table<InstanceKey, Instance>();
         this.closures = new Table<ClosureKey, Closure>();
@@ -136,56 +139,60 @@ export class ProgramRows {
         if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) === null) appendRow(this.names, name);
     }
 
-    nameOfDeclaration(declaration: DeclarationId): string {
+    nameOfDeclaration(declaration: DeclarationId): borrow<string, this> {
         const position = this.nameOf.lookup(declaration.position, 0);
         if (position === null) throw new Error("A type without a name");
         return rowAt(this.names, position);
     }
 
-    classLayout(type: TypeId): ClassLayout | null {
+    classLayout(type: TypeId): borrow<ClassLayout | null, this> {
         const position = this.classOf.lookup(type.position, 0);
-        return position === null ? null : this.classes.at(new Id<ClassLayout>(position));
+        if (position === null) return this.absent;
+        return this.classes.at(new Id<ClassLayout>(position));
     }
 
     className(type: TypeId): string {
-        const layout = this.classLayout(type);
+        const layout: borrow<ClassLayout | null> = this.classLayout(type);
         if (layout === null) throw new Error("Expected a class");
         return layout.name;
     }
 
     // The class is `@reference`, so its values are objects with several names.
     shared(type: TypeId): boolean {
-        const layout = this.classLayout(type);
+        const layout: borrow<ClassLayout | null> = this.classLayout(type);
         return layout !== null && layout.form.reference;
     }
 
-    recordLayout(type: TypeId): RecordLayout | null {
+    recordLayout(type: TypeId): borrow<RecordLayout | null, this> {
         const position = this.recordOf.lookup(type.position, 0);
-        return position === null ? null : this.records.at(new Id<RecordLayout>(position));
+        if (position === null) return this.absent;
+        return this.records.at(new Id<RecordLayout>(position));
     }
 
     // The fields of a class or a record. Null for other types.
     fieldsOf(type: TypeId): Run<Field> | null {
-        const layout = this.classLayout(type);
+        const layout: borrow<ClassLayout | null> = this.classLayout(type);
         if (layout !== null) return layout.fields;
-        const record = this.recordLayout(type);
+        const record: borrow<RecordLayout | null> = this.recordLayout(type);
         return record === null ? null : record.fields;
     }
 
-    interfaceLayout(type: TypeId): InterfaceLayout | null {
+    interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
         const position = this.interfaceOf.lookup(type.position, 0);
-        return position === null ? null : this.interfaces.at(new Id<InterfaceLayout>(position));
+        if (position === null) return this.absent;
+        return this.interfaces.at(new Id<InterfaceLayout>(position));
     }
 
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {
-        const layout = this.interfaceLayout(type);
+        const layout: borrow<InterfaceLayout | null> = this.interfaceLayout(type);
         if (layout === null) throw new Error("Missing interface layout");
         return this.pool.at(layout.requirements, position);
     }
 
-    cleanup(type: TypeId): Cleanup | null {
+    cleanup(type: TypeId): borrow<Cleanup | null, this> {
         const position = this.cleanupOf.lookup(type.position, 0);
-        return position === null ? null : this.cleanups.at(new Id<Cleanup>(position));
+        if (position === null) return this.absent;
+        return this.cleanups.at(new Id<Cleanup>(position));
     }
 }
 

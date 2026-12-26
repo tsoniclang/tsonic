@@ -1,4 +1,4 @@
-import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { ConversionRule as ConversionName, TypeKind } from "../../platform/vocabulary.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
@@ -28,8 +28,8 @@ export class Kind implements ImplicitlyCopyable {
     library(): boolean { return is<Library>(this.subject); }
 
     same(other: Kind): boolean {
-        const left = this.subject;
-        const right = other.subject;
+        const left: borrow<Subject> = this.subject;
+        const right: borrow<Subject> = other.subject;
         if (is<NumericDomain>(left)) return is<NumericDomain>(right) && left.same(right);
         if (is<Library>(left)) return is<Library>(right) && left.same(right);
         return is<Builtin>(right) && left.same(right);
@@ -87,7 +87,7 @@ export const kindApplication = new Kind(new Builtin("Application"));
 export const kindWildcard = new Kind(new Builtin("Wildcard"));
 
 export function numeric(kind: Kind): NumericDomain | null {
-    const value = kind.subject;
+    const value: borrow<Subject> = kind.subject;
     return is<NumericDomain>(value) ? value : null;
 }
 
@@ -123,7 +123,7 @@ export function libraryKind(declaration: CoreDeclaration): Kind {
 }
 
 export function libraryArity(kind: Kind): uint32 {
-    const value = kind.subject;
+    const value: borrow<Subject> = kind.subject;
     if (!is<Library>(value)) throw new Error("Expected library type");
     return value.arity;
 }
