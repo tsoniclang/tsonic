@@ -99,9 +99,11 @@ mod tests {
     }
 }
 
-pub fn unhandled(error: Failure) {
+pub fn unhandled(error: Failure) { report(error, false); }
+
+pub(crate) fn report(error: Failure, task: bool) {
     match Loop::current("release") {
-        Ok(turns) => turns.unhandled(error),
+        Ok(turns) => turns.report(error, task),
         Err(_) => {
             let _ = writeln!(io::stderr().lock(), "{error}");
             std::process::abort();

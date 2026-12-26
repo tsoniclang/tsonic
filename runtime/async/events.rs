@@ -78,24 +78,30 @@ fn ending(before: bool, code: i32) -> Result<(), Failure> {
 }
 
 pub(crate) fn before() -> Result<(), Failure> {
-    offer(ending(true, status().unwrap_or(0)), false)
+    ending(true, status().unwrap_or(0))
 }
 
 pub(crate) fn exit(failed: bool) -> Result<(), Failure> {
-    let code = if failed { 1 } else { status().unwrap_or(0) };
+    let code = status().unwrap_or(if failed { 1 } else { 0 });
     let result = ending(false, code);
+    let saved = status();
     // Release captures with the loop still installed, outside the borrow.
     drop(MAIN.take());
+    set_status(saved);
     EXITING.set(false);
     result
 }
 
+/// A task rejected by a library with no remaining receiver.
+pub fn unhandled(error: Failure) { crate::start::report(error, true); }
+
 pub fn exit_now(code: i32) -> ! {
+    set_status(Some(code));
     if let Err(error) = ending(false, code) {
         eprintln!("{error}");
         std::process::exit(1);
     }
-    std::process::exit(code)
+    std::process::exit(status().unwrap_or(code))
 }
 
 pub(crate) fn program(entry: impl Future<Output = Result<(), Failure>>) -> Result<(), Failure> {
@@ -165,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn before_exit_may_start_background_work() {
+    fn before_exit_is_final_even_when_it_starts_background_work() {
         let count = Rc::new(Cell::new(0));
         let calls = count.clone();
         program(async {
@@ -180,6 +186,65 @@ mod tests {
                 Ok(())
             })
         }).unwrap();
-        assert_eq!(count.get(), 2);
+        assert_eq!(count.get(), 1);
+    }
+
+    #[test]
+    fn independent_failures_and_exit_before_cleanup() {
+        let history = Rc::new(RefCell::new(Vec::new()));
+        let failures = history.clone();
+        let endings = history.clone();
+        let cleanup = history.clone();
+        program(async {
+            on_uncaught(move |_, task| {
+                failures.borrow_mut().push(if task { "rejection" } else { "uncaught" });
+                Ok(true)
+            })?;
+            on_ending(move |before, _| {
+                endings.borrow_mut().push(if before { "before" } else { "exit" });
+                Ok(())
+            })?;
+            wait::at_end(move || { cleanup.borrow_mut().push("end"); Ok(()) })?;
+            unhandled(missing());
+            crate::start::unhandled(duplicate());
+            Ok(())
+        }).unwrap();
+        assert_eq!(*history.borrow(), ["rejection", "uncaught", "before", "exit", "end"]);
+    }
+
+    #[test]
+    fn explicit_status_reaches_exit_and_cleanup_failure_wins() {
+        let failure = program(async {
+            set_status(Some(17));
+            on_ending(|before, code| {
+                assert!(!before);
+                assert_eq!(code, 17);
+                set_status(Some(19));
+                Err(duplicate())
+            })?;
+            wait::at_end(|| {
+                set_status(Some(20));
+                Err(Failure::new(Text::literal("cleanup"), "end"))
+            })?;
+            Err(missing())
+        }).unwrap_err();
+        assert_eq!(failure.place(), Some("end"));
+        assert_eq!(status(), Some(19));
+        set_status(None);
+    }
+
+    #[test]
+    fn worker_loop_has_no_program_hooks() {
+        program(async {
+            on_uncaught(|_, _| panic!("worker event in parent"))?;
+            std::thread::spawn(|| {
+                let result = wait::finish(async {
+                    wait::sleep(Duration::ZERO)?.await?;
+                    Err::<(), _>(missing())
+                });
+                assert_eq!(result.unwrap_err().place(), Some("events"));
+            }).join().unwrap();
+            Ok(())
+        }).unwrap();
     }
 }

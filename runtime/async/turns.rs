@@ -1,6 +1,6 @@
 use crate::{events, Failure, Text, inbox::{Inbox, Ready}, times::Times};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::pin::{Pin, pin};
 use std::rc::{Rc, Weak};
@@ -20,7 +20,7 @@ pub(crate) struct Loop {
     pub inbox: Arc<Inbox>,
     pub poller: crate::poller::Poller,
     pub times: Rc<Times>,
-    unhandled: Cell<Option<Failure>>,
+    unhandled: RefCell<VecDeque<(Failure, bool)>>,
     next: Cell<usize>,
     polling: RefCell<Option<(usize, Waker)>>,
     tasks: RefCell<HashMap<usize, Weak<dyn Runnable>>>,
@@ -43,7 +43,7 @@ impl Loop {
             inbox: Inbox::new(),
             poller: Default::default(),
             times: Rc::new(Times::default()),
-            unhandled: Cell::new(None),
+            unhandled: RefCell::default(),
             next: Cell::new(1),
             polling: RefCell::new(None),
             tasks: RefCell::new(HashMap::new()),
@@ -109,7 +109,20 @@ impl Loop {
     }
 
     pub fn unhandled(&self, error: Failure) {
-        self.unhandled.set(Some(error));
+        self.report(error, false);
+    }
+
+    pub fn report(&self, error: Failure, task: bool) {
+        self.unhandled.borrow_mut().push_back((error, task));
+    }
+
+    fn reports(&self) -> Result<(), Failure> {
+        let mut result = Ok(());
+        loop {
+            let next = self.unhandled.borrow_mut().pop_front();
+            let Some((error, task)) = next else { return result };
+            crate::remember(&mut result, events::offer(Err(error), task));
+        }
     }
 
     fn turn(&self, id: usize) -> Result<(), Failure> {
@@ -168,13 +181,9 @@ impl Loop {
                 Ready::Timer => if let Err(error) = events::offer(self.times.fire(), false) { break error; },
             }
             self.times.retire();
-            if let Some(error) = self.unhandled.take() {
-                if let Err(error) = events::offer(Err(error), false) { break error; }
-            }
+            if let Err(error) = self.reports() { break error; }
             if output.is_some() && self.detached.borrow().is_empty() {
-                events::before()?;
-                if let Some(error) = self.unhandled.take() { events::offer(Err(error), false)?; }
-                if self.detached.borrow().is_empty() { return Ok(output.take().unwrap()); }
+                return Ok(output.take().unwrap());
             }
             ready = match self.inbox.next(self.times.deadline(), ready, &self.poller) {
                 Ok(Some(next)) => next,
@@ -217,18 +226,25 @@ fn finish<T>(turns: Rc<Loop>, entry: impl Future<Output = Result<T, Failure>>, p
     // A finalizer may register another handler or detach a task. Close
     // these owners before uninstalling the loop, without polling for work.
     let mut ended = Ok(());
-    let mut exit = program;
+    let mut status = None;
+    if program {
+        crate::remember(&mut ended, turns.reports());
+        if result.is_ok() && ended.is_ok() {
+            crate::remember(&mut ended, events::before());
+            crate::remember(&mut ended, turns.reports());
+        }
+        let failed = result.is_err() || ended.is_err();
+        crate::remember(&mut ended, events::exit(failed));
+        status = events::status();
+    }
     loop {
         turns.drain(&mut ended);
         turns.poller.finish(&turns);
         crate::remember(&mut ended, turns.times.finish());
-        if let Some(error) = turns.unhandled.take() { ended = Err(error); }
-        if turns.poller.active() || !turns.detached.borrow().is_empty() { continue; }
-        if !exit { break; }
-        exit = false;
-        let failed = result.is_err() || ended.is_err();
-        crate::remember(&mut ended, events::exit(failed));
+        crate::remember(&mut ended, turns.reports());
+        if !turns.poller.active() && turns.detached.borrow().is_empty() { break; }
     }
+    if program { events::set_status(status); }
     CURRENT.with_borrow_mut(|slot| *slot = Weak::new());
     ended?;
     result

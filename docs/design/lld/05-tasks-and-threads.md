@@ -407,14 +407,23 @@ If the loop fails while `main` waits, because of a handler or because nothing ca
 The callbacks are `Fn(&Failure, bool) -> Result<bool, Failure>` (true
 for background) and `Fn(bool, i32) -> Result<(), Failure>` (true for
 before exit). Both are thread-local and static. Registration returns
-a failure for a second dispatcher or a library host. If before-exit
-starts background work, the loop waits and offers before-exit again.
-Hook failures do not reenter the failing hook. Exit runs after loop
-cleanup, while a loop is still installed for releasing hook captures.
-`status()` reads the optional exit code. `set_status(Option<i32>)`
-sets or clears it. The final process status uses the low byte. `exit_now(code)` calls the second hook and ends the process at once, without waiting for tasks. Another thread with a loop has no hooks. Its errors go to the Rust code that called `enter`.
+a failure for a second dispatcher or a library host. Each independent
+failure is offered once, including multiple failures from one turn.
+`start::unhandled(error)` reports a handler or release failure.
+`events::unhandled(error)` reports a library task without a receiver.
+The library tries rejection listeners for a task before uncaught listeners.
+A replacement failure of the hook is already offered.
 
-**A panic** ends the process at the call into the crate, by `abort`, after Rust has written its message. No hook is called ([part 6](06-libraries.md#7-links-and-calls)).
+Call before-exit once after normal completion or acceptance of an error.
+Work started there receives no further turns. Call exit once even after a
+failure. Pass the explicit status if present, otherwise 1 on failure or
+0 on success. A failure of an ending phase replaces the earlier error.
+Save the resulting status, release the hooks and close remaining tasks,
+handlers and library state. A later cleanup failure takes precedence.
+Report a remaining failure with code 1. On success apply the low byte of
+the saved status. `exit_now(code)` sets the status, runs only exit, then
+terminates. A nested exit terminates directly. Worker loops have independent
+queues, return failures to the Rust caller and never inherit program hooks.
 
 **An exported async function** gives a future whose output is a `Result`. A program in Rust awaits it using `start::finish(future)` on a fresh loop, or in a task on the active loop. Polled on a thread without a loop, it gives the failure of section 5. If it is dropped before its end, it is closed, and an error of the close goes to `unhandled`, because `Drop` cannot give one.
 
