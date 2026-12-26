@@ -185,7 +185,14 @@ impl<T> Sequence<T> {
 
 impl<T> AsyncSequence<T> {
     pub async fn next(&mut self) -> Result<Option<T>, Failure> {
-        poll_fn(|cx| self.0.poll(cx)).await
+        poll_fn(|cx| {
+            if !crate::task::closing() { return self.0.poll(cx); }
+            // The suspended advance owns the producer. Its closed edge
+            // consumes the sequence, even when cleanup returns normally.
+            let mut error = self.0.close().err().unwrap_or_else(Failure::close);
+            error.closing = true;
+            Poll::Ready(Err(error))
+        }).await
     }
 
     pub fn close(mut self) -> Result<(), Failure> {
@@ -255,4 +262,40 @@ impl<T> crate::TryRelease for Sequence<T> {
 
 impl<T> crate::TryRelease for AsyncSequence<T> {
     fn try_release(self) -> Result<(), Failure> { self.close() }
+}
+
+#[cfg(test)]
+mod interrupted {
+    use super::*;
+
+    #[test]
+    fn pending_advance_consumes_producer_even_if_cleanup_replaces_close() {
+        for fails in [false, true] {
+            let calls = &Cell::new(0);
+            let mut stream = unsafe {
+                async_sequence::<i32, _>(|items| async move {
+                    items.check()?;
+                    let result = poll_fn(|_| {
+                        if crate::task::closing() { Poll::Ready(Err(Failure::close())) }
+                        else { Poll::Pending }
+                    }).await;
+                    calls.set(calls.get() + 1);
+                    if fails { return Err(Failure::new(crate::Text::literal("last"), "finally")); }
+                    result
+                })
+            };
+            let mut cx = Context::from_waker(Waker::noop());
+            {
+                let mut advance = std::pin::pin!(stream.next());
+                assert!(advance.as_mut().poll(&mut cx).is_pending());
+                let closed = crate::task::close_poll(|| advance.as_mut().poll(&mut cx));
+                let Poll::Ready(Err(error)) = closed else { panic!("expected close") };
+                assert!(error.closing);
+                assert_eq!(error.place(), fails.then_some("finally"));
+            }
+            assert!(matches!(std::pin::pin!(stream.next()).poll(&mut cx), Poll::Ready(Ok(None))));
+            stream.close().unwrap();
+            assert_eq!(calls.get(), 1);
+        }
+    }
 }

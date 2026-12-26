@@ -279,6 +279,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structure.test.mjs    this list, the imports of section 2, the length of files
         rules.ts              import order, module inventories and structure constraints
       output/
+        generators.test.mjs   close across an async advance
         output.test.mjs
         source.mjs            shared source to Rust output helper
         storage.test.mjs      move, replacement and conditional cleanup

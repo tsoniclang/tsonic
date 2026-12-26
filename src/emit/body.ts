@@ -125,7 +125,6 @@ export class Writer {
         }
         if (is<Advance>(op)) {
             const source = this.frame.name(op.sequence);
-            if (tree.bindings.at(source).manual) return null;
             let rows = new IdList<Statement>();
             const refused = this.write(tree, program, code, op.end, rows);
             if (refused !== null) return refused;

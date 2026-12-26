@@ -177,12 +177,14 @@ export class Ending {
     }
 
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
-        const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
+        const op = code.body.rows.operations.at(id).operation;
+        const leaves = is<Leave>(op);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
         const closing = is<Offer>(statement);
         const shortening = this.exits.shortensThrows(id);
         const fallible = closing || shortening || code.facts.operations.at(id).fails && (is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
-        if (previous === 0 && !this.needed(id) && !fallible && !leaves) return statement;
+        const suspends = closing || is<Await>(op) || (is<ReadItem>(statement) && statement.waits);
+        if (previous === 0 && !this.needed(id) && !fallible && !leaves && !suspends) return statement;
         let before = new IdList<Statement>();
         const replacing = this.exits.replacedThrows(id);
         if (replacing) before.append(tree.addStatement(new Collect(false)));
@@ -199,8 +201,7 @@ export class Ending {
             ends = move(tail);
         }
         let failed = new IdList<Statement>();
-        const op = code.body.rows.operations.at(id).operation;
-        if (closing || is<Await>(op) || (is<ReadItem>(statement) && statement.waits)) {
+        if (suspends) {
             const close = this.closing(tree, program, code, id, closing);
             if (close === null) return null;
             failed.append(tree.addStatement(close));

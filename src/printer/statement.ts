@@ -347,7 +347,10 @@ function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | n
     out.text(binding(tree, row.target));
     const manual = tree.bindings.at(row.target).manual;
     out.text(manual ? ".write(match " : " = match ");
+    const stored = tree.bindings.at(row.source).manual;
+    if (stored) out.text("(*");
     out.text(binding(tree, row.source));
+    if (stored) out.text(")");
     out.text(row.waits ? ".next().await" : ".next()");
     out.text(" { Ok(Some(value)) => value, Ok(None) => ");
     block(out, tree, row.end);

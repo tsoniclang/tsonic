@@ -278,6 +278,12 @@ So the body around it, which is being closed too, never gets a result.
 - Leaving the loop closes the sequence at its `yield`, by the mark in its own block.
 - An error while closing goes to the one who closes.
 
+A pending async advance owns its producer. A closing poll consumes that
+producer before returning the close to the enclosing frame. A failing
+producer close replaces the payload and retains the closing flag. Even
+an advance with no ordinary failure path takes the verified close route
+through each finalizer. A manual sequence slot is advanced in place.
+
 ## 9. Results from outside
 
 Everything that ends later ends outside of the program: a descriptor, a time, another thread. An external function that gives a `Task<T>` is an ordinary function of Rust that gives a future:
