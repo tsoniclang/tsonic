@@ -1,3 +1,4 @@
+import { stepRelease } from "./step.js";
 import { ByFlag, Either, type Release } from "@core/bodies/release";
 import type { Routine } from "../../tree/routine.js";
 import { Else, End, IfFlag, ReleaseValue, SetFlag } from "../../tree/statement.js";
@@ -5,13 +6,10 @@ import type { Plan } from "../slots/plan.js";
 import { placeValue } from "../values/place.js";
 
 function action(plan: Plan, step: Release, routine: mut<Routine>): void {
-    const cleanup = plan.program.rows.cleanup(step.type);
-    const hook = cleanup === null || step.plain ? null : cleanup.hook;
-    const free = plan.program.rows.shared(step.type);
-    if (hook === null && !free) return;
     const place = placeValue(plan.program, plan.code.body.rows, step.place);
     if (place === null) throw new Error("A release needs an address");
-    routine.statements.add(new ReleaseValue(move(place), hook === null ? null : hook.position, free));
+    if (!step.plain) stepRelease(plan.program, step.type, place, routine);
+    else if (plan.program.rows.shared(step.type)) routine.statements.add(new ReleaseValue(move(place), null, true));
 }
 
 export function release(plan: Plan, first: uint32, routine: mut<Routine>): void {

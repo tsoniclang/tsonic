@@ -7,6 +7,7 @@ import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
+import { tagged } from "./union.js";
 import { plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
@@ -31,7 +32,8 @@ export class Layout {
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
-        if (!ownStruct(program, type)) return null;
+        const union = tagged(program, type);
+        if (!union && !ownStruct(program, type)) return null;
         const indirect = program.rows.shared(type);
         if (this.releasing.throws(type)) return null;
         let name = new Type(`T${type.position}`);
@@ -39,15 +41,26 @@ export class Layout {
         if (this.done.has(type.position)) return name;
         if (this.active.has(type.position)) return null;
         this.active.add(type.position);
-        const fields = fieldRun(program, type);
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = fieldAt(program, type, i);
-            const part = this.select(program, field.type);
-            if (part === null || part.keyword === "Fault" || (field.content.owned() && (this.releasing.has(field.type) || part.indirect))) return null;
-        }
+        if (union) {
+            for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+                const arm = program.types.member(type, i);
+                const part = this.select(program, arm);
+                if (part === null || part.indirect || part.keyword === "Fault") return null;
+            }
+        } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);
         this.done.add(type.position);
         this.structs.add(type);
         return name;
+    }
+
+    private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {
+        const fields = fieldRun(program, type);
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = fieldAt(program, type, i);
+            const part = this.select(program, field.type);
+            if (part === null || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
+        }
+        return true;
     }
 }

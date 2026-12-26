@@ -119,3 +119,23 @@ export function main(): void {
     const base = join(cwd, "out/csharp");
     execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
 });
+
+test("zero in an optional integer remains distinct from absence", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp union "));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function value(present: boolean): int32 | null {
+    if (present) return 0;
+    return null;
+}
+export function main(): void {
+    const x = value(true);
+    const y = value(false);
+    while (x === null || y !== null) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const base = join(cwd, "out/csharp");
+    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /LayoutKind\.Explicit/);
+    execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
+});

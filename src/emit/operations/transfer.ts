@@ -1,6 +1,8 @@
 import type { BodyRows } from "@core/bodies/body";
 import { wholeSlot } from "@core/bodies/fillers";
-import { Begin } from "@core/operations/build";
+import { test, widenValue } from "../values/union.js";
+import { Test } from "@core/operations/compute";
+import { Begin, Widen } from "@core/operations/build";
 import type { Operation } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
@@ -12,6 +14,8 @@ import { begin } from "./build.js";
 import { compute } from "./compute.js";
 
 export function transfer(program: Program, rows: BodyRows, row: Operation): Assign | null {
+    if (is<Test>(row)) return test(program, rows, row);
+    if (is<Widen>(row)) return widenValue(program, rows, row);
     if (is<Begin>(row)) return begin(program, row);
     if (is<Write>(row)) {
         const target = placeValue(program, rows, row.place);

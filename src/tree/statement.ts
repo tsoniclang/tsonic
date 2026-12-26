@@ -1,5 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
-import { type Expression, type Operand, Reference } from "./expression.js";
+import { type ArmTest, type Expression, type Operand, Reference } from "./expression.js";
 
 export class Line implements ImplicitlyCopyable {
     readonly path: string;
@@ -29,8 +29,8 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class If {
-    readonly test: Operand;
-    constructor(test: owned<Operand>) { this.test = move(test); }
+    readonly test: Operand | ArmTest;
+    constructor(test: owned<Operand | ArmTest>) { this.test = move(test); }
 }
 
 export class Else implements ImplicitlyCopyable {

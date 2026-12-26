@@ -76,7 +76,7 @@ export class Allocate implements ImplicitlyCopyable {
     constructor(type: Type) { this.type = type; }
 }
 
-export type Expression = Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -117,9 +117,31 @@ export class Failure implements ImplicitlyCopyable {
 
 export class Aggregate {
     readonly type: Type;
+    tag: uint32 | null;
     items: Operand[];
     constructor(type: Type) {
         this.type = type;
+        this.tag = null;
         this.items = [];
+    }
+}
+
+export class ArmTest {
+    readonly source: Operand;
+    tags: uint32[];
+    constructor(source: owned<Operand>) {
+        this.source = move(source);
+        this.tags = [];
+    }
+}
+
+export class Widening {
+    readonly source: Operand;
+    readonly destination: Type | null;
+    tags: uint32[];
+    constructor(source: owned<Operand>, destination: Type | null) {
+        this.source = move(source);
+        this.destination = destination;
+        this.tags = [];
     }
 }

@@ -1,5 +1,6 @@
 import type { BodyRows } from "@core/bodies/body";
-import { AggregateConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
+import { armTag, tagged } from "../../layout/union.js";
+import { AbsentConstant, AggregateConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import { FieldStep, type Place } from "@core/storage/place";
 import type { Program } from "@program/rows/program";
 import { ownStruct } from "../../layout/class.js";
@@ -9,13 +10,19 @@ import { Type } from "../../tree/type.js";
 
 export function constantOperand(program: Program, id: ConstantId): Operand | null {
     const row = program.rows.constants.at(id);
+    if (is<AbsentConstant>(row)) return new Literal(new Type("byte"), 0, 0);
     if (is<ScalarConstant>(row)) {
         const type = plainType(row.value.kind);
         if (type === null) return null;
         return new Literal(type, row.value.bits.high, row.value.bits.low);
     }
-    if (!is<AggregateConstant>(row) || !ownStruct(program, row.type) || program.rows.shared(row.type)) return null;
+    if (!is<AggregateConstant>(row) || program.rows.shared(row.type)) return null;
     let aggregate = new Aggregate(new Type(`T${row.type.position}`));
+    if (tagged(program, row.type)) {
+        const child = program.rows.constants.at(program.rows.pool.at(row.components, 0));
+        if (!is<ScalarConstant>(child) && !is<AggregateConstant>(child) && !is<AbsentConstant>(child)) return null;
+        aggregate.tag = armTag(program, child.type);
+    } else if (!ownStruct(program, row.type)) return null;
     for (let i: uint32 = 0; i < row.components.count; i += 1) {
         const item = constantOperand(program, program.rows.pool.at(row.components, i));
         if (item === null) return null;

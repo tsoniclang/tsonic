@@ -55,7 +55,7 @@ export function statement(value: Statement, resultType: Type): string {
         if (resultType.address) return `return Address.Of(in v${slot});`;
         return resultType.indirect ? `return v${slot}.Take();` : `return v${slot};`;
     }
-    if (is<If>(value)) return `if (${operand(value.test)}) {`;
+    if (is<If>(value)) return `if (${expression(value.test)}) {`;
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
     if (is<Jump>(value)) return `goto ${label(value.target)};`;

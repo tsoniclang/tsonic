@@ -1,10 +1,12 @@
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
     if (is<Aggregate>(value)) {
+        const tag = value.tag;
+        if (tag !== null) return tagged(value.type, tag, operand(value.items[0]));
         let items: string[] = [];
         for (let i: uint32 = 0; i < value.items.count; i += 1) items.add(`f${i} = ${operand(value.items[i])}`);
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
@@ -20,6 +22,13 @@ export function operand(value: Operand): string {
 }
 
 export function expression(value: Expression): string {
+    if (is<ArmTest>(value)) {
+        if (value.tags.count === 0) return "false";
+        let tests: string[] = [];
+        for (const tag of value.tags) tests.add(`${tag}U`);
+        return `(${operand(value.source)}.Tag is ${tests.join(" or ")})`;
+    }
+    if (is<Widening>(value)) return widening(value);
     if (is<Aggregate>(value)) return operand(value);
     if (is<Allocate>(value)) return `Owner<${value.type.keyword}>.Create()`;
     if (is<Failure>(value)) return `new Fault(${quoted(value.message)})`;
@@ -89,4 +98,22 @@ function numericCall(call: NumericCall): string {
 function rounded(type: Type, input: string): string {
     const name = type.keyword === "BFloat" ? "ToBFloat" : "ToHalf";
     return `SmallFloat.${name}(${input})`;
+}
+
+function tagged(type: Type, tag: uint32, value: string): string {
+    if (tag === 0) return `default(${type.keyword})`;
+    return `new ${type.keyword} { Tag = ${tag}U, Data = new ${type.keyword}.Payload { a${tag} = ${value} } }`;
+}
+
+function widening(row: Widening): string {
+    const source = operand(row.source);
+    const type = row.destination;
+    let arms: string[] = [];
+    for (const tag of row.tags) {
+        const item = tag === 0 ? "(byte)0" : `${source}.Data.a${tag}`;
+        const value = type === null ? item : tagged(type, tag, item);
+        arms.add(`${tag}U => ${value}`);
+    }
+    arms.add("_ => throw new global::System.Diagnostics.UnreachableException()");
+    return `(${source}.Tag switch { ${arms.join(", ")} })`;
 }
