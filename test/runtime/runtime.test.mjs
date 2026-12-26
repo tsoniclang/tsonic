@@ -263,3 +263,55 @@ class Program {
     }
 }`);
 });
+
+const tasks = ["Fault.cs", "collections/Items.cs", "sharing/Uncaught.cs",
+    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Task", "Wait"].map(name => "async/" + name + ".cs")];
+
+test("closing a pending chain bypasses catches and owns a queued native result", () => {
+    run(tasks, `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+static class Probe {
+    static int order;
+    static async Task<int> Inner(Flow self, Task<int> source) {
+        try { return await new Native<int>(self, source, () => throw new Exception(), n => order = n); }
+        catch (Fault) { throw new Exception(); }
+        finally { order = order * 10 + 2; }
+    }
+    static async Task<int> Outer(Flow self, Job<int,PlainItems<int>> job) {
+        try { return await job.Wait(self); }
+        finally { order = order * 10 + 3; }
+    }
+    static void Main() => Loop.Run(() => {
+        var source = new TaskCompletionSource<int>();
+        var inner = new Execution<int,PlainItems<int>>();
+        var outer = new Execution<int,PlainItems<int>>();
+        var job = outer.Attach(Outer(outer, inner.Attach(Inner(inner, source.Task))));
+        source.SetResult(1);
+        job.End();
+        if (order != 123) throw new Exception();
+        job.End();
+        Loop.Current.Events.Post(() => { if (order != 123) throw new Exception(); });
+    });
+}`);
+});
+
+test("background failure is delivered on the dispatcher outside the initiating statement", () => {
+    run(tasks, `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+static class Probe {
+    static void Main() {
+        bool delivered = false;
+        int owner = Environment.CurrentManagedThreadId;
+        Loop.Run(() => {
+            Uncaught.Install(error => delivered = error.Message == "late" && owner == Environment.CurrentManagedThreadId);
+            var body = new Execution<int,PlainItems<int>>();
+            var job = body.Attach(Task.FromException<int>(new Fault("late")));
+            job.Background();
+            if (delivered) throw new Exception();
+        });
+        if (!delivered) throw new Exception();
+    }
+}`);
+});

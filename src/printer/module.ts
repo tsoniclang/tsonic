@@ -1,3 +1,4 @@
+import { activation } from "./async.js";
 import { quoted } from "./words.js";
 import { attributes } from "./attribute.js";
 import { work, policy } from "./work.js";
@@ -5,7 +6,7 @@ import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
-import { Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
@@ -23,6 +24,16 @@ function method(lines: mut<string[]>, row: Routine): void {
     }
     lines.add(`    ${attributes(row.attributes, null)}internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
     lines.add("    {");
+    const outcome = row.outcome;
+    if (outcome === null) locals(lines, row, inputs);
+    else activation(lines, row, outcome);
+    body(lines, row);
+    lines.add("#line default");
+    if (outcome !== null) lines.add("        } finally { slots.End(); } }");
+    lines.add("    }");
+}
+
+function locals(lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         if (!row.omitted.has(slot) && !row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
     }
@@ -34,6 +45,10 @@ function method(lines: mut<string[]>, row: Routine): void {
         const suffix = slot.mode === "" ? "" : ".Value";
         lines.add(`        ${access} ${typeName(slot.type)} v${index} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
+}
+
+function body(lines: mut<string[]>, row: Routine): void {
+    const outcome = row.outcome;
     if (row.fallible) lines.add("        Fault? releaseError = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
@@ -43,13 +58,11 @@ function method(lines: mut<string[]>, row: Routine): void {
             const target: borrow<Reference | null> = item.target;
             if (target !== null && !target.constant && row.omitted.has(target.slot)) continue;
         }
-        if (is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
+        if (is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
         const indent = levels[levels.count - 1];
-        lines.add(indent + statement(item, row.result));
-        if (is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
+        lines.add(indent + statement(item, outcome ?? row.result, outcome !== null));
+        if (is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
     }
-    lines.add("#line default");
-    lines.add("    }");
 }
 
 export function printModule(tree: Tree): string {

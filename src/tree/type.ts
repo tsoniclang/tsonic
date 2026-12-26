@@ -2,6 +2,7 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    runner: string;
     union: boolean;
     block: boolean;
     view: boolean;
@@ -26,6 +27,7 @@ export class Type implements ImplicitlyCopyable {
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }
     constructor(keyword: string) {
         this.keyword = keyword;
+        this.runner = "";
         this.policy = null;
         this.handle = "";
         this.cross = false;

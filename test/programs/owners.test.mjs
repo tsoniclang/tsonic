@@ -280,3 +280,29 @@ export function main(): void {
 }
 `);
 });
+
+test("a synchronously returned task is joined and a nested result is consumed separately", () => {
+    run(`async function number(): Promise<int32> { return 7; }
+async function nested(): Task<Task<int32>> { return number(); }
+async function verify(): Task<void> {
+    const inner = await nested();
+    const actual = await move(inner);
+    while (actual !== 7) {}
+}
+export function main(): Task<void> { return verify(); }
+`);
+});
+
+test("an early async failure arrives at await and a background call transfers its result", () => {
+    run(`async function fail(): Task<int32> { throw new Error("early"); }
+async function empty(): Task<void> {}
+export async function main(): Task<void> {
+    const pending = fail();
+    empty();
+    let caught = false;
+    try { const unexpected = await move(pending); }
+    catch (error) { caught = error.message === "early"; }
+    while (!caught) {}
+}
+`);
+});

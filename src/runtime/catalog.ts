@@ -5,6 +5,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    tasks: boolean;
     pending: boolean;
     records: boolean;
     bindings: boolean;
@@ -30,6 +31,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.tasks = false;
         this.pending = false;
         this.records = false;
         this.bindings = false;
@@ -56,6 +58,7 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.runner !== "") this.tasks = true;
         if (type.keyword === "Binding") this.bindings = true;
         if (type.keyword === "Position") {
             this.positions = true;
@@ -146,6 +149,8 @@ export class Runtime {
         for (const method of tree.methods) {
             if (method.fallible) this.faults = true;
             this.type(method.result);
+            const outcome = method.outcome;
+            if (outcome !== null) this.type(outcome);
             for (const slot of method.slots) this.type(slot.type);
             for (const item of method.statements) {
                 if (is<Try>(item) || is<Guard>(item)) this.faults = true;

@@ -88,7 +88,7 @@ internal unsafe struct Binding : PendingAction
 // that temporary to a returned union. Preserve its borrowed descriptor.
 internal readonly unsafe partial struct UnionLoan
 {
-    private readonly partial struct Delivery
+    internal readonly partial struct Delivery
     {
         internal readonly Binding Value;
         internal Delivery(Binding view) => Value = Binding.Range(view.Target, view.Start, view.Length);

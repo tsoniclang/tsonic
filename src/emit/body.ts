@@ -1,3 +1,5 @@
+import { Await, Background } from "@core/operations/control";
+import { suspend } from "./control/suspend.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { Pin, Unpin } from "@core/operations/transfer";
@@ -92,6 +94,10 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const rows: borrow<BodyRows> = frame.plan.code.body.rows;
     const row = rows.operations.at(id);
     const operation = row.operation;
+    if (is<Await>(operation) || is<Background>(operation)) {
+        if (suspend(frame, id, operation, routine)) return null;
+        return unsupported("CSHARP", "suspension operand", siteOf(program, row.origin));
+    }
     if (is<InterfaceBuild>(operation)) {
         if (view(frame.plan, operation, routine)) return null;
         return unsupported("CSHARP", "interface ownership or receiver storage", siteOf(program, row.origin));
@@ -136,8 +142,8 @@ export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: m
         const before = blockPart(frame, block, 0, region.first, routine);
         if (before !== null) return before;
         if (cases.count() > 1) frame.open.add(mark);
-        if (abandoned(cases)) routine.statements.add(new Try());
-        routine.statements.add(new Try());
+        if (abandoned(cases)) routine.statements.add(new Try(null));
+        routine.statements.add(new Try(null));
         const inside = blockPart(frame, block, region.first, region.last + 1, routine);
         if (inside !== null) return inside;
         if (cases.count() > 1) frame.open.pop();
@@ -163,7 +169,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         const facts = frame.plan.code.facts.operations.at(id);
         const row = frame.plan.code.body.rows.operations.at(id).operation;
         const catches = facts.fails && needsHandler(frame, id);
-        if (catches) routine.statements.add(new Try());
+        if (catches) routine.statements.add(new Try(null));
         const replaced = previous(frame, id, routine);
         const completes = facts.completes;
         const invalid = write(id, routine, frame);
@@ -197,7 +203,7 @@ function protect(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Ref
         routine.statements.add(new Guard(id.position));
         frame.guards.open(id);
     }
-    if (handler !== null) routine.statements.add(new Try());
+    if (handler !== null) routine.statements.add(new Try(handler.error.position));
     const body = writeStatements(frame, row.body, routine);
     if (body !== null) return body;
     if (handler !== null) {

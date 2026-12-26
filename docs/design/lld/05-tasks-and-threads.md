@@ -9,7 +9,10 @@ runtime keep execution state, exception regions and continuations. No
 source-to-source coroutine pass over task bodies. Recheck suspension,
 thread and cleanup behavior when changing the SDK.
 
-emit/control/suspend writes suspension from the verified live set. emit/routine constructs the method and emit/frame holds continuation storage.
+`emit/control/suspend.ts` consumes suspension operations and selects their
+closed edge. `emit/module.ts` constructs each routine. `printer/async.ts`
+places its stable slots and emits the entry wrapper. `printer/statement.ts`
+emits the wait before acquiring the ref used for the result write.
 
 | Folder | Files |
 | --- | --- |
@@ -71,6 +74,25 @@ unsafe blocks ending before `await`. No raw stack byref, fixed statement,
 `Span<T>` or unsafe method context across suspension. `Frames` is needed
 only for a placement decision that the backend actually makes. The CLR
 chooses storage for native async calls.
+
+The generated method receives ordinary inputs. Its wrapper builds the
+closed `Execution<T, Policy>`, installs the slots and attaches the managed
+completion. A native `Job<T, Policy>` owns a single GCHandle to that
+execution. A take empties the source. Detaching converts the root to a
+managed reference and frees the handle before handing the execution to
+the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
+The first implementation gives all addressable slots one stable native
+block and reprojects each use. A managed error remains on the execution
+object. The block ends after the final cleanup. Use narrower placement
+once the shared crossing information and measurement justify it.
+
+Save the closing state at entry to each source handler's protected body.
+A new interruption bypasses it. A handler entered inside closing cleanup
+still catches that cleanup's local failures. The pending signal can carry
+the final error through nested task waits. Close walks the chain before
+resuming it inside out. An already ready child contributes any failure
+of releasing its result, while a child closed by that walk also contributes
+a failure of its unwind. Stale deliveries check the active registration.
 
 ## 3. Immediate close
 

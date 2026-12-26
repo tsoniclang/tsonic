@@ -1,3 +1,5 @@
+import { kindVoid, kindNever } from "@types/domains/domains";
+import { Type } from "../tree/type.js";
 import { stepped } from "./releases/stepped.js";
 import { constants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
@@ -24,13 +26,21 @@ import { scope } from "./body.js";
 
 function instanceBody(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure, choices: Alternatives): Routine | Refusal {
     const at = siteOf(program, instance.origin);
-    if (instance.form.waits || instance.form.yields) return unsupported("CSHARP", "suspending methods", at);
+    if (instance.form.yields) return unsupported("CSHARP", "sequence producers", at);
     let result = layout.select(program, instance.signature.result);
     if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {
         return unsupported("CSHARP", "method result", at);
     }
     result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
     let routine = new Routine(method, result);
+    if (instance.form.waits) {
+        if (result.runner === "") return unsupported("CSHARP", "async result", at);
+        const payload = program.types.argument(instance.signature.result, 0);
+        const kind = program.types.kind(payload);
+        const inner = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : layout.select(program, payload);
+        if (inner === null) return unsupported("CSHARP", "task payload", at);
+        routine.outcome = inner;
+    }
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
@@ -39,6 +49,7 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
             const name = slot.name;
             return unsupported("CSHARP", "slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
+        if (instance.form.waits && type.keyword === "Fault" && !slot.content.owned()) return unsupported("CSHARP", "borrowed error across suspension", at);
         routine.slots.add(variable(slot, type));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {

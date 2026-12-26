@@ -8,6 +8,7 @@ export class Routine {
     elementBinding: boolean;
     readonly method: uint32;
     readonly result: Type;
+    outcome: Type | null;
     attributes: Attribute[];
     flags: uint32[];
     selectors: uint32[];
@@ -26,6 +27,7 @@ export class Routine {
         this.elementBinding = false;
         this.method = method;
         this.result = result;
+        this.outcome = null;
         this.attributes = [];
         this.flags = [];
         this.selectors = [];

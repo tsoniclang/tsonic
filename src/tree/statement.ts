@@ -55,10 +55,31 @@ export class Jump implements ImplicitlyCopyable {
     constructor(target: Label) { this.target = target; }
 }
 
-export type Statement = Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
+export class Wait implements ImplicitlyCopyable {
+    readonly task: uint32;
+    readonly result: uint32 | null;
+    readonly install: boolean;
+    constructor(task: uint32, result: uint32 | null, install: boolean) {
+        this.task = task;
+        this.result = result;
+        this.install = install;
+    }
+}
+
+export class OnClose implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export class Background implements ImplicitlyCopyable {
+    readonly task: uint32;
+    constructor(task: uint32) { this.task = task; }
+}
+
+export type Statement = Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
 
 export class Try implements ImplicitlyCopyable {
-    constructor() {}
+    readonly handler: uint32 | null;
+    constructor(handler: uint32 | null) { this.handler = handler; }
 }
 
 export class Catch implements ImplicitlyCopyable {

@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { Binary, Cast, type Expression, type Reference } from "../tree/expression.js";
-import { Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
+import { Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
 import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
@@ -21,7 +21,19 @@ function release(value: ReleaseValue): string {
     return call;
 }
 
-export function statement(value: Statement, resultType: Type): string {
+function suspension(value: Background | Wait | OnClose): string {
+    if (is<Background>(value)) return `v${value.task}.Background();`;
+    if (is<Wait>(value)) {
+        const call = `await v${value.task}.Wait(this)`;
+        const result = value.result;
+        if (result === null) return call + ";";
+        return value.install ? `var received = ${call}; v${result}.Set(received);` : `var received = ${call}; v${result} = received;`;
+    }
+    return "} catch (Closed) {";
+}
+
+export function statement(value: Statement, resultType: Type, waits: boolean): string {
+    if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
     if (is<SavedCase>(value)) {
         const name = `saved${value.scope}_${value.operation}`;
         return value.save ? `long ${name} = case${value.scope};` : `case${value.scope} = ${name};`;
@@ -46,23 +58,30 @@ export function statement(value: Statement, resultType: Type): string {
         for (const slot of value.slots) result += ` v${slot}.End();`;
         return result;
     }
-    if (is<Try>(value)) return "try {";
-    if (is<Catch>(value)) return `} catch (Fault caught${value.slot}) { v${value.slot} = caught${value.slot};`;
+    if (is<Try>(value)) {
+        const slot = value.handler;
+        return !waits || slot === null ? "try {" : `bool closing${slot} = Interrupted; try {`;
+    }
+    if (is<Catch>(value)) {
+        const filter = waits ? ` when (closing${value.slot} == Interrupted)` : "";
+        return `} catch (Fault caught${value.slot})${filter} { v${value.slot} = caught${value.slot};`;
+    }
     if (is<Raise>(value)) return `throw v${value.slot};`;
-    if (is<Guard>(value)) return `long way${value.id} = -1; Fault? pending${value.id} = null; try {`;
+    if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : "Fault"}? pending${value.id} = null; try {`;
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
     if (is<Finalize>(value)) {
         const id = value.id;
+        if (waits) return `} catch (global::System.Exception e${id}) when (e${id} is Fault or Closed) { pending${id} = e${id}; } finish${id}: ;`;
         return `} catch (Fault e${id}) { pending${id} = e${id}; } finish${id}: ;`;
     }
     if (is<Resume>(value)) return `if (pending${value.id} != null) throw pending${value.id};`;
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return `#line ${value.line} "${value.path}"`;
-    if (is<Assign>(value)) return assignment(value);
+    if (is<Assign>(value)) return assignment(value, waits);
     if (is<Return>(value)) {
         const slot = value.slot;
-        if (slot === null) return "return;";
+        if (slot === null) return waits ? "return default;" : "return;";
         if (resultType.address) return `return Address.Of(in v${slot});`;
         return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
     }
@@ -77,8 +96,9 @@ function guarded(assign: string, fault: string): string {
     return `try { ${assign} } catch (global::System.OverflowException) { throw new Fault(Messages.${fault}); }`;
 }
 
-function assignment(value: Assign): string {
+function assignment(value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
+    if (waits && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(value.value)});`;
     if (target !== null && target.address) return `${operand(target)} = Address.Of(in ${expression(value.value)});`;
     if (value.install && target !== null) return `${operand(target)}.Set(${expression(value.value)});`;
     if (value.install) return expression(value.value) + ".End();";

@@ -22,8 +22,8 @@ internal readonly unsafe partial struct UnionLoan
 {
     internal readonly uint Tag;
     private readonly void* address;
-    private readonly partial struct Delivery {}
-    private readonly Delivery delivery;
+    internal readonly partial struct Delivery {}
+    internal readonly Delivery delivery;
 
     private UnionLoan(uint tag, void* address)
     {

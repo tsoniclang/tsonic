@@ -1,4 +1,4 @@
-import { kindCallable, kindInterface, kindMap, kindShared, kindMutex } from "@types/domains/domains";
+import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindMutex } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -12,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { blockKind, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { blockKind, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -59,6 +59,12 @@ export class Layout {
         }
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
+        const task = taskType(program, type);
+        if (task !== null) {
+            const inside = program.types.argument(type, 0);
+            if (!program.types.kind(inside).same(kindNever) && !this.element(program, task, inside)) return null;
+            return task;
+        }
         let handle = handleType(program, type);
         if (handle !== null) {
             if (!this.element(program, handle, program.types.argument(type, 0))) return null;

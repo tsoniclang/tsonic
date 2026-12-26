@@ -1,7 +1,7 @@
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindTask, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
@@ -31,7 +31,7 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return kind.same(kindTask) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
 // Follow only in-place ownership. An indirect edge ends the search even
 // when its payload recursively owns this type. Repeated shapes in a diamond
@@ -48,7 +48,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
         const kind = program.types.kind(part);
         if (program.rows.shared(part) || nativeBlock(kind)) {
             result.retained = true;
-            if (program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
+            if (kind.same(kindTask) || program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
                 kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
             if (result.moveOnly) break;
         } else if (kind.same(kindUnion)) {
@@ -68,7 +68,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
 // policy id, distinct from the one inside its closed CLR type.
 function elementType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
-    let part = plainType(kind) ?? handleType(program, type) ?? sequenceType(program, type) ?? tableType(program, type);
+    let part = plainType(kind) ?? taskType(program, type) ?? handleType(program, type) ?? sequenceType(program, type) ?? tableType(program, type);
     if (part === null) {
         if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
         part = program.rows.shared(type) ? new Type("Owner") : aggregateType(program, type);
@@ -95,6 +95,24 @@ export function storage(program: Program, type: TypeId): boolean {
     return aggregateType(program, type).retained;
 }
 
+export function taskType(program: Program, type: TypeId): Type | null {
+    if (!program.types.kind(type).same(kindTask)) return null;
+    const inner = program.types.argument(type, 0);
+    const kind = program.types.kind(inner);
+    const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : elementType(program, inner);
+    if (part === null || part.keyword === "Fault" || part.handle === "Guard") return null;
+    const args = `${part.keyword}, ${policy(part)}`;
+    let result = new Type(`Job<${args}>`);
+    result.runner = `Execution<${args}>`;
+    result.policy = part.handle === "" ? part.policy : null;
+    result.retained = true;
+    result.moveOnly = true;
+    result.textElement = part.keyword === "Text" || part.textElement;
+    result.smallElement = part.small() || part.smallElement;
+    result.elementHandle = part.handle;
+    return result;
+}
+
 export function sequenceType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
@@ -118,7 +136,7 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
 export function armType(program: Program, arm: TypeId): Type {
     const plain = plainType(program.types.kind(arm));
     if (plain !== null) return plain;
-    return handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??
+    return taskType(program, arm) ?? handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??
         aggregateType(program, arm);
 }
 

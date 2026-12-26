@@ -51,6 +51,17 @@ all closed synchronous cases and the new target features. Report an unfinished
 cost case with the compiler diagnostic. Small inline array placement
 is a performance choice subject to measurements after semantic coverage.
 
+### Task work in slice 6
+
+The task wrapper, thread loop, completion registration, background handoff,
+immediate close chain and stable activation storage are written. The native
+recipient currently requires a late result that allows off-thread disposal.
+Integrating actual native calls, worker entries, generated producers, hosted
+exports, borrowed errors and measuring slot placement are still open.
+Check nested close, redirecting finalizers and all shared suspension cases
+in the deferred round. Individual .NET probes do not establish end-to-end
+program behavior.
+
 ### Current implementation limits for target access
 
 C# consumes `Bound.check(test)` and typed attribute requests. Only alignment
