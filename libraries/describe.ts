@@ -12,7 +12,6 @@ import { locate, resolve } from "./find";
 
 export class Library {
     readonly module: string;
-    instance: string;
     content: string;
     items: Item[];
     omissions: Omission[];
@@ -23,7 +22,6 @@ export class Library {
     error: string;
     constructor(module: string) {
         this.module = module;
-        this.instance = "net11.0";
         this.content = "";
         this.items = [];
         this.omissions = [];

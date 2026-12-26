@@ -105,3 +105,15 @@ export function main(): void {
     if (result.get(512) !== 12 || previous.get(0) !== 2) throw new Error("wide");
 }`);
 });
+
+test("a file-declared pointer handle remains a typed address through a copied record", () => {
+    client("pointers", `import { pointer } from "@tsonic/pointers";
+export function main(): void {
+    let values: int32[] = [42];
+    const p = unsafe(() => pointer<int32>(values.slice(0)));
+    const record = { address: p };
+    const other = copy(record);
+    unsafe(() => other.address.write(8));
+    if (unsafe(() => record.address.read()) !== 8) throw new Error("handle");
+}`);
+});

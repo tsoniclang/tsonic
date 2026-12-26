@@ -1,3 +1,4 @@
+import { assemblyInstance } from "../src/layout/platform";
 import { Answer } from "@command/project/answer";
 import { Library } from "../libraries/describe";
 import { Item } from "../libraries/links";
@@ -28,7 +29,7 @@ function references(lib: Library, declared: mut<Set<string>>, answer: mut<Answer
     for (const row of lib.references) {
         if (row.type) {
             writing = declared.add(row.id);
-            if (writing) answer.module(lib.instance, "reference/" + row.id, row.link.owner, lib.content);
+            if (writing) answer.module(assemblyInstance, "reference/" + row.id, row.link.owner, lib.content);
         }
         if (writing) item(row, answer);
     }
@@ -42,7 +43,7 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
     for (const lib of modules) references(lib, declared, answer);
     let published = new Set<string>();
     for (const lib of modules) {
-        answer.module(lib.instance, lib.module, lib.module, lib.content);
+        answer.module(assemblyInstance, lib.module, lib.module, lib.content);
         for (const row of lib.references) if (row.type) answer.refer(row.name, row.id);
         let writing = true;
         for (const row of lib.items) {

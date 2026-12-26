@@ -1,3 +1,6 @@
+// Package instance reserved by the command for assembly descriptions.
+export const assemblyInstance = "net11.0";
+
 export function className(module: string): string {
     let name = "";
     for (const code of module) {

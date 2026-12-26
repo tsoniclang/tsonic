@@ -1,4 +1,4 @@
-import { className } from "./platform.js";
+import { assemblyInstance, className } from "./platform.js";
 import { separate } from "./size.js";
 import { fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
@@ -242,7 +242,8 @@ export function handleType(program: Program, type: TypeId): Type | null {
 
 export function clrHandle(program: Program, id: TypeId): boolean {
     const row = program.rows.classLayout(id);
-    return row !== null && row.form.external !== null && nativeHandle(program, id);
+    if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
+    return program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
 }
 
 export function managedType(): Type {

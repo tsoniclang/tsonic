@@ -400,3 +400,8 @@ value in a stable native slot before lending it. The wrapper awaits the
 published task, then releases each stored value before its slot in reverse
 input order. Closing a publication closes its producer before cancellation
 is delivered. No pointer into a managed async frame crosses a wait.
+
+The command assigns assembly descriptions the package instance defined
+by assemblyInstance. Select Managed for a handle declared in that instance.
+File declarations also have external IDs. They retain their provider's
+typed representation, including pointers stored in copied records.

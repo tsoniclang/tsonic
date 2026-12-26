@@ -1,3 +1,4 @@
+import { assemblyInstance } from "../src/layout/platform";
 import { Providers } from "./providers";
 import { realpathSync } from "node:fs";
 import { Answer } from "@command/project/answer";
@@ -56,7 +57,7 @@ export class References {
                 missing.set(space, lib.error);
                 continue;
             }
-            instances.set(space, lib.instance);
+            instances.set(space, assemblyInstance);
             this.modules.add(move(lib));
         }
         publish(this.modules, answer);

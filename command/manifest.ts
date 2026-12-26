@@ -1,3 +1,4 @@
+import { assemblyInstance } from "../src/layout/platform";
 import type { References } from "./describe";
 import { content } from "../libraries/packages/digest";
 import { listed, quoted } from "@command/output/json";
@@ -16,7 +17,7 @@ export function manifestText(project: CSharpProject, refs: References, program: 
         packages.add(`{"id":${quoted(item.key)},"digest":${quoted(item.value)}}`);
     }
     for (const module of refs.modules) {
-        const id = module.instance + "/" + module.module;
+        const id = assemblyInstance + "/" + module.module;
         const digest = content(module.content.toBytes());
         packages.add(`{"id":${quoted(id)},"digest":${quoted(digest)}}`);
     }
