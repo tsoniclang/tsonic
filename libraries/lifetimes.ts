@@ -7,7 +7,7 @@ export class Loans {
     private receiver: string;
     error: string;
 
-    constructor(j: Json, inputs: uint32) {
+    constructor(j: Json, inputs: uint32, parent: uint32) {
         this.sources = new Map<string, string>();
         this.only = "";
         this.receiver = "";
@@ -34,6 +34,13 @@ export class Loans {
             }
             this.only = this.only.isEmpty ? name : "?";
             if (name === "this") { this.receiver = name; }
+        }
+        if (!this.receiver.isEmpty) {
+            for (const param of j.children(j.get(j.get(parent, "generics"), "params"))) {
+                if (j.get(j.get(param, "kind"), "lifetime") === 0) { continue; }
+                const name = j.field(param, "name");
+                if (!this.sources.has(name)) { this.sources.set(name, this.receiver); }
+            }
         }
     }
 

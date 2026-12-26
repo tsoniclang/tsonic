@@ -61,7 +61,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         item.link.conversions.add(input.conversion);
         const generic = j.field(parameter(j, pair), "generic");
         const carried = !generic.isEmpty && generic !== "Self" && item.link.result === spelling(generic);
-        effects(item, input, position, receiver, name === origin || carried);
+        effects(item, input, position, receiver, carried || (" | " + origin + " | ").contains(" | " + name + " | "));
         if (!receiver) { position += 1; }
     }
     return args.join(", ");

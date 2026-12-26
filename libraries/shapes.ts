@@ -359,7 +359,7 @@ function iterator(lib: mut<Library>, forms: Forms, home: Home, type: string): vo
     const inner = forms.doc.inner(home.item);
     for (const id of j.children(j.get(inner, "impls"))) {
         const impl = forms.doc.inner(forms.doc.item(j.text(id)));
-        if (family(nativePath(forms.doc, j.get(impl, "trait"))) !== "Iterator") { continue; }
+        if (family(forms.doc, j.get(impl, "trait")) !== "Iterator") { continue; }
         if (j.kind(j.get(impl, "blanket_impl")) !== "null" || j.field(impl, "is_negative") === "true") { continue; }
         for (const ref of j.children(j.get(impl, "items"))) {
             const row = forms.doc.item(j.text(ref));

@@ -18,6 +18,11 @@ pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
 pub struct Pair { pub left: i32, pub right: i32 }
 pub struct View<'a> { item: &'a Pair }
 pub fn as_view<'a>(x: &'a Pair) -> View<'a> { View { item: x } }
+pub struct Both<'a, 'b>(&'a Pair, &'b Pair);
+pub fn both<'a, 'b>(x: &'a Pair, y: &'b Pair) -> Both<'a, 'b> { Both(x, y) }
+pub fn interval() -> std::ops::Range<usize> { 1..4 }
+pub fn count() -> std::num::NonZero<usize> { std::num::NonZero::new(2).unwrap() }
+pub fn text(x: &str) -> std::borrow::Cow<'_, str> { std::borrow::Cow::Borrowed(x) }
 pub struct Counter(i32);
 impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<i32> { None } }
 impl Pair { pub fn first(&self) -> i32 { self.left } }
@@ -172,6 +177,10 @@ export function main(): void {
         "export declare function missing(): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
+        "export declare function both(x: Pair, y: Pair): origins<Both, x | y>;",
+        "export declare function interval(): { start: uint64; end: uint64 };",
+        "export declare function count(): uint64;",
+        "export declare function text(x: string): string;",
         "export declare function offsets(i: uint64): { first: uint64; second: int64 } | null;",
         "export declare function sized<T>(x: T): borrow<T, x>;",
         "export declare function maybe(x: Pair): borrow<Pair | null, x>;",
