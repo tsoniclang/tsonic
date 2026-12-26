@@ -288,14 +288,15 @@ command and compiler version in the report.
 | `MOJO_LINK` | Match the native signature, effects, conversions and type bounds. |
 | `MOJO_ATTRIBUTE` | Check the type’s layout or the [C entry point](../mojo/limits.md#use-native-attributes). |
 | `MOJO_EXPORT` | Select distinct concrete functions that Mojo callers can use. |
-| `CSHARP_PROJECT` | Check the SDK project, required properties, project references and restore output. |
+| `CSHARP_PROJECT` | Check the SDK project and restore output. For a missing or invalid pattern reader, reinstall the C# compiler. |
 | `CSHARP_VERSION` | Check the SDK, target framework and reference pack [selected for the project](../csharp/build.md). |
 | `CSHARP_METADATA` | Check that the referenced assemblies exist and can be read. |
 | `CSHARP_LINK` | Supply the matching native implementation, namespace and project reference. |
 | `CSHARP_EXPORT` | Check the selected name and the [public input and result types](../csharp/limits.md#check-the-boundary). |
-| `CSHARP_UNSUPPORTED` | Check the native operation or attribute. Reinstall the compiler if its reader inventory is invalid. |
+| `CSHARP_ATTRIBUTE` | Check the [C signature](../csharp/limits.md#export-a-c-symbol) for `cname` or the [CLR declaration](../csharp/limits.md#give-metadata-a-distinct-owner) that receives the attribute. |
+| `CSHARP_INTERNAL` | Report a C# backend failure with the command, version, source and any reported offset. |
 | `RUST_VERSION` | Check the edition, minimum Rust version, runtime crate and documentation format. |
-| `RUST_LINK` | Check the Cargo entry, features, lockfile, type bounds and native signature. |
+| `RUST_LINK` | Check the Cargo entry, features, lockfile, type bounds and [native signature](../rust/limits.md#adapt-a-native-signature). |
 | `RUST_ATTRIBUTE` | Check the marker, its placement, alignment and any C calling convention. |
 | `RUST_EXPORT` | Select distinct concrete functions from the library modules. |
 | `RUST_INTERNAL` | Report the Rust compiler failure with the module and offset if available. |

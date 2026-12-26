@@ -29,10 +29,21 @@ innermost wait and runs the necessary cleanup.
 | `Task<T>` | Await the public `Task<T>` after converting the result type. |
 | A failure | A synchronous call can throw. A task can fail when awaited. |
 
-A public method needs an owned result. Return a value or copy the
-contents if the program otherwise returns a loan into another object.
-Keep any copy within the type’s copying rules. Do not hold a CLR `ref`
-across an asynchronous call.
+A public method can return borrowed text. The caller receives a
+`string` copied before the source is released. A returned record can
+also contain a borrowed scalar, which the caller gets by value.
+Such a record can only cross this boundary as a result. For other
+loans, return an owned value or make a copy where the type permits it.
+
+A callback used only during a call can borrow a delegate. An interface
+with a single consuming method can take ownership of the delegate.
+A CLR `ref` cannot survive across a suspended task. For an asynchronous
+operation, pass the initial value and return the updated value.
+
+If two arms of a union have the same CLR type, a caller cannot select
+the arm by type. Export a separate function for each arm. When
+importing a .NET tuple with eight or more elements, expose a named
+record instead.
 
 ## Use memory and attributes
 
@@ -99,12 +110,13 @@ implementation in the common file.
 
 | Code | What to check |
 | --- | --- |
-| `CSHARP_PROJECT` | Keep one SDK project in the package root. Check the properties, provider references and restore output. |
+| `CSHARP_PROJECT` | Keep one SDK project in the package root. Check the properties, provider references and restore output. For a missing or invalid pattern reader, reinstall the matching compiler. |
 | `CSHARP_VERSION` | Check the selected .NET 11 SDK, reference pack and target framework. |
 | `CSHARP_METADATA` | Check the assembly named in the message and its references. Restore or rebuild the missing input. |
 | `CSHARP_LINK` | Supply one native implementation matching the declaration, including conversions and callback types. |
-| `CSHARP_UNSUPPORTED` | Check the requested native operation or attribute. For an invalid reader inventory, reinstall the matching compiler. |
-| `CSHARP_EXPORT` | Select a concrete public function with an owned result and representable inputs. |
+| `CSHARP_ATTRIBUTE` | Check the [C entry](#export-a-c-symbol) and its scalar signature, or the [owner of the metadata](#give-metadata-a-distinct-owner) and the allowed attribute targets. |
+| `CSHARP_INTERNAL` | The backend API uses this code for a compiler failure. Report the command, version, source and any offset the command prints. |
+| `CSHARP_EXPORT` | Check that the public inputs and result can cross the [managed boundary](#check-the-boundary). |
 | `LINK10` | A declaration in an imported library has no Tsonic form. Expose a smaller operation. |
 | `EXTERNAL02` | Match the external rules to the declaration. |
 

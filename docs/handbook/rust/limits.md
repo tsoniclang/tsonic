@@ -62,6 +62,25 @@ Rust rejects [GPU imports](../gpu/first.md) at compile time. Importing
 a [Mojo-specific file](../modules/targets.md) and supply a CPU
 implementation in the common file.
 
+## Adapt a native signature
+
+For a [Rust import](libraries.md), the reader names tuple fields
+`first` through `twelfth`. Larger tuples need a named struct. A
+`LINK10` diagnostic at an import can also mean that a Rust type
+has no direct Tsonic equivalent. Use a [Rust wrapper](native-files.md)
+to preserve the information the caller needs.
+
+| Rust type | What the wrapper can expose |
+| --- | --- |
+| `Option<Option<T>>` | Distinguish `None`, `Some(None)` and `Some(Some(value))` inside the wrapper. Return a tag and the value when present. |
+| `Vec<()>` | Return the length. The elements carry no data. |
+| `Result<Result<T, E>, F>` | Combine the errors into one error type and return one `Result`. |
+
+A native generic type can also cause `RUST_LINK` if a type argument
+needs Tsonic cleanup. Even a marker parameter can cause this error.
+Expose a wrapper without that parameter and keep cleanup with the
+Tsonic owner.
+
 ## Read a refusal
 
 | Code | What to check |
