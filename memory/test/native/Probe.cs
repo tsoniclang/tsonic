@@ -3,20 +3,23 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-static unsafe class Probe
+static class Probe
 {
     const uint expected = 16 * 1024 * 1024;
     static uint Provider()
     {
         var (data, length) = index.listMemory<byte>(expected, 1);
-        NativeMemory.Free((void*)data);
+        unsafe { NativeMemory.Free((void*)data); }
         return length;
     }
 
     static uint Direct()
     {
-        void* data = NativeMemory.AllocZeroed(expected, 1);
-        NativeMemory.Free(data);
+        unsafe
+        {
+            void* data = NativeMemory.AllocZeroed(expected, 1);
+            NativeMemory.Free(data);
+        }
         return expected;
     }
 
@@ -31,17 +34,20 @@ static unsafe class Probe
         try
         {
             if (count != 32) throw new Exception();
-            foreach (nint slot in new ReadOnlySpan<nint>((void*)data, 32))
-                if (slot != 0) throw new Exception("Descriptor was not empty");
+            unsafe
+            {
+                foreach (nint slot in new ReadOnlySpan<nint>((void*)data, 32))
+                    if (slot != 0) throw new Exception("Descriptor was not empty");
+            }
         }
-        finally { NativeMemory.Free((void*)data); }
+        finally { unsafe { NativeMemory.Free((void*)data); } }
         _ = index.arrayMemory<int, Empty>(0, 0, 0);
         var small = index.arrayMemory<Half, Three>(3, 2, 3);
         ((Span<Half>)small).Fill((Half)7);
         if (small[2] != (Half)7) throw new Exception();
         var (fixedData, length) = index.arrayMemory<int,(nint,uint)>(1025, 0, 1025);
         if (length != 1025 || fixedData == 0) throw new Exception();
-        NativeMemory.Free((void*)fixedData);
+        unsafe { NativeMemory.Free((void*)fixedData); }
         try { index.arrayMemory<int, Empty>(1, 0, 2); throw new Exception(); }
         catch (InvalidOperationException) { }
         Measure(16);

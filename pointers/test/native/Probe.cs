@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using static tsonic.pointers.index;
 
-static unsafe class Probe
+static class Probe
 {
     static int claims;
 
@@ -21,8 +21,13 @@ static unsafe class Probe
 
     static void Descriptors()
     {
-        var first = heapAllocate<nint>(3, &Copy, &End);
-        var next = heapAllocate<nint>(6, &Copy, &End);
+        Pointer<nint> first, next;
+        // Both callbacks are static and live until both blocks have been freed.
+        unsafe
+        {
+            first = heapAllocate<nint>(3, &Copy, &End);
+            next = heapAllocate<nint>(6, &Copy, &End);
+        }
         first.write(7);
         first.offset(1).write(8);
         first.offset(2).write(9);
@@ -45,13 +50,16 @@ static unsafe class Probe
         var empty = heapAllocate<byte>(0);
         if (view(empty, 0) != (0, 0) || edit(empty, 0, 0) != (0, 0)) throw new Exception();
         freeBlock(empty, 0);
-        int* items = stackalloc int[] { 1, 2, 3 };
-        var suffix = pointer<int>(((nint)(items + 1), 2));
-        var last = suffix.offset(1);
-        last.write(42);
-        if (last.offset(-1).read() != 2 || items[2] != 42) throw new Exception();
-        var (address, length) = edit(suffix, 1, 1);
-        if (length != 1 || *(int*)address != 42) throw new Exception();
+        unsafe
+        {
+            int* items = stackalloc int[] { 1, 2, 3 };
+            var suffix = pointer<int>(((nint)(items + 1), 2));
+            var last = suffix.offset(1);
+            last.write(42);
+            if (last.offset(-1).read() != 2 || items[2] != 42) throw new Exception();
+            var (address, length) = edit(suffix, 1, 1);
+            if (length != 1 || *(int*)address != 42) throw new Exception();
+        }
         var aligned = heapAllocate<Int128>(2);
         if ((view(aligned, 0).Item1 & 15) != 0) throw new Exception("Alignment");
         freeBlock(aligned, 2);
@@ -59,8 +67,8 @@ static unsafe class Probe
 
     const uint expected = 65536;
     static Pointer<uint> source, target;
-    static uint* input;
-    static uint* output;
+    unsafe static uint* input;
+    unsafe static uint* output;
 
     static uint Provider()
     {
@@ -70,8 +78,8 @@ static unsafe class Probe
 
     static uint Direct()
     {
-        NativeMemory.Copy(input, output, expected * sizeof(uint));
-        return output[expected - 1];
+        unsafe { NativeMemory.Copy(input, output, expected * sizeof(uint)); }
+        unsafe { return output[expected - 1]; }
     }
 
     static void Main()
@@ -83,9 +91,9 @@ static unsafe class Probe
         try
         {
             for (uint i = 0; i < expected; ++i) source.offset(i).write(i + 1);
-            input = (uint*)view(source, expected).Item1;
+            unsafe { input = (uint*)view(source, expected).Item1; }
             if (Provider() != expected) throw new Exception("Copy");
-            output = (uint*)edit(target, 0, expected).Item1;
+            unsafe { output = (uint*)edit(target, 0, expected).Item1; }
             for (uint i = 0; i < expected; ++i)
                 if (target.offset(i).read() != i + 1) throw new Exception("Contents");
             Measure(500);

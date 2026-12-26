@@ -3,13 +3,13 @@ namespace tsonic.memory;
 using System;
 using System.Runtime.InteropServices;
 
-public static unsafe class index
+public static class index
 {
     // The generic ABI can include descriptors. Their null state owns no claim.
     private static (nint, uint) Reserve<T>(uint count) where T : unmanaged
     {
         if (count == 0) return (0, 0);
-        return ((nint)NativeMemory.AllocZeroed(count, (nuint)sizeof(T)), count);
+        unsafe { return ((nint)NativeMemory.AllocZeroed(count, (nuint)sizeof(T)), count); }
     }
 
     public static (nint, uint) listMemory<T>(uint count, byte kind) where T : unmanaged

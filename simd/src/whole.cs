@@ -4,27 +4,31 @@ using System;
 using System.Numerics;
 using System.Runtime.Intrinsics;
 
-public static unsafe class whole
+// The verified count covers both inputs and the fresh result. Vector loads stop before the scalar tail.
+public static class whole
 {
     public static R intersection<T,A,B,R>(A a, B b, uint count) where T : unmanaged, IBinaryInteger<T>
         where A : unmanaged where B : unmanaged where R : unmanaged
     {
         R value = default;
-        var result = vector.Output<T,R>(&value, count);
-        var xData = vector.Data<T,A>(&a);
-        var yData = vector.Data<T,B>(&b);
-        uint i = 0;
-        if (Vector128.IsHardwareAccelerated && Vector128<T>.IsSupported)
+        unsafe
         {
-            uint width = (uint)Vector128<T>.Count;
-            for (; count - i >= width; i += width)
+            var result = vector.Output<T,R>(&value, count);
+            var xData = vector.Data<T,A>(&a);
+            var yData = vector.Data<T,B>(&b);
+            uint i = 0;
+            if (Vector128.IsHardwareAccelerated && Vector128<T>.IsSupported)
             {
-                var left = Vector128.Load(xData + i);
-                var right = Vector128.Load(yData + i);
-                (left & right).Store(result + i);
+                uint width = (uint)Vector128<T>.Count;
+                for (; count - i >= width; i += width)
+                {
+                    var left = Vector128.Load(xData + i);
+                    var right = Vector128.Load(yData + i);
+                    (left & right).Store(result + i);
+                }
             }
+            for (; i < count; ++i) result[i] = xData[i] & yData[i];
         }
-        for (; i < count; ++i) result[i] = xData[i] & yData[i];
         return value;
     }
 
@@ -32,16 +36,19 @@ public static unsafe class whole
         where A : unmanaged where R : unmanaged
     {
         R value = default;
-        var result = vector.Output<T,R>(&value, count);
-        var xData = vector.Data<T,A>(&a);
-        uint i = 0;
-        if (Vector128.IsHardwareAccelerated && Vector128<T>.IsSupported)
+        unsafe
         {
-            uint width = (uint)Vector128<T>.Count;
-            for (; count - i >= width; i += width)
-                (Vector128.Load(xData + i) << (int)distance).Store(result + i);
+            var result = vector.Output<T,R>(&value, count);
+            var xData = vector.Data<T,A>(&a);
+            uint i = 0;
+            if (Vector128.IsHardwareAccelerated && Vector128<T>.IsSupported)
+            {
+                uint width = (uint)Vector128<T>.Count;
+                for (; count - i >= width; i += width)
+                    (Vector128.Load(xData + i) << (int)distance).Store(result + i);
+            }
+            for (; i < count; ++i) result[i] = xData[i] << (int)distance;
         }
-        for (; i < count; ++i) result[i] = xData[i] << (int)distance;
         return value;
     }
 
@@ -49,25 +56,28 @@ public static unsafe class whole
         where A : unmanaged where B : unmanaged where R : unmanaged
     {
         R value = default;
-        var result = vector.Output<T,R>(&value, count);
-        var xData = vector.Data<T,A>(&a);
-        var yData = vector.Data<T,B>(&b);
-        uint i = 0;
-        if (Vector128.IsHardwareAccelerated && Vector128<T>.IsSupported)
+        unsafe
         {
-            uint width = (uint)Vector128<T>.Count;
-            for (; count - i >= width; i += width)
+            var result = vector.Output<T,R>(&value, count);
+            var xData = vector.Data<T,A>(&a);
+            var yData = vector.Data<T,B>(&b);
+            uint i = 0;
+            if (Vector128.IsHardwareAccelerated && Vector128<T>.IsSupported)
             {
-                var left = Vector128.Load(xData + i);
-                var right = Vector128.Load(yData + i);
-                Vector128.AddSaturate(left, right).Store(result + i);
+                uint width = (uint)Vector128<T>.Count;
+                for (; count - i >= width; i += width)
+                {
+                    var left = Vector128.Load(xData + i);
+                    var right = Vector128.Load(yData + i);
+                    Vector128.AddSaturate(left, right).Store(result + i);
+                }
             }
-        }
-        for (; i < count; ++i)
-        {
-            var x = Int128.CreateChecked(xData[i]);
-            var y = Int128.CreateChecked(yData[i]);
-            result[i] = T.CreateSaturating(x + y);
+            for (; i < count; ++i)
+            {
+                var x = Int128.CreateChecked(xData[i]);
+                var y = Int128.CreateChecked(yData[i]);
+                result[i] = T.CreateSaturating(x + y);
+            }
         }
         return value;
     }
