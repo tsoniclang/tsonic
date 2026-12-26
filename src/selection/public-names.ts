@@ -57,7 +57,7 @@ export class Names {
         const layout = program.rows.classLayout(id);
         const alias = this.shared.alias(id);
         const code = this.shared.code(id);
-        const kind = handle ? "reference" : layout === null ? "record" : "class";
+        const kind = handle ? (program.rows.shared(id) ? "reference" : "owner") : layout === null ? "record" : "class";
         const raw = layout !== null ? layout.name : alias !== null ? alias.name : "Record_" + code;
         const origin = layout !== null ? layout.origin : alias !== null ? alias.origin : null;
         const at = origin === null ? null : siteOf(program, origin);

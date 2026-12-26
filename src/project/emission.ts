@@ -89,9 +89,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (layout.widths.has(0)) used.collections = true;
     publicRuntime(selection, used);
     if (selection.main === null && used.text) used.boundary = true;
-    if (handles) used.records = true;
+    if (handles) { used.records = true; used.objects = true; }
     let project = new CSharpProject(runtimeFiles(used));
-    if (handles) project.runtime.add("storage/Handles.cs");
+    if (handles) addHandles(project, selection);
     if (used.reader) {
         if (options.reader.count === 0) return refused(new Refusal("CSHARP_PROJECT", "Missing dynamic pattern reader. Reinstall the C# command or set TSONIC_CSHARP_RUNTIME to a prepared runtime containing reader/files.txt.", null));
         let known = new Set<string>();
@@ -188,4 +188,14 @@ function preparePublications(selection: Selection, layout: mut<Layout>, tree: mu
         }
     }
     return handles;
+}
+
+function addHandles(project: mut<CSharpProject>, selection: Selection): void {
+    project.runtime.add("storage/Handles.cs");
+    for (const row of selection.publications) {
+        for (const type of row.types) if (type.category === "reference") {
+            project.runtime.add("storage/ReferenceHandles.cs");
+            return;
+        }
+    }
 }

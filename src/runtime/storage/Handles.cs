@@ -1,90 +1,74 @@
 using System;
-using System.Collections.Generic;
 
 namespace Tsonic.Generated;
 
 internal unsafe partial struct Owner
 {
     internal readonly nint Identity => (nint)pointer;
-    static partial void Forget(nint address) => HandleCell.Forget(address);
 }
 
-// The weak entry survives a transfer into Tsonic. Free removes it before
-// reuse of the address. Only native ownership, never a weak entry, permits access.
-internal sealed class HandleCell
+// An occupied slot can contain the all-zero value. The allocation itself
+// records occupancy, independently of the representation of T.
+internal sealed class HandleCell<T>(string name, object? sharedGate = null) where T : unmanaged
 {
-    private static readonly Dictionary<nint, WeakReference<object>> publicOwners = new();
+    private readonly object gate = sharedGate ?? new object();
     private Owner slot;
     private int loans;
+    private ref T Value => ref slot.Data<T>();
 
-    internal static void Forget(nint address)
+    internal void Attach(T value)
     {
-        lock (publicOwners) publicOwners.Remove(address);
-    }
-
-    internal static T Receive<T>(Owner value, Func<T> create, Func<T, HandleCell> cell) where T : class
-    {
-        lock (publicOwners)
+        lock (gate)
         {
-            nint key = value.Identity;
-            if (key == 0) throw new InvalidOperationException("Empty reference");
-            T target;
-            if (publicOwners.TryGetValue(key, out var weak) && weak.TryGetTarget(out var live)) target = (T)live;
-            else
-            {
-                target = create();
-                publicOwners[key] = new WeakReference<object>(target);
-            }
-            var state = cell(target);
-            if (state.slot.Identity == 0) state.slot = Owner.Create<Owner>();
-            else if (state.Value.Identity != 0) throw new InvalidOperationException("Duplicate owner");
-            state.Value = value;
-            return target;
+            if (slot.Identity != 0) throw new InvalidOperationException("Duplicate owner");
+            slot = Owner.Create<T>();
+            Value = value;
         }
     }
 
-    private ref Owner Value => ref slot.Data<Owner>();
-
     internal Lease Acquire(bool exclusive)
     {
-        lock (publicOwners)
+        lock (gate)
         {
-            if (loans < 0 || (exclusive && loans != 0)) throw new InvalidOperationException("Reference in use");
-            if (slot.Identity == 0 || Value.Identity == 0) throw new ObjectDisposedException("Reference");
+            if (slot.Identity == 0) throw new ObjectDisposedException(name);
+            if (loans < 0 || (exclusive && loans != 0)) throw new InvalidOperationException(name + " in use");
             var lease = new Lease(this);
             loans = exclusive ? -1 : checked(loans + 1);
             return lease;
         }
     }
 
-    internal Owner Detach()
+    private T Take()
     {
-        lock (publicOwners)
+        T value = Value;
+        slot.End();
+        return value;
+    }
+
+    internal bool Detach(out T value)
+    {
+        lock (gate)
         {
-            if (loans != 0) throw new InvalidOperationException("Reference in use");
-            if (slot.Identity == 0) return default;
-            var value = Value.Take();
-            slot.End();
-            return value;
+            if (slot.Identity == 0) { value = default; return false; }
+            if (loans != 0) throw new InvalidOperationException(name + " in use");
+            value = Take();
+            return true;
         }
     }
 
-    internal sealed class Lease : IDisposable
+    internal sealed class Lease(HandleCell<T> state) : IDisposable
     {
-        private readonly HandleCell state;
-        internal Lease(HandleCell state) => this.state = state;
-        internal ref Owner Value => ref state.Value;
-        internal Owner Take()
+        internal ref T Value => ref state.Value;
+        internal T Take()
         {
-            lock (publicOwners) return Value.Take();
+            lock (state.gate) return state.Take();
         }
         public void Dispose()
         {
-            lock (publicOwners)
+            lock (state.gate)
             {
                 if (state.loans > 0) --state.loans;
                 else state.loans = 0;
-                if (state.loans == 0 && Value.Identity == 0) state.slot.End();
             }
         }
     }

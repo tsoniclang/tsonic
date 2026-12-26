@@ -67,3 +67,19 @@ for a required operation is a compiler defect. C# has no pending cases.
   at a binding the metadata cannot establish.
 * Shared part 15 specifies immediate close on C#, Mojo and Rust. The [decision record](../decisions.md)
   distinguishes project choices still awaiting review.
+
+## Calling a Tsonic library from C#
+
+[Part 1](lld/01-output.md#5-public-clr-signatures-for-030) defines the public
+forms. A limitation here does not restrict a call between Tsonic functions.
+
+| Boundary | Reason and usable alternative |
+| --- | --- |
+| Direct class with a drop hook or private field in its owned contents, no loans or finish obligations | The sealed handle owns one native value. Dispose it or transfer it. There is no finalizer to run a forgotten hook. |
+| Nested owner, mandatory completion, loan in a handle | Copying duplicates a duty or outlives its source. Pass a separate handle, use a data snapshot or finish in a Tsonic wrapper. |
+| Native provider type | The provider controls its representation. Keep it behind a function that returns ordinary data. |
+| Recursive data, borrowed fields, mutable results | A copied CLR record cannot preserve recursive layout or a loan. Use IDs for links, pass fields separately and return owned values. A copied scalar read field is output only. |
+| Slice result, text position, pattern or match | Return an owned list, scalar offset, pattern text or captured text. |
+| Shared or weak owner, atomic or mutex | Keep synchronization and reference counts in Tsonic. Export operations on a handle. |
+| Task or cursor input | Await the task or materialize the sequence as an array first. |
+| Function or interface outside the supported delegate inputs | Dispatch or capture ownership stays in Tsonic. Return data or take an immediate callback. |

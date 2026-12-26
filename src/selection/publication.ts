@@ -1,3 +1,4 @@
+import { PublicOwnership } from "./public-ownership.js";
 import type { Body } from "@core/bodies/body";
 import { textOfType } from "@program/types/type-text";
 import type { Verified } from "@core/bodies/verified";
@@ -103,7 +104,7 @@ function completesInline(code: Verified): boolean {
     return true;
 }
 
-function publication(shapes: Shapes, entry: Entry, names: Names): Publication | Refusal {
+function publication(shapes: Shapes, entry: Entry, names: Names, ownership: PublicOwnership): Publication | Refusal {
     const program: borrow<Program> = shapes.program;
     const instance = program.rows.instances.at(entry.instance);
     const at = siteOf(program, instance.origin);
@@ -111,7 +112,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names): Publication | 
     const module = program.rows.modules.at(entry.root).name;
     const owner = names.owner(module);
     const read = sig.content.read();
-    let forms = new Forms(`${module} ${entry.name} result`, at, names);
+    let forms = new Forms(`${module} ${entry.name} result`, at, names, ownership);
     if (sig.receiver || sig.content.mutable()) {
         return forms.error(program, sig.result, "A mutable result or implicit receiver cannot escape to a CLR caller. Return an owned value and pass the receiver explicitly.");
     }
@@ -123,6 +124,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names): Publication | 
     if (!identifier(entry.name) || entry.name.startsWith("Encoded_")) {
         row.native = "Encoded" + encoded(entry.name);
     }
+    if (read && result.handleId !== null) return forms.error(program, payload, "A borrowed owner cannot become a CLR owner. Return an owned handle or a snapshot.");
     if (read && !result.type.scalar && !program.types.kind(sig.result).same(kindString) &&
         !(ownStruct(program, sig.result) && program.copies(sig.result) && !result.type.indirect)) {
         return forms.error(program, sig.result, "Return an owned value or a read of text, a scalar or a small copyable record.");
@@ -142,7 +144,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names): Publication | 
             hostInput(program, input.type, input.content) ?? forms.boundary(shapes, input.type);
         if (field !== null && !field.type.item.isEmpty) return forms.error(program, input.type, remedy(program, input.type));
         if (field === null || field.native === "void" || field.exportOnly) {
-            return forms.error(program, input.type, "Pass an owned value with a public CLR representation.");
+            return forms.error(program, input.type, "An output-only field cannot be constructed from a CLR argument. Pass its data by value and construct the view in the function.");
         }
         if (slice) { row.inputs.add(field); continue; }
         if (field.type.table && !input.content.mutable()) field.native = field.spelling;
@@ -166,16 +168,17 @@ function publication(shapes: Shapes, entry: Entry, names: Names): Publication | 
 export function publications(shapes: Shapes, entries: List<Entry>): Publication[] | Refusal {
     if (rowCount(entries) === 0) return [];
     let names = new Names(shapes.program, entries);
-    const first = selected(shapes, entries, names);
+    const ownership = new PublicOwnership(shapes.program);
+    const first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) return first;
-    if (names.qualify(first)) return selected(shapes, entries, names);
+    if (names.qualify(first)) return selected(shapes, entries, names, ownership);
     return move(first);
 }
 
-function selected(shapes: Shapes, entries: List<Entry>, names: Names): Publication[] | Refusal {
+function selected(shapes: Shapes, entries: List<Entry>, names: Names, ownership: PublicOwnership): Publication[] | Refusal {
     let rows: Publication[] = [];
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-        const row = publication(shapes, rowAt(entries, i), names);
+        const row = publication(shapes, rowAt(entries, i), names, ownership);
         if (is<Refusal>(row)) return row;
         rows.add(move(row));
     }
@@ -185,6 +188,7 @@ function selected(shapes: Shapes, entries: List<Entry>, names: Names): Publicati
 // A projection is a value copy. Identity, hooks and loans cannot be
 // reconstructed by assigning fields of a generated CLR record.
 class Forms {
+    readonly ownership: borrow<PublicOwnership, ownership>;
     readonly names: borrow<Names, names>;
     types: PublicType[];
     rows: Projection[];
@@ -192,7 +196,8 @@ class Forms {
     path: string;
     at: SourceSite;
     private issue: Refusal | null;
-    constructor(path: string, at: SourceSite, names: Names) {
+    constructor(path: string, at: SourceSite, names: Names, ownership: PublicOwnership) {
+        this.ownership = ownership;
         this.names = names;
         this.types = [];
         this.path = path;
@@ -209,7 +214,16 @@ class Forms {
     }
 
     boundary(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
-        if (!shapes.program.rows.shared(id)) return this.select(shapes, id);
+        const program: borrow<Program> = shapes.program;
+        if (this.ownership.requiresFinish(id)) {
+            this.issue = this.error(program, id, "The CLR caller cannot discharge @finish. Export a wrapper that performs the finishing call inside Tsonic.");
+            return null;
+        }
+        if (!this.ownership.handle(program, id)) return this.select(shapes, id);
+        if (this.ownership.contents.reads(id) || this.ownership.contents.changes(id)) {
+            this.issue = this.error(program, id, "A managed handle cannot retain a Tsonic loan. Pass the borrowed data separately.");
+            return null;
+        }
         const description = this.names.describe(shapes.program, id, true);
         const type = aggregateType(shapes, id);
         let slot = new Transport(type, type, 0, description.name);
@@ -256,7 +270,10 @@ class Forms {
         if (scalar !== null) return scalar;
         const name = `Projection${id.position}`;
         for (const row of this.rows) if (row.slot.conversion === name) return row.slot;
-        if (!this.active.add(id.position)) return null;
+        if (!this.active.add(id.position)) {
+            this.issue = this.error(program, id, "This record contains itself through a field. Export a flat snapshot with scalar identifiers for links.");
+            return null;
+        }
         const kind = program.types.kind(id);
         if (steps(kind)) {
             const value = this.sequence(shapes, id, name);
@@ -366,8 +383,15 @@ class Forms {
 
     private record(this: mut<Forms>, shapes: Shapes, id: TypeId, slot: Transport): boolean {
         const program: borrow<Program> = shapes.program;
+        if (this.ownership.privateState(id)) {
+            this.issue = this.error(program, id, "A public record would expose private state. Pass the class directly as a handle.");
+            return false;
+        }
         const cleanup: borrow<Cleanup | null> = program.rows.cleanup(id);
-        if (cleanup !== null && cleanup.hook !== null) return false;
+        if (cleanup !== null && cleanup.hook !== null) {
+            this.issue = this.error(program, id, "Copying this nested class would duplicate its @drop obligation. Pass the owner as a separate handle or export a snapshot.");
+            return false;
+        }
         let shape = new Projection(slot);
         let description = this.names.describe(program, id, false);
         let slotCopy = slot;
@@ -413,6 +437,11 @@ class Forms {
 
 function remedy(program: Program, id: TypeId): string {
     const kind = program.types.kind(id);
+    if (kind.same(kindSlice)) return "A slice borrows its backing storage. Return an owned list of its elements.";
+    const layout = program.rows.classLayout(id);
+    if (layout !== null && (layout.form.category !== null || layout.form.external !== null)) {
+        return "This class has a provider-defined representation. Keep it inside the library and export ordinary data fields instead.";
+    }
     if (kind.same(kindCallable)) return "A returned or retained function has no CLR ownership contract. Pass an immediate delegate instead.";
     if (kind.same(kindInterface)) return "Interface dispatch requires a Tsonic witness. Export a concrete value or reference class.";
     if (kind.same(kindTask)) return "A CLR task cannot supply a Tsonic activation. Await it first and pass the value.";

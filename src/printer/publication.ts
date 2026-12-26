@@ -1,3 +1,4 @@
+import { typeName } from "./types.js";
 import { projections } from "./projection.js";
 import { converted, returned } from "./native.js";
 import type { Transport } from "../tree/binding.js";
@@ -39,7 +40,7 @@ class Arguments {
             if (waits && slot.mode !== "") this.waits = true;
             this.locals.add(`        using var lease${i} = a${i}.Cell.Acquire(${slot.mode !== "in "});`);
             this.args.add(slot.mode === "" ? `lease${i}.Take()` : `${slot.mode}lease${i}.Value`);
-            if (mutable) this.writes.add(`            a${i} = ${slot.native}.Receive(lease${i}.Take());`);
+            if (mutable && slot.type.indirect) this.writes.add(`            a${i} = ${slot.native}.Receive(lease${i}.Take());`);
             return;
         }
         if (slot.mode === "span") {
@@ -155,11 +156,20 @@ function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport): 
     const name = slot.native;
     lines.add(`public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`);
     lines.add(`    private ${name}() {}`);
-    lines.add("    internal HandleCell Cell { get; } = new();");
-    lines.add(`    internal static ${name} Receive(Owner value) => HandleCell.Receive(value, static () => new ${name}(), static item => item.Cell);`);
+    const type = typeName(slot.type);
+    const gate = slot.type.indirect ? ", ReferenceHandles.Gate" : "";
+    lines.add(`    internal HandleCell<${type}> Cell { get; } = new(nameof(${name})${gate});`);
+    if (slot.type.indirect) {
+        lines.add(`    internal static ${name} Receive(Owner value) => ReferenceHandles.Receive(value, static () => new ${name}(), static item => item.Cell);`);
+    } else {
+        lines.add(`    internal static ${name} Receive(${type} value) {`);
+        lines.add(`        var item = new ${name}();`);
+        lines.add("        item.Cell.Attach(value);");
+        lines.add("        return item;");
+        lines.add("    }");
+    }
     lines.add("    public void Dispose() {");
-    lines.add("        Owner value = Cell.Detach();");
-    lines.add(`        if (value.Identity != 0) M0.R${id}.End(ref value);`);
+    lines.add(`        if (Cell.Detach(out var value)) M0.R${id}.End(ref value);`);
     lines.add("    }");
     lines.add("}");
 }

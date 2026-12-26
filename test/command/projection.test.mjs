@@ -274,3 +274,181 @@ export function read(v:Point):int32 { return v.x; }`);
 }`;
     });
 });
+
+test("single owner handles move once and exclude callback and concurrent moves", () => {
+    const cwd = library(["make","read","hold","write","transfer","fail"], `import { mark, pause } from "./Events";
+class Token<T extends Copyable> {
+    value:T;
+    constructor(value:owned<T>){ this.value=move(value); }
+    @drop dispose(this:mut<Token<T>>):void { mark(); }
+}
+export function make(n:int32):Token<int32> { return new Token<int32>(n); }
+export function read(t:Token<int32>):int32 { return t.value; }
+export function hold(t:Token<int32>):int32 { pause(); return t.value; }
+export function write(t:mut<Token<int32>>):void { t.value=11; }
+export function transfer(t:owned<Token<int32>>):Token<int32> { return move(t); }
+export function fail(t:owned<Token<int32>>):void { throw new Error("failure marker"); }`);
+    writeFileSync(join(cwd,"package.json"),JSON.stringify({name:"resources"}));
+    writeFileSync(join(cwd,"src/Events.ts"),"export declare function mark():void; export declare function pause():void;");
+    const effect={thread:"any",requires:"nothing",fails:false,inputs:[]};
+    writeFileSync(join(cwd,"src/Events.rules.json"),JSON.stringify({mark:effect,pause:effect}));
+    writeFileSync(join(cwd,"src/Events.cs"),`namespace resources;
+public static class Events {
+    public static int Calls;
+    public static System.Action During = () => {};
+    public static void mark() => ++Calls;
+    public static void pause() => During();
+}`);
+    run(cwd,`using resources;
+class Probe {
+    static void Forget() { _ = Api.make(0); }
+    static void Main() {
+        Forget();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        if (Events.Calls != 0) throw new Exception("finalizer");
+        var x = Api.make(5);
+        void Conflict() {
+            try { Api.transfer(x); throw new Exception("concurrent move"); }
+            catch (InvalidOperationException) {}
+        }
+        Events.During = () => {
+            Conflict();
+            if (!System.Threading.Tasks.Task.Run(Conflict).Wait(5000)) throw new Exception("lock held");
+        };
+        if (Api.hold(x) != 5) throw new Exception("loan");
+        Api.write(ref x);
+        using var y = Api.transfer(x);
+        if (Api.read(y)!=11 || ReferenceEquals(x,y)) throw new Exception("transfer");
+        try { Api.read(x); throw new Exception("moved"); }
+        catch (ObjectDisposedException e) when (e.ObjectName=="Token") {}
+        x.Dispose();
+        y.Dispose();
+        y.Dispose();
+        if (Events.Calls!=1) throw new Exception("release count");
+        using var z = Api.make(0);
+        try { Api.fail(z); throw new Exception("missing failure"); }
+        catch (Exception e) when (e.Message.Contains("failure marker")) {}
+        if (Events.Calls!=2) throw new Exception("failure cleanup");
+    }
+}`);
+});
+
+test("finish obligations cannot become public records", () => {
+    const cwd = library(["make"], `class Work { @finish done(this:owned<Work>):void {} }
+export function make():Work { return new Work(); }`);
+    assert.match(command(cwd,"check",1),/CSHARP_EXPORT.*Work.*@finish.*wrapper/);
+});
+
+test("two libraries keep distinct owner types and release implementations", () => {
+    const roots = ["one","two"].map((name,i) => {
+        const cwd = library(["make","read"],`class Resource {
+    n:int32;
+    constructor(n:int32) { this.n=n; }
+    @drop end(this:mut<Resource>):void {}
+}
+export function make():Resource { return new Resource(${i+1}); }
+export function read(x:Resource):int32 { return x.n; }`);
+        writeFileSync(join(cwd,"package.json"), JSON.stringify({name,version:"1.0.0"}));
+        const project = join(cwd,"Example.csproj");
+        writeFileSync(project, readFileSync(project,"utf8").replace("<OutputType>Exe</OutputType>",
+            `<OutputType>Library</OutputType><AssemblyName>${name}</AssemblyName>`));
+        command(cwd,"build");
+        const manifest = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json")));
+        return {project,owner:manifest.exports[0].type};
+    });
+    const cwd = mkdtempSync(join(tmpdir(),"two libraries "));
+    application(cwd);
+    const client = join(cwd,"Example.csproj");
+    writeFileSync(client, readFileSync(client,"utf8").replace("</ItemGroup>",
+        roots.map(row=>`<ProjectReference Include="${row.project}"/>`).join("")+"</ItemGroup>"));
+    writeFileSync(join(cwd,"Probe.cs"),`using A=${roots[0].owner};
+using B=${roots[1].owner};
+class Probe {
+    static void Main() {
+        using var x=A.make();
+        using var y=B.make();
+        if (A.read(x)!=1 || B.read(y)!=2 || x.GetType()==y.GetType()) throw new System.Exception();
+    }
+}`);
+    const report = execFileSync("dotnet",["run","-c","Release","-p:BuildInParallel=false"],
+        {cwd,timeout:90000,encoding:"utf8"});
+    assert.doesNotMatch(report,/warning [A-Z]+[0-9]+/);
+});
+
+test("a flat snapshot and an owned list can replace recursive data and a borrowed slice", () => {
+    const cwd = library(["snapshot","values"],`
+export type Snapshot = {id:int32,next:int32};
+export function snapshot(n:int32):Snapshot { return {id:n,next:n+1}; }
+export function values(x:Slice<int32>):int32[] { return [x[0]]; }`);
+    run(cwd,`class Probe {
+    static void Main() {
+        var s=Api.snapshot(4);
+        if (s.id!=4 || s.next!=5 || Api.values([7])[0]!=7) throw new Exception();
+    }
+}`);
+});
+
+test("owners containing loans and nested finish obligations stay inside Tsonic", () => {
+    const borrowed = library(["read"],`class View {
+    n:borrow<int32,n>;
+    constructor(n:int32){this.n=n;}
+    @drop close(this:mut<View>):void {}
+}
+export function read(v:View):int32 {return v.n;}`);
+    assert.match(command(borrowed,"check",1),/CSHARP_EXPORT.*View.*retain a Tsonic loan/);
+    const nested = library(["open"],`class Work { @finish done(this:owned<Work>):void {} }
+export function open():Work|null {return new Work();}`);
+    assert.match(command(nested,"check",1),/CSHARP_EXPORT.*Work.*@finish/);
+});
+
+test("a finishing wrapper returns data and keeps the provider type internal", () => {
+    const cwd = library(["run"],`import { Math } from "System";
+class Work { @finish done(this:owned<Work>):void {} }
+export function run(n:int32):int32 {
+    const work = new Work();
+    move(work).done();
+    const pair = Math.DivRem(n, int32(5));
+    return pair.first;
+}`);
+    execFileSync("dotnet",["restore","Example.csproj"],{cwd,timeout:30000});
+    run(cwd,`class Probe { static void Main() => CallerHost.Run(() => { if(Api.run(17)!=3) throw new Exception(); return System.Threading.Tasks.Task.CompletedTask; }); }`);
+});
+
+test("private state stays inaccessible and owned fields release with their enclosing class", () => {
+    const cwd = library(["make","add","item","read","update"], `
+export class Counter implements Copyable {
+    private n:int32;
+    constructor(n:int32){this.n=n;}
+    next(this:mut<Counter>):int32 { this.n+=1; return this.n; }
+}
+class File { n:int32; constructor(n:int32){this.n=n;} @drop close(this:mut<File>):void {} }
+class Database { file:File; constructor(){this.file=new File(17);} }
+export class Data { n:int32; constructor(n:int32){this.n=n;} }
+export function make():Counter { return new Counter(5); }
+export function add(x:mut<Counter>):int32 { return x.next(); }
+export function item():Database { return new Database(); }
+export function read(x:Database):int32 { return x.file.n; }
+export function update(x:mut<Data>):void { x.n+=1; }`);
+    run(cwd, manifest => {
+        const data = manifest.exports[0].type.split(".").slice(0,-1).join(".")+".Data";
+        return `class Probe {
+    static void Main() {
+        var c = Api.make();
+        using (var lease = c) {
+            if (Api.add(ref c)!=6 || Api.add(ref c)!=7) throw new Exception();
+        }
+        using var database = Api.item();
+        if (Api.read(database)!=17) throw new Exception();
+        var d = new ${data} { n=19 };
+        Api.update(ref d);
+        if (d.n!=20) throw new Exception();
+    }
+}`;
+    });
+    const probe = join(cwd,"Probe.cs");
+    writeFileSync(probe,readFileSync(probe,"utf8").replace("var c = Api.make();","var c = Api.make(); _ = c.n;"));
+    const denied = spawnSync("dotnet",["build","--no-restore","-c","Release"],{cwd,timeout:60000,encoding:"utf8"});
+    assert.equal(denied.status,1);
+    assert.match(denied.stdout,/CS1061.*Counter.*'n'/);
+});

@@ -205,6 +205,7 @@ this list against the checkout in both directions.
           Place.cs
           Cell.cs
           Handles.cs
+          ReferenceHandles.cs
           Object.cs
           Pending.cs
           Root.cs
@@ -232,6 +233,7 @@ this list against the checkout in both directions.
         assembly.ts
         generic.ts
         public-names.ts
+        public-ownership.ts
         exports.ts
         links.ts
         modules.ts
@@ -510,12 +512,14 @@ P means the public form of a component. These rules govern the C# caller only. R
 | --- | --- | --- |
 | Numbers, boolean, Index, unknown | CLR scalar or object, both ways | Copy bits or retain the object. Check the index bound. Constant time. |
 | Text, optional values | string, nullable P | Copy text by length. Use null only for absence. |
-| Arrays, lists, data records | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
+| Class requiring @finish, directly or through owned fields | Refused | Export a wrapper that finishes the resource before returning. |
+| Arrays, lists, data records and classes with public data only | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
 | Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
 | Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous layout-compatible data with no retention. Otherwise P[]. | Pin only for the call. Otherwise copy in order, keep storage through completion and write mutable elements back before release. |
 | Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
 | Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> for read or owned inputs. Mutable inputs use ref Dictionary<K,V>, ref HashSet<K>. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. CLR order is unspecified. Export an array when order matters. |
 | Sequence, AsyncSequence | IEnumerable<P>, IAsyncEnumerable<P> out only | Each step copies the item. Dispose or DisposeAsync closes the cursor once. Accept arrays instead of input cursors. |
+| Value class owning a drop hook or private state, no loans or mandatory finish | Sealed IDisposable handle as direct input or owned result | One typed native slot per live handle. Constant-time access. Move the payload on transfer. Explicit disposal runs its release policy. |
 | Reference class | Sealed handle named for the source class, both ways | One handle per live identity. Borrow for a call or transfer the owner. IDisposable runs the same release as source scope exit. Constant time excluding cleanup. Use exported functions for operations. |
 | Error | System.Exception | Copy message text in either direction. |
 | Task | Task or Task<P> result | Keep imported loans through completion. Await before passing an input. A CLR ref requires proof of synchronous completion. |
@@ -551,6 +555,29 @@ detaches the owner once and invokes its generated element release policy.
 The caller must dispose a live owner. There is no finalizer running user
 code. A consumed handle rejects access until the owner returns. Only
 libraries exposing reference handles need the registry.
+
+### Single-owner value handles
+
+For a direct value class with a drop hook or private field anywhere in
+its owned contents, keep one native slot of the
+closed storage type in a sealed class named by the public type rules.
+The handle contains no public fields. It shares the lease protocol with
+reference handles. A read can coexist with reads. A mutable or consuming
+call excludes all other access, including callback reentry and other threads.
+Hold async borrows through completion. Reject conflicting access before
+moving any input. A mutable update changes the slot itself.
+
+Move an owned argument out exactly once, leaving the old handle empty
+even on a failing call. An owned result initializes a fresh handle.
+Do not register addresses for value handles. Reject access to an empty
+handle with ObjectDisposedException naming the class. Dispose detaches
+a live payload once, frees the slot and invokes the ordinary release policy
+outside the lock. A forgotten handle never runs its drop hook. No finalizer
+executes user code. Use `using` at the caller.
+
+Reject classes containing loans or requiring explicit finish. Keep the
+finish operation inside Tsonic. Reject nested owner handles in records,
+collections and unions. Offer a separate handle or a snapshot instead.
 
 ## 6. User build
 The user references native npm library projects from their project.
