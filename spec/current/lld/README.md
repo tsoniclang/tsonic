@@ -29,6 +29,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | built |
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
 | 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
+| 26 | optional WGSL translation for C# and Rust | [26-wgsl.md](26-wgsl.md) | designed |
 | | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) | built |
 | | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | built |
 
