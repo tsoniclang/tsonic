@@ -10,8 +10,8 @@ import type { Writer } from "./writer.js";
 
 export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     attributes(out, tree, row.attributes, null);
-    if (row.form.copies) {
-        out.text("#[derive(Clone)]");
+    if (row.form.copies.allowed) {
+        out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
     out.text("pub struct ");

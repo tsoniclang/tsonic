@@ -4,7 +4,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { absence, armName, loanName, unionName } from "../../layout/union.js";
-import { Enumeration, LoanEnum, Variant } from "../../tree/item.js";
+import { CopyForm, Enumeration, LoanEnum, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Forms, armType, lentArm } from "./typing.js";
 
@@ -31,6 +31,6 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
     tree.items.add(new LoanEnum(loanName(union), borrowed));
-    tree.items.add(new Enumeration(unionName(union), run, program.copies(union), releases, layout.releasing.throws(union)));
+    tree.items.add(new Enumeration(unionName(union), run, new CopyForm(program.copies(union), layout.bitwise(union)), releases, layout.releasing.throws(union)));
     return true;
 }

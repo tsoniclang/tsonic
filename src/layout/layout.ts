@@ -1,7 +1,7 @@
 import type { DeliveryKey } from "@core/storage/key";
 import type { IdList } from "@base/identity/list";
 import { TypeContents } from "@program/types/type-contents";
-import { Boxes, placesOf } from "./box.js";
+import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import type { List } from "@platform/list";
 import { Id } from "@base/identity/id";
@@ -19,6 +19,9 @@ import { Releasing } from "@program/targets/releasing";
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
+    private readonly clones: Uint32Vector;
+    bitwise(type: TypeId): boolean { return this.clones.at(type.position) === 0; }
+
     private readonly slices: Uint32Vector;
     sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
 
@@ -38,7 +41,9 @@ export class Layout {
             if (program.types.kind(row.concrete).same(kindSlice)) slices.replace(row.seen.position, 1);
         }
         this.slices = move(slices);
-        this.boxes = new Boxes(placesOf(program));
+        const places = placesOf(program);
+        this.boxes = new Boxes(places);
+        this.clones = needsClone(program, places, this.boxes);
         this.test = test;
         this.attributes = move(attributes);
         const bodies = new BodyList(program);

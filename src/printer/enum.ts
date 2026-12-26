@@ -10,8 +10,8 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     if (is<LoanEnum>(row)) {
         out.text("#[derive(Clone, Copy)]");
         out.line();
-    } else if (row.copies) {
-        out.text("#[derive(Clone)]");
+    } else if (row.copies.allowed) {
+        out.text(row.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
     out.text("pub enum ");

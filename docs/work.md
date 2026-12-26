@@ -79,7 +79,7 @@ round waits for this list to empty and for permission to use the machine.
 | 2 | Independent lifetimes for public fields and unlinked consumers (shared metadata needed), callbacks carrying other callbacks, borrowed iterator frames (shared lifetime proof needed) and generic substitutions, audit fallible release routes through nested handlers and partially constructed owners. |
 | 3 | Finish nested constant and loan projections. |
 | 4 | Measure text and list extension at a write. Run the deterministic R26 distribution against Node and measure formatting costs. |
-| 5 | Method signatures without a delivery (shared metadata needed), independent copy policies. |
+| 5 | Method signatures without a delivery (shared metadata needed) and native owner copy contracts. |
 | 6 | Finish protected generator close, external waits and event delivery. |
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
 | 1 and 8 | Check record alias identity and duplicate exported symbols across closed declarations. |

@@ -46,6 +46,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(path.type))) {
             return new Assign(result, copyUnion(tree, frame, program, path.type, variable));
         }
+        if (frame.layout.bitwise(path.type)) return new Assign(result, variable);
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     const root = path.root;

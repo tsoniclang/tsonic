@@ -89,10 +89,19 @@ export class Cleanup implements ImplicitlyCopyable {
     }
 }
 
+export class CopyForm implements ImplicitlyCopyable {
+    readonly allowed: boolean;
+    readonly bits: boolean;
+    constructor(allowed: boolean, bits: boolean) {
+        this.allowed = allowed;
+        this.bits = bits;
+    }
+}
+
 export class StructForm implements ImplicitlyCopyable {
-    readonly copies: boolean;
+    readonly copies: CopyForm;
     readonly identity: boolean;
-    constructor(copies: boolean, identity: boolean) {
+    constructor(copies: CopyForm, identity: boolean) {
         this.copies = copies;
         this.identity = identity;
     }
@@ -207,13 +216,13 @@ export class LoanEnum implements ImplicitlyCopyable {
 export class Enumeration implements ImplicitlyCopyable {
     readonly name: string;
     readonly arms: Run<Variant>;
-    readonly copies: boolean;
+    readonly copies: CopyForm;
 
     readonly releases: boolean;
 
     readonly fails: boolean;
 
-    constructor(name: string, arms: Run<Variant>, copies: boolean, releases: boolean, fails: boolean) {
+    constructor(name: string, arms: Run<Variant>, copies: CopyForm, releases: boolean, fails: boolean) {
         this.fails = fails;
         this.releases = releases;
         this.name = name;

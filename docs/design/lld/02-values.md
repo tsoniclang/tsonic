@@ -282,6 +282,8 @@ A failure on the reentrant path leaves the first guard untouched.
 
 A verified copy after narrowing may exclude a noncopyable arm. In that case match by reference and clone only the remaining payloads. When converting to a smaller union, name only arms of the destination. A missing arm is unreachable by the shared proof.
 
+The shared compiler checks implicit and explicit permissions separately. Rust receives the verified operation and the closed layout's copy permission. In `layout/box`, propagate the need for a clone through the same inline storage edges used for recursive boxing. Counted fields, native aliases, recursive blocks and fields without a permitted copy rule out a bitwise copy of the containing value. Read loans carry only a pointer or a copied scalar. A Rust derive never authorizes another source operation.
+
 Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. Emit the specified native copy call for a copyable external owner. A raw move or a count increment cannot replace that call. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
 
 A slot with a number is read as `x`, and a slot with an owner as `x`, which moves it. The tree says which one it is, and the printer writes both alike.

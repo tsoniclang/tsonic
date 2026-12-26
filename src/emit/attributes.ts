@@ -37,6 +37,8 @@ export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin:
         if (row.subject.node.same(origin.node) && !row.place.same(attrField)) {
             if (type !== null && program.copies(type) && mark.kind === "derive" &&
                 (mark.text === "core::clone::Clone" || mark.text === "std::clone::Clone")) continue;
+            if (type !== null && layout.bitwise(type) && mark.kind === "derive" &&
+                (mark.text === "core::marker::Copy" || mark.text === "std::marker::Copy")) continue;
             ids.append(tree.attributes.add(mark));
         } else if (type !== null && row.place.same(attrField)) {
             const fields = program.rows.fieldsOf(type);

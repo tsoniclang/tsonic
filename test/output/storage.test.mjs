@@ -333,3 +333,19 @@ export function extend(n: int32): int32[] {
     assert.equal(code.match(/list::extend_one\(/g)?.length, 3);
     assert.doesNotMatch(code, /list::spread_slice/);
 });
+
+for (const scalar of [true, false]) {
+    test("copy derivation follows the stored field, scalar = " + scalar, () => {
+        const type = scalar ? "int32" : "string";
+        const { project, diagnostic } = emit(`
+class Value implements Copyable {
+    field: ${type};
+    constructor(x: ${type}) { this.field = x; }
+}
+export function duplicate(value: Value): Value { return copy(value); }`);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        if (scalar) assert.match(text, /#\[derive\(Clone, Copy\)\]\s+pub struct T\d+/);
+        else assert.match(text, /#\[derive\(Clone\)\]\s+pub struct T\d+/);
+    });
+}

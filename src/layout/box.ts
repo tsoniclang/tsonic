@@ -1,10 +1,11 @@
 import { Circles } from "@base/order/circles";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
+import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindAtomic, kindMutex, kindRecord, kindUnion } from "@types/domains/domains";
+import { kindNominal, kindBoolean, kindIndex, kindEntry, kindAbsence, kindArray, kindAtomic, kindMutex, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // From each type to the types whose values have a value of it in place, and not in a block.
@@ -36,4 +37,25 @@ export class Boxes {
 
     // Whether an arm of this type is in a block of its own.
     has(arm: TypeId): boolean { return this.circles.of(arm.position) !== null; }
+}
+
+// The verified Copy operation grants permission. This walk only decides
+// whether Rust can duplicate the representation without calling Clone.
+// Use the same in-place edges as boxing. A loan field is already a pointer.
+export function needsClone(program: Program, places: Graph, boxes: Boxes): Uint32Vector {
+    let marks = zeros(program.types.count());
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const kind = program.types.kind(type);
+        if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) continue;
+        if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
+            const row = program.rows.classLayout(type);
+            const external = row !== null && row.form.external !== null;
+            const allowed = program.rows.layoutCopies(type);
+            if (!external && !boxes.has(type) && allowed !== null && allowed) continue;
+        }
+        marks.replace(i, 1);
+    }
+    places.spread(marks);
+    return move(marks);
 }
