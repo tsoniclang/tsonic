@@ -5,7 +5,7 @@ import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { readPath, viewPath } from "../../layout/view.js";
-import { kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindString, kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
@@ -42,6 +42,13 @@ export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
     const value = valueType(tree, forms, id);
     if (value === null || !forms.layout.boxes.has(id)) return value;
     return new Type("tsonic_runtime::Block", tree.types.add(value), null, null);
+}
+
+// One representation at a Rust generic boundary, whether the owner
+// of the application is a class alias or a function.
+export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    if (forms.program.types.kind(id).same(kindString)) return new Type("String", null, null, null);
+    return valueType(tree, forms, id);
 }
 
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {

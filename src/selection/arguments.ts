@@ -82,6 +82,10 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     if (kind.same(kindStaticValue)) return false;
     const row = program.rows.classLayout(type);
     const id = row === null ? null : row.form.external;
+    if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
+        const allowed = program.rows.layoutCopies(type);
+        return allowed !== null && allowed && bounds.conforms(id, trait);
+    }
     if (id !== null && bounds.conforms(id, trait)) return true;
     if (trait === "core::marker::Sized") return !kind.same(kindSlice);
     if (trait === "core::marker::Copy") return layout.bitwise(type);

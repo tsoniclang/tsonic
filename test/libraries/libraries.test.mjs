@@ -18,6 +18,8 @@ pub fn wrap<T>(x: T) -> Option<T> { Some(x) }
 pub fn stack<T>(x: T) -> Vec<Option<T>> { vec![Some(x)] }
 pub fn take<T: Clone>(x: T) -> T { x }
 pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
+#[derive(Copy, Clone)]
+pub struct Named { pub r#type: i32 }
 pub struct Pair { pub left: i32, pub right: i32 }
 pub struct Held<'a, T: 'a>(&'a T);
 pub struct View<'a> { item: &'a Pair }
@@ -229,6 +231,21 @@ function checkDeclarations(declarations: Set<string>): void {
     }
 }
 
+function checkClass(reader: Reader, item: Item): void {
+    const row = reader.find(item.id);
+    if (row === null) throw new Error("no class link");
+    let copy = false;
+    let clone = false;
+    for (const trait of row.traits) {
+        if (trait === "core::marker::Copy") copy = true;
+        if (trait === "core::clone::Clone") clone = true;
+    }
+    if (!copy || !clone) throw new Error("missing native traits");
+    if (row.fields.count !== 1 || row.fields[0].source !== "type_" || row.fields[0].native !== "type") {
+        throw new Error("lost raw field spelling");
+    }
+}
+
 function checkMarkers(reader: mut<Reader>): void {
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
@@ -263,6 +280,7 @@ export function main(): void {
         declarations.add(item.text);
         if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
         if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
+        if (item.name === "Named") checkClass(reader, item);
         if (item.name === "take") { checkGeneric(lib, item); }
         if (item.name === "length") { checkConversion(item, "ref-string", "usize"); }
         if (item.name === "wrap") { checkConversion(item, "string", "option(string)"); }

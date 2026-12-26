@@ -25,7 +25,7 @@ import { trait } from "./interface.js";
 import { kindInterface, kindCallable, kindMap } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, contentType, valueType } from "./typing.js";
+import { Forms, contentType, nativeArgument } from "./typing.js";
 
 export function emitTypes(program: Program, reach: Reach, forms: Layout, structs: OutputStructs): Tree | Refusal {
     const typesOf = new Forms(program, forms);
@@ -53,7 +53,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
         if (path !== "") {
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
-                const arg = valueType(tree, typesOf, program.types.argument(type, j));
+                const arg = nativeArgument(tree, typesOf, program.types.argument(type, j));
                 if (arg === null) return unsupported("RUST", "native class type argument", site);
                 args.append(tree.types.add(arg));
             }

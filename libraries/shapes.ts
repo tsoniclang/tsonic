@@ -174,8 +174,14 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }
-    item.whole("sendable", implementsTrait(doc, inner, "core::marker::Send"));
-    item.whole("shareable", implementsTrait(doc, inner, "core::marker::Sync"));
+    const send = implementsTrait(doc, inner, "core::marker::Send");
+    const sync = implementsTrait(doc, inner, "core::marker::Sync");
+    item.whole("sendable", send);
+    item.whole("shareable", sync);
+    if (copy) item.link.traits.add("core::marker::Copy");
+    if (copy || implementsTrait(doc, inner, "core::clone::Clone") === "yes") item.link.traits.add("core::clone::Clone");
+    if (send === "yes") item.link.traits.add("core::marker::Send");
+    if (sync === "yes") item.link.traits.add("core::marker::Sync");
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     const params: borrow<string[]> = forms.bounds.names;
     for (const parameter of params) { item.link.parameters.add(parameter); }

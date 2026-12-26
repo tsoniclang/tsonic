@@ -18,6 +18,7 @@ export class Link {
     path: string;
     fields: { source: string, native: string }[];
     conversions: string[];
+    traits: string[];
     bounds: string[];
     inputs: string[];
     names: string[];
@@ -33,6 +34,7 @@ export class Link {
         this.path = path;
         this.fields = [];
         this.conversions = [];
+        this.traits = [];
         this.bounds = [];
         this.inputs = [];
         this.names = [];
@@ -49,6 +51,7 @@ export class Link {
         let link = new Link(this.path);
         for (const field of this.fields) link.fields.add({ source: field.source, native: field.native });
         for (const value of this.conversions) { link.conversions.add(value); }
+        for (const trait of this.traits) link.traits.add(trait);
         for (const value of this.bounds) { link.bounds.add(value); }
         for (const value of this.inputs) { link.inputs.add(value); }
         for (const value of this.names) { link.names.add(value); }
