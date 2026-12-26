@@ -213,8 +213,13 @@ neighbours, including an endpoint only on an even significand. Try
 increasing numbers of significant digits and choose the nearest in
 the first nonempty interval, ties to the even last digit. Use the same
 algorithm for a narrow format as for `f64` with its own exponent limits.
-The midpoint discrepancy measured in R26 rules out relying on Rust's
-formatter alone. Emit `-0`, `NaN`, `Infinity` and `-Infinity` explicitly.
+For normal `f32` and `f64` in the fixed range, use Rust's shortest
+fixed digits unless the input could be a midpoint. For decimal step
+10^q a tie has value (2k + 1) × 10^q / 2. In reduced form its power
+of two must be q − 1. Count trailing zero bits of the significand
+to check this condition, then use the full interval procedure for
+every possible tie. R26 shows why the native digits alone do not
+suffice. Emit `-0`, `NaN`, `Infinity` and `-Infinity` explicitly.
 Use fixed notation for zero and magnitudes in [10⁻⁶, 10²¹) in the chosen
 digits. Otherwise write one leading digit and a signed exponent, as in
 `1e+21`. Omit an empty fraction.

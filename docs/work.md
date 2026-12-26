@@ -78,7 +78,7 @@ round waits for this list to empty and for permission to use the machine.
 | 1 | Audit numeric conversions, constant forms, templates and command entry shapes against the shared tables. |
 | 2 | Carried public results and nested field loans, nested native conversions and generic substitutions, audit fallible release routes through nested handlers and partially constructed owners. |
 | 3 | Finish nested constant and loan projections. |
-| 4 | Check multi-part text and list extension at a write against the measured shapes. Compare shortest formatting with R26. |
+| 4 | Check multi-part text and list extension at a write against the measured shapes. Run the deterministic R26 distribution against Node and measure formatting costs. |
 | 5 | Method signatures without a delivery (shared metadata needed), slice implementations and independent copy policies. |
 | 6 | Finish protected generator close, external waits and event delivery. |
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
@@ -172,7 +172,7 @@ The links come from the test support, as the shared adapter gives them. The read
 | | |
 | --- | --- |
 | Files | `emit/operations/map`; `runtime/collections/map`; `runtime/text/{position,split,words,unicode}`; `runtime/numbers/number_text`; the rest of `list`, `slice`, `text`; `scripts/unicode` |
-| Proof | cases; the 299,948 numbers of R26 as a test of `number_text`; the shared tables of text and maps; the cost of lists, texts and maps against programs by hand |
+| Proof | cases; 299,948 numbers with the R26 distribution as a test of `number_text`; the shared tables of text and maps; the cost of lists, texts and maps against programs by hand |
 
 ### Slice 5: function values, interfaces, shared owners
 

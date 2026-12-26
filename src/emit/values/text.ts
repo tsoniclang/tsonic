@@ -42,7 +42,9 @@ export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
             let argument = new IdList<Expression>();
             argument.append(part);
             const run = tree.expressions.run(argument);
-            parts.append(tree.expressions.add(new Builtin("tsonic_runtime::number_text::show", run, false)));
+            const text = tree.expressions.add(new Builtin("tsonic_runtime::number_text::show", run, false));
+            if (row.parts.count === 1) return new Assign(frame.name(row.result), text);
+            parts.append(text);
         } else parts.append(part);
     }
     const run = tree.expressions.run(parts);

@@ -254,3 +254,11 @@ test("an async function taken by name starts when called through a function valu
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(crate::/);
 });
+
+test("a single formatted float does not allocate a second text", () => {
+    const { project, diagnostic } = emit('export function show(x: float64): string { return `${x}`; }');
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /number_text::show/);
+    assert.doesNotMatch(code, /template\(format_args!/);
+});

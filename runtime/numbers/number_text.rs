@@ -177,8 +177,37 @@ macro_rules! real {
 
 real!(F16, 10, 15);
 real!(BF16, 7, 127);
-real!(f32, 23, 127);
-real!(f64, 52, 1023);
+// An exact tie at decimal step 10^q requires the power of two in
+// the reduced value to equal q - 1. Reject every possible tie here,
+// including those where only one neighbour is inside the interval.
+fn possible_tie(text: &str, binary_power: i32) -> bool {
+    let decimal_power = match text.rsplit_once('.') {
+        Some((_, fraction)) => -(fraction.len() as i32),
+        None => (text.len() - text.trim_end_matches('0').len()) as i32,
+    };
+    binary_power == decimal_power - 1
+}
+
+macro_rules! native_real {
+    ($ty:ty, $width:literal, $bias:literal) => {
+        impl Real for $ty {
+            fn shortest(self) -> Text {
+                let bits = self.to_bits() as u64;
+                if (1e-6..1e21).contains(&self.abs()) {
+                    // All fixed-notation candidates here are normal.
+                    let field = (self.abs().to_bits() >> $width) as i32;
+                    let power = field - $bias - $width + bits.trailing_zeros().min($width) as i32;
+                    let text = self.to_string();
+                    if !possible_tie(&text, power) { return Text::from(text.as_str()); }
+                }
+                shortest(bits, $width, $bias)
+            }
+        }
+    };
+}
+
+native_real!(f32, 23, 127);
+native_real!(f64, 52, 1023);
 
 macro_rules! standard {
     ($ty:ty) => {
@@ -291,6 +320,9 @@ mod tests {
         assert_eq!(show(f32::NAN).as_str(), "NaN");
         assert_eq!(show(f64::NEG_INFINITY).as_str(), "-Infinity");
         assert_eq!(show(1e-6f64).as_str(), "0.000001");
+        assert_eq!(show(1000000000000000.25f64).as_str(), "1000000000000000.2");
+        assert_eq!(show(-1000000000000000.25f64).as_str(), "-1000000000000000.2");
+        assert_eq!(show(1000000000000000.75f64).as_str(), "1000000000000000.8");
         assert_eq!(show(1e21f64).as_str(), "1e+21");
     }
 
