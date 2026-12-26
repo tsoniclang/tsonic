@@ -180,3 +180,27 @@ test("the installed provider requires its actual file-scoped namespace", () => {
     assert.match(problem, /namespace/i);
     assert.match(problem, /provider/);
 });
+
+test("eight CLR tuple members explain the nested tail and named record alternative", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"tuple signature "));
+    invoke(cwd,"new",0);
+    application(cwd);
+    const lib = join(cwd,"node_modules","eight");
+    mkdirSync(lib,{recursive:true});
+    writeFileSync(join(lib,"Eight.csproj"),`<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net11.0</TargetFramework><PackageId>Eight.Probe</PackageId>
+<Version>1.0.0</Version></PropertyGroup></Project>`);
+    writeFileSync(join(lib,"Api.cs"),`namespace TupleProbe;
+public static class Values {
+    public static (int,int,int,int,int,int,int,int) Read() => (1,2,3,4,5,6,7,8);
+}`);
+    const project = join(cwd,"Example.csproj");
+    writeFileSync(project,readFileSync(project,"utf8").replace("</ItemGroup>",
+        '<PackageReference Include="Eight.Probe" Version="1.0.0" /></ItemGroup>'));
+    const tools = {cwd,timeout:60000,encoding:"utf8",env:{...process.env,NUGET_PACKAGES:join(cwd,"cache")}};
+    execFileSync("dotnet",["pack",join(lib,"Eight.csproj"),"-o",lib,"--source",lib],tools);
+    execFileSync("dotnet",["restore",project,"--source",lib],tools);
+    writeFileSync(join(cwd,"src/main.ts"),`import { Values } from "TupleProbe";
+export function main():void { const x=Values.Read(); }`);
+    assert.match(invoke(cwd,"check",1),/LINK10.*nested tail.*named record/);
+});
