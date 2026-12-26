@@ -1,4 +1,4 @@
-import { Offer, ReadItem } from "../../tree/statement.js";
+import { CloseRoute, Offer, ReadItem } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import { CaptureSlot, type Slot } from "@core/storage/slot";
@@ -13,7 +13,7 @@ import { Flags } from "./flags.js";
 import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import { Leave } from "@core/operations/control";
+import { Await, Leave } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -164,6 +164,19 @@ export class Ending {
 
     // A replacement releases its displaced value before storing. A jump runs
     // its scope exits before leaving. A failed call takes only its error edge.
+    closeRoute(tree: mut<Tree>, program: Program, code: Verified, route: Passage, conditional: boolean): CloseRoute | null {
+        let actions = new IdList<Statement>();
+        if (!this.steps(tree, program, code, route, actions)) return null;
+        const target = route.to;
+        const source = route.from;
+        return new CloseRoute(tree.block(actions), target === null ? null : target.position, route.number, source === null ? null : source.position, conditional);
+    }
+
+    private closing(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, offer: boolean): CloseRoute | null {
+        const route = passage(this.outline, code, new Edge(id, wayClosed), null);
+        return this.closeRoute(tree, program, code, route, !offer);
+    }
+
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
         const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
@@ -186,11 +199,21 @@ export class Ending {
             for (let i: uint32 = 0; i < ends.count(); i += 1) tail.append(ends.at(i));
             ends = move(tail);
         }
-        const failure = passage(this.outline, code, new Edge(id, closing ? wayClosed : shortening ? wayReleased : wayFailed), null);
-        let failed = !fallible ? new IdList<Statement>() : this.edge(tree, program, code, failure);
-        if (failed === null) return null;
-        const handler = failure.to;
-        if (fallible && handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));
+        let failed = new IdList<Statement>();
+        const op = code.body.rows.operations.at(id).operation;
+        if (closing || is<Await>(op) || (is<ReadItem>(statement) && statement.waits)) {
+            const close = this.closing(tree, program, code, id, closing);
+            if (close === null) return null;
+            failed.append(tree.addStatement(close));
+        }
+        if (fallible && !closing) {
+            const failure = passage(this.outline, code, new Edge(id, shortening ? wayReleased : wayFailed), null);
+            const errors = this.edge(tree, program, code, failure);
+            if (errors === null) return null;
+            for (let i: uint32 = 0; i < errors.count(); i += 1) failed.append(errors.at(i));
+            const handler = failure.to;
+            if (handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));
+        }
         if (failed.count() !== 0 && !closing && !is<ReadItem>(statement) && !is<Assign>(statement) && !is<Pair>(statement) && !is<Evaluate>(statement)) return null;
         if (leaves) for (let i: uint32 = 0; i < ends.count(); i += 1) before.append(ends.at(i));
         const first = tree.block(before);

@@ -218,7 +218,22 @@ export class Defer implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class CloseRoute implements ImplicitlyCopyable {
+    readonly actions: Block;
+    readonly target: uint32 | null;
+    readonly number: uint32;
+    readonly source: uint32 | null;
+    readonly conditional: boolean;
+    constructor(actions: Block, target: uint32 | null, number: uint32, source: uint32 | null, conditional: boolean) {
+        this.actions = actions;
+        this.target = target;
+        this.number = number;
+        this.source = source;
+        this.conditional = conditional;
+    }
+}
+
+export type Statement = CloseRoute | Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.

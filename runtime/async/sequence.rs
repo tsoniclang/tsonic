@@ -108,9 +108,8 @@ impl<T> Owner<T> {
     fn close(&mut self) -> Result<(), Failure> {
         let Some(head) = self.0 else { return Ok(()) };
         unsafe { head.as_ref() }.channel.closing.set(true);
-        match self.poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(Err(failure)) if failure.closing && failure.place().is_none() => Ok(()),
-            Poll::Ready(Err(failure)) => Err(failure),
+        match crate::task::close_poll(|| self.poll(&mut Context::from_waker(Waker::noop()))) {
+            Poll::Ready(Err(failure)) => crate::task::close_result(failure),
             Poll::Ready(Ok(None)) => Ok(()),
             _ => panic!("generator suspended during close"),
         }

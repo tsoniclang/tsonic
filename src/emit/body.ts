@@ -1,4 +1,4 @@
-import { wayCompleted, wayLeft, wayReleased, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
+import { wayClosed, wayCompleted, wayLeft, wayReleased, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
 import { failure } from "@program/targets/exits";
 import { passage } from "./control/finalizer.js";
 import { IdList } from "@base/identity/list";
@@ -168,7 +168,6 @@ export class Writer {
             return new Return(result, this.frame.yields || this.frame.waits || code.facts.fails, false);
         }
         if (is<Protect>(op)) {
-            if (this.frame.yields) return null;
             return this.protectedBlock(tree, program, code, id, op);
         }
         if (is<Choose>(op) || is<Loop>(op)) {
@@ -228,6 +227,16 @@ export class Writer {
         const waiting = code.facts.operations.at(id).continuations;
         for (let i: uint32 = 0; i < waiting.count; i += 1) {
             const edge = code.facts.continuations.at(code.facts.pool.at(waiting, i)).edge;
+            if (edge.way.same(wayClosed)) {
+                const closing = passage(this.ending.outline, code, edge, id);
+                const close = this.ending.closeRoute(tree, program, code, closing, false);
+                if (close === null) return null;
+                let actions = new IdList<Statement>();
+                actions.append(tree.addStatement(close));
+                const closed = tree.block(actions);
+                rows.append(tree.addStatement(new Resume(i + 1, closed)));
+                continue;
+            }
             if (!edge.way.same(wayFailed) && !edge.way.same(wayLeft) && !edge.way.same(wayReleased)) continue;
             if (edge.way.same(wayReleased) && !this.ending.exits.endThrows(edge.operation) &&
                 !this.ending.exits.shortensThrows(edge.operation) && !this.ending.exits.replacedThrows(edge.operation)) continue;

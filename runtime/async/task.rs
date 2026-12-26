@@ -23,6 +23,20 @@ pub fn closing() -> bool {
     CLOSING.get()
 }
 
+// Every generated suspension observes the same close signal, including
+// direct awaits without a separately allocated task frame.
+pub(crate) fn close_poll<T>(poll: impl FnOnce() -> T) -> T {
+    let _restore = Restore(CLOSING.replace(true));
+    poll()
+}
+
+pub(crate) fn close_result(mut error: Failure) -> Result<(), Failure> {
+    if error.closing && error.place().is_none() { return Ok(()); }
+    // A cleanup failure is an ordinary error in the owner which closed us.
+    error.closing = false;
+    Err(error)
+}
+
 struct State<T> {
     output: RefCell<Option<Result<T, Failure>>>,
     waiter: RefCell<Option<Waiter>>,
@@ -66,16 +80,14 @@ impl<T, F: Future<Output = Result<T, Failure>>> Runnable for Frame<T, F> {
 
     fn finish(&self) -> Result<(), Failure> {
         if self.future.borrow().is_some() {
-            let _restore = Restore(CLOSING.replace(true));
-            if !self.step(&mut Context::from_waker(Waker::noop())) {
+            if !close_poll(|| self.step(&mut Context::from_waker(Waker::noop()))) {
                 panic!("task suspended during close");
             }
         }
         match self.state.output.take() {
             None => Ok(()),
             Some(Ok(value)) => (self.state.release)(value),
-            Some(Err(error)) if error.closing && error.place().is_none() => Ok(()),
-            Some(Err(error)) => Err(error),
+            Some(Err(error)) => close_result(error),
         }
     }
 }
