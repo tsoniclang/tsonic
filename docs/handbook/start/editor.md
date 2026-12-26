@@ -1,0 +1,35 @@
+---
+title: "TypeScript editors"
+description: "Resolve the language names and installed libraries in an editor."
+spec: ["lld/21-command.md"]
+---
+
+## Open the project folder
+
+Install the `tsonic` package in the project and open the folder containing
+`tsconfig.json`. Use the project's TypeScript version. The configuration
+written by `tsonic new` selects the declarations in `tsonic/types`,
+disables JavaScript emission and searches for target-specific files first.
+For example a JavaScript project looks for `price.js.ts` before `price.ts`.
+
+The declarations supply names such as `int32`, `owned`, `mut` and `drop`.
+A growable list is written `int32[]`. The editor follows `node:*`, `js:*`
+and `gpu:*` to declarations in installed packages. If a package's import name
+differs from its npm name, add a matching entry in `compilerOptions.paths`.
+Running `new` keeps an existing configuration.
+
+## Check the program with Tsonic
+
+TypeScript treats the numeric widths as numbers. It cannot check whether
+a value moved, a loan expired or a target accepts a particular operation.
+Use `tsonic check` for those decisions.
+
+| Tsonic form | What the editor reports | Why |
+| --- | --- | --- |
+| `int32[4]` | Missing index | TypeScript reads a type lookup at key 4. |
+| `a + b` on classes | Invalid operands | TypeScript has no class operators. |
+| Two exported overload bodies | TS2323 and TS2393 | TypeScript expects one implementation. |
+| `borrow<T, source>` | A value used as a type | TypeScript has no origin parameters. |
+
+Installed Tsonic packages supply a declaration for each overload. The
+duplicate implementation diagnostic can still occur in your own code.

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkS
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
+import { declarations } from "../../scripts/editor.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const book = join(root, "docs/handbook");
@@ -33,7 +34,7 @@ function install(folder, target) {
     symlinkSync(join(root, "launcher"), join(modules, "tsonic"), "dir");
     for (const [pkg, path] of sources) {
         const source = join(home, path);
-        if (existsSync(join(source, "src"))) symlinkSync(source, join(modules, "@tsonic", pkg), "dir");
+        if (existsSync(join(source, "src"))) declarations(source, join(modules, "@tsonic", pkg, "types"));
     }
 }
 
@@ -102,4 +103,23 @@ test("editor declarations cover handbook sources", () => {
         count += files.size;
     }
     assert.ok(count > 0);
+});
+
+test("library declarations expose both bodies and omit runtime imports", () => {
+    mkdirSync(join(root, ".temp"), {recursive: true});
+    const folder = mkdtempSync(join(root, ".temp/editor-overloads-"));
+    put(join(folder, "src/index.ts"), `
+import { print } from "native";
+export function show(x: int32): string { return print(x); }
+export function show(x: string): string { return x; }
+export class Box {
+    read(x: string): string { return x; }
+    read(x: int32): string { return print(x); }
+}
+`);
+    declarations(folder);
+    const result = readFileSync(join(folder, "types/index.d.ts"), "utf8");
+    assert.equal(result.match(/function show\(/g)?.length, 2);
+    assert.equal(result.match(/read\(/g)?.length, 2);
+    assert.doesNotMatch(result, /native|print/);
 });

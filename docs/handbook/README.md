@@ -8,6 +8,7 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Overview](start/overview.md)
 - [Install Tsonic and run a program](start/install.md)
+- [TypeScript editors](start/editor.md)
 - [Read a compiler error](start/diagnostics.md)
 - [Tsonic for TypeScript programmers](start/from-typescript.md)
 - [Forms left out and what to write instead](start/restrictions.md)
@@ -68,12 +69,15 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Fixed arrays](collections/arrays.md)
 - [Checked indexes](collections/indexes.md)
+- [One access without a bounds check](collections/unchecked.md)
 - [Arrays of arrays](collections/rows.md)
 - [Lists](collections/lists.md)
 - [Insert, remove and take elements](collections/editing.md)
 - [Make a list from other collections](collections/spread.md)
 - [Map, filter, reduce and sort](collections/algorithms.md)
 - [Slices](collections/slices.md)
+- [Vectors on the CPU](collections/simd.md)
+- [Unfilled lists and arrays](collections/unfilled.md)
 - [Split a slice](collections/split.md)
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
@@ -147,6 +151,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Reading expressions](compile-time/expressions.md)
 - [Functions from text](compile-time/code.md)
 - [Generating a function for a type](compile-time/generation.md)
+- [Attributes](compile-time/attributes.md)
 
 ### Modules and packages
 
@@ -191,6 +196,7 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Install and build](mojo/build.md)
 - [Libraries and native files](mojo/libraries.md)
+- [Pointers and allocators](mojo/pointers.md)
 - [Export a function](mojo/first-library.md)
 - [Call from the host](mojo/embedding.md)
 - [Platform behaviour and refusals](mojo/limits.md)

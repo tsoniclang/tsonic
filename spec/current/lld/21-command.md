@@ -342,13 +342,25 @@ remains the authority for those checks.
 
 Use no emit, modern module syntax and bundler resolution so source imports
 may omit the suffix. Preserve the selected target suffix first. Map
-`node:*` to the target's installed node package sources, `js:*` to its
+`node:*` to the target's installed node declarations, `js:*` to its
 globals package and `gpu:*` to the GPU package. Map installed source
-packages to their src entry. Give package subpaths their explicit source
+packages to their types entry, with source fallback for unpackaged projects. Give package subpaths their explicit source
 mapping where needed. A package whose import name differs from its npm
 name needs its own mapping. Never add an ambient wildcard module, guess a
 runtime operation or change compiler lookup to make TypeScript accept a
 program. Keep existing user settings unchanged.
+
+At packaging time `scripts/editor.mjs` reads the library's Tsonic files
+under `src` and writes corresponding declarations under `types`. Preserve
+the target suffix and relative module paths. Work on an in-memory copy.
+Convert every body in an overload set to a signature before TypeScript
+selects an implementation. Preserve the exported names, type parameters,
+optional and rest inputs, visibility and re-exports. An origin names a
+value in Tsonic. Omit that argument from the editor's identity type.
+Ordinary declaration emission removes bodies and their private imports.
+Do not write JavaScript, run a package or load a target. TypeScript is
+a packaging dependency only. Include the generated directory in the
+published files. Fail on missing output and malformed declarations.
 
 Check the handbook with the installed TypeScript checker. Count standalone
 examples separately from sketches and expected refusals. Record incompatible

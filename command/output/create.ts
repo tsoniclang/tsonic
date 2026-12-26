@@ -44,11 +44,11 @@ function editor(result: mut<Created>, folder: string, target: string): void {
         "noLib": true,
         "types": ["tsonic"],
         "paths": {
-            "node:*": ["./node_modules/@tsonic/node-${target}/src/*"],
-            "js:*": ["./node_modules/@tsonic/globals-${target}/src/*"],
-            "gpu:*": ["./node_modules/@tsonic/gpu/src/*"],
-            "@tsonic/json/*": ["./node_modules/@tsonic/json/src/*"],
-            "*": ["./node_modules/*/src/index.ts"]
+            "node:*": ["./node_modules/@tsonic/node-${target}/types/*"],
+            "js:*": ["./node_modules/@tsonic/globals-${target}/types/*"],
+            "gpu:*": ["./node_modules/@tsonic/gpu/types/*"],
+            "@tsonic/json/*": ["./node_modules/@tsonic/json/types/*"],
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
         },
         "moduleSuffixes": [".${target}", ""],
         "allowImportingTsExtensions": true,
