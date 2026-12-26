@@ -229,7 +229,8 @@ impl Poller {
         if cfg!(target_os = "linux") && fired && other.is_none() { return; }
         let kernel = owner.inbox.kernel().expect("registered descriptor");
         if let Err(error) = kernel.change(fd, write, id, false, other) {
-            owner.unhandled(failure(error));
+            let message = format!("Cannot unregister descriptor {fd}: {error}. Cancel or interrupt before close or replacement");
+            owner.unhandled(Failure::new(message.as_str().into(), "watch"));
         }
     }
 
@@ -295,6 +296,19 @@ mod tests {
     use crate::wait;
     use std::io::Write;
     use std::os::unix::net::UnixStream;
+
+    #[test]
+    fn unannounced_close_is_a_watch_failure_even_on_future_drop() {
+        let (reader, _peer) = UnixStream::pair().unwrap();
+        let fd = reader.as_raw_fd();
+        let error = wait::finish(async move {
+            let next = wait::readable(fd)?;
+            drop(reader);
+            drop(next);
+            Ok(())
+        }).unwrap_err();
+        assert!(error.to_string().contains(&format!("Cannot unregister descriptor {fd}")));
+    }
 
     #[test]
     fn one_wait_per_direction() {

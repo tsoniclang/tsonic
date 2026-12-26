@@ -335,7 +335,11 @@ The adapter invokes the native function under the panic guard while its input lo
 - `watch(fd: RawFd, writable: bool, handler)?` registers a local
   `FnMut() -> Result<bool, Failure> + 'static`. True keeps the watch.
   False or an error removes it. Dropping a handle leaves the watch
-  active. Call `watch.cancel()` before closing or replacing the fd.
+  active. Before closing or replacing the fd, cancel the watch, drop
+  the readiness future or call `interrupt(fd)` for both directions.
+  This also applies to unpolled futures and implicit owner destruction.
+  A failed deregistration during drop reports a loop failure at `watch`
+  with the descriptor and OS error. Raw numbers cannot prove ownership.
   A wait borrows the descriptor. On Linux one epoll entry per descriptor
   combines both directions. Use one-shot interests, rearm by modifying
   the entry and add it when absent. A completed last waiter leaves the
