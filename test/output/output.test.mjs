@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
@@ -587,4 +588,12 @@ test("the client reads public input rows without looking at generated files", as
     ] } };
     assert.match(invocation(project, { call: "later", with: [7] }),
         /start::finish\(entry_0\(&7i32\)\)/);
+});
+
+test("local and field appends reuse the prefix across completion edges", () => {
+    const { project, diagnostic } = emit(readFileSync(new URL("../cost/growth/main.ts", import.meta.url), "utf8"));
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/words::extend\(/g)?.length, 2);
+    assert.doesNotMatch(code, /tsonic_runtime::template/);
 });

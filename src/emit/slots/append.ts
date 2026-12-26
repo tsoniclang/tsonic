@@ -99,7 +99,7 @@ export function extension(tree: mut<Tree>, ending: Ending, program: Program, cod
     const result = write.value;
     if (!is<Id<Slot>>(result) || !result.same(op.result)) return null;
     const left = code.body.rows.taken.at(code.body.rows.pool.at(op.parts, 0));
-    if (!is<Id<Slot>>(left) || !left.same(first.result) || !clear(ending, code, block, i + 2)) return null;
+    if (!is<Id<Slot>>(left) || !left.same(first.result) || !clear(ending, code, block, i + 1)) return null;
     const prefix = copies(tree, ending, program, code, new Block(block.first + 1, i - 1));
     if (prefix === null) return null;
     const parts = new Run<Taken>(op.parts.first + 1, op.parts.count - 1);
@@ -111,7 +111,12 @@ export function extension(tree: mut<Tree>, ending: Ending, program: Program, cod
     if (rest === null) return null;
     const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
     if (target === null) return null;
-    return new Extension(apply(tree, "tsonic_runtime::words::extend", prefix, rest, target), i + 2);
+    // Keep the write's completion edge, including releases of suffix inputs.
+    const id = code.body.rows.operation(block, i + 1);
+    if (!code.reached(id) || ending.lists.of(code.facts.operations.at(id).previous) !== 0) return null;
+    const action = apply(tree, "tsonic_runtime::words::extend", prefix, rest, target);
+    const end = ending.write(tree, program, code, id, action);
+    return end === null ? null : new Extension(end, i + 2);
 }
 
 function suffix(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, op: Join): Id<Expression> | null {
