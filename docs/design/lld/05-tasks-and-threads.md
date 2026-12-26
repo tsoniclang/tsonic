@@ -2,6 +2,11 @@
 
 ## 1. Files and choice
 
+An immutable loan of an error carries the managed exception reference by
+value. Keep that reference in a managed field across suspension. The
+shared access rules still govern its origin and lifetime. A mutable loan
+needs addressable storage and remains refused across suspension.
+
 Use .NET 11 runtime async, as in [the trial](../measurements.md#13-tasks).
 A thread has one dispatcher. The target supplies an awaitable at a pending
 operation, ownership of the outcome and a way to close. The C# compiler and

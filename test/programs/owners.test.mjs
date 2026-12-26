@@ -402,3 +402,34 @@ export function main(): void {
     if (take(move(b)) !== 9 || a.field256 !== 256 || a.field0 !== 0) throw new Error("backing");
 }`);
 });
+
+test("an unconditional finalizer replaces pending results of unrelated types", () => {
+    run(`function replaced(flag: boolean) {
+    try {
+        if (flag) return "pending";
+        return 2;
+    } finally { return; }
+}
+export function main(): void { replaced(true); replaced(false); }`);
+});
+
+test("a read of a caught error survives a wait and a pending result survives cleanup", () => {
+    run(`async function tick(): Task<void> {}
+async function read(error: Error): Task<string> {
+    await tick();
+    return error.message;
+}
+async function result(change: boolean): Task<string> {
+    try { throw new Error("old"); }
+    catch (error) { return await read(error); }
+    finally {
+        await tick();
+        if (change) return "new";
+    }
+}
+export async function main(): Task<void> {
+    const first = await result(false);
+    const second = await result(true);
+    if (first !== "old" || second !== "new") throw new Error("result");
+}`);
+});

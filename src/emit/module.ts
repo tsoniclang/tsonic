@@ -28,7 +28,7 @@ import { scope } from "./body.js";
 function reserve(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
     const at = siteOf(program, instance.origin);
     let result = layout.select(program, instance.signature.result);
-    if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {
+    if (result === null || (instance.signature.content.mutable() && result.keyword === "Fault")) {
         return unsupported("CSHARP", "method result", at);
     }
     result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
@@ -52,7 +52,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
             const name = slot.name;
             return unsupported("CSHARP", "slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
-        if (routine.outcome !== null && type.keyword === "Fault" && !slot.content.owned()) return unsupported("CSHARP", "borrowed error across suspension", at);
+        if (routine.outcome !== null && type.keyword === "Fault" && slot.content.mutable()) return unsupported("CSHARP", "mutable error across suspension", at);
         routine.slots.add(variable(slot, type));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
