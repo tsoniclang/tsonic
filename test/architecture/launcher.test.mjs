@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { hosts, machine, select, suffix, targets } from "../../launcher/program.mjs";
-import { pack, stageBackend, stageBinary } from "../../launcher/release.mjs";
+import { pack, runtimeSources, stageBackend, stageBinary } from "../../launcher/release.mjs";
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), "tsonic launcher ")));
 after(() => rmSync(work, { recursive: true }));
@@ -88,6 +88,33 @@ function reports(result) {
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
 }
+
+test("Rust archives require the exact root staged by the target and only the declared files", () => {
+    const source = mkdtempSync(join(work, "rust source "));
+    const runtime = join(source, "runtime");
+    const input = mkdtempSync(join(work, "rust install "));
+    mkdirSync(runtime);
+    mkdirSync(join(source, "scripts"));
+    writeFileSync(join(source, "package.json"), JSON.stringify({ version }));
+    writeFileSync(join(source, "scripts/pattern-reader.mjs"), 'export const stagedRoot = text => text + "// staged";');
+    const root = "pub mod text;\n";
+    for (const folder of [runtime, input]) {
+        writeFileSync(join(folder, "Cargo.toml"), `[package]\nname = "tsonic_runtime"\nversion = "${version}"\n`);
+        writeFileSync(join(folder, "text.rs"), "pub struct Text;");
+    }
+    writeFileSync(join(runtime, "lib.rs"), root);
+    writeFileSync(join(input, "pattern_reader.rs"), "// generated");
+    const staged = root + "// staged";
+    const check = () => runtimeSources("rust", source, input);
+    for (const text of [root, staged.replace("staged", "stAged"), staged + "\n// extra"]) {
+        writeFileSync(join(input, "lib.rs"), text);
+        assert.throws(check, /lib\.rs/);
+    }
+    writeFileSync(join(input, "lib.rs"), staged);
+    assert.deepEqual(check().sort(), ["Cargo.toml", "lib.rs", "pattern_reader.rs", "text.rs"]);
+    writeFileSync(join(input, "unexpected.rs"), "// undeclared");
+    assert.throws(check, /Rust runtime files/);
+});
 
 test("launcher options need no backend or project", () => {
     const cwd = project();
