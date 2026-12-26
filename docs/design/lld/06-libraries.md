@@ -233,6 +233,13 @@ A link has the path of the function, one conversion for each input and the resul
 
 ## 8. Native files
 
+Collect modules for reached native classes as well as operations before
+reading the Rust project. A type may occur only in another module's
+signature. The output type selection supplies those classes. Resolve each
+class from its declaration module, retain its trait and field mappings,
+and reject duplicate target field names with `RUST_LINK`. Unselected
+types and operations impose no native file requirement.
+
 For logical module `src/render.ts`, the defaults select `src/render.rust.ts`
 when present and otherwise `src/render.ts`. A common file and a target file
 must agree on their public form (LINK08). The rules stand beside the file

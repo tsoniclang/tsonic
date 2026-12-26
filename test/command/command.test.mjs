@@ -91,16 +91,23 @@ version="${version()}"`);
         write("src/" + name + ".ts", `export declare function ${name}(n: int32): int32;`);
         write("src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
     }
+    write("src/data.ts", "export declare class Pair implements ImplicitlyCopyable { left: int32; }");
+    write("src/data.rules.json", JSON.stringify({ Pair: { category: "value" } }));
+    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 }");
+    write("src/make.ts", 'import { Pair } from "./data"; export declare function make(n: int32): Pair;');
+    write("src/make.rules.json", JSON.stringify({ make: facts }));
+    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n } }");
     write("src/render.rs", "pub fn render(n:i32)->i32 {crate::app_shared_native::shared(n)}");
     write("src/shared.rs", "pub fn shared(n:i32)->i32 {n/2}");
     write("src/main.ts", `import { render } from "./render";
 import { shared } from "./shared";
+import { make } from "./make";
 import { unused } from "./unused";
 import { twice, take } from "calc";
 import { inc } from "calc::more";
 export function main(): void {
     const message = take<string>("ready");
-    const result = render(shared(twice(inc(take<int32>(8)))));
+    const result = render(shared(twice(inc(take<int32>(make(8).left)))));
 }
 `);
     return write;
@@ -121,6 +128,8 @@ test("reached siblings share a probe, repeated package modules have one manifest
     assert.match(root, /#\[path = "\.\.\/\.\.\/src\/render\.rs"\] (?:pub )?mod app_render_native;/);
     assert.match(root, /crate::app_render_native::render\(/);
     assert.match(root, /mod app_shared_native;/);
+    assert.match(root, /mod app_data_native;/);
+    assert.match(readFileSync(join(app, "out/rust/tsonic_types.rs"), "utf8"), /crate::app_data_native::Pair/);
     assert.match(root, /calc::take::<i32>\(/);
     assert.match(root, /calc::take::<String>\(/);
     assert.doesNotMatch(root, /unused/);

@@ -16,11 +16,13 @@ import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
 import { closeLink, compareAt, CallbackShape, Declaration, installed, Match } from "../libraries/native";
+import { ExternalType } from "../src/selection/native";
+import { OutputStructs } from "../src/selection/structs";
 import { pendingKernel } from "../src/selection/links";
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
-import { externalClasses, linkClass, linkField, linkTrait, linkMarker, linkLoop, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
+import { linkClass, linkField, linkTrait, linkMarker, linkLoop, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
 
 export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
     const entries = selectExports(program, options);
@@ -36,30 +38,14 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
     let files = new NativeFiles();
     files.collect(plan, program, reach, output);
     if (output.refusals.count > 0) return "";
-    files.dependencies(plan, program, reach, reader);
+    files.dependencies(plan, reader);
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
         if (!row.library) continue;
         const marker = reader.marker(row.marker);
         if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
     }
-    const classes = externalClasses(program);
-    let types = new Set<string>();
-    for (let i: uint32 = 0; i < rowCount(classes); i += 1) {
-        const site = rowAt(classes, i);
-        if (!types.add(site.id)) continue;
-        const link = reader.find(site.id);
-        if (link === null) continue;
-        linkClass(options, site.id, link.path);
-        for (const trait of link.traits) linkTrait(options, site.id, trait);
-        for (const field of link.fields) linkField(options, site.id, field.source, field.native);
-        for (const bound of link.bounds) {
-            for (let j: uint32 = 0; j < link.parameters.count; j += 1) {
-                const at = bound.start.after(link.parameters[j] + ":");
-                if (at !== null) linkBound(options, site.id, j, bound.slice(at));
-            }
-        }
-    }
+    files.types(plan, reader, options, output);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const key = reach.externals.at(i);
         const row = program.rows.externals.at(key);
@@ -156,6 +142,8 @@ class NativeFiles {
     private modules: string[];
     private libraries: Library[];
     private names: TakenNames;
+    private packages: { path: string, source: string }[];
+    private classes: ExternalType[];
     lines: string[];
 
     constructor() {
@@ -163,6 +151,8 @@ class NativeFiles {
         this.modules = [];
         this.libraries = [];
         this.names = new TakenNames();
+        this.packages = [];
+        this.classes = [];
         this.lines = [];
     }
 
@@ -176,36 +166,92 @@ class NativeFiles {
         this.lines.add("#[path = " + quoted(path) + "] mod " + name + ";");
     }
 
+    private include(this: mut<NativeFiles>, plan: Plan, instance: string, source: string, start: uint32, output: mut<Output>): void {
+        const path = plan.native(instance, source);
+        if (path === null || this.paths.has(path)) return;
+        if (!existsSync(path)) {
+            output.refuseAt(instance, source, start, "RUST_LINK", "Missing native file " + path);
+            return;
+        }
+        output.uses(path);
+        if (instance === "project") this.add(plan, path, source);
+        else {
+            this.paths.set(path, 0);
+            this.packages.add({ path, source });
+        }
+    }
+
     collect(this: mut<NativeFiles>, plan: Plan, program: Program, reach: Reach, output: mut<Output>): void {
         for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
             const row = program.rows.externals.at(reach.externals.at(i));
             const site = siteOf(program, row.origin);
-            const path = plan.native(site.instance, site.source);
-            if (path === null) continue;
-            if (!existsSync(path)) {
-                output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", "Missing native file " + path);
-                continue;
-            }
-            output.uses(path);
-            if (site.instance === "project") this.add(plan, path, site.source);
+            this.include(plan, site.instance, site.source, site.start, output);
+        }
+        const selected = new OutputStructs(program, reach);
+        let types = new Set<string>();
+        for (let i: uint32 = 0; i < selected.types.count(); i += 1) {
+            const layout = program.rows.classLayout(selected.types.at(i));
+            if (layout === null) continue;
+            const id = layout.form.external;
+            if (id === null || !types.add(id)) continue;
+            const site = new ExternalType(program, id, layout);
+            this.classes.add(site);
+            this.include(plan, site.instance, site.source, site.start, output);
         }
         if (output.refusals.count === 0 && this.modules.count > 0) {
             this.libraries = applicationModules(plan.folder, this.modules);
         }
     }
 
-    dependencies(this: mut<NativeFiles>, plan: Plan, program: Program, reach: Reach, reader: mut<Reader>): void {
-        for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-            const row = program.rows.externals.at(reach.externals.at(i));
-            const site = siteOf(program, row.origin);
-            const path = plan.native(site.instance, site.source);
-            if (path === null || this.paths.has(path)) continue;
+    dependencies(this: mut<NativeFiles>, plan: Plan, reader: mut<Reader>): void {
+        for (const item of this.packages) {
+            const path = item.path;
+            const source = item.source;
             const folder = packageFolder(path);
-            const name = path === join(folder, "src/native.rs") ? "" : moduleName(site.source);
+            const name = path === join(folder, "src/native.rs") ? "" : moduleName(source);
             const lib = installed(plan.folder, folder, name);
             reader.remember(lib);
             this.paths.set(path, this.libraries.count);
             this.libraries.add(move(lib));
+        }
+    }
+
+    private classLink(plan: Plan, site: ExternalType, output: mut<Output>): Link | null {
+        const path = plan.native(site.instance, site.source);
+        if (path === null) return null;
+        const lib: borrow<Library> = this.libraries[this.paths[path]];
+        for (const file of lib.files) output.uses(file);
+        const wanted = lib.module + "::" + site.name;
+        for (const item of lib.items) {
+            if (!item.type || item.path !== wanted) continue;
+            let link = item.link.copy();
+            for (const field of lib.items) {
+                if (field.owner !== item.id || field.field.isEmpty || field.link.receiver) continue;
+                const parts = field.path.split("::");
+                link.fields.add({ source: field.name, native: parts[parts.count - 1] });
+            }
+            return move(link);
+        }
+        const reason = lib.error.isEmpty ? "Missing Rust type " + wanted : lib.error;
+        output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", reason);
+        return null;
+    }
+
+    types(plan: Plan, reader: Reader, options: mut<RustOptions>, output: mut<Output>): void {
+        for (const site of this.classes) {
+            let selected = reader.find(site.id);
+            if (selected === null) selected = this.classLink(plan, site, output);
+            const link: borrow<Link | null> = selected;
+            if (link === null) continue;
+            linkClass(options, site.id, link.path);
+            for (const trait of link.traits) linkTrait(options, site.id, trait);
+            for (const field of link.fields) linkField(options, site.id, field.source, field.native);
+            for (const bound of link.bounds) {
+                for (let j: uint32 = 0; j < link.parameters.count; j += 1) {
+                    const at = bound.start.after(link.parameters[j] + ":");
+                    if (at !== null) linkBound(options, site.id, j, bound.slice(at));
+                }
+            }
         }
     }
 

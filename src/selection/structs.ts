@@ -1,3 +1,4 @@
+import { TextIndex } from "@base/text/text-index";
 import { findUnits } from "@platform/strings";
 import type { FieldName } from "../layout/class.js";
 import type { ClassLayout } from "@core/storage/layout";
@@ -189,6 +190,7 @@ export function requirement(program: Program, layout: InterfaceLayout, position:
 }
 
 function members(program: Program, layout: ClassLayout, id: string, fields: List<FieldName>): boolean {
+    let names = new TextIndex(layout.fields.count);
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
         const source = program.rows.fields.at(program.rows.pool.at(layout.fields, i)).name;
         let name = source;
@@ -200,6 +202,8 @@ function members(program: Program, layout: ClassLayout, id: string, fields: List
             name = field.native;
             mapped = true;
         }
+        const index = names.intern(name);
+        if (index === null || index !== i) return false;
         if (!validPath(name) || findUnits(name, ":", 0) !== null || name === "_" ||
             name === "self" || name === "Self" || name === "crate" || name === "super") return false;
     }
