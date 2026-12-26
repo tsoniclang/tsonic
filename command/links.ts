@@ -14,9 +14,9 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindCallable, kindTask } from "@types/domains/domains";
 import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { Reader, applicationModules } from "../libraries/describe";
+import { Reader, applicationModules, installedModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
-import { closeLink, compareAt, CallbackShape, Declaration, installed, Match } from "../libraries/native";
+import { closeLink, compareAt, CallbackShape, Declaration, Match } from "../libraries/native";
 import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
 import { pendingKernel } from "../src/selection/links";
@@ -226,11 +226,23 @@ class NativeFiles {
             if (!reason.isEmpty) output.refuseAt(item.instance, item.source, item.start, "RUST_LINK", reason);
         }
         if (output.refusals.count > 0) return;
-        for (const item of this.packages) {
-            const lib = installed(plan.folder, aliases[packageFolder(item.path)], names[item.path]);
-            reader.remember(lib);
-            this.paths.set(item.path, this.libraries.count);
-            this.libraries.add(move(lib));
+        for (const pair of aliases) {
+            let modules: string[] = [];
+            let paths: string[] = [];
+            for (const item of this.packages) {
+                if (packageFolder(item.path) !== pair.key) continue;
+                const name = names[item.path];
+                paths.add(item.path);
+                modules.add(name.isEmpty ? pair.value : pair.value + "::" + name);
+            }
+            let group = installedModules(plan.folder, pair.value, modules);
+            while (group.count > 0) {
+                const last = group.count - 1;
+                this.paths.set(paths[last], this.libraries.count);
+                let lib = group.remove(last);
+                reader.remember(lib);
+                this.libraries.add(move(lib));
+            }
         }
     }
 

@@ -7,11 +7,6 @@ import { Home, Homes } from "./homes";
 import { Crate, Library, Link, Reference, Item, Forward } from "./links";
 import { describeItem, wrappers } from "./shapes";
 
-export function describe(module: string, rows: owned<string[]>): Library {
-    const all: string[] = [];
-    return selected(module, move(rows), all);
-}
-
 function header(lib: mut<Library>, rows: string[]): uint32 {
     if (rows.count < 7 || !rows[0].isEmpty) {
         lib.code = "RUST_LINK";
@@ -32,30 +27,36 @@ function header(lib: mut<Library>, rows: string[]): uint32 {
 }
 
 function selected(module: string, rows: owned<string[]>, requested: string[]): Library {
-    let lib = new Library(module);
-    const offset = header(lib, rows);
-    if (offset === 0) return move(lib);
-    const doc = new Document(new Json(move(rows), offset));
-    const homes = new Homes(doc, module.split("::")[0]);
-    inModule(lib, doc, homes, requested);
-    return move(lib);
+    const modules: string[] = [module];
+    let result = indexed(module.split("::")[0], move(rows), modules, requested);
+    return result.remove(0);
 }
 
-// One application probe and one rustdoc index, including all selected siblings.
 export function applicationModules(folder: string, modules: string[]): Library[] {
-    let rows = application(folder, modules);
+    let paths: string[] = [];
+    for (let i: uint32 = 0; i < modules.count; i += 2) paths.add("crate::" + modules[i]);
+    const all: string[] = [];
+    return indexed("crate", application(folder, modules), paths, all);
+}
+
+export function installedModules(folder: string, alias: string, modules: string[]): Library[] {
+    const all: string[] = [];
+    return indexed(alias, documentation(folder, alias), modules, all);
+}
+
+// Each crate has one document per inspection. All its reached modules use the same index.
+function indexed(root: string, rows: owned<string[]>, modules: string[], requested: string[]): Library[] {
     let result: Library[] = [];
     let offset: uint32 = 0;
-    for (let i: uint32 = 0; i < modules.count; i += 2) {
-        let lib = new Library("crate::" + modules[i]);
+    for (const path of modules) {
+        let lib = new Library(path);
         offset = header(lib, rows);
         result.add(move(lib));
     }
     if (offset === 0) return move(result);
     const doc = new Document(new Json(move(rows), offset));
-    const homes = new Homes(doc, "crate");
-    const all: string[] = [];
-    for (let i: uint32 = 0; i < result.count; i += 1) inModule(result[i], doc, homes, all);
+    const homes = new Homes(doc, root);
+    for (let i: uint32 = 0; i < result.count; i += 1) inModule(result[i], doc, homes, requested);
     return move(result);
 }
 

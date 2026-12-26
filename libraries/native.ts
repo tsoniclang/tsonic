@@ -1,15 +1,4 @@
-import { application, documentation } from "./tool";
-import { describe } from "./describe";
 import { Library, Link } from "./links";
-
-export function local(folder: string, modules: string[], name: string): Library {
-    return describe("crate::" + name, application(folder, modules));
-}
-
-export function installed(folder: string, alias: string, module: string): Library {
-    const path = alias + (module.isEmpty ? "" : "::" + module);
-    return describe(path, documentation(folder, alias));
-}
 
 // Rustdoc signatures carry synthetic argument names. Match each position
 // against the checked callback, preserving the outer ownership mode.
