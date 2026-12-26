@@ -44,7 +44,7 @@ export function read(): uint32 {
 }
 ```
 
-The constructor of `Ring<4>` takes eight entries. The one on `Ring<3>` takes six. Within the class, `Ring.size` has the current value of `N` available. Outside the class, write the known length or use a named constant. Writing `Ring.size` by itself would leave `N` unspecified.
+The constructor of `Ring<4>` takes eight entries. The one on `Ring<3>` takes six. Within the class, `Ring.size` has the current value of `N` available. Outside the class, write the known length or use a named constant. Writing `Ring.size` by itself would leave `N` unspecified. A static function has no current application, so give it a static parameter of its own.
 
 ## Use several parameters
 
