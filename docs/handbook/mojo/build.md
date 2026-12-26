@@ -24,6 +24,8 @@ pixi add "mojo==1.3.0"
 pixi run mojo --version
 ```
 
+Only GPU programs on Linux need the [additional MAX setup](../gpu/first.md#prepare-the-project).
+
 ### 2. Tsonic
 
 Use `npx tsonic help mojo` after installation to print the setup steps and the address of this page.

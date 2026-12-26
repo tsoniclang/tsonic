@@ -14,7 +14,13 @@ GPU execution is unavailable on macOS, including Apple silicon. Use a supported 
 
 A GPU is a device that can run many copies of a function in parallel. That function is a **kernel**. The host is the part of the program running on the CPU. It chooses a device, prepares the data and starts the work.
 
-For device execution use the [Mojo backend](../mojo/build.md) with Mojo, MAX and a compatible GPU and driver. Install the GPU library with `npm install @tsonic/gpu` in your project folder. The library supplies `gpu:core`, `gpu:math` and `gpu:algorithms`.
+For GPU programs on Linux, [set up Mojo](../mojo/build.md) and install a compatible GPU driver. In the same Pixi workspace, add MAX to supply the native `max.gpu` modules.
+
+```sh
+pixi add "max-core==26.8.0"
+```
+
+Install the GPU library with `npm install @tsonic/gpu` in your project folder. The library supplies `gpu:core`, `gpu:math` and `gpu:algorithms`.
 
 For the [JavaScript backend](../javascript/build.md), install `@tsonic/gpu` with npm. This target checks the same kernel code. It reports no devices. The application decides what to do when a device is absent.
 

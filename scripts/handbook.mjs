@@ -134,6 +134,19 @@ if ("throws" in outcome) await assert.rejects(invoke, { message: outcome.throws 
 else assert.deepStrictEqual(await invoke(), await new Function("return (" + outcome.gives + ")")());
 `;
 
+function libraryFolder(field, folder) {
+    return resolve(process.env["TSONIC_" + field] ?? join(root, "..", folder));
+}
+
+function checkGpuSetup(text) {
+    const readme = readFileSync(join(libraryFolder("GPU", "libs/gpu"), "README.md"), "utf8");
+    const version = /^max-core\s*=\s*"(==[\d.]+)"$/m.exec(readme)?.[1];
+    if (!version) failures.push("Missing max-core version in the GPU package README");
+    else if (!text.split("\n").includes(`pixi add "max-core${version}"`)) {
+        failures.push(`gpu/first.md: use max-core${version} as in the GPU package README`);
+    }
+}
+
 // Use the same local source packages as the library tests. A dependency is
 // visible only to a sample that imports a module it supplies.
 function libraries(sources) {
@@ -152,7 +165,7 @@ function libraries(sources) {
         const direct = imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix);
         if (!direct && !packages.some(pkg => Object.hasOwn(pkg.dependencies, prefix))) continue;
         const key = "TSONIC_" + field, name = "@tsonic/" + folder.split("/").at(-1);
-        const source = resolve(process.env[key] ?? join(root, "..", folder));
+        const source = libraryFolder(field, folder);
         const manifest = join(source, "package.json");
         if (!existsSync(manifest)) throw new Error(`Missing ${name} in ${source}. Set ${key} to its folder.`);
         const pkg = JSON.parse(readFileSync(manifest, "utf8"));
@@ -327,6 +340,7 @@ let commands = 0, other = 0;
 const samples = [], chapters = [], jobs = [];
 for (const path of pages) {
     const name = relative(book, path), text = readFileSync(path, "utf8"), parts = partsOf(text);
+    if (path === join(book, "gpu/first.md")) checkGpuSetup(text);
     const project = join(work, String(chapters.length)), groups = new Map();
     chapters.push({ path, name, text, parts });
     mkdirSync(project);
