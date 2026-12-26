@@ -1,5 +1,5 @@
 import type { Program } from "@program/rows/program";
-import { kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
+import { kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { nativeHandle, platformOwner } from "../layout/class.js";
@@ -106,6 +106,14 @@ export function passage(program: Program, layout: mut<Layout>, id: TypeId, acces
 }
 
 export function outcome(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    if (program.types.kind(id).same(kindArray)) {
+        const result = array(program, layout, id, access);
+        const count = program.types.size(program.types.extent(id));
+        if (result === null || count === null) return null;
+        let fixed = result;
+        fixed.extent = count;
+        return fixed;
+    }
     if (!program.types.kind(id).same(kindTask)) return passage(program, layout, id, access);
     const scalar = transport(program, program.types.argument(id, 0));
     if (scalar === null) return null;

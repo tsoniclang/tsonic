@@ -204,3 +204,14 @@ fixtures for errors, thread identity, late completion, repeated release
 and resource counts. Record selected SDK, dependencies, licenses and
 unavailable platform features. No native dependency is selected for
 distribution by this design alone. See [work](work.md) for assignments.
+
+## Command provider status
+
+The first node-csharp source slice has POSIX path operations, synchronous
+filesystem calls, UTF-8 files, argv, working directory, exit and text output
+on the two standard streams. It has no dependency on js: modules. The
+filesystem supplier returns four int64 values for metadata, checked at
+the fixed-array import boundary. The operating system resolves links
+for realpath and follow-mode stat. The command uses lstat where an entry
+itself matters. Linux uses statx and Darwin arm64 uses stat and lstat.
+The rest of the public library surface above remains planned.

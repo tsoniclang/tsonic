@@ -375,3 +375,10 @@ Use a counted Managed root for reference identity, including ClrArray,
 and project the exact CLR type at each use. Keep an outer nullable tag
 separate. Refuse unhandled constructed owners, exclusive value receivers,
 omitted defaults and hidden outputs until their distinct conversions land.
+
+A fixed array returned by a local declaration uses the same copy as a
+list. Check the declared extent before allocating or importing any
+elements. This preserves the indexing guarantee used for static results
+such as the four words of a file status. A synchronous never-returning
+provider uses a void CLR signature. Its no-return guarantee is part of
+the supplier contract.

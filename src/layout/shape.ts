@@ -17,7 +17,7 @@ export function plainType(kind: Kind): Type | null {
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
     if (kind.same(kindError)) return new Type("Text");
-    if (kind.same(kindVoid)) return new Type("void");
+    if (kind.same(kindVoid) || kind.same(kindNever)) return new Type("void");
     if (kind.same(kindBoolean)) return new Type("bool");
     if (kind.same(kindInt8)) return new Type("sbyte");
     if (kind.same(kindUInt8)) return new Type("byte");

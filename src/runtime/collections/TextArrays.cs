@@ -11,9 +11,11 @@ internal static class TextArrays
         return result;
     }
 
-    internal static ListBlock<Text, TextItems> Import(string[] input)
+    internal static ListBlock<Text, TextItems> Import(string[] input, uint? extent = null)
     {
         ArgumentNullException.ThrowIfNull(input);
+        if (extent.HasValue && input.Length != extent.Value)
+            throw new InvalidOperationException("Native array length differs from declared extent");
         ListBlock<Text, TextItems> result = default;
         try
         {

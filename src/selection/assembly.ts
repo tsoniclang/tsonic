@@ -107,7 +107,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         args.add(name);
     }
     const result = field(program, layout, sig.result, sig.content);
-    if (result === null || result.scalar.keyword === "Foreign") return null;
+    if (result === null || result.scalar.keyword === "Foreign" || result.extent !== null) return null;
     const name = names.count === 0 ? link.name : `${link.name}<${names.join(", ")}>`;
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail);
     adapter.access = link.access === "constructor" ? "method" : link.instance ? "instance:" + link.access : link.access;

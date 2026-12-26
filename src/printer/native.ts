@@ -29,7 +29,11 @@ function returned(output: Transport, call: string, fails: boolean): string {
         const extent = count === null ? "" : `, ${count}U`;
         return `${typeName(output.type)}.Adopt(${call}${extent})`;
     }
-    if (output.type.block) return `${output.conversion}.Import(${call})`;
+    if (output.type.block) {
+        const extent = output.extent;
+        const count = extent === null ? "" : `, ${extent}U`;
+        return `${output.conversion}.Import(${call}${count})`;
+    }
     if (output.scalar.keyword === "Managed") {
         if (output.tag === 0) return `Managed.Wrap(${call})`;
         return `${output.type.keyword}.From(Managed.Optional(${call}))`;

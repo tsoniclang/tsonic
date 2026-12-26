@@ -480,3 +480,21 @@ static unsafe class Probe {
     }
 }`);
 });
+
+test("a fixed native result validates the extent before importing storage", () => {
+    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs",
+        "collections/Arrays.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+internal static class Probe
+{
+    public static void Main()
+    {
+        var item = Arrays.Import(new long[] { 32768, 5, 0, 0 }, 4);
+        if (item.At(1) != 5) throw new Exception();
+        item.End();
+        try { Arrays.Import(new long[3], 4); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception("unchecked fixed result");
+    }
+}`);
+});
