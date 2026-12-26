@@ -136,6 +136,8 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
+**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](00-core-and-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Both targets consume this answer before planning or emitting their work. In particular an unreachable task or sequence cannot cause a JavaScript async refusal.
+
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
 
 | Call | State | Used for |

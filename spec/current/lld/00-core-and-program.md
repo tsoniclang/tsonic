@@ -342,11 +342,14 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `flags()` | all flags with the edges that set and clear them |
 | `fails(operation)` | a boolean. Can this operation leave through the error edge, with the effects of the called function included? An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
 | `fails` of the body | The [fixed point of part 8](08-failure.md) distinguishes no escaping error, an error only from a release, and an error from a written operation as well. The last two give the published boolean `fails` and give a call its error edge. The errors of a task or a sequence stay inside. |
+| `reached(operation)` | can control enter this operation on any verified path |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
 | `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](03-ownership.md#copies-for-inputs)) |
 
-The facts of every operation stay addressable by its id. With no previous release, live place or waiting continuation, only failure and completion vary. The four immutable answers can be shared across operations. These shared answers use empty runs starting at zero. An empty run names no row.
+The facts of every operation stay addressable by its id. With no previous release, live place or waiting continuation, an operation is either unreachable or has one of the four combinations of failure and completion. The five immutable answers can be shared across operations. These shared answers use empty runs starting at zero. An empty run names no row.
+
+A target emits only reached operations. An unreached operation supplies no call, external dependency, suspension point, live frame place, background transfer, observer or target diagnostic. A reached operation can still have no continuation. For example a nonreturning call has to execute, including evaluation of its inputs. The operation id of each stays valid.
 
 `fails(operation)` is about one operation, and a target reads it where it writes that operation. `fails` of a body is read where no operation calls it: at a release, for the cleanup method of the type. Neither follows from the other: a handler can catch the error of an operation, so that the body does not fail, and a body whose operations all succeed fails if the release at its end does.
 
