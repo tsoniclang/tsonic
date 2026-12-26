@@ -243,11 +243,20 @@ where their respective contracts call for them.
 
 **`Shared` and `Weak`.** One block: strong count, weak count, value. The step to zero comes first and closes `upgrade`: it adds an owner only if the count is not zero, in one step with the test. Then the release of the value begins, once. All strong owners together hold one weak count, which is given up after the release. So the block lives through it, also if the last `Weak` is inside of the value and goes away there.
 
-`Rc` and `Arc` are not used, because their last owner releases the value with `Drop`, which cannot fail and has another order. The counts are atomic unless `SharedOwners` of `Program` proves for the whole program that no owner of this block leaves its thread. That a type is not `Sendable` is no such proof. The type is `Shared<T, Plain>` or `Shared<T, Atomic>`.
+`Rc` and `Arc` are not used, because their last owner releases the value with `Drop`, which cannot fail and has another order. A shared block stores the release function for the payload. The emitter
+chooses it from `Releasing.has(payload)` at construction. A plain payload
+uses native destruction. Every strong owner still has a planned release,
+because moving that release changes the observable result of `upgrade`.
+`Local` and `Concurrent` name the plain and atomic specializations.
+A weak owner contributes no strong count.
 
-**`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, `fetch_add` and the others. A truth value is an `AtomicBool`. Only integers and booleans are admitted. Device atomics are separate operations in part 9. A loan for reading is enough for a change, as in the language.
+The counts are atomic unless `SharedOwners` of `Program` proves for the whole program that no owner of this block leaves its thread. That a type is not `Sendable` is no such proof. The type is `Shared<T, Plain>` or `Shared<T, Atomic>`.
 
-**`Mutex`.** The lock is that of `std` and is beside the value, with the number of the thread that has it. `std` marks a lock as poisoned only when a panic leaves the function that has it. No panic leaves a function of the program, so the mark is never set and is not asked for. A second attempt of the same thread finds its own number and gives the failure of the language. A guard is a planned value with a pointer to the mutex.
+**`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, the two operations in shared part 9. A truth value is an `AtomicBool`. Only integers and booleans are admitted. Device atomics are separate operations in part 9. A loan for reading is enough for a change, as in the language.
+
+**`Mutex`.** The lock is that of `std` and is beside the value, with the number of the thread that has it. `std` marks a lock as poisoned only when a panic leaves the function that has it. No panic leaves a function of the program, so the mark is never set and is not asked for. A second attempt of the same thread finds its own number and gives the failure of the language. A guard holds a native `MutexGuard` and a reference to the owner number.
+Its planned release clears that number before the native guard unlocks.
+A failure on the reentrant path leaves the first guard untouched.
 
 ## 10. Copies
 

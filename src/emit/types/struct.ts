@@ -19,9 +19,10 @@ import type { Type } from "../../tree/type.js";
 import { kindMap } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { contentType } from "./typing.js";
+import { Forms, contentType } from "./typing.js";
 
 export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree | Refusal {
+    const typesOf = new Forms(program, forms);
     const structs = new OutputStructs(program, reach);
     let tree = new Tree();
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
@@ -47,7 +48,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
         let types = new IdList<Type>();
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const field = program.rows.fields.at(program.rows.pool.at(fields, j));
-            const form = contentType(tree, program, field.type, field.content, false);
+            const form = contentType(tree, typesOf, field.type, field.content, false);
             if (form === null) return unsupported("RUST", "field type", site);
             types.append(tree.types.add(form));
         }

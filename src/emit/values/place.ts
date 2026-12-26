@@ -2,14 +2,14 @@ import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import type { Constant } from "@core/storage/constant";
-import { ArmStep, EntryStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
+import { ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -38,6 +38,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
         if (is<TargetStep>(step)) {
             if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
+        } else if (is<PayloadStep>(step)) {
+            const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
+            value = tree.expressions.add(new Load(address));
         } else if (is<ArmStep>(step)) {
             const arm = onlyArm(program, type);
             if (tagged(program, type)) {

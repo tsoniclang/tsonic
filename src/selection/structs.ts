@@ -7,7 +7,7 @@ import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { onlyArm, tagged } from "../layout/union.js";
-import { kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindShared, kindWeak, kindMutex, kindGuard, kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Collect types only for emitted routines. A queue permits mutually recursive layouts.
@@ -51,6 +51,8 @@ export class OutputStructs {
         for (;;) {
             const arm = onlyArm(program, id);
             if (arm !== null) id = arm;
+            else if (program.types.kind(id).same(kindShared) || program.types.kind(id).same(kindWeak)
+                || program.types.kind(id).same(kindGuard) || program.types.kind(id).same(kindMutex)) id = program.types.argument(id, 0);
             else if (program.types.kind(id).same(kindList) || program.types.kind(id).same(kindArray) || program.types.kind(id).same(kindSlice)) id = program.types.argument(id, 0);
             else break;
         }

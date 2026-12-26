@@ -6,15 +6,16 @@ import type { Layout } from "../../layout/layout.js";
 import { absence, armName, unionName } from "../../layout/union.js";
 import { Enumeration, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import { valueType } from "./typing.js";
+import { Forms, valueType } from "./typing.js";
 
 export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout): boolean {
+    const forms = new Forms(program, layout);
     let releases = false;
     let arms = new IdList<Variant>();
     for (let i: uint32 = 0; i < program.types.memberCount(union); i += 1) {
         const arm = program.types.member(union, i);
         if (absence(program, arm)) continue;
-        const type = valueType(tree, program, arm);
+        const type = valueType(tree, forms, arm);
         if (type === null) return false;
         const release = layout.releasing.has(arm);
         if (release) releases = true;

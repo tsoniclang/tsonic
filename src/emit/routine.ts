@@ -6,7 +6,7 @@ import { InputSlot, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
-import { contentType } from "./types/typing.js";
+import { Forms, contentType } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { rootScope } from "@core/storage/marks";
 import { manualSlots } from "./slots/space.js";
@@ -25,7 +25,8 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
     const instance = program.rows.instances.at(id);
     const place = siteOf(program, instance.origin);
     if (instance.form.waits || instance.form.yields) return unsupported("RUST", "suspending body", place);
-    const result = contentType(tree, program, instance.signature.result, instance.signature.content, false);
+    const forms = new Forms(program, layout);
+    const result = contentType(tree, forms, instance.signature.result, instance.signature.content, false);
     if (result === null) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
     const frame = new Frame(tree.bindings.count(), constructed(body));
@@ -34,7 +35,7 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
     let inputs = new IdList<Parameter>();
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
-        const type = contentType(tree, program, slot.type, slot.content, false);
+        const type = contentType(tree, forms, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
         const special = manual.at(i) !== 0;
         const binding = tree.bindings.add(new Binding(null, special));
@@ -46,7 +47,7 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.rows.pool.at(body.inputs, i);
         const input = body.rows.slots.at(slot);
-        const type = contentType(tree, program, input.type, input.content, true);
+        const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return unsupported("RUST", "input representation", place);
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }

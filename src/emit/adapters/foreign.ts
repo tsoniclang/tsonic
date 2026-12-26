@@ -12,7 +12,8 @@ import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Parameter } from "../../tree/type.js";
-import { contentType } from "../types/typing.js";
+import type { Layout } from "../../layout/layout.js";
+import { Forms, contentType } from "../types/typing.js";
 
 function checked(program: Program, external: External, links: Links): Link | Refusal {
     const site = siteOf(program, external.origin);
@@ -31,7 +32,8 @@ function checked(program: Program, external: External, links: Links): Link | Ref
 
 // One wrapper per closed external function. Callers retain the signature
 // verified by the shared compiler even when the Rust function is infallible.
-export function foreign(tree: mut<Tree>, program: Program, id: ExternalId, links: Links): Refusal | null {
+export function foreign(tree: mut<Tree>, program: Program, id: ExternalId, links: Links, layout: Layout): Refusal | null {
+    const forms = new Forms(program, layout);
     const external = program.rows.externals.at(id);
     const link = checked(program, external, links);
     if (is<Refusal>(link)) return link;
@@ -41,13 +43,13 @@ export function foreign(tree: mut<Tree>, program: Program, id: ExternalId, links
     let argumentsList = new IdList<Expression>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
-        const type = contentType(tree, program, input.type, input.content, true);
+        const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return unsupported("RUST", "native argument", site);
         const name = tree.bindings.add(new Binding(null, false));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         argumentsList.append(tree.expressions.add(new Variable(name)));
     }
-    const result = contentType(tree, program, signature.result, signature.content, false);
+    const result = contentType(tree, forms, signature.result, signature.content, false);
     if (result === null) return unsupported("RUST", "native result", site);
     const args = tree.expressions.run(argumentsList);
     const call = tree.expressions.add(new Foreign(link.path, args));

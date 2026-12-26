@@ -1,3 +1,8 @@
+import { Id } from "@base/identity/id";
+import type { uint32 } from "@platform/core";
+import { SharedOwners } from "@program/targets/shared-owners";
+import { kindShared, kindGuard } from "@types/domains/domains";
+import type { TypeRow } from "@types/rows/type-rows";
 import { zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -6,11 +11,19 @@ import { Releasing } from "@program/targets/releasing";
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
+    readonly owners: SharedOwners;
     readonly releasing: Releasing;
 
     constructor(program: Program) {
         const bodies = new BodyList(program);
-        const native = zeros(program.types.count());
+        this.owners = new SharedOwners(program, bodies);
+        let native = zeros(program.types.count());
+        // Unlock and make a last-owner transition at the exact planned edge,
+        // including when the payload has no hook of its own.
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const kind = program.types.kind(new Id<TypeRow>(i));
+            if (kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
+        }
         this.releasing = new Releasing(program, bodies, native);
     }
 }

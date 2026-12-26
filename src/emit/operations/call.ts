@@ -5,6 +5,7 @@ import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
 import type { Slot } from "@core/storage/slot";
+import { sharedFunction } from "../values/shared.js";
 import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction } from "./list.js";
@@ -52,7 +53,8 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     if (is<BuiltInTarget>(target)) {
         const text = textFunction(target.operation, row.inputs.count);
         const releasing = ending.inputs.at(id.position) !== 0;
-        const other = text === null ? mapFunction(program, target, releasing) : text;
+        const resource = text === null ? sharedFunction(target.operation, releasing) : text;
+        const other = resource === null ? mapFunction(program, target, releasing) : resource;
         const name = other === null ? listFunction(program, code, row, target, releasing) : other;
         if (name === null) return null;
         const fails = target.operation.fails(row.inputs.count);
@@ -63,6 +65,12 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         if (slot === null) return new Evaluate(call);
         return new Assign(frame.name(slot), call);
     }
+    return direct(tree, ending, program, row, args);
+}
+
+function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, args: IdList<Expression>): Statement | null {
+    const frame = ending.frame;
+    const target = row.target;
     if (is<Id<ExternalKey>>(target)) {
         const path = concat("crate::", externalName(target));
         const values = tree.expressions.run(args);

@@ -1,7 +1,8 @@
-import type { mut } from "@platform/core";
+import type { Layout } from "../../layout/layout.js";
+import type { borrow, mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
-import { hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
@@ -9,7 +10,29 @@ import { nullable, onlyArm, tagged, unionPath } from "../../layout/union.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
-export function valueType(tree: mut<Tree>, program: Program, id: TypeId): Type | null {
+export class Forms {
+    readonly program: borrow<Program, program>;
+    readonly layout: borrow<Layout, layout>;
+
+    constructor(program: Program, layout: Layout) {
+        this.program = program;
+        this.layout = layout;
+    }
+}
+
+function resource(forms: Forms, id: TypeId): string | null {
+    const kind = forms.program.types.kind(id);
+    if (kind.same(kindAtomic)) return "tsonic_runtime::atomic::Atomic";
+    if (kind.same(kindMutex)) return "tsonic_runtime::mutex::Mutex";
+    if (kind.same(kindGuard)) return "tsonic_runtime::mutex::Guard";
+    if (!kind.same(kindShared) && !kind.same(kindWeak)) return null;
+    const cross = forms.layout.owners.cross(forms.program.types.argument(id, 0));
+    if (kind.same(kindShared)) return cross ? "tsonic_runtime::shared::Concurrent" : "tsonic_runtime::shared::Local";
+    return cross ? "tsonic_runtime::shared::ConcurrentWeak" : "tsonic_runtime::shared::LocalWeak";
+}
+
+export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    const program: borrow<Program> = forms.program;
     const kind = program.types.kind(id);
     if (tagged(program, id)) {
         const choice = new Type(unionPath(id), null, null, null);
@@ -18,22 +41,28 @@ export function valueType(tree: mut<Tree>, program: Program, id: TypeId): Type |
     }
     const arm = onlyArm(program, id);
     if (arm !== null) {
-        const payload = valueType(tree, program, arm);
+        const payload = valueType(tree, forms, arm);
         if (payload === null) return null;
         return new Type("Option", tree.types.add(payload), null, null);
     }
+    const wrapper = resource(forms, id);
+    if (wrapper !== null) {
+        const inside = valueType(tree, forms, program.types.argument(id, 0));
+        if (inside === null) return null;
+        return new Type(wrapper, tree.types.add(inside), null, null);
+    }
     if (hasEntries(kind)) {
-        const key = valueType(tree, program, program.types.argument(id, 0));
+        const key = valueType(tree, forms, program.types.argument(id, 0));
         if (key === null) return null;
         const first = tree.types.add(key);
         if (kind.same(kindSet)) return new Type("tsonic_runtime::map::Set", first, null, null);
-        const value = valueType(tree, program, program.types.argument(id, 1));
+        const value = valueType(tree, forms, program.types.argument(id, 1));
         if (value === null) return null;
         return new Type("tsonic_runtime::map::Map", first, null, tree.types.add(value));
     }
     if (program.rows.fieldsOf(id) !== null) return new Type(structPath(id), null, null, null);
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return scalarType(kind);
-    const item = valueType(tree, program, program.types.argument(id, 0));
+    const item = valueType(tree, forms, program.types.argument(id, 0));
     if (item === null) return null;
     if (kind.same(kindSlice)) return new Type("slice", tree.types.add(item), null, null);
     if (kind.same(kindArray)) {
@@ -44,9 +73,9 @@ export function valueType(tree: mut<Tree>, program: Program, id: TypeId): Type |
     return new Type("Vec", tree.types.add(item), null, null);
 }
 
-export function contentType(tree: mut<Tree>, program: Program, id: TypeId, mode: PassingMode, input: boolean): Type | null {
-    const type = valueType(tree, program, id);
-    if (type === null || !pointer(program, id, mode)) return type;
+export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
+    const type = valueType(tree, forms, id);
+    if (type === null || !pointer(forms.program, id, mode)) return type;
     if (input) return new Type(mode.mutable() ? "&mut" : "&", tree.types.add(type), null, null);
     return new Type(mode.mutable() ? "*mut" : "*const", tree.types.add(type), null, null);
 }

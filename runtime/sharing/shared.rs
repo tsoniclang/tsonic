@@ -1,0 +1,147 @@
+use crate::Release;
+use crate::count::{Atomic, Count, Plain};
+use std::cell::UnsafeCell;
+use std::mem::{ManuallyDrop, MaybeUninit};
+use std::ptr::NonNull;
+
+struct Block<T, C> {
+    strong: C,
+    weak: C,
+    release: fn(T),
+    value: UnsafeCell<MaybeUninit<T>>,
+}
+
+pub struct Shared<T, C: Count>(NonNull<Block<T, C>>);
+pub struct Weak<T, C: Count>(NonNull<Block<T, C>>);
+
+pub type Local<T> = Shared<T, Plain>;
+pub type Concurrent<T> = Shared<T, Atomic>;
+pub type LocalWeak<T> = Weak<T, Plain>;
+pub type ConcurrentWeak<T> = Weak<T, Atomic>;
+
+// Both handles can make a reader and either thread can be the last
+// owner. Plain handles remain thread-local even for a Send + Sync payload.
+unsafe impl<T: Send + Sync> Send for Concurrent<T> {}
+unsafe impl<T: Send + Sync> Sync for Concurrent<T> {}
+unsafe impl<T: Send + Sync> Send for ConcurrentWeak<T> {}
+unsafe impl<T: Send + Sync> Sync for ConcurrentWeak<T> {}
+
+fn allocate<T, C: Count>(value: T, release: fn(T)) -> Shared<T, C> {
+    let block = Box::new(Block {
+        strong: C::one(),
+        weak: C::one(),
+        release,
+        value: UnsafeCell::new(MaybeUninit::new(value)),
+    });
+    Shared(NonNull::from(Box::leak(block)))
+}
+
+pub fn new<T, C: Count>(value: T) -> Shared<T, C> { allocate(value, drop) }
+
+pub fn new_releasing<T: Release, C: Count>(value: T) -> Shared<T, C> {
+    allocate(value, Release::release)
+}
+
+pub fn weaken<T, C: Count>(owner: &Shared<T, C>) -> Weak<T, C> {
+    // An existing strong owner keeps the collective weak count alive.
+    assert!(unsafe { owner.0.as_ref() }.weak.retain());
+    Weak(owner.0)
+}
+
+pub fn upgrade<T, C: Count>(weak: &Weak<T, C>) -> Option<Shared<T, C>> {
+    let block = unsafe { weak.0.as_ref() };
+    block.strong.retain().then(|| Shared(weak.0))
+}
+
+impl<T, C: Count> Clone for Shared<T, C> {
+    fn clone(&self) -> Self {
+        assert!(unsafe { self.0.as_ref() }.strong.retain());
+        Self(self.0)
+    }
+}
+
+impl<T, C: Count> Clone for Weak<T, C> {
+    fn clone(&self) -> Self {
+        assert!(unsafe { self.0.as_ref() }.weak.retain());
+        Self(self.0)
+    }
+}
+
+impl<T, C: Count> Shared<T, C> {
+    pub fn payload(&self) -> *const T {
+        // The strong count keeps the initialized value in place.
+        unsafe { self.0.as_ref() }.value.get().cast()
+    }
+
+    fn finish(&mut self, planned: bool) {
+        let block = unsafe { self.0.as_ref() };
+        if !block.strong.last() { return; }
+        // Upgrade already fails. Hold the collective weak count through
+        // cleanup, even if that cleanup consumes the final explicit Weak.
+        let _hold = Weak(self.0);
+        let value = unsafe { (*block.value.get()).assume_init_read() };
+        if planned { (block.release)(value); }
+    }
+}
+
+impl<T, C: Count> Release for Shared<T, C> {
+    fn release(self) { ManuallyDrop::new(self).finish(true); }
+}
+
+impl<T, C: Count> Drop for Shared<T, C> {
+    fn drop(&mut self) { self.finish(false); }
+}
+
+impl<T, C: Count> Drop for Weak<T, C> {
+    fn drop(&mut self) {
+        if unsafe { self.0.as_ref() }.weak.last() {
+            // Nothing can access the block again. The payload has been moved out.
+            unsafe { drop(Box::from_raw(self.0.as_ptr())); }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+
+    struct Probe<'a> {
+        observed: &'a Cell<bool>,
+        inside: RefCell<Option<LocalWeak<Probe<'a>>>>,
+    }
+
+    impl Release for Probe<'_> {
+        fn release(self) {
+            let weak = self.inside.into_inner().unwrap();
+            self.observed.set(upgrade(&weak).is_none());
+        }
+    }
+
+    #[test]
+    fn zero_precedes_hook_and_payload_may_hold_the_last_weak() {
+        let observed = Cell::new(false);
+        let owner: Local<_> = new_releasing(Probe { observed: &observed, inside: RefCell::new(None) });
+        unsafe { &*owner.payload() }.inside.replace(Some(weaken(&owner)));
+        owner.clone().release();
+        assert!(!observed.get());
+        owner.release();
+        assert!(observed.get());
+    }
+
+    #[test]
+    fn upgrade_races_with_last_release() {
+        let owner: Concurrent<_> = new(42);
+        let weak = weaken(&owner);
+        let worker = weak.clone();
+        let other = std::thread::spawn(move || {
+            if let Some(value) = upgrade(&worker) {
+                assert_eq!(unsafe { *value.payload() }, 42);
+                value.release();
+            }
+        });
+        owner.release();
+        other.join().unwrap();
+        assert!(upgrade(&weak).is_none());
+    }
+}

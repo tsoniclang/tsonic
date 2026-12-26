@@ -4,7 +4,7 @@ import type { Slot } from "@core/storage/slot";
 import { Address, Method } from "../../tree/expression.js";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Write } from "@core/operations/transfer";
-import { EntryStep, ElementStep, TargetStep, type PlaceId } from "@core/storage/place";
+import { PayloadStep, EntryStep, ElementStep, TargetStep, type PlaceId } from "@core/storage/place";
 import type { ReleaseStep } from "@core/bodies/release";
 import { Outline } from "@program/rows/outline";
 import type { Layout } from "../../layout/layout.js";
@@ -163,7 +163,7 @@ function projected(code: Verified, place: PlaceId): boolean {
     const steps = code.body.rows.places.at(place).steps;
     for (let i: uint32 = 0; i < steps.count; i += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(steps, i));
-        if (is<TargetStep>(step) || is<EntryStep>(step) || is<ElementStep>(step)) return true;
+        if (is<PayloadStep>(step) || is<TargetStep>(step) || is<EntryStep>(step) || is<ElementStep>(step)) return true;
     }
     return false;
 }

@@ -46,3 +46,11 @@ pub mod number_text;
 #[path = "sharing/releases.rs"]
 mod releases;
 pub use releases::Release;
+#[path = "sharing/count.rs"]
+pub mod count;
+#[path = "sharing/shared.rs"]
+pub mod shared;
+#[path = "sharing/atomic.rs"]
+pub mod atomic;
+#[path = "sharing/mutex.rs"]
+pub mod mutex;

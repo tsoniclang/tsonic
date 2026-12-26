@@ -53,7 +53,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     let exports = createList<RustExport>();
     let root = new Tree();
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const reason = foreign(root, program, reach.externals.at(i), options.links);
+        const reason = foreign(root, program, reach.externals.at(i), options.links, layout);
         if (reason !== null) return refused(reason);
     }
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {

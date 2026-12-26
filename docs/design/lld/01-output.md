@@ -132,7 +132,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           number.ts             arithmetic, comparison, conversion and their checks
           pattern.ts            operations of patterns (not written yet)
           place.ts              a place as an expression of Rust
-          shared.ts             Shared, Weak, Atomic, Mutex (not written yet)
+          shared.ts             Shared, Weak, Atomic, Mutex
           text.ts               texts from parts, operations on texts
           union.ts              tests of an arm, a value in a wider union
           unknown.ts            operations of Unknown (not written yet)
@@ -159,7 +159,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         wait.rs               what a native file can wait for (not written yet)
       collections/          lists, slices and maps
         list.rs               what a list needs beside Vec
-        map.rs                the map and the set in the order of their keys
+        map.rs                the map and the set in insertion order
         slice.rs              parts of a list
       numbers/              numbers and conversions
         number.rs             conversions, checked arithmetic, powers
@@ -167,10 +167,11 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         small.rs              binary16 and bfloat16 bit operations, rounding and conversions
       sharing/              shared ownership and locking
         block.rs              a block with one owner (not written yet)
-        count.rs              the two counts of a block with several owners (not written yet)
-        mutex.rs              lock and guard (not written yet)
-        releases.rs           the list of a release by steps
-        shared.rs             Shared and Weak (not written yet)
+        atomic.rs             atomic integer and boolean storage
+        count.rs              the two counts of a block with several owners
+        mutex.rs              lock and guard
+        releases.rs           planned release of owners and collections
+        shared.rs             Shared and Weak
       storage/              addresses and representation
         function.rs           function values (not written yet)
         guard.rs              a call into a crate, whose panic ends the program
@@ -431,7 +432,8 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `pattern_create` | `new RegExp` | `pattern`, `pattern_reader` |
 | `pattern_reader` | the reader of patterns of the shared compiler, compiled by this backend. `scripts/pattern-reader.mjs` writes it into the crate that is built, and it is no file of `src`. | the crate itself |
 | `block` | `Block`: a block with one owner that a loan can point into | |
-| `releases` | what is still to be released of types that contain themselves | `block`, `fault` |
+| `releases` | planned release trait, recursive steps | `block`, `fault` |
+| `atomic` | native integer and boolean atomics, sequentially consistent load and store | |
 | `count` | the strong and the weak count at the beginning of a block, plain or atomic | |
 | `shared` | `Shared`, `Weak` | `block`, `count` |
 | `mutex` | lock, guard, the failure if the owner locks again | `fault` |
