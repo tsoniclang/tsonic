@@ -48,7 +48,7 @@ test("a method can be called when the last field of a new object is written", ()
             { kind: "call", instance: 0, inputs: [2] }, { kind: "set", to: [1, 0] }, { kind: "set", to: [1, 1] }, { kind: "complete", to: 1 }, { kind: "write", to: 0, value: 1 }, { kind: "return" }],
     });
     const calls = [{ fails: false, completes: true }], finds = (...given) => {
-        const answer = client.check(build(client, known, body(...given)), effectsOf(calls), known, "", most, text);
+        const answer = client.check(build(client, known, body(...given)), effectsOf(calls), client.answersFor(text, known, ""), most);
         return Array.from({ length: client.findings(answer) }, (_, i) => [client.codeAt(answer, i), label(client.foundAt(answer, i)), client.declaredLength(answer, i)].join(" "));
     };
     assert.deepEqual(finds([0, 1], "read"), []);

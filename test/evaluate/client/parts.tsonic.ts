@@ -18,10 +18,12 @@ export function unpacks(draft: mut<Draft>, value: uint32): void {
 export function namedPart(draft: mut<Draft>, position: uint32, slot: uint32): void {
     draft.named.append(draft.code.elements.add(new NamedElement(position, slotAt(slot))));
 }
-export function unpacksList(draft: mut<Draft>, value: uint32, count: uint32, width: uint32, skipped: uint32, tail: uint32): void {
+export function otherElements(skipped: uint32, tail: uint32): OtherElements {
+    return new OtherElements(skipped === 0 ? null : slotAt(skipped - 1), tail === 0 ? null : slotAt(tail - 1));
+}
+export function unpacksList(draft: mut<Draft>, value: uint32, count: uint32, width: uint32, others: OtherElements): void {
     const named = draft.code.pool.run(draft.named);
     draft.named.clear();
-    const others = new OtherElements(skipped === 0 ? null : slotAt(skipped - 1), tail === 0 ? null : slotAt(tail - 1));
     add(draft, new UnpackList(slotAt(value), count === 0 ? null : slotAt(count - 1), width, named, others));
 }
 

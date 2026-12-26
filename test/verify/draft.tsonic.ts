@@ -251,15 +251,19 @@ export function unpack(draft: mut<Draft>, value: uint32): void {
 export function named(draft: mut<Draft>, position: uint32, slot: uint32): void {
     draft.named.append(draft.builder.rows.elements.add(new NamedElement(position, slotAt(slot))));
 }
-export function unpackList(draft: mut<Draft>, value: uint32, count: uint32 | null, width: uint32, skipped: uint32 | null, tail: uint32 | null): void {
+export function otherElements(skipped: uint32 | null, tail: uint32 | null): OtherElements {
+    return new OtherElements(skipped === null ? null : slotAt(skipped), tail === null ? null : slotAt(tail));
+}
+export function unpackList(draft: mut<Draft>, value: uint32, count: uint32 | null, width: uint32, others: OtherElements): void {
     const parts = draft.builder.rows.pool.run(draft.named);
     draft.named.clear();
-    const others = new OtherElements(skipped === null ? null : slotAt(skipped), tail === null ? null : slotAt(tail));
     draft.add(new UnpackList(slotAt(value), count === null ? null : slotAt(count), width, parts, others));
 }
-export function split(draft: mut<Draft>, source: uint32, at: uint32, first: uint32, second: uint32, fails: boolean): void {
+export function split(draft: mut<Draft>, source: uint32, at: uint32, fails: boolean): void {
     const position = place(draft, at);
-    draft.add(new Split(slotAt(first), slotAt(second), slotAt(source), position, fails));
+    const halves = new Split(draft.parts.at(0), draft.parts.at(1), slotAt(source), position, fails);
+    draft.parts.clear();
+    draft.add(halves);
 }
 
 function call(draft: mut<Draft>, result: SlotId | null, target: Target): void {
@@ -351,12 +355,15 @@ export function advance(draft: mut<Draft>, item: uint32, sequence: uint32, end: 
     draft.add(new Advance(slotAt(item), slotAt(sequence), last, waits));
 }
 
-// Blocks and slots are one more than their number, or zero.
-export function protect(draft: mut<Draft>, body: uint32, error: uint32, handler: uint32, pending: uint32, finalizer: uint32): void {
-    let first: Handler | null = null;
-    if (handler !== 0) first = new Handler(slotAt(error - 1), blockAt(draft, handler - 1));
-    let second: Finalizer | null = null;
-    if (finalizer !== 0) second = new Finalizer(slotAt(pending - 1), blockAt(draft, finalizer - 1));
+export function handler(draft: Draft, error: uint32, body: uint32): Handler {
+    return new Handler(slotAt(error), blockAt(draft, body));
+}
+
+export function finalizer(draft: Draft, pending: uint32, body: uint32): Finalizer {
+    return new Finalizer(slotAt(pending), blockAt(draft, body));
+}
+
+export function protect(draft: mut<Draft>, body: uint32, first: Handler | null, second: Finalizer | null): void {
     const inside = blockAt(draft, body);
     draft.add(new Protect(inside, first, second));
 }

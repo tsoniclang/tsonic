@@ -32,7 +32,7 @@ test("integers of every width follow the policy and name the fault", () => {
                     const right = values[(position * 3 + at) % values.length], exact = apply(left, right);
                     const program = new Program();
                     const actual = result(program, program[type], code => code.compute(code.temporary(program[type]), name,
-                        constant(program, type, left), constant(program, type, right), type, checked));
+                        constant(program, type, left), constant(program, type, right), { type, checked }));
                     const bitwise = name.startsWith("Bit");
                     const expected = typeof exact === "string" ? "escaped: " + exact
                         : checked && !bitwise && wrap(type, exact) !== exact ? "escaped: Overflow" : wrap(type, exact);
@@ -49,7 +49,7 @@ test("a shift and a power have a uint32 on the right", () => {
         ["int8", -128, 7, "ShiftRightUnsigned", 1], ["int32", -1, 32, "ShiftRightUnsigned", "escaped: ShiftRange"], ["int64", -1, 1, "ShiftRightUnsigned", (1n << 63n) - 1n],
         ["int64", -3, 39, "Power", -(3n ** 39n)], ["int64", 3, 40, "Power", "escaped: Overflow"], ["uint8", 0, 0, "Power", 1]]) {
         const program = new Program();
-        assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, value), constant(program, "uint32", count), type)), expected);
+        assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, value), constant(program, "uint32", count), { type })), expected);
     }
 });
 
@@ -67,13 +67,13 @@ test("floating numbers never fail", () => {
         ["bfloat16", "Divide", 2 ** -126, 128, 2 ** -133], ["bfloat16", "Add", 1, 2 ** -8, 1],
         ["float32", "Add", 0.1, 0.2, Math.fround(Math.fround(0.1) + Math.fround(0.2))], ["float32", "Multiply", 3e38, 10, Infinity], ["float64", "Subtract", Infinity, Infinity, NaN]]) {
         const program = new Program();
-        assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, left), constant(program, type, right), type)), expected);
+        assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, left), constant(program, type, right), { type })), expected);
     }
 });
 
 test("the compiler does not work out the power of a float", () => {
     const program = new Program();
-    assert.match(String(result(program, program.float64, code => code.compute(code.temporary(program.float64), "Power", constant(program, "float64", 2), constant(program, "float64", 0.5), "float64"))), /rohibited/);
+    assert.match(String(result(program, program.float64, code => code.compute(code.temporary(program.float64), "Power", constant(program, "float64", 2), constant(program, "float64", 0.5), { type: "float64" }))), /rohibited/);
 });
 
 test("conversions", () => {
@@ -357,7 +357,7 @@ test("every element of a filled constant is found", () => {
         const at = slot(code, uint32, constant(program, "uint32", 0)), out = code.items(code.temporary(row), Array.from({ length: 10 }, () => ({ constant: program.number(-1) })));
         for (let position = 0; position < 10; position += 1) {
             code.write([out, element(at, int32)], code.copy(code.temporary(int32), code.constantPlace(it, row, element(at, int32))));
-            code.write([at], code.compute(code.temporary(uint32), "Add", [at], constant(program, "uint32", 1), "uint32"));
+            code.write([at], code.compute(code.temporary(uint32), "Add", [at], constant(program, "uint32", 1), { type: "uint32" }));
         }
         return out;
     }), { filled: changes });

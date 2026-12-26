@@ -26,7 +26,7 @@ export class Log {
         const place = [...log, field(1, this.items), element(at, int32)];
         if (typeof value === "number") code.writeConstant(place, this.program.number(value));
         else code.write(place, code.copy(code.temporary(int32), value));
-        code.write([...log, field(0, uint32)], code.compute(code.temporary(uint32), "Add", [at], one, "uint32"));
+        code.write([...log, field(0, uint32)], code.compute(code.temporary(uint32), "Add", [at], one, { type: "uint32" }));
     }
     // An empty list in a local variable.
     begin(code) {

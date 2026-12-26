@@ -20,7 +20,7 @@ function findings(body) {
         const operations = [{ kind: "set", to: 0 }, ...fails ? [{ kind: "throw", error: 0 }] : []];
         client.giveBody(summaries, fails ? 1 : 0, build(client, known, { slots: [{ kind: "temporary" }], operations }), known);
     }
-    const answer = client.check(build(client, known, body), client.solveAll(summaries), known, false, 0xffff_ffff, text);
+    const answer = client.check(build(client, known, body), client.solveAll(summaries), client.answersFor(text, known, ""), 0xffff_ffff);
     const label = at => at < 10000 ? String(at) : at < 15000 ? "s" + (at - 10000) : "t" + Math.floor((at - 15000) / 20) + "." + (at - 15000) % 20;
     return Array.from({ length: client.findings(answer) }, (_, i) => [client.codeAt(answer, i), label(client.foundAt(answer, i)), label(client.declaredAt(answer, i))].join(" "));
 }

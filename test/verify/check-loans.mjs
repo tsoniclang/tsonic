@@ -24,7 +24,7 @@ function label(position) {
 }
 export const findings = answer => Array.from({ length: client.findings(answer) }, (_, i) =>
     [client.codeAt(answer, i), label(client.foundAt(answer, i)), label(client.declaredAt(answer, i))].join(" ")).sort();
-export const answered = (body, role = "", work = most) => client.check(build(client, types, body), effects, types, role, work, text);
+export const answered = (body, role = "", work = most) => client.check(build(client, types, body), effects, client.answersFor(text, types, role), work);
 export const check = (body, role = "", work = most) => {
     const answer = answered(body, role, work);
     assert.equal(client.accepted(answer), client.findings(answer) === 0 && !client.stopped(answer));

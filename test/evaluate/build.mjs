@@ -70,7 +70,7 @@ class Code {
             else client.readsPlace(this.draft, this.place(operand));
         }
     }
-    compute(result, name, left, right, type = "int32", checked = true) {
+    compute(result, name, left, right, { type = "int32", checked = true } = {}) {
         this.reads(left, right);
         client.computes(this.draft, result, name, type, checked);
         return result;
@@ -103,7 +103,7 @@ class Code {
     // `named` is a list of [position, slot].
     unpackList(value, { count = -1, width, named = [], skipped = -1, tail = -1 }) {
         for (const [position, slot] of named) client.namedPart(this.draft, position, slot);
-        client.unpacksList(this.draft, value, count + 1, width, skipped + 1, tail + 1);
+        client.unpacksList(this.draft, value, count + 1, width, client.otherElements(skipped + 1, tail + 1));
     }
 
     inside(write) { client.opens(this.draft); write(); client.ends(this.draft); }
@@ -222,7 +222,7 @@ class Code {
     // Control leaves a body only through a `Leave`. Without a result it is written here.
     done(name, result = -1, type = this.program.nothing, content = "value") {
         if (result < 0) this.end();
-        return client.instance(this.program.builder, this.draft, name, result + 1, result < 0 ? type : this.types[result], mode[content]);
+        return client.instance(this.program.builder, this.draft, name, result + 1, client.functionResult(result < 0 ? type : this.types[result], mode[content]));
     }
     // The body is a template. `types` has the closed type for each open one.
     applied(name, result, types) {

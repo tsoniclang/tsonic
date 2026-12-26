@@ -29,7 +29,7 @@ function label(position) {
 const count = (length, make) => Array.from({ length }, (_, i) => make(i));
 const findings = answer => count(client.findings(answer), i =>
     [client.codeAt(answer, i), label(client.foundAt(answer, i)), label(client.declaredAt(answer, i))].join(" ")).sort();
-const answerOf = (body, role = "suspend") => client.check(build(client, types, body), effects, types, role, most, text);
+const answerOf = (body, role = "suspend") => client.check(build(client, types, body), effects, client.answersFor(text, types, role), most);
 const check = (body, role) => findings(answerOf(body, role));
 function accepted(body, role) {
     const answer = answerOf(body, role);
@@ -278,6 +278,6 @@ test("a thousand suspensions with a thousand locals keep only what is used later
     const answer = accepted(body(1000));
     for (const suspension of [2001, 3001, 3999]) assert.deepEqual(live(answer, suspension), ["0", "14", "21", "28", "7"]);
     // Each suspension looks at every slot that holds something.
-    const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, types, "suspend", work, text));
+    const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, client.answersFor(text, types, "suspend"), work));
     assert.deepEqual([enough(250, 135_000), enough(1000, 2_100_000), enough(1000, 1_000_000)], [true, true, false]);
 });
