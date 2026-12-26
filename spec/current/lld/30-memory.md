@@ -122,7 +122,11 @@ grows geometrically as needed. Check the element count before growing.
 Copy only the initialized prefix into new space. Adopt the new block
 and release the old allocation with its original capacity. A loan from
 `slice()` covers exactly the initialized prefix and comes from the
-owner. It prevents growth or destruction while in use. The box owns
+owner. The overload `slice(start)` takes a mutable receiver and lends
+the writable suffix. Check `start <= count()` before forming it. Both
+views prevent growth or destruction while in use. `pop()` returns the
+last element or null. `clear()` empties the list. Both retain capacity.
+The box owns
 one initialized element including a value of a plain class. Its
 `read` and `write` operate on that element. Each owner releases its
 final allocation once before ending the loan. No closure or per-block
