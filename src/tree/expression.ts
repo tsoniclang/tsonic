@@ -230,13 +230,26 @@ export class Rewrite implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+
+export class Adapt implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly form: string;
+    constructor(value: Id<Expression>, form: string) {
+        this.value = value;
+        this.form = form;
+    }
+}
 
 export class Foreign implements ImplicitlyCopyable {
+    readonly error: string;
+    readonly site: string;
     readonly path: string;
     readonly inputs: Run<Expression>;
 
-    constructor(path: string, inputs: Run<Expression>) {
+    constructor(path: string, inputs: Run<Expression>, error: string, site: string) {
+        this.error = error;
+        this.site = site;
         this.path = path;
         this.inputs = inputs;
     }

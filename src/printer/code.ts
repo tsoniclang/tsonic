@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Rewrite>(row)) rewrite(out, tree, row, propagate);
+    if (is<Adapt>(row)) adapt(out, tree, row);
+    else if (is<Rewrite>(row)) rewrite(out, tree, row, propagate);
     else if (is<PatternValue>(row)) {
         out.text("crate::PATTERN_");
         out.text(decimal(row.index));
@@ -190,7 +191,21 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(")");
-    if (is<Foreign>(row)) out.text(")");
+    if (is<Foreign>(row)) {
+        out.text(")");
+        if (row.error !== "none") {
+            if (row.error !== "failure") {
+                out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
+                if (row.error === "display") out.text("error");
+                else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");
+                else out.text("std::any::type_name_of_val(&error)");
+                out.text(", ");
+                quote(out, row.site);
+                out.text("))");
+            }
+            out.text("?");
+        }
+    }
     else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
 }
 
@@ -329,4 +344,21 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
     out.text(", |found| (by.call())(by.environment(), found)) }");
     if (!row.fails) out.text(".expect(\"verified infallible replacement\")");
     else if (propagate) out.text("?");
+}
+
+function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
+    const name = row.form;
+    if (name === "ref-string") out.text("&");
+    const copy = name === "copy-str" || name === "copy-string" || name === "from-string";
+    if (copy) out.text("tsonic_runtime::Text::from(");
+    if (name === "copy") out.text("*");
+    out.text("(");
+    expression(out, tree, row.value);
+    out.text(")");
+    if (name === "str") out.text(".as_str()");
+    else if (name === "string" || name === "ref-string") out.text(".as_str().to_owned()");
+    else if (copy) {
+        if (name !== "copy-str") out.text(".as_str()");
+        out.text(")");
+    }
 }

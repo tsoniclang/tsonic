@@ -18,11 +18,21 @@ import { input } from "../libraries/bytes";
 import { version } from "../libraries/tool";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
+import { Reader } from "../libraries/describe";
+import { links } from "./links";
 import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
 export class Rust implements Target {
+    private reader: Reader;
+    private files: Set<string>;
+
+    constructor() {
+        this.reader = new Reader();
+        this.files = new Set<string>();
+    }
+
     name(): string { return "rust"; }
     handbook(): string { return "rust"; }
     setup(): string { return setup(); }
@@ -31,16 +41,18 @@ export class Rust implements Target {
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void { readExports(own, plan); }
 
-    // Slice 1 handles source-only projects. describe refuses any unresolved import.
     installed(_folder: string, _application: boolean): Installed[] { return []; }
 
-    describe(this: mut<Rust>, question: Question, answer: mut<Answer>): void { describe(question, answer); }
+    describe(this: mut<Rust>, question: Question, answer: mut<Answer>): void { describe(this.reader, question, answer, this.files); }
 
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         for (const entry of plan.entries) select(program, entry, options, output);
         output.uses(join(plan.folder, "Cargo.toml"));
         output.uses(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
+        if (output.refusals.count > 0) return;
+        for (const file of this.files) output.uses(file);
+        links(this.reader, program, options, output);
         if (output.refusals.count > 0) return;
         const emission = emitRust(program, options);
         const refused = emission.diagnostic;

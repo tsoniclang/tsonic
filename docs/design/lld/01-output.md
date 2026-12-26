@@ -250,7 +250,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       build.ts                the build line for an application
       project.ts              check the Cargo target path and release profile
       describe.ts             the answers of the reader as calls of the shared command
-      links.ts                the links of the reader as calls of the backend (not written yet)
+      links.ts                the links of the reader as calls of the backend
       manifest.ts             platform fields in the shared JSON format
       main.ts                 tsonic-rust: makes the target and runs the shared command
       target.ts               the class that implements Target

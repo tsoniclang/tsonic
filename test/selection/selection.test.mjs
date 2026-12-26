@@ -50,3 +50,27 @@ test("wrong conversion count, path and effect fail at the declaration", () => {
         assert.ok(diagnostic.site);
     }
 });
+
+test("a Rust string conversion keeps ordinary errors at the external boundary", () => {
+    const edge = input("edge", "export declare function read(path: string): string;");
+    edge.named = [{
+        name: "read", id: "edge#read",
+        facts: { fails: true, thread: "program", requires: "nothing", inputs: [{}] },
+    }];
+    const entry = input("entry", 'import { read } from "./edge"; export function run(path: string): string { return read(path); }');
+    const source = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+    const checked = api.checkSource(build(api, source));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkFunction(options, "edge#read", "std::fs::read_to_string");
+    api.linkValue(options, "str");
+    api.linkValue(options, "string");
+    api.linkNeeds(options, "display", false);
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /std::fs::read_to_string\(.*\.as_str\(\)/);
+    assert.match(root, /map_err\(\|error\| tsonic_runtime::fault::from_native/);
+    assert.match(root, /tsonic_runtime::Text::from/);
+});

@@ -26,14 +26,14 @@ export class Link implements ImplicitlyCopyable {
     readonly count: uint32;
     readonly error: string;
     readonly waits: boolean;
-    readonly direct: boolean;
+    readonly start: uint32;
 
-    constructor(path: string, count: uint32, error: string, waits: boolean, direct: boolean) {
+    constructor(path: string, count: uint32, error: string, waits: boolean, start: uint32) {
         this.path = path;
         this.count = count;
         this.error = error;
         this.waits = waits;
-        this.direct = direct;
+        this.start = start;
     }
 }
 
@@ -43,14 +43,14 @@ export class Links {
     private rows: List<Link>;
     private path: string;
     private count: uint32;
-    private direct: boolean;
+    private values: List<string>;
 
     constructor() {
         this.ids = new TextIndex(0xffff_fff0);
         this.rows = createList<Link>();
         this.path = "";
         this.count = 0;
-        this.direct = true;
+        this.values = createList<string>();
     }
 
     begin(this: mut<Links>, id: string, path: string): void {
@@ -59,18 +59,22 @@ export class Links {
         if (index === null || index !== rowCount(this.rows)) throw new Error("Duplicate Rust link");
         this.path = path;
         this.count = 0;
-        this.direct = true;
     }
 
     value(this: mut<Links>, conversion: string): void {
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
-        if (conversion !== "direct") this.direct = false;
+        appendRow(this.values, conversion);
         this.count += 1;
     }
 
     finish(this: mut<Links>, error: string, waits: boolean): void {
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
-        appendRow(this.rows, new Link(this.path, this.count, error, waits, this.direct));
+        appendRow(this.rows, new Link(this.path, this.count, error, waits, rowCount(this.values) - this.count));
+    }
+
+    conversion(link: Link, index: uint32): string {
+        if (index >= link.count) throw new Error("Missing Rust conversion");
+        return rowAt(this.values, link.start + index);
     }
 
     find(id: string): Link | null {
