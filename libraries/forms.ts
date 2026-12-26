@@ -112,8 +112,14 @@ export class Forms {
             return new Form("string", input ? "str" : "copy-str");
         }
         const slice = j.get(type, "slice");
-        let child = this.read(slice === 0 ? type : slice, "inner");
+        let child = this.read(slice === 0 ? type : slice, input && !write && slice === 0 ? "read-owner" : "inner");
         if (!child.error.isEmpty) { return move(child); }
+        if (!write && slice === 0 && child.conversion === "direct" && this.copyable(type)) { child.copy = true; }
+        if (!write && slice === 0 && (child.conversion === "copy" || child.conversion === "copy-str")) {
+            child.conversion = converted(input ? "ref-copy" : "deref", child);
+            child.copy = true;
+            return move(child);
+        }
         if (child.conversion !== "direct") {
             if (!write && slice === 0 && child.conversion === "string") {
                 return new Form("string", input ? "ref-string" : "copy-string");
@@ -134,6 +140,21 @@ export class Forms {
             child.conversion = write ? "mut" : "borrow";
         }
         return move(child);
+    }
+
+    private copyable(type: uint32): boolean {
+        const j: borrow<Json> = this.doc.json;
+        const path = j.get(type, "resolved_path");
+        const item = this.doc.item(j.field(path, "id"));
+        if (item === 0) { return false; }
+        const inner = this.doc.inner(item);
+        if (j.first(j.get(j.get(inner, "generics"), "params")) !== 0) { return false; }
+        for (const ref of j.children(j.get(inner, "impls"))) {
+            const impl = this.doc.inner(this.doc.item(j.text(ref)));
+            if (j.field(impl, "is_negative") === "true" || j.kind(j.get(impl, "blanket_impl")) !== "null") { continue; }
+            if (nativePath(this.doc, j.get(impl, "trait")) === "core::marker::Copy") { return true; }
+        }
+        return false;
     }
 
     private path(row: uint32, side: string): Form {
@@ -193,6 +214,7 @@ export class Forms {
         let origin = "";
         for (const arg of j.children(j.get(args, "args"))) {
             if (j.get(arg, "lifetime") === 0) { continue; }
+            if (side === "read-owner" && j.field(arg, "lifetime") === "'_") { continue; }
             if (side !== "result") { return missing("an owner loan requires an explicit origin"); }
             const source = this.loans.origin(j.field(arg, "lifetime"));
             if (source.isEmpty || !origin.isEmpty && source !== origin) { return missing("ambiguous stored loan origin"); }
@@ -224,6 +246,9 @@ export class Forms {
 
     private container(type: uint32, kind: string, length: string, side: string): Form {
         if (type === 0) { return missing("missing element type"); }
+        if (kind === "option" && side === "input" && this.doc.json.get(type, "borrowed_ref") !== 0) {
+            return missing("optional borrowed input needs a stable source");
+        }
         let value = this.read(type, side === "input" ? "element" : "inner");
         if (!value.error.isEmpty) { return move(value); }
         if (value.text === "void") { return missing("unit element"); }
@@ -268,7 +293,7 @@ export class Forms {
             if (!future) { value.conversion = converted("iterator", value); }
             return move(value);
         }
-        if (side !== "input") { return missing("input bound used as " + side); }
+        if (side !== "input" && side !== "element") { return missing("input bound used as " + side); }
         if (kind === "Fn" || kind === "FnMut" || kind === "FnOnce") { return this.callback(path, kind); }
         if (kind === "ToString" || kind === "ToSocketAddrs") { return new Form("string", "str"); }
         if (kind === "IntoIterator") {

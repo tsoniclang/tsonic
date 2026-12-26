@@ -149,7 +149,7 @@ Every other type parameter stays one. Its bounds have these forms: `Clone` is `C
 
 | Fact | From |
 | --- | --- |
-| `requires` | `nothing` for a safe function. For an `unsafe fn` a text with the part "Safety" of its documentation. The program acknowledges it locally. Missing or incomplete safety preconditions leave the operation out, with a reason. |
+| `requires` | `nothing` for a safe function. For an `unsafe fn` a text with the part "Safety" of its documentation. The program acknowledges it locally. Without complete evidence, name the operation and the obligation to uphold its safety contract including any retained values and later uses. Keep the documented conditions. This cannot substitute for a missing loan or callback proof. |
 | `fails` | `yes` for `Result`, otherwise `no`. A panic is no error: it ends the program. |
 | `ends` | `no` for the result `!` |
 | `writes` | `&mut`: `replace` after success, and after an error if the function can fail |
@@ -428,3 +428,11 @@ destination in rustdoc paths. Resolve that module by its own document.
 For a type reexport keep the public spelling as its Rust call path,
 and ask the command to describe the defining module and pass its type
 through. Unsupported destinations stay omissions.
+
+
+Nested immutable references may supply a copied scalar or text. Strip
+each reference separately and preserve its conversion in the link.
+Copies of shared Rust references are limited to values with an
+independent Tsonic representation. A private lifetime parameter on
+Self can name the receiver when there is no competing input. A nested
+mutation or a result referencing an unproven source remains omitted.

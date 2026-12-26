@@ -22,7 +22,9 @@ export class Loans {
                 if (containsLoan(j, type)) { this.error = "a loan inside an input has no independent origin"; }
                 continue;
             }
-            if (containsLoan(j, j.get(ref, "type"))) { this.error = "a nested loan can escape"; }
+            const nested = j.get(ref, "type");
+            const local = j.field(ref, "is_mutable") !== "true" && j.get(nested, "resolved_path") !== 0;
+            if (!local && containsLoan(j, nested) && !copiedChain(j, ref)) { this.error = "a nested loan can escape"; }
             const lifetime = j.field(ref, "lifetime");
             if (lifetime === "'static") { this.error = "a static input loan can escape"; }
             if (!lifetime.isEmpty && lifetime !== "'_") {
@@ -35,7 +37,10 @@ export class Loans {
     }
 
     origin(lifetime: string): string {
-        if (!lifetime.isEmpty && lifetime !== "'_") { return this.sources.get(lifetime) ?? ""; }
+        if (lifetime === "'static") { return ""; }
+        if (!lifetime.isEmpty && lifetime !== "'_") {
+            return this.sources.get(lifetime) ?? (this.only === "this" ? this.receiver : "");
+        }
         if (!this.receiver.isEmpty) { return this.receiver; }
         return this.only === "?" ? "" : this.only;
     }
@@ -46,6 +51,17 @@ export function containsLoan(j: Json, type: uint32): boolean {
     if (j.key(type) === "parenthesized") { return false; }
     for (const part of j.children(type)) {
         if (containsLoan(j, part)) { return true; }
+    }
+    return false;
+}
+
+function copiedChain(j: Json, ref: uint32): boolean {
+    let at = ref;
+    while (at !== 0) {
+        if (j.field(at, "is_mutable") === "true" || j.field(at, "lifetime") === "'static") { return false; }
+        const type = j.get(at, "type");
+        if (j.get(type, "primitive") !== 0) { return true; }
+        at = j.get(type, "borrowed_ref");
     }
     return false;
 }
