@@ -334,7 +334,7 @@ duty and is neither sendable, shareable nor a constant. It copies
 implicitly. Keep an absent value distinct from outer `None` and from
 each other union arm.
 
-Emit `isAbsent`, `asText` and `asTruth` as tag tests with the specified
+Emit `isAbsent`, `asString()` and `asBoolean()` as tag tests with the specified
 result. `asNumber<N>` needs an exact numeric fit, checked before any
 loss of bits. Signed negative zero, infinity and NaN fit the four float
 types only. Do not parse text or use a saturating round trip to test

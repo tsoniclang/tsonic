@@ -13,12 +13,11 @@ export function projectIssue(folder: string, output: string, start: boolean): st
     if (start) {
         if (fields[1].isEmpty) return 'Set name = "app" in [package] of Cargo.toml.';
         let found = false;
-        for (let i: uint32 = 4; i < fields.count; i += 1) {
+        for (let i: uint32 = 3; i < fields.count; i += 1) {
             if (cleaned(fields[i]) === path) found = true;
         }
         if (!found) return "In Cargo.toml use\n[[bin]]\nname = " + quoted(fields[1]) + "\n" + line;
     } else if (cleaned(fields[2]) !== path) return "In Cargo.toml use\n[lib]\n" + line;
-    if (fields[3] !== "abort") return 'In Cargo.toml set panic = "abort" under [profile.release].';
     return null;
 }
 
@@ -31,9 +30,6 @@ Add to Cargo.toml (adjust the output path if configured):
 [[bin]]
 name = "app"
 path = "out/rust/main.rs"
-
-[profile.release]
-panic = "abort"
 
 For library output use [lib] with path = "out/rust/lib.rs" instead of [[bin]].
 cargo add --path node_modules/@tsonic/rust/runtime

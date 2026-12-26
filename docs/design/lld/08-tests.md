@@ -2,6 +2,8 @@
 
 The tests run after a piece of work is written, not after each change.
 
+The tables describe required coverage. The committed runtime driver runs Cargo tests. The memory driver runs one manual storage program under both Miri models. Full runtime Miri, release comparisons and group isolation currently require separate runs. The committed group driver stops at a compiler error. Automated coverage of those requirements remains pending, so a passing `npm test` alone cannot establish them.
+
 ## 1. Files
 
 | File | Owns | Excludes |

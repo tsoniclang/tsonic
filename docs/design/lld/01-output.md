@@ -429,6 +429,8 @@ One `Tree` for each output module: rows that refer to each other by position, li
 
 ## 6. Names
 
+This section specifies the planned public layout. Section 9 records the current numeric names.
+
 - **The spelling of the program stays.** A function `makeValue` is `makeValue` in Rust.
 - **Reserved words** are written `r#type`. These are the words that Rust uses and those that it keeps for later, `gen` among them. `crate`, `self`, `Self` and `super` cannot be written so and get a `_` at their end. A name of TypeScript with `$` has `_S_` in its place, because no identifier of Rust has this character.
 - A name that is taken gets a number: `value_1`. An overloaded function gets one after the first, because Rust has no overloads. A closed instance of a generic function is a function of its own: `first`, `first_1`.
@@ -488,8 +490,8 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
-- The names and types of the functions stand in the files. A name that generated code uses is unique in the whole crate and stands in `catalog.ts`.
-- What can fail has `place: &'static str` as its last input and gives `Result<T, Failure>` with a text of `fault`. Counts and positions of the language are `u32`.
+- The names and types of the functions stand in the files. The emitter selects qualified runtime paths directly. The shared index in `catalog.ts` is planned.
+- An operation originating a fault has `place: &'static str` as its last input and gives `Result<T, Failure>` with a text of `fault`. Operations such as `clear_try` forward an existing failure without a new site. Counts and positions of the language are `u32`.
 - `libc` is the only crate that it needs: `epoll` and `eventfd` on Linux, `kqueue` on macOS, with the types of each system.
 - The linker leaves out what a program does not use, so the reader of patterns costs nothing in a program without `new RegExp`.
 
@@ -517,7 +519,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 
 Every step before `emit` is finished for the whole program first. If one of them finds something, nothing is emitted. The command supplies available recipes. Only selection knows which declarations are reached. It checks missing, duplicate and incomplete recipes at the declaration and passes the checked rows to emission in reach order. Layout starts after this check.
 
-    Cargo.toml                        in the root of the package, written by the user or by `new`
+    Cargo.toml                        in the root of the package, written by the user. `new` prints setup instructions
     src/                              the sources, with native files beside them
     out/rust/
       .tsonic                         the marker of the shared command
@@ -526,7 +528,7 @@ Every step before `emit` is finished for the whole program first. If one of them
       tsonic_types.rs                 records, unions and function types, only if there are any
       tsonic_program/<package>/<path>.rs     one file for each module of the program
 
-During the scalar part of slice 1, modules use `tsonic_program/m<module-id>.rs` and functions use `f<instance-id>`. Library aliases are `entry_<selection-index>`. The manifest records the alias separately from the original name. In memory the Rust export also carries one printed type per public input from the entry plan. Test clients consume those rows without parsing Rust source. They are private to the emitter API and absent from manifest.json. These internal numbers are local to one emission. Replace temporary spellings with the names of section 5 when native links land.
+Generated modules use `tsonic_program/m<module-id>.rs` and functions use `f<instance-id>`. Library aliases are `entry_<selection-index>`. The manifest records the alias separately from the original name. In memory the Rust export also carries one printed type per public input from the entry plan. Test clients consume those rows without parsing Rust source. They are private to the emitter API and absent from manifest.json. These internal numbers are local to one emission. Rust clients must read the current aliases from the manifest. The named paths, methods and stable exports of section 6 remain planned.
 
 **The manifest is that of the user.** `Cargo.toml` stands in the root of the package, as part 13 of the specification says, and names the output as its program:
 
@@ -551,22 +553,20 @@ For a library intended for callers in Rust the crate root is `lib.rs` in
 that folder, with no application entry. A source library has a different
 root, `src/native.rs`, and no generated output. Pure Tsonic packages need no Cargo project. A local Cargo scaffold for a multi-target library keeps its empty root outside the source folder.
 
-`edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The line `panic` makes the program smaller. Nothing depends on it, because the output ends the program itself at a panic of a crate ([part 6](06-libraries.md#7-links-and-calls)).
+`edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The release profile above is optional. The native guard aborts the process if a panic unwinds out of a crate, before it can cross a generated frame ([part 6](06-libraries.md#7-links-and-calls)).
 
 `cargo add`, `cargo update`, `cargo build` and an editor work in the root as in every project of Rust. The versions, the profile, the features and `Cargo.lock` are where Rust has them, and nothing is copied from one manifest into another. `cargo metadata` reads this file before the output exists (R20). This is rule B3 of part 13, and the same form as on JavaScript, where `package.json` in the root belongs to the output in `out/js`. A library as output has `[lib]` with `path = "out/rust/lib.rs"`.
 
 **`main.rs`:**
 
-    #![allow(non_snake_case, non_camel_case_types, non_upper_case_globals, …)]
-    #[path = "../../src/render.rs"]
-    mod app_render_native;
-    #[path = "tsonic_program/app/main.rs"]
-    mod app_main;
-    mod tsonic_types;
+    #[path = "tsonic_program/m1.rs"]
+    mod m1;
 
-    fn main() {
-        tsonic_runtime::start::run(|| unsafe { app_main::main() }, "src/main.ts:1:1")
+    fn main() -> std::process::ExitCode {
+        tsonic_runtime::start::plain(|| { m1::f0() })
     }
+
+This excerpt shows a synchronous fallible entry without a loop. A synchronous entry requiring a loop uses `start::run` with the same closure. An asynchronous entry passes one future to `start::run_task`. Each returns an exit code. An infallible body is wrapped to return `Ok(())`.
 
 - **Native files of the package itself** are modules of the same crate and compiled in place with `#[path]` (rule B2). They can use every crate of `Cargo.toml`.
 - **Native files of an installed library** are modules of the crate of that library, which its own `src/native.rs` names. The output calls `node_rust::fs_file::open`. So Cargo resolves what a library needs, and a program does not have to know it ([part 6](06-libraries.md#8-native-files)).

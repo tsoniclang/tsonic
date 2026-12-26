@@ -42,8 +42,7 @@ pub fn manifest(folder: &str) -> Vec<Text> {
 
 pub fn roots(folder: &str) -> Vec<Text> {
     let doc = match cargo(Path::new(folder)) { Ok(x) => x, Err(e) => return problem(e) };
-    let release = doc.get("profile").and_then(|row| row.get("release"));
-    let mut fields = vec![text(""), field(doc.get("package"), "name"), field(doc.get("lib"), "path"), field(release, "panic")];
+    let mut fields = vec![text(""), field(doc.get("package"), "name"), field(doc.get("lib"), "path")];
     if let Some(bins) = doc.get("bin").and_then(Toml::as_array) {
         for bin in bins { fields.push(field(Some(bin), "path")); }
     }

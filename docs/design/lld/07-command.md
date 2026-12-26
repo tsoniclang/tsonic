@@ -70,8 +70,7 @@ Append these tables to Cargo.toml.
     name = "app"
     path = "out/rust/main.rs"
 
-    [profile.release]
-    panic = "abort"
+Cargo’s default panic profile works. The optional release setting `panic = "abort"` can reduce binary size. The runtime guards calls into native code under either profile.
 
 Add the runtime with `cargo add --path node_modules/@tsonic/rust/runtime`.
 
@@ -81,7 +80,7 @@ output folder where applicable. Pure source libraries need no Cargo files
 for distribution. See [part 1](01-output.md#9-files-of-a-build).
 
 Check and build identify version and dependency problems with RUST_VERSION,
-and missing output paths or release settings with RUST_LINK. Give the exact
+and missing output paths with RUST_LINK. Give the exact
 command or manifest lines. Neither command changes the Cargo project.
 Build writes target files, prints the next command and stops. Users run
 Cargo separately for setup, fetching, compiling, running and publishing.

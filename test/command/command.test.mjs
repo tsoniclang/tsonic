@@ -29,7 +29,7 @@ test("the runtime is the crate in the installed backend", () => {
     assert.notEqual(fields(head + "tsonic_runtime = {")[0], "");
 });
 
-test("Cargo roots distinguish every binary from the library and ignore debug panic", () => {
+test("Cargo roots distinguish every binary from the library and ignore panic profiles", () => {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-roots-"));
     writeFileSync(join(folder, "Cargo.toml"), `
 [package]
@@ -44,7 +44,7 @@ name = "tool"
 path = "dist/main.rs"
 [profile.dev]
 panic = "abort"`);
-    assert.deepEqual(roots(folder), ["", "tool", "dist/lib.rs", "", "src/other.rs", "dist/main.rs"]);
+    assert.deepEqual(roots(folder), ["", "tool", "dist/lib.rs", "src/other.rs", "dist/main.rs"]);
 });
 
 function project(folder) {
@@ -61,8 +61,6 @@ edition="2024"
 [[bin]]
 name="app"
 path="out/rust/main.rs"
-[profile.release]
-panic="abort"
 [dependencies]
 tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 calc={path="math",package="reader-math"}
