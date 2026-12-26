@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const runtime = fileURLToPath(new URL("../../runtime", import.meta.url));
+export const runtime = process.env.TSONIC_RUST_TEST_RUNTIME ?? fileURLToPath(new URL("../../dist/runtime", import.meta.url));
 
 // This manifest belongs to the test client. The backend emits only source.
 export function application(project) {

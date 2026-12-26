@@ -3,11 +3,10 @@ import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, execute } from "./build.mjs";
+import { build, execute, runtime } from "./build.mjs";
 import { invocation, unionAnswers } from "./emission.mjs";
 
 const heap = fileURLToPath(new URL("./heap.rs", import.meta.url));
-const runtime = process.env.TSONIC_RUST_TEST_RUNTIME ?? fileURLToPath(new URL("../../runtime", import.meta.url));
 
 // Each case is its own crate. The batch links all clients to one runtime.
 // Prefix the response for each call so a void result has an explicit record.
