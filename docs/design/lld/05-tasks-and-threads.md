@@ -17,9 +17,13 @@ still to be verified or implemented. The measurements describe the design
 experiments. They are not measurements of this implementation.
 
 The backend emits direct waits, started tasks in applications and sequence
-bodies without protected blocks. Library calls requiring an eager start,
-failing release plans and protected generator bodies still need the
-remaining close and boundary work. The application owns the loop before
+bodies with protected blocks. An await or async advance selects the
+verified closed edge before the failure edge. Each finalizer receives the
+pending close, and each failing release replaces its payload while
+retaining the closing flag. Only the closing owner turns this back into an
+ordinary error. A detached failure or a stall causes one closing poll of
+the still-pinned pending entry before the loop drains the detached tasks.
+Library calls requiring an eager start still need boundary work. The application owns the loop before
 entering any body that can start tasks. The plain entry omits it when
 `Callers.startsTask()` proves that no reachable body needs it.
 

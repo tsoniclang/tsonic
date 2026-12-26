@@ -5,7 +5,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
-import { TextConstant, PatternConstant, AggregateConstant, FilledConstant, type ConstantId } from "@core/storage/constant";
+import { argument, Position } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
 import { sharedFunction } from "../values/shared.js";
 import { builtUnknown } from "@types/builtins/operations";
@@ -15,7 +15,7 @@ import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction } from "./list.js";
 import { builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
-import { type Target, SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
+import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -84,32 +84,21 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, i));
-        const value = taken(tree, frame, program, input);
-        if (value === null) return null;
         if (is<Id<Slot>>(input)) {
+            const value = taken(tree, frame, program, input);
+            if (value === null) return null;
             const slot = code.body.rows.slots.at(input);
             if (!waits && pointer(program, slot.type, slot.content)) {
                 const place = tree.expressions.add(new Load(value));
                 args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
             } else args.append(value);
-        } else if (constantLoan(program, target, input, i)) {
-            if (waits) return null;
-            args.append(tree.expressions.add(new Address(value, false, true)));
-        } else args.append(value);
+        } else {
+            const value = argument(tree, frame, program, code, new Position(row, i, input, waits));
+            if (value === null) return null;
+            args.append(value);
+        }
     }
     return move(args);
-}
-
-function constantLoan(program: Program, target: Target, id: ConstantId, index: uint32): boolean {
-    if (is<BuiltInTarget>(target)) {
-        const row = program.rows.constants.at(id);
-        return target.operation.inputs.at(index).read() && (is<TextConstant>(row) || is<PatternConstant>(row)
-            || is<AggregateConstant>(row) || is<FilledConstant>(row));
-    }
-    if (!is<Id<InstanceKey>>(target) && !is<Id<ExternalKey>>(target)) return false;
-    const signature = is<Id<InstanceKey>>(target) ? program.rows.instances.at(target).signature : program.rows.externals.at(target).signature;
-    const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, index));
-    return pointer(program, input.type, input.content);
 }
 
 function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, callee: Taken): Id<Expression> | null {

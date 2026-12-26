@@ -100,6 +100,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         operations/           operations of the checked body
           build.ts              classes, records, absence (not written yet)
           call.ts               calls: inputs, results, errors
+          argument.ts           constant input modes and stable loan storage
           closure.ts            function values and calls of them
           compute.ts            arithmetic, comparisons and tests as an operation
           list.ts               operations of lists and slices

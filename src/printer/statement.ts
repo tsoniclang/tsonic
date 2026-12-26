@@ -2,7 +2,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { CloseRoute, Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -30,6 +30,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<CloseRoute>(row)) return closeRoute(out, tree, row);
     if (is<Finalized>(row)) return finalized(out, tree, row);
     if (is<Resume>(row)) {
         out.text(decimal(row.number));
@@ -375,7 +376,8 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer, closed: Block | null): 
     }
     out.text(" { ");
     if (closed !== null) sequence(out, tree, closed);
-    out.text("return Err(error); }");
+    if (closed === null || closed.count === 0) out.text("return Err(error);");
+    out.text(" }");
 }
 
 function onError(out: mut<Writer>, tree: Tree, row: OnError): void {
@@ -416,4 +418,27 @@ function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Const
         expression(out, tree, row.value);
         out.text(")");
     }
+}
+
+// Closure bypasses every catch on the suspended path. The error is moved
+// across each finalizer, and each later failed release replaces it.
+function closeRoute(out: mut<Writer>, tree: Tree, row: CloseRoute): void {
+    if (row.conditional) out.text("if error.closing ");
+    out.text("{ let mut cleanup: Result<(), tsonic_runtime::Failure> = Err(");
+    const source = row.source;
+    if (source === null) out.text("error");
+    else {
+        out.text("pending");
+        out.text(decimal(source));
+        out.text(".take().expect(\"pending close\")");
+    }
+    out.text("); ");
+    sequence(out, tree, row.actions);
+    const target = row.target;
+    if (target === null) out.text("return Err(cleanup.unwrap_err());");
+    else {
+        out.text("let error = cleanup.unwrap_err(); ");
+        pause(out, tree, new Pause(target, row.number, true, null, null));
+    }
+    out.text(" }");
 }

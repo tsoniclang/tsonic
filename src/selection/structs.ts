@@ -125,9 +125,11 @@ export class OutputStructs {
 
 // Until Requirement carries the closed signature, only a delivery supplies it.
 // Never infer an interface from a subset of its call sites.
-export function requirement(program: Program, layout: InterfaceLayout, position: uint32, deliveries: IdList<DeliveryKey>): CallSignature | null {
-    for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
-        const row = program.rows.deliveries.at(deliveries.at(i));
+export function requirement(program: Program, layout: InterfaceLayout, position: uint32, deliveries: IdList<DeliveryKey> | null): CallSignature | null {
+    const count = deliveries === null ? program.rows.deliveries.count() : deliveries.count();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const key = deliveries === null ? new Id<DeliveryKey>(i) : deliveries.at(i);
+        const row = program.rows.deliveries.at(key);
         if (!row.seen.same(layout.type)) continue;
         if (position >= row.functions.count) return null;
         const instance = program.rows.instances.at(program.rows.pool.at(row.functions, position));

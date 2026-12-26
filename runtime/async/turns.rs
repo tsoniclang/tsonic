@@ -2,7 +2,7 @@ use crate::{Failure, Text, inbox::Inbox};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
-use std::pin::pin;
+use std::pin::{Pin, pin};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
@@ -124,27 +124,44 @@ impl Loop {
         }
     }
 
+    // A detached failure or loss of the last wake source interrupts a
+    // pending entry. Poll its pinned frame under the close signal before
+    // draining detached owners. Never poll an already completed entry.
+    fn interrupt<T>(&self, entry: Pin<&mut impl Future<Output = Result<T, Failure>>>, error: Failure) -> Failure {
+        let result = crate::task::close_poll(|| self.poll(0, |cx| entry.poll(cx)));
+        if let Poll::Ready(Err(cleanup)) = result {
+            if let Err(last) = crate::task::close_result(cleanup) {
+                return last;
+            }
+        }
+        // A foreign future may have no Tsonic close protocol.
+        error
+    }
+
     fn run<T>(&self, entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
         let mut entry = pin!(entry);
         let mut output = None;
         let mut id = 0;
-        loop {
+        let failure = loop {
             if id == 0 && output.is_none() {
                 if let Poll::Ready(result) = self.poll(0, |cx| entry.as_mut().poll(cx)) {
                     output = Some(result?);
                 }
             } else if id != 0 {
-                self.turn(id)?;
+                if let Err(error) = self.turn(id) { break error; }
             }
             if self.detached.borrow().is_empty() {
                 if let Some(value) = output.take() {
                     return Ok(value);
                 }
             }
-            id = self.inbox.next().ok_or_else(|| {
-                Failure::new(Text::literal("No task can wake this thread"), "main")
-            })?;
-        }
+            let Some(next) = self.inbox.next() else {
+                break Failure::new(Text::literal("No task can wake this thread"), "main");
+            };
+            id = next;
+        };
+        if output.is_some() { return Err(failure); }
+        Err(self.interrupt(entry.as_mut(), failure))
     }
 }
 
@@ -188,5 +205,45 @@ mod tests {
     #[test]
     fn no_source() {
         assert!(drive(std::future::pending::<Result<(), Failure>>()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod interrupted {
+    use super::*;
+    use crate::task;
+    use std::future::poll_fn;
+
+    #[test]
+    fn stalled_entry_is_closed_in_place() {
+        let polls = Cell::new(0);
+        let result: Result<(), Failure> = drive(poll_fn(|_| {
+            polls.set(polls.get() + 1);
+            if task::closing() { Poll::Ready(Err(Failure::close())) } else { Poll::Pending }
+        }));
+        assert_eq!(result.unwrap_err().place(), Some("main"));
+        assert_eq!(polls.get(), 2);
+        assert!(!task::closing());
+    }
+
+    #[test]
+    fn entry_cleanup_overrides_background_failure() {
+        let result: Result<(), Failure> = drive(async {
+            let detached = task::begin(
+                async { Err(Failure::new(Text::literal("first"), "detached")) },
+                |_: ()| Ok(()), "start",
+            )?;
+            detached.background("background")?;
+            poll_fn(|_| {
+                if !task::closing() { return Poll::Pending; }
+                let mut last = Failure::new(Text::literal("last"), "cleanup");
+                last.closing = true;
+                Poll::Ready(Err(last))
+            }).await
+        });
+        let error = result.unwrap_err();
+        assert_eq!(error.place(), Some("cleanup"));
+        assert!(!error.closing);
+        assert!(!task::closing());
     }
 }

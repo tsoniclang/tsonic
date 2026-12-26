@@ -18,7 +18,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     const row = tree.expressions.at(id);
     if (is<Lent>(row)) expression(out, tree, row.value);
     else if (is<Global>(row)) {
-        out.text("(*crate::tsonic_types::VALUE_");
+        out.text(row.local ? "(*self::VALUE_" : "(*crate::tsonic_types::VALUE_");
         out.text(decimal(row.index));
         out.text(".get())");
     } else if (is<Adapt>(row)) adapt(out, tree, row);
@@ -151,7 +151,8 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
 
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     if (is<Foreign>(row)) {
-        out.text("tsonic_runtime::native(|| ");
+        if (row.waits) out.text("tsonic_runtime::native_future(");
+        out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
         out.text(row.path);
     } else if (is<Builtin>(row)) out.text(row.path);
     else {
@@ -168,6 +169,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     out.text(")");
     if (is<Foreign>(row)) {
         out.text(")");
+        if (row.waits) out.text(").await?");
         if (row.error !== "none") {
             if (row.error !== "failure") {
                 out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
@@ -346,17 +348,24 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
 
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    if (name === "future") out.text("async move { Ok");
+    if (name === "borrow") out.text("core::ptr::from_ref");
+    if (name === "mut") out.text("core::ptr::from_mut");
     if (name === "ref-string") out.text("&");
-    const copy = name === "copy-str" || name === "copy-string" || name === "from-string";
+    const copy = name === "copy-str" || name === "copy-string" || name === "from-string" || name === "cow-str";
     if (copy) out.text("tsonic_runtime::Text::from(");
     if (name === "copy") out.text("*");
     out.text("(");
     expression(out, tree, row.value);
     out.text(")");
-    if (name === "str") out.text(".as_str()");
+    if (name === "future") out.text(" }");
+    else if (name === "option(borrow)") out.text(".map(core::ptr::NonNull::from)");
+    else if (name === "option(copy)") out.text(".copied()");
+    else if (name === "str") out.text(".as_str()");
     else if (name === "string" || name === "ref-string") out.text(".as_str().to_owned()");
     else if (copy) {
-        if (name !== "copy-str") out.text(".as_str()");
+        if (name === "cow-str") out.text(".as_ref()");
+        else if (name !== "copy-str") out.text(".as_str()");
         out.text(")");
     }
 }

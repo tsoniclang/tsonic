@@ -85,3 +85,29 @@ export function go(n: int32): int32 { return pass(new Item(n)); }`);
     assert.match(text, /core::ptr::NonNull</);
     assert.match(text, /\.as_ptr\(\)/);
 });
+
+test("loans from anonymous constants outlive the call expression", () => {
+    const { project, diagnostic } = emit(`
+function identity(x: string): borrow<string, x> { return x; }
+export function read(): string { return identity("alive"); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /static VALUE_\d+: tsonic_runtime::Fixed<tsonic_runtime::Text>/);
+    assert.match(text, /self::VALUE_\d+\.get\(\)/);
+});
+
+test("a suspended close bypasses the catch but resumes the finalizer", () => {
+    const { project, diagnostic } = emit(`
+async function inner(): Task<void> {}
+export async function run(): Task<int32> {
+    let n: int32 = 0;
+    try { await inner(); }
+    catch (e) { n = 1; }
+    finally { n += 2; }
+    return n;
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /if error\.closing \{[^}]*break 'finish/);
+    assert.match(text, /pending\d+\.take\(\)\.expect\("pending close"\)/);
+});

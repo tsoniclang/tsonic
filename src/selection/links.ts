@@ -1,3 +1,4 @@
+import { kindTask } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { Reach } from "@program/targets/reach";
@@ -102,10 +103,12 @@ function checked(program: Program, external: External, links: Links): Link | Ref
     if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
     if (!validPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
     if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
-    if (link.waits || !external.signature.content.owned()) return unsupported("RUST", "native conversion", site);
+    if (link.waits && !program.types.kind(external.signature.result).same(kindTask)) {
+        return new Refusal("RUST_LINK", "A native future requires a Task result", site);
+    }
     if (external.rules.effects.device !== null) return unsupported("RUST", "device function", site);
     if (link.error !== "none" && link.error !== "failure" && link.error !== "debug" && link.error !== "name" && link.error !== "display") return new Refusal("RUST_LINK", "Invalid native error conversion", site);
-    if (link.error !== "none" && !external.rules.effects.mayFail) {
+    if (link.error !== "none" && !link.waits && !external.rules.effects.mayFail) {
         return new Refusal("RUST_LINK", "A fallible native call needs a failure edge", site);
     }
     return link;

@@ -3,7 +3,8 @@ import type { ModuleConstantKey } from "@core/storage/key";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
-import { PatternValue, FunctionValue } from "../../tree/expression.js";
+import { Type } from "../../tree/type.js";
+import { Global, PatternValue, FunctionValue } from "../../tree/expression.js";
 import { type Forms, valueType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { plain } from "../adapters/plain.js";
@@ -103,15 +104,36 @@ export function globals(tree: mut<Tree>, forms: Forms, reach: Reach): Refusal | 
         if (reach.constants.at(i) === 0) continue;
         const row = forms.program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
         const type = valueType(tree, forms, row.type);
-        const start = tree.expressions.count();
-        const value = constant(tree, forms.program, row.value);
-        if (value === null || type === null) return unsupported("RUST", "module constant", siteOf(forms.program, row.origin));
-        let lazy = false;
-        for (let j = start; j < tree.expressions.count(); j += 1) {
-            const expression = tree.expressions.row(j);
-            if (is<PatternValue | FunctionValue>(expression) || (is<Vector>(expression) && !expression.fixed)) lazy = true;
+        if (type === null || !store(tree, forms.program, row.value, type, i)) {
+            return unsupported("RUST", "module constant", siteOf(forms.program, row.origin));
         }
-        tree.items.add(new StaticValue(i, type, value, lazy));
     }
     return null;
+}
+
+function store(tree: mut<Tree>, program: Program, id: ConstantId, type: Type, index: uint32): boolean {
+    const start = tree.expressions.count();
+    const value = constant(tree, program, id);
+    if (value === null) return false;
+    let lazy = false;
+    for (let j = start; j < tree.expressions.count(); j += 1) {
+        const expression = tree.expressions.row(j);
+        if (is<PatternValue | FunctionValue>(expression) || (is<Vector>(expression) && !expression.fixed)) lazy = true;
+    }
+    tree.items.add(new StaticValue(index, type, value, lazy));
+    return true;
+}
+
+// The callee can return a loan into this argument. Give each distinct
+// anonymous constant one stable home in the module which lends it.
+export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
+    const row = forms.program.rows.constants.at(id);
+    const type = is<TextConstant>(row) ? new Type("tsonic_runtime::Text", null, null, null) : valueType(tree, forms, row.type);
+    if (type === null) return null;
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<StaticValue>(item) && item.index === id.position) return tree.expressions.add(new Global(id.position, true));
+    }
+    if (!store(tree, forms.program, id, type, id.position)) return null;
+    return tree.expressions.add(new Global(id.position, true));
 }
