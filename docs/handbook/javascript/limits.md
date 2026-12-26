@@ -46,9 +46,14 @@ export function count(value: mut<int32>): void {
 }
 ```
 
-The JavaScript build emits no TypeScript declaration files for the output. Keep the caller's argument types and access to borrowed values consistent with the manifest.
+A library build includes [TypeScript declarations](first-library.md#use-the-library-from-typescript) for selected exports.
+TypeScript checks the shape of the arguments. The caller still has to respect numeric ranges and the lifetime of borrowed values.
 
 ## Use the JavaScript representation
+
+This table describes calls into a native file. For a call in the other direction,
+use the declarations of the exported module. For example, an exported function
+that accepts a byte list takes an object with `data` and `count`.
 
 | At the declaration | In the JavaScript implementation |
 | --- | --- |

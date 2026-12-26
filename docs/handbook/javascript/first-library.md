@@ -67,6 +67,27 @@ if (total !== 325) {
 console.log(total);
 ```
 
+## Use the library from TypeScript
+
+Each selected function has a `types` path beside its `module` path in the manifest.
+Both paths are relative to the output folder. A direct import of the `.mjs` module
+uses the adjacent `.d.mts` file, which forwards to the `.d.ts` declarations.
+
+For an npm package, set the `types` condition before `import` in your own `package.json`.
+For example, if the manifest lists `module0.mjs` and `module0.d.ts`, use
+`"exports": { ".": { "types": "./out/js/module0.d.ts", "import": "./out/js/module0.mjs" } }`.
+For tools that read the top-level `types` field, add `"types": "./out/js/module0.d.ts"`.
+Use `"type": "module"` and include the whole output folder when packing the library.
+For several public modules, give each its own export path and pair of conditions.
+The build leaves your package file unchanged.
+
+The declarations describe the JavaScript calls. A writable location takes a storage
+object and a key. A map holds entries with `key` and `value`. Get handles and
+interface values from library functions. A class method compiled as a separate
+function cannot be called on the returned object. Select an exported function
+that calls the method. For a type that cannot be expressed, a comment explains
+the use of `unknown`. Failures throw or reject a promise.
+
 ## Run the caller
 
 The script prints 325. Its check also stops the program if the result changes.
