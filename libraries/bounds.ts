@@ -102,10 +102,13 @@ export class Bounds {
         const j: borrow<Json> = doc.json;
         for (const bound of bounds) {
             if (j.field(bound, "outlives") === "'static") { this.native.add(name + ":'static"); continue; }
+            const row = j.get(bound, "trait_bound");
+            if (j.field(row, "modifier") === "maybe" && nativePath(doc, j.get(row, "trait")) === "core::marker::Sized") {
+                continue;
+            }
             if (this.keys.has(name)) {
                 const trait = j.get(bound, "trait_bound");
                 const constraint = nativePath(doc, j.get(trait, "trait"));
-                if (constraint === "core::marker::Sized" && j.field(trait, "modifier") === "maybe") { continue; }
                 if (constraint === "equivalent::Equivalent") { continue; }
                 if (constraint === "core::hash::Hash" || constraint === "core::cmp::Eq" || constraint === "core::cmp::Ord") {
                     this.native.add((this.keys.get(name) ?? name) + ":" + constraint);

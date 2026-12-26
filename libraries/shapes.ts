@@ -57,22 +57,38 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
     for (const row of list) {
         if (!seen.add(j.field(row, "name"))) { repeated.add(j.field(row, "name")); }
     }
-    let written = new Set<string>();
+    let groups = new Map<string, uint32>();
+    let pending: Item[] = [];
+    let direct = new Set<uint32>();
     for (const row of list) {
         const name = j.field(row, "name");
-        if (!written.add(name)) { continue; }
-        let member = new Item(lib.instance, spelling(name), owner.path + "::" + name, lib.instance + "::" + owner.path);
-        if (repeated.has(name)) { member.reason = "ambiguous Rust method " + name; }
-        else {
-            const forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
-            overload(member, forms, row);
-            const trait = traits.get(row);
-            if (trait !== null) {
-                if (trait.isEmpty) { member.reason = "the implementing trait is private"; }
-                else { member.link.path = "<" + owner.path + " as " + trait + ">::" + name; }
-            }
+        const path = owner.path + "::" + name;
+        const suffix = repeated.has(name) ? "#" + j.field(row, "id") : "";
+        let member = new Item(lib.instance, spelling(name), path + suffix, lib.instance + "::" + owner.path);
+        member.link.path = path;
+        const forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
+        overload(member, forms, row);
+        const trait = traits.get(row);
+        if (trait !== null) {
+            if (trait.isEmpty) { member.reason = "the implementing trait is private"; }
+            else { member.link.path = "<" + owner.path + " as " + trait + ">::" + name; }
         }
-        lib.add(move(member));
+        if (!repeated.has(name) || !member.reason.isEmpty) { lib.add(move(member)); continue; }
+        const key = name + `#${forms.bounds.names.count}(` + member.link.inputs.join(",") + ")";
+        const old = groups.get(key);
+        if (old !== null) {
+            const reason = "ambiguous Rust method " + name;
+            if (direct.has(old) || trait !== null) { member.reason = reason; }
+            if (!direct.has(old) || trait === null) { pending[old].reason = reason; }
+            if (direct.has(old) && trait !== null) { lib.add(move(member)); continue; }
+        }
+        groups.set(key, pending.count);
+        if (trait === null) { direct.add(pending.count); }
+        pending.add(move(member));
+    }
+    while (pending.count > 0) {
+        let member = pending.pop();
+        if (member !== null) { lib.add(move(member)); }
     }
 }
 

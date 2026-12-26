@@ -22,6 +22,8 @@ pub struct Counter(i32);
 impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<i32> { None } }
 impl Pair { pub fn first(&self) -> i32 { self.left } }
 pub fn copied(x: &&i32) -> i32 { **x }
+pub fn offsets(i: usize) -> Option<(usize, isize)> { Some((i, -1)) }
+pub fn sized<T: ?Sized>(x: &T) -> &T { x }
 pub fn maybe(x: &Pair) -> Option<&Pair> { Some(x) }
 pub fn maybe_view<'a>(x: &'a Pair) -> Option<View<'a>> { Some(as_view(x)) }
 pub fn same(x: &Pair) -> &Pair { x }
@@ -170,6 +172,8 @@ export function main(): void {
         "export declare function missing(): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
+        "export declare function offsets(i: uint64): { first: uint64; second: int64 } | null;",
+        "export declare function sized<T>(x: T): borrow<T, x>;",
         "export declare function maybe(x: Pair): borrow<Pair | null, x>;",
         "export declare function maybe_view(x: Pair): origins<View | null, x>;",
         "export declare function same(x: Pair): borrow<Pair, x>;",
