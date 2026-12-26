@@ -272,7 +272,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `persistent.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
 | `closures/calls` | `arguments.json`, `callables.json`, `changing-functions.json`, `contextual-calls.json`, `inferred-results.json` |
 | `closures/captures` | `enclosing-constants.json`, `iteration-counters.json`, `lifetimes.json`, `moving-copies.json`, `request-captures.json`, `variables.json` |
-| `concurrency/async` | `arrows.json`, `background.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json`, `reach.json` |
+| `concurrency/async` | `arrows.json`, `background.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json`, `reach.json`, `task-name.json` |
 | `concurrency/guards` | `guarded-values.json`, `lifetime.json`, `locks.json`, `owners-and-guards.json`, `resource-grants.json`, `storage-operands.json` |
 | `concurrency/inputs` | `advice.json`, `authority.json`, `boundaries.json`, `closure-frames.json`, `evaluation.json`, `external-finish.json`, `own-inputs.json`, `unnamed-releases.json` |
 | `concurrency/sequences` | `close-at-loop.json`, `close-at-yield.json`, `handler-close.json`, `results-without-values.json`, `results.json`, `traversal.json` |

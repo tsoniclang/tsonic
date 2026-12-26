@@ -127,9 +127,14 @@ list or claim one of its roles.
 | Values with many elements | `Index`, `Slice`, `Indexed`, `Map`, `Set` |
 | Texts and patterns | `Position`, `RegExp`, `Match` |
 | Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
-| Suspension and errors | `Task`, `Sequence`, `AsyncSequence`, `Error` |
+| Suspension and errors | `Task` (also accepts `Promise`), `Sequence`, `AsyncSequence`, `Error` |
 | Libraries | `Unknown` |
 | [Code as data](lld/22-ast.md), only while the compiler runs code | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
+
+`Task` is the name used in the language, diagnostics and generated text.
+Where a type name is expected, the spelling `Promise<T>` means `Task<T>`.
+Both follow the same lookup and argument rules. Neither supplies a constructor
+or static methods. Write an `async` function and use `await` to read the result.
 
 `boolean`, `string`, `void`, `never`, `null` and `undefined`, which means the
 same as `null`, are syntax. As a value, `string` has only members, such as

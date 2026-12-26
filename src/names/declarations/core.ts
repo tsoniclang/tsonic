@@ -161,6 +161,9 @@ function spelling(meaning: Meaning): string {
     return meaning.name;
 }
 
+// An accepted spelling in source. It has no declaration of its own.
+export const taskAlias = "Promise";
+
 // The names of the language. A lookup comes here after everything that the program declares and imports.
 export class CoreCatalog {
     private names: TextIndex;
@@ -239,7 +242,7 @@ export class CoreCatalog {
     }
 
     lookup(name: string): CoreDeclaration | null {
-        const slot = this.names.lookup(name);
+        const slot = this.names.lookup(name === taskAlias ? libraryTask.name : name);
         return slot === null ? null : this.at(slot);
     }
 }
