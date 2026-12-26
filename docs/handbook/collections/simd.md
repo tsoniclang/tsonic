@@ -44,6 +44,11 @@ The offset counts elements from the start of the slice. Both operations
 check the whole range first. A failed store changes no elements. When
 the last group is short, finish with an ordinary loop.
 
+For `Vector.loadAt` and `storeAt`, wrap the call in `unsafe(() => …)`.
+First establish that the start is at most the count and that the lane
+count fits in the remaining elements. These calls stay unchecked even
+with `--test`.
+
 ## Select lanes
 
 Use `a.less(b)` or `a.equal(b)` to obtain a mask. The expression

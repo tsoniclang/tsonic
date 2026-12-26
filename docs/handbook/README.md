@@ -77,6 +77,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Map, filter, reduce and sort](collections/algorithms.md)
 - [Slices](collections/slices.md)
 - [Vectors on the CPU](collections/simd.md)
+- [Unfilled lists and arrays](collections/unfilled.md)
 - [Split a slice](collections/split.md)
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
@@ -195,6 +196,7 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Install and build](mojo/build.md)
 - [Libraries and native files](mojo/libraries.md)
+- [Pointers and allocators](mojo/pointers.md)
 - [Export a function](mojo/first-library.md)
 - [Call from the host](mojo/embedding.md)
 - [Platform behaviour and refusals](mojo/limits.md)
