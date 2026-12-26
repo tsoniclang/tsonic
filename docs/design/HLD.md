@@ -2,7 +2,7 @@
 
 ## 1. Task
 
-The Rust backend is under development. This design describes the planned compiler and runtime.
+Tsonic 0.3.0 includes JavaScript, Mojo, C# and Rust. The [coverage table](coverage.md) records the scope of the Rust target.
 
 The backend turns a checked `Program` of the shared compiler into modules of Rust, which `cargo build` makes into a native program. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in Rust and how each operation is written. It never decides whether a program is right, when something is released, or whether something is copied, moved or lent.
 
@@ -24,8 +24,6 @@ For Rust, native first means:
 | threads | those of the operating system and of `std`; atomic operations of `std` |
 | errors | `Result` |
 | calls | functions of Rust with references as inputs |
-
-Rust refuses imports of the GPU package at compile time. Use Mojo for GPU execution.
 
 **Capabilities and numbers.** Plain storage is independent of copying.
 Use the verified copy or move even for a type whose Rust bits can be

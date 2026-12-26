@@ -80,3 +80,37 @@ export function retry(n: int32): int32 {
     assert.doesNotMatch(failures[0], /try_release/);
     assert.match(failures[1], /try_release[\s\S]*return Err\(error\)/);
 });
+
+test("a local scalar cursor steps after a conditional yield and an escaping one erases once", () => {
+    const { project, diagnostic } = emit(`
+        export function* values(n: owned<int32>): Sequence<int32> {
+            for (let i: int32 = 0; i < n; i += 1) if (i % 3 !== 0) yield i;
+        }
+        export function sum(n: int32): int32 {
+            let result: int32 = 0;
+            for (const i of values(n)) result += i;
+            return result;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /Phase::Resume => \{/);
+    assert.match(code, /crate::m\d+::f\d+_cursor\(/);
+    assert.match(code, /sequence::cursor\(move \|\| state.next\(\)\)/);
+    assert.doesNotMatch(code, /items\.give|async move/);
+});
+
+test("a yield followed by work or protected by finally retains its close path", () => {
+    const { project, diagnostic } = emit(`
+        export function* values(n: owned<int32>): Sequence<int32> {
+            for (let i: int32 = 0; i < n; i += 1) { yield i; yield n; }
+        }
+        export function* cleanup(n: owned<int32>): Sequence<int32> {
+            try { yield n; } finally { if (n === 0) throw new Error("close"); }
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.equal(code.match(/items\.give\(/g)?.length, 3);
+    assert.doesNotMatch(code, /Phase::Resume/);
+});

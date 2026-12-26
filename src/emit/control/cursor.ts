@@ -1,3 +1,8 @@
+import type { IdList } from "@base/identity/list";
+import { Cursor, type Routine } from "../../tree/routine.js";
+import { Guarded, Repeat } from "../../tree/statement.js";
+import type { Parameter } from "../../tree/type.js";
+import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
@@ -9,7 +14,7 @@ import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Block } from "@core/storage/block";
 import type { InstanceKey } from "@core/storage/key";
 import { InputSlot, isLocal, isTemporary, type Slot } from "@core/storage/slot";
-import { is, move, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Stays } from "@program/targets/stays";
 import { kindBoolean } from "@types/domains/domains";
@@ -86,4 +91,20 @@ export function cursors(program: Program, layout: Layout, body: uint32, code: Ve
         if (plain) for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, 1);
     }
     return move(slots);
+}
+
+export function emitCursor(tree: mut<Tree>, routine: Routine, locals: IdList<Parameter>): boolean {
+    const element = routine.result.inner;
+    if (element === null) return false;
+    for (let i: uint32 = 0; i < routine.body.count; i += 1) {
+        const row = tree.statement(routine.body, i);
+        const action = is<Guarded>(row) ? row.action : null;
+        const loop = action === null ? row : tree.statementAt(action);
+        if (!is<Repeat>(loop)) continue;
+        const item = tree.types.at(element);
+        const fields = tree.parameters.run(locals);
+        tree.items.add(new Cursor(routine, fields, item, loop, i));
+        return true;
+    }
+    return false;
 }

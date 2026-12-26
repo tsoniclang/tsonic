@@ -1,6 +1,6 @@
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Cursor } from "../tree/routine.js";
-import { Declare, Repeat } from "../tree/statement.js";
+import { Declare } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import type { Run } from "../tree/run.js";
@@ -98,17 +98,16 @@ function advance(out: mut<Writer>, tree: Tree, row: Cursor): void {
     out.line();
     out.cursor = true;
     out.text("match self.phase { Phase::Done => return Ok(None), Phase::New => {");
-    while (i < body.count && !is<Repeat>(tree.statement(body, i))) {
+    while (i < row.index) {
         statement(out, tree, tree.statement(body, i));
         i += 1;
     }
     out.text("}, Phase::Resume => ");
-    const loop = tree.statement(body, i);
-    if (is<Repeat>(loop)) block(out, tree, loop.step);
+    block(out, tree, row.loop.step);
     out.text(" }");
     out.line();
     out.text("let item = 'produced: {");
-    statement(out, tree, loop);
+    statement(out, tree, row.loop);
     out.text(" None };");
     out.cursor = false;
     out.line();

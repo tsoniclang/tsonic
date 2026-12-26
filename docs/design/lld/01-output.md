@@ -29,6 +29,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       printer/                the only place that produces text
         attributes.ts         print validated Rust attributes and escaped text
         code.ts               expressions and functions
+        cursor.ts             concrete scalar generator states and transitions
         enum.ts               enums, their loans and the functions for their arms
         module.ts             the use lines and the order of the items
         names.ts              the final name of each binding
@@ -89,6 +90,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           jump.ts               ways out of a loop, a block and a function, with their labels (not written yet)
           part.ts               a complete block with the value that it ends with (not written yet)
           scope.ts              which releases belong to each way out (not written yet)
+          cursor.ts             generator shape and verified frame placement
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree (not written yet)
@@ -116,6 +118,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           append.ts             which joins and spreads extend their first place at its write
           incoming.ts           the inputs of a function and their names (not written yet)
           level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
+          lending.ts            stable reads of record fields and union arms
           literal.ts            objects that are written with all fields at once
           mention.ts            where a body uses each slot and each loan of it (not written yet)
           moved.ts              moves out of a place (not written yet)
@@ -277,7 +280,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structure.test.mjs    this list, the imports of section 2, the length of files
         rules.ts              import order, module inventories and structure constraints
       output/
-        generators.test.mjs   close across an async advance
+        generators.test.mjs   cursor placement, retry and close across an async advance
+        lending.test.mjs      direct projection and explicit copy boundaries
         output.test.mjs
         source.mjs            shared source to Rust output helper
         storage.test.mjs      move, replacement and conditional cleanup

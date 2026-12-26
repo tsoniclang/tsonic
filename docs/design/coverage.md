@@ -1,8 +1,8 @@
 # Rust and the shared specification
 
 This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/main/spec/current)
-to the [target design](HLD.md). The backend is under development and
-is outside the 0.3.0 npm release. Each row describes a requirement.
+to the [target design](HLD.md). The 0.3.0 npm release includes
+JavaScript, Mojo, C# and Rust. Each row describes a Rust requirement.
 Shared language checks apply to all targets. A native operation also
 needs a provider for the selected target. A design entry alone does
 not establish that an operation is available.

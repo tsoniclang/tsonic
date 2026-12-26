@@ -1,4 +1,4 @@
-import { concrete, cursors } from "./control/cursor.js";
+import { concrete, cursors, emitCursor } from "./control/cursor.js";
 import { Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
 import type { Body } from "@core/bodies/body";
@@ -23,7 +23,7 @@ import { Closures } from "./operations/closure.js";
 import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
-import { Cursor, Effects, Routine } from "../tree/routine.js";
+import { Effects, Routine } from "../tree/routine.js";
 import { Assign, Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
@@ -82,13 +82,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const manual = manualSlots(instance.code, layout.releasing, outline, program);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
-    let receiver: Id<Binding> | null = null;
-    if (instance.captures !== null) {
-        const id = tree.bindings.add(new Binding(0, "environment", false, null));
-        const record = tree.types.add(new Type(instance.captures, null, null, null));
-        inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
-        receiver = id;
-    }
+    const receiver = environmentInput(tree, inputs, instance.captures);
     const plan = new ConstructionPlan(body, program, layout.releasing);
     if (!declareFields(tree, forms, plan, body, statements)) return unsupported("RUST", "constructor field", place);
     const direct = yields && !waits && bodyId < layout.bodies.instances && concrete(program, instance.code);
@@ -129,12 +123,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const inline = instance.signature.receiver && !waits && !yields && allOperations <= 64;
     const effects = new Effects(instance.code.facts.fails, waits, yields, attributes, inline);
     const functionRow = new Routine(instance.name, parameters, result, block, effects);
-    const element = result.inner;
-    if (direct && element !== null) {
-        const fields = tree.parameters.run(locals);
-        const item = tree.types.at(element);
-        tree.items.add(new Cursor(functionRow, fields, item));
-    } else tree.items.add(functionRow);
+    if (!direct) tree.items.add(functionRow);
+    else if (!emitCursor(tree, functionRow, locals)) return unsupported("RUST", "cursor loop", place);
     return null;
 }
 
@@ -173,4 +163,12 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, body: Body, i
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
     return true;
+}
+
+function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, name: string | null): Id<Binding> | null {
+    if (name === null) return null;
+    const id = tree.bindings.add(new Binding(0, "environment", false, null));
+    const record = tree.types.add(new Type(name, null, null, null));
+    inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
+    return id;
 }

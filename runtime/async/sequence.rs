@@ -103,7 +103,7 @@ impl<T> Owner<T> {
         let Some(head) = self.0 else {
             return Poll::Ready(Ok(None));
         };
-        let Driver::Future(poll) = unsafe { &head.as_ref().driver } else { unreachable!() };
+        let Driver::Future(poll) = (unsafe { &head.as_ref().driver }) else { unreachable!() };
         let result = unsafe { poll(head, cx) };
         if matches!(result, Poll::Ready(Err(_) | Ok(None))) {
             self.finish();

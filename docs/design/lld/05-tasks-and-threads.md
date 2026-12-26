@@ -250,18 +250,28 @@ So the body around it, which is being closed too, never gets a result.
         for (let i: uint32 = 0; i < n; i += 1) yield i;
     }
 
-    pub unsafe fn numbers(n: u32) -> Sequence<u32> {
-        sequence(async move |items: Items<u32>| -> Result<(), Failure> {
-            begins(&items).await?;
-            let mut i = 0u32;
-            while i < n { items.give(i).await?; i = i.wrapping_add(1); }
-            Ok(())
-        })
-    }
+A scalar synchronous producer with one loop and yields only at iteration
+ends has one resumption point. `emit/control/cursor.ts` checks the verified
+body. Inputs and locals are owned numbers or booleans. A temporary loan
+cannot cross a yield. The setup, loop and step have no failure, user
+release or finalizer. `printer/cursor.ts` writes a struct with the scalar
+state and three phases. New runs the setup on the first request. Resume
+performs the delayed step before reentering the loop. Done returns no item.
+Closing the state does no work. No producer operation runs at construction.
+
+For a direct call, `Frames.inside` establishes placement and `Stays.holders`
+identifies every slot that must use the same inferred concrete type.
+A manually managed holder or escaping call uses the ordinary sequence
+handle. It boxes this same cursor once. Both paths call the cursor directly
+without a task, a waker or an item channel transfer.
+
+Other producers retain the general frame, including multiple resumption
+points, `finally` and fallible close. A direct state machine for these
+shapes must preserve every verified release and handler edge.
 
 - `Sequence<T>` is a raw pointer to a block with a cell for one item, the mark of a close, and the frame. The body writes into the cell through its own pointer while the owner of the sequence moves, which a `Box` does not allow ([part 3](03-loans-and-releases.md#5-rules-for-loans), G7). `next()` steps the frame. If it stops, the cell has an item. If it has ended, there is none, or the error.
-- `yield x` is `items.give(x).await?`. It puts the item into the cell and stops once. No loop and no `Waker` is needed.
-- **Nothing runs before the first request.** `Start` is `begins(&items)`, which gives the marked failure if the sequence is closed before it was asked. So the inputs are released by the plan of the body, also if they are planned.
+- `yield x` is `items.give(x).await?`. It puts the item into the cell and stops once. The synchronous general frame uses a no-op waker and requires no running event loop.
+- **Nothing runs before the first request.** In the general frame `Start` is `items.check()`, which gives the marked failure if the sequence is closed before it was asked. So the inputs are released by the plan of the body, also if they are planned.
 - **`Advance`** in a loop:
 
       let mut rows = numbers(3);
@@ -272,7 +282,7 @@ So the body around it, which is being closed too, never gets a result.
 
   After the end or an error the frame is gone and `rows` is empty. On another way out `rows.close()?` stands in the list of releases. The sequence is then a planned value whose flag `Program` keeps.
 - **`yield*`** is a loop over the inner sequence that gives each item on by a move.
-- The compiler removes a sequence that it can see completely: 0.13 ns for each item, like a plain loop (R10). A sequence from an unknown function costs one call through a pointer for each item.
+- R10 measures the handwritten loop baseline. Check the generated loop separately. An erased cursor uses one indirect call per item.
 - `gen` blocks of Rust are not stable. When they are, they give no advantage here: they have no close with an error either.
 
 ## 8. Async sequences
