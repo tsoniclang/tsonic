@@ -190,3 +190,94 @@ mod tests {
         assert_eq!(error.place(), Some("end"));
     }
 }
+
+// Local waits hold a task number, never an external wake token. A signal
+// with no other producer cannot prevent the loop from detecting a stall.
+#[derive(Clone)]
+pub struct Signal(Rc<SignalState>);
+
+struct SignalState {
+    owner: std::rc::Weak<Loop>,
+    pending: Cell<bool>,
+    listening: Cell<bool>,
+    waiter: RefCell<Option<crate::turns::Waiter>>,
+}
+
+struct Listening<'a>(&'a SignalState);
+
+impl Drop for Listening<'_> {
+    fn drop(&mut self) { self.0.listening.set(false); self.0.waiter.take(); }
+}
+
+impl Signal {
+    pub fn new() -> Result<Self, Failure> {
+        let owner = Rc::downgrade(&Loop::current("signal")?);
+        Ok(Self(Rc::new(SignalState {
+            owner, listening: Cell::new(false), pending: Cell::new(false), waiter: RefCell::new(None),
+        })))
+    }
+
+    pub fn wake(&self) {
+        self.0.pending.set(true);
+        let waiter = self.0.waiter.take();
+        if let Some(waiter) = waiter { waiter.wake(); }
+    }
+
+    pub async fn wait(&self) -> Result<(), Failure> {
+        let turns = Loop::current("signal")?;
+        if !self.0.owner.ptr_eq(&Rc::downgrade(&turns)) {
+            return Err(Failure::new(crate::Text::literal("Signal belongs to another loop"), "signal"));
+        }
+        if self.0.listening.replace(true) {
+            return Err(Failure::new(crate::Text::literal("Signal already has a waiter"), "signal"));
+        }
+        let _listener = Listening(&self.0);
+        std::future::poll_fn(|cx| {
+            if crate::task::closing() { return Poll::Ready(Err(Failure::close())); }
+            if self.0.pending.replace(false) { return Poll::Ready(Ok(())); }
+            self.0.waiter.replace(Some(turns.waiter(cx)));
+            Poll::Pending
+        }).await
+    }
+}
+
+#[cfg(test)]
+mod signal_tests {
+    use super::*;
+
+    #[test]
+    fn local_wait_cannot_keep_a_stalled_program_alive() {
+        assert!(Signal::new().is_err());
+        let error = finish(async { Signal::new()?.wait().await }).unwrap_err();
+        assert_eq!(error.place(), Some("main"));
+    }
+
+    #[test]
+    fn local_notifications_coalesce_and_resume() {
+        finish(async {
+            let signal = Signal::new()?;
+            signal.wake();
+            signal.wake();
+            signal.wait().await?;
+            let other = signal.clone();
+            timer(Duration::ZERO, move || { other.wake(); Ok(None) })?;
+            signal.wait().await
+        }).unwrap();
+    }
+
+    #[test]
+    fn cancellation_releases_the_waiter() {
+        finish(async {
+            let signal = Signal::new()?;
+            let mut first = Box::pin(signal.wait());
+            std::future::poll_fn(|cx| {
+                assert!(first.as_mut().poll(cx).is_pending());
+                Poll::Ready(())
+            }).await;
+            assert!(signal.wait().await.is_err());
+            drop(first);
+            signal.wake();
+            signal.wait().await
+        }).unwrap();
+    }
+}

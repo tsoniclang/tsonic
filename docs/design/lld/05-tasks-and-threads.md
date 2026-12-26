@@ -295,7 +295,7 @@ Everything that ends later ends outside of the program: a descriptor, a time, an
 | `sleep(duration)?` | ends after this time |
 | `work(f)?` | runs `f` on a thread of the pool and gives its result. `f` and the result are `Send`, which Rust checks. |
 | `answer::<T>()?` | a `Sender<T>` for another thread and a future for its value. A sender that goes away gives the error `The operation ended without a result`. |
-| `Signal::new()?`, `signal.wait()`, `signal.wake()` | a wait that the same thread ends, without the inbox |
+| `Signal::new()?`, `signal.wait()`, `signal.wake()` | one local waiter, with a task number instead of an external wake token |
 | `timer(duration, handler)?`, `register(handler)?`, `timer.refresh(duration)`, `timer.cancel()` | calls a handler on this thread, without a task. The handler gives the time until its next call, or `None`. |
 | `finish(future)?` | runs the loop until this future has ended, for programs that are written by hand |
 
@@ -328,6 +328,11 @@ affect liveness. Only background tasks extend a completed entry.
 During shutdown the loop closes any tasks detached by cleanup before
 it releases the thread-local loop.
 
+- A cloned `Signal` shares one pending notification. A wake before
+  the wait is retained, and multiple outstanding wakes coalesce.
+  Dropping a pending wait releases the slot. A concurrent second wait
+  or use on another loop fails. A local wait alone cannot keep a
+  stalled loop alive.
 - **A handler** can own a function value of the program. It is ended once, on this thread, after a call that is running has returned: after its last call, a failure, `cancel` from a handler or the end of the loop. `cancel` from outside puts it aside for the next turn. A failure of its end goes the way of an uncaught error.
 - `work(f)?` checks the loop and reports failure to start a first worker
   before returning a future. Its output is exactly the return type of
