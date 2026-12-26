@@ -660,7 +660,7 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | Group | Projects |
 | --- | --- |
 | `cases` | every case of the corpus. Its calls are one run. |
-| `recorded` | the programs in `test/replay/corpus` of the backend, with their clients |
+| `recorded` | the programs in `test/replay/corpus` of the backend, with their clients. A client of 0.2.0 reads `entries` from its manifest. For the current compiler, change only that access to `exports`. |
 | `examples/main` | the program of `docs/examples`. Each handbook example is checked by the [handbook runner](10-self-build.md#5-handbook). |
 | `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
 | `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. A project can have another form for 0.2.0: here it is the declarations of the names that the language has now. The run checks a small program with the compiler that came out, and the backend translates it. |
