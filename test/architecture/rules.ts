@@ -122,6 +122,20 @@ export function checkFunctions(file: string, source: string): void {
     visit(tree);
 }
 
+// A declaration, its rules and its implementations form one unit in their folder.
+export function directUnits(files: readonly string[]): Map<string, Set<string>> {
+    const units = new Map<string, Set<string>>();
+    for (const file of files) {
+        const folder = posix.dirname(file);
+        const name = posix.basename(file).replace(/(?:\.(?:test|rules|tsonic|d))?\.[^.]+$/, "");
+        const entries = units.get(folder) ?? new Set<string>();
+        entries.add(name);
+        units.set(folder, entries);
+        assert.ok(entries.size <= 20, folder + " has " + entries.size + " units, limit 20");
+    }
+    return units;
+}
+
 // Read actual imports, including types, without interpreting the programs in test strings.
 export function relativeImports(file: string, text: string): string[] {
     const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest), found: string[] = [];
