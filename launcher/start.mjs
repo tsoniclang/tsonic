@@ -5,8 +5,8 @@ import { configured } from "./settings.mjs";
 
 const help = `Usage: tsonic new [target] [--library NAME]
        tsonic help <target>
-       tsonic check [--diagnostics COUNT]
-       tsonic build [--diagnostics COUNT]
+       tsonic check [target] [--diagnostics COUNT]
+       tsonic build [target] [--diagnostics COUNT]
        tsonic --help | --version`;
 
 function usage(message) {
@@ -23,7 +23,17 @@ function select(args) {
         return args.splice(1, 1);
     }
     const names = configured();
-    if (args[0] !== "new") return names ?? usage("No tsonic.json in the working folder.");
+    if (args[0] !== "new") {
+        if (!names) usage("No tsonic.json in the working folder.");
+        if (args.length === 1 || args[1].startsWith("-")) return names;
+        const [target] = args.splice(1, 1);
+        if (!names.includes(target)) {
+            const message = `tsonic ${args[0]} ${target}: SET03 Unknown target ${target}. Configured targets: ${names.join(", ")}.`;
+            throw Object.assign(new Error(message), { status: 1 });
+        }
+        if (args.length > 1 && !args[1].startsWith("-")) usage("Select one target.");
+        return [target];
+    }
     if (args.length > 1 && !args[1].startsWith("-")) {
         const [target] = args.splice(1, 1);
         if (!targets.has(target)) usage("Unknown target " + target + ".");

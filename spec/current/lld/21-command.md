@@ -411,13 +411,32 @@ Each backend has a small manifest and an entry that starts the compiler. Its `op
 
 This table is the sole list of supported hosts. Use the same rows to pack, to select the executable and to report supported hosts. The selector has inactive rows for macOS on Apple silicon and Linux ARM64 with glibc. Enable a row for packing and selection together after validation. npm applies the [package filters](https://docs.npmjs.com/cli/configuring-npm/package-json/) at installation. No install script fetches a compiler. The host identifies the machine running the compiler, independently of the type of output it writes.
 
+### Release archives
+
+`launcher/archives.mjs` accepts a snapshot of all repositories, the two
+native installations made by the Mojo backend, a directory with the
+four runtime libraries and the corresponding notices. Use a fresh
+directory under `.temp` each time. Require one exact version across all
+eleven archives. Keep the JavaScript reader's TypeScript package as an
+npm bundled dependency of its binary so npm includes it and its notices.
+The two compilers carry a copy of Modular's terms and third-party notices,
+the frontend licence and their own licences. Copy runtime objects unchanged
+and set the compiler's search path to `$ORIGIN/../lib`.
+
+Compare each archive with its offline npm dry run, including file sizes,
+modes and unpacked size. Reject machine paths, development files and
+missing runtime dependencies. Check installation from these local archives
+with scripts disabled in clean projects as part of the release trial.
+No step publishes or signs in.
+
 ### Command selection
 
 1. For `help <target>` pass `help` to the named backend without reading settings. Otherwise read `tsonic.json` in the working folder with the same rules as section 4. Preserve the order of `targets`, whether an array or the keys of an object. Resolve only the package names in the target table. An unknown key is a settings error with its position.
 2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the sole configured target or require an explicitly selected member if there are several. Bare `--help` and `--version` belong to the launcher.
-3. For `check` or `build` resolve every selected entry before starting the first command. Resolve each relative to the project, then resolve its binary relative to that backend package, allowing npm to hoist dependencies. Never search the shell path or install a missing package. Reject a binary version that differs from the exact requirement.
-4. Invoke the installed commands in order. Forward SIGINT, SIGTERM and SIGHUP to the active child. If it ends by signal, stop and terminate by that signal. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.
-5. Installation of the target toolchain and libraries is separate. For example, the Mojo backend writes Mojo source. Building that source still requires Modular's compiler.
+3. For `check [target]` and `build [target]` accept one optional target before the options. If the word is absent run every configured target. Otherwise report `SET03` at the offending command word with the configured names if the target is absent from settings. Remove the selected word and start only its backend. No other backend needs to be installed. Reject a second target word.
+4. Resolve every selected entry before starting the first command. Resolve each relative to the project, then resolve its binary relative to that backend package, allowing npm to hoist dependencies. Never search the shell path or install a missing package. Reject a binary version that differs from the exact requirement.
+5. Invoke the installed commands in order. Forward SIGINT, SIGTERM and SIGHUP to the active child. If it ends by signal, stop and terminate by that signal. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.
+6. Installation of the target toolchain and libraries is separate. For example, the Mojo backend writes Mojo source. Building that source still requires Modular's compiler.
 
 The launcher reads settings only to select targets. The backends validate the other project fields and each target's settings. Section 2 applies to the launcher too. A failed installation or operating system call gives exit code 3. A bad command or missing settings gives 2 and a settings finding gives 1.
 

@@ -31,7 +31,10 @@ library. With no settings file it can infer the target from one installed
 backend. With settings it can infer the sole configured target. Give a
 target explicitly when there are several.
 
-`check` and `build` accept `--diagnostics COUNT`. They read `targets`
+Use `npx tsonic build js` or `npx tsonic check mojo` to run one configured
+target. Only that backend needs to be installed. Without the target name,
+`check` and `build` run all configured targets in order. Both commands
+accept `--diagnostics COUNT` after the optional target. They read `targets`
 as an array or the keys of an object, in order. For example,
 `{"targets":["js","mojo"]}` selects both compilers. The launcher
 locates every executable before starting the first one, then stops on

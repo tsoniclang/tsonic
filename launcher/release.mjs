@@ -1,6 +1,6 @@
 // Prepare local package directories. No install scripts or publication.
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { hosts, suffix, targets } from "./program.mjs";
 
@@ -30,8 +30,13 @@ export function stageBinary(folder, target, version, host) {
     if (!hosts.includes(host)) throw new Error("Expected a supported host.");
     const name = data.name + "-" + suffix(host), path = "bin/tsonic-" + target;
     chmodSync(join(folder, path), 0o755);
+    const reader = join(folder, "node_modules/typescript/package.json");
+    const bundled = target === "js" && existsSync(reader) ? {
+        dependencies: { typescript: JSON.parse(readFileSync(reader, "utf8")).version },
+        bundleDependencies: ["typescript"],
+    } : {};
     write(folder, {
-        ...data, name, os: [host.os], cpu: [host.cpu], libc: host.libc ? [host.libc] : undefined,
+        ...data, ...bundled, name, os: [host.os], cpu: [host.cpu], libc: host.libc ? [host.libc] : undefined,
         files: [path, "share", "lib", "NOTICE*"], exports: { "./compiler": "./" + path },
     });
 }

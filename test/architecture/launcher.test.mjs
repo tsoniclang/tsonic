@@ -105,7 +105,7 @@ test("both settings forms preserve order, arguments, environment, streams and th
     assert.equal(run(cwd, ["new"]).status, 2);
     assert.equal(run(cwd, ["new", "rust"]).status, 2);
     assert.deepEqual(reports(run(cwd, ["new", "js"])), [["js", cwd, ["new"], "note"]]);
-    const words = ["build", "a b", "", '"q"', "$HOME *", "back\\slash", "new\nline", "ä"];
+    const words = ["build", "--diagnostics", "a b", "", '"q"', "$HOME *", "back\\slash", "new\nline", "ä"];
     assert.deepEqual(reports(run(cwd, words)), ["mojo", "js"].map(key => [key, cwd, words, "note"]));
     configure(cwd, ["js", "mojo"]);
     assert.deepEqual(reports(run(cwd, ["check"])).map(row => row[0]), ["js", "mojo"]);
@@ -116,6 +116,22 @@ test("both settings forms preserve order, arguments, environment, streams and th
     configure(cwd, ["mojo"]);
     assert.equal(reports(run(cwd, ["new"]))[0][0], "mojo");
     assert.equal(run(cwd, ["new", "js"]).status, 2);
+});
+
+test("one named target needs no other installed backend", () => {
+    const cwd = project(mojo);
+    configure(cwd, ["js", "mojo"]);
+    const check = ["check", "--diagnostics", "5"];
+    assert.deepEqual(reports(run(cwd, ["check", "mojo", ...check.slice(1)])), [["mojo", cwd, check, "note"]]);
+    configure(cwd, { js: {}, mojo: {} });
+    assert.deepEqual(reports(run(cwd, ["build", "mojo"])), [["mojo", cwd, ["build"], "note"]]);
+    for (const name of ["rust", "other"]) {
+        const error = run(cwd, ["build", name]);
+        assert.equal(error.status, 1);
+        assert.equal(error.stderr, `tsonic build ${name}: SET03 Unknown target ${name}. Configured targets: js, mojo.\n`);
+        assert.equal(error.stdout, "");
+    }
+    assert.equal(run(cwd, ["check", "mojo", "js"]).status, 2);
 });
 
 test("all targets must be installed before the first compiler starts", () => {
