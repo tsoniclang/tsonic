@@ -77,8 +77,8 @@ function inputName(receiver: boolean, position: uint32): string {
     return receiver && position === 0 ? "this" : `arg${position}`;
 }
 
-function callbackShape(program: Program, type: TypeId, index: uint32, ownedInput: boolean): CallbackShape {
-    let shape = new CallbackShape(index, textOfType(program, program.types.resultType(type)), ownedInput);
+function callbackShape(program: Program, type: TypeId, index: uint32, ownedInput: boolean, during: boolean): CallbackShape {
+    let shape = new CallbackShape(index, textOfType(program, program.types.resultType(type)), ownedInput, during);
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
         const field = program.types.input(type, i);
         const text = textOfType(program, field.type);
@@ -125,7 +125,9 @@ function declaration(program: Program, row: External, module: string): Declarati
         else if (input.content.owned() && !program.types.kind(input.type).numeric() && text !== "boolean") text = "owned<" + text + ">";
         if (program.types.kind(input.type).same(kindCallable) && !input.content.mutable() &&
             program.types.resultBinding(input.type).access.value()) {
-            wanted.callbacks.add(callbackShape(program, input.type, i, input.content.owned()));
+            const rule = row.rules.input(i);
+            const during = rule.calls.stated && !rule.calls.later && !rule.retained;
+            wanted.callbacks.add(callbackShape(program, input.type, i, input.content.owned(), during));
         }
         wanted.input(inputName(signature.receiver, i), text);
     }

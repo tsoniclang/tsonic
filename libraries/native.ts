@@ -6,17 +6,21 @@ export class CallbackShape {
     readonly position: uint32;
     readonly result: string;
     readonly ownedInput: boolean;
+    readonly during: boolean;
     inputs: string[];
 
-    constructor(position: uint32, result: string, ownedInput: boolean) {
+    constructor(position: uint32, result: string, ownedInput: boolean, during: boolean) {
         this.position = position;
         this.result = result;
         this.ownedInput = ownedInput;
+        this.during = during;
         this.inputs = [];
     }
 
     matches(actual: string): boolean {
-        let prefix = this.ownedInput ? "owned<(" : "(";
+        // Rust can own the adapter while it borrows the source for this call.
+        const wrapped = this.ownedInput || (this.during && actual.startsWith("owned<("));
+        let prefix = wrapped ? "owned<(" : "(";
         for (let i: uint32 = 0; i < this.inputs.count; i += 1) {
             if (i !== 0) prefix += ", ";
             prefix += `arg${i}: `;
@@ -26,7 +30,7 @@ export class CallbackShape {
                 prefix += ownedText;
             } else prefix += text;
         }
-        return actual === prefix + ") => " + this.result + (this.ownedInput ? ">" : "");
+        return actual === prefix + ") => " + this.result + (wrapped ? ">" : "");
     }
 }
 

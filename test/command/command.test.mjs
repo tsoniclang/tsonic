@@ -224,3 +224,21 @@ test("a macro implementation discharges the bound only for its closed scalar", a
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /RUST_LINK.*requires .*Width/);
 });
+
+test("a native closure can borrow a function during the call", async () => {
+    const app = mkdtempSync(join(tmpdir(), "rust callback "));
+    const write = project(app);
+    write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Failure; pub struct Text;");
+    write("src/run.ts", "export declare function run(visit: (word: string) => void): void;");
+    const input = { escapes: "no", calls: ["during", "repeated"], accepts: "passes" };
+    write("src/run.rules.json", JSON.stringify({ run: { thread: "program", requires: "nothing", inputs: [input] } }));
+    write("src/run.rs", `use tsonic_runtime::{Text, Failure};
+/// tsonic:loop
+pub fn run(mut visit: impl FnMut(Text) -> Result<(), Failure>) -> Result<(), Failure> { visit(Text) }`);
+    write("src/main.ts", 'import { run } from "./run"; export function main(): void { run((word: string): void => {}); }');
+    const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const code = readFileSync(join(app, "out/rust/main.rs"), "utf8");
+    assert.match(code, /::run\(\{ let /);
+    assert.doesNotMatch(code, /Held::new/);
+});

@@ -211,12 +211,13 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
 // ordinary link. A borrowed scalar uses the arrow ABI's by-value read.
 function argument(tree: mut<Tree>, forms: Forms, value: Id<Expression>, conversion: string, side: Side): Id<Expression> | null {
     const name = side.type.name;
+    if (conversion === "direct" && name === "&") return tree.expressions.add(new Address(value, false, true));
     if (conversion === "string" && name === "&") {
         const text = tree.expressions.add(new Adapt(value, "from-string"));
         return tree.expressions.add(new Address(text, false, true));
     }
     const inner = side.type.inner;
-    if (conversion === "option(string)" && name === "Option" && inner !== null &&
+    if ((conversion === "option(string)" || conversion === "option(direct)") && name === "Option" && inner !== null &&
         tree.types.at(inner).name === "core::ptr::NonNull") {
         const text = convert(tree, forms, value, conversion, side);
         if (text === null) return null;

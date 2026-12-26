@@ -222,6 +222,9 @@ A link has the path of the function, one conversion for each input and the resul
     native(|| each(&*rows, |n| (f.code.call)(f.environment, n)));
 
 - The inputs of the closure get the conversions of results, and its result that of an input. Resolve Fn, FnMut and FnOnce at the conversion leaf, including a function returned by a callback or held in a transferred container. A function flowing in from Rust requires a separate ownership and failure contract for its environment. Refuse it until that contract is available.
+- A by-value Rust closure can capture a borrowed function when the checked
+  contract limits calls to the current invocation and forbids retention.
+  Rust owns the adapter. The caller retains ownership of the function.
 - Compare callback inputs by position, ignoring synthetic Rustdoc parameter names.
   When Rust supplies `String` or `Option<String>` to a read parameter,
   convert to an owned temporary and lend it only for the invocation.
