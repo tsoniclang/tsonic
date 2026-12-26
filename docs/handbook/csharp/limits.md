@@ -25,7 +25,7 @@ innermost wait and runs the necessary cleanup.
 | `int32`, `uint32` | `int`, `uint` |
 | `string` | `string`. The .NET `Length` counts UTF-16 code units. |
 | A supported list or fixed array | Use the array type in the generated signature. |
-| A writable parameter | Pass a variable by `ref` to a synchronous method. |
+| A writable parameter | Pass a variable by `ref`. The update must finish before the call returns. |
 | `Task<T>` | Await the public `Task<T>` after converting the result type. |
 | A failure | A synchronous call can throw. A task can fail when awaited. |
 
@@ -37,8 +37,12 @@ loans, return an owned value or make a copy where the type permits it.
 
 A callback used only during a call can borrow a delegate. An interface
 with a single consuming method can take ownership of the delegate.
-A CLR `ref` cannot survive across a suspended task. For an asynchronous
-operation, pass the initial value and return the updated value.
+
+An exported `async` function can accept a `ref` parameter if the
+compiler can prove that the function completes without suspending.
+The caller still receives a task. A CLR `ref` cannot survive across
+a wait. If the function can suspend, pass the initial value and
+return the update or put the update in a synchronous function.
 
 If two arms of a union have the same CLR type, a caller cannot select
 the arm by type. Export a separate function for each arm. When

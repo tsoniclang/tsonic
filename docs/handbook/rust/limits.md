@@ -57,6 +57,11 @@ Return one of those types or `void`. A `string` input or result needs
 a [native Rust wrapper](native-files.md) that defines the encoding,
 buffer length, lifetime and ownership for C callers.
 
+Choose a C symbol that no native file exports. A private Rust function
+can reserve a symbol with `#[unsafe(export_name = "name")]`. If
+`RUST_ATTRIBUTE` names an existing symbol, change one export and
+update the callers that use it.
+
 Rust rejects [GPU imports](../gpu/first.md) at compile time. Importing
 `gpu:core` without a provider gives `RUST_LINK`. Keep GPU imports in
 a [Mojo-specific file](../modules/targets.md) and supply a CPU

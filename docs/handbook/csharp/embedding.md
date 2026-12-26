@@ -109,5 +109,6 @@ Run `dotnet run -c Release` again. The program prints `325`.
 
 Use the public parameter types in `Exports.cs`. Pass a writable
 variable for a `ref` parameter. A method returning a task cannot keep
-a CLR `ref` input across the wait. A public result must be owned.
+a CLR `ref` input across a wait. If a Tsonic function returns borrowed
+text, the caller receives a copy as a .NET `string`.
 See [platform limits](limits.md#check-the-boundary).
