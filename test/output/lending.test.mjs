@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { emit } from "./source.mjs";
+
+function caller(body) {
+    const { project, diagnostic } = emit(`
+class A implements ImplicitlyCopyable {
+    readonly name: string;
+    constructor(value: string) { this.name = value; }
+}
+class B implements ImplicitlyCopyable {
+    readonly tag: int32;
+    constructor(value: int32) { this.tag = value; }
+}
+class Row {
+    readonly value: A | B;
+    constructor(x: A | B) { this.value = x; }
+}
+${body}`);
+    assert.equal(diagnostic, null);
+    return project.files.find(f => f.path.endsWith("m0.rs")).text.split("pub fn f1(")[0];
+}
+
+test("read a union field directly and preserve an explicit copy", () => {
+    for (const expression of ["x.value", "copy(x.value)"]) {
+        const text = caller(`
+function accept(a: A | B): boolean { return is<A>(a); }
+export function run(x: Row): boolean { return accept(${expression}); }`);
+        assert.match(text, /_Loan/);
+        assert.equal(text.includes("Clone::clone"), expression.startsWith("copy"));
+    }
+});
+
+test("read a narrowed arm in the second read parameter", () => {
+    const text = caller(`
+function equal(a: A, b: A): boolean { return a.name === b.name; }
+export function run(a: A, x: A | B): boolean {
+    if (is<A>(x)) return equal(a, x);
+    return false;
+}`);
+    // Only the last argument is adjacent to the call. The first remains
+    // an independently evaluated input.
+    assert.match(text, /&raw const [^\n]*payload/);
+    assert.doesNotMatch(text, /Clone::clone[^\n]*payload/);
+});
+
+test("lend a nested record field to a scalar reader", () => {
+    const text = caller(`
+type Part = { name: string };
+type Container = { part: Part };
+function length(a: Part): uint32 { return a.name.byteCount; }
+export function run(x: Container): uint32 { return length(x.part); }`);
+    assert.match(text, /field0/);
+    assert.doesNotMatch(text, /Clone::clone/);
+});
+
+test("a returned value still owns its copy", () => {
+    const text = caller("export function run(x: Row): A | B { return x.value; }");
+    assert.match(text, /Clone::clone/);
+});
+
+test("a mutable argument prevents lending the other input", () => {
+    const text = caller(`
+function mark(count: mut<int32>, value: A | B): boolean {
+    count += 1;
+    return is<A>(value);
+}
+export function run(x: Row): boolean {
+    let n: int32 = 0;
+    return mark(n, x.value);
+}`);
+    assert.match(text, /Clone::clone/);
+});

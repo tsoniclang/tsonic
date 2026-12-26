@@ -1,3 +1,4 @@
+import { projection, scalarReader } from "./lending.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -113,9 +114,13 @@ function lend(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
     const loan = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
     if (!is<Copy>(copy) || !is<Borrow>(loan) || !loan.access.read() || !once(ending, code, loan.result)) return null;
     const field = code.body.rows.places.at(copy.place);
-    if (field.steps.count === 0 || field.steps.count > 2) return null;
-    if (field.steps.count === 2 && !is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, 0)))) return null;
-    if (!is<FieldStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, field.steps.count - 1)))) return null;
+    const text = program.types.kind(field.type).same(kindString);
+    if (!text && !projection(program, code, copy)) return null;
+    if (text) {
+        if (field.steps.count === 0 || field.steps.count > 2) return null;
+        if (field.steps.count === 2 && !is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, 0)))) return null;
+        if (!is<FieldStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, field.steps.count - 1)))) return null;
+    }
     const source = code.body.rows.places.at(loan.place);
     const root = source.root;
     if (source.steps.count !== 0 || !is<Id<Slot>>(root) || !root.same(copy.result)) return null;
@@ -123,7 +128,7 @@ function lend(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
     for (let i: uint32 = 2; i < block.count; i += 1) {
         const op = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
         if (is<Call>(op)) {
-            if (!confined(program, code, op, loan)) return null;
+            if (text ? !confined(program, code, op, loan) : i !== 2 || !scalarReader(program, code, op, loan)) return null;
             const direct = new Borrow(loan.result, copy.place, loan.access, loan.view);
             const action = transfer(tree, ending.frame, program, code, direct);
             return action === null ? null : new Extension(action, 2);
@@ -171,8 +176,8 @@ export function extension(tree: mut<Tree>, ending: Ending, program: Program, cod
     if (is<Call>(first)) return measured(tree, ending, program, code, block);
     if (is<ArrayBuild>(first)) return list(tree, ending, program, code, block);
     if (!is<Copy>(first) || first.written || !once(ending, code, first.result)) return null;
-    if (!program.types.kind(code.body.rows.slots.at(first.result).type).same(kindString)) return null;
     if (is<Borrow>(code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation)) return lend(tree, ending, program, code, block);
+    if (!program.types.kind(code.body.rows.slots.at(first.result).type).same(kindString)) return null;
     let i: uint32 = 1;
     while (i < block.count && is<Copy>(code.body.rows.operations.at(code.body.rows.operation(block, i)).operation)) i += 1;
     if (i + 1 >= block.count) return null;
