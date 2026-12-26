@@ -36,6 +36,6 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
-    tree.items.add(new Struct(environmentName(id), run, false, block));
+    tree.items.add(new Struct(environmentName(id), run, false, block, null));
     return true;
 }

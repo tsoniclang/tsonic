@@ -11,6 +11,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     src/
       index.ts                what a caller of the backend can use
       tree/                   Rust as data
+        attribute.ts          a Rust item or field attribute
         binding.ts            bindings: a wanted name, or none
         block.ts              the statements of a block
         expression.ts         expressions
@@ -26,6 +27,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         tree.ts               one output module
         type.ts               types of Rust
       printer/                the only place that produces text
+        attributes.ts         print validated Rust attributes and escaped text
         code.ts               expressions and functions
         enum.ts               enums, their loans and the functions for their arms
         module.ts             the use lines and the order of the items
@@ -41,6 +43,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       runtime/                compiler names for the runtime
         catalog.ts            the list of all functions and types of the runtime (not written yet)
       layout/                 how values and loans are represented
+        attributes.ts         resolve requested markers by identity
         box.ts                types that contain themselves, and which arm of a union is in a block (not written yet)
         class.ts              the struct of a class or a record: fields, what is derived
         constant.ts           where a constant is (not written yet)
@@ -70,6 +73,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structs.ts            which classes, records, unions and function types the output has, and in which file
         taken.ts              the names that are taken in several places
       emit/                   from operations to the tree
+        attributes.ts         attach attributes to closed items and check C signatures
         body.ts               one body, operation by operation
         module.ts             one output module
         routine.ts            the function of a body
@@ -204,6 +208,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       json.ts                 the form in which cargo and rustdoc answer
       lifetimes.ts            where a loan of an input can go
       links.ts                the function behind each id, and what a call needs
+      markers.ts              imported Rust attributes and derives
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
@@ -406,7 +411,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 - Indentation of four spaces, one statement on a line, parentheses only where they are needed. `rustfmt` is not run: it would add a tool to step 1 and changes nothing in the meaning.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
 - **A loan of what is behind a pointer** is written with its reference: `(&*p).len()`. Rust refuses the silent form (R3).
-- **Warnings.** `root` allows, for the whole crate, what the source itself says or what the form of the output makes: names that are not in the style of Rust, unused names, values and results, a `mut` that is not needed, statements that cannot be reached, and operations that need `unsafe` in an `unsafe fn`. All other warnings stay, and the tests refuse them. No attribute is written at an item, because a reader of the output would find more attributes than code.
+- **Warnings.** `root` allows, for the whole crate, what the source itself says or what the form of the output makes: names that are not in the style of Rust, unused names, values and results, a `mut` that is not needed, statements that cannot be reached, and operations that need `unsafe` in an `unsafe fn`. All other warnings stay, and the tests refuse them. Per-item attributes come from part 27 requests or the Rust representation. Keep warning policy at the crate root.
 - **Depth.** The parser of Rust uses the native stack. `emit` gives a part a name at depth 100.
 
 ## 6. Names

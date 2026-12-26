@@ -1,6 +1,6 @@
 export type RustOptions = Handle<"RustOptions">;
 
-export type TargetCode = "RUST_LINK" | "RUST_EXPORT" | "RUST_UNSUPPORTED";
+export type TargetCode = "RUST_ATTRIBUTE" | "RUST_LINK" | "RUST_EXPORT" | "RUST_UNSUPPORTED";
 export interface RustFile { readonly path: string; readonly text: string }
 export interface RustExport {
     readonly name: string;
@@ -62,3 +62,5 @@ export function externalClasses(program: Program): readonly ExternalType[];
 export function linkFunction(options: RustOptions, id: string, path: string): void;
 export function linkValue(options: RustOptions, conversion: string): void;
 export function linkNeeds(options: RustOptions, error: string, waits: boolean): void;
+
+export function linkMarker(options: RustOptions, id: string, path: string, derive: boolean): void;

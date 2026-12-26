@@ -2,11 +2,13 @@ import type { mut, uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Struct, Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
+import { attributes } from "./attributes.js";
 import { block } from "./statement.js";
 import { printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
 export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
+    attributes(out, tree, row.attributes, null);
     if (row.copies) {
         out.text("#[derive(Clone)]");
         out.line();
@@ -21,6 +23,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
+        attributes(out, tree, row.attributes, i);
         out.text("pub field");
         out.text(decimal(i));
         out.text(": ");

@@ -413,3 +413,26 @@ test("runtime pattern construction calls the staged shared reader", () => {
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), /tsonic_runtime::create_pattern\(.*main\.ts:\d+:\d+"\)\?/);
 });
+
+test("stacked attributes attach to the next function and quote Rust text", () => {
+    const { project, diagnostic } = emit(`
+        attr(inline);
+        // The declaration still follows the attribute.
+        attr(deprecated("use next"));
+        export function work(n: int32): int32 { return n; }
+    `);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /#\[inline\]\s*#\[deprecated\(note = "use next"\)\]\s*pub fn/);
+    assert.doesNotMatch(text, /attr\(/);
+});
+
+test("cname checks the ABI and attaches a symbol on the declaration", () => {
+    const { project, diagnostic } = emit('attr(cname("times_two")); export function twice(n: int32): int32 { return n + n; }');
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /#\[unsafe\(export_name = "times_two"\)\]\s*pub extern "C" fn/);
+    const bad = emit('attr(cname("text_id")); export function label(s: string): string { return s; }');
+    assert.equal(bad.project, null);
+    assert.equal(bad.diagnostic.code, "RUST_ATTRIBUTE");
+    assert.equal(bad.diagnostic.site.source, "main.ts");
+});

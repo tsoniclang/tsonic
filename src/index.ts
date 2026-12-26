@@ -3,6 +3,7 @@ import { type ExternalSite, type ExternalType, externalSites, externalTypes } fr
 import { invalidRange, isUint32, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { emitProject, type RustEmission } from "./project/emission.js";
+import { validPath } from "./selection/links.js";
 import { RustOptions } from "./selection/options.js";
 
 // For a caller in JavaScript: positions and texts, and objects that another function of this file returned.
@@ -29,4 +30,8 @@ export function linkValue(options: mut<RustOptions>, conversion: string): void {
 
 export function linkNeeds(options: mut<RustOptions>, error: string, waits: boolean): void {
     options.links.finish(error, waits);
+}
+
+export function linkMarker(options: mut<RustOptions>, id: string, path: string, derive: boolean): void {
+    if (validPath(path)) options.markers.add(id, path, derive);
 }

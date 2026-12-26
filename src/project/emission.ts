@@ -6,6 +6,8 @@ import { patterns } from "../emit/values/pattern.js";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { emitTypes } from "../emit/types/struct.js";
+import type { Mark } from "../tree/attribute.js";
+import { resolved } from "../layout/attributes.js";
 import { Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
@@ -47,7 +49,13 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return refused(entries);
     const reach = new Reach(program, entries);
-    const layout = new Layout(program);
+    let attributes = createList<Mark>();
+    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
+        const mark = resolved(program, options.markers, i);
+        if (is<Refusal>(mark)) return refused(mark);
+        appendRow(attributes, mark);
+    }
+    const layout = new Layout(program, move(attributes));
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();

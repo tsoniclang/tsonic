@@ -2,6 +2,7 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Type } from "./type.js";
+import type { Mark } from "./attribute.js";
 import type { Routine } from "./routine.js";
 
 export class Module implements ImplicitlyCopyable {
@@ -45,10 +46,12 @@ export class Export implements ImplicitlyCopyable {
 export class Struct implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Type>;
+    readonly attributes: Run<Mark> | null;
     readonly copies: boolean;
     readonly release: Block | null;
 
-    constructor(name: string, fields: Run<Type>, copies: boolean, release: Block | null) {
+    constructor(name: string, fields: Run<Type>, copies: boolean, release: Block | null, attributes: Run<Mark> | null) {
+        this.attributes = attributes;
         this.release = release;
         this.name = name;
         this.fields = fields;

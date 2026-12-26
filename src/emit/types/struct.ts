@@ -13,6 +13,7 @@ import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, Refusal } from "@program/targets/refusal";
 import { structName } from "../../layout/class.js";
 import { OutputStructs } from "../../selection/structs.js";
+import { marks } from "../attributes.js";
 import { Struct } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
@@ -63,7 +64,8 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
             types.append(tree.types.add(form));
         }
         const run = tree.types.run(types);
-        tree.items.add(new Struct(structName(type), run, program.copies(type), method));
+        const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
+        tree.items.add(new Struct(structName(type), run, program.copies(type), method, attributes));
     }
     return move(tree);
 }

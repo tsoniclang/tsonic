@@ -1,5 +1,7 @@
+import type { Mark } from "../tree/attribute.js";
+import type { List } from "@platform/list";
 import { Id } from "@base/identity/id";
-import type { uint32 } from "@platform/core";
+import { move, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
 import { Frames } from "@program/targets/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
@@ -13,12 +15,14 @@ import { Releasing } from "@program/targets/releasing";
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
+    readonly attributes: List<Mark>;
     readonly starts: Reached;
     readonly frames: Frames;
     readonly owners: SharedOwners;
     readonly releasing: Releasing;
 
-    constructor(program: Program) {
+    constructor(program: Program, attributes: owned<List<Mark>>) {
+        this.attributes = move(attributes);
         const bodies = new BodyList(program);
         this.starts = new Callers(program, bodies).startsTask();
         this.frames = new Frames(program, bodies);

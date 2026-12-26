@@ -1,3 +1,4 @@
+import type { Mark } from "./attribute.js";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
@@ -12,6 +13,7 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
@@ -26,6 +28,7 @@ export class Tree {
     tags: Rows<Tag>;
 
     constructor() {
+        this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();

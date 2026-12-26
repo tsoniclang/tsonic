@@ -9,7 +9,7 @@ import type { BodyId, InstanceKey } from "@core/storage/key";
 import { CaptureSlot, InputSlot, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { Forms, contentType } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { rootScope } from "@core/storage/marks";
@@ -26,6 +26,7 @@ import { Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { Suspension } from "./control/suspend.js";
+import { marks, compatible } from "./attributes.js";
 import { Writer } from "./body.js";
 import { Frame } from "./frame/frame.js";
 
@@ -49,6 +50,10 @@ class Source {
 export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: Layout): Refusal | null {
     if (is<Id<InstanceKey>>(id)) {
         const row = program.rows.instances.at(id);
+        const symbol = program.attributes.find(row.origin, "cname");
+        if (symbol !== null && (row.form.waits || row.form.yields || row.code.facts.fails || !compatible(program, row.signature))) {
+            return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
+        }
         const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
         return write(tree, program, source, layout, row.form.waits || row.form.yields ? id.position : null);
     }
@@ -117,6 +122,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
     const block = tree.block(statements);
-    tree.items.add(new Routine(instance.name, parameters, result, block, new Effects(instance.code.facts.fails, waits, yields)));
+    const attributes = marks(tree, program, layout, instance.origin, null);
+    const effects = new Effects(instance.code.facts.fails, waits, yields, attributes);
+    tree.items.add(new Routine(instance.name, parameters, result, block, effects));
     return null;
 }

@@ -2,10 +2,16 @@ import { rowCount, rowAt } from "@platform/list";
 import { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { Reader } from "../libraries/describe";
-import { externals, linkFunction, linkValue, linkNeeds } from "../src/index";
+import { externals, linkMarker, linkFunction, linkValue, linkNeeds } from "../src/index";
 import { RustOptions } from "../src/selection/options";
 
 export function links(reader: Reader, program: Program, options: mut<RustOptions>, output: mut<Output>): void {
+    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
+        const row = program.attributes.at(i);
+        if (!row.library) continue;
+        const marker = reader.marker(row.marker);
+        if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
+    }
     const sites = externals(program);
     let seen = new Set<string>();
     for (let i: uint32 = 0; i < rowCount(sites); i += 1) {

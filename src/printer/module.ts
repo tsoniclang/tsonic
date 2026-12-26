@@ -1,6 +1,7 @@
 import { decimal } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
+import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
@@ -11,7 +12,9 @@ import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text(row.effects.waits && !row.effects.yields ? "pub async fn " : "pub fn ");
+    const c = attributes(out, tree, row.effects.attributes, null);
+    if (c) out.text("pub extern \"C\" fn ");
+    else out.text(row.effects.waits && !row.effects.yields ? "pub async fn " : "pub fn ");
     out.text(row.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
