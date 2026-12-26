@@ -74,8 +74,14 @@ export function main(): void {
     }
     if (!found || library.references.count === 0) { throw new Error("missing method or array"); }
     const schema = "System.ComponentModel.DataAnnotations.Schema";
-    const table = reader.marker(schema, "Table", 1);
-    const column = reader.marker(schema, "Column", 1);
+    const text: string[] = ["string"];
+    const number: string[] = ["int32"];
+    const table = reader.marker(schema, "Table", text);
+    const column = reader.marker(schema, "Column", text);
+    reader.assemblies.add(files[3], true);
+    const a = reader.marker("System.ComponentModel", "DefaultValue", text);
+    const b = reader.marker("System.ComponentModel", "DefaultValue", number);
+    if (a.id === b.id) { throw new Error("same-arity overloads"); }
     if (table.sites !== 4 || column.sites !== 384 || column.parameters[0] !== "string") {
         throw new Error("wrong usage");
     }
@@ -99,6 +105,9 @@ test("read reference images without starting an SDK process", () => {
         return path;
     });
     selected.push(file);
+    const primitive = paths.find(p => p.endsWith("/System.ComponentModel.Primitives.dll"));
+    assert.ok(primitive);
+    selected.push(primitive);
     writeFileSync(join(source,"paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
     writeFileSync(join(source,"main.ts"), client);
     writeFileSync(join(folder,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["js"]}));

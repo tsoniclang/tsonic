@@ -13,6 +13,14 @@ function argument(type: Type): string {
     return kind;
 }
 
+function matches(sig: Signature, kinds: string[]): boolean {
+    if (sig.inputs.count !== kinds.count) { return false; }
+    for (let i: uint32 = 0; i < kinds.count; i += 1) {
+        if (kinds[i].isEmpty || argument(sig.inputs[i]) !== kinds[i]) { return false; }
+    }
+    return true;
+}
+
 function usage(source: Assembly, row: uint32): Usage {
     let at = row;
     let index: uint32 = 0;
@@ -39,7 +47,7 @@ export class Marker {
     named: string[];
     types: string[];
 
-    constructor(source: Assembly, owner: string, row: uint32, inputs: uint32) {
+    constructor(source: Assembly, owner: string, row: uint32, inputs: string[]) {
         const rules = usage(source, row);
         this.assembly = source.id;
         this.owner = owner;
@@ -62,7 +70,7 @@ export class Marker {
             if (name !== ".ctor" && !name.startsWith("set_")) { continue; }
             const sig = new Signature(doc, method);
             if (name === ".ctor") {
-                if (sig.inputs.count !== inputs) { continue; }
+                if (!matches(sig, inputs)) { continue; }
                 if (selected !== 0) { throw new Error("Ambiguous attribute constructor"); }
                 for (const input of sig.inputs) {
                     const kind = argument(input);
@@ -78,7 +86,7 @@ export class Marker {
                 }
             }
         }
-        if (selected === 0) { throw new Error("Missing public attribute constructor"); }
+        if (selected === 0) { throw new Error("No supported constructor for " + owner + "(" + inputs.join(", ") + ")"); }
         const last = doc.limit(2, row, 4, 4);
         for (let field = doc.get(2, row, 4); field < last; field += 1) {
             if ((doc.get(4, field, 0) & 119) !== 6) { continue; }

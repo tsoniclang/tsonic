@@ -329,7 +329,10 @@ maps that identity to the same canonical declaration across modules.
 
 The metadata reader resolves an imported marker by the full name of its
 attribute class. Require a public concrete System.Attribute descendant,
-an applicable AttributeUsage and a unique supported constructor. Read
+an applicable AttributeUsage and a unique supported constructor. Match
+the ordered kinds of the positional constants exactly. An equal count
+does not select a constructor. If the request lacks a typed argument or
+two metadata signatures still coincide, report a finding. Read
 writable public instance fields and properties. Record the selected
 constructor, typed positional and named arguments, destinations and
 multiplicity. Classify compiler-sensitive attributes separately. A
