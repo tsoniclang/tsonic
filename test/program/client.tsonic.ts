@@ -23,7 +23,7 @@ import { always, type Continuation, type LivePlace, Release, ReleaseList, type R
 import { Run } from "../../src/core/storage/run.js";
 import { localSlot, Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
-import { Facts, OperationFacts, Verified } from "../../src/core/bodies/verified.js";
+import { Facts, OperationFacts, Outcome, Verified } from "../../src/core/bodies/verified.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { lateNesting, nesting, Nesting } from "../../src/program/reads/nesting.js";
 import { Program, ProgramRows } from "../../src/program/rows/program.js";
@@ -63,7 +63,7 @@ function blockAt(writer: Writer, position: uint32): Block { return writer.blocks
 
 function add(writer: mut<Writer>, operation: Operation, hook: boolean): uint32 {
     const previous: ReleaseListId | null = hook ? new Id<ReleaseList>(0) : null;
-    writer.facts.operations.append(new OperationFacts(true, true, previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
+    writer.facts.operations.append(new OperationFacts(new Outcome(true, true, true, false), previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
     writer.facts.spare.append(false);
     return writer.rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
 }

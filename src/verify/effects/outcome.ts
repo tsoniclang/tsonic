@@ -1,3 +1,4 @@
+import { Outcome } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
@@ -8,25 +9,9 @@ import type { PlaceId } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
 import { suspends } from "../../core/bodies/walk.js";
-import { is, type ImplicitlyCopyable } from "../../platform/core.js";
+import { is } from "../../platform/core.js";
 import { positions } from "../../types/domains/operators.js";
 import { calleeOf, type Course } from "./course.js";
-
-// How control can go on from an operation. One that is reached can still have no way, like a call that never ends.
-export class Outcome implements ImplicitlyCopyable {
-    readonly reached: boolean;
-    readonly fails: boolean;
-    readonly completes: boolean;
-    // The body can be closed while it waits here.
-    readonly closes: boolean;
-
-    constructor(reached: boolean, fails: boolean, completes: boolean, closes: boolean) {
-        this.reached = reached;
-        this.fails = fails;
-        this.completes = completes;
-        this.closes = closes;
-    }
-}
 
 export const nowhere = new Outcome(false, false, false, false);
 // Reached, without a way out. Also the initial answer for an operation with blocks.

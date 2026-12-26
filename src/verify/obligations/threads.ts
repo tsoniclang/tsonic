@@ -25,7 +25,7 @@ import { dutyRelease } from "../state/evidence.js";
 import { remainder } from "../state/remainder.js";
 import { captured } from "./fallible.js";
 import { ForkStep, type ListStep, OwnerStep } from "../places/lists.js";
-import type { Outcome } from "../effects/outcome.js";
+import type { Outcome } from "../../core/bodies/verified.js";
 import type { Records } from "../places/records.js";
 import type { Suppliers } from "../effects/suppliers.js";
 

@@ -141,12 +141,13 @@ export class Reach {
         const rows: borrow<BodyRows> = code.body.rows;
         const order = written(rows, code.body.root);
         for (let position: uint32 = 0; position < order.count(); position += 1) {
-            this.operation(program, rows, from, rows.operations.at(order.at(position)));
+            const id = order.at(position);
+            if (code.facts.operations.at(id).reached) this.operation(program, rows, from, rows.operations.at(id));
         }
         this.releases(program, from, code);
         const form = bodies.form(program, body);
         if (form.waits && !form.yields) this.outcome(program, from, code);
-        if (form.waits && form.yields) this.items(program, from, code.body.rows);
+        if (form.waits && form.yields) this.items(program, from, code);
     }
 
     private releases(this: mut<Reach>, program: Program, from: ModuleId, code: Verified): void {
@@ -163,9 +164,12 @@ export class Reach {
     }
 
     // An asynchronous sequence releases an item that nobody took.
-    private items(this: mut<Reach>, program: Program, from: ModuleId, rows: BodyRows): void {
+    private items(this: mut<Reach>, program: Program, from: ModuleId, code: Verified): void {
+        const rows: borrow<BodyRows> = code.body.rows;
         for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-            const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+            const id = new Id<OperationRow>(position);
+            if (!code.facts.operations.at(id).reached) continue;
+            const operation = rows.operations.at(id).operation;
             const value = is<Yield>(operation) ? operation.value : null;
             if (is<Id<Slot>>(value)) this.release(program, from, rows.slots.at(value).type);
         }

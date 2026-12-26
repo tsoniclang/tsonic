@@ -3,7 +3,7 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { type Continuation, type LivePlace, ScopeExit } from "../../../src/core/bodies/release.js";
-import { Facts, OperationFacts, Verified } from "../../../src/core/bodies/verified.js";
+import { Facts, OperationFacts, Outcome, Verified } from "../../../src/core/bodies/verified.js";
 import { Delivery } from "../../../src/core/storage/delivery.js";
 import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../../src/core/bodies/function.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
@@ -32,7 +32,7 @@ export function plainFacts(facts: mut<Facts>, count: uint32): void {
     const live = facts.pool.run(new IdList<LivePlace>());
     const continuations = facts.pool.run(new IdList<Continuation>());
     while (facts.operations.count() < count) {
-        facts.operations.append(new OperationFacts(true, true, null, live, continuations));
+        facts.operations.append(new OperationFacts(new Outcome(true, true, true, false), null, live, continuations));
         facts.spare.append(false);
     }
 }
@@ -60,7 +60,7 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
     const continuations = facts.pool.run(new IdList<Continuation>());
     for (let position: uint32 = 0; position < draft.previous.count(); position += 1) {
         const previous = listAt(draft.previous.at(position));
-        facts.operations.append(new OperationFacts(true, draft.completes.at(position) !== 0, previous, live, continuations));
+        facts.operations.append(new OperationFacts(new Outcome(true, true, draft.completes.at(position) !== 0, false), previous, live, continuations));
         facts.spare.append(false);
     }
     plainFacts(facts, body.rows.operations.count());

@@ -14,7 +14,24 @@ import { Pool } from "../storage/pool.js";
 import type { Continuation, Flag, FlagChange, LivePlace, ReleaseList, ReleaseListId, ReleaseStep, ScopeExit } from "./release.js";
 import type { Run } from "../storage/run.js";
 
+// How control can go on from an operation. One that is reached can still have no way, like a call that never ends.
+export class Outcome implements ImplicitlyCopyable {
+    readonly reached: boolean;
+    readonly fails: boolean;
+    readonly completes: boolean;
+    // The body can be closed while it waits here.
+    readonly closes: boolean;
+
+    constructor(reached: boolean, fails: boolean, completes: boolean, closes: boolean) {
+        this.reached = reached;
+        this.fails = fails;
+        this.completes = completes;
+        this.closes = closes;
+    }
+}
+
 export class OperationFacts implements ImplicitlyCopyable {
+    readonly reached: boolean;
     // The effects of a called function are included.
     readonly fails: boolean;
     // Control can reach what follows the operation.
@@ -26,9 +43,10 @@ export class OperationFacts implements ImplicitlyCopyable {
     // What waits for the finalizer of a `Protect`.
     readonly continuations: Run<Continuation>;
 
-    constructor(fails: boolean, completes: boolean, previous: ReleaseListId | null, live: Run<LivePlace>, continuations: Run<Continuation>) {
-        this.fails = fails;
-        this.completes = completes;
+    constructor(outcome: Outcome, previous: ReleaseListId | null, live: Run<LivePlace>, continuations: Run<Continuation>) {
+        this.reached = outcome.reached;
+        this.fails = outcome.fails;
+        this.completes = outcome.completes;
         this.previous = previous;
         this.live = live;
         this.continuations = continuations;

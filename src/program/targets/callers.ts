@@ -96,7 +96,9 @@ export class Callers {
             const code = bodies.code(program, body);
             const rows: borrow<BodyRows> = code.body.rows;
             for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-                const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+                const id = new Id<OperationRow>(position);
+                if (!code.facts.operations.at(id).reached) continue;
+                const operation = rows.operations.at(id).operation;
                 this.operation(program, rows, body, operation);
                 if (is<ClosureBuild>(operation)) this.arrow(rows, bodies, operation);
                 this.read(program, operands, rows, body, operation);

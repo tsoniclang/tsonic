@@ -70,7 +70,9 @@ function place(program: Program, bodies: BodyList, code: Verified, start: uint32
     const rows: borrow<BodyRows> = code.body.rows;
     let calls = new Uint32Vector(0xffff_ffff);
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-        const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+        const id = new Id<OperationRow>(position);
+        if (!code.facts.operations.at(id).reached) continue;
+        const operation = rows.operations.at(id).operation;
         if (is<Call>(operation) && operation.result !== null && frameBody(program, bodies, operation) !== null) calls.append(position);
     }
     if (calls.count() === 0) return;

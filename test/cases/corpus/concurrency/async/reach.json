@@ -1,0 +1,55 @@
+{
+  "rules": [
+    {
+      "rule": "The verifier marks entry separately from completion, including waits and background calls",
+      "cases": [
+        {
+          "name": "a-constant-inside-a-loop",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "const SLOW: boolean = false;",
+            "async function bad(): Task<void> { throw new Error(\"unreachable\"); }",
+            "async function* rows(): AsyncSequence<int32> { if (SLOW) { await later(); yield 9; } yield 3; }",
+            "export async function run(): Task<int32> {",
+            "    let sum: int32 = 0;",
+            "    for await (const n of rows()) { sum += n; if (SLOW) { await later(); bad(); } }",
+            "    if (SLOW) { for await (const n of rows()) sum += n; }",
+            "    return sum;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "a-conditional-result-and-an-early-return",
+          "source": [
+            "const SLOW: boolean = false;",
+            "async function slow(): Task<int32> { throw new Error(\"unreachable\"); }",
+            "export async function run(): Task<int32> {",
+            "    const answer = SLOW ? await slow() : 7;",
+            "    return answer;",
+            "    slow();",
+            "    await slow();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "a-dead-arm-is-type-checked",
+          "source": [
+            "const SLOW: boolean = false;",
+            "export async function run(): Task<int32> { if (SLOW) return \"bad\"; return 7; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "\"bad\"", "start": 89, "end": 94, "related": [{ "at": "Task<int32>", "start": 58, "end": 69 }], "expected": "Int32", "actual": "String" }
+          ]
+        }
+      ]
+    }
+  ]
+}
