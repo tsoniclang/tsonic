@@ -7,7 +7,7 @@ import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
 import { fieldAt, fieldRun } from "../layout/class.js";
 import { plainType } from "../layout/shape.js";
-import { Argument, Attribute } from "../tree/attribute.js";
+import { Argument, Attribute, Deprecation } from "../tree/attribute.js";
 import { Literal } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -48,7 +48,6 @@ function build(program: Program, options: CSharpOptions, row: Request, index: ui
         if (!core.same(attrInline) && !core.same(attrDeprecated)) return null;
         name = core.name;
     }
-    if (name === "deprecated" && row.place.same(attrParameter)) return null;
     let result = new Attribute(index, name);
     for (let i: uint32 = 0; i < row.count; i += 1) {
         const argument = program.attributes.argument(row, i);
@@ -79,7 +78,18 @@ function methods(program: Program, options: CSharpOptions, row: Request, tree: m
     return true;
 }
 
-function declarations(program: Program, options: CSharpOptions, row: Request, layout: Layout, tree: Tree, types: mut<Struct[]>): boolean {
+class Subjects {
+    readonly layout: borrow<Layout, layout>;
+    readonly tree: borrow<Tree, tree>;
+
+    constructor(layout: Layout, tree: Tree) {
+        this.layout = layout;
+        this.tree = tree;
+    }
+}
+
+function declarations(program: Program, options: CSharpOptions, row: Request, subjects: Subjects, types: mut<Struct[]>): boolean {
+    const layout: borrow<Layout> = subjects.layout;
     for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
         const type = layout.structs[i];
         const source = program.rows.classLayout(type);
@@ -100,7 +110,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, la
             if (row.library && (options.sites[row.marker] & 256) === 0) {
                 if (types[i].fieldsOnly.has(index)) return false;
                 const physical = types[i].fields[index];
-                if (physical.storage() || physical.erased || physical.address || needsAddress(program, tree, type, index)) return false;
+                if (physical.storage() || physical.erased || physical.address || needsAddress(program, subjects.tree, type, index)) return false;
                 types[i].properties.add(index);
             }
         } else if (!source.origin.node.same(row.subject.node)) continue;
@@ -116,11 +126,17 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
         const row = program.attributes.at(i);
         const core = row.core;
         if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;
-        if (row.place.same(attrField) && !row.member.isEmpty) {
+        const member = row.place.same(attrField) && !row.member.isEmpty;
+        if (core !== null && core.same(attrDeprecated) && (member || row.place.same(attrRecord) || row.place.same(attrParameter))) {
+            const label = row.member.isEmpty ? row.label : row.label + "." + row.member;
+            tree.notes.add(new Deprecation(label, program.attributes.text(row)));
+            continue;
+        }
+        if (member) {
             return unsupported("CSHARP", "attribute on a structural record member", siteOf(program, row.site));
         }
         const shape = row.place.same(attrClass) || row.place.same(attrField);
-        const ok = shape ? declarations(program, options, row, layout, tree, types) :
+        const ok = shape ? declarations(program, options, row, new Subjects(layout, tree), types) :
             !row.place.same(attrRecord) && methods(program, options, row, tree);
         if (!ok) return unsupported("CSHARP", "attribute " + row.marker + " on " + row.place.name, siteOf(program, row.site));
     }

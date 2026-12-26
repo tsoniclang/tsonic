@@ -1,3 +1,4 @@
+import { quoted } from "./words.js";
 import { attributes } from "./attribute.js";
 import { work, policy } from "./work.js";
 import type { Reference } from "../tree/expression.js";
@@ -53,6 +54,7 @@ function method(lines: mut<string[]>, row: Routine): void {
 
 export function printModule(tree: Tree): string {
     let lines: string[] = ["namespace Tsonic.Generated;", "internal static class M0", "{"];
+    for (const note of tree.notes) lines.add(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
     for (const item of tree.constants) {
         const type = typeName(item.type);
         lines.add(`    private static class C${item.id}`);

@@ -17,27 +17,37 @@ function location(source: Reference): Reference {
     return move(result);
 }
 
+export class Steps {
+    readonly program: borrow<Program, program>;
+    readonly releasing: borrow<Releasing, releasing>;
+    constructor(program: Program, releasing: Releasing) {
+        this.program = program;
+        this.releasing = releasing;
+    }
+}
+
 // The branch for a tagged arm does not materialize any inactive field.
-function arm(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
-    const tag = armTag(program, type);
+function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const tag = armTag(steps.program, type);
     let active = new ArmTest(location(place));
     active.tags.add(tag);
     routine.statements.add(new If(move(active)));
     let child = location(place);
     child.fields.add(new Member("Data", null));
     child.fields.add(new Member("a", tag));
-    stepRelease(program, releasing, type, child, routine, group);
+    stepRelease(steps, type, child, routine, group);
     routine.statements.add(new End());
 }
 
-export function stepRelease(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+export function stepRelease(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const releasing: borrow<Releasing> = steps.releasing;
     const target = releasing.group(type);
     if (target === null) {
-        expand(program, releasing, type, place, routine);
+        expand(steps, type, place, routine);
         return;
     }
     let call = new ReleaseValue(location(place), null, false);
-    call.binding = program.types.kind(type).same(kindInterface) || program.types.kind(type).same(kindCallable);
+    call.binding = steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
     call.group = type.position;
     call.push = group !== null && target === group;
     call.collect = !call.push && routine.collecting && releasing.throws(type);
@@ -46,7 +56,9 @@ export function stepRelease(program: Program, releasing: Releasing, type: TypeId
 
 // Inline the immediate parts once. Only an edge within the same group
 // can put a child on the current work stack.
-export function expand(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>): void {
+export function expand(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>): void {
+    const program: borrow<Program> = steps.program;
+    const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
     if (nativeBlock(program.types.kind(type))) {
         let end = new ReleaseValue(location(place), null, true);
@@ -69,23 +81,25 @@ export function expand(program: Program, releasing: Releasing, type: TypeId, pla
                 let child = location(place);
                 if (program.rows.shared(type)) child.fields.add(new Member("object", type.position));
                 child.fields.add(new Member("f", part.position));
-                stepRelease(program, releasing, part.type, child, routine, group);
-            } else if (is<ArmPart>(part)) arm(program, releasing, part.type, place, routine, group);
+                stepRelease(steps, part.type, child, routine, group);
+            } else if (is<ArmPart>(part)) arm(steps, part.type, place, routine, group);
             else throw new Error("Missing cleanup layout");
         }
     }
-    physicalParts(program, releasing, type, place, routine);
+    physicalParts(steps, type, place, routine);
     if (free) routine.statements.add(new ReleaseValue(location(place), null, true));
 }
 
 // Shared cleanup rows omit parts whose only cost is physical storage.
 // Their owned edges come from the same layouts, never from slot liveness.
-function physicalParts(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>): void {
+function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>): void {
+    const program: borrow<Program> = steps.program;
+    const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
     if (tagged(program, type)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
             const child = program.types.member(type, i);
-            if (program.rows.cleanup(child) === null && releasing.has(child)) arm(program, releasing, child, place, routine, group);
+            if (program.rows.cleanup(child) === null && releasing.has(child)) arm(steps, child, place, routine, group);
         }
     } else if (ownStruct(program, type)) {
         let i = fieldRun(program, type).count;
@@ -96,7 +110,7 @@ function physicalParts(program: Program, releasing: Releasing, type: TypeId, pla
             let child = location(place);
             if (program.rows.shared(type)) child.fields.add(new Member("object", type.position));
             child.fields.add(new Member("f", i));
-            stepRelease(program, releasing, field.type, child, routine, group);
+            stepRelease(steps, field.type, child, routine, group);
         }
     }
 }

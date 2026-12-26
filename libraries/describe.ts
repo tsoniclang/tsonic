@@ -47,22 +47,7 @@ export class Library {
         this.files.add(source.path);
         this.content += source.content;
         const inherited = owner !== source.id + "::" + path;
-        if (!inherited) {
-            this.items.add(head(source, path));
-            this.known.add(path);
-            const parent = base(source.doc, row);
-            if (!parent.isEmpty && parent !== "System.Object" && parent !== "System.ValueType" && parent !== "System.Enum") {
-                let cast = new Item(new Link(source.id, path, "asBase", 0));
-                cast.owner = owner;
-                cast.link.instance = true;
-                cast.link.references.add(parent);
-                cast.link.result = "base";
-                cast.text = "asBase(): " + simple(parent) + ";";
-                cast.whole("requires", "nothing");
-                cast.whole("thread", "program");
-                this.items.add(move(cast));
-            }
-        }
+        if (!inherited) { this.declare(source, path, owner, row); }
         let group = new Group();
         const fields = source.doc.limit(2, row, 4, 4);
         for (let i = source.doc.get(2, row, 4); i < fields; i += 1) {
@@ -96,6 +81,23 @@ export class Library {
             if (row !== null) { this.omissions.add(move(row)); }
         }
     }
+    private declare(this: mut<Library>, source: Assembly, path: string, owner: string, row: uint32): void {
+        this.items.add(head(source, path));
+        this.known.add(path);
+        const parent = base(source.doc, row);
+        if (!parent.isEmpty && parent !== "System.Object" && parent !== "System.ValueType" && parent !== "System.Enum") {
+            let cast = new Item(new Link(source.id, path, "asBase", 0));
+            cast.owner = owner;
+            cast.link.instance = true;
+            cast.link.references.add(parent);
+            cast.link.result = "base";
+            cast.text = "asBase(): " + simple(parent) + ";";
+            cast.whole("requires", "nothing");
+            cast.whole("thread", "program");
+            this.items.add(move(cast));
+        }
+    }
+
     private dependency(set: Assemblies, path: string): uint32 {
         const index = locate(set, path);
         if (index === null) { throw new Error("Missing referenced type " + path); }

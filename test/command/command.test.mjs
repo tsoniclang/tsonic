@@ -109,3 +109,25 @@ export function main(): void { while (twice(1) !== 2) {} }
     assert.ok(output.includes('DescriptionAttribute("double")'));
     assert.doesNotMatch(output, /\battr\(/);
 });
+
+test("deprecation survives parameter and structural erasure without leaking to equal layouts", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp deprecated "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `attr(deprecated("old alias"), { value: deprecated("old field") });
+type Old = { value: int32 };
+type Fresh = { value: int32 };
+attr({ input: deprecated("use the new input") });
+function read(input: Old): int32 { return input.value; }
+export function main(): void {
+    const fresh: Fresh = { value: 7 };
+    while (read(fresh) !== 7) {}
+}
+`);
+    invoke(cwd, "build", 0);
+    const output = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    for (const message of ["old alias", "old field", "use the new input"]) {
+        assert.ok(output.split("\n").some(line => line.includes("// deprecated ") && line.includes(message)));
+    }
+    assert.doesNotMatch(readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8"), /ObsoleteAttribute/);
+});

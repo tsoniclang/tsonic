@@ -1,7 +1,7 @@
 # 10. Access, attributes, CPU vectors and memory
 
 Shared sources under `spec/current/lld/target-access/` are
-`27-attributes.md`, `28-access.md`, `29-simd.md` and `30-memory.md`.
+[27-attributes.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md), [28-access.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md), [29-simd.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) and [30-memory.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md).
 
 The four additions belong to this release. They depend on shared specification,
 Core and reader changes. Until the shared contract is present, existing safe
@@ -14,7 +14,7 @@ The C# compiler consumes the same closed rows in every application and provider.
 `unsafe(() => values[i])` and `unsafe(() => values[i] = x)` apply only to the
 designated list, fixed array, slice or device buffer access. For a test build
 the shared compiler retains its check. In an ordinary build consume the checked
-access plan. At the Core bound site use `Bound.check(Plan.test)` once. The API option defaults to false. Then use the existing raw
+access plan. Pass `--test` on check and build through `Request.test` and `Plan.test` for the entire program. At the Core bound site use `Bound.check(Plan.test)` once. The API option defaults to false. Then use the existing raw
 element projection with the evaluated index. A proven projection and an
 explicitly unchecked one can use the same address. Neither licenses removing
 another check, including those in `i` and `x`. No closure allocation, reordering
@@ -31,7 +31,7 @@ Never execute an invalid unchecked address in a release comparison.
 
 `attr` precedes the next declaration or statement. The subject is
 implicit. A run of attributes has one subject, with comments permitted
-between them. The optional last object names class members or function
+between them. The optional last object names class members, record fields or function
 parameters. No attribute statement goes inside a class body.
 
 ```ts
@@ -52,7 +52,7 @@ program contains no call to `attr`. Only `@reference`, `@drop` and
 | Requested effect | C# output and limit |
 | --- | --- |
 | `inline` | Emit `MethodImpl(MethodImplOptions.AggressiveInlining)` on the designated method. It requests inlining. The optimizer controls actual substitution. |
-| `deprecated` | Keep shared use diagnostics. Encode supported obsolescence metadata on the exposed declaration. Avoid generating obsolete internal helper calls. |
+| `deprecated` | Keep shared use diagnostics. Encode supported obsolescence metadata on the exposed declaration. Use an escaped single-line comment with the subject and message for parameters, structural aliases and their members. Never attach metadata to unrelated identical layouts. |
 | `align` | Check the required power of two, stride, offsets and every placement. Use matching aligned allocation and free for native backing. Packing alone cannot guarantee alignment. Refuse placements without a proof. |
 | `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. A renamed managed method does not create a native symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
@@ -133,3 +133,18 @@ cost gate in [part 8](08-tests.md). The first round waits for all four subjects
 and completion of the language and library work. Compare changed cases against that baseline.
 Host program checks do not substitute for the device evidence in
 [part 9](09-kernels.md).
+
+## 6. Conditions on bodies and interface declarations
+
+Follow [part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md).
+For a function, method, constructor with a body or interface method, pass
+the whole-operation `requires.text` from its adjacent rules file through
+`stateRequires`. The shared checker validates every operation of a body.
+It requires an explicit acknowledgement for the designated call or
+construction, including interface and bounded calls. The acknowledgement
+covers neither argument expressions nor the body. An implementation
+cannot add a condition absent on the requirement. An unconditional
+implementation can still be called directly. Reject escaping a condition
+through an ordinary function value or implicit hook. Check UNSAFE01 for an
+unacknowledged call, IN10 for an unknown declaration and nested-call cases.
+Emit the checked call normally. Never infer a raw access from its condition.

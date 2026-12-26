@@ -11,10 +11,11 @@ import { armType } from "../../layout/shape.js";
 import { Member, Reference } from "../../tree/expression.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
-import { expand, stepRelease } from "./step.js";
+import { Steps, expand, stepRelease } from "./step.js";
 
 export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void {
     const bodies = new BodyList(program);
+    const steps = new Steps(program, layout.releasing);
     for (const row of tree.methods) {
         if (row.captures.count === 0) continue;
         const body: borrow<Body> = bodies.code(program, row.method).body;
@@ -27,7 +28,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
             if (layout.releasing.throws(field.type)) end.collecting = true;
             let place = new Reference(0);
             place.fields.add(new Member("f", i));
-            stepRelease(program, layout.releasing, field.type, place, end, layout.releasing.group(field.type));
+            stepRelease(steps, field.type, place, end, layout.releasing.group(field.type));
         }
         tree.environments.add(move(end));
     }
@@ -35,7 +36,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         const type = new Id<TypeRow>(id);
         let policy = new Routine(id, armType(program, type));
         policy.collecting = layout.releasing.throws(type);
-        stepRelease(program, layout.releasing, type, new Reference(0), policy, null);
+        stepRelease(steps, type, new Reference(0), policy, null);
         tree.policies.add(move(policy));
     }
     for (const id of layout.containers) {
@@ -49,7 +50,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         if (layout.releasing.group(type) === null && !layout.boxes.has(type.position)) continue;
         let step = new Routine(type.position, armType(program, type));
         step.collecting = layout.releasing.throws(type);
-        expand(program, layout.releasing, type, new Reference(0), step);
+        expand(steps, type, new Reference(0), step);
         tree.steps.add(move(step));
     }
 }

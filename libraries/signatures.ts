@@ -89,6 +89,16 @@ class Parameters {
     }
 }
 
+function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: string): void {
+    if ((source.doc.get(6, method, 2) & 2048) !== 0 && (name.startsWith("get_") || name.startsWith("set_"))) {
+        const prefixOfMember = name.startsWith("get_") ? "get_" : "set_";
+        const segments = name.split(prefixOfMember);
+        item.name = segments[1];
+        for (let k: uint32 = 2; k < segments.count; k += 1) { item.name += prefixOfMember + segments[k]; }
+        if (item.name === "Item") { item.name = name.startsWith("get_") ? "get" : "set"; }
+    }
+}
+
 export function methodItem(source: Assembly, owner: string, method: uint32, sig: Signature, defaults: uint32): Item {
     const name = source.doc.text(6, method, 3);
     for (const attr of ["RequiresDynamicCodeAttribute", "RequiresUnreferencedCodeAttribute"]) {
@@ -126,13 +136,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         item.link.result = "sequence:MoveNext:Current:Dispose";
     }
     const prefix = item.link.instance ? "" : "static ";
-    if ((source.doc.get(6, method, 2) & 2048) !== 0 && (name.startsWith("get_") || name.startsWith("set_"))) {
-        const prefixOfMember = name.startsWith("get_") ? "get_" : "set_";
-        const segments = name.split(prefixOfMember);
-        item.name = segments[1];
-        for (let k: uint32 = 2; k < segments.count; k += 1) { item.name += prefixOfMember + segments[k]; }
-        if (item.name === "Item") { item.name = name.startsWith("get_") ? "get" : "set"; }
-    }
+    propertyName(item, source, method, name);
     const declaring = source.members.parents.get(method) ?? 0;
     let receiver = "";
     if (item.link.instance && !source.attrs.has(declaring * 32 + 3, "System.Runtime.CompilerServices.IsReadOnlyAttribute") && valueType(source.doc, declaring) && !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")) {

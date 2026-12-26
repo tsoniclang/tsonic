@@ -54,6 +54,20 @@ all closed synchronous cases and the new target features. Report an unfinished
 cost case with the compiler diagnostic. Small inline array placement
 is a performance choice subject to measurements after semantic coverage.
 
+### Current implementation limits for target access
+
+C# consumes `Bound.check(test)` and typed attribute requests. Only alignment
+one is implemented. Stronger alignment and every `cname` need placement or
+export work and get `CSHARP_UNSUPPORTED`. Reader-backed attributes currently
+require representable C# identifiers, constants and CLR destinations.
+Structural aliases and their members lack distinct CLR metadata owners.
+Generated constructors are methods and generated class layouts are structs.
+A property-only request fails where an address is needed. Deprecation
+survives erasure as an escaped comment. `@tsonic/simd`, `@tsonic/memory`
+and `@tsonic/pointers` lack installed C# targets. The reader must report
+a missing target at import. Publishing provider declarations and checking
+the installed editor setup remain in slice 10. Test rounds are deferred.
+
 ## 2. Slices
 
 | Slice | Build together | Evidence to finish |

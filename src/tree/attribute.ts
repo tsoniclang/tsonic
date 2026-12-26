@@ -1,5 +1,14 @@
 import type { Literal } from "./expression.js";
 
+export class Deprecation {
+    readonly label: string;
+    readonly text: string;
+    constructor(label: string, text: string) {
+        this.label = label;
+        this.text = text;
+    }
+}
+
 export class Argument {
     readonly name: string;
     readonly value: string | Literal;

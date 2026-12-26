@@ -62,8 +62,8 @@ The launcher checks **all** configured backends and their binaries before
 starting the first one. It runs them in settings order, stops at the first
 failure and preserves arguments, working folder, environment, status, signals
 and standard streams. An earlier successful target keeps its output.
-The direct backend accepts `new [--library NAME]`, `check [--diagnostics COUNT]`,
-`build [--diagnostics COUNT]`, `--help` and `--version`. It never invokes
+The direct backend accepts `new [--library NAME]`, `check [--test] [--diagnostics COUNT]`,
+`build [--test] [--diagnostics COUNT]`, `--help` and `--version`. It never invokes
 another backend. A build prints the next command as text. There is no `run` command.
 
 ## 2. Settings
@@ -191,3 +191,23 @@ with this target and publish the command with NativeAOT. The new command
 must reproduce its generated C# sources and diagnostics from the same
 inputs. [Part 8](08-tests.md) defines comparison, packing and installation
 checks. No native binary is claimed to exist here.
+
+### Editor files in the installation
+
+Follow [command part 21, section 8](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md).
+The `tsonic` launcher ships `types/index.d.ts`. The shared command selects
+`types: ["tsonic"]`, no ambient standard library, no emit, bundler resolution
+and `moduleSuffixes: [".csharp", ""]`. Add missing settings to an existing
+project on `new` without replacing the user's file. Map `node:*`, `js:*`,
+`gpu:*` and package subpaths to installed declarations and the specified
+source fallbacks. No ambient catch-all.
+
+At package time the shared `scripts/editor.mjs` translates an in-memory
+copy of each library's `src` into `types`. Keep suffixes, re-exports,
+generic parameters, visibility and optional and rest inputs. Turn overload
+bodies into signatures first and omit origin arguments from access types.
+Include the types entry and declaration tree in the npm archive. Fail
+packaging on missing or malformed declarations. TypeScript belongs only
+to package preparation. Check an installed project including imports and
+subpaths. Compare the handbook's complete examples separately from intended
+diagnostics and fragments. The language checker owns all semantic judgments.

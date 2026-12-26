@@ -151,3 +151,26 @@ refusal, passes the self-build and packaging checks, and documents the
 scope and platform exclusions of [each library](../libraries.md).
 No test, binary, package or supported-hardware result is implied by this
 design.
+
+## 7. Contracts shared with the command and libraries
+
+[Part 10](lld/10-target-access.md) applies the shared rules for
+[typed attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md),
+[one unchecked access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md),
+[CPU vectors](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
+and [memory and pointers](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md).
+Emit the selected marker constructor and arguments at the correct CLR
+destination. Preserve deprecation in a comment where no distinct CLR
+destination exists. Alignment needs a proof at every placement. A native
+symbol needs an actual exported entry point. Refuse unsupported placements.
+`Bound.check(test)` decides each check. `--test` applies to every module.
+Fixed lanes, unfilled storage and allocator-backed pointers are ordinary
+package contracts. Resolve each package for C# before selecting native code.
+
+The shared checker applies `requires` to calls of bodies and interface
+methods, including bounded calls. No backend can erase a condition, extend
+its scope or skip checking the body. The launcher provides the base editor
+types. Package preparation supplies declarations for each provider and
+shared `new` supplies project settings as described in [part 7](lld/07-command.md).
+Editor types do not establish ownership or prove a target capability.
+See [work remaining](../work.md) for current implementation limits.

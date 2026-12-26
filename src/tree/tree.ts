@@ -1,3 +1,4 @@
+import type { Deprecation } from "./attribute.js";
 import type { Operand } from "./expression.js";
 import type { Routine, Variable } from "./routine.js";
 import type { Type } from "./type.js";
@@ -45,11 +46,12 @@ export class Data {
 }
 
 export class Tree {
+    notes: Deprecation[];
     policies: Routine[];
     environments: Routine[];
     steps: Routine[];
     constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
-    constructor() { this.policies = []; this.environments = []; this.steps = []; this.constants = []; this.methods = []; this.dispatches = []; }
+    constructor() { this.notes = []; this.policies = []; this.environments = []; this.steps = []; this.constants = []; this.methods = []; this.dispatches = []; }
 }
