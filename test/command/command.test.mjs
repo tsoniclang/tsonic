@@ -445,3 +445,33 @@ test("requests without a distinct CLR destination fail at the marker", () => {
         assert.match(invoke(cwd,"build",1), /CSHARP_UNSUPPORTED/);
     }
 });
+
+test("mutable exports write through on failure and check Index before calling", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp ref "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({
+        targets: { csharp: { exports: { "src/main.ts": ["change"] } } }
+    }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function change(n: mut<int32>, s: mut<string>, i: Index<3>): void {
+        n = 9;
+        s = "changed";
+        throw new Error("failed");
+    }`);
+    invoke(cwd, "build", 0);
+    const owner = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"))).exports[0].type;
+    writeFileSync(join(cwd, "Probe.cs"), `using System;
+class Probe {
+    static void Main() {
+        int n = 0;
+        string s = "start";
+        try { ${owner}.change(ref n, ref s, 3); throw new Exception(); }
+        catch (ArgumentOutOfRangeException) {}
+        if (n != 0 || s != "start") throw new Exception();
+        try { ${owner}.change(ref n, ref s, 2); throw new Exception(); }
+        catch (Exception e) when (e.Message == "failed") {}
+        if (n != 9 || s != "changed") throw new Exception();
+    }
+}`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 90000 });
+});

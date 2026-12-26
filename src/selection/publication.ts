@@ -1,9 +1,10 @@
 import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
-import { kindTask, kindArray, kindList, kindUnknown } from "@types/domains/domains";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import { kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
+import { Type } from "../tree/type.js";
 import { managedType, aggregateType, sequenceType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -19,6 +20,17 @@ export function encoded(name: string): string {
 
 function published(program: Program, id: TypeId): Transport | null {
     const kind = program.types.kind(id);
+    if (kind.same(kindIndex)) {
+        const type = new Type("uint");
+        let value = new Transport(type, type, 0, "uint");
+        value.extent = program.types.size(program.types.extent(id));
+        if (value.extent === null) return null;
+        return value;
+    }
+    if (kind.same(kindBFloat16)) {
+        const type = new Type("BFloat");
+        return new Transport(type, type, 0, "float");
+    }
     if (kind.same(kindUnknown)) {
         const value = managedType();
         let box = new Transport(value, value, 0, "object?");
@@ -33,6 +45,14 @@ function published(program: Program, id: TypeId): Transport | null {
         const second = program.types.member(id, 1);
         if (absence(program, first)) arm = second;
         else if (absence(program, second)) arm = first;
+    }
+    if (array && program.types.kind(arm).same(kindNever)) {
+        const block = sequenceType(program, id);
+        if (block === null) return null;
+        let empty = new Transport(block, new Type("byte"), 0, "byte[]");
+        empty.conversion = "Arrays";
+        empty.extent = 0;
+        return empty;
     }
     const scalar = transport(program, arm);
     if (scalar === null) return null;
@@ -63,7 +83,7 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
     }
     const waits = program.types.kind(sig.result).same(kindTask);
     const result = published(program, waits ? program.types.argument(sig.result, 0) : sig.result);
-    if (result === null) return unsupported("CSHARP", `export ${entry.name} result`, at);
+    if (result === null) return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} result has no public value representation.`, at);
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
     if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
         row.native = "Encoded" + encoded(entry.name);
@@ -73,8 +93,12 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
         let field = published(program, input.type);
-        if (field === null || input.content.mutable()) {
-            return unsupported("CSHARP", `export ${entry.name} input ${i}`, at);
+        if (field === null || field.native === "void") {
+            return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} has no public value representation.`, at);
+        }
+        if (input.content.mutable()) {
+            if (waits) return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} cannot retain a CLR ref across a task.`, at);
+            field.mode = "ref ";
         }
         if (input.content.read()) field.mode = "in ";
         row.inputs.add(field);

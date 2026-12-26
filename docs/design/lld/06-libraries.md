@@ -441,3 +441,12 @@ the same internal bodies and runtime dependencies without a public wrapper.
 The command and the callable runner select exports and require a supported
 public signature for each selected name. Private dependencies never need
 a public signature.
+
+Synchronous mutable parameters use CLR ref. Identical scalars pass
+directly. Converted values write back in a finally after all imports
+succeed and before any storage is released, including when the body
+throws. Reject a ref across a task with CSHARP_EXPORT. Index<N> uses
+uint with an exclusive upper bound checked before entry. A bfloat16
+uses Single with rounding on import. A list of never accepts only an
+empty byte array. Report CSHARP_EXPORT with the module, function and
+input position or result for a shape without a public representation.

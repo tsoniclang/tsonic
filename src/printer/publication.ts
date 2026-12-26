@@ -15,6 +15,7 @@ class Arguments {
     args: string[];
     conversions: string[];
     ends: string[];
+    writes: string[];
     locals: string[];
     waits: boolean;
     constructor() {
@@ -22,15 +23,21 @@ class Arguments {
         this.args = [];
         this.conversions = [];
         this.ends = [];
+        this.writes = [];
         this.locals = [];
         this.waits = false;
     }
 
     add(this: mut<Arguments>, slot: Transport, waits: boolean): void {
         const i = this.inputs.count;
-        this.inputs.add(`${slot.native} a${i}`);
+        const mutable = slot.mode === "ref ";
+        this.inputs.add(`${mutable ? "ref " : ""}${slot.native} a${i}`);
+        const width = slot.extent;
+        if (!slot.type.block && width !== null) {
+            this.conversions.add(`            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException(nameof(a${i}));`);
+        }
         const stable = waits && slot.mode !== "";
-        if (!stable && !slot.type.storage() && slot.armIndex === 0) {
+        if (!stable && !slot.type.storage() && slot.armIndex === 0 && slot.type.keyword !== "BFloat") {
             this.args.add(`${slot.mode}a${i}`);
             return;
         }
@@ -44,7 +51,8 @@ class Arguments {
         const source = returned(slot, `a${i}`, false);
         this.conversions.add(`            ${name} = ${source};`);
         if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
-        if (slot.armIndex !== 0 && slot.mode !== "") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
+        if (mutable) this.writes.add(`            a${i} = ${converted(slot, name)};`);
+        if (slot.armIndex !== 0 && slot.mode === "in ") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
         else if (slot.type.storage() && slot.mode === "") this.args.add(`${name}.Take()`);
         else this.args.add(`${slot.mode}${name}`);
     }
@@ -60,6 +68,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     for (const local of plan.locals) lines.add(local);
     if (plan.ends.count !== 0) lines.add("        try {");
     for (const convert of plan.conversions) lines.add(convert);
+    if (plan.writes.count !== 0) lines.add("            try {");
     const call = `M0.F${row.id}(${plan.args.join(", ")})`;
     const exported = converted(row.result, "result");
     const empty = row.result.native === "void";
@@ -73,6 +82,11 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
         lines.add(`            var result = ${call};`);
         if (row.result.type.storage()) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
         else lines.add(`            return ${exported};`);
+    }
+    if (plan.writes.count !== 0) {
+        lines.add("            } finally {");
+        for (const write of plan.writes) lines.add(write);
+        lines.add("            }");
     }
     if (plan.ends.count !== 0) {
         lines.add("        } finally {");

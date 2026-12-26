@@ -12,6 +12,7 @@ internal static class Caller
     private static object? Argument(JsonElement value, Type target)
     {
         if (value.ValueKind == JsonValueKind.Null) return null;
+        if (target.IsByRef) target = target.GetElementType()!;
         target = Nullable.GetUnderlyingType(target) ?? target;
         if (target.IsArray)
         {

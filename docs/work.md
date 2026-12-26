@@ -428,3 +428,7 @@ language refusals compiled. Of the 1,733, the SDK compiled 1,670, including
 compile. FINN-1 concerns a recursive callable field and FINN-3 concerns
 the cleanup hook on a returned Shared value. Both went to the shared
 compiler owner. Of 61 waiting on providers, 33 use boundary and 28 use turn.
+
+The managed ref and index regression passed on the SDK. An out-of-range
+index leaves both arguments alone. A throw after writing both the
+integer and the text exposes both changes to the caller.
