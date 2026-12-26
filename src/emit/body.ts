@@ -44,8 +44,9 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
     if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
     const rows: borrow<BodyRows> = code.body.rows;
     const site = program.site(row.origin);
-    const path = program.rows.modules.at(site.module).path;
-    const line = program.position(site.module, site.start).line;
+    const module = program.rows.modules.at(site.module);
+    const path = module.language() ? "tsonic-language.ts" : module.path;
+    const line: uint32 = module.language() ? 0 : program.position(site.module, site.start).line;
     if (path.contains('"') || path.contains("\n") || path.contains("\r") || line >= 16707565) {
         return unsupported("CSHARP", "source location outside #line syntax", siteOf(program, row.origin));
     }

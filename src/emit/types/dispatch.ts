@@ -35,7 +35,7 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
         for (const item of method.statements) {
             if (!is<Assign>(item)) continue;
             const value: borrow<Expression> = item.value;
-            if (is<View>(value) && value.own) layout.boxes.add(value.concrete);
+            if (is<View>(value) && value.own && !value.type.view) layout.boxes.add(value.concrete);
             let targetType: uint32 = 0;
             let slot: uint32 | null = null;
             if (is<Invoke>(value) && !value.direct) {

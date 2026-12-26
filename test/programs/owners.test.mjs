@@ -445,3 +445,18 @@ export async function main(): Task<void> {
     }
 }`);
 });
+
+test("Indexed dispatches the implicit loop to the right array, list or slice", () => {
+    run(`function sum(values: Indexed<int32>): int32 {
+    let result: int32 = 0;
+    for (const value of values) result += value;
+    return result;
+}
+function consume(values: owned<Indexed<int32>>): uint32 { return values.count(); }
+export function main(): void {
+    const fixed: int32[2] = [2, 5];
+    let rows: int32[] = [2, 3, 4];
+    if (sum(fixed) !== 7 || sum(rows) !== 9 || sum(rows.slice(1)) !== 7) throw new Error("sum");
+    if (consume(move(rows)) !== 3 || consume(move(fixed)) !== 2) throw new Error("owner");
+}`);
+});

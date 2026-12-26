@@ -54,8 +54,15 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         step.elementBinding = armType(program, element).keyword === "Binding";
         tree.steps.add(move(step));
     }
+    let actions = new Set<uint32>();
     for (const type of layout.structs) {
-        if (layout.releasing.group(type) === null && !layout.boxes.has(type.position)) continue;
+        if (layout.releasing.group(type) !== null) actions.add(type.position);
+    }
+    // Lists and arrays can themselves implement Indexed. They have no
+    // generated record declaration to discover the box through.
+    for (const id of layout.boxes) if (!layout.containers.has(id)) actions.add(id);
+    for (const id of actions) {
+        const type = new Id<TypeRow>(id);
         let step = new Routine(type.position, armType(program, type));
         step.collecting = layout.releasing.throws(type);
         expand(steps, type, new Reference(0), step);

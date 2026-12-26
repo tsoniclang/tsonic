@@ -27,7 +27,7 @@ export function delivery(program: Program, layout: mut<Layout>, choices: Alterna
         const own = program.rows.instances.at(id).signature;
         const first = program.rows.inputs.at(program.rows.pool.at(own.inputs, 0));
         const concrete = layout.select(program, item.concrete);
-        if (concrete === null || (concrete.view && first.content.owned())) return null;
+        if (concrete === null) return null;
         row.receivers.add(new Receiver(index, concrete, mode(first.content)));
         row.targets.add(id.position);
     }
