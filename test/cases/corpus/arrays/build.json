@@ -4,6 +4,20 @@
       "rule": "empty and zero-filled arrays use only their declared element rules",
       "cases": [
         {
+          "name": "zeros-of-a-numeric-bound",
+          "library": true,
+          "source": [
+            "function zeros<T extends int32 | float32, N extends comptime<uint32>>(): T[N] { return new T[N](); }",
+            "export function count(): int32 {",
+            "    const integers = zeros<int32, 2>();",
+            "    const floats = zeros<float32, 4>();",
+            "    return integers[1] + int32(floats[3]);",
+            "}"
+          ],
+          "accepted": ["count"],
+          "calls": [{"call": "count", "with": [], "gives": 0}]
+        },
+        {
           "name": "empty-zero-filled-arrays",
           "source": "function empty():void { const made: Index<0>[0] = []; }function numbers():void { new uint32[65536](); }function flags():void { new boolean[3](); }function nullable():void { new (int32 | null)[2](); }export function main(): void {}",
           "accepted": true

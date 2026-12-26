@@ -84,7 +84,8 @@ function starts(types: Types, element: TypeId, reports: mut<Reports>, site: Span
         type = types.argument(type, 0);
     }
     const kind = types.kind(type);
-    return kind.numeric() || kind.same(kindBoolean) || accepts(types, type, types.existingPrimitive(kindAbsence), reports, site);
+    return kind.numeric() || types.openNumbers(type) !== null || kind.same(kindBoolean)
+        || accepts(types, type, types.existingPrimitive(kindAbsence), reports, site);
 }
 
 function counted(context: Context, node: NodeId, extent: TypeId, count: uint32, reports: mut<Reports>): boolean {
