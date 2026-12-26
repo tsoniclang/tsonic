@@ -13,7 +13,8 @@ function run(source) {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000, encoding:"utf8" });
+    assert.doesNotMatch(report, /warning [A-Z]+[0-9]+/);
     const folder = join(cwd, "out/csharp/generated");
     return readdirSync(folder).filter(name => name.endsWith(".cs"))
         .map(name => readFileSync(join(folder, name), "utf8")).join("\n");
@@ -52,4 +53,14 @@ export function main(): void {
     if (value === null || value !== "row7") throw new Error("forward");
 }`);
     assert.match(code, /v(\d+)\.Set\(F\d+\([^;]+;\s+goto L\1_give;/);
+});
+
+test("a union with only move-only payloads has no unreachable materialization tail", () => {
+    const code = run(`function list(): int32[] | null { return [1]; }
+export function main(): void {
+    const items = list();
+    if (items === null || items[0] !== 1) throw new Error("missing list");
+}`);
+    assert.match(code, /Read\(UnionLoan loan\)/);
+    assert.doesNotMatch(code, /result.Tag = loan.Tag/);
 });

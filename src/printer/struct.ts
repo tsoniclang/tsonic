@@ -191,10 +191,12 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     lines.add(`        switch (${tag})`);
     lines.add("        {");
     lines.add("            case 0: return result;");
+    let reachesTail = false;
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const arm = item.tags[i];
         const part = item.fields[i];
         if (!part.copyMethod()) continue;
+        reachesTail = true;
         const source = loan ? `loan.As<${typeName(part)}>()` : `Data.a${arm}`;
         const copy = part.storage() ? ".Copy()" : "";
         lines.add(`            case ${arm}U: result.Data.a${arm} = ${source}${copy}; break;`);
@@ -202,7 +204,9 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     const error = loan ? "System.InvalidOperationException" : "System.Diagnostics.UnreachableException";
     lines.add(`            default: throw new global::${error}();`);
     lines.add("        }");
-    lines.add(`        result.Tag = ${tag};`);
-    lines.add("        return result;");
+    if (reachesTail) {
+        lines.add(`        result.Tag = ${tag};`);
+        lines.add("        return result;");
+    }
     lines.add("    }");
 }
