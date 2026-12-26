@@ -117,7 +117,7 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | `impl Trait`, `T: Trait` as an input | the types that `bounds` knows, below | |
 | `impl Fn(A) -> R` and the like | a function type | section 7 |
 | `impl Future<Output = T>`, `async fn` | `Task<T>` | [part 5](05-tasks-and-threads.md#9-results-from-outside) |
-| `impl Iterator<Item = T>`, and a class with this trait | a member with the result `Sequence<T>` | a sequence of the runtime around the iterator |
+| `impl Iterator<Item = T>`, and a class with this trait | a member with the result `Sequence<T>` | a sequence of the runtime around the iterator. With reference inputs require an explicit `+ 'static` on an opaque iterator until the shared compiler proves retention through close. Omit the unresolved case with its reason. |
 | `const` with a value of a scalar or a text | a constant | |
 | other `const`, `static` | a function that reads it | |
 | `Box<T>`, `Rc<T>`, `Arc<T>`, `Cow<T>` with a type of a crate inside | a class of this library with its own functions | none |

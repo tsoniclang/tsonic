@@ -49,6 +49,8 @@ pub fn bits(a: &mut [u8], b: usize) -> Option<u8> { a.get(b).copied() }
 pub fn direct(v: Vec<String>) -> Vec<String> { v }
 pub fn numbers(a: [i32; 3]) -> (i32, bool) { (a[0], true) }
 pub fn iter() -> impl Iterator<Item=i32> { 0..2 }
+pub fn retained(items: &[i32]) -> impl Iterator<Item=i32> { items.iter().copied() }
+pub fn independent(items: &[i32]) -> impl Iterator<Item=i32> + 'static { 0..items.len() as i32 }
 pub async fn later() -> i32 { 1 }
 pub enum Value { Empty, Count(i32), Point { x: i32, y: i32 } }
 pub enum Direction { Left, Right }
@@ -177,7 +179,7 @@ export function main(): void {
         }
     }
     for (const row of lib.omissions) { omitted.add(row.name); }
-    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable"]) {
+    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable", "retained"]) {
         if (!omitted.has(name)) { throw new Error(name); }
     }
     for (const text of [
@@ -200,6 +202,7 @@ export function main(): void {
         "export declare function read(p: string): string;",
         "export declare function bits(a: mut<Slice<uint8>>, b: uint64): uint8 | null;",
         "export declare function iter(): Sequence<int32>;",
+        "export declare function independent(items: Slice<int32>): Sequence<int32>;",
         "export declare function as_view(x: Pair): origins<View, x>;",
         "sequence(this: owned<Counter>): Sequence<int32>;",
         "next(this: mut<Counter>): int32 | null;",

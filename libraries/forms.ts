@@ -101,11 +101,16 @@ export class Forms {
         }
         if (kind === "impl_trait") {
             let path: uint32 = 0;
+            let independent = false;
             for (const bound of j.children(row)) {
-                if (j.field(bound, "outlives") === "'static") { continue; }
+                if (j.field(bound, "outlives") === "'static") { independent = true; continue; }
                 const trait = traitOf(j, bound);
                 if (path !== 0 || trait === 0) { return missing("compound impl Trait bound"); }
                 path = trait;
+            }
+            // A Sequence has no loan position for the iterator frame itself.
+            if (side === "result" && !independent && this.loans.hasInputs() && family(this.doc, path) === "Iterator") {
+                return missing("iterator may retain an input loan without a stored origin");
             }
             return this.bound(path, side);
         }

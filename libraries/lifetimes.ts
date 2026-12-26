@@ -45,6 +45,8 @@ export class Loans {
         }
     }
 
+    hasInputs(): boolean { return !this.only.isEmpty; }
+
     origin(lifetime: string): string {
         if (lifetime === "'static") { return ""; }
         if (!lifetime.isEmpty && lifetime !== "'_") {

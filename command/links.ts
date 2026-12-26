@@ -76,8 +76,8 @@ function declaration(program: Program, row: External, module: string): Declarati
     const prefix = layout === null ? "" : layout.name + "::";
     const path = module + "::" + prefix + (row.name === "constructor" ? "new" : row.name);
     let result = textOfType(program, signature.result);
-    if (!signature.content.owned()) {
-        const origins = program.types.binding(signature.origins);
+    const origins = program.types.binding(signature.origins);
+    if (!signature.content.owned() || origins.count() !== 0) {
         let names: string[] = [];
         const offset: uint32 = signature.receiver ? 1 : 0;
         for (let i: uint32 = 0; i < origins.count(); i += 1) {
@@ -85,7 +85,8 @@ function declaration(program: Program, row: External, module: string): Declarati
             const parameter = provider.parameter;
             names.add(inputName(signature.receiver, parameter === null ? 0 : parameter + offset));
         }
-        result = (signature.content.mutable() ? "mut<" : "borrow<") + result + ", " + names.join(" | ") + ">";
+        const head = signature.content.owned() ? "origins<" : signature.content.mutable() ? "mut<" : "borrow<";
+        result = head + result + ", " + names.join(" | ") + ">";
     }
     const waits = program.types.kind(signature.result).same(kindTask);
     let wanted = new Declaration(path, 0, result, row.rules.effects.mayFail, waits);
