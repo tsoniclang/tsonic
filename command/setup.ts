@@ -28,7 +28,7 @@ function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean
 
 export function setup(library: boolean): string {
     return create(library) + "\nAdd before </Project> in app.csproj:\n" + block(true, true, true)
-        + "\nRun npx tsonic build, then dotnet build -c Release.\n" + handbook;
+        + "\nRun npx tsonic build, then dotnet build -c Release.";
 }
 
 // Diagnose absent setup in a conventional SDK template. The SDK evaluates imports and conditions.
@@ -56,7 +56,7 @@ export function projectReady(folder: string, library: boolean, output: mut<Outpu
         if (name.endsWith(".csproj") && isFile(join(folder, name))) projects.add(name);
     }
     if (projects.count === 0) {
-        output.refuse("CSHARP_PROJECT", "Set up the .NET project.\n" + setup(library));
+        output.refuse("CSHARP_PROJECT", "Set up the .NET project.\n" + setup(library) + "\n" + handbook);
         return false;
     }
     if (projects.count !== 1) {

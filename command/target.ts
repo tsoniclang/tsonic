@@ -3,12 +3,13 @@ import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
 import { unsupported } from "@program/targets/refusal";
 import { Output } from "@command/output/output";
-import { projectReady } from "./setup";
+import { installed } from "@command/package/npm";
+import { projectReady, setup } from "./setup";
 import { Answer } from "@command/project/answer";
 import { Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
-import { Installed, NewFile, Target } from "@command/target";
+import { Installed, Target } from "@command/target";
 import { createOptions, emitCSharp } from "../src/index";
 import { CSharpProject } from "../src/project/emission";
 import { program as identity, runtime } from "../libraries/tool";
@@ -24,7 +25,7 @@ export class CSharp implements Target {
     ending(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void { configure(own, plan); }
-    installed(folder: string, application: boolean): Installed[] { return []; }
+    installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
     describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { describe(question, answer); }
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
@@ -46,7 +47,8 @@ export class CSharp implements Target {
         if (project !== null) write(project, output);
     }
 
-    created(folder: string, library: boolean, output: string): NewFile[] { return []; }
+    setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }
+    handbook(): string { return "csharp"; }
 }
 
 function write(project: CSharpProject, output: mut<Output>): void {

@@ -8,7 +8,7 @@ const action = process.argv[2];
 if (!["check", "build"].includes(action)) throw new Error("Expected check or build");
 const siblings = process.env.TSONIC_WORKSPACE;
 const dependency = (name, folder) => resolve(siblings ? join(siblings, folder) : "node_modules/@tsonic/" + name);
-const host = dependency("host", "tsonic");
+const host = process.env.TSONIC_HOST ? resolve(process.env.TSONIC_HOST) : dependency("host", "tsonic");
 const js = dependency("javascript", "tsonic-js");
 const { portable } = await import(pathToFileURL(join(host, "bootstrap/project.mjs")));
 const { targetSources } = await import(pathToFileURL(join(host, "bootstrap/target-sources.mjs")));

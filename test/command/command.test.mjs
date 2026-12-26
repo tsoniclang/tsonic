@@ -17,7 +17,12 @@ function invoke(cwd, action, status) {
 
 test("new, check, build, source finding and refusal preserve the last good output", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp command "));
-    invoke(cwd, "new", 0);
+    for (const command of ["help", "new"]) {
+        const report = invoke(cwd, command, 0);
+        assert.match(report, /dotnet new console/);
+        assert.match(report, /AllowUnsafeBlocks/);
+        assert.match(report, /handbook\/csharp\/build/);
+    }
     assert.equal(existsSync(join(cwd, "app.csproj")), false);
     assert.equal(existsSync(join(cwd, "tsconfig.csharp.json")), false);
     const source = join(cwd, "src/main.ts");
