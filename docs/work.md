@@ -202,17 +202,16 @@ reserves method signatures, slots and module constants, emits types, then
 emits method bodies. A late structural layout receives CSHARP_UNSUPPORTED.
 Local project functions and exact static CLR methods accept ordinary numeric,
 boolean and text arguments with value results. The command tests cover a
-missing file and repeated use. Package providers, generic and instance
-members, byrefs, callbacks, asynchronous calls, non-scalar CLR values and
-additional exported signatures still need adapters. The end-to-end checks remain pending.
+missing file and repeated use. The following sections track partial support for providers and assembly calls.
+Callbacks and additional exported signatures still need adapters. The end-to-end checks remain pending.
 
 ### Patterns in slice 7
 
 Literal matching, captures, lookaround, exact repetitions, Unicode sets,
 replacement and lazy enumeration use the target matcher. PatternData.cs
 comes from the host Unicode 17 tables via scripts/pattern-data.mjs.
-Dynamic construction still reaches CSHARP_UNSUPPORTED. Prepare and link
-the shared reader when the target can compile its dependencies. Never
+Dynamic construction links the shared reader when staged. A missing reader
+still reaches CSHARP_UNSUPPORTED. Generation and execution are pending. Never
 interpret an unchecked dynamic pattern in the instruction builder.
 The isolated .NET probe exercised a supplementary capture in lookbehind,
 case folding, a named backreference, empty split and replacement. End-to-end
@@ -235,8 +234,9 @@ accessors and fields so they use C# member syntax. Exact static methods
 can return Task or ValueTask of a scalar, text or void. The dispatcher
 observes a value task once. An isolated probe transferred a delayed
 ValueTask result through the host. Assembly and generated client tests
-remain deferred. Native handles, generics, default arguments, callbacks,
-out records, instance members and custom provider lifetimes are still open.
+remain deferred. Counted reference handles, direct receiver calls, constructors and closed
+method arguments have adapters. Constructed owners, default arguments,
+callbacks, out records and exclusive value receivers remain open.
 
 ### Native providers in slice 8
 
@@ -253,9 +253,8 @@ The source assembler selects the ordinary JavaScript bootstrap or the
 C# private catalog. The private catalog type-checks on the JS host with
 `node scripts/build.mjs check --platform`. A small standalone .NET probe
 compiled the ABI files and called the width, bit and digest functions.
-This does not exercise C# emission for the compiler. Owned external values,
-library arrays and the command's installed dependencies still need target
-support. No self-build, generation comparison or native publish has run.
+This does not exercise C# emission for the compiler. The first node-csharp provider is written. Its installed path and all
+emitted command calls still require validation. No self-build, generation comparison or native publish has run.
 
 Local native lists of plain values or text cross by an explicit copy. The
 selection still excludes writable lists. Noncopyable platform owners with
@@ -267,7 +266,7 @@ Local receiver calls use the selected instance. Owners defined only by another m
 ### Command preparation in slices 9 and 10
 
 The generation and archive scripts are written. They have not been run.
-A prepared reader, real node-csharp provider, matching package versions
+A prepared reader, verified node-csharp provider, matching package versions
 and notices, and permission for native builds are required for release
 evidence. The generation comparison covers sources and manifest. Compare
 diagnostics with the common cases in a separate step. Set
