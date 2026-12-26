@@ -123,3 +123,20 @@ test("a native future starts under the loop and propagates close", () => {
         "export async function run(): Task<int32> { return await later(); }", "later", ["direct"], true);
     assert.match(root, /task::begin\(async move \{ Ok\(tsonic_runtime::native_future\(tsonic_runtime::native\(\|\| native::later\(\)\)\)\.await\?/);
 });
+
+test("a reached native class has exactly one Rust type path", () => {
+    const edge = input("edge", "export declare class Pair implements ImplicitlyCopyable {}");
+    edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "handle", identity: true } }];
+    const entry = input("entry", 'import { Pair } from "./edge"; export function run(x: Pair): Pair { return x; }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
+    api.linkClass(options, "edge#Pair", "native::Pair");
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.find(row => row.path === "tsonic_types.rs").text, /pub type \w+ = native::Pair;/);
+    api.linkClass(options, "edge#Pair", "native::Other");
+    assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
+});

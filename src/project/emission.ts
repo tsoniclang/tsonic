@@ -12,6 +12,7 @@ import { Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
+import { OutputStructs } from "../selection/structs.js";
 import { resolveLinks } from "../selection/links.js";
 import { selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
@@ -53,6 +54,9 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const reach = new Reach(program, entries);
     const links = resolveLinks(program, reach, options.links);
     if (is<Refusal>(links)) return refused(links);
+    let structs = new OutputStructs(program, reach);
+    const problem = structs.resolve(program, options.classes);
+    if (problem !== null) return refused(problem);
     const conflict = checkSymbols(program, reach);
     if (conflict !== null) return refused(conflict);
     const layout = plan(program, options);
@@ -77,7 +81,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         appendRow(paths, path);
         appendRow(files, new RustFile(path, printModule(tree, false)));
     }
-    const types = emitTypes(program, reach, layout);
+    const types = emitTypes(program, reach, layout, structs);
     if (is<Refusal>(types)) return refused(types);
     patterns(root, types, program);
     if (types.items.count() !== 0) {

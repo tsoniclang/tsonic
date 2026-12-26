@@ -1,3 +1,6 @@
+import { validPath, type Links } from "./links.js";
+import { siteOf, Refusal } from "@program/targets/refusal";
+import { appendRow, createList, type List, rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -15,7 +18,7 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { onlyArm, tagged } from "../layout/union.js";
-import { kindInterface, kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindInterface, kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindTask, kindSequence, kindAsyncSequence, kindMap, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Collect types only for emitted routines. A queue permits mutually recursive layouts.
@@ -23,8 +26,10 @@ export class OutputStructs {
     types: IdList<TypeRow>;
     deliveries: IdList<DeliveryKey>;
     private known: Uint32Vector;
+    private native: List<string>;
 
     constructor(program: Program, reach: Reach) {
+        this.native = createList<string>();
         this.deliveries = new IdList<DeliveryKey>();
         let seen = zeros(program.rows.deliveries.count());
         this.types = new IdList<TypeRow>();
@@ -59,8 +64,34 @@ export class OutputStructs {
         for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
             if (reach.constants.at(i) !== 0) this.add(program, program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i)).type);
         }
+        for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+            const signature = program.rows.externals.at(reach.externals.at(i)).signature;
+            this.add(program, signature.result);
+            for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
+                this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
+            }
+        }
         this.expand(program);
     }
+
+    resolve(this: mut<OutputStructs>, program: Program, classes: Links): Refusal | null {
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) {
+            const layout = program.rows.classLayout(this.types.at(i));
+            const id = layout === null ? null : layout.form.external;
+            if (layout === null || id === null) {
+                appendRow(this.native, "");
+                continue;
+            }
+            const link = classes.find(id);
+            if (link === null || !validPath(link.path)) {
+                return new Refusal("RUST_LINK", "Expected exactly one native type path for this class", siteOf(program, layout.origin));
+            }
+            appendRow(this.native, link.path);
+        }
+        return null;
+    }
+
+    path(i: uint32): string { return rowAt(this.native, i); }
 
     private expand(this: mut<OutputStructs>, program: Program): void {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
@@ -77,12 +108,20 @@ export class OutputStructs {
                 continue;
             }
             if (program.types.kind(type).same(kindMap)) {
+                this.add(program, program.types.argument(type, 0));
                 this.add(program, program.types.argument(type, 1));
                 continue;
             }
             if (tagged(program, type)) {
                 for (let m: uint32 = 0; m < program.types.memberCount(type); m += 1) {
                     this.add(program, program.types.member(type, m));
+                }
+                continue;
+            }
+            const layout = program.rows.classLayout(type);
+            if (layout !== null && layout.form.external !== null) {
+                for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
+                    this.add(program, program.types.argument(type, j));
                 }
                 continue;
             }
@@ -114,12 +153,14 @@ export class OutputStructs {
             if (arm !== null) id = arm;
             else if (program.types.kind(id).same(kindShared) || program.types.kind(id).same(kindWeak)
                 || program.types.kind(id).same(kindGuard) || program.types.kind(id).same(kindMutex)) id = program.types.argument(id, 0);
+            else if (program.types.kind(id).same(kindTask) || program.types.kind(id).same(kindSequence)
+                || program.types.kind(id).same(kindAsyncSequence) || program.types.kind(id).same(kindSet)) id = program.types.argument(id, 0);
             else if (program.types.kind(id).same(kindList) || program.types.kind(id).same(kindArray) || program.types.kind(id).same(kindSlice)) id = program.types.argument(id, 0);
             else break;
         }
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
-        if (program.types.kind(id).same(kindInterface) || program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
+        if (program.types.kind(id).same(kindInterface) || program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null || program.rows.classLayout(id) !== null) this.types.append(id);
     }
 }
 

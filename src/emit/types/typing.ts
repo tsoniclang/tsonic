@@ -75,7 +75,7 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
         if (value === null) return null;
         return new Type("tsonic_runtime::map::Map", first, null, tree.types.add(value));
     }
-    if (program.rows.fieldsOf(id) !== null) return new Type(structPath(id), null, null, null);
+    if (program.rows.fieldsOf(id) !== null || program.rows.classLayout(id) !== null) return new Type(structPath(id), null, null, null);
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return scalarType(kind);
     const item = valueType(tree, forms, program.types.argument(id, 0));
     if (item === null) return null;

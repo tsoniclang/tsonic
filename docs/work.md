@@ -76,11 +76,11 @@ round waits for this list to empty and for permission to use the machine.
 | Closing slice | Remaining work |
 | --- | --- |
 | 1 | Audit numeric conversions, constant forms, templates and command entry shapes against the shared tables. |
-| 2 | Borrowed public results and nested field loans, remaining adapter conversions, audit fallible release routes through nested handlers and partially constructed owners. |
+| 2 | Carried public results and nested field loans, nested native conversions and generic substitutions, audit fallible release routes through nested handlers and partially constructed owners. |
 | 3 | Finish nested constant and loan projections. |
 | 4 | Check multi-part text and list extension at a write against the measured shapes. Compare shortest formatting with R26. |
 | 5 | Method signatures without a delivery (shared metadata needed), slice implementations and independent copy policies. |
-| 6 | Finish protected generator close, library task boundaries, external waits and event delivery. |
+| 6 | Finish protected generator close, library async arrows, external waits and event delivery. |
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
 | 1 and 8 | Check record alias identity and duplicate exported symbols across closed declarations. |
 | 1 and 4 | Link staged CPU vectors and compare lane semantics, native blocks and costs on both hosts. |

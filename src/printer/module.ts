@@ -4,7 +4,7 @@ import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
-import { LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure, trait } from "./struct.js";
@@ -65,7 +65,8 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text(item.lines ? ", true" : ", false");
             out.text(item.dotAll ? ", true" : ", false");
             out.text(item.fold ? ", true));" : ", false));");
-        } else if (is<Trait>(item)) trait(out, tree, item);
+        } else if (is<NativeAlias>(item)) nativeAlias(out, tree, item);
+        else if (is<Trait>(item)) trait(out, tree, item);
         else if (is<Arrow>(item)) arrowType(out, tree, item);
         else if (is<Enumeration | LoanEnum>(item)) enumeration(out, tree, item);
         else if (is<Struct>(item)) structure(out, tree, item);
@@ -94,6 +95,18 @@ export function printModule(tree: Tree, root: boolean): string {
         out.line();
     }
     return out.finish();
+}
+
+function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
+    out.text("pub type ");
+    out.text(item.name);
+    out.text(" = ");
+    out.text(item.path);
+    for (let i: uint32 = 0; i < item.args.count; i += 1) {
+        out.text(i === 0 ? "<" : ", ");
+        printType(out, tree, tree.types.at(tree.types.item(item.args, i)));
+    }
+    out.text(item.args.count === 0 ? ";" : ">;");
 }
 
 function exported(out: mut<Writer>, tree: Tree, item: Export): void {

@@ -143,7 +143,18 @@ export class StaticValue implements ImplicitlyCopyable {
     }
 }
 
-export type Item = LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export class NativeAlias implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly path: string;
+    readonly args: Run<Type>;
+    constructor(name: string, path: string, args: Run<Type>) {
+        this.name = name;
+        this.path = path;
+        this.args = args;
+    }
+}
+
+export type Item = NativeAlias | LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;

@@ -12,10 +12,10 @@ import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, Refusal } from "@program/targets/refusal";
 import { structName } from "../../layout/class.js";
-import { OutputStructs } from "../../selection/structs.js";
+import type { OutputStructs } from "../../selection/structs.js";
 import { schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
-import { Struct } from "../../tree/item.js";
+import { NativeAlias, Struct } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
@@ -24,11 +24,10 @@ import { trait } from "./interface.js";
 import { kindInterface, kindCallable, kindMap } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, contentType } from "./typing.js";
+import { Forms, contentType, valueType } from "./typing.js";
 
-export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree | Refusal {
+export function emitTypes(program: Program, reach: Reach, forms: Layout, structs: OutputStructs): Tree | Refusal {
     const typesOf = new Forms(program, forms);
-    const structs = new OutputStructs(program, reach);
     let tree = new Tree();
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
@@ -49,7 +48,18 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
         }
         const layout = program.rows.classLayout(type);
         const site = layout === null ? null : siteOf(program, layout.origin);
-        if (layout !== null && layout.form.external !== null) return unsupported("RUST", "external class", site);
+        const path = structs.path(i);
+        if (path !== "") {
+            let args = new IdList<Type>();
+            for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
+                const arg = valueType(tree, typesOf, program.types.argument(type, j));
+                if (arg === null) return unsupported("RUST", "native class type argument", site);
+                args.append(tree.types.add(arg));
+            }
+            const run = tree.types.run(args);
+            tree.items.add(new NativeAlias(structName(type), path, run));
+            continue;
+        }
         const method = releaseMethod(tree, program, forms, reach, type);
         if (is<Refusal>(method)) return method;
         const fields = program.rows.fieldsOf(type);
