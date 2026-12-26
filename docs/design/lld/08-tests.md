@@ -104,6 +104,13 @@ starts another. Check the absence of an active loop at a Rust export.
 
 - **Miri** is a part of the nightly compiler. Use `nightly-2026-12-26` with `miri` and `rust-src` in a separate Rustup and Cargo home. All ordinary builds use the pinned stable toolchain. It is needed for the groups `runtime` and `memory` and for nothing that a user does.
 - Miri is about 100 times slower than a build in the dev profile. So it gets every shared case with a loan, a release, a function value, an interface, a list of owners or a task, and small numbers for the sizes of loops. The complete list runs with `TSONIC_FULL=1`.
+- In Miri, the three deep release walks in `sharing/steps.rs` and
+  `storage/function.rs` use 1,024 nodes. This grows the pending work vector
+  repeatedly. Each walk checks every visit. Native runs still use 300,000
+  or 1,000,000 nodes.
+- Run `events::tests::immediate_exit_runs_once_even_when_the_hook_exits`
+  natively. Miri isolation cannot resolve and start the test executable
+  as a subprocess to inspect its exit status.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
 - **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.

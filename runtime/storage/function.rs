@@ -197,7 +197,8 @@ mod walks {
     fn frame_and_box_share_one_walk() {
         let mut count = 0;
         let mut next = None;
-        for _ in 0..300_000 {
+        let depth = if cfg!(miri) { 1024 } else { 300_000 };
+        for _ in 0..depth {
             let value = Chain { next, visited: &raw mut count };
             next = Some(unsafe {
                 Action::owned(value, &Code { call: |_| {}, release: free_steps::<Chain> })
@@ -209,6 +210,6 @@ mod walks {
             Action::local(storage.at(), value, &Code { call: |_| {}, release: end_steps::<Chain> })
         };
         crate::release_steps(head).unwrap();
-        assert_eq!(count, 300_001);
+        assert_eq!(count, depth + 1);
     }
 }

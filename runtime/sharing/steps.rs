@@ -153,11 +153,12 @@ mod tests {
     fn deep_chain_in_a_list() {
         let mut visited = 0;
         let mut next = None;
-        for _ in 0..1_000_000 {
+        let depth = if cfg!(miri) { 1024 } else { 1_000_000 };
+        for _ in 0..depth {
             next = Some(Block::new(Link { counter: &raw mut visited, next }));
         }
         release_steps(vec![next]).unwrap();
-        assert_eq!(visited, 1_000_000);
+        assert_eq!(visited, depth);
     }
 }
 
@@ -198,11 +199,12 @@ mod erased {
     fn dynamic_dispatch_keeps_the_original_allocation_until_children_end() {
         let mut count = 0;
         let mut chain: Option<Box<dyn View>> = None;
-        for _ in 0..300_000 {
+        let depth = if cfg!(miri) { 1024 } else { 300_000 };
+        for _ in 0..depth {
             chain = Some(Box::new(Node(chain, &raw mut count)));
         }
         release_steps(chain).unwrap();
-        assert_eq!(count, 300_000);
+        assert_eq!(count, depth);
     }
 }
 

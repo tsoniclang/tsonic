@@ -119,6 +119,7 @@ mod tests {
     use std::time::Duration;
 
     #[test]
+    #[cfg_attr(miri, ignore = "starts a subprocess with the current executable")]
     fn immediate_exit_runs_once_even_when_the_hook_exits() {
         const CHILD: &str = "TSONIC_TEST_IMMEDIATE_EXIT";
         if let Ok(mode) = std::env::var(CHILD) {
