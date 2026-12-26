@@ -55,6 +55,8 @@ block before the allocator can be released.
 This arena buys room for eight integers once. Each request advances a
 cursor under a lock. Check the remaining room before adding the count.
 A failed request leaves the cursor and every previous piece intact.
+Two lists can use the arena at the same time because the lock gives each
+request a separate piece.
 
 ```ts {file="arena.ts" target="mojo" entry="main" result="compiles"}
 import {
@@ -99,8 +101,11 @@ export function main(): void {
     list.add(20);
     list.add(22);
     list.reserve(4);
+    let other = unsafe(() => new AllocatedList<int32, Arena>(arena));
+    other.reserve(2);
+    other.add(7);
     const items = list.slice();
-    if (items[0] + items[1] !== 42) {
+    if (items[0] + items[1] !== 42 || other.slice()[0] !== 7) {
         throw new Error("Lost an element");
     }
 }
@@ -108,6 +113,6 @@ export function main(): void {
 
 The first reservation takes two elements. Growing the list takes four
 more and copies the two live values. Returning the first piece does
-nothing, so only two elements remain available. The list keeps the
-arena alive through its final release. The arena returns all eight
+nothing. The second list reserves the last two elements. Both lists
+keep the arena alive through their final releases. The arena returns all eight
 elements to the heap together.
