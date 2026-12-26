@@ -129,9 +129,8 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         const literal = args.count() === 1 && is<TextValue>(tree.expressions.at(args.at(0)));
         const path = literal ? "tsonic_runtime::literal_failure!" : "tsonic_runtime::Failure::new";
         args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-        const parts = tree.expressions.run(args);
-        const made = tree.expressions.add(new Builtin(path, parts, false));
-        return new Assign(frame.name(slot), made);
+        const error = new Builtin(path, tree.expressions.run(args), false);
+        return new Assign(frame.name(slot), tree.expressions.add(error));
     }
     if (is<BuiltInTarget>(target)) {
         if (target.operation.family.same(builtUnknown.family)) {
