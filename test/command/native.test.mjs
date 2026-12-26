@@ -235,3 +235,31 @@ export function main(): void {
     writeFileSync(path, source.replace("System.ReadOnlySpan<string>", "string[]"));
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected System.ReadOnlySpan<string>.*found string\[\]/);
 });
+
+test("a split supplier returns an array of the declared platform owner", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "partial owner "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { rows } from "./catalog";
+export function main(): void {
+    const items = rows();
+    if (items.count !== 1) throw new Error("rows");
+}`);
+    writeFileSync(join(cwd, "src/catalog.ts"), `export declare class Item { private constructor(); }
+export declare function rows(): Item[];`);
+    const op = { thread: "any", requires: "nothing", fails: false, reenters: false, inputs: [] };
+    writeFileSync(join(cwd, "src/catalog.rules.json"), JSON.stringify({
+        Item: { category: "owner", release: "platform" }, "Item.constructor": op, rows: op
+    }));
+    writeFileSync(join(cwd, "src/catalog.cs"), "public static partial class catalog {}");
+    const part = join(cwd, "src/part.cs");
+    const source = `public static partial class catalog {
+    public sealed class Item : System.IDisposable { public void Dispose() {} }
+    public static Item[] rows() => [new Item()];
+}`;
+    writeFileSync(part, source);
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    writeFileSync(part, source.replace("Item[] rows", "System.IDisposable[] rows"));
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected catalog.Item\[\].*found System.IDisposable\[\]/);
+});

@@ -14,6 +14,7 @@ import { projectsAt } from "./setup";
 // resolve npm names a second time or guess the package from its directory.
 export class Providers {
     roots: string[];
+    compile: string[];
     private paths: Map<string, string>;
     private packages: Map<string, string>;
     private projects: Set<string>;
@@ -24,6 +25,7 @@ export class Providers {
 
     constructor() {
         this.roots = [];
+        this.compile = [];
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
         this.projects = new Set<string>();
@@ -36,7 +38,7 @@ export class Providers {
     select(this: mut<Providers>, project: string): string {
         const cached = this.sdk;
         if (cached !== null) return cached.root;
-        const selected = selectedPack(project);
+        const selected = selectedPack(project, this.compile);
         if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
         this.sdk = selected;
         return selected.root;
@@ -99,6 +101,12 @@ export class Providers {
         const name = packageInfo.text("name") + "@" + packageInfo.text("version");
         if (this.projects.add(project)) {
             this.check(app, project, output);
+            let parts: string[] = [];
+            selectedPack(project, parts);
+            for (const part of parts) {
+                this.compile.add(part);
+                this.remember(name + "/" + within(folder, part), part);
+            }
             output.uses(manifest);
             output.uses(project);
             this.remember(name + "/" + within(folder, project), project);

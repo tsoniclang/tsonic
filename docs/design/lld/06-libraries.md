@@ -542,13 +542,13 @@ with exactly one owner of disposal, including on early close.
 ## Native signatures across modules
 
 Bind providers from slots, signatures, arms and type arguments even without calls.
+Inspect SDK Compile items for partial suppliers, excluding prior generated output. An owner array requires its declared CLR element type.
 Fieldless copyable values require public unmanaged non-ref structs. Keep explicit widths and reject positive arrays of unknown stride.
 Bind inputs and result to one SDK symbol in the generated namespace with emitted Types0.cs in scope.
 Report CSHARP_LINK at the declaration with unresolved types or differing modules identified.
 
-For native value constructors read named scalar fields in declaration order. Prepare an independent supplier struct for
-an instance call. Write fields back on all exits only for an exclusive
-receiver. Free functions returning a tuple keep their positional mapping.
+Read named scalar constructor fields in declaration order. Prepare an independent struct for instance calls.
+Write back on all exits only for exclusive receivers. Free functions returning tuples keep positional mapping.
 
 For optional arrays distinguish absence from a present empty array in both
 directions. Convert a successful managed task carrying an array or a CLR

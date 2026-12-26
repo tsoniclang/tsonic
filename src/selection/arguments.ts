@@ -183,8 +183,9 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
     }
     if (program.types.kind(id).same(kindList) && platformOwner(program, program.types.argument(id, 0))) {
         const type = layout.select(program, id);
-        if (type === null || !access.owned()) return null;
-        let result = new Transport(type, foreignType(), 0, "System.IDisposable[]");
+        const owner = ownerName(program, layout, program.types.argument(id, 0));
+        if (type === null || owner === null || !access.owned()) return null;
+        let result = new Transport(type, foreignType(), 0, owner + "[]");
         result.conversion = "Owners";
         return result;
     }

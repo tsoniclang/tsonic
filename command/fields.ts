@@ -9,6 +9,8 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindArray, kindList, kindUnknown } from "@types/domains/domains";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Output } from "@command/output/output";
+import { realpathSync } from "node:fs";
+import { holds } from "@command/settings/paths";
 import { join } from "node:path";
 import { inspectFields } from "../libraries/packages/assets";
 import { referenceVersion, targetFramework } from "../libraries/packages/sdk";
@@ -104,13 +106,23 @@ export class FieldChecks {
     }
 
     file(this: mut<FieldChecks>, path: string, space: string, at: SourceSite): void {
-        if (!this.seen.add(path)) return;
+        if (!this.seen.add(realpathSync(path))) return;
         if (!space.isEmpty) {
             this.rows.add(`${this.paths.count}\t\t${space}\tnamespace`);
             this.sites.add(at);
             this.labels.add(path);
         }
         this.paths.add(path);
+    }
+
+    // SDK projects may split one supplier class across several Compile items.
+    include(this: mut<FieldChecks>, sources: string[], generated: string, output: mut<Output>): void {
+        if (this.paths.count === 0) return;
+        for (const path of sources) {
+            if (holds(generated, path) || !this.seen.add(realpathSync(path))) continue;
+            this.paths.add(path);
+            output.uses(path);
+        }
     }
 
     operations(this: mut<FieldChecks>, program: Program, names: OutputNames, project: CSharpProject): void {

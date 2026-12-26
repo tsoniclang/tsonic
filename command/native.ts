@@ -199,5 +199,6 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             return null;
         }
     }
+    checks.include(providers.compile, plan.output, output);
     return move(checks);
 }

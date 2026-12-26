@@ -35,12 +35,13 @@ export class Project implements ImplicitlyCopyable {
 
 // Evaluate imports, conditions and global.json in the project's directory.
 // Metadata reading and provider validation reuse this selected pack.
-export function selectedPack(project: string): Project {
+export function selectedPack(project: string, sources: mut<string[]>): Project {
     const values = evaluated(project);
     if (values[0].isEmpty) throw new Error("Missing TargetFramework");
     if (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion) {
         throw new Error(`Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`);
     }
+    for (let index: uint32 = 8; index < values.count; index += 1) sources.add(values[index]);
     return new Project(values);
 }
 
