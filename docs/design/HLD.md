@@ -60,7 +60,7 @@ The language is described in the [specification](https://github.com/tsoniclang/t
 
 The [tests](lld/08-tests.md) are part 8.
 
-    export function half(a: mut<int32>): int32 {        pub unsafe fn half(a: &mut i32) -> i32 {
+    export function half(a: mut<int32>): int32 {        pub fn half(a: &mut i32) -> i32 {
         a = a / 2;                                           *a = *a / 2;
         return a;                                            return *a;
     }                                                   }
@@ -69,7 +69,7 @@ The [tests](lld/08-tests.md) are part 8.
 
 **What the Rust compiler checks again.** A variable that is used after a move, released twice or read without a value is an error of `cargo build` (E0382, E0381). It cannot see a forgotten release, nor an owner behind a raw pointer or in a `Space`. There the facts of the shared compiler and the tests of the order of releases are the proof. Loans are different: Rust checks nothing about raw pointers. The shared compiler has proved them. Each rule that keeps the output to the proof has one owner in the code, listed in [part 3](lld/03-loans-and-releases.md#5-rules-for-loans). The tests run the output in Miri, an interpreter for Rust that reports undefined behaviour and memory that is left.
 
-**Every function of the program is `unsafe fn`.** It is right to call only with loans that the shared compiler has proved. An exported function for callers in Rust has a function without `unsafe` in front ([part 1](lld/01-output.md#8-selection)).
+**Generated calls.** The shared compiler proves the loans of internal calls. Generated modules are private to the crate. Ordinary routines use `fn` or `async fn` with an internal `unsafe` block for operations justified by those proofs. Native companions in the crate are trusted to respect this boundary. Rust clients use only selected entries with safe signatures ([part 1](lld/01-output.md#8-selection)). Erased function pointers require an unsafe call with the matching environment. An exported C symbol has its own ABI contract.
 
 **Size of cleanup code.** Each exit runs its releases in the order of the checked plan. Within a run each step appears once. The cost for an exit must grow at most linearly with the number of owners.
 
@@ -102,7 +102,7 @@ When a file changes its owner, one representative operation is followed through 
 | errors | `Result<T, Failure>` with the failure in a block | 17 ns when it fails, against 1,728 ns for a panic (R6) | [4](lld/04-functions.md#11-errors) |
 | a panic of a library | the program ends, with every profile: a guard around each call into a crate | Part 14 of the specification says so. The guard costs nothing (R22). | [6](lld/06-libraries.md#7-links-and-calls) |
 | async functions | `async fn` of Rust | native. A call that is awaited at once needs no block. 22 ns for a wait through 12 levels (R8). | [5](lld/05-tasks-and-threads.md) |
-| generators | an async block that is asked for the next item | `gen` blocks of Rust are not stable. The optimizer removes the block completely in a loop (R10). | [5](lld/05-tasks-and-threads.md#7-sequences) |
+| generators | a scalar cursor for eligible infallible loops, otherwise a suspended future | The cursor retains only loop state. The general form preserves suspension, failure and close paths. | [5](lld/05-tasks-and-threads.md#7-sequences) |
 | constants of numbers and texts, also in classes, arrays and unions | `const` and `static` | native | [2](lld/02-values.md#11-constants) |
 | constants with lists | `LazyLock` | native | [2](lld/02-values.md#11-constants) |
 | interface values | `dyn Trait` | native | [4](lld/04-functions.md#7-interface-values) |

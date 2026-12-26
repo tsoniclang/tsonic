@@ -362,6 +362,8 @@ pub fn put_try<K: Eq + Hash, V: crate::TryRelease>(
     install(map, key, value, V::try_release).unwrap_or(Ok(()))
 }
 
+// The walk owns each entry until its queued work finishes. Enqueue
+// disjoint fields once, key first so the stack releases the value first.
 unsafe impl<K, V: crate::Step> crate::Step for Entry<K, V> {
     unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
         unsafe {
@@ -372,6 +374,8 @@ unsafe impl<K, V: crate::Step> crate::Step for Entry<K, V> {
     }
 }
 
+// Slots and entries are distinct owned fields. The enclosing storage
+// remains live for both. Entries and their children run before slots.
 unsafe impl<K, V: crate::Step> crate::Step for Map<K, V> {
     unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
         unsafe {

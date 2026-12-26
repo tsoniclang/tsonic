@@ -76,10 +76,12 @@ The form depends on the closed type and on the access. It is the same in a varia
 
     export function go(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }
 
-    pub unsafe fn go(a: &mut i32) {
+    pub fn go(a: &mut i32) {
         let p: *mut i32 = &raw mut *a;
-        *p = 5;
+        unsafe { *p = 5; }
     }
+
+The enclosing routine groups these operations in one unsafe block. A raw address may only be used for the path, access and lifetime checked at that operation. Visibility alone supplies none of these facts.
 
 **At a call** a pointer becomes a reference and ends with the call: `scale(&mut *p, 2)`. A place in a variable is lent as `&mut tx`. An input that is a reference is lent on as `&mut *a`.
 
@@ -215,7 +217,7 @@ No second scan of captures or replacement expressions decides failure.
     class Tx { id: int32; log: Log; name: string; @drop close(this: mut<this>): void { … } }
 
     impl Tx {
-        pub unsafe fn release(mut self) -> Result<(), Failure> {
+        pub fn release(mut self) -> Result<(), Failure> {
             let mut pending = None;
             if let Err(next) = Tx::close(&mut self) { pending = Some(next); }
             if let Err(next) = Log::release(self.log) { pending = Some(next); }
@@ -235,7 +237,7 @@ No second scan of captures or replacement expressions decides failure.
         return count;
     }
 
-    pub unsafe fn save(items: &Vec<i32>) -> Result<i32, Failure> {
+    pub fn save(items: &Vec<i32>) -> Result<i32, Failure> {
         let mut tx = Tx::new(1);
         let count: i32;
         'ok_1: {

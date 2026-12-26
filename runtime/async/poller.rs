@@ -26,6 +26,9 @@ pub(crate) struct Kernel {
 #[cfg(target_os = "linux")]
 impl Kernel {
     pub fn new() -> io::Result<Self> {
+        // Creation takes scalar flags and returns fresh descriptors. Both control
+        // and wait receive one live event slot. The kernel copies the numeric
+        // watch token and retains no pointer to the slot.
         let queue = owned(unsafe { libc::epoll_create1(libc::EPOLL_CLOEXEC) })?;
         let wake = owned(unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) })?;
         let kernel = Self { queue, wake };
@@ -56,6 +59,8 @@ impl Kernel {
 #[cfg(target_os = "macos")]
 impl Kernel {
     pub fn new() -> io::Result<Self> {
+        // The pipe has room for both returned descriptors. Adopt only after
+        // success. The fcntl setters take integer flags on those live handles.
         let queue = owned(unsafe { libc::kqueue() })?;
         let mut ends = [-1; 2];
         if unsafe { libc::pipe(ends.as_mut_ptr()) } < 0 { return Err(io::Error::last_os_error()); }
@@ -83,6 +88,7 @@ impl Kernel {
             flags: if add { libc::EV_ADD } else { libc::EV_DELETE },
             fflags: 0, data: 0, udata: id as *mut _,
         };
+        // One initialized change, no output slots. udata is an opaque token.
         let n = unsafe {
             libc::kevent(self.queue.as_raw_fd(), &event, 1, std::ptr::null_mut(), 0, std::ptr::null())
         };
@@ -94,6 +100,8 @@ impl Kernel {
         let timeout = delay.map(|d| libc::timespec {
             tv_sec: d.as_secs().min(i32::MAX as u64) as _, tv_nsec: d.subsec_nanos() as _,
         });
+        // No changes, one writable event, and an optional timeout alive through
+        // the call. Only a positive count initializes the output slot.
         let mut event = std::mem::MaybeUninit::<libc::kevent>::uninit();
         let n = unsafe {
             libc::kevent(self.queue.as_raw_fd(), std::ptr::null(), 0, event.as_mut_ptr(), 1,
@@ -110,6 +118,7 @@ impl Kernel {
     pub fn notify(&self) {
         let one = 1u64.to_ne_bytes();
         loop {
+            // The owned descriptor stays live. The byte count covers exactly one.
             let n = unsafe { libc::write(self.output(), one.as_ptr().cast(), one.len()) };
             if n >= 0 { return; }
             match io::Error::last_os_error().kind() {
@@ -124,6 +133,7 @@ impl Kernel {
         match self.receive(delay) {
             Ok(Some(0)) => {
                 let mut bytes = [0u8; 512];
+                // The descriptor is borrowed and bytes is writable for its full length.
                 unsafe { libc::read(self.wake.as_raw_fd(), bytes.as_mut_ptr().cast(), bytes.len()); }
                 Ok(None)
             }
@@ -215,6 +225,8 @@ pub fn watch(
     if poller.keys.borrow().contains_key(&key) {
         return Err(Failure::new(Text::literal("Descriptor already has a waiter"), "watch"));
     }
+    // F_DUPFD_CLOEXEC takes an integer minimum. Only a successful result
+    // transfers ownership of a new descriptor, never of the supplied fd.
     let copy = owned(unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) }).map_err(failure)?;
     let id = poller.next.get().checked_add(1).unwrap_or_else(|| std::process::abort());
     poller.next.set(id);

@@ -132,6 +132,9 @@ pub fn invoke<T>(f: impl FnOnce() -> Result<i32, Failure>) -> Result<i32, Failur
 pub fn map(items: &[Text], f: impl Fn(&Text) -> Result<Text, Failure>) -> Result<Vec<Text>, Failure> {
     items.iter().map(f).collect()
 }
+// Use the table and address from the same live handle synchronously.
+// The plain callbacks below ignore their null environment and consume
+// owned inputs exactly once. Borrowed inputs never escape.
 fn run(action: &Action) -> Result<(), Failure> {
     unsafe { (action.call())(action.environment()) }
 }
@@ -165,6 +168,8 @@ fn first_call(_: *mut (), action: &Action) -> Result<Forward, Failure> {
 pub fn nested() -> Nested {
     unsafe { Function::plain(&Code { call: first_call, release: nothing }) }
 }
+// later_call owns a boxed Action. This call borrows it only until return.
+// The matching free::<Action> entry consumes it after the last call.
 unsafe fn delayed(at: *mut ()) -> Result<Text, Failure> {
     run(unsafe { &*at.cast::<Action>() })?;
     Ok(Text::literal("called"))

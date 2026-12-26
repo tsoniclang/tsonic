@@ -41,6 +41,9 @@ impl<F> Release for Function<F> {
     fn release(self) { self.try_release().expect("infallible environment release"); }
 }
 
+// Both paths consume the unique handle. Construction paired this pointer
+// with its release entry and storage policy. A queued step reads the
+// handle once and forwards the active walk to the same entry.
 impl<F> TryRelease for Function<F> {
     fn try_release(self) -> Result<(), Failure> { unsafe { (self.code.release)(self.environment, None) } }
 }

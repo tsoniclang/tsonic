@@ -16,6 +16,10 @@ struct Header {
     align: usize,
 }
 
+// Layout::extend aligns the payload after at least one Header. The offset
+// is a multiple of Header alignment even with extra padding. Store the
+// header immediately before the payload and recover the original base
+// with the same extended layout when the caller returns that allocation.
 unsafe impl GlobalAlloc for Checked {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let Ok((full, offset)) = Layout::new::<Header>().extend(layout) else {

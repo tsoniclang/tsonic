@@ -150,8 +150,8 @@ Three places need care:
 
 A function value has two words: the address of its environment, and the address of a table with its code. `runtime/storage/function` has both types:
 
-    pub struct Function<F: 'static> { pub environment: *mut (), pub code: &'static Code<F> }
-    pub struct Code<F: 'static> { pub call: F, pub release: unsafe fn(*mut ()) -> Result<(), Failure>, pub step: Option<Step> }
+    pub struct Function<F: 'static> { environment: *mut (), code: &'static Code<F> }
+    pub struct Code<F: 'static> { pub call: F, pub release: unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure> }
 
 Each function type of the output has a name in `tsonic_types.rs`:
 
@@ -164,13 +164,17 @@ Each function type of the output has a name in `tsonic_types.rs`:
     pub struct add_captures { pub sum: *mut i32 }
     pub unsafe fn add_closure(environment: *mut (), n: i32) -> Result<i32, Failure> {
         let captures = environment.cast::<add_captures>();
-        *(*captures).sum = (*(*captures).sum).wrapping_add(n);
-        Ok(*(*captures).sum)
+        unsafe {
+            *(*captures).sum = (*(*captures).sum).wrapping_add(n);
+            Ok(*(*captures).sum)
+        }
     }
 
-    let mut storage = Space::<add_captures>::new();
-    storage.fill(add_captures { sum: &raw mut sum });
-    let add: Function_1 = Function { environment: storage.address(), code: &Code { call: add_closure, release: nothing, step: None } };
+    let mut storage = core::mem::MaybeUninit::<add_captures>::uninit();
+    let add: Function_1 = unsafe {
+        Function::local(storage.as_mut_ptr(), add_captures { sum: &raw mut sum },
+                        &Code { call: add_closure, release: nothing })
+    };
     each(rows, add)?;
 
 - **The table is a constant.** Rust puts `&Code { … }` with constant fields into static memory, one for each place that makes a function value. No number and no list of all functions is needed.
@@ -185,8 +189,7 @@ Each function type of the output has a name in `tsonic_types.rs`:
   `free::<Environment>`. The unsafe constructors require both entries
   to agree on the erased type and allocation. Rust cannot duplicate the
   owning handle. An indirect call borrows it and passes the environment
-  pointer once. Recursive and fallible releases need the extended
-  entries shown above and remain refused.
+  pointer once. Recursive environments use `end_steps` or `free_steps` to queue children before reclaiming storage. Each release returns its own failure to the caller.
 - **A loan for reading** borrows the two words. The plan of releases says who ends the value. `mut<F>` is a pointer to the variable, because another function can be stored there. A function value has 16 bytes, also in an `Option`.
 - **The environment** is a struct in the module of its closure, with a field for each capture: a value, or a loan as in a field of a class. The field number is the capture position. An owned capture uses the
   field address directly as manual storage. A move reads the selected
@@ -444,7 +447,7 @@ After an empty match `findAll`, `replaceAll` and `split` go on by one character.
         return sum;
     }
 
-    pub unsafe fn total(rows: &[i32], limit: i32) -> Result<i32, Failure> {
+    pub fn total(rows: &[i32], limit: i32) -> Result<i32, Failure> {
         let mut sum: i32 = 0;
         let mut i = 0u32;
         while i < rows.len() as u32 {

@@ -83,6 +83,9 @@ pub fn release_steps<T: Step>(value: T) -> Result<(), Failure> {
     let mut value = ManuallyDrop::new(value);
     let mut steps = Steps(Vec::new());
     let mut pending = unsafe { T::step(&raw mut *value, &mut steps) };
+    // The root stays in ManuallyDrop until the stack drains. Each producer
+    // pairs an address with its typed action and schedules backing storage
+    // below the actions that still use it.
     while let Some(work) = steps.0.pop() {
         let result = unsafe { (work.run)(work.at, work.next, &mut steps) };
         remember(&mut pending, result);
@@ -90,6 +93,8 @@ pub fn release_steps<T: Step>(value: T) -> Result<(), Failure> {
     pending
 }
 
+// Only the active payload is initialized. Transfer its single visit
+// to the stack and leave the enclosing option undropped.
 unsafe impl<T: Step> Step for Option<T> {
     unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
         if let Some(item) = unsafe { &mut *at } {
@@ -100,6 +105,8 @@ unsafe impl<T: Step> Step for Option<T> {
 }
 
 // Retain one cursor for a whole sequence of elements, even for a wide array.
+// The first next elements are initialized. The queued continuation
+// excludes the last element before that element is handed to visit.
 unsafe fn elements<T: Step>(at: *mut (), next: usize, steps: &mut Steps) -> Result<(), Failure> {
     if next > 1 {
         steps.0.push(Work { at, next: next - 1, run: elements::<T> });
@@ -120,6 +127,8 @@ unsafe impl<T: Step> Step for Vec<T> {
     unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
         let items = unsafe { &mut *at };
         let len = items.len();
+        // Transfer all initialized elements to the walk. No resize follows.
+        // The empty vector is dropped last, keeping its allocation live.
         unsafe { items.set_len(0) };
         let base = items.as_mut_ptr();
         unsafe {
