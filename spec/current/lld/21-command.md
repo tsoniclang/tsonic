@@ -470,7 +470,7 @@ directory under `.temp` each time. Require one exact version across all
 fourteen archives per host. The launcher, both backend wrappers and the
 nine libraries are identical on both hosts. With the two native commands
 per host this gives sixteen distinct packages. Use `launcher/README.md`
-for `tsonic`, the six files in `launcher/readmes` for the backends and
+for `tsonic`, the files in `launcher/readmes/javascript` and `launcher/readmes/mojo` for the backends and
 their native commands, and each library's own `README.md` for that library.
 A trial can start while one native compiler still builds
 by giving `-` for that installation. This trial includes the launcher,

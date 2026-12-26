@@ -68,10 +68,9 @@ function stage(key, project, installation) {
     includeDistribution(binary, release, source, join(root, "tsonic"));
     relocate(binary, executable);
     stageBinary(binary, key, version, host);
-    for (const folder of [backend, binary]) {
-        const name = basename(manifest(folder).name);
-        copyFileSync(join(launcher, "readmes", name + ".md"), join(folder, "README.md"));
-    }
+    const descriptions = join(launcher, "readmes", basename(manifest(backend).name));
+    copyFileSync(join(descriptions, "backend.md"), join(backend, "README.md"));
+    copyFileSync(join(descriptions, suffix(host) + ".md"), join(binary, "README.md"));
     return [backend, binary];
 }
 
