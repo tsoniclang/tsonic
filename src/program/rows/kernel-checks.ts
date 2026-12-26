@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -96,23 +97,52 @@ export class KernelAccess implements ImplicitlyCopyable {
 }
 
 export class KernelPlan {
-    queries: List<string>;
+    queries: List<FeatureUse>;
     guards: List<FeatureGuard>;
     requirements: List<FeatureUse>;
     fields: List<CaptureField>;
     accesses: List<KernelAccess>;
 
     constructor() {
-        this.queries = createList<string>();
+        this.queries = createList<FeatureUse>();
         this.guards = createList<FeatureGuard>();
         this.requirements = createList<FeatureUse>();
         this.fields = createList<CaptureField>();
         this.accesses = createList<KernelAccess>();
     }
 
-    query(this: mut<KernelPlan>, name: string): void {
-        for (let i: uint32 = 0; i < rowCount(this.queries); i += 1) if (rowAt(this.queries, i) === name) return;
-        appendRow(this.queries, name);
+    query(this: mut<KernelPlan>, name: string, guard: uint32): void {
+        for (let i: uint32 = 0; i < rowCount(this.queries); i += 1) {
+            const use = rowAt(this.queries, i);
+            if (use.name === name && use.guard === guard) return;
+        }
+        appendRow(this.queries, new FeatureUse(name, guard));
+    }
+
+    // Zero is unanswered. Only one enabled occurrence of a name supplies the answer.
+    answer(answers: Uint32Vector, name: string): boolean | null {
+        for (let i: uint32 = 0; i < rowCount(this.queries); i += 1) {
+            if (answers.at(i) !== 0 && rowAt(this.queries, i).name === name) return answers.at(i) === 1;
+        }
+        return null;
+    }
+
+    enabled(answers: Uint32Vector, guard: uint32): boolean {
+        for (let current = guard; current !== 0; ) {
+            const test = rowAt(this.guards, current - 1);
+            const answer = this.answer(answers, test.name);
+            if (answer === null || answer !== test.positive) return false;
+            current = test.outer;
+        }
+        return true;
+    }
+
+    question(answers: Uint32Vector): uint32 | null {
+        for (let i: uint32 = 0; i < rowCount(this.queries); i += 1) {
+            const use = rowAt(this.queries, i);
+            if (this.answer(answers, use.name) === null && this.enabled(answers, use.guard)) return i;
+        }
+        return null;
     }
 
     // Null means that two enclosing tests require opposite answers to the same question.

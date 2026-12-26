@@ -1,3 +1,4 @@
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Inputs, resultOf } from "../../core/bodies/inputs.js";
 import { blocksOf } from "../../core/bodies/walk.js";
@@ -11,7 +12,7 @@ import { Block } from "../../core/storage/block.js";
 import { AbsentConstant, AggregateConstant, FilledConstant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { issueKERNEL01, issueKERNEL02, issueKERNEL06 } from "../../diagnostics/codes.js";
-import { chargePublication } from "../../diagnostics/dimensions.js";
+import { chargePublication, chargeSpecialization } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
@@ -71,6 +72,24 @@ function permitted(program: Program, operation: Operation): boolean {
 }
 
 // The calls in a body use that body's static bindings. The storage path and feature guard also depend on its caller.
+// The emitter writes a separate closed kernel for each reachable set of answers.
+function variants(plan: KernelPlan, answers: mut<Uint32Vector>, depth: uint32, site: Span, reports: mut<Reports>): boolean {
+    if (!reports.checkDepth(chargeSpecialization, depth, site)) return false;
+    if (!reports.admitWork(chargePublication, rowCount(plan.queries), site)) return false;
+    const index = plan.question(answers);
+    if (index === null) {
+        if (reports.takeInstance()) return true;
+        reports.instanceLimit(site, createList<Span>());
+        return false;
+    }
+    answers.replace(index, 1);
+    if (!variants(plan, answers, depth + 1, site, reports)) return false;
+    answers.replace(index, 2);
+    if (!variants(plan, answers, depth + 1, site, reports)) return false;
+    answers.replace(index, 0);
+    return true;
+}
+
 class Inspection {
     private visits: origins<Visits, program | bindings>;
     private types: origins<DeviceTypes, program>;
@@ -168,7 +187,7 @@ class Inspection {
         if (role === "has" || role === "fail") {
             const name = instance.checks.literal(id);
             if (name === null) return this.visits.refuse(issueKERNEL06, origin, index, reports);
-            if (role === "has") this.types.plan.query(name);
+            if (role === "has") this.types.plan.query(name, guard);
         } else if (role === "read" || role === "write" || role === "cells") {
             const input: uint32 = item.signature.receiver ? 1 : 0;
             if (input >= op.inputs.count) return this.visits.refuse(issueKERNEL02, origin, index, reports);
@@ -224,7 +243,11 @@ class Inspection {
         for (let index: uint32 = 0; index < this.visits.count(); index += 1) {
             if (!this.visit(program, index, reports)) return false;
         }
-        return uniform(this.visits, reports);
+        if (!uniform(this.visits, reports)) return false;
+        const size = rowCount(this.types.plan.queries);
+        if (size === 0) return true;
+        let answers = zeros(size);
+        return variants(this.types.plan, answers, 0, this.visits.site(0), reports);
     }
 
     finish(this: owned<Inspection>): KernelPlan {
