@@ -17,9 +17,8 @@ const npm = (cwd, command, ...args) => execFileSync("npm",
     [command, "--ignore-scripts", "--offline", "--no-audit", "--no-fund", ...args], { cwd, encoding: "utf8" });
 
 // A local compiler reports every invocation and can fail or wait for a signal.
-function packages(key) {
-    const backend = join(work, key), binary = backend + "-binary";
-    stageBackend(backend, key, version);
+function compiler(key, row) {
+    const binary = join(work, key + "-" + suffix(row));
     mkdirSync(join(binary, "bin"), { recursive: true });
     writeFileSync(join(binary, "bin/tsonic-" + key), `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -35,15 +34,26 @@ if (process.env.TEST_WAIT) {
     if (process.env.TEST_STOP === key) process.exitCode = 77;
 }
 `);
-    stageBinary(binary, key, version, host);
-    return [pack(backend, work), pack(binary, work)];
+    stageBinary(binary, key, version, row);
+    return pack(binary, work);
+}
+
+// An offline lock needs local metadata for every optional host, including those npm filters out.
+function packages(key) {
+    const backend = join(work, key);
+    stageBackend(backend, key, version);
+    const binaries = hosts.map(row => [targets.get(key) + "-" + suffix(row), "file:" + compiler(key, row)]);
+    return { name: targets.get(key), backend: pack(backend, work), binaries };
 }
 
 const js = packages("js"), mojo = packages("mojo");
-function project(...files) {
+function project(...packages) {
     const folder = mkdtempSync(join(work, "example "));
-    writeFileSync(join(folder, "package.json"), '{"private":true}');
-    npm(folder, "install", archive, ...files);
+    const dependencies = { tsonic: "file:" + archive };
+    for (const pkg of packages) dependencies[pkg.name] = "file:" + pkg.backend;
+    const optionalDependencies = Object.fromEntries(packages.flatMap(pkg => pkg.binaries));
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies, optionalDependencies }));
+    npm(folder, "install");
     return folder;
 }
 
@@ -76,7 +86,7 @@ test("launcher options need no backend or project", () => {
 });
 
 test("one backend, the packed bin link, a workspace and another install from the lock", () => {
-    const cwd = project(...js);
+    const cwd = project(js);
     assert.deepEqual(reports(run(cwd, ["new", "--library", "a b"])), [["js", cwd, ["new", "--library", "a b"], "note"]]);
     npm(cwd, "ci");
     const inner = join(cwd, "subfolder");
@@ -87,7 +97,7 @@ test("one backend, the packed bin link, a workspace and another install from the
 });
 
 test("both settings forms preserve order, arguments, environment, streams and the first failing exit", () => {
-    const cwd = project(...js, ...mojo);
+    const cwd = project(js, mojo);
     assert.equal(run(cwd, ["new"]).status, 2);
     assert.equal(reports(run(cwd, ["new", "mojo"]))[0][0], "mojo");
     configure(cwd, { mojo: {}, js: {} });
@@ -108,7 +118,7 @@ test("both settings forms preserve order, arguments, environment, streams and th
 });
 
 test("all targets must be installed before the first compiler starts", () => {
-    const cwd = project(...js);
+    let cwd = project(js);
     configure(cwd, ["js", "mojo"]);
     for (const key of ["js", "mojo"]) writeFileSync(join(cwd, key + ".out"), "previous");
     function refused(pattern) {
@@ -119,9 +129,12 @@ test("all targets must be installed before the first compiler starts", () => {
         for (const key of ["js", "mojo"]) assert.equal(read(join(cwd, key + ".out")), "previous");
     }
     refused(/Target mojo requires @tsonic\/mojo/);
-    npm(cwd, "install", "--omit=optional", mojo[0]);
+    cwd = project(js, mojo);
+    npm(cwd, "ci", "--omit=optional");
+    configure(cwd, ["js", "mojo"]);
+    for (const key of ["js", "mojo"]) writeFileSync(join(cwd, key + ".out"), "previous");
     refused(/--include=optional.*--omit=optional/);
-    npm(cwd, "install", mojo[1]);
+    npm(cwd, "ci", "--include=optional");
     const folder = join(cwd, "node_modules", targets.get("mojo") + "-" + suffix(host));
     const path = join(folder, "package.json"), data = JSON.parse(read(path));
     writeFileSync(path, JSON.stringify({ ...data, version: "0.1.2" }));
@@ -166,7 +179,7 @@ test("one table sets dependency versions, host filters and selection errors", ()
 });
 
 test("signals reach the active process and preserve its termination", { timeout: 30000 }, async () => {
-    const cwd = project(...js, ...mojo);
+    const cwd = project(js, mojo);
     configure(cwd, ["js", "mojo"]);
     for (const [signal, wait] of [["SIGTERM", "take"], ["SIGINT", "pass"], ["SIGTERM", "pass"], ["SIGHUP", "pass"]]) {
         const child = spawn(command(cwd), ["build"], { cwd, env: { ...process.env, TEST_WAIT: wait }, timeout: 5000 });
