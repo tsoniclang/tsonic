@@ -248,3 +248,25 @@ test("a closed native call cannot also inherit a declaration link", () => {
     }
     assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
 });
+
+test("the same native declaration receives distinct explicit type arguments", () => {
+    const edge = input("edge", "export declare function size<T>(): int32;");
+    const facts = { fails: false, thread: "any", requires: "nothing", types: [{ takes: "plain" }], inputs: [] };
+    edge.named = [{ name: "size", id: "edge#size", facts }];
+    const entry = input("entry", 'import { size } from "./edge"; export function bytes(): int32 { return size<int32>() + size<uint8>(); }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    assert.equal(api.externals(checked.program).length, 2);
+    for (let site = 0; site < 2; site++) {
+        api.linkInstance(options, site, "native::size");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", false);
+    }
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /native::size::<i32>\(\)/);
+    assert.match(root, /native::size::<u8>\(\)/);
+});

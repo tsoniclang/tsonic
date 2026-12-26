@@ -1,3 +1,4 @@
+import type { Type } from "./type.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Literal } from "./literal.js";
@@ -253,18 +254,28 @@ export class Adapt implements ImplicitlyCopyable {
     }
 }
 
+export class ForeignName implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly actuals: Run<Type>;
+
+    constructor(path: string, actuals: Run<Type>) {
+        this.path = path;
+        this.actuals = actuals;
+    }
+}
+
 export class Foreign implements ImplicitlyCopyable {
     readonly waits: boolean;
     readonly error: string;
     readonly site: string;
-    readonly path: string;
+    readonly target: ForeignName;
     readonly inputs: Run<Expression>;
 
-    constructor(path: string, inputs: Run<Expression>, error: string, site: string, waits: boolean) {
+    constructor(target: ForeignName, inputs: Run<Expression>, error: string, site: string, waits: boolean) {
         this.waits = waits;
         this.error = error;
         this.site = site;
-        this.path = path;
+        this.target = target;
         this.inputs = inputs;
     }
 }

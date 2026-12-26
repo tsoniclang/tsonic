@@ -3,6 +3,7 @@ import { quoted } from "@command/output/json";
 import { Plan } from "@command/project/plan";
 import { forward } from "@command/settings/paths";
 import { rowAt, rowCount } from "@platform/list";
+import { ExternalId } from "@core/storage/key";
 import { External } from "@program/rows/boundary";
 import { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -17,7 +18,7 @@ import { compare, Declaration, installed } from "../libraries/native";
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
-import { externalClasses, linkClass, linkMarker, linkFunction, linkValue, linkNeeds } from "../src/index";
+import { externalClasses, linkClass, linkMarker, linkInstance, linkValue, linkNeeds } from "../src/index";
 
 export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
     const entries = selectExports(program, options);
@@ -41,14 +42,12 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
         const link = reader.find(site.id);
         if (link !== null) linkClass(options, site.id, link.path);
     }
-    let seen = new Set<string>();
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const row = program.rows.externals.at(reach.externals.at(i));
-        const id = row.rules.id;
-        if (!seen.add(id)) continue;
-        const link = reader.find(id);
-        if (link !== null) supply(options, id, link);
-        else files.resolve(plan, program, row, options, output);
+        const key = reach.externals.at(i);
+        const row = program.rows.externals.at(key);
+        const link = reader.find(row.rules.id);
+        if (link !== null) supply(options, key, link);
+        else files.resolve(plan, program, key, options, output);
     }
     return files.lines.join("\n");
 }
@@ -173,7 +172,8 @@ class NativeFiles {
         }
     }
 
-    resolve(plan: Plan, program: Program, row: External, options: mut<RustOptions>, output: mut<Output>): void {
+    resolve(plan: Plan, program: Program, key: ExternalId, options: mut<RustOptions>, output: mut<Output>): void {
+        const row = program.rows.externals.at(key);
         const site = siteOf(program, row.origin);
         const path = plan.native(site.instance, site.source);
         if (path === null) return;
@@ -183,12 +183,12 @@ class NativeFiles {
         const matched = compare(lib, wanted);
         const link: borrow<Link | null> = matched.link;
         if (link === null) output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", matched.error);
-        else supply(options, row.rules.id, link);
+        else supply(options, key, link);
     }
 }
 
-function supply(options: mut<RustOptions>, id: string, link: Link): void {
-    linkFunction(options, id, link.path);
+function supply(options: mut<RustOptions>, key: ExternalId, link: Link): void {
+    linkInstance(options, key.position, link.path);
     for (const value of link.conversions) linkValue(options, value);
     linkNeeds(options, link.error, link.waits);
 }

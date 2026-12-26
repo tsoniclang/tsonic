@@ -11,12 +11,12 @@ import { externalName } from "../../selection/names.js";
 import { CallbackInput, callback } from "./callback.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
-import { Adapt, type Expression, Foreign, Launch, Variable } from "../../tree/expression.js";
+import { Adapt, type Expression, Foreign, ForeignName, Launch, Variable } from "../../tree/expression.js";
 import { Effects, Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { Parameter } from "../../tree/type.js";
-import { Forms, contentType } from "../types/typing.js";
+import { Parameter, type Type } from "../../tree/type.js";
+import { Forms, contentType, valueType } from "../types/typing.js";
 import { children, convert, Side } from "./conversion.js";
 
 // One wrapper per closed external function. Callers retain the signature
@@ -46,7 +46,9 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     if (result === null) return unsupported("RUST", "native result", site);
     const args = tree.expressions.run(argumentsList);
     const place = placeText(program, external.origin);
-    const raw = tree.expressions.add(new Foreign(link.path, args, link.error, place, link.waits));
+    const target = foreignName(tree, forms, id, link.path);
+    if (target === null) return unsupported("RUST", "native type argument", site);
+    const raw = tree.expressions.add(new Foreign(target, args, link.error, place, link.waits));
     const inner = result.inner;
     const payload = link.waits && inner !== null ? tree.types.at(inner) : result;
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;
@@ -77,4 +79,16 @@ function argument(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: st
     const end = at === null ? null : scalarAt(text, unitLength(text) - 1);
     if (at !== null && (rowCount(items) === 0 || end === null || end !== 41)) return null;
     return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items));
+}
+
+// Use the closed arguments even when none of the data inputs names T.
+function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, path: string): ForeignName | null {
+    const actuals = forms.program.rows.externals.at(id).application.actuals;
+    let types = new IdList<Type>();
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        const type = valueType(tree, forms, forms.program.rows.pool.at(actuals, i));
+        if (type === null) return null;
+        types.append(tree.types.add(type));
+    }
+    return new ForeignName(path, tree.types.run(types));
 }

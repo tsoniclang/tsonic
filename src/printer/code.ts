@@ -1,3 +1,4 @@
+import { printType } from "./types.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
@@ -156,7 +157,16 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     if (is<Foreign>(row)) {
         if (row.waits) out.text("tsonic_runtime::native_future(");
         out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
-        out.text(row.path);
+        out.text(row.target.path);
+        const actuals = row.target.actuals;
+        if (actuals.count !== 0) {
+            out.text("::<");
+            for (let i: uint32 = 0; i < actuals.count; i += 1) {
+                if (i !== 0) out.text(", ");
+                printType(out, tree, tree.types.at(tree.types.item(actuals, i)));
+            }
+            out.text(">");
+        }
     } else if (is<Builtin>(row)) out.text(row.path);
     else {
         out.text("crate::");
