@@ -1,3 +1,4 @@
+import { decimal } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Cursor } from "../tree/routine.js";
 import { Declare } from "../tree/statement.js";
@@ -54,9 +55,7 @@ function construct(out: mut<Writer>, tree: Tree, row: Cursor): void {
     out.text(name);
     out.text(" { Cursor_");
     out.text(name);
-    out.text(" { phase: Phase_");
-    out.text(name);
-    out.text("::New, ");
+    out.text(" { started: false, ");
     fields(out, tree, row.locals, "default");
     fields(out, tree, args, "args");
     out.text(" } }");
@@ -71,20 +70,20 @@ function construct(out: mut<Writer>, tree: Tree, row: Cursor): void {
     out.text(name);
     out.text("_cursor(");
     fields(out, tree, args, "args");
-    out.text("); tsonic_runtime::sequence::cursor(move || state.next()) }");
+    out.text("); tsonic_runtime::sequence::cursor(move || Ok(state.next())) }");
     out.line();
 }
 
 function advance(out: mut<Writer>, tree: Tree, row: Cursor): void {
     const routine = row.routine;
-    out.text("#[inline] pub(crate) fn next(&mut self) -> Result<Option<");
+    out.text("#[inline] pub(crate) fn next(&mut self) -> Option<");
     printType(out, tree, row.element);
-    out.text(">, tsonic_runtime::Failure> { unsafe {");
-    out.depth += 1;
+    out.text("> { loop { if let Some(value) = self.step()? { return Some(value); } } }");
     out.line();
-    out.text("use self::Phase_");
-    out.text(routine.name);
-    out.text(" as Phase;");
+    out.text("#[inline] fn step(&mut self) -> Option<Option<");
+    printType(out, tree, row.element);
+    out.text(">> { unsafe {");
+    out.depth += 1;
     out.line();
     const body = routine.body;
     let i: uint32 = 0;
@@ -97,26 +96,29 @@ function advance(out: mut<Writer>, tree: Tree, row: Cursor): void {
     fields(out, tree, row.locals, "restore");
     out.line();
     out.cursor = true;
-    out.text("match self.phase { Phase::Done => return Ok(None), Phase::New => {");
+    out.text("if !self.started {");
     while (i < row.index) {
         statement(out, tree, tree.statement(body, i));
         i += 1;
     }
-    out.text("}, Phase::Resume => ");
+    out.text("} else ");
     block(out, tree, row.loop.step);
-    out.text(" }");
     out.line();
-    out.text("let item = 'produced: {");
-    statement(out, tree, row.loop);
-    out.text(" None };");
+    out.text("let item = 'produced: { 'outer");
+    out.text(decimal(row.loop.label));
+    out.text(": { 'step");
+    out.text(decimal(row.loop.label));
+    out.text(": ");
+    block(out, tree, row.loop.body);
+    out.text(" break 'produced Some(None); } None };");
     out.cursor = false;
     out.line();
     fields(out, tree, routine.inputs, "save");
     fields(out, tree, row.locals, "save");
     out.line();
-    out.text("self.phase = if item.is_some() { Phase::Resume } else { Phase::Done };");
+    out.text("self.started = true;");
     out.line();
-    out.text("Ok(item)");
+    out.text("item");
     out.depth -= 1;
     out.line();
     out.text("} }");
@@ -124,15 +126,9 @@ function advance(out: mut<Writer>, tree: Tree, row: Cursor): void {
 
 export function cursor(out: mut<Writer>, tree: Tree, row: Cursor): void {
     const name = row.routine.name;
-    out.text("enum Phase_");
-    out.text(name);
-    out.text(" { New, Resume, Done }");
-    out.line();
     out.text("pub(crate) struct Cursor_");
     out.text(name);
-    out.text(" { phase: Phase_");
-    out.text(name);
-    out.text(", ");
+    out.text(" { started: bool, ");
     fields(out, tree, row.routine.inputs, "field");
     fields(out, tree, row.locals, "field");
     out.text("}");

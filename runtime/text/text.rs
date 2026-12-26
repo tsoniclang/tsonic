@@ -139,6 +139,7 @@ pub fn join(parts: &[&str]) -> Text {
     result
 }
 
+#[inline]
 pub fn separated<T: std::borrow::Borrow<Text>>(parts: &[T], separator: &Text) -> Text {
     let Some((first, rest)) = parts.split_first() else { return Text::literal(""); };
     let first = first.borrow();

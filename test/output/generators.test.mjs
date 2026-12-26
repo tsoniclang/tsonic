@@ -94,9 +94,9 @@ test("a local scalar cursor steps after a conditional yield and an escaping one 
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /Phase::Resume => \{/);
+    assert.match(code, /fn next\(&mut self\) -> Option<i32>/);
     assert.match(code, /crate::m\d+::f\d+_cursor\(/);
-    assert.match(code, /sequence::cursor\(move \|\| state.next\(\)\)/);
+    assert.match(code, /sequence::cursor\(move \|\| Ok\(state.next\(\)\)\)/);
     assert.doesNotMatch(code, /items\.give|async move/);
 });
 
@@ -112,5 +112,5 @@ test("a yield followed by work or protected by finally retains its close path", 
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.equal(code.match(/items\.give\(/g)?.length, 3);
-    assert.doesNotMatch(code, /Phase::Resume/);
+    assert.doesNotMatch(code, /fn step\(&mut self\)/);
 });

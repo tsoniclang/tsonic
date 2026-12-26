@@ -179,14 +179,14 @@ export class ReadItem implements ImplicitlyCopyable {
     readonly source: Id<Binding>;
     readonly target: Id<Binding>;
     readonly end: Block;
-    readonly waits: boolean;
+    readonly mode: string;
     readonly fails: boolean;
 
-    constructor(source: Id<Binding>, target: Id<Binding>, end: Block, waits: boolean, fails: boolean) {
+    constructor(source: Id<Binding>, target: Id<Binding>, end: Block, mode: string, fails: boolean) {
         this.source = source;
         this.target = target;
         this.end = end;
-        this.waits = waits;
+        this.mode = mode;
         this.fails = fails;
     }
 }

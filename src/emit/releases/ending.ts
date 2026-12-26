@@ -247,7 +247,7 @@ export class Ending {
         const closing = is<Offer>(statement);
         const shortening = this.exits.shortensThrows(id);
         const fallible = closing || shortening || code.facts.operations.at(id).fails && (is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
-        const suspends = closing || is<Await>(op) || (is<ReadItem>(statement) && statement.waits);
+        const suspends = closing || is<Await>(op) || (is<ReadItem>(statement) && statement.mode === "async");
         if (previous === 0 && !this.needed(id) && !fallible && !leaves && !suspends) return statement;
         let before = new IdList<Statement>();
         const replacing = this.exits.replacedThrows(id);

@@ -141,7 +141,8 @@ export class Writer {
             let rows = new IdList<Statement>();
             const refused = this.write(tree, program, code, op.end, rows);
             if (refused !== null) return refused;
-            return new ReadItem(source, this.frame.name(op.result), tree.block(rows), op.waits, code.facts.operations.at(id).fails);
+            const mode = this.suspension.cursors.at(op.sequence.position) !== 0 ? "cursor" : op.waits ? "async" : "sync";
+            return new ReadItem(source, this.frame.name(op.result), tree.block(rows), mode, code.facts.operations.at(id).fails);
         }
         if (is<Begin>(op)) {
             const fields = program.rows.fieldsOf(op.type);

@@ -255,8 +255,12 @@ ends has one resumption point. `emit/control/cursor.ts` checks the verified
 body. Inputs and locals are owned numbers or booleans. A temporary loan
 cannot cross a yield. The setup, loop and step have no failure, user
 release or finalizer. `printer/cursor.ts` writes a struct with the scalar
-state and three phases. New runs the setup on the first request. Resume
-performs the delayed step before reentering the loop. Done returns no item.
+state and a start flag. The first step runs setup. Every later step
+performs the delayed update before reentering the loop. A step returns
+`None` at the end, `Some(None)` for a skipped iteration and
+`Some(Some(value))` at a yield. The concrete `next` skips empty
+iterations and returns `Option<T>`. End consumes the cursor. The erased
+owner adds the ordinary success result and remembers exhaustion.
 Closing the state does no work. No producer operation runs at construction.
 
 For a direct call, `Frames.inside` establishes placement and `Stays.holders`

@@ -355,7 +355,13 @@ function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | n
     if (stored) out.text("(*");
     out.text(binding(tree, row.source));
     if (stored) out.text(")");
-    out.text(row.waits ? ".next().await" : ".next()");
+    out.text(row.mode === "async" ? ".next().await" : ".next()");
+    if (row.mode === "cursor") {
+        out.text(" { Some(value) => value, None => ");
+        block(out, tree, row.end);
+        out.text(manual ? " });" : " };");
+        return;
+    }
     out.text(" { Ok(Some(value)) => value, Ok(None) => ");
     block(out, tree, row.end);
     out.text(", Err(error) => { ");
@@ -376,9 +382,9 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer, closed: Block | null): 
     const value = row.value;
     if (out.cursor) {
         if (value !== null) {
-            out.text("break 'produced Some(");
+            out.text("break 'produced Some(Some(");
             expression(out, tree, value);
-            out.text(");");
+            out.text("));");
         }
         return;
     }
