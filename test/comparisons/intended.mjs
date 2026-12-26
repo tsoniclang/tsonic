@@ -1,7 +1,7 @@
 import { intended as cases } from "../cases/comparison/intended.mjs";
 
 const section = "high-level design, section 11";
-const union = "Code outside cannot tell the arms of such a union apart, so the export is refused (JS_ENTRY, design of the output, section 5).";
+const union = "Code outside cannot tell the arms of such a union apart, so the export is refused (JS_EXPORT, design of the output, section 5).";
 
 // Projects for which 0.2.0 does something else on purpose: the name and the reason. A case is listed with the cases.
 const projects = new Map([

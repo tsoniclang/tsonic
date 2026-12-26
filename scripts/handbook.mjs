@@ -123,7 +123,7 @@ function described(sources, output) {
 const caller = `import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const library = {};
-for (const { module, name } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).entries) {
+for (const { module, name } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).exports) {
     library[name] = (await import("./out/js/" + module))[name];
 }
 const outcome = JSON.parse(process.argv[2]);

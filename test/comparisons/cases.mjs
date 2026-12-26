@@ -8,7 +8,8 @@ function client(calls) {
 // 0.2.0 has the name of a failure where the language has a text now.
 const faults = ${JSON.stringify(faults)};
 import { callAll } from ${JSON.stringify(emitted)};
-const { entries } = JSON.parse(readFileSync("out/manifest.json", "utf8"));
+// The same client runs against both versions. The runner checks the key for that compiler.
+const { entries: released, exports: entries = released } = JSON.parse(readFileSync("out/manifest.json", "utf8"));
 const outcome = value => typeof value?.take !== "function" ? value
     : new Promise((resolve, reject) => value.take(({ ok, value: result }) => ok ? resolve(result) : reject(result)));
 const results = await callAll({ folder: "out", exports: entries, outcome }, ${JSON.stringify(calls)});

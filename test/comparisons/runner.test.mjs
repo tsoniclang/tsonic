@@ -121,7 +121,7 @@ test("an output runs with the files beside it, and the name of the first module 
     await mkdir(".temp", { recursive: true });
     const folder = await mkdtemp(resolve(".temp/output-"));
     await mkdir(join(folder, "out"));
-    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ entries: [{ name: "f", module: "module7.mjs" }] }));
+    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ exports: [{ name: "f", module: "module7.mjs" }] }));
     await writeFile(join(folder, "out/module7.mjs"), "export const f = () => 42;\n");
     const files = { "a.mjs": 'import { f } from "./out/@entry"; console.log(f());', "b.mjs": 'throw new RangeError("no");' };
     const runs = await runAll(folder, { files, runs: [{ arguments: ["a.mjs"] }, { arguments: ["b.mjs"] }] });
@@ -133,7 +133,7 @@ test("a project observes each result in call order, including tasks and failures
     const folder = await mkdtemp(resolve(".temp/client-"));
     await mkdir(join(folder, "out"));
     const entries = ["value", "task", "fail", "nothing"].map(name => ({ name, module: "module0.mjs" }));
-    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ entries }));
+    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ exports: entries }));
     await writeFile(join(folder, "out/module0.mjs"), `
         let state = 0;
         export function value(n) { return state + n; }
