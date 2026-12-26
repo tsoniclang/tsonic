@@ -330,6 +330,31 @@ editor settings. The author sets up the platform project separately.
 `new` invokes no platform tool and neither writes nor updates package
 manifests, platform settings or tasks.
 
+### Editor declarations
+
+The launcher package supplies `types/index.d.ts`. Select only `tsonic` in
+`compilerOptions.types`. Supply the fundamental TypeScript interfaces in
+that file and omit the ambient browser and JavaScript libraries. In
+particular a Tsonic Map has its own methods. Model numeric widths as
+numbers and access modes as the underlying type. The editor cannot
+verify moves, loans, widths or target capabilities. The shared compiler
+remains the authority for those checks.
+
+Use no emit, modern module syntax and bundler resolution so source imports
+may omit the suffix. Preserve the selected target suffix first. Map
+`node:*` to the target's installed node package sources, `js:*` to its
+globals package and `gpu:*` to the GPU package. Map installed source
+packages to their src entry. Give package subpaths their explicit source
+mapping where needed. A package whose import name differs from its npm
+name needs its own mapping. Never add an ambient wildcard module, guess a
+runtime operation or change compiler lookup to make TypeScript accept a
+program. Keep existing user settings unchanged.
+
+Check the handbook with the installed TypeScript checker. Count standalone
+examples separately from sketches and expected refusals. Record incompatible
+syntax and type rules, including operators, overload bodies and fixed array
+types. Report diagnostics in library implementations separately.
+
 After listing the files, `tsonic new <target>` prints the same instructions as
 `tsonic help <target>`. Help reads no project, runs no platform tool and writes
 no files. The shared command tells the author to set up the platform project,

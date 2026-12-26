@@ -63,7 +63,7 @@ fixture with the named definitions in scope, not ambient globals.
    A field has no initializer in its declaration (`SYN03`). The constructor
    gives every field its value.
 4. Module scope permits imports/exports, type aliases, classes, interfaces,
-   functions, contracted external declarations and immutable constants whose
+   functions, declaration metadata directives, contracted external declarations and immutable constants whose
    initializer must evaluate at compile time. No mutable globals, executable
    statements, static blocks, dynamic imports or runtime module initialization.
    Import cycles through declarations are legal; unresolved cyclic aliases,
@@ -154,12 +154,28 @@ introduces.
 The types `T[N]` and `T[]`, their literal and `new T[N]()` are syntax and lead to
 their role directly. They do not depend on what a name in the file means.
 
-Use modern TypeScript decorator positions only, one bare canonical value per
+Use only `@reference`, `@drop` and `@finish` in modern TypeScript decorator positions, one bare canonical value per
 annotation. Aliasing the binding does not create a second decorator. No
 order-dependent behavior, argument builders, arbitrary evaluation, class
 replacement, runtime hooks, parameter decorators or emitted metadata. Reject
 duplicates and incompatible placements. These annotations belong to the
 **input language**, not to the TypeScript implementation of the compiler.
+
+Use [`attr`](lld/27-attributes.md) immediately before the declaration
+or statement it describes. Consecutive directives share that subject.
+Only comments and whitespace can intervene. Write `attr(inline);`
+before a function. A final object names class members or function parameters,
+as in `attr(Table("users"), { name: Column("user_name") });`.
+Use the object for class members since a class body cannot contain a
+directive statement. Reject an absent or incompatible subject. Functions,
+classes, records and loops require a marker valid for that particular site.
+The core names `attr`, `inline`, `align`, `cname` and `deprecated` need no
+import. Write `deprecated("message")` with a text. Library markers use
+ordinary target imports. A directive never runs. Reject a request whose
+observable effect the target cannot supply. JavaScript accepts `inline`
+and `align` without output, emits deprecation documentation and rejects
+`cname`. Native targets require the requested alignment. A directive
+cannot supply a language annotation or weaken a check.
 
 ## Syntax boundary
 
