@@ -17,6 +17,18 @@ JavaScript and Mojo are the two targets in the 0.3.0 npm release. C# and Rust ar
 
 [Install the command and backends](../start/install.md) in the project. List the selected keys in `targets` in [the settings file](../modules/settings.md). Each backend uses the common sources, any files for its target and the dependencies for that platform.
 
+## Which features can I use?
+
+| Scope | Examples |
+| --- | --- |
+| Shared language rules | [Conditions on calls](../modules/unsafe.md), [attribute placement](../compile-time/attributes.md), ownership and the effect of `--test` on [indexed access](../collections/unchecked.md) |
+| Both JavaScript and Mojo | [Unfilled storage](../collections/unfilled.md) and [CPU vectors](../collections/simd.md). Node uses scalar operations for vectors. |
+| Mojo only | Raw addresses and custom allocators in `@tsonic/pointers`. [GPU execution](../gpu/layer.md) also requires compatible Linux hardware. |
+| Under development | The C# and Rust backends and their planned WGSL translation. Their design tables describe requirements for those backends. |
+
+An attribute may request a native facility. Check that the selected
+target can supply it even when its placement is valid.
+
 ## Tasks and async sequences
 
 A [background call](../concurrency/tasks.md#run-work-in-the-background) leaves its result to the runtime. Wait explicitly to use the result or handle a failure. Avoid relying on the delay before a completed task resumes. Task ownership, closing an iterator and the reporting of an unhandled failure can depend on the platform.

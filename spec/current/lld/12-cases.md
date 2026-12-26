@@ -72,6 +72,23 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 
 The comparison with the released compiler uses `check(project)` and `call(project, calls)` of `released.mjs` and `current.mjs`. Only these files need to know the two compiler interfaces. `current` checks a case without a backend. `compiler(api, emit)` of `current.mjs` also takes the function that emits a program. Checking once gives both the outcome for comparison and the program for emission. The program belongs to this project and this check. A check at a lower limit or with an added text cannot replace it.
 
+### Building and checking test programs
+
+The following paths are relative to `test/`. Keep the generators apart
+from the models that predict their results.
+
+| Area | Construction and comparison |
+| --- | --- |
+| Command | `cases/command/packages.mjs` runs `runningScenarios` and `libraryAndFailureScenarios`. The command fixtures in `command/contract` at the project root separate module resolution (`modules.txt`) from native declarations and names (`names.txt`). |
+| Evidence | In `cases/evidence/definitions.mjs`, `definitions` passes the declarations from `readDefinitions` to `formDefinitions`. In `owners/probes.mjs`, `probes` uses `readDeclarations` and `methodText` to make calls from the client declarations. |
+| Source inputs | `fixtures/unit.ts` keeps the module path and file path together in `SourcePaths`. `syntax/tree.test.ts` checks each node with `checkNode`. `syntax/declarations.test.ts` uses `single` for one declaration. |
+| Program | `program/bodies.mjs` starts `generate` with `createContext`. In `program/nesting.test.mjs`, `run` calls `createState` and `prepareRun`, runs the operations with `execute` and returns the result of `summarize`. |
+| Program checks | `program/collections.mjs`, `constants.mjs`, `templates.mjs` and `prerequisites.mjs` group cases under `checkCollections`, `checkConstants`, `checkTemplates` and `checkPrerequisites`. In `program/typing`, `inference.mjs` separates domains and equations. `overloads.mjs` separates selection and specialization. |
+| Ownership | `verify/bodies.mjs` generates statements and builds the body with `prepareDraft`, `passInputs` and `operationHandlers`. `verify/owners.mjs` predicts the outcome with `owners`. `verify/loan-bodies.mjs` supplies `generateLoans` and `verify/loan-runs.mjs` computes `lendings` independently. |
+| Verification | `verify/draft.tsonic.ts` combines `handler` and `finalizer` in `protect`. `verify/model.tsonic.ts` records each `originPromise` through `addPromise`. `verify/check.mjs` compares the steps and exits of the checked body. |
+| Evaluation | `evaluate/client/functions.tsonic.ts` groups the result type and passing mode in `functionResult`. `evaluate/client/parts.tsonic.ts` uses `otherElements` in `unpacksList`. `evaluate/limits.test.mjs` separates `valueActionCases` and `flowActionCases`. |
+| Escapes | `escapes/led.mjs` builds the source in `text` from the chosen place and caller. `escapes/number-bounds.mjs` uses `randomFunctions`. `escapes/unions/bodies.mjs` separates `declaration` and `assignment`. |
+
 ### Cost on each target
 
 Each backend builds the same five Tsonic sources in `test/cost` as libraries. The sources contain no timing code.

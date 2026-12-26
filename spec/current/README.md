@@ -34,7 +34,7 @@ A statement stands on one page, and other pages refer to it. If two pages differ
 ## Evidence
 
 - [Required observations](TESTING.md) for the decisions below
-- [Design study](STUDY.md): experiments of December 2026 with Rust, .NET, Mojo and Node, before the first implementation
+- [Design study](STUDY.md): experiments with Rust, .NET, Mojo and Node, before the first implementation
 - [Workspace policy](../../docs/architecture/workspace-agent-policy.md)
 
 ## Decision index

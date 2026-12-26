@@ -29,16 +29,17 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | built |
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
 | 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
-| 25 | kernels and device instances | [25-kernels.md](25-kernels.md) | in progress |
+| 25 | kernels and device instances | [25-kernels.md](25-kernels.md) | shared checks, Mojo device execution on supported Linux hardware |
 | 26 | optional WGSL translation for C# and Rust | [26-wgsl.md](26-wgsl.md) | designed |
-| 27 | declaration and member attributes | [27-attributes.md](target-access/27-attributes.md) | in progress |
-| 28 | one access without a bounds check | [28-access.md](target-access/28-access.md) | in progress |
-| 29 | vectors on the processor | [29-simd.md](target-access/29-simd.md) | in progress |
-| 30 | storage and addresses | [30-memory.md](target-access/30-memory.md) | in progress |
+| 27 | declaration and member attributes | [27-attributes.md](target-access/27-attributes.md) | shared checks, native support depends on the marker and target |
+| 28 | one access without a bounds check | [28-access.md](target-access/28-access.md) | JavaScript and Mojo, checked again with `--test` |
+| 29 | vectors on the processor | [29-simd.md](target-access/29-simd.md) | JavaScript and Mojo |
+| 30 | storage and addresses | [30-memory.md](target-access/30-memory.md) | unfilled storage on JavaScript and Mojo, raw addresses on Mojo |
 | | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) | built |
 | | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | built |
 
-The [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md) and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md) backends each describe the scope of their implementations.
+The [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md) and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md) designs describe the scope of their implementations.
+The [C#](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/coverage.md) and [Rust](https://github.com/tsoniclang/tsonic-rust/blob/main/docs/design/coverage.md) tables map the same rules to backends under development.
 
 ## Compiler modules
 

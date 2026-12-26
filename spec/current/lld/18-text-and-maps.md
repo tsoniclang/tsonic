@@ -80,8 +80,8 @@ The compiler does not use this type for its own source positions. Its offsets co
 ## 3. Maps and sets
 
     let ages = new Map<string, int32>();
-    ages.set("Ada", 36);
-    const age = ages.get("Ada");                        // int32 | null
+    ages.set("Kim", 36);
+    const age = ages.get("Kim");                        // int32 | null
     for (const entry of ages) print(`${entry.key}: ${entry.value}`);
 
 | Written | Meaning |

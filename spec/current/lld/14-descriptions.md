@@ -570,7 +570,7 @@ Size of an answer for .NET, for a program that uses files, `HttpClient` and `Sys
 
 Finding them took less than 0.1 s. The time of the check itself is not measured.
 
-**Measured for JavaScript**, on 2026-12-24, with the types of the 57 modules of Node. Each exported function and class was built in a program once, with the smallest number of inputs:
+**Measured for JavaScript** with the types of the 57 modules of Node. Each exported function and class was built in a program once, with the smallest number of inputs:
 
 | Works | Refused with a reason | Needs an object, a function or a list |
 | --- | --- | --- |

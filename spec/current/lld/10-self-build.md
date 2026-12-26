@@ -32,7 +32,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/target-sources.mjs` | reads a target root in path order, adds the four text functions of `src/platform/format.ts` and maps its frontend imports | native implementations |
 | `bootstrap/sources.mjs` | the list of the source files | their contents |
 | `bootstrap/declarations.mjs` | the functions of the platform with their rules, for the released compiler and for this one | implement one |
-| `bootstrap/statements.mjs` | the short form of the rules of a function, and the calls of the interface for it | check a rule |
+| `bootstrap/statements.mjs` | `nameAll` receives the instance and module together and translates compact function rules into interface calls | check a rule |
 | platform/catalog | The declarations and operations supplied by the host | Read a project |
 | `bootstrap/catalog.mjs` | compiles `src/platform/catalog.ts` before everything else | |
 | `bootstrap/project.mjs` | the frontend as a project: files, roots, limits, findings as text | write files |

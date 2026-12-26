@@ -35,7 +35,7 @@ if (name === "") { throw "Missing recipient"; }
 
 Wrap the message in `new Error(...)`. A valid name reaches the return statement.
 
-```ts {file="label.ts" call='label("Ada")' gives='"Ada"'}
+```ts {file="label.ts" call='label("Kim")' gives='"Kim"'}
 export function label(name: string): string {
     if (name === "") {
         throw new Error("Missing recipient");
