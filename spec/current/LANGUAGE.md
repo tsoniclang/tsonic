@@ -397,8 +397,9 @@ A [static value argument or fixed extent](GENERICS.md#static-values-and-shapes)
 requires evaluation even without `comptime`.
 
 A class can give a size a name with `static readonly size: uint32 = N * 2;`.
-Within the class, `Ring.size` uses the static arguments of that application,
-including in fields and method signatures. An outside caller supplies the
+Where the class application is known, `Ring.size` uses its static arguments,
+including in an `implements` clause, a field or an instance method signature.
+A static function has no current application. An outside caller supplies the
 arguments on the class, as in `new Ring<4>()`. Its method signatures then
 contain the resulting size. The name `Ring.size` alone supplies no arguments.
 

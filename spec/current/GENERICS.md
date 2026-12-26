@@ -655,8 +655,8 @@ data, an ordinary expression remains runtime; only the input is fixed.
 
 A constant of a generic class can read the static parameters of that class.
 For example, `static readonly size: uint32 = N * 2;` gives `Ring<4>` the
-size 8. Inside the class, use `Ring.size` in an array type, a static argument
-or a value expression. A read of another constant that depends on those
+size 8. Where the class application is known, use `Ring.size` in an array type,
+a static argument or a value expression. A static function has no current application. A read of another constant that depends on those
 parameters has the same dependency. A constant independent of the arguments
 has one value for the class. See [class constants](lld/13-modules.md#constants-of-a-class).
 
