@@ -45,6 +45,8 @@ All of them are core and no interface: a backend in this repository family impor
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
 
+An outside caller can release an owned result. `Reach` includes the hooks of that result and its parts from each selected export module, including a module that re-exports the function. Several exports can use one definition. This is a link dependency. The returning body transfers the result without adding a release or a failure edge.
+
 For `Reach`, `Callers` and `Exits`, `program/targets/releasing` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
 
 **Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.

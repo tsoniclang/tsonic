@@ -62,6 +62,12 @@ export class Reach {
             const row = rowAt(entries, position);
             this.instance(program, row.root, row.instance);
         }
+        // The outside caller can release what it receives from this export.
+        for (let position: uint32 = 0; position < rowCount(entries); position += 1) {
+            const row = rowAt(entries, position);
+            const signature = program.rows.instances.at(row.instance).signature;
+            if (signature.content.owned()) this.release(program, row.root, signature.result);
+        }
         const bodies = new BodyList(program);
         for (let position: uint32 = 0; position < this.bodies.count(); position += 1) {
             const body = this.bodies.at(position);
