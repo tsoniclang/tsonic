@@ -178,7 +178,23 @@ function checks(command, folder) {
         const found = await command(cwd, ["check"], options);
         assert.deepEqual(await treeOf(cwd), before);
         assert.equal(found.code, 1);
-        assert.deepEqual(await command(cwd, ["build"], options), found);
+        assert.deepEqual(await command(cwd, ["build"]), found);
+        assert.deepEqual(await treeOf(cwd), before);
+    });
+
+    test("a build owns its new folder before inspecting the destination and releases it on error", async () => {
+        const cwd = join(folder, "reserve");
+        await write(cwd, sources);
+        assert.equal((await command(cwd, ["build"])).code, 0);
+        const before = await treeOf(cwd);
+        const run = mode => command(cwd, ["build"], { before: ["--import", faults], env: { ...process.env, FAULT_MODE: mode } });
+        const failure = await run("inspect");
+        assert.equal(failure.code, 3, failure.errors);
+        assert.match(failure.errors, /fault inspecting the destination/);
+        assert.deepEqual(await treeOf(cwd), before);
+        const built = await run("claim");
+        assert.equal(built.code, 0, built.errors);
+        assert.deepEqual(await treeOf(cwd), before);
     });
 
     test("of builds at the same time each one is complete or changes nothing", async () => {
@@ -189,12 +205,11 @@ function checks(command, folder) {
         const results = await Promise.all(Array.from({ length: 6 }, () => command(cwd, ["build"])));
         for (const { code, errors } of results) {
             if (code === 0) continue;
-            if (code === 1) assert.match(errors, /^out\/x FILE04 /);
+            if (code === 1) assert.match(errors, /^out\/x FILE04 out\/x\.(new|old) is there\./);
             else {
-                // A competing build can move out/x between the check and the next filesystem call.
+                // A competing build can finish between the failed mkdir and the check for its folder.
                 assert.equal(code, 3, errors);
-                assert.match(errors, /\b(?:ENOENT|EEXIST|ENOTEMPTY)\b/);
-                assert.match(errors, /\bout[/\\]x(?:\.(?:new|old))?(?=[/\\'"\s]|$)/);
+                assert.match(errors, /\bEEXIST\b.*\bout[/\\]x\.new\b/);
             }
         }
         assert.deepEqual(await treeOf(cwd), expected);

@@ -287,10 +287,10 @@ export function main(): void {}
 -- out/x.new/part.txt
 part
 $ check
-! out/x FILE04 out/x.new is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.
+! out/x FILE04 out/x.new is there. Wait for any running build to finish. If the path remains, inspect it. Delete it only if it is an unfinished build. Otherwise move it away.
 = 1
 $ build
-! out/x FILE04 out/x.new is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.
+! out/x FILE04 out/x.new is there. Wait for any running build to finish. If the path remains, inspect it. Delete it only if it is an unfinished build. Otherwise move it away.
 = 1
 + out/x.new/part.txt
 part

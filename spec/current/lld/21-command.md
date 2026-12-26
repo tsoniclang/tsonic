@@ -282,7 +282,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 
 **What is replaced.** Replace the entire target output folder. Keep platform project files, SDK intermediates, native sources, assemblies, published executables and caches outside it. No target writes a platform project file.
 
-**When it can be replaced.** `check` and `build` look at this after `emit`, and only read. Everything else is FILE04:
+**When it can be replaced.** After `emit` both commands check the path to the parent and refuse a pre-existing `<output>.new`. Only `check` reads throughout. `build` first makes `<output>.new` exclusively, then checks the destination and `<output>.old` while it owns that folder. A refusal is FILE04. An I/O failure is exit code 3.
 
 | Rule | |
 | --- | --- |
@@ -290,7 +290,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | The folder is not there, is empty, or has a marker | A marker is the ordinary file `.tsonic` with exactly two complete lines: the name of the target, and `tsonic-<target>` with a version. The target has to be the same, the version not. A part of a marker marks nothing. A version is three numbers with a point between them, and can have a `-` with a text behind it: one or more parts of letters, digits and `-`, with a point between them, as in `0.3.0-beta.1`. |
 | No input of the build is in it | An input is a file that the build reads, or the folder of an installed package. The marker says that a build has made the folder. It says nothing about a file that somebody has put there later. |
 | The folder of a link and the output do not contain each other | by their real paths |
-| `<output>.new` and `<output>.old` are not there | Another build is running, or one has left them, or they have nothing to do with Tsonic. The message names the path and asks the author to look at it and to move it away. It never asks to remove it, because `<output>.old` can be the last complete output. The command does not touch them. |
+| `<output>.new` and `<output>.old` are not there | Another build is running, or one has left them, or they have nothing to do with Tsonic. Wait for a running build. Inspect a leftover before moving it away. Only a known unfinished `<output>.new` can be discarded. `<output>.old` can be the last complete output. The command touches neither folder left by another build. |
 
 **The inputs.** `output/destination` compares the path of each input as it was used, and its real path. So a file in the output is found through a link too, and so is a link in the output that leads to a file elsewhere. A package whose sources are in its root (`"source": "."`) can be built as long as no input is in the output.
 
@@ -311,7 +311,7 @@ What a native file loads when the program runs is not known to the command.
 
 | Step | If it fails |
 | --- | --- |
-| 1. Make the folder `<output>.new`. Of two builds at the same time only one can do this. | nothing has changed |
+| 1. Make the folder `<output>.new` exclusively. Check the destination, marker, links, inputs and `<output>.old`. | If creation fails, leave any existing folder alone. On a refusal or a later error, remove only the new folder this build made. The output is unchanged. |
 | 2. Write all files into it | it is removed, the output is unchanged |
 | 3. Move the older output to `<output>.old` | as 2 |
 | 4. Look again whether the folder that was moved away can be replaced | it is moved back, as 5 |

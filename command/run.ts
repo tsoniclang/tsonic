@@ -8,13 +8,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
 import { Request, requestOf, usage } from "./arguments";
-import { obstacle } from "./output/destination";
 import { Created, newPackage, newTarget } from "./output/create";
 import { plainName } from "./output/line";
 import { FileText, Findings } from "./output/finding";
 import { CopiedFile, Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
-import { writeOutput } from "./output/write";
+import { prepare, writeOutput } from "./output/write";
 import { Package, checkInternal, modulesOf, nativePath } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
@@ -175,17 +174,19 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     if (failure !== null) return defect(failure);
     if (output.refusals.count > 0) return report(refused(program, output));
     const place = shown(plan.output);
-    const wrong = obstacle(plan, output, target.name(), inputsOf(program, plan, collecting, output));
+    const name = target.name();
+    const version = build ? target.program() : null;
+    const wrong = prepare(plan, output, name, inputsOf(program, plan, collecting, output), build);
     if (wrong !== null) {
         let findings = new Findings();
         findings.add(place, "FILE04", wrong);
         return report(findings);
     }
-    if (!build) {
+    if (version === null) {
         say(`Checked ${collecting.modules()} modules`);
         return done;
     }
-    const left = writeOutput(plan, output, target.name(), target.program());
+    const left = writeOutput(plan, output, name, version);
     say(`Wrote ${place}`);
     for (const line of output.lines) say(line);
     if (left === null) return done;

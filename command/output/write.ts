@@ -3,7 +3,7 @@ import { MakeDirectoryOptions, RmOptions, copyFileSync, mkdirSync, realpathSync,
 import { dirname, join, relative } from "node:path";
 import { shown } from "../package/sources";
 import { Plan } from "../project/plan";
-import { linked, markerText, newFolder, oldFolder, ours, present } from "./destination";
+import { beforeBuild, linked, markerText, newFolder, obstacle, occupied, oldFolder, ours, present } from "./destination";
 import { CopiedFile, LinkedFolder, Output, marker } from "./output";
 
 function makeFolder(path: string): void {
@@ -84,18 +84,34 @@ function moveAway(plan: Plan, old: string, made: string, target: string): boolea
     return true;
 }
 
-// Writes the output. The result is what is wrong although the new output is in its place, or `null`.
+// Check only reads. A build reserves the destination until it either gives up or moves the new folder into place.
+export function prepare(plan: Plan, output: Output, target: string, inputs: string[], build: boolean): string | null {
+    const wrong = beforeBuild(plan);
+    if (wrong !== null) return wrong;
+    if (!build) return obstacle(plan, output, target, inputs);
+    const made = newFolder(plan.output);
+    try {
+        makeFolder(dirname(plan.output));
+        mkdirSync(made);
+    } catch (error) {
+        if (present(made)) return occupied(made);
+        throw new Error(`${error.message}. ${shown(plan.output)} is unchanged.`);
+    }
+    let reason: string | null;
+    try {
+        reason = obstacle(plan, output, target, inputs);
+    } catch (error) {
+        giveUp(made, `${error.message}. ${shown(plan.output)} is unchanged.`);
+    }
+    if (reason !== null) remove(made);
+    return reason;
+}
+
+// The caller holds the folder made by prepare. Return any failure after the new output is in its place.
 export function writeOutput(plan: Plan, output: Output, target: string, program: string): string | null {
     const made = newFolder(plan.output);
     const old = oldFolder(plan.output);
     const place = shown(plan.output);
-    try {
-        makeFolder(dirname(plan.output));
-        // Only one build can make this folder. For another one this fails, and it changes nothing.
-        mkdirSync(made);
-    } catch (error) {
-        throw new Error(`${error.message}. ${place} is unchanged.`);
-    }
     try {
         fill(made, plan, output, markerText(target, program));
     } catch (error) {

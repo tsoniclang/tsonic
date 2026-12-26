@@ -79,17 +79,28 @@ export function ours(path: string, target: string): boolean {
 // The real path of the folder that a link means.
 export function linked(plan: Plan, link: LinkedFolder): string { return realpathSync(plan.nativeFolder(link.instance)); }
 
-// The first part of the path that is there and is no folder, or is a link.
-function broken(plan: Plan): string | null {
+function broken(path: string): string | null {
+    const found = lstatSync(path);
+    if (found.isSymbolicLink()) return `${shown(path)} is a link, and nothing is written through a link.`;
+    if (!found.isDirectory()) return `${shown(path)} is no folder.`;
+    return null;
+}
+
+export function occupied(made: string): string {
+    return `${shown(made)} is there. Wait for any running build to finish. If the path remains, inspect it. Delete it only if it is an unfinished build. Otherwise move it away.`;
+}
+
+// The parent must be safe before a build can create its folder. Another build can still move the output.
+export function beforeBuild(plan: Plan): string | null {
     let path = plan.folder;
-    for (const part of forward(relative(plan.folder, plan.output)).split("/")) {
+    for (const part of forward(relative(plan.folder, dirname(plan.output))).split("/")) {
         path = join(path, part);
         if (!present(path)) return null;
-        const found = lstatSync(path);
-        if (found.isSymbolicLink()) return `${shown(path)} is a link, and nothing is written through a link.`;
-        if (!found.isDirectory()) return `${shown(path)} is no folder.`;
+        const wrong = broken(path);
+        if (wrong !== null) return wrong;
     }
-    return null;
+    const made = newFolder(plan.output);
+    return present(made) ? occupied(made) : null;
 }
 
 // The first input that is in the output by its path or by its real path. It would be removed with the older output.
@@ -120,12 +131,13 @@ function overlap(plan: Plan, output: Output, inputs: string[]): string | null {
 
 // Why the output cannot be written, or `null`. `inputs` are the files and packages that the build uses.
 export function obstacle(plan: Plan, output: Output, target: string, inputs: string[]): string | null {
-    const wrong = broken(plan);
-    if (wrong !== null) return wrong;
-    const made = newFolder(plan.output);
-    if (present(made)) return `${shown(made)} is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.`;
+    const there = present(plan.output);
+    if (there) {
+        const wrong = broken(plan.output);
+        if (wrong !== null) return wrong;
+    }
     const old = oldFolder(plan.output);
     if (present(old)) return `${shown(old)} is there. It can be the last complete output, which a build has left, or something else. Look at it and move it away.`;
-    if (present(plan.output) && !ours(plan.output, target)) return `This folder is not the output of a build for ${target}, so it is not replaced.`;
+    if (there && !ours(plan.output, target)) return `This folder is not the output of a build for ${target}, so it is not replaced.`;
     return overlap(plan, output, inputs);
 }

@@ -36,6 +36,17 @@ function change(name, inputs) {
     if (name === "symlinkSync" && mode === "link") inputs[0] = resolve("mine");
 }
 
+if (mode === "claim" || mode === "inspect") {
+    const stat = fs.lstatSync;
+    fs.lstatSync = (file, ...rest) => {
+        if (resolve(file) === resolve("out/x")) {
+            if (!fs.existsSync("out/x.new")) throw new Error("destination inspected before reservation");
+            if (mode === "inspect") throw new Error("fault inspecting the destination");
+        }
+        return stat(file, ...rest);
+    };
+}
+
 if (mode === "unreadable") {
     const read = fs.readFileSync;
     fs.readFileSync = (file, ...rest) => {
