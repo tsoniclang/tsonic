@@ -13,7 +13,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { IdList } from "../../base/identity/list.js";
 import { kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
 import { type TypeId, type TypeRow, Variable } from "../../types/rows/type-rows.js";
-import { Filled, permitsNumbers, permitsTransfer, ThreadInput } from "../contracts/applications.js";
+import { Filled, permitsValue, ThreadInput } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 import { meetsShape } from "./shape-bounds.js";
@@ -22,11 +22,7 @@ const asksMore = "It does not take every type that can be given to it here. Its 
 
 // Whether the type fulfils all bounds of its parameter. Also false if the work is refused.
 function fulfils(bindings: Bindings, headers: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): boolean {
-    const owner = filled.parameter.declaration;
-    const position = filled.parameter.position;
-    const types = headers.types();
-    if (!permitsNumbers(types, types.bounds.numbers(owner, position), filled.actual)
-        || !permitsTransfer(types, types.bounds.transferBound(owner, position), filled.actual, reports, site)) return false;
+    if (!permitsValue(headers.types(), filled.parameter, filled.actual, reports, site)) return false;
     const input = new ThreadInput(filled.actual, site);
     return headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)
         && headers.missing(filled, site, reports) === null && !reports.stopped()

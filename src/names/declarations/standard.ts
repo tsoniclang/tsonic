@@ -64,6 +64,14 @@ export const libraryMatch = new Library("Match", false, 0);
 // A value of a library whose type the library does not say.
 export const libraryUnknown = new Library("Unknown", false, 0);
 
+// A storage property independent of copying, sending and sharing.
+export class PlainCapability implements ImplicitlyCopyable {
+    readonly name: string;
+    constructor() { this.name = "Plain"; }
+}
+
+export const plainStorage = new PlainCapability();
+
 export class ThreadCapability implements ImplicitlyCopyable {
     readonly name: ThreadName;
     readonly send: boolean;

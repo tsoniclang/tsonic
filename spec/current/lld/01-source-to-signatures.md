@@ -234,7 +234,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/builtins/open-numbers | `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form | forming the set from a declaration, the rules of typing |
 | types/rows/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/relations/origin-projection | Project paths through actuals, fields and union arms | flow checks |
-| types/relations/relations | Identity, bottom, inclusion, compatible absence and copy requirements. A copy query walks only records and unions, charging each distinct composite once in field or arm order. Other types answer directly. | implicit numeric promotion |
+| types/relations/relations | Identity, bottom, inclusion, compatible absence, copy and plain storage requirements. A copy query walks only records and unions, charging each distinct composite once in field or arm order. Other types answer directly. | implicit numeric promotion |
 | types/relations/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/domains/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/domains/numbers | Read decimal text and encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
@@ -291,6 +291,24 @@ A scalar carries its domain and exact bits. Constants distinguish scalar, text, 
 
 Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/types/capabilities`, `signatures/types/storage` and `signatures/types/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
+**Plain storage.** The core declaration `Plain` names a capability of its
+own. `types/formation/bounds` records it on a parameter or a class. A
+numeric bound supplies it too. `types/relations/relations` checks a number
+directly, a parameter or class by its grant, a record by its fields, and
+a fixed array by its element type. Use the same charged, nonrecursive walk
+as for copy requirements, visiting each distinct composite once. A union
+does not satisfy this property. No transfer permission follows from it.
+
+`signatures/types/capabilities` collects the class claim before checking
+the fields, independently of any copy claim. Identity and release hooks
+give CAP02. A stored loan or a field that is not plain gives CAP03 at its
+type with the claim as the related site. For an external class,
+`signatures/types/categories` also requires a device value without encoding
+and plain bounds on every nonstatic parameter. A mismatch gives EXTERNAL02.
+Applications, calls and type constructor entries use the same argument
+check. Matching a method forbids adding the bound and comparing two
+module forms requires it on both sides.
+
 ## 7. Signatures
 
 | File | Data and work | Excludes |
@@ -312,7 +330,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/inputs/origins | Eligible source positions, which of them count, complete maps and result bindings | inferring an ambiguous source |
 | signatures/types/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
 | signatures/relations/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
-| signatures/types/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
+| signatures/types/capabilities | Declared capabilities, plain storage, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
 | signatures/inputs/numeric-bounds | Form the numeric types of a bound that is a union, before the layouts, and mark the parameter as one without a loan | reporting a union that is no such bound |
 | signatures/relations/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |

@@ -1,0 +1,112 @@
+{
+  "rules": [
+    {
+      "rule": "Plain checks the representation independently of copying, including in type constructors",
+      "cases": [
+        {
+          "name": "records-classes-arrays-and-constructors",
+          "source": [
+            "type Pair<T extends Plain> = { left: T, right: T };",
+            "class Point implements Plain, ImplicitlyCopyable {",
+            "    x: int32;",
+            "    constructor(x: int32) { this.x = x; }",
+            "}",
+            "function pair<F extends typefn<[Plain]>>(v: F<Point>): int32 { return 1; }",
+            "function value<T extends Plain>(v: T): int32 { return 2; }",
+            "function numeric<T extends int32 | uint32>(v: T): int32 { return value(v); }",
+            "function clone<T extends Plain & Copyable>(v: T): T { return copy(v); }",
+            "export function run(): int32 {",
+            "    const p = new Point(3);",
+            "    const both: Pair<Point> = { left: p, right: clone(p) };",
+            "    const items: int32[2] = [4, 5];",
+            "    return pair<Pair>(both) + value(both) + value(items) + numeric(p.x);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "not-plain-truth",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<boolean>();}",
+          "refused": [{"code": "BOUND01", "at": "boolean", "start": 72, "end": 79, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "not-plain-union",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<int32|null>();}",
+          "refused": [{"code": "BOUND01", "at": "int32|null", "start": 72, "end": 82, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "not-plain-text",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<string>();}",
+          "refused": [{"code": "BOUND01", "at": "string", "start": 72, "end": 78, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "not-plain-list",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<int32[]>();}",
+          "refused": [{"code": "BOUND01", "at": "int32[]", "start": 72, "end": 79, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "not-plain-zero-length",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<boolean[0]>();}",
+          "refused": [{"code": "BOUND01", "at": "boolean[0]", "start": 72, "end": 82, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "not-plain-field",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<{x:boolean}>();}",
+          "refused": [{"code": "BOUND01", "at": "{x:boolean}", "start": 72, "end": 83, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "not-plain-nested",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<{x:{y:string}[2]}>();}",
+          "refused": [{"code": "BOUND01", "at": "{x:{y:string}[2]}", "start": 72, "end": 89, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "claim-required",
+          "source": "class Point{x:int32;constructor(){this.x=0;}}function need<T extends Plain>():void{}export function main():void{need<Point>();}",
+          "refused": [{"code": "BOUND01", "at": "Point", "start": 117, "end": 122, "related": [{"at": "T extends Plain", "start": 59, "end": 74}]}]
+        },
+        {
+          "name": "claim-on-field",
+          "source": "class A implements Plain{x:boolean;constructor(){this.x=false;}}export function main():void{}",
+          "refused": [{"code": "CAP03", "at": "boolean", "start": 27, "end": 34, "related": [{"at": "Plain", "start": 19, "end": 24}]}]
+        },
+        {
+          "name": "plain-not-assumed",
+          "source": "class A<T> implements Plain{x:T;constructor(v:owned<T>){this.x=move(v);}}export function main():void{}",
+          "refused": [{"code": "CAP03", "at": "T", "start": 30, "end": 31, "related": [{"at": "Plain", "start": 22, "end": 27}]}]
+        },
+        {
+          "name": "no-identity",
+          "source": "@reference class A implements Plain{}export function main():void{}",
+          "refused": [{"code": "CAP02", "at": "Plain", "start": 30, "end": 35, "related": [{"at": "@reference", "start": 0, "end": 10}]}]
+        },
+        {
+          "name": "no-hook",
+          "source": "class A implements Plain { @drop end(this: mut<A>): void {} } export function main(): void {}",
+          "refused": [{"code": "CAP02", "at": "Plain", "start": 19, "end": 24, "related": [{"at": "@drop", "start": 27, "end": 32}]}]
+        },
+        {
+          "name": "no-implicit-copy",
+          "source": "function identity<T extends Plain>(value:T):T{return value;}export function main(): void {}",
+          "refused": [{"code": "BODY04", "at": "value", "start": 53, "end": 58, "related": [{"at": "value:T", "start": 35, "end": 42}]}]
+        },
+        {
+          "name": "no-explicit-copy",
+          "source": "function clone<T extends Plain>(value:T):T{return copy(value);}export function main(): void {}",
+          "refused": [{"code": "CAP04", "at": "value", "start": 55, "end": 60, "related": [{"at": "copy", "start": 50, "end": 54}]}]
+        },
+        {
+          "name": "plain-is-independent-of-copy",
+          "source": "function need<T extends Plain>():void{}function pass<U extends ImplicitlyCopyable>():void{need<U>();}export function main():void{}",
+          "refused": [{"code": "BOUND01", "at": "U", "start": 95, "end": 96, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
+          "name": "array-stays-unique",
+          "source": "function need<T extends Plain & Copyable>():void{}export function main():void{need<int32[2]>();}",
+          "refused": [{"code": "BOUND01", "at": "int32[2]", "start": 83, "end": 91, "related": [{"at": "T extends Plain & Copyable", "start": 14, "end": 40}]}]
+        }
+      ]
+    }
+  ]
+}

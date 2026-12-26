@@ -45,6 +45,12 @@ this model. External address stability needs an actual binding guarantee.
 | `Movable` | Transfer the sole responsibility. | Default for ordinary owned values. Not authority to move a referent out of a loan or a scoped guard. |
 | `Copyable` | `copy(x)` can construct an independent value; implies movable. | Opt-in for a value class, verified recursively. A standard shared handle explicitly copies ownership of the same payload. |
 | `ImplicitlyCopyable` | Ordinary value binding can copy. Implies both above. | Explicit opt-in for value classes with only implicitly copyable components, no exclusive loan, observable copy or cleanup, or outstanding obligation. Scalars qualify. |
+| `Plain` | Every bit pattern stores a value that can travel in device memory. | Numbers, records and fixed arrays of plain components. A value class also needs an explicit claim and no identity, loans or cleanup. |
+
+`Plain` is independent of the transfer capabilities. It grants no copy operation.
+A fixed array of numbers is plain and still has just one owner. A value that
+allows implicit copies may still have a representation that excludes some
+bit patterns, as a boolean does.
 
 Class opt-in uses `implements`. Satisfying the field conditions without opt-in
 is not enough. For value classes, the derived copy operation constructs the

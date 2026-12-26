@@ -118,6 +118,12 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
     if ((facts.encoded || facts.feature !== null) && !facts.device) fits = false;
     if (category === null) fits = false;
     else {
+        if (types.bounds.plainBound(owner, null)) {
+            if (!category.same(categoryValue) || !facts.device || facts.encoded) fits = false;
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                if (types.bounds.binderDomain(owner, slot) === null && !types.bounds.plainBound(owner, slot)) fits = false;
+            }
+        }
         const owned = category.same(categoryOwner);
         const handle = category.same(categoryHandle);
         if (types.nominalCapability(type).implicit() === owned || (facts.release !== null) !== owned) fits = false;
