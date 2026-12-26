@@ -24,9 +24,12 @@ TypeScript treats the numeric widths as numbers. It cannot check whether
 a value moved, a loan expired or a target accepts a particular operation.
 Use `tsonic check` for those decisions.
 
-Some correct programs receive editor diagnostics. TypeScript treats
-`int32[4]` as indexed access to a type, rejects arithmetic on classes
-with Tsonic operators and expects one implementation for an overloaded
-function. Two bodies for the same exported name can produce TS2323
-(repeated export) and TS2393 (duplicate implementation). A parameter used as an origin is a value in
-TypeScript. Packaged libraries supply signatures for every overload. Keep the Tsonic form when the language checker accepts it.
+| Tsonic form | What the editor reports | Why |
+| --- | --- | --- |
+| `int32[4]` | Missing index | TypeScript reads a type lookup at key 4. |
+| `a + b` on classes | Invalid operands | TypeScript has no class operators. |
+| Two exported overload bodies | TS2323 and TS2393 | TypeScript expects one implementation. |
+| `borrow<T, source>` | A value used as a type | TypeScript has no origin parameters. |
+
+Installed Tsonic packages supply a declaration for each overload. The
+duplicate implementation diagnostic can still occur in your own code.

@@ -7,17 +7,25 @@ spec: ["lld/28-access.md", "lld/17-arrays.md"]
 ## Establish the range first
 
 An ordinary [index](indexes.md) checks the bounds. Keep that check unless
-you know why the index is in range at the moment of the access. The
-following loop counts elements from zero to one less than the slice
-length. Nothing changes the slice during the loop.
+you know why the index is in range at the moment of the access. A loop
+counting from zero to the slice length needs no `unsafe`. The compiler
+already removes that check.
 
-```ts {file="sum.ts" call="total([4, 5, 6])" gives="15"}
-export function total(values: Slice<int32>): int32 {
-    let sum: int32 = 0;
-    for (let i: uint32 = 0; i < values.count; i += 1) {
-        sum += unsafe(() => values[i]);
+Here a table gives the order in which to read three samples. The values
+in the table are all below three. The test on the slice length makes
+each of them valid even when the caller supplies more than three samples.
+
+```ts {file="samples.ts" call="sample([4, 5, 6])" gives="645"}
+export function sample(values: Slice<int32>): int32 {
+    if (values.count < 3) {
+        throw new Error("Expected three samples");
     }
-    return sum;
+    const order: uint32[] = [2, 0, 1];
+    let result: int32 = 0;
+    for (const i of order) {
+        result = result * 10 + unsafe(() => values[i]);
+    }
+    return result;
 }
 ```
 
