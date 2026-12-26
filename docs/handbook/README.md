@@ -205,6 +205,8 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Install and build](csharp/build.md)
 - [Libraries and native files](csharp/libraries.md)
+- [Write native files](csharp/native-files.md)
+- [Raw pointers and allocation](csharp/pointers.md)
 - [Export a function](csharp/first-library.md)
 - [Call from the host](csharp/embedding.md)
 - [Platform behaviour and refusals](csharp/limits.md)
@@ -213,6 +215,8 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Install and build](rust/build.md)
 - [Libraries and native files](rust/libraries.md)
+- [Write native files](rust/native-files.md)
+- [Raw pointers and allocation](rust/pointers.md)
 - [Export a function](rust/first-library.md)
 - [Call from the host](rust/embedding.md)
 - [Platform behaviour and refusals](rust/limits.md)

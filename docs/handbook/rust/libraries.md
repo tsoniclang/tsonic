@@ -1,41 +1,100 @@
 ---
 title: "Libraries and native files"
-description: "Resolve imports with Cargo, provide a native function and check the interface to a crate."
+description: "Use js: and node: modules, select Cargo features and read Rust declarations."
 spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/14-descriptions.md"]
 ---
 
 ## Install dependencies
 
-| 1. Platform | 2. Tsonic |
-| --- | --- |
-| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+Start with the [application project](build.md). npm supplies the Tsonic
+declarations and source. For a package with native Rust files, add its
+crate to the Cargo dependencies as well.
+A package written entirely in Tsonic needs only the npm step.
 
-Install Tsonic libraries with npm. Pure source libraries need no Cargo entry. For a library with native Rust code, add its local crate by path. For example, to use `node:` modules run these commands.
+To use `js:globals`, `node:path` and `@tsonic/json`, run these commands
+at the application root.
 
 ```sh
-npm install @tsonic/node-rust
+npm install @tsonic/globals-rust @tsonic/node-rust @tsonic/json
+cargo add --path node_modules/@tsonic/globals-rust
 cargo add --path node_modules/@tsonic/node-rust
+cargo add --path node_modules/@tsonic/json
 cargo fetch
 ```
 
-Keep platform crate dependencies in `Cargo.toml`. Reference the same npm-installed runtime by path in every crate that uses it. Run `cargo add --path node_modules/@tsonic/rust/runtime` in the project.
+The application and its crates must use the same runtime from
+`node_modules/@tsonic/rust/runtime`. Keep the [runtime dependency](build.md#3-connect-the-runtime)
+and `Cargo.lock` in sync when you change installed versions.
 
-The compiler uses the locked dependencies and enabled features from Cargo. The reader checks a crate's public signatures with `rustdoc` during both `check` and `build`. [Checking a project can run crate code](build.md#build). The reader needs a supported documentation format even when a newer compiler can build the generated Rust.
+## Use globals and Node modules
 
-## Write a native file
+The `js:` and `node:` names stay the same in Tsonic source. Each
+installed package supplies the implementations for this target.
+Put this program in `src/main.ts`.
 
-For the [external declaration](../modules/external.md) `export declare function half(n: int32): int32;` in `src/render.ts`, put this function in `src/render.rs`.
+```ts sketch
+import { console } from "js:globals";
+import { basename, join } from "node:path";
+import { parse } from "@tsonic/json";
 
-```rust
-pub fn half(n: i32) -> i32 { n / 2 }
+type Order = { price: int32, quantity: int32 };
+
+export function main(): void {
+    const order = parse<Order>('{"price":120,"quantity":3}');
+    const file = join("orders", "today.json");
+    const total = order.price * order.quantity;
+    console.log(`${basename(file)} ${total}`);
+}
 ```
 
-Include `src/render.rules.json`. State that there is no extra precondition when that is true. Supply the failure and thread facts even for a safe Rust function.
-
-An application compiles the native file in place. In a source library expose the native modules from `src/native.rs`. For a file at `src/fs/file.rs` the module declaration is as follows.
-
-```rust
-#[path = "fs/file.rs"] pub mod fs_file;
+```sh
+npx tsonic check
+npx tsonic build
+cargo run --release
 ```
 
-A feature can guard a whole native module. Enable the feature in Cargo if a call reaches that module. Keep program-specific records, classes and unions on the Tsonic side. Pass individual values or a generic argument through the native file.
+The application prints `today.json 360`. See [Node modules](../libraries/modules.md)
+for the shared API and [typed JSON](../libraries/json.md) for more on
+records and validation.
+
+## Enable the features you use
+
+The Cargo dependencies of the globals and Node packages start with
+empty default feature sets. The example above needs no extra feature.
+For the modules below, install the matching npm package and run the
+command for that row from the application root. If you need more than one
+feature on a crate, combine them as in `--features http,crypto`.
+
+| Import | Command |
+| --- | --- |
+| `node:dns` or `node:dns/promises` | `cargo add --path node_modules/@tsonic/node-rust --features dns` |
+| `node:dgram` | `cargo add --path node_modules/@tsonic/node-rust --features dgram` |
+| `node:net` | `cargo add --path node_modules/@tsonic/node-rust --features net` |
+| `node:tls` | `cargo add --path node_modules/@tsonic/node-rust --features tls` |
+| `node:http` | `cargo add --path node_modules/@tsonic/node-rust --features http` |
+| `node:https` | `cargo add --path node_modules/@tsonic/node-rust --features https` |
+| `node:http2` | `cargo add --path node_modules/@tsonic/node-rust --features http2` |
+| `node:crypto` | `cargo add --path node_modules/@tsonic/node-rust --features crypto` |
+| `node:zlib` | `cargo add --path node_modules/@tsonic/node-rust --features zlib` |
+| `node:worker_threads` | `cargo add --path node_modules/@tsonic/node-rust --features worker_threads` |
+| `js:fetch` | `cargo add --path node_modules/@tsonic/globals-rust --features fetch` |
+| `js:websocket` | `cargo add --path node_modules/@tsonic/globals-rust --features websocket` |
+| `js:crypto` | `cargo add --path node_modules/@tsonic/globals-rust --features crypto` |
+| `js:intl` | `cargo add --path node_modules/@tsonic/globals-rust --features intl` |
+| `js:streams` for compression | `cargo add --path node_modules/@tsonic/globals-rust --features compression` |
+
+Run `cargo fetch` after updating your dependencies. The reader reports
+missing features for the operations that the program uses.
+
+For OpenSSL, make the development headers and libraries visible to Cargo.
+HTTP/2 sessions require nghttp2 1.69 or later on the build host and the
+machine running the program. On Linux the linker uses `libnghttp2.so.14`.
+On macOS it uses `-lnghttp2`. Install arm64 dependencies for an arm64
+build. For a nonstandard installation, check the library search paths
+for both compilation and execution.
+
+node_modules/@tsonic/globals-rust --features fetch` |
+| `js:websocket` | `cargo add --path node_modules/@tsonic/globals-rust --features websocket` |
+| `js:crypto` | `cargo add --path node_modules/@tsonic/globals-rust --features crypto` |
+| `js:intl` | `cargo add --path node_modules/@tsonic/globals-rust --features intl` |
+| `js:streams` for compression | `cargo add --path node_modules/@tsonic/globals-rust --features compression` |

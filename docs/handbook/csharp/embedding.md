@@ -1,23 +1,113 @@
 ---
 title: "Call from the host"
-description: "Find the exported CLR type and method in generated C# and call the managed library from a .NET project."
+description: "Reference a generated class library, use its public type and method and check the failure path."
 spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
 ---
 
 ## Find the function
 
-| 1. Tsonic writes the files | 2. The platform builds them |
-| --- | --- |
-| `npx tsonic build` writes the selected output and stops. | Include the generated C# in your SDK project and run `dotnet build` or `dotnet publish`. |
+Build the [postage library](first-library.md). From the `postage` folder
+create a second SDK project alongside it. The library project should
+never compile the caller’s `Program.cs`.
 
-Build the [postage library](first-library.md). Reference your library project from the consuming .NET project. Find the CLR type and method for `charge` in the generated C# source. The generated library gives each selected module its own class. Recheck the source after changing the package name or selected entries.
+```sh
+dotnet new console -n caller -o ../caller -f net11.0
+cd ../caller
+dotnet add reference ../postage/postage.csproj
+```
+
+Read the type and method from the library manifest. This command writes
+a C# alias for the type so you can call `Fees.charge` in the example.
+
+```sh
+node -e '
+const m = require("../postage/out/csharp/manifest.json");
+const row = m.exports.find(x => x.name === "charge");
+if (row.method !== "charge") { throw Error(row.method); }
+console.log("global using Fees = global::" + row.type + ";");
+' > Fees.cs
+```
+
+Run it again if the library identity or the exports change. For several
+files with a function of the same name, also match the `module` field.
+The complete signatures are in `out/csharp/generated/Exports.cs`.
 
 ## Match the arguments
 
-The postage function takes a `uint` count and returns a `uint` amount in cents. Supply `4u` for four boxes. Keep the failure path for the checked calculation separate from a successful result. The method signature indicates whether an operation can fail or wait.
+The Tsonic `uint32` input becomes a C# `uint`. A synchronous operation
+that can fail can throw an exception in C#. Replace the caller’s
+`Program.cs` with the following code.
 
-Respect the signature's nullability and ownership. A `ref` parameter needs writable storage. A read-only loan cannot become a mutable reference in the caller. A returned borrow needs a live source. Keep converted text separate from storage on which a loan depends.
+```csharp
+Console.WriteLine(Fees.charge(4u));
+try
+{
+    Fees.charge(uint.MaxValue);
+}
+catch (Exception)
+{
+    Console.WriteLine("overflow");
+    return;
+}
+throw new Exception("Expected an overflow");
+```
 
 ## Check the result
 
-For four boxes the calculation is four times 75 plus 25, or 325 cents. Include an overflow case when testing the caller. Publish the consuming application for native deployment. The selected functions themselves form a managed library. See [platform behaviour](limits.md) for the limits on a public signature.
+```sh
+dotnet run -c Release
+```
+
+The first call returns 325 cents. The second call overflows during
+multiplication. The caller prints these lines.
+
+```text
+325
+overflow
+```
+
+## Call a library with tasks
+
+When `host` in the manifest names a type, call its static `Run` method
+with a function returning `Task`. Make the library calls inside that
+function. The host runs the dispatcher for the duration of the call.
+Await methods marked `waits`. Blocking the dispatcher on `.Result`
+can prevent completion.
+
+Add this function to `postage/src/postage.ts`.
+
+```ts sketch
+export async function quote(boxes: uint32): Task<uint32> {
+    return charge(boxes);
+}
+```
+
+Change the selection in `postage/tsonic.json` to
+`"exports": { "src/postage.ts": ["charge", "quote"] }`. Rebuild the
+library. The new row has `waits` set to `true`. From `caller`, update
+`Fees.cs` to include the type named by `host`.
+
+```sh
+node -e '
+const m = require("../postage/out/csharp/manifest.json");
+const row = m.exports.find(x => x.name === "quote");
+console.log("global using Fees = global::" + row.type + ";");
+console.log("global using Driver = global::" + m.host + ";");
+' > Fees.cs
+```
+
+Replace `Program.cs` with this caller.
+
+```csharp
+Driver.Run(async () =>
+{
+    Console.WriteLine(await Fees.quote(4u));
+});
+```
+
+Run `dotnet run -c Release` again. The program prints `325`.
+
+Use the public parameter types in `Exports.cs`. Pass a writable
+variable for a `ref` parameter. A method returning a task cannot keep
+a CLR `ref` input across the wait. A public result must be owned.
+See [platform limits](limits.md#check-the-boundary).

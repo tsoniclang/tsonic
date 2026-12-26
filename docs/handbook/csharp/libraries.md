@@ -1,57 +1,98 @@
 ---
 title: "Libraries and native files"
-description: "Use NuGet dependencies and C# implementations with Tsonic declarations. Compile local and generated sources in one SDK project."
-spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
+description: "Use js: and node: modules, restore SDK projects and read .NET assemblies."
+spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/14-descriptions.md"]
 ---
 
-## Prepare the assembly
+## Install dependencies
 
-| 1. Platform | 2. Tsonic |
-| --- | --- |
-| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+Start with the [application project](build.md). npm supplies the Tsonic
+declarations and source. For a package with native C# files, add its
+project to the SDK references as well.
+A package written entirely in Tsonic needs only the npm step.
 
-| 1. Tsonic writes the files | 2. The platform builds them |
-| --- | --- |
-| `npx tsonic build` writes the selected output and stops. | Include the generated C# in your SDK project and run `dotnet build` or `dotnet publish`. |
-
-Use NuGet for .NET dependencies. The SDK compiles your local C# files and generated C# in one project. For a framework namespace such as `System.IO`, the reader looks up public types in the .NET reference pack.
-
-Install Tsonic providers through npm. For a native provider add its project reference and restore it before checking.
+To use `js:globals`, `node:path` and `@tsonic/json`, run these commands
+at the application root.
 
 ```sh
-npm install @tsonic/node-csharp
+npm install @tsonic/globals-csharp @tsonic/node-csharp @tsonic/json
+dotnet add reference \
+  node_modules/@tsonic/globals-csharp/globals-csharp.csproj
 dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
+dotnet add reference node_modules/@tsonic/json/json.csproj
 dotnet restore
 ```
 
-## Implement a native function
+Keep the npm source exclusion in the application project. Build each
+provider through its project reference. Keep .NET dependencies in the
+SDK project and use NuGet to restore them.
 
-A native implementation in `render.cs` belongs beside the [declarations](../modules/external.md) in `render.ts` and their rules in `render.rules.json`. Use `render.csharp.ts` for an implementation written in Tsonic specifically for this target.
+## Use globals and Node modules
+
+The `js:` and `node:` names stay the same in Tsonic source. Each
+installed package supplies the implementations for this target.
+Put this program in `src/main.ts`.
+
+```ts sketch
+import { console } from "js:globals";
+import { basename, join } from "node:path";
+import { parse } from "@tsonic/json";
+
+type Order = { price: int32, quantity: int32 };
+
+export function main(): void {
+    const order = parse<Order>('{"price":120,"quantity":3}');
+    const file = join("orders", "today.json");
+    const total = order.price * order.quantity;
+    console.log(`${basename(file)} ${total}`);
+}
+```
 
 ```sh
 npx tsonic check
 npx tsonic build
-dotnet build -c Release
+dotnet run -c Release
 ```
 
-For example, declare `export declare function width(value: string): uint32;` in `src/text/render.ts`. Its C# file `src/text/render.cs` uses a public static class in the global namespace. The class name comes from the logical module path, with the slash replaced by an underscore.
+The application prints `today.json 360`. See [Node modules](../libraries/modules.md)
+for the shared API and [typed JSON](../libraries/json.md) for more on
+records and validation.
 
-```csharp
-public static class text_render
-{
-    public static uint width(string value) => (uint)value.Length;
-}
-```
+The C# package does not yet offer `node:worker_threads`. Use the
+[asynchronous task API](../concurrency/tasks.md) for work on the
+calling thread. Code that requires a separate worker needs its own
+implementation.
 
-This counts UTF-16 units. In `src/text/render.rules.json` state that the method keeps no reference and cannot fail.
+On Linux the crypto operations that use OpenSSL need the host’s
+`libcrypto.so.3`. On Apple silicon the globals package includes
+`libcrypto.3.dylib`. The Node package supplies c-ares and nghttp2.
+The SDK projects copy the appropriate native libraries to the output
+for build and publish. Keep those files with the application when you
+copy it to another machine.
 
-```json
-{
-    "width": {
-        "thread": "any", "requires": "nothing", "fails": false,
-        "inputs": [{ "keeps": false, "escapes": "no" }]
+## Prepare the assembly
+
+For a public type such as `Directory` in `System.IO`, import the
+type from its namespace. The reader uses the .NET 11 reference pack
+and the restored project’s references.
+
+```ts sketch
+import { Directory } from "System.IO";
+
+export function main(): void {
+    if (!Directory.Exists(".")) {
+        throw new Error("Missing working directory");
     }
 }
 ```
 
-Nullability comes from the signatures. Enable nullable metadata when building the library. The reader works from assembly metadata. Local source needs no prebuilt assembly. The SDK checks it when you compile the generated files. A missing or stale imported assembly produces a diagnostic with the command to run. Use the same assemblies and dependencies when [publishing the program](build.md#build). Pass functions into the library when it needs to call the program.
+For your own assembly keep its metadata and references current.
+If the reader cannot describe a member, expose a smaller operation in
+a native file. An SDK build also checks the local implementation.
+
+## Write an implementation
+
+For code written entirely in Tsonic, use `render.csharp.ts` to select
+a [target-specific source](../modules/targets.md). For a native
+function, see [Write native files](native-files.md) for a complete
+program and a local npm package.

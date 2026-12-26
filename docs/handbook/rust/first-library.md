@@ -1,22 +1,40 @@
 ---
 title: "Export a function"
-description: "Select a Tsonic function for a Rust caller and find it in the manifest."
+description: "Select a function for a Rust caller and find its public name in the build manifest."
 spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
 ---
 
 ## Write an exported function
 
-| 1. Platform | 2. Tsonic |
-| --- | --- |
-| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+Create a folder called `postage`. Follow [the build setup](build.md) there
+with one change. Create a library crate instead of a binary crate.
 
-| 1. Tsonic writes the files | 2. The platform builds them |
-| --- | --- |
-| `npx tsonic build` writes the selected output and stops. | Run `cargo build` in your project. |
+```sh
+cargo init --lib --name postage
+```
 
-Use a fresh folder with [the tools for Rust](build.md). A library provides functions to another program. There is no starting function called `main`.
+Move the sample `src/lib.rs` outside `src`. Keep edition 2024 and
+add the following tables to `Cargo.toml`.
 
-Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents.
+```toml
+[lib]
+path = "out/rust/lib.rs"
+
+[profile.release]
+panic = "abort"
+```
+
+Install Tsonic and its backend in the package root.
+
+```sh
+npm init -y
+npm install --save-dev tsonic @tsonic/rust
+cargo add --path node_modules/@tsonic/rust/runtime
+cargo fetch
+```
+
+Create `src/postage.ts`. Postage costs 75 cents per box plus a single
+25-cent handling fee. A total outside the range of `uint32` is an error.
 
 ```ts sketch
 export function charge(boxes: uint32): uint32 {
@@ -26,7 +44,10 @@ export function charge(boxes: uint32): uint32 {
 
 ## Select the function
 
-In `tsonic.json`, omit the application entry and name the functions the host will call. The source declaration makes `charge` available to other Tsonic files. This table also selects it for the host.
+Save these settings as `tsonic.json`. A Tsonic `export` lets other
+Tsonic files import `charge`. The `exports` setting also makes it
+callable from Rust. Use a path relative to the package root. Do not
+set `main` in a library.
 
 ```json
 {
@@ -41,11 +62,13 @@ In `tsonic.json`, omit the application entry and name the functions the host wil
 
 ## Build the library
 
-Run the commands in the project folder after preparing the [platform dependencies](libraries.md).
-
 ```sh
 npx tsonic check
 npx tsonic build
+cargo build --release
 ```
 
-Set the `[lib]` path in `Cargo.toml` to `out/rust/lib.rs` and run `cargo build --release`. Use `cargo add --path node_modules/@tsonic/rust/runtime` for the runtime dependency. Read `out/rust/manifest.json` for the [host call](embedding.md). The `checked` calculation can fail, so the caller must handle overflow.
+Open `out/rust/manifest.json`. For a library `start` names `lib.rs`.
+Find the `symbol` of `charge` in `exports`.
+The function can fail and completes synchronously, so `fails` is
+`true` and `waits` is `false`. Next, [call it from Rust](embedding.md).

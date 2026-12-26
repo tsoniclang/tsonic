@@ -1,23 +1,68 @@
 ---
 title: "Platform behaviour and refusals"
-description: "Keep a crate panic distinct from a recoverable error. Check versions, type bounds and enabled features."
-spec: ["lld/14-descriptions.md", "lld/09-concurrency.md"]
+description: "Handle Rust failures, keep returned loans live and check crate metadata, features and tool versions."
+spec: ["lld/14-descriptions.md", "lld/09-concurrency.md", "lld/03-ownership.md"]
 ---
 
 ## Return a value or a failure
 
-A borrowed result in Rust must carry the lifetime of the input it borrows. A `mut<T>` parameter permits a mutable borrow and an `owned<T>` parameter takes the value. Return a `Result` for a failure the caller can handle. A panic crossing a crate boundary ends the program. A Tsonic error handler cannot catch it.
+| Tsonic | Rust caller |
+| --- | --- |
+| `int32`, `uint32` | `i32`, `u32` |
+| A scalar input read by value | Pass the value. |
+| A borrowed aggregate | Follow the generated reference and lifetime parameters. |
+| A mutable loan | Provide exclusive access for the loan. |
+| A function that can fail | Match `Ok(value)` and `Err(error)`. |
+| An async function | Drive the returned future on the Tsonic loop. |
 
-The Rust target uses async functions. A call written as a statement gives the task to
-the current thread's loop as [background work](../concurrency/tasks.md#run-work-in-the-background).
-When a suspended task closes, cleanup runs through the current wait. A failure while closing a sequence goes to its caller. A very deep chain of closing tasks can exhaust the native stack. Use an explicit [await](../concurrency/waiting.md) when later operations need the result.
+An ordinary failure can reach the caller as a `Result`. The
+[postage example](embedding.md#match-the-arguments) checks both arms.
+A panic on the release profile with `panic = "abort"` ends the process.
+A Tsonic error handler cannot recover from it.
+
+A returned loan keeps a relationship to its input. Keep the source
+alive and observe any restriction on mutation. Do not extract an
+address to extend a lifetime. A generated signature can use a runtime
+wrapper around values that carry loans or require cleanup.
+
+## Wait for work
+
+An application starts its own thread loop. For a library, see
+[calling from Rust](embedding.md#call-a-library-with-tasks).
+An ordinary task call written as a statement gives the task to
+the thread as [background work](../concurrency/tasks.md#run-work-in-the-background).
+Keep the task and await it to observe the result yourself.
+
+Closing a suspended task follows its current wait and runs cleanup.
+A deep chain of tasks closing one another can exhaust the native stack.
+Leaving a sequence early closes its producer.
+
+## Use native storage and attributes
+
+Supply each installed [native crate](libraries.md#install-dependencies)
+through Cargo. For example, add `node_modules/@tsonic/pointers` by path
+to use [raw pointers](pointers.md). A raw pointer carries no Rust
+lifetime proving its owner is still live.
+
+The Rust target can express [attributes](../compile-time/attributes.md)
+such as `inline` on a function and `align` on a represented type.
+The compiler checks the requested location. A `cname` changes the
+exported symbol and uses the C calling convention. It does not make an
+arbitrary Rust value suitable for a C caller.
+
+The available GPU package does not list Rust as a target. Use a CPU
+implementation in a [target-specific file](../modules/targets.md).
 
 ## Read a refusal
 
 | Code | What to check |
 | --- | --- |
-| `RUST_VERSION` | Check the compiler, edition, runtime version and the format of the reader's input. |
-| `RUST_EXPORT` | Select at least one function and avoid repeated public names in a module. |
-| `RUST_LINK` | Check the native file and its signature, the enabled features and the bounds on actual type arguments. |
-| `LINK10` | Supply a smaller interface for an imported declaration with no Tsonic form. |
-| `RUST_KERNEL` | A [kernel](../gpu/first.md) cannot be expressed in WGSL. Remove recursive calls. A group barrier cannot replace the cross-group ordering of `at.fence()`. |
+| `RUST_VERSION` | Check the compiler, edition, runtime and the documentation format that the reader supports. |
+| `RUST_EXPORT` | Select at least one concrete function without repeating a public name in a module. |
+| `RUST_LINK` | Check the provider path, locked dependencies, enabled features, trait bounds and native signature. |
+| `RUST_ATTRIBUTE` | Check the marker, declaration and location named by the diagnostic. |
+| `LINK10` | Expose a smaller interface for an imported declaration with no Tsonic form. |
+
+A native diagnostic from Cargo can also point at a source file in an
+installed crate. Resolve it in the crate that owns the implementation.
+Do not edit the generated Tsonic output to make it compile.

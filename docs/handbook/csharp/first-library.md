@@ -1,22 +1,31 @@
 ---
 title: "Export a function"
-description: "Select a Tsonic function for a C# caller and find it in generated C#."
+description: "Select a function for a C# caller and find its public name in the build manifest."
 spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
 ---
 
 ## Write an exported function
 
-| 1. Platform | 2. Tsonic |
-| --- | --- |
-| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+Create a folder called `postage`. Follow [the build setup](build.md) there
+with one change. Create a managed class library instead of a console application.
 
-| 1. Tsonic writes the files | 2. The platform builds them |
-| --- | --- |
-| `npx tsonic build` writes the selected output and stops. | Include the generated C# in your SDK project and run `dotnet build` or `dotnet publish`. |
+```sh
+dotnet new classlib -n postage -o . -f net11.0
+```
 
-Use [the tools for C#](build.md). In a fresh folder run `dotnet new classlib -n postage -o . -f net11.0`. Remove the sample `Class1.cs`. Use the same properties and npm exclusion as in the application example. Omit `PublishAot` for this managed library. A library provides functions to another program. There is no starting function called `main`.
+Remove `Class1.cs`. Add the SDK properties and npm source exclusion to
+`postage.csproj`. Leave `PublishAot` off for this managed library.
 
-Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents.
+Install Tsonic and its backend in the package root.
+
+```sh
+npm init -y
+npm install --save-dev tsonic @tsonic/csharp
+dotnet restore
+```
+
+Create `src/postage.ts`. Postage costs 75 cents per box plus a single
+25-cent handling fee. A total outside the range of `uint32` is an error.
 
 ```ts sketch
 export function charge(boxes: uint32): uint32 {
@@ -26,7 +35,10 @@ export function charge(boxes: uint32): uint32 {
 
 ## Select the function
 
-In `tsonic.json`, omit the application entry and name the functions the host will call. The source declaration makes `charge` available to other Tsonic files. This table also selects it for the host.
+Save these settings as `tsonic.json`. A Tsonic `export` lets other
+Tsonic files import `charge`. The `exports` setting also makes it
+callable from C#. Use a path relative to the package root. Do not
+set `main` in a library.
 
 ```json
 {
@@ -41,11 +53,18 @@ In `tsonic.json`, omit the application entry and name the functions the host wil
 
 ## Build the library
 
-Run the commands in the project folder after preparing the [platform dependencies](libraries.md).
-
 ```sh
 npx tsonic check
 npx tsonic build
+dotnet build -c Release
 ```
 
-Build the managed library with `dotnet build postage.csproj -c Release`. Find the public type and method in the generated C# for the [host call](embedding.md). Publish the consuming application for native deployment.
+Open `out/csharp/manifest.json`. For a library `start` is null.
+Find the `type` and `method` of `charge` in `exports`.
+Use the generated type name in the manifest. The compiler uses
+`Tsonic.Exports.Package_…` for generated exports. The separate
+[package namespace](native-files.md#derive-the-package-namespace)
+applies to native C# files you write.
+
+The function can fail and completes synchronously, so `fails` is
+`true` and `waits` is `false`. Next, [call it from C#](embedding.md).

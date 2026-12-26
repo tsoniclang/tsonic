@@ -1,22 +1,39 @@
 ---
 title: "Install and build"
-description: "Generate C# source for .NET and publish an application with Native AOT."
+description: "Generate C# in a .NET 11 project, run the application and publish a native executable."
 spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 ---
 
 ## Setup
 
-This target is under development. Its backend is outside the 0.3.0 npm release. The commands below assume access to the development package.
-
 ### 1. Platform
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/). In an empty folder use [dotnet new](https://learn.microsoft.com/dotnet/core/tools/dotnet-new) to create the project that compiles the generated files. For an existing application keep its SDK project.
+Use Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on
+Apple silicon. Use Node 26.13.1 or a later Node 26 release for the
+launcher. On a Mac install arm64 tools and run npm in a native terminal.
+Check `node -p process.arch` for `arm64` before installing packages.
+Use an arm64 SDK on the Mac. Install the Xcode command line tools
+before publishing a native executable.
+
+Follow the [installation guide](../start/install.md) and install the
+[.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
+For a native executable install the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
+for that host. For a managed library start with [Export a function](first-library.md).
+
+For a new application, run these commands in an empty folder.
 
 ```sh
 dotnet new console -n app -o . -f net11.0
 ```
 
-Remove the template `Program.cs` so only the generated `Main` remains. The SDK includes local `src` and generated `out/csharp` by default. Exclude npm dependencies so the SDK does not compile provider sources twice. In `app.csproj` add this block before the closing `Project` tag.
+Remove the template `Program.cs`. The generated program supplies `Main`.
+Keep one `.csproj` at the package root. In an existing project keep
+your project file and remove any other entry point.
+
+Add the following before `</Project>` in `app.csproj`. The SDK includes
+C# files below the project folder by default. Keep that behaviour for
+`src` and `out/csharp`, but exclude the dependencies in `node_modules`.
+Their own projects compile their C# files.
 
 ```xml
 <PropertyGroup>
@@ -28,33 +45,43 @@ Remove the template `Program.cs` so only the generated `Main` remains. The SDK i
 </ItemGroup>
 ```
 
-For native publication add `<PublishAot>true</PublishAot>` inside `PropertyGroup`. For [native packages](libraries.md) add the required project references and restore them before checking.
-
 ### 2. Tsonic
 
-Use `npx tsonic help csharp` after installation to print the setup steps and the address of this page.
-
-Skip `npm init` if you have a `package.json`. The JSON package is optional. The command `new` writes only `tsonic.json`, `src/main.ts` and `tsconfig.json`.
+Skip `npm init` if the folder already has a `package.json`.
+Keep optional dependencies enabled so npm can select the compiler
+for the build host.
 
 ```sh
 npm init -y
 npm install --save-dev tsonic @tsonic/csharp
-npm install @tsonic/json
 npx tsonic new csharp
 ```
 
-To [add a second target](../command-line/new.md#keep-existing-files), keep your source and add `"csharp"` to `targets`.
+`new` writes `src/main.ts`, `tsonic.json` and `tsconfig.json`. To
+[add C# to an existing Tsonic project](../command-line/new.md#keep-existing-files),
+add `"csharp"` to `targets`. Run `npx tsonic help csharp` to see the
+setup instructions again.
 
 ## Build
 
 ### 1. Tsonic writes the files
 
+The starter program has an empty `main`. Keep it for the first build.
+If you use [libraries](libraries.md), add their project references before
+restoring the project.
+
 ```sh
+dotnet restore
 npx tsonic check
 npx tsonic build
 ```
 
-Tsonic writes C# sources in `out/csharp`, prints the next command and stops. It writes no SDK project and passes no options to the SDK.
+The default settings are
+`{ "main": "src/main.ts", "targets": ["csharp"] }`.
+`build` writes `out/csharp/manifest.json`, C# source under `generated`
+and the runtime source needed by the program under `runtime`.
+The manifest’s `start` points to `generated/Start.cs`.
+The command prints the SDK build command and stops.
 
 ### 2. The platform builds them
 
@@ -63,17 +90,27 @@ dotnet build -c Release
 dotnet run -c Release --no-build
 ```
 
-For a native executable, build and publish on the intended host.
+The empty application exits without printing anything. After editing
+Tsonic source, run the Tsonic build again before the SDK build.
+
+## Publish a native executable
+
+For Native AOT, add `<PublishAot>true</PublishAot>` inside the project’s
+`PropertyGroup`. Restore again, build the Tsonic files and publish on
+the intended host. For the project named `app`, run the result as follows.
 
 ```sh
+dotnet restore
+npx tsonic build
 dotnet publish -c Release -o publish
 ./publish/app
 ```
 
-## Choose a project
-
-Use a console project for a program and a [class library](first-library.md) for selected exports. Keep the project file outside Tsonic's output folder.
-
 ## Keep output separate
 
-The common [output setting](../modules/settings.md#set-the-entry-and-the-output-folder) can move the generated project. Pass its new directory to `dotnet publish`. Keep the files you maintain outside that directory. The next successful Tsonic build replaces the entire directory.
+Keep the SDK project and files you maintain outside the generated folder.
+Each successful Tsonic build replaces that folder. If you change the
+[output setting](../modules/settings.md#set-the-entry-and-the-output-folder),
+check that the SDK compiles the new folder exactly once. Exclude a stale
+copy under the old path. Run `dotnet build` and `dotnet publish` against
+the SDK project at the root.

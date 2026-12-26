@@ -1,23 +1,112 @@
 ---
 title: "Call from the host"
-description: "Use a generated Rust library from a Cargo project. Match integer widths, loans and failure results."
+description: "Use the exported symbol of a generated library from another Cargo project and handle a checked failure."
 spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
 ---
 
 ## Find the function
 
-| 1. Tsonic writes the files | 2. The platform builds them |
-| --- | --- |
-| `npx tsonic build` writes the selected output and stops. | Run `cargo build` in your project. |
+Build the [postage library](first-library.md). From the `postage` folder
+create a second package alongside it.
 
-Build the [postage library](first-library.md). In `out/rust/manifest.json` find `charge` in `exports`. Use its path in Rust with the library crate named in the Cargo manifest. Keep the Cargo library path pointed at the generated `lib.rs`. The manifest also tells you whether a call can fail or return a task.
+```sh
+cargo new --bin ../caller
+cd ../caller
+cargo add --path ../postage
+```
+
+Add the following table to the caller’s `Cargo.toml`. The root package
+controls the release profile for the build.
+
+```toml
+[profile.release]
+panic = "abort"
+```
+
+In `../postage/out/rust/manifest.json`, find the `exports` row with
+`name` equal to `charge`. This one-function example uses `entry_0`.
+Read `symbol` again after changing the selection. The Cargo dependency
+name gives the first part of the Rust path.
 
 ## Match the arguments
 
-The postage function takes a `u32` count and produces a `u32` amount in cents. Supply `4u32` for four boxes. The calculation uses checked arithmetic. Handle the error arm of the result before using the amount.
+A `uint32` input becomes a `u32`. A synchronous checked calculation
+returns a `Result` whose error is a `tsonic_runtime::Failure`.
+Replace `src/main.rs` in the caller with this program.
 
-A reference for reading does not allow a write. Supply an exclusive mutable reference where the function requires a mutable loan. Keep the source of a returned reference alive for its lifetime. For an owned input, hand over the value. See [native files](libraries.md) for passing arguments in the other direction.
+```rust
+use postage::entry_0 as charge;
+
+fn main() {
+    match charge(4u32) {
+        Ok(cents) => println!("{cents}"),
+        Err(error) => panic!("{error}"),
+    }
+    match charge(u32::MAX) {
+        Err(_) => println!("overflow"),
+        Ok(_) => panic!("Expected an overflow"),
+    }
+}
+```
 
 ## Check the result
 
-For four boxes the calculation is four times 75 plus 25, or 325 cents. Exercise the error path with an overflowing count. Use the [failure result](limits.md#return-a-value-or-a-failure) to report it to the caller. A panic in a crate is a separate failure of the process.
+```sh
+cargo run --release
+```
+
+The first call returns 325 cents. The second call overflows during
+multiplication. Both results reach the caller.
+
+```text
+325
+overflow
+```
+
+## Call a library with tasks
+
+Check the generated declaration for references and lifetime parameters.
+A returned loan can live only as long as its source. Keep the runtime’s
+`Owned` or `Borrowed` wrapper where the public signature uses it.
+
+A `waits` entry needs the Tsonic loop. At the outer edge of the Rust
+application use `tsonic_runtime::start::finish` to drive the future to a
+result. For a synchronous entry that starts work, use
+`tsonic_runtime::start::enter` around the call. Give the caller a direct
+dependency on the [same runtime](build.md#3-connect-the-runtime) if it
+names these functions.
+
+Add this function to `postage/src/postage.ts`.
+
+```ts sketch
+export async function quote(boxes: uint32): Task<uint32> {
+    return charge(boxes);
+}
+```
+
+Change the selection in `postage/tsonic.json` to
+`"exports": { "src/postage.ts": ["charge", "quote"] }`. Rebuild the
+library. Check the `quote` row in the manifest. In this example the
+symbol is `entry_1` and both `waits` and `fails` are true.
+
+From `caller`, add the runtime used to build `postage`.
+
+```sh
+cargo add --path ../postage/node_modules/@tsonic/rust/runtime
+```
+
+Replace `src/main.rs` with this caller.
+
+```rust
+use postage::entry_1 as quote;
+use tsonic_runtime::start::finish;
+
+fn main() {
+    match finish(quote(4u32)) {
+        Ok(cents) => println!("{cents}"),
+        Err(error) => panic!("{error}"),
+    }
+}
+```
+
+Run `cargo run --release` again. The program prints `325`.
