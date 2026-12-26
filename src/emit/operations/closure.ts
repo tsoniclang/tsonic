@@ -8,7 +8,7 @@ import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
 import type { Program } from "@program/rows/program";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { arrowPath, closureName } from "../../selection/names.js";
 import { environmentName } from "../../layout/environment.js";
 import { Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
@@ -19,7 +19,7 @@ import { taken } from "../slots/operand.js";
 
 export class Closures {
     private readonly local: Uint32Vector;
-    private readonly frame: Frame;
+    private readonly frame: borrow<Frame, frame>;
 
     constructor(tree: mut<Tree>, frame: Frame, code: Verified, statements: mut<IdList<Statement>>) {
         this.frame = frame;

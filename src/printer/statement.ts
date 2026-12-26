@@ -2,7 +2,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -43,7 +43,13 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<ReadItem>(row)) return readItem(out, tree, row, null);
     if (is<Offer>(row)) return offer(out, tree, row, null);
     if (is<OnError>(row)) return onError(out, tree, row);
-    if (is<Collect | Attempt>(row)) collecting(out, tree, row);
+    if (is<Defer>(row)) {
+        out.text("steps.");
+        out.text(row.method);
+        out.text("(&raw mut (*at).field");
+        out.text(decimal(row.position));
+        out.text(")");
+    } else if (is<Collect | Attempt>(row)) collecting(out, tree, row);
     else if (is<Decompose>(row)) decompose(out, tree, row);
     else if (is<Storage | Destroy | Construction | Initialize>(row)) initialize(out, tree, row);
     else if (is<Declare>(row)) {

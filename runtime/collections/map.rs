@@ -287,3 +287,23 @@ pub fn put_try<K: Eq + Hash, V: crate::TryRelease>(
 ) -> Result<(), crate::Failure> {
     replace(map, key, value).map_or(Ok(()), V::try_release)
 }
+
+unsafe impl<K, V: crate::Step> crate::Step for Entry<K, V> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+        unsafe {
+            steps.native(&raw mut (*at).key);
+            steps.visit(&raw mut (*at).value);
+        }
+        Ok(())
+    }
+}
+
+unsafe impl<K, V: crate::Step> crate::Step for Map<K, V> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+        unsafe {
+            steps.native(&raw mut (*at).slots);
+            steps.visit(&raw mut (*at).entries);
+        }
+        Ok(())
+    }
+}

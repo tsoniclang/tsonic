@@ -26,7 +26,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         fields.append(tree.types.add(type));
     }
     let actions = new IdList<Statement>();
-    const receiver = tree.expressions.add(new Receiver());
+    const receiver = tree.expressions.add(new Receiver(false));
     for (let i = count; i !== 0; i -= 1) {
         const slot = capture(forms, id, i - 1);
         if (!slot.content.owned() || !forms.layout.releasing.has(slot.type)) continue;
@@ -36,6 +36,6 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
-    tree.items.add(new Struct(environmentName(id), run, false, new Cleanup(block, true), null));
+    tree.items.add(new Struct(environmentName(id), run, false, new Cleanup(block, true, false), null));
     return true;
 }

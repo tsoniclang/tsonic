@@ -17,6 +17,7 @@ import type { Tree } from "../../tree/tree.js";
 
 export function constant(tree: mut<Tree>, program: Program, id: ConstantId): Id<Expression> | null {
     const row = program.rows.constants.at(id);
+    if (is<AbsentConstant>(row)) return tree.expressions.add(new Optional(null));
     if (is<PatternConstant>(row)) return literalPattern(tree, program, id, row);
     if (is<CallableConstant>(row)) return tree.expressions.add(plain(program, row));
     if (is<AggregateConstant>(row)) return aggregate(tree, program, row);
@@ -35,7 +36,7 @@ function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): I
         const value = constant(tree, program, part);
         if (value === null) return null;
         const item = program.rows.constants.at(part);
-        if (is<PatternConstant>(item) || is<ScalarConstant>(item) || is<AggregateConstant>(item) || is<FilledConstant>(item)) {
+        if (is<CallableConstant>(item) || is<PatternConstant>(item) || is<ScalarConstant>(item) || is<AggregateConstant>(item) || is<FilledConstant>(item)) {
             return pack(tree, program, row.type, item.type, value);
         }
         if (!is<TextConstant>(item)) return null;

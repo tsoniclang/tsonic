@@ -1,4 +1,5 @@
 import type { mut, uint32 } from "@platform/core";
+import { structureStep } from "./step.js";
 import { decimal } from "../platform/format.js";
 import type { Struct, Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -35,6 +36,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text("}");
     const release = row.release;
     if (release !== null) {
+        if (release.recursive) return structureStep(out, tree, row.name, release);
         out.line();
         out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
         out.text(row.name);

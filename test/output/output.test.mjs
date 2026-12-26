@@ -513,3 +513,18 @@ test("parameter deprecation stays local to the named parameter", () => {
     assert.match(code, /\/\/ deprecated "old.count" "use size"/);
     assert.doesNotMatch(code, /#\[deprecated/);
 });
+
+test("a recursive optional field uses stable arm storage and iterative release", () => {
+    const { project, diagnostic } = emit(`
+        @reference class Node {
+            next: Node | null;
+            constructor() { this.next = null; }
+        }
+        export function empty(): void { const value = new Node(); }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Option<tsonic_runtime::Block</);
+    assert.match(code, /unsafe impl tsonic_runtime::Step/);
+    assert.match(code, /steps\.visit\(&raw mut \(\*at\)\.field0\)/);
+});

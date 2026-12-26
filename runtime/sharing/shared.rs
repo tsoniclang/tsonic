@@ -11,7 +11,9 @@ struct Block<T, C> {
     value: UnsafeCell<MaybeUninit<T>>,
 }
 
+#[repr(transparent)]
 pub struct Shared<T, C: Count>(NonNull<Block<T, C>>);
+#[repr(transparent)]
 pub struct Weak<T, C: Count>(NonNull<Block<T, C>>);
 
 pub type Local<T> = Shared<T, Plain>;
@@ -151,5 +153,23 @@ mod tests {
         owner.release();
         other.join().unwrap();
         assert!(upgrade(&weak).is_none());
+    }
+}
+
+unsafe impl<T: crate::Step, C: Count> crate::Step for Shared<T, C> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), Failure> {
+        let ptr = unsafe { (*at).0 };
+        let block = unsafe { ptr.as_ref() };
+        if block.strong.last() {
+            // Transfer the collective weak count to the vacated handle
+            // until the work queued for the payload has finished.
+            let hold = at.cast::<Weak<T, C>>();
+            unsafe {
+                hold.write(Weak(ptr));
+                steps.native(hold);
+                steps.visit(block.value.get().cast::<T>());
+            }
+        }
+        Ok(())
     }
 }

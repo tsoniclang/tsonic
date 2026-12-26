@@ -15,7 +15,7 @@ import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Leave } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
 import { failure, Exits } from "@program/targets/exits";
@@ -29,7 +29,7 @@ import { Access, place } from "../values/place.js";
 import { releasedInputs } from "./release.js";
 
 export class Ending {
-    readonly frame: Frame;
+    readonly frame: borrow<Frame, frame>;
     readonly lists: Releases;
     readonly exits: Exits;
     readonly outline: Outline;

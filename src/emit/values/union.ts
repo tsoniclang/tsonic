@@ -9,7 +9,7 @@ import type { mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
 import { absence, armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
+import { Builtin, type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -28,7 +28,14 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (row.from.same(row.to)) return new Assign(result, value);
     if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value));
     if (arm !== null && !row.from.same(arm)) return null;
-    return new Assign(result, pack(tree, program, row.to, row.from, value));
+    let payload = value;
+    if (frame.layout.boxes.has(row.from)) {
+        let args = new IdList<Expression>();
+        args.append(value);
+        const inputs = tree.expressions.run(args);
+        payload = tree.expressions.add(new Builtin("tsonic_runtime::Block::new", inputs, false));
+    }
+    return new Assign(result, pack(tree, program, row.to, row.from, payload));
 }
 
 export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Test): Assign | null {

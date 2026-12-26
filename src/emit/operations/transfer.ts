@@ -57,8 +57,10 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
             const pointer = tree.expressions.add(new Address(owner, false, false));
             owner = tree.expressions.add(new Method(pointer, "read"));
         }
-        if (is<Extract>(selected)) return new Assign(result, tree.expressions.add(new Extract(owner, selected.tag, false, true)));
-        return new Assign(result, tree.expressions.add(new Method(owner, "unwrap")));
+        if (is<Extract>(selected)) return new Assign(result, tree.expressions.add(new Extract(owner, selected.tag, false, true, selected.boxed)));
+        const payload = tree.expressions.add(new Method(owner, "unwrap"));
+        if (!selected.boxed) return new Assign(result, payload);
+        return new Assign(result, tree.expressions.add(new Method(payload, "into_inner")));
     }
     if (is<Move>(row) && is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
         const address = tree.expressions.add(new Address(variable, false, false));

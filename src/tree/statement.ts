@@ -209,7 +209,16 @@ export class OnError implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Defer implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly method: string;
+    constructor(position: uint32, method: string) {
+        this.position = position;
+        this.method = method;
+    }
+}
+
+export type Statement = Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.

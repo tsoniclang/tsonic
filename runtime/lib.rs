@@ -76,3 +76,10 @@ pub mod pattern;
 pub mod pattern_matches;
 #[path = "text/pattern_create.rs"]
 mod pattern_create;
+
+#[path = "sharing/block.rs"]
+mod block;
+pub use block::Block;
+#[path = "sharing/steps.rs"]
+mod steps;
+pub use steps::{Step, Steps, release_steps};

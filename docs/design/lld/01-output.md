@@ -35,6 +35,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         numbers.ts            numeric literals
         parts.ts              binding patterns for records and sequences
         statement.ts          statements, with the labels of blocks and loops
+        step.ts               iterative release of structs and enums
         strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks
         types.ts              types
@@ -44,7 +45,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         catalog.ts            the list of all functions and types of the runtime (not written yet)
       layout/                 how values and loans are represented
         attributes.ts         resolve requested markers by identity
-        box.ts                types that contain themselves, and which arm of a union is in a block (not written yet)
+        box.ts                types that contain themselves, and which arm of a union is in a block
         class.ts              the struct of a class or a record: fields, what is derived
         constant.ts           where a constant is (not written yet)
         device.ts             host packing from shared WGSL layouts (not written yet)
@@ -110,7 +111,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           flags.ts              storage, names and assignments for shared release flags
           handler.ts            the labelled blocks around statements that release the same when they fail (not written yet)
           release.ts            the lists of releases of a body
-          step.ts               the steps of a release of any depth (not written yet)
+          step.ts               the steps of a release of any depth
           stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
           append.ts             which joins and spreads extend their first place at its write
@@ -172,12 +173,13 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         number_text.rs        numbers as text, and back
         small.rs              binary16 and bfloat16 bit operations, rounding and conversions
       sharing/              shared ownership and locking
-        block.rs              a block with one owner (not written yet)
+        block.rs              a block with one owner
         atomic.rs             atomic integer and boolean storage
         count.rs              the two counts of a block with several owners
         mutex.rs              lock and guard
         releases.rs           planned release of owners and collections
         shared.rs             Shared and Weak
+        steps.rs              the stack of pending releases
       storage/              addresses and representation
         function.rs           function values
         guard.rs              a call into a crate, whose panic ends the program

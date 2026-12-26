@@ -16,7 +16,7 @@ import { Unpack, UnpackList } from "@core/operations/parts";
 import { Split } from "@core/operations/split";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
-import { is, move, type owned, type mut, type uint32 } from "@platform/core";
+import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
@@ -39,12 +39,12 @@ import { taken, operand } from "./slots/operand.js";
 
 // Scopes with only native destruction can share the enclosing Rust block.
 export class Writer {
-    readonly frame: Frame;
+    readonly frame: borrow<Frame, frame>;
 
-    readonly ending: Ending;
+    readonly ending: origins<Ending, ending>;
 
     readonly suspension: Suspension;
-    readonly closures: Closures;
+    readonly closures: origins<Closures, closures>;
 
     constructor(frame: Frame, ending: owned<Ending>, closures: owned<Closures>, suspension: owned<Suspension>) {
         this.suspension = move(suspension);

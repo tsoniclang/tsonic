@@ -37,6 +37,12 @@ function resource(forms: Forms, id: TypeId): string | null {
     return cross ? "tsonic_runtime::shared::ConcurrentWeak" : "tsonic_runtime::shared::LocalWeak";
 }
 
+export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    const value = valueType(tree, forms, id);
+    if (value === null || !forms.layout.boxes.has(id)) return value;
+    return new Type("tsonic_runtime::Block", tree.types.add(value), null, null);
+}
+
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const kind = program.types.kind(id);
@@ -49,7 +55,7 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
     }
     const arm = onlyArm(program, id);
     if (arm !== null) {
-        const payload = valueType(tree, forms, arm);
+        const payload = armType(tree, forms, arm);
         if (payload === null) return null;
         return new Type("Option", tree.types.add(payload), null, null);
     }

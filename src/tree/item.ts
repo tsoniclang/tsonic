@@ -64,7 +64,9 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly actions: Block;
     readonly fails: boolean;
 
-    constructor(actions: Block, fails: boolean) {
+    readonly recursive: boolean;
+    constructor(actions: Block, fails: boolean, recursive: boolean) {
+        this.recursive = recursive;
         this.actions = actions;
         this.fails = fails;
     }
@@ -122,7 +124,9 @@ export class Variant implements ImplicitlyCopyable {
 
     readonly fails: boolean;
 
-    constructor(name: string, type: Type, release: boolean, fails: boolean) {
+    readonly recursive: boolean;
+    constructor(name: string, type: Type, release: boolean, fails: boolean, recursive: boolean) {
+        this.recursive = recursive;
         this.fails = fails;
         this.release = release;
         this.name = name;

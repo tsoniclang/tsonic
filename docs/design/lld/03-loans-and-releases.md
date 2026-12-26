@@ -293,23 +293,27 @@ A chain of any length can be released: the release of a type that can contain it
 
 **Which types.** `Releasing.group` of `Program`: a release of `A` releases a `B`, through a field, an arm, an element, an owned capture, the class behind an interface value, or the value of a `Shared`. Types that lead back to each other are one group. **Every type of a group is planned**, also without a hook, because Rust's own `Drop` would call itself. The plan of `Program` lists these releases too and marks them `plain`. For all other types a plain release is left to Rust.
 
-**The form.** `emit/releases/step` writes for each type of a group a step function into `tsonic_types.rs`. `Releases` of the runtime has the current address, step function and part, and a list of what is still to be done. A step does the work of one part. If this part is of the same group, it puts an entry into the list instead of calling:
+**The form.** Each recursive struct or enum implements `Step`. The
+runtime owns a stack of addresses, callbacks and sequence cursors. Its
+root lives in `ManuallyDrop`. Each callback consumes the owner at one
+address and queues disjoint parts in reverse order of execution.
+`emit/releases/step` reads the checked parts and the group identity.
+A hook runs before the fields. Its failure is saved while the remaining
+work continues. A member outside this group can use its usual release.
+For a chain with a text field and an optional next node the shape is
 
-    unsafe fn step_Node(releases: &mut Releases) -> Result<(), Failure> {
-        let place = releases.at::<Node>();
-        if releases.part == 0 {
-            releases.again(1);                                              // what comes after the hook, also if the hook fails
-            Node::close(&mut *place)
-        } else {
-            drop(take(&raw mut (*place).name));
-            releases.into(&raw mut (*place).next, step_Option_Block_Node);  // the block is freed after what is in it
+    unsafe impl tsonic_runtime::Step for Node {
+        unsafe fn step(at: *mut Self, steps: &mut tsonic_runtime::Steps)
+            -> Result<(), tsonic_runtime::Failure> {
+            steps.native(&raw mut (*at).field0);
+            steps.visit(&raw mut (*at).field1);
             Ok(())
         }
     }
 
-    impl Node { pub unsafe fn release(self) -> Result<(), Failure> { release_steps(self, step_Node) } }
-
-- `release_steps` of the runtime is the loop: it takes the last entry, calls its step, keeps the last error, and frees a block when its entry is done.
+- `release_steps` pops the work, records the last failure and frees a
+  block only after its queued payload steps. A last shared owner holds
+  the collective weak count through every queued payload step.
 - **Order.** The entry for the rest of a value is under the entries of the part that is being released. So a part is complete before the next one begins. That is the order of nested calls.
 - A list is an entry whose part is the number of elements that are left, from the last to the first. An array, a map, a union and a `Shared` work in the same way with functions of the runtime.
 - An entry is an address, the address of a step function and a part: 24 bytes. A step function can name itself, so no numbers are needed.

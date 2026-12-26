@@ -1,3 +1,5 @@
+import { TypeContents } from "@program/types/type-contents";
+import { Boxes, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import type { List } from "@platform/list";
 import { Id } from "@base/identity/id";
@@ -16,6 +18,7 @@ import { Releasing } from "@program/targets/releasing";
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
     readonly attributes: List<Mark>;
+    readonly boxes: Boxes;
     readonly test: boolean;
     readonly starts: Reached;
     readonly frames: Frames;
@@ -23,18 +26,20 @@ export class Layout {
     readonly releasing: Releasing;
 
     constructor(program: Program, attributes: owned<List<Mark>>, test: boolean) {
+        this.boxes = new Boxes(placesOf(program));
         this.test = test;
         this.attributes = move(attributes);
         const bodies = new BodyList(program);
         this.starts = new Callers(program, bodies).startsTask();
         this.frames = new Frames(program, bodies);
         this.owners = new SharedOwners(program, bodies);
+        const contents = new TypeContents(program);
         let native = zeros(program.types.count());
         // Unlock and make a last-owner transition at the exact planned edge,
         // including when the payload has no hook of its own.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const kind = program.types.kind(new Id<TypeRow>(i));
-            if (kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
+            if (contents.group(new Id<TypeRow>(i)) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         this.releasing = new Releasing(program, bodies, native);
     }

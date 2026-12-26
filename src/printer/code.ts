@@ -32,7 +32,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     else if (is<Extract>(row) || is<Matches>(row)) selection(out, tree, row);
     else if (is<Optional | Payload>(row)) shape(out, tree, row);
     else if (is<Filled>(row)) filled(out, tree, row);
-    else if (is<Receiver>(row)) out.text("self");
+    else if (is<Receiver>(row)) out.text(row.step ? "(*at)" : "self");
     else if (is<Literal>(row)) out.text(numberText(row));
     else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
@@ -198,6 +198,10 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     out.text(" { ");
     pattern(out, row.tag, true);
     out.text(" => payload, _ => unreachable!() })");
+    if (row.boxed) {
+        if (row.consume) out.text(".into_inner()");
+        else out.text(row.write ? ".payload_mut()" : ".payload()");
+    }
     if (!row.consume) out.text(")");
 }
 
@@ -291,13 +295,14 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
         const field = tree.projections.at(tree.projections.item(row.fields, i));
         if (field.tag.optional) out.text("Some(");
         out.text(field.tag.path);
-        out.text("(");
-        out.text(field.structure);
-        out.text(" { field");
-        out.text(decimal(field.position));
-        out.text(row.write ? ": ref mut part, .. })" : ": ref part, .. })");
+        out.text(row.write ? "(ref mut arm)" : "(ref arm)");
         if (field.tag.optional) out.text(")");
-        out.text(" => part, ");
+        out.text(row.write ? " => &mut " : " => &");
+        if (field.boxed) out.text(row.write ? "(*arm.payload_mut())" : "(*arm.payload())");
+        else out.text("arm");
+        out.text(".field");
+        out.text(decimal(field.position));
+        out.text(", ");
     }
     out.text("_ => unreachable!() }))");
 }
@@ -362,7 +367,9 @@ function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
     } else if (is<Payload>(row)) {
         out.text("(*(");
         expression(out, tree, row.owner);
-        out.text(row.write ? ").as_mut().unwrap())" : ").as_ref().unwrap())");
+        out.text(row.write ? ").as_mut().unwrap()" : ").as_ref().unwrap()");
+        if (row.boxed) out.text(row.write ? ".payload_mut()" : ".payload()");
+        out.text(")");
     }
 }
 

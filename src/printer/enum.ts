@@ -1,4 +1,5 @@
 import type { mut, uint32 } from "@platform/core";
+import { enumStep } from "./step.js";
 import type { Tag } from "../tree/expression.js";
 import type { Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -14,8 +15,10 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration): voi
     out.text(row.name);
     out.text(" {");
     out.depth += 1;
+    let recursive = false;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         const arm = tree.variants.at(tree.variants.item(row.arms, i));
+        if (arm.recursive) recursive = true;
         out.line();
         out.text(arm.name);
         out.text("(");
@@ -25,6 +28,7 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration): voi
     out.depth -= 1;
     out.line();
     out.text("}");
+    if (recursive) return enumStep(out, tree, row);
     if (row.releases) release(out, tree, row);
 }
 

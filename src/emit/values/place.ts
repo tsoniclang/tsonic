@@ -9,6 +9,7 @@ import type { Program } from "@program/rows/program";
 import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
+import { Forms } from "../types/typing.js";
 import { projections } from "./arm.js";
 import { Common, Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
@@ -46,13 +47,13 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const arm = onlyArm(program, type);
             if (tagged(program, type)) {
                 const tag = new Tag(armPath(type, step.type), nullable(program, type));
-                value = tree.expressions.add(new Extract(value, tag, access.write, false));
+                value = tree.expressions.add(new Extract(value, tag, access.write, false, frame.layout.boxes.has(step.type)));
             } else {
                 if (arm === null || !arm.same(step.type)) return null;
-                value = tree.expressions.add(new Payload(value, access.write));
+                value = tree.expressions.add(new Payload(value, access.write, frame.layout.boxes.has(step.type)));
             }
         } else if (is<SharedStep>(step)) {
-            const fields = projections(tree, program, code, type, step);
+            const fields = projections(tree, new Forms(program, frame.layout), code, type, step);
             if (fields === null) return null;
             value = tree.expressions.add(new Common(value, fields, access.write));
         } else if (is<FieldStep>(step)) {

@@ -174,7 +174,8 @@ export class ObjectValue implements ImplicitlyCopyable {
 }
 
 export class Receiver implements ImplicitlyCopyable {
-    constructor() {}
+    readonly step: boolean;
+    constructor(step: boolean) { this.step = step; }
 }
 
 export class Filled implements ImplicitlyCopyable {
@@ -263,7 +264,9 @@ export class Optional implements ImplicitlyCopyable {
 export class Payload implements ImplicitlyCopyable {
     readonly owner: Id<Expression>;
     readonly write: boolean;
-    constructor(owner: Id<Expression>, write: boolean) {
+    readonly boxed: boolean;
+    constructor(owner: Id<Expression>, write: boolean, boxed: boolean) {
+        this.boxed = boxed;
         this.owner = owner;
         this.write = write;
     }
@@ -295,7 +298,9 @@ export class Extract implements ImplicitlyCopyable {
     readonly write: boolean;
     readonly consume: boolean;
 
-    constructor(value: Id<Expression>, tag: Tag, write: boolean, consume: boolean) {
+    readonly boxed: boolean;
+    constructor(value: Id<Expression>, tag: Tag, write: boolean, consume: boolean, boxed: boolean) {
+        this.boxed = boxed;
         this.value = value;
         this.tag = tag;
         this.write = write;
@@ -368,12 +373,12 @@ export class Dispatch implements ImplicitlyCopyable {
 
 export class Projection implements ImplicitlyCopyable {
     readonly tag: Tag;
-    readonly structure: string;
+    readonly boxed: boolean;
     readonly position: uint32;
 
-    constructor(tag: Tag, structure: string, position: uint32) {
+    constructor(tag: Tag, boxed: boolean, position: uint32) {
         this.tag = tag;
-        this.structure = structure;
+        this.boxed = boxed;
         this.position = position;
     }
 }

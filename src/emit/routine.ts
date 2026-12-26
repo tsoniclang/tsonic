@@ -89,7 +89,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
         receiver = id;
     }
-    const frame = new Frame(tree.bindings.count(), constructed(body), waits, yields, layout.test);
+    const frame = new Frame(tree.bindings.count(), constructed(body), waits, yields, layout);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const future = waits && !is<InputSlot>(slot.role) && program.types.kind(slot.type).same(kindTask);
