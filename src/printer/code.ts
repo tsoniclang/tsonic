@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Dispatch>(row)) dispatch(out, tree, row, propagate);
+    if (is<Common>(row)) common(out, tree, row);
+    else if (is<Dispatch>(row)) dispatch(out, tree, row, propagate);
     else if (is<Captured>(row)) functionValue(out, tree, row.entry, row);
     else if (is<FunctionValue>(row)) functionValue(out, tree, row, null);
     else if (is<Indirect>(row)) indirect(out, tree, row, propagate);
@@ -277,4 +278,24 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
     out.text(")");
     if (!row.fails) out.text(".expect(\"verified infallible call\")");
     else if (propagate) out.text("?");
+}
+
+// Bind just the selected field. A sibling of this field may be lent already.
+function common(out: mut<Writer>, tree: Tree, row: Common): void {
+    out.text("(*(match ");
+    expression(out, tree, row.owner);
+    out.text(" { ");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = tree.projections.at(tree.projections.item(row.fields, i));
+        if (field.tag.optional) out.text("Some(");
+        out.text(field.tag.path);
+        out.text("(");
+        out.text(field.structure);
+        out.text(" { field");
+        out.text(decimal(field.position));
+        out.text(row.write ? ": ref mut part, .. })" : ": ref part, .. })");
+        if (field.tag.optional) out.text(")");
+        out.text(" => part, ");
+    }
+    out.text("_ => unreachable!() }))");
 }

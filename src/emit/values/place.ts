@@ -2,14 +2,15 @@ import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import type { Constant } from "@core/storage/constant";
-import { ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
+import { SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { projections } from "./arm.js";
+import { Common, Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -50,6 +51,10 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
                 if (arm === null || !arm.same(step.type)) return null;
                 value = tree.expressions.add(new Payload(value, access.write));
             }
+        } else if (is<SharedStep>(step)) {
+            const fields = projections(tree, program, code, type, step);
+            if (fields === null) return null;
+            value = tree.expressions.add(new Common(value, fields, access.write));
         } else if (is<FieldStep>(step)) {
             const fields = program.rows.fieldsOf(type);
             if (fields === null) return null;

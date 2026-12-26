@@ -328,3 +328,13 @@ export function rest(values: owned<int32[]>): int32[] {
     assert.match(code, /source\.drain\(\.\.source\.len\(\)\.min\(2\)\)/);
     assert.doesNotMatch(code, /remove\(0\)/);
 });
+
+test("a common field uses the position in each concrete arm", () => {
+    const { project, diagnostic } = emit(`
+type A = { count: int32, label: string };
+type B = { active: boolean, count: int32 };
+export function size(row: A | B): int32 { return row.count; }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /field\d+: ref part, \.\./);
+});

@@ -189,7 +189,7 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Foreign implements ImplicitlyCopyable {
     readonly path: string;
@@ -309,5 +309,29 @@ export class Dispatch implements ImplicitlyCopyable {
         this.position = position;
         this.inputs = inputs;
         this.fails = fails;
+    }
+}
+
+export class Projection implements ImplicitlyCopyable {
+    readonly tag: Tag;
+    readonly structure: string;
+    readonly position: uint32;
+
+    constructor(tag: Tag, structure: string, position: uint32) {
+        this.tag = tag;
+        this.structure = structure;
+        this.position = position;
+    }
+}
+
+export class Common implements ImplicitlyCopyable {
+    readonly owner: Id<Expression>;
+    readonly fields: Run<Projection>;
+    readonly write: boolean;
+
+    constructor(owner: Id<Expression>, fields: Run<Projection>, write: boolean) {
+        this.owner = owner;
+        this.fields = fields;
+        this.write = write;
     }
 }

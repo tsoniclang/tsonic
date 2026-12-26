@@ -7,7 +7,7 @@ import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindInterface, kindShared, kindWeak, hasEntries, kindPosition, kindUnion, kindArray, kindError, kindList, kindString } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { Load, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { Common, Load, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -50,6 +50,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const root = path.root;
     if (is<Move>(row) && is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).capture !== null) return null;
     const selected = tree.expressions.at(variable);
+    if (is<Move>(row) && is<Common>(selected)) return null;
     if (is<Move>(row) && (is<Payload>(selected) || is<Extract>(selected))) {
         let owner = is<Extract>(selected) ? selected.value : selected.owner;
         if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
