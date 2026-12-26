@@ -24,6 +24,28 @@ export function contents(): string {
 
 The two lockers have different types. A constructor takes the class arguments already chosen. Its ordinary inputs cannot choose different ones.
 
+## Give a size a name
+
+Use a class constant when a field and a method need the same calculation. Here each sample occupies two entries.
+
+```ts {file="ring.ts" call='read()' gives='8'}
+class Ring<N extends comptime<uint32>> {
+    static readonly size: uint32 = N * 2;
+    private readonly items: int32[Ring.size];
+
+    constructor(items: owned<int32[Ring.size]>) { this.items = move(items); }
+
+    width(): uint32 { return Ring.size; }
+}
+
+export function read(): uint32 {
+    const ring = new Ring<4>(new int32[8]());
+    return ring.width();
+}
+```
+
+The constructor of `Ring<4>` takes eight entries. The one on `Ring<3>` takes six. Within the class, `Ring.size` has the current value of `N` available. Outside the class, write the known length or use a named constant. Writing `Ring.size` by itself would leave `N` unspecified.
+
 ## Use several parameters
 
 A record alias can also take parameters. Use separate names when the key and the value need different types.

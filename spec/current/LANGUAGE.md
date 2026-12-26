@@ -396,6 +396,12 @@ literal, a name or a qualified name there, for example `T[page.width]`.
 A [static value argument or fixed extent](GENERICS.md#static-values-and-shapes)
 requires evaluation even without `comptime`.
 
+A class can give a size a name with `static readonly size: uint32 = N * 2;`.
+Within the class, `Ring.size` uses the static arguments of that application,
+including in fields and method signatures. An outside caller supplies the
+arguments on the class, as in `new Ring<4>()`. Its method signatures then
+contain the resulting size. The name `Ring.size` alone supplies no arguments.
+
 A literal in brackets makes a fixed array, or a list where the place asks for
 one. It has no holes. With `...` it is always a list. `T[]` has the operations of
 [Resources](RESOURCES.md#values-with-many-elements) and no others.

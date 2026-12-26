@@ -653,6 +653,13 @@ parameters are recorded, then evaluated for each closed instance before
 publication to a concrete target. Faced with a static value and runtime
 data, an ordinary expression remains runtime; only the input is fixed.
 
+A constant of a generic class can read the static parameters of that class.
+For example, `static readonly size: uint32 = N * 2;` gives `Ring<4>` the
+size 8. Inside the class, use `Ring.size` in an array type, a static argument
+or a value expression. A read of another constant that depends on those
+parameters has the same dependency. A constant independent of the arguments
+has one value for the class. See [class constants](lld/13-modules.md#constants-of-a-class).
+
 A request always runs, also in a place that is never reached. A test around it
 does not decide whether it runs, so `if (false) { comptime(p(0)); }` has the
 finding of `p(0)`. A constant local gives the value of its initializer. If a

@@ -223,6 +223,15 @@ The term is local to the declaring body. Nested arrows can use it within that bo
 
 Before projecting dependent types in a closed application, supply the answers for its terms. Cache by the application and request, including the owning type and the ordered actuals. Replace each term with a canonical static value. Only then form subsidiary instance keys, revisit index and shift checks and determine layouts. `f<size>()` inside `f<N>` uses the ordinary recursion and growth rules. No local term reaches a published body.
 
+### Class sizes
+
+An associated constant is an input identified by its declaration and the arguments of its [class](13-modules.md#constants-of-a-class). Its initializer is checked in its declared or inferred domain. Fitting at a use does not change that domain. Repeated reads in different members of the same open application have one identity. Distinct declarations do not compare by spelling or arithmetic.
+
+- Project the owner arguments along with the field or signature. `Ring<M>` keeps the projected dependency while `M` is open. A generic function can construct it, pass it on and call its methods. The function has no implicit binding for `Ring.size`.
+- For a closed owner, use the [evaluated value](07-evaluation.md#values-required-by-types) before testing assignability, selecting a method, comparing interface requirements or computing layout. With `size = N * 2`, the method input `int32[Ring.size]` on `Ring<4>` accepts `int32[8]` and rejects `int32[7]`. A caller can name the closed size directly or use a constant of its own.
+- An interface can require a method with matching parameter and result types. A requirement valid for only one value of an open parameter cannot prove a generic implementation. Interfaces have no associated storage and introduce no class constant. Class inheritance remains outside the grammar.
+- In an open method the owner and a method parameter have separate identities. Specialize the owner first. A declaration outside the class must already have a name for a size it writes into a signature. This rule adds no computed expression to the type grammar.
+
 ### Arrows that leave out inputs
 
 An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
