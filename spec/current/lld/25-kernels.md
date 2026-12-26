@@ -128,8 +128,8 @@ A local loan of device storage may be used within its verified lifetime.
 
 | Verified form | Device action |
 | --- | --- |
-| Move, Copy, Borrow, Write, Pin, Unpin | Keep verified order and places. Check an element before addressing it. Never move a host loan into the launch. |
-| Arithmetic, Unary, Compare, Not, Convert, Test, Bound | Use the closed value type. A failing bound or integer division records the site. |
+| Move, Copy, Borrow, Write, Pin, Unpin | Keep verified order and places. Check an element before addressing it when required by [part 28](28-access.md). Never move a host loan into the launch. |
+| Arithmetic, Unary, Compare, Not, Convert, Test, Bound | Use the closed value type. A failing bound or integer division records the site. [Part 28](28-access.md) governs emission of a bound. |
 | Begin, Complete, ArrayBuild, ArrayFill, Widen, Unpack, UnpackList, Split | Use the fixed layout. Refuse a heap layout or text operation with KERNEL02. |
 | ClosureBuild, callable constant, ValueTarget | Bind a static identity and its environment. KERNEL03 if it is unknown. |
 | Call of an instance | Select its device instance and pass the position value. |

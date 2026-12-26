@@ -92,6 +92,8 @@ in that file and namespace, and nowhere else. A local type called `uint32`
 does not gain arithmetic. A local function called `unsafe` does not grant
 permission. A noncanonical decorator is not executed.
 
+For one [indexed access](lld/28-access.md), the author may acknowledge the bounds precondition with `unsafe(() => items[i])` or `unsafe(() => items[i] = value)`. Test builds keep the check.
+
 A file can pass a name of the language on, also under another name. The
 importer gets the **same** declaration. This is the only way to rename one.
 

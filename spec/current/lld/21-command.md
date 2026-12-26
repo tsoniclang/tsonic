@@ -10,8 +10,8 @@ The command line of every backend: `tsonic-js`, `tsonic-mojo`, `tsonic-csharp`, 
 
     tsonic-<target> new   [--library NAME]
     tsonic-<target> help
-    tsonic-<target> check [--diagnostics COUNT]
-    tsonic-<target> build [--diagnostics COUNT]
+    tsonic-<target> check [--test] [--diagnostics COUNT]
+    tsonic-<target> build [--test] [--diagnostics COUNT]
     tsonic-<target> --help | --version
 
 The folder in which the command runs is the package. No other folder can be named, and no argument names a source.
@@ -27,7 +27,8 @@ The folder in which the command runs is the package. No other folder can be name
 - `N` in `Checked N modules` is the number of modules with a source, those of libraries included.
 - There is no `run`: the tools of the platform do what comes after `build`, by the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design. The last lines of `build` say what to start next. They come from the target.
 - `--diagnostics` is the greatest number of findings, 200 without it.
-- **Everything that changes the result is in `tsonic.json`.** A target has settings there and no options of its own. **Reason:** the same package gives the same output for everybody, and all commands have the same arguments.
+- `--test` keeps [acknowledged access checks](28-access.md) in every module. Both options may appear once each, in either order. Pass the choice from `Request.test` to `Plan.test` and the backend's emission options.
+- Target settings belong in `tsonic.json`. All targets have the same command options. The same package in the same mode gives the same output.
 
 | The package has | Roots | `check` | `build` |
 | --- | --- | --- | --- |
