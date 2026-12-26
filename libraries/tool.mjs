@@ -72,7 +72,7 @@ function resolveEdge(graph, folder, alias) {
     const matches = node?.deps.filter(d => d.name === alias && d.dep_kinds.some(k => k.kind === null)) ?? [];
     if (matches.length !== 1) throw Error("Expected one active direct dependency named " + alias);
     const pkg = graph.packages.find(p => p.id === matches[0].pkg);
-    const lib = pkg.targets.find(t => t.kind.some(k => ["lib", "rlib"].includes(k)));
+    const lib = pkg.targets.find(t => t.kind.some(k => ["lib", "rlib", "proc-macro"].includes(k)));
     if (!lib) throw Error("No library target for " + alias);
     return { pkg, lib, features: graph.resolve.nodes.find(n => n.id === pkg.id).features };
 }

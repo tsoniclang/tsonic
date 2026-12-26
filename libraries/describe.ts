@@ -1,3 +1,4 @@
+import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
 import { spelling } from "./signatures";
 import { documentation } from "./tool";
@@ -46,6 +47,7 @@ function selected(module: string, rows: owned<string[]>, requested: string[]): L
         lib.error = "No public Rust module " + module;
         return move(lib);
     }
+    markers(lib, requested);
     collect(lib, doc, homes, requested);
     wrappers(lib);
     return move(lib);
@@ -81,6 +83,14 @@ export class Reader {
         return move(lib);
     }
 
+    marker(id: string): Marker | null {
+        const index = this.ids.get(id);
+        if (index === null) { return null; }
+        const link: borrow<Link> = this.links[index];
+        if (link.result !== "derive" && link.result !== "attribute") { return null; }
+        return new Marker(id.split("::attribute::")[0], link.path, link.result === "derive");
+    }
+
     find(id: string): Link | null {
         const index = this.ids.get(id);
         if (index === null) { return null; }
@@ -104,22 +114,31 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     let names = new Set<string>();
     let repeated = new Set<string>();
     let written = new Set<string>();
+    let conflicts = new Set<string>();
     let wanted = new Set<string>();
     for (const name of requested) { wanted.add(name); }
     for (const home of homes.entries) {
         if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
         const name = spelling(home.name);
+        if (homes.derives.has(home.path)) {
+            const kind = doc.json.key(doc.inner(home.item));
+            if (home.item !== 0 && kind !== "proc_macro" && kind !== "trait") { conflicts.add(home.path); }
+        }
         if (!names.add(name)) { repeated.add(name); }
     }
     let again = true;
     while (again) {
         again = false;
         for (const home of homes.entries) {
+            if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
             const name = spelling(home.name);
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
             if (requested.count !== 0 && !wanted.has(name)) { continue; }
             if (!written.add(name)) { continue; }
-            if (home.item === 0 && homes.redirects.has(home.path)) {
+            if (homes.derives.has(home.path) && !conflicts.has(home.path)) {
+                const marker = new Marker(lib.instance, home.path, true);
+                lib.add(marker.describe(name));
+            } else if (home.item === 0 && homes.redirects.has(home.path)) {
                 lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", true));
             } else if (repeated.has(name)) {
                 let item = new Item(lib.instance, name, home.path, "");
@@ -138,6 +157,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     }
     if (requested.count === 0) {
         for (const home of homes.entries) {
+            if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
             if (home.module === lib.module) { referencedTypes(doc, homes, home.item, wanted); }
         }
     }

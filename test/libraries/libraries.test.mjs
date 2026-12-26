@@ -22,6 +22,8 @@ pub struct Counter(i32);
 impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<i32> { None } }
 impl Pair { pub fn first(&self) -> i32 { self.left } }
 pub fn copied(x: &&i32) -> i32 { **x }
+pub fn maybe(x: &Pair) -> Option<&Pair> { Some(x) }
+pub fn maybe_view<'a>(x: &'a Pair) -> Option<View<'a>> { Some(as_view(x)) }
 pub fn same(x: &Pair) -> &Pair { x }
 pub fn repeated<'a>(x: &'a Pair, _y: &'a Pair) -> &'a Pair { x }
 pub fn keep(_x: &'static Pair) {}
@@ -168,6 +170,8 @@ export function main(): void {
         "export declare function missing(): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
+        "export declare function maybe(x: Pair): borrow<Pair | null, x>;",
+        "export declare function maybe_view(x: Pair): origins<View | null, x>;",
         "export declare function same(x: Pair): borrow<Pair, x>;",
         "export declare function read(p: string): string;",
         "export declare function bits(a: mut<Slice<uint8>>, b: uint64): uint8 | null;",
@@ -181,6 +185,18 @@ export function main(): void {
     ]) {
         if (!declarations.has(text)) { throw new Error(text); }
     }
+    const attributes: string[] = ["cold", "must_use"];
+    const core = reader.select(".", "core", attributes);
+    if (core.items.count !== 2) { throw new Error("core attributes"); }
+    for (const entry of core.items) {
+        const marker = reader.marker(entry.id);
+        if (marker === null || marker.path !== entry.name) { throw new Error("attribute identity"); }
+    }
+    const derived: string[] = ["Debug"];
+    const format = reader.select(".", "core::fmt", derived);
+    if (format.items.count !== 1) { throw new Error("derive export"); }
+    const debug = reader.marker(format.items[0].id);
+    if (debug === null || !debug.derive || debug.path !== "core::fmt::Debug") { throw new Error("derive path"); }
     if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
     let wanted = new Declaration("calc::twice", 0, "int32", false, false);
     wanted.input("n", "int32");

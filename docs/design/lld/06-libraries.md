@@ -110,7 +110,7 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | `&[T]`, `&mut [T]` | `Slice<T>`, `mut<Slice<T>>` | none. Left out if `T` has a conversion. |
 | `&T`, `&mut T`, `T` as an input | read, `mut<T>`, `owned<T>` | a reference for this call |
 | `&'a T`, `&'a mut T` as a result | `borrow<T, x>`, `mut<T, x>`, with the inputs that have `'a`. A number or a text is copied. | to a pointer at once |
-| `Option<&T>` | `T \| null` if `T` can be copied | a copy. Otherwise left out. |
+| `Option<&T>` | `T \| null` if `T` can be copied | Copy a copyable value. A shared loan with one source becomes `borrow<T \| null, source>`. A stored loan similarly uses `origins<T \| null, source>`. Keep the source alive across both outcomes. |
 | `Result<T, E>` | `T`, `fails yes` | section 7 |
 | a tuple | a record with `first`, `second`, … | field by field; `()` is `void` |
 | a struct, an enum | a class or a union, below | none |
@@ -436,3 +436,30 @@ Copies of shared Rust references are limited to values with an
 independent Tsonic representation. A private lifetime parameter on
 Self can name the receiver when there is no competing input. A nested
 mutation or a result referencing an unproven source remains omitted.
+
+
+For method lookup on an owned type use its implementations. An
+implementation on a reference belongs to that reference. For key lookup
+through Borrow or Equivalent, specialize the query to the map key itself.
+Retain native constraints for the closed instance. This covers text and
+integer keys without assuming heterogeneous key conversions.
+
+Project the trailing RandomState and Global defaults consistently in
+declarations and references. Omit methods that expose a custom hasher
+or allocator through those slots.
+
+### Attributes
+
+The pinned core supplies cold and must_use. Import a derive macro
+directly from its public module. Rustdoc identifies local proc_macro rows
+with kind derive and re-exported paths with kind proc_derive. At that
+spelling use the derive when a trait shares its name. A different value
+collision stays ambiguous. Use the public import path for output,
+including the selected Cargo dependency alias. Keep the package instance
+and selected features in the resolution key.
+
+A derive takes no arguments and applies to a class or a record. The target
+checks the native representation and refuses a duplicate implementation.
+There is no derive marker taking a string. Never run a macro to discover
+its contract. An attribute macro with unknown grammar, a helper without a
+typed shape and a function-like macro require a native file.

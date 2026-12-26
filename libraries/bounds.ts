@@ -23,8 +23,23 @@ export function traitOf(j: Json, bound: uint32): uint32 {
     return j.get(row, "trait");
 }
 
+export function defaults(doc: Document, generics: uint32): Set<string> {
+    const j: borrow<Json> = doc.json;
+    let names = new Set<string>();
+    for (const param of j.children(j.get(generics, "params"))) {
+        const kind = j.get(j.get(param, "kind"), "type");
+        const path = j.get(j.get(kind, "default"), "resolved_path");
+        const name = nativePath(doc, path);
+        if (name === "std::hash::random::RandomState" || name === "alloc::alloc::Global") {
+            names.add(j.field(param, "name"));
+        } else { names = new Set<string>(); }
+    }
+    return move(names);
+}
+
 export class Bounds {
     declaration: string;
+    keys: Map<string, string>;
     paths: Map<string, uint32>;
     names: string[];
     native: string[];
@@ -32,6 +47,7 @@ export class Bounds {
 
     constructor(doc: Document, homes: Homes, generics: uint32) {
         this.declaration = "";
+        this.keys = new Map<string, string>();
         this.paths = new Map<string, uint32>();
         this.error = "";
         this.names = [];
@@ -44,13 +60,31 @@ export class Bounds {
             if (j.get(j.get(row, "type"), "generic") === 0 || j.first(j.get(row, "generic_params")) !== 0) {
                 this.error = "unsupported lifetime or associated where clause";
             }
+            const left = j.field(j.get(row, "type"), "generic");
+            for (const bound of j.children(j.get(row, "bounds"))) {
+                const path = traitOf(j, bound);
+                const args = argumentsOf(j, path);
+                if (args.count !== 1) { continue; }
+                const right = j.field(args[0], "generic");
+                if (right.isEmpty || left.isEmpty) { continue; }
+                const full = nativePath(doc, path);
+                if (full === "core::borrow::Borrow" || full === "equivalent::Equivalent") {
+                    const query = full === "core::borrow::Borrow" ? right : left;
+                    const key = full === "core::borrow::Borrow" ? left : right;
+                    if ((this.keys.get(query) ?? key) !== key) { this.error = "conflicting key constraints"; }
+                    this.keys.set(query, key);
+                    this.native.add(left + ":" + full + "<" + right + ">");
+                }
+            }
         }
+        const implicit = defaults(doc, generics);
         for (const param of j.children(j.get(generics, "params"))) {
             const kind = j.first(j.get(param, "kind"));
             if (j.key(kind) === "lifetime" && j.first(j.get(kind, "outlives")) === 0) { continue; }
             if (j.key(kind) !== "type") { this.error = "unsupported " + j.key(kind) + " parameter"; continue; }
             if (j.field(kind, "is_synthetic") === "true") { continue; }
             const name = j.field(param, "name");
+            if (implicit.has(name)) { continue; }
             let bounds = j.children(j.get(kind, "bounds"));
             for (const predicate of j.children(predicates)) {
                 const row = j.get(predicate, "bound_predicate");
@@ -68,6 +102,16 @@ export class Bounds {
         const j: borrow<Json> = doc.json;
         for (const bound of bounds) {
             if (j.field(bound, "outlives") === "'static") { this.native.add(name + ":'static"); continue; }
+            if (this.keys.has(name)) {
+                const trait = j.get(bound, "trait_bound");
+                const constraint = nativePath(doc, j.get(trait, "trait"));
+                if (constraint === "core::marker::Sized" && j.field(trait, "modifier") === "maybe") { continue; }
+                if (constraint === "equivalent::Equivalent") { continue; }
+                if (constraint === "core::hash::Hash" || constraint === "core::cmp::Eq" || constraint === "core::cmp::Ord") {
+                    this.native.add((this.keys.get(name) ?? name) + ":" + constraint);
+                    continue;
+                }
+            }
             const path = traitOf(j, bound);
             const full = nativePath(doc, path);
             if (path === 0) { this.error = "unsupported bound on " + name; continue; }
@@ -85,7 +129,7 @@ export class Bounds {
                 else { types.add(spelling(local)); }
             }
         }
-        if (this.paths.has(name)) { return ""; }
+        if (this.paths.has(name) || this.keys.has(name)) { return ""; }
         return spelling(name) + (types.count === 0 ? "" : " extends " + types.join(" & "));
     }
 }

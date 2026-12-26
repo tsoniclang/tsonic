@@ -19,6 +19,7 @@ export class Homes {
     entries: Home[];
     names: Map<uint32, string>;
     modules: Set<string>;
+    derives: Set<string>;
     redirects: Map<string, string>;
     imported: Map<string, string>;
     owners: Map<uint32, string>;
@@ -26,6 +27,7 @@ export class Homes {
 
     constructor(doc: Document, alias: string) {
         this.entries = [];
+        this.derives = new Set<string>();
         this.redirects = new Map<string, string>();
         this.imported = new Map<string, string>();
         this.owners = new Map<uint32, string>();
@@ -71,6 +73,7 @@ export class Homes {
                 const id = j.field(inner, "id");
                 item = doc.item(id);
                 const kind = doc.kind(id);
+                if (kind === "proc_derive") { this.derives.add(module + "::" + name); }
                 if (item === 0 && (kind === "module" || kind === "struct" || kind === "enum" || kind === "trait")) {
                     const path = doc.canonical(id);
                     if (path.startsWith("core::") || path.startsWith("alloc::")) {
@@ -86,6 +89,10 @@ export class Homes {
                 }
             }
             if (name.isEmpty) { continue; }
+            const target = doc.inner(item);
+            if (j.key(target) === "proc_macro" && j.field(target, "kind") === "derive") {
+                this.derives.add(module + "::" + name);
+            }
             if (item !== 0 && !this.names.has(item)) {
                 this.names.set(item, name);
                 this.owners.set(item, module);
