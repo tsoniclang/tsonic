@@ -288,3 +288,51 @@ described modules, items, referenced types, facts and omitted names. Link
 rows keep the declaration id, declaring assembly, declaring type, native
 member, signature and conversion of each input, result and hidden output,
 with the lifetime and disposal evidence. They contain no emitter nodes.
+
+### Physical reader boundary
+
+The bootstrap reads files, hashes their bytes and decodes restored JSON
+through the host. Only the reader in Tsonic interprets PE, metadata,
+attributes and signatures. It accepts bounded file images, maps RVAs
+only within backed section data and refuses an invalid index or
+unsupported table layout. Compressed metadata uses ECMA-335 partition II
+table numbers and heap flags. No reflection, assembly resolution hook or
+SDK process runs. A bad image reports its path. Omit an unrepresentable
+member independently of the rest of its type.
+
+Select public names before reading member signatures. The command passes
+the selected names and member spellings and applies the returned facts,
+references and omissions. Keep native links outside the shared answer.
+The project owns the byte and work budgets for all its assemblies.
+
+### Adapter selection
+
+The reader represents each params expansion with the original metadata
+token and the number of packed inputs. The list expansion builds a fresh
+array. Keep the ordinary CLR array handle form. Retain hidden out slots
+in native position order. Preserve generic arity and the constraint list
+on the link. Omit a bound when no closed proof is available. Field reads
+and enum constants use zero-input methods under the external grammar.
+A CLR struct handle has no identity. A writable receiver requires
+exclusive access. A project path supplied by plan.native is required
+before registering a native supplier.
+
+An assembly lookup indexes source spellings separately from metadata
+names. Keep the declaring type on inherited links. Visit nearer types
+first and suppress hidden signatures before comparing overloads. Resolve
+each dependency by full name across the selected images. A handle
+reference contributes its type head even when no members were requested.
+Array links use a single ClrArray<T> identity in the answer. The command
+maps that identity to the same canonical declaration across modules.
+
+### Library attributes
+
+The metadata reader resolves an imported marker by the full name of its
+attribute class. Require a public concrete System.Attribute descendant,
+an applicable AttributeUsage and a unique supported constructor. Read
+writable public instance fields and properties. Record the selected
+constructor, typed positional and named arguments, destinations and
+multiplicity. Classify compiler-sensitive attributes separately. A
+marker never supplies proof about the program or its representation.
+Publish the facts of shared part 27. The target uses the id to retrieve
+the native identity and emits no runtime call.

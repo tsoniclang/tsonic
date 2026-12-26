@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {cpSync, mkdirSync, mkdtempSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {dirname, join} from "node:path";
+import {test} from "node:test";
+import {fileURLToPath} from "node:url";
+import {assets, digest, image, pack} from "../../libraries/packages/assets.mjs";
+
+function project() {
+    const folder = mkdtempSync(join(tmpdir(), "assembly reader "));
+    const file = join(folder, "app.csproj");
+    writeFileSync(file, "");
+    return {folder, file};
+}
+
+test("restore identifies the project and separates compile and runtime assets", () => {
+    const {folder, file} = project();
+    assert.throws(() => assets(file, "net11.0"), /dotnet restore/);
+    const location = join(folder, "obj/project.assets.json");
+    mkdirSync(dirname(location));
+    const data = {
+        project: {restore: {projectPath: file}},
+        packageFolders: {[folder]: {}},
+        libraries: {"Lib/1": {type: "package", path: "lib"}},
+        targets: {"net11.0": {"Lib/1": {compile: {"ref.dll": {}}, runtime: {"run.dll": {}}}}}
+    };
+    mkdirSync(join(folder, "lib"));
+    for (const name of ["ref.dll","run.dll"]) writeFileSync(join(folder,"lib",name), "bytes");
+    writeFileSync(location, JSON.stringify(data));
+    assert.deepEqual(assets(file, "net11.0"), [
+        location, "compile","Lib/1",join(folder,"lib/ref.dll"), "runtime","Lib/1",join(folder,"lib/run.dll")
+    ]);
+    assert.throws(() => assets(file, "net11.0/linux-x64"), /No restored/);
+    data.targets["net11.0"]["Lib/1"].compile = {"../outside.dll": {}};
+    writeFileSync(join(folder,"outside.dll"), "");
+    writeFileSync(location, JSON.stringify(data));
+    assert.throws(() => assets(file, "net11.0"), /outside package/);
+});
+
+test("input byte budget applies before reading the image", () => {
+    const {file} = project();
+    writeFileSync(file, Buffer.from([0, 128, 255]));
+    assert.throws(() => image(file, 2), /budget/);
+    assert.deepEqual(image(file, 3), [0, 128, 255]);
+    assert.notEqual(digest(image(file, 3)), digest([0, 128, 254]));
+});
+
+const client = `
+import { Reader } from "./describe";
+import { Native } from "./native";
+import { files } from "./paths";
+
+function refused(reader: mut<Reader>, path: string): boolean {
+    try { reader.assemblies.add(path, false); }
+    catch (error) { return error.message.contains(path); }
+    return false;
+}
+
+export function main(): void {
+    let reader = new Reader(50000000, 1000000);
+    if (!refused(reader, files[2])) { throw new Error("truncated input accepted"); }
+    reader.assemblies.add(files[0], true);
+    reader.assemblies.add(files[1], true);
+    let names: string[] = ["File"];
+    const methods: string[] = ["Exists", "ReadAllBytes"];
+    const library = reader.read("System.IO", names, methods);
+    if (!library.error.isEmpty) { throw new Error(library.error); }
+    let found = false;
+    for (const item of library.items) {
+        if (item.name !== "Exists") { continue; }
+        found = item.text === "static Exists(path: string | null): boolean;"
+            && item.link.method !== 0 && item.link.conversions[0] === "text";
+    }
+    if (!found || library.references.count === 0) { throw new Error("missing method or array"); }
+    const schema = "System.ComponentModel.DataAnnotations.Schema";
+    const table = reader.marker(schema, "Table", 1);
+    const column = reader.marker(schema, "Column", 1);
+    if (table.sites !== 4 || column.sites !== 384 || column.parameters[0] !== "string") {
+        throw new Error("wrong usage");
+    }
+    const description = column.describe("Column");
+    if (description.facts.count < 4) { throw new Error("named arguments"); }
+    let native = new Native();
+    const link = native.bind("app", "text/render", "src/text/render.cs", "width");
+    if (link.owner !== "text_render") { throw new Error("supplier"); }
+}
+`;
+
+test("read reference images without starting an SDK process", () => {
+    const paths = pack("");
+    const {folder, file} = project();
+    writeFileSync(file, "MZ");
+    const source = join(folder, "src");
+    cpSync(fileURLToPath(new URL("../../libraries",import.meta.url)), source, {recursive:true});
+    const selected = ["System.Runtime.dll","System.ComponentModel.Annotations.dll"].map(name => {
+        const path = paths.find(p => p.endsWith("/" + name));
+        assert.ok(path, name);
+        return path;
+    });
+    selected.push(file);
+    writeFileSync(join(source,"paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
+    writeFileSync(join(source,"main.ts"), client);
+    writeFileSync(join(folder,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["js"]}));
+    writeFileSync(join(folder,"package.json"), '{"type":"module","private":true}');
+    const start = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
+    execFileSync(process.execPath,[start,"build"],{cwd:folder});
+    execFileSync(process.execPath,["out/js/start.mjs"],{cwd:folder});
+});

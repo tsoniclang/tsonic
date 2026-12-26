@@ -1,0 +1,35 @@
+import { Document } from "../document";
+import { qualified } from "../identity";
+
+export class Members {
+    paths: string[];
+    names: Map<string, uint32>;
+    parents: Map<uint32, uint32>;
+    nested: Map<uint32, uint32>;
+    constructor(doc: Document) {
+        this.paths = [];
+        this.names = new Map<string, uint32>();
+        this.parents = new Map<uint32, uint32>();
+        this.nested = new Map<uint32, uint32>();
+        for (let i: uint32 = 1; i <= doc.count(41); i += 1) { this.nested.set(doc.get(41, i, 0), doc.get(41, i, 1)); }
+        for (let i: uint32 = 1; i <= doc.count(2); i += 1) {
+            const end = doc.limit(2, i, 5, 6);
+            for (let m = doc.get(2, i, 5); m < end; m += 1) { this.parents.set(m, i); }
+            const name = this.publicName(doc, i);
+            if (!name.isEmpty) { this.paths.add(name); this.names.set(name, i); }
+        }
+    }
+
+    publicName(doc: Document, id: uint32): string {
+        let row = id;
+        let suffix = "";
+        for (let depth: uint32 = 0; depth < 64; depth += 1) {
+            const visibility = doc.get(2, row, 0) & 7;
+            if (visibility === 1) { return qualified(doc, 2, row) + suffix; }
+            if (visibility !== 2) { return ""; }
+            suffix = "_" + doc.text(2, row, 1) + suffix;
+            row = this.nested.get(row) ?? 0;
+        }
+        throw new Error("Invalid nested type chain");
+    }
+}
