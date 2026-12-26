@@ -132,15 +132,32 @@ function unavailable(context: Context, site: NodeId, root: NodeId, reports: mut<
     return false;
 }
 
+// The term before fitting belongs to the entire argument, including a selected field.
+function originalTerm(context: Context, site: NodeId): TypeId | null {
+    if (context.bindings.computedExtent(site)) {
+        const answer = context.headers.learned(site);
+        if (answer !== null) return answer;
+        const index = context.extents.lookup(site.position, 0);
+        return index === null ? null : new Id<TypeRow>(index);
+    }
+    const source = context.bindings.inputSource(site);
+    if (is<ConstantValue>(source)) return context.constant(source.owner);
+    if (is<LocalValue>(source)) {
+        const fact = context.flow.staticFact(source.site);
+        const known = fact === null ? null : fact.term;
+        if (known !== null && context.headers.types().staticDomain(known) !== null) return known;
+        return context.asked ? context.headers.learned(source.site) : null;
+    }
+    return isStaticLiteral(context.bindings.syntax(), site) ? null : context.headers.typeAt(site);
+}
+
 export function staticGrades(context: Context, list: NodeId, actuals: TypeRange, grades: mut<Uint32Vector>): void {
     const syntax = context.bindings.syntax();
     const count = syntax.childCount(list);
     const types = context.headers.types();
     for (let i: uint32 = 0; i < count; i += 1) {
         const site = syntax.child(list, i);
-        const source = context.bindings.inputSource(site);
-        const fact = is<LocalValue>(source) ? context.flow.staticFact(source.site) : null;
-        const original = is<ConstantValue>(source) ? context.constant(source.owner) : fact === null ? null : fact.term;
+        const original = originalTerm(context, site);
         const domain = original === null ? null : types.staticDomain(original);
         const target = i < actuals.count ? types.staticDomain(types.argument(actuals, i)) : null;
         grades.append(domain !== null && target !== null && !domain.same(target) ? 1 : 0);
@@ -150,27 +167,16 @@ export function staticGrades(context: Context, list: NodeId, actuals: TypeRange,
 function value(context: Context, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
     const syntax = context.bindings.syntax();
     if (context.bindings.computedExtent(site)) {
-        const answer = context.headers.learned(site);
-        if (answer !== null) return answer;
-        if (unavailable(context, site, site, reports)) return null;
-        const index = context.extents.lookup(site.position, 0);
-        return index === null ? null : new Id<TypeRow>(index);
+        if (context.headers.learned(site) === null && unavailable(context, site, site, reports)) return null;
+        return originalTerm(context, site);
     }
     const source = context.bindings.inputSource(site);
-    if (is<ConstantValue>(source)) {
-        const answer = context.constant(source.owner);
-        // Without an answer its request has a finding.
-        return answer;
-    }
+    if (is<ConstantValue>(source)) return originalTerm(context, site);
     if (is<LocalValue>(source)) {
         if (context.asked && context.headers.learned(source.site) === null) return null;
         if (ended(context, site, source.site, reports)) return null;
         if (context.headers.learned(source.site) === null && unavailable(context, site, source.site, reports)) return null;
-        const fact = context.flow.staticFact(source.site);
-        const known = fact === null ? null : fact.term;
-        if (known !== null && context.headers.types().staticDomain(known) !== null) return known;
-        // A question by itself has only the answers of its locals.
-        const term = context.asked ? context.headers.learned(source.site) : null;
+        const term = originalTerm(context, site);
         if (term !== null) return term;
         // Nobody asked for the value any more, so it says nothing.
         if (context.headers.unanswered(source.site)) return null;

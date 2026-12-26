@@ -105,7 +105,7 @@ class Uses {
 // Reports what a function that runs has of an AST outside of `comptime`.
 export function compilerPlaces(context: mut<Context>, body: TypedBody, reports: mut<Reports>): void {
     if (context.headers.types().calculation(context.declaration, 0) !== null) {
-        const size = exportedSize(context.headers.types(), body.result.type);
+        const size = exportedSize(context.headers.types(), body.result.type, context.declaration);
         if (size !== null) {
             const syntax = context.bindings.syntax();
             const site = syntax.span(context.bindings.nameNode(context.declaration));
@@ -121,19 +121,19 @@ export function compilerPlaces(context: mut<Context>, body: TypedBody, reports: 
 }
 
 // A function value can carry a size in its inputs as well as its result.
-function exportedSize(types: Types, type: TypeId): StaticCalculation | null {
+function exportedSize(types: Types, type: TypeId, owner: DeclarationId): StaticCalculation | null {
     if (!types.open(type)) return null;
     const shape = types.at(type).shape;
-    if (is<StaticCalculation>(shape)) return shape.parameter === null ? shape : null;
+    if (is<StaticCalculation>(shape)) return shape.parameter === null && shape.declaration.same(owner) ? shape : null;
     if (is<Signature>(shape)) {
-        const result = exportedSize(types, shape.result);
+        const result = exportedSize(types, shape.result, owner);
         if (result !== null) return result;
     }
     const parts = is<Signature>(shape) ? shape.inputs : is<Union>(shape) ? shape.alternatives
         : types.applied(type) ? types.actuals(type) : null;
     if (parts === null) return null;
     for (let i: uint32 = 0; i < parts.count; i += 1) {
-        const term = exportedSize(types, types.argument(parts, i));
+        const term = exportedSize(types, types.argument(parts, i), owner);
         if (term !== null) return term;
     }
     return null;

@@ -250,6 +250,7 @@ export class HeaderInputs {
         const count = syntax.childCount(list);
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = syntax.child(list, i);
+            if (bindings.computedExtent(argument)) continue;
             const source = bindings.inputSource(argument);
             if (!is<ConstantValue>(source) || bindings.associated(source.owner) !== null) continue;
             for (let j: uint32 = 0; j < family.count(); j += 1) {
