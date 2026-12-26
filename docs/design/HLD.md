@@ -217,6 +217,4 @@ recognize a package by name or duplicate its checked operations.
 Rust supports class alignment up to 2^29 bytes. Structural record aliases
 have no independent layout yet. C exports require a unique available symbol
 and a synchronous infallible signature of C-compatible scalars. Shared assembly
-rejects duplicate exports. Rust reserves `main`. Collision checking
-against native link inputs remains open. The three staged packages above
-still lack published Rust target entries. See [remaining work](../work.md#implementation).
+rejects duplicate exports. Rust reserves `main` and checks C exports against the inspected Rustdoc inputs, including private definitions. The linker checks additional binary objects. The three packages above declare Rust target entries. See [implementation review](../work.md#implementation-review).

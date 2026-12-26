@@ -41,10 +41,16 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
 export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<DeliveryKey>): boolean {
     const layout = forms.program.rows.interfaceLayout(id);
     if (layout === null) return false;
+    let trusted = false;
     let declarations = new IdList<TraitMethod>();
     for (let j: uint32 = 0; j < layout.requirements.count; j += 1) {
         const key = forms.program.rows.requirementAt(id, j);
         const signature = forms.program.rows.requirements.at(key).signature;
+        if (forms.program.types.binding(signature.origins).count() !== 0 || forms.layout.carriesLoan(signature.result)) trusted = true;
+        for (let p: uint32 = 1; p < signature.inputs.count; p += 1) {
+            const input = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, p));
+            if (forms.layout.carriesLoan(input.type)) trusted = true;
+        }
         const item = method(tree, forms, signature, null);
         if (item === null) return false;
         declarations.append(tree.methods.add(item));
@@ -52,7 +58,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     const declared = tree.methods.run(declarations);
     const plan: borrow<Releasing> = forms.layout.releasing;
     const walk = plan.group(id) !== null;
-    const declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false));
+    const declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false), trusted);
     tree.items.add(declaration);
     for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
         const row = forms.program.rows.deliveries.at(deliveries.at(i));
@@ -70,7 +76,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
         }
         const run = tree.methods.run(methods);
         const end = new TraitEnd(!slice && plan.has(row.concrete), plan.throws(row.concrete), walk, walk && plan.group(row.concrete) !== null);
-        tree.items.add(new Trait(viewName(id), type, run, end));
+        tree.items.add(new Trait(viewName(id), type, run, end, trusted));
     }
     return true;
 }

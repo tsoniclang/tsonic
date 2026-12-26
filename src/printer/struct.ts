@@ -43,6 +43,8 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.depth -= 1;
     out.line();
     out.text("}");
+    const access = row.form.access;
+    if (access !== null) record(out, tree, row, access);
     const release = row.release;
     if (release !== null) {
         if (release.recursive) return structureStep(out, tree, row.name, release);
@@ -120,7 +122,14 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
 
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     const type = row.concrete;
-    out.text(type === null ? "pub trait " : "impl ");
+    if (row.trusted && type === null) {
+        out.text("/// # Safety");
+        out.line();
+        out.text("/// Preserve loan origins, validity and exclusive access for all stored and returned addresses.");
+        out.line();
+    }
+    if (row.trusted) out.text(type === null ? "pub unsafe trait " : "unsafe impl ");
+    else out.text(type === null ? "pub trait " : "impl ");
     out.text(row.name);
     if (type !== null) {
         out.text(" for ");
@@ -171,6 +180,46 @@ export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
     out.text("_Read {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.trait.methods.count; i += 1) method(out, tree, row.trait, i, true);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
+// A structural record has no constructor invariant. Keep the physical
+// fields private and expose the source fields through shared reads.
+function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void {
+    out.line();
+    out.text("impl ");
+    out.text(row.name);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    out.text("pub fn new(");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        out.text("field");
+        out.text(decimal(i));
+        out.text(": ");
+        printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+        out.text(",");
+    }
+    out.text(") -> Self { Self { ");
+    if (row.fields.count === 0) out.text("empty: 0");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        out.text("field");
+        out.text(decimal(i));
+        out.text(",");
+    }
+    out.text(" } }");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        out.line();
+        out.text("pub fn get_");
+        out.text(tree.getters.row(first + i));
+        out.text("(&self) -> &");
+        printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+        out.text(" { &self.field");
+        out.text(decimal(i));
+        out.text(" }");
+    }
     out.depth -= 1;
     out.line();
     out.text("}");

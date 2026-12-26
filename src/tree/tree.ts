@@ -6,7 +6,7 @@ import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
 import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
-import type { Item, TraitMethod, Variant } from "./item.js";
+import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import type { Destination, Statement } from "./statement.js";
@@ -14,6 +14,8 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    publicNames: Rows<PublicName>;
+    getters: Rows<string>;
     attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
@@ -31,6 +33,8 @@ export class Tree {
     tags: Rows<VariantPath>;
 
     constructor() {
+        this.publicNames = new Rows<PublicName>();
+        this.getters = new Rows<string>();
         this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();

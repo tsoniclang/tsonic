@@ -1,3 +1,6 @@
+import { TypeNames } from "@program/targets/type-names";
+import { publicWord } from "../selection/names.js";
+import { exposeTypes } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
@@ -18,7 +21,7 @@ import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
 import { OutputStructs } from "../selection/structs.js";
 import { resolveLinks } from "../selection/links.js";
@@ -62,7 +65,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const reach = new Reach(program, entries);
     const links = resolveLinks(program, reach, options.links);
     if (is<Refusal>(links)) return refused(links);
-    let structs = new OutputStructs(program, reach);
+    let structs = new OutputStructs(program, reach, entries);
     const problem = structs.resolve(program, options.classes, options.fields);
     if (problem !== null) return refused(problem);
     const layout = plan(program, options, structs, reach);
@@ -70,7 +73,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();
-    let exports = createList<RustExport>();
+    let manifest = new RustManifest(program.main !== null, move(paths), createList<RustExport>());
     let root = new Tree();
     notices(root, program, layout);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
@@ -84,7 +87,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         patterns(root, tree, program);
         const path = filePath(file.id);
         root.items.add(new Module(moduleName(file.id), path));
-        appendRow(paths, path);
+        appendRow(manifest.files, path);
         appendRow(files, new RustFile(path, printModule(tree, false), concat(moduleName(file.id), "::"), tree));
     }
     const types = emitTypes(program, reach, layout, structs);
@@ -92,25 +95,25 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     patterns(root, types, program);
     if (types.items.count() !== 0) {
         root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
-        appendRow(paths, "tsonic_types.rs");
+        appendRow(manifest.files, "tsonic_types.rs");
         appendRow(files, new RustFile("tsonic_types.rs", printModule(types, false), "tsonic_types::", types));
     }
+    if (structs.exposed !== 0) manifest.types = exposeTypes(root, program, structs, layout, new TypeNames(program, entries));
     const main = program.main;
     if (main !== null) root.items.add(startModule(program, main, layout.needsLoop(main.position)));
     else {
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            const alias = concat("entry_", decimal(i));
+            const alias = entryAlias(program, entries, entry);
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return refused(item);
             root.items.add(item);
-            appendRow(exports, describe(root, program, entry, item));
+            appendRow(manifest.exports, describe(root, program, entry, item));
         }
     }
     const start = main === null ? "lib.rs" : "main.rs";
-    appendRow(paths, start);
+    appendRow(manifest.files, start);
     appendRow(files, new RustFile(start, printModule(root, true), "", root));
-    const manifest = new RustManifest(main !== null, move(paths), move(exports));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }
 
@@ -154,8 +157,21 @@ function describe(tree: Tree, program: Program, entry: Entry, item: Export): Rus
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         let writer = new Writer();
+        writer.surface = true;
         printType(writer, tree, tree.types.at(tree.types.item(item.inputs, i)));
         appendRow(row.types, writer.finish());
     }
     return move(row);
+}
+
+
+function entryAlias(program: Program, entries: List<Entry>, entry: Entry): string {
+    for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+        const other = rowAt(entries, i);
+        if (other.name === entry.name && other.root.position !== entry.root.position) {
+            const path = program.rows.modules.at(entry.root).name;
+            return concat("entry_", publicWord(concat(path, concat("::", entry.name))));
+        }
+    }
+    return concat("entry_", publicWord(entry.name));
 }

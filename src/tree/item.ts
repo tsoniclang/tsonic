@@ -98,7 +98,9 @@ export class CopyForm implements ImplicitlyCopyable {
 export class StructForm implements ImplicitlyCopyable {
     readonly copies: CopyForm;
     readonly identity: boolean;
-    constructor(copies: CopyForm, identity: boolean) {
+    readonly access: uint32 | null;
+    constructor(copies: CopyForm, identity: boolean, access: uint32 | null) {
+        this.access = access;
         this.copies = copies;
         this.identity = identity;
     }
@@ -276,10 +278,21 @@ export class Trait implements ImplicitlyCopyable {
     readonly methods: Run<TraitMethod>;
     readonly end: TraitEnd;
 
-    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
+    readonly trusted: boolean;
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd, trusted: boolean) {
+        this.trusted = trusted;
         this.name = name;
         this.concrete = concrete;
         this.methods = methods;
         this.end = end;
+    }
+}
+
+export class PublicName implements ImplicitlyCopyable {
+    readonly target: string;
+    readonly name: string;
+    constructor(target: string, name: string) {
+        this.target = target;
+        this.name = name;
     }
 }

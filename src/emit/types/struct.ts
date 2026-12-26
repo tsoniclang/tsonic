@@ -1,3 +1,4 @@
+import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { localField } from "../../layout/class.js";
@@ -24,7 +25,7 @@ import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
-import { kindInterface, kindCallable, kindMap } from "@types/domains/domains";
+import { kindRecord, kindInterface, kindCallable, kindMap } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, contentType, nativeArgument } from "./typing.js";
@@ -71,15 +72,18 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
         const fields = program.rows.fieldsOf(type);
         if (fields === null) return internal("aggregate layout", site);
         let types = new IdList<Type>();
+        const access = i < structs.exposed && program.types.kind(type).same(kindRecord) &&
+            method === null && !forms.carriesLoan(type) ? tree.getters.count() : null;
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const field = program.rows.fields.at(program.rows.pool.at(fields, j));
+            if (access !== null) tree.getters.add(publicWord(field.name));
             const form = contentType(tree, typesOf, field.type, field.content, false);
             if (form === null) return internal("field type", site);
             types.append(tree.types.add(form));
         }
         const run = tree.types.run(types);
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
-        tree.items.add(new Struct(structName(type), run, new StructForm(new CopyForm(program.copies(type), forms.bitwise(type)), identity(program, type)), method, attributes));
+        tree.items.add(new Struct(structName(type), run, new StructForm(new CopyForm(program.copies(type), forms.bitwise(type)), identity(program, type), access), method, attributes));
     }
     const reason = globals(tree, typesOf, reach);
     if (reason !== null) return reason;

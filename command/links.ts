@@ -222,7 +222,7 @@ class NativeFiles {
             const site = siteOf(program, row.origin);
             this.include(plan, site.instance, site.source, site.start, output);
         }
-        const selected = new OutputStructs(program, reach);
+        const selected = new OutputStructs(program, reach, null);
         let types = new Map<string, uint32>();
         for (let i: uint32 = 0; i < selected.types.count(); i += 1) {
             const type = selected.types.at(i);

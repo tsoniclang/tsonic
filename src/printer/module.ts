@@ -104,6 +104,7 @@ export function printModule(tree: Tree, root: boolean): string {
         else routine(out, tree, item);
         out.line();
     }
+    if (tree.publicNames.count() !== 0) publicTypes(out, tree);
     return out.finish();
 }
 
@@ -233,4 +234,21 @@ function childModule(out: mut<Writer>, item: Module): void {
     out.text("\"] mod ");
     out.text(item.name);
     out.text(";");
+}
+
+function publicTypes(out: mut<Writer>, tree: Tree): void {
+    out.text("#[allow(deprecated)] pub mod types {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
+        const name = tree.publicNames.row(i);
+        out.line();
+        out.text("pub use super::tsonic_types::");
+        out.text(name.target);
+        out.text(" as r#");
+        out.text(name.name);
+        out.text(";");
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

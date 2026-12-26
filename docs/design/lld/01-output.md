@@ -150,6 +150,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           unknown.ts            operations of Unknown
           view.ts               interface values
       project/                from modules to files
+        exposure.ts           public type aliases for selected entry signatures
         emission.ts           the order of the steps, and the result
         files.ts              a generated file
         manifest.ts           the data of manifest.json
@@ -541,7 +542,7 @@ Every step before `emit` is finished for the whole program first. If one of them
       tsonic_types.rs                 records, unions and function types, only if there are any
       tsonic_program/<package>/<path>.rs     one file for each module of the program
 
-Generated modules use `tsonic_program/m<module-id>.rs` and functions use `f<instance-id>`. Library aliases are `entry_<selection-index>`. The manifest records the alias separately from the original name. In memory the Rust export also carries one printed type per public input from the entry plan. Test clients consume those rows without parsing Rust source. They are private to the emitter API and absent from manifest.json. These internal numbers are local to one emission. Rust clients must read the current aliases from the manifest. The named paths, methods and stable exports of section 6 remain planned.
+Generated modules use `tsonic_program/m<module-id>.rs`, functions `f<instance-id>` and library aliases `entry_<source-name>`. The manifest records aliases and source names. The in-memory export also carries printed input types for test clients. Qualify colliding function names by module path. Numeric identifiers remain private to one emission. Keep `tsonic_types` private. Expose only the types reached from selected signatures under `types`, using the checked source name, qualifying collisions by module path. Use exported type aliases in source order. Anonymous records, unions and function types take the shared structural code (eight characters, extended on collision). Record name, kind, parts and origin in the manifest. A class is opaque and comes from exported functions. An interface exposes its trait. Give ordinary records a field constructor and named read accessors. Keep storage private and preserve the adapter for every loan and planned release. Never construct raw loan storage through a safe public method.
 
 **The manifest is that of the user.** `Cargo.toml` stands in the root of the package, as part 13 of the specification says, and names the output as its program:
 

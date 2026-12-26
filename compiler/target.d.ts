@@ -11,7 +11,16 @@ export interface RustExport {
     readonly fails: boolean;
     readonly waits: boolean;
 }
+export interface RustPublicType {
+    readonly name: string;
+    readonly category: string;
+    readonly origin: string;
+    readonly parts: readonly string[];
+    readonly aliases: readonly string[];
+    readonly extended: boolean;
+}
 export interface RustManifest {
+    readonly types: readonly RustPublicType[];
     readonly start: boolean;
     readonly files: readonly string[];
     readonly exports: readonly RustExport[];

@@ -27,12 +27,31 @@ export class RustExport {
 export class RustManifest {
     // Whether there is a `main.rs`. A library has none.
     readonly start: boolean;
-    readonly files: List<string>;
-    readonly exports: List<RustExport>;
+    files: List<string>;
+    exports: List<RustExport>;
+    types: List<RustPublicType>;
 
     constructor(start: boolean, files: owned<List<string>>, exports: owned<List<RustExport>>) {
+        this.types = createList<RustPublicType>();
         this.start = start;
         this.files = move(files);
         this.exports = move(exports);
+    }
+}
+
+export class RustPublicType {
+    readonly name: string;
+    readonly category: string;
+    readonly origin: string;
+    parts: List<string>;
+    aliases: List<string>;
+    extended: boolean;
+    constructor(name: string, category: string, origin: string) {
+        this.name = name;
+        this.category = category;
+        this.origin = origin;
+        this.parts = createList<string>();
+        this.extended = false;
+        this.aliases = createList<string>();
     }
 }

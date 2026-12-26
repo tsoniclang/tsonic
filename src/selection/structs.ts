@@ -1,3 +1,4 @@
+import type { Entry } from "@program/rows/boundary";
 import { TextIndex } from "@base/text/text-index";
 import { findUnits } from "@platform/strings";
 import type { FieldName } from "../layout/class.js";
@@ -29,12 +30,26 @@ export class OutputStructs {
     private known: Uint32Vector;
     private native: List<string>;
 
-    constructor(program: Program, reach: Reach) {
+    exposed: uint32;
+
+    constructor(program: Program, reach: Reach, entries: List<Entry> | null) {
+        this.exposed = 0;
         this.native = createList<string>();
         this.deliveries = new IdList<DeliveryKey>();
         let seen = zeros(program.rows.deliveries.count());
         this.types = new IdList<TypeRow>();
         this.known = zeros(program.types.count());
+        if (entries !== null && program.main === null) {
+            for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+                const signature = program.rows.instances.at(rowAt(entries, i).instance).signature;
+                this.add(program, signature.result);
+                for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
+                    this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
+                }
+            }
+            this.expand(program, true);
+        }
+        this.exposed = this.types.count();
         const bodies = new BodyList(program);
         let operands = new Operands();
         for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
@@ -73,7 +88,7 @@ export class OutputStructs {
                 this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
             }
         }
-        this.expand(program);
+        this.expand(program, false);
     }
 
     resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>): Refusal | null {
@@ -98,7 +113,7 @@ export class OutputStructs {
 
     path(i: uint32): string { return rowAt(this.native, i); }
 
-    private expand(this: mut<OutputStructs>, program: Program): void {
+    private expand(this: mut<OutputStructs>, program: Program, surface: boolean): void {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
             const type = this.types.at(i);
             if (program.types.kind(type).same(kindInterface)) {
@@ -130,6 +145,7 @@ export class OutputStructs {
                 }
                 continue;
             }
+            if (surface && layout !== null) continue;
             const fields = program.rows.fieldsOf(type);
             if (fields === null) continue;
             for (let j: uint32 = 0; j < fields.count; j += 1) {

@@ -1,4 +1,4 @@
-import { decimal } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 import type { Arrow } from "../tree/item.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
@@ -40,7 +40,9 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         out.text(">");
         return;
     }
-    out.text(type.name === "borrowed-local" ? "tsonic_runtime::Borrowed" : type.name);
+    const name = type.name === "borrowed-local" ? "tsonic_runtime::Borrowed" : type.name;
+    const spelling = out.surface ? published(tree, name) : name;
+    out.text(spelling);
     if (inner === null) return;
     const generic = type.name !== "&'a" && type.name !== "&'a mut" && type.name !== "&" && type.name !== "&mut" && type.name !== "*const" && type.name !== "*mut";
     if (type.name === "tsonic_runtime::mutex::Guard" || type.name === "borrowed-local") out.text("<'_, ");
@@ -66,4 +68,17 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(") -> Result<");
     printType(out, tree, row.result);
     out.text(", tsonic_runtime::Failure>>;");
+}
+
+// The API describes a type by its public alias, even when the internal
+// routine is re-exported directly. Match the whole type atom, never a prefix.
+function published(tree: Tree, name: string): string {
+    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
+        const row = tree.publicNames.row(i);
+        const path = concat("crate::tsonic_types::", row.target);
+        if (name === path) return concat("crate::types::r#", row.name);
+        if (name === concat("dyn ", path)) return concat("dyn crate::types::r#", row.name);
+        if (name === concat("(dyn ", concat(path, " + 'static)"))) return concat("(dyn crate::types::r#", concat(row.name, " + 'static)"));
+    }
+    return name;
 }

@@ -11,11 +11,16 @@ export function manifestText(manifest: RustManifest, program: string, crates: Cr
     for (const crate of crates) {
         packages.add(`{ "name": ${quoted(crate.name)}, "version": ${quoted(crate.version)}, "checksum": ${quoted(crate.checksum)} }`);
     }
+    let types: string[] = [];
+    for (let i: uint32 = 0; i < rowCount(manifest.types); i += 1) {
+        const row = rowAt(manifest.types, i);
+        types.add(`{ "name": ${quoted(row.name)}, "kind": ${quoted(row.category)}, "parts": ${texts(row.parts)}, "origin": ${quoted(row.origin)}, "aliases": ${texts(row.aliases)}, "extended": ${row.extended ? "true" : "false"} }`);
+    }
     let entries: string[] = [];
     for (let i: uint32 = 0; i < rowCount(manifest.exports); i += 1) {
         const row = rowAt(manifest.exports, i);
         const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}`;
-        entries.add(`{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, ${flags} }`);
+        entries.add(`{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, "types": ${texts(row.types)}, ${flags} }`);
     }
     return `{
   "target": "rust",
@@ -23,6 +28,7 @@ export function manifestText(manifest: RustManifest, program: string, crates: Cr
   "profile": "release",
   "start": ${quoted(manifest.start ? "main.rs" : "lib.rs")},
   "exports": ${listed(entries)},
+  "types": ${listed(types)},
   "rust": { "version": ${quoted(pinned)}, "edition": ${quoted(edition)} },
   "runtime": ${quoted(version())},
   "files": ${texts(manifest.files)},
