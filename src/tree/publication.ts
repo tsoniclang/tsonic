@@ -8,6 +8,7 @@ export class Publication {
     readonly id: uint32;
     readonly result: Transport;
     inputs: Transport[];
+    types: PublicType[];
     shapes: Projection[];
     inlineTask: boolean;
     readResult: boolean;
@@ -22,6 +23,7 @@ export class Publication {
         this.id = id;
         this.result = result;
         this.inputs = [];
+        this.types = [];
         this.shapes = [];
         this.inlineTask = false;
         this.readResult = false;
@@ -42,5 +44,37 @@ export class Projection {
         this.names = [];
         this.tags = [];
         this.absent = false;
+    }
+}
+
+export class PublicType {
+    readonly name: string;
+    readonly kind: string;
+    readonly code: string;
+    readonly extended: boolean;
+    source: string | null;
+    instance: string;
+    start: uint32;
+    parts: string[];
+    aliases: string[];
+    constructor(name: string, kind: string, code: string, extended: boolean) {
+        this.name = name;
+        this.kind = kind;
+        this.code = code;
+        this.extended = extended;
+        this.source = null;
+        this.instance = "";
+        this.start = 0;
+        this.parts = [];
+        this.aliases = [];
+    }
+    copy(): PublicType {
+        let row = new PublicType(this.name, this.kind, this.code, this.extended);
+        row.source = this.source;
+        row.instance = this.instance;
+        row.start = this.start;
+        for (const part of this.parts) row.parts.add(part);
+        for (const alias of this.aliases) row.aliases.add(alias);
+        return move(row);
     }
 }

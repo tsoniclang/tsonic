@@ -13,6 +13,16 @@ export function manifestText(project: CSharpProject, refs: References, program: 
     for (const row of project.exports) {
         entries.add(`{"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.method)},"waits":${row.waits},"fails":${row.fails}}`);
     }
+    let types: string[] = [];
+    for (const type of project.types) {
+        let aliases: string[] = [];
+        let parts: string[] = [];
+        for (const alias of type.aliases) aliases.add(quoted(alias));
+        for (const part of type.parts) parts.add(quoted(part));
+        const source = type.source;
+        const origin = source === null ? "null" : `{"instance":${quoted(type.instance)},"source":${quoted(source)},"start":${type.start}}`;
+        types.add(`{"name":${quoted(type.name)},"kind":${quoted(type.kind)},"parts":${listed(parts)},"origin":${origin},"aliases":${listed(aliases)},"extended":${type.extended}}`);
+    }
     let packages: string[] = [];
     for (const item of refs.providers.identities) {
         packages.add(`{"id":${quoted(item.key)},"digest":${quoted(item.value)}}`);
@@ -29,6 +39,7 @@ export function manifestText(project: CSharpProject, refs: References, program: 
   "profile": ${quoted(targetFramework)},
   "start": ${entries.count === 0 ? quoted("generated/Start.cs") : "null"},
   "host": ${host === null ? "null" : quoted(host)},
+  "types": ${listed(types)},
   "exports": ${listed(entries)},
   "framework": { "target": ${quoted(targetFramework)}, "sdk": ${quoted(sdkVersion)}, "referencePack": ${quoted(referenceVersion)} },
   "files": ${listed(paths)},

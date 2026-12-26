@@ -262,7 +262,7 @@ this list against the checkout in both directions.
         arguments.ts
         assembly.ts
         generic.ts
-        closures.ts (not written yet)
+        public-names.ts
         constructors.ts (not written yet)
         exports.ts
         links.ts
@@ -585,11 +585,11 @@ P means the public form of a component. These rules govern the C# caller only. R
 | Shared, Weak, Atomic, Mutex | No copied representation | Export operations on an owning handle. A copy loses synchronization or identity. |
 | Position, RegExp, Match, bare null | No standalone representation | Export offsets, pattern text or matched data. Use a nullable value for absence. |
 
-Use the shared public names. Prefer the class or interface name, qualifying
+Keep function spelling on a static module class. Escape keywords with @. Qualify
+module collisions by path. Use the shared public names for classes and interfaces, qualifying
 collisions by module path. Use the first exported alias of a structural type
 in source order, else its kind and shared eight-character structural code.
-Lengthen and report public collisions. List public names, kinds, parts and
-origins in the manifest. Internal identifiers may use row numbers.
+Report extended codes, public names, kinds, parts, aliases and origins in the manifest.
 
 ## 6. User build
 The user references native npm library projects from their project.

@@ -95,3 +95,31 @@ class Probe {
     }
 }`);
 });
+
+test("public names follow classes, aliases and structure across selections", () => {
+    let prior;
+    for (const more of [false,true]) {
+        const cwd = library([...(more ? ["add"] : []),"weigh","width","box"], `
+export function add(x:{zone:string}):string { return x.zone; }
+export type Weight = {grams:uint32};
+export type Mass = Weight;
+export class Box { n:int32; constructor(n:int32){ this.n=n; } }
+export function weigh(x:Weight):uint32 { return x.grams; }
+export function width(x:{width:int32}):int32 { return x.width; }
+export function box(x:Box):int32 { return x.n; }`);
+        run(cwd,`class Probe {
+    static void Main() {
+        if (Api.weigh(new(){grams=31}) != 31 || Api.width(new(){width=8}) != 8 ||
+            Api.box(new(){n=7}) != 7) throw new Exception();
+    }
+}`);
+        const {exports, types} = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
+        assert.match(exports[0].type,/\.main$/);
+        assert.ok(types.some(t => t.name === "Box" && t.origin.source === "main.ts"));
+        assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, ["Mass"]);
+        const record = types.find(t => t.parts.includes("width: int"));
+        assert.match(record.name,/^Record_[0-9a-f]{8}$/);
+        if (more) assert.equal(record.name, prior);
+        prior = record.name;
+    }
+});

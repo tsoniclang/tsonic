@@ -22,11 +22,8 @@ import { ownStruct, fieldAt, fieldRun } from "../layout/class.js";
 import { identifier } from "./names.js";
 import { transport } from "./arguments.js";
 
-export function encoded(name: string): string {
-    let parts: string[] = [];
-    for (const code of name) parts.add(`_${code}`);
-    return parts.join("");
-}
+import { Names, encoded } from "./public-names.js";
+import type { PublicType } from "../tree/publication.js";
 
 function simple(shapes: Shapes, id: TypeId): Transport | null {
     const program: borrow<Program> = shapes.program;
@@ -94,15 +91,15 @@ function completesInline(code: Verified): boolean {
     return true;
 }
 
-function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
+function publication(shapes: Shapes, entry: Entry, names: Names): Publication | Refusal {
     const program: borrow<Program> = shapes.program;
     const instance = program.rows.instances.at(entry.instance);
     const at = siteOf(program, instance.origin);
     const sig = instance.signature;
     const module = program.rows.modules.at(entry.root).name;
-    const owner = "Module" + encoded(module);
+    const owner = names.owner(module);
     const read = sig.content.read();
-    let forms = new Forms(`${module} ${entry.name} result`, at);
+    let forms = new Forms(`${module} ${entry.name} result`, at, names);
     if (sig.receiver || sig.content.mutable()) {
         return forms.error(program, sig.result, "The CLR caller cannot keep this loan. Return an owned value.");
     }
@@ -111,7 +108,7 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     const result = forms.select(shapes, payload);
     if (result === null) return forms.error(program, payload, "Return a value with a public CLR representation.");
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
-    if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
+    if (!identifier(entry.name) || entry.name.startsWith("Encoded_")) {
         row.native = "Encoded" + encoded(entry.name);
     }
     if (read && !result.type.scalar && !program.types.kind(sig.result).same(kindString) &&
@@ -148,14 +145,24 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
         if (input.content.read() && field.callback === null) field.mode = "in ";
         row.inputs.add(field);
     }
+    row.types = replace(forms.types, []);
     row.shapes = replace(forms.rows, []);
     return move(row);
 }
 
 export function publications(shapes: Shapes, entries: List<Entry>): Publication[] | Refusal {
+    if (rowCount(entries) === 0) return [];
+    let names = new Names(shapes.program, entries);
+    const first = selected(shapes, entries, names);
+    if (is<Refusal>(first)) return first;
+    if (names.qualify(first)) return selected(shapes, entries, names);
+    return move(first);
+}
+
+function selected(shapes: Shapes, entries: List<Entry>, names: Names): Publication[] | Refusal {
     let rows: Publication[] = [];
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-        const row = publication(shapes, rowAt(entries, i));
+        const row = publication(shapes, rowAt(entries, i), names);
         if (is<Refusal>(row)) return row;
         rows.add(move(row));
     }
@@ -165,12 +172,16 @@ export function publications(shapes: Shapes, entries: List<Entry>): Publication[
 // A projection is a value copy. Identity, hooks and loans cannot be
 // reconstructed by assigning fields of a generated CLR record.
 class Forms {
+    readonly names: borrow<Names, names>;
+    types: PublicType[];
     rows: Projection[];
     active: Set<uint32>;
     path: string;
     at: SourceSite;
     private issue: Refusal | null;
-    constructor(path: string, at: SourceSite) {
+    constructor(path: string, at: SourceSite, names: Names) {
+        this.names = names;
+        this.types = [];
         this.path = path;
         this.at = at;
         this.issue = null;
@@ -236,7 +247,7 @@ class Forms {
         if (!array && !tagged(program, id) && !ownStruct(program, id)) return null;
         const type = array ? sequenceType(shapes, id) : aggregateType(shapes, id);
         if (type === null || type.indirect || type.separate) return null;
-        let slot = new Transport(type, type, 0, `Record${id.position}`);
+        let slot = new Transport(type, type, 0, "");
         slot.conversion = name;
         if (array) {
             const child = this.select(shapes, program.types.argument(id, 0));
@@ -315,7 +326,9 @@ class Forms {
         const cleanup: borrow<Cleanup | null> = program.rows.cleanup(id);
         if (cleanup !== null && cleanup.hook !== null) return false;
         let shape = new Projection(slot);
+        let description = this.names.describe(program, id, false);
         let slotCopy = slot;
+        slotCopy.native = description.name;
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: borrow<Field> = fieldAt(program, id, i);
@@ -340,13 +353,15 @@ class Forms {
                 slotCopy.exportOnly = true;
             }
             if (part.exportOnly) slotCopy.exportOnly = true;
-            const name = !identifier(field.name) || field.name === slot.native || field.name.startsWith("Encoded_") ?
+            const name = !identifier(field.name) || field.name === slotCopy.native || field.name.startsWith("Encoded_") ?
                 "Encoded" + encoded(field.name) : field.name;
             this.path = path;
             this.at = at;
+            description.parts.add(name + ": " + part.native);
             shape.names.add(name);
             shape.fields.add(part);
         }
+        this.types.add(move(description));
         shape.slot = slotCopy;
         this.rows.add(move(shape));
         return true;

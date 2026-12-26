@@ -2,9 +2,9 @@ import type { Adapter } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import type { Publication } from "../tree/publication.js";
+import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
-import { encoded } from "../selection/publication.js";
+import { encoded } from "../selection/public-names.js";
 import type { Reach } from "@program/targets/reach";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles } from "../runtime/files.js";
@@ -45,10 +45,11 @@ export class Exported implements ImplicitlyCopyable {
 export class CSharpProject {
     adapters: Adapter[];
     host: string | null;
+    types: PublicType[];
     exports: Exported[];
     files: CSharpFile[];
     runtime: string[];
-    constructor(runtime: owned<string[]>) { this.host = null; this.adapters = []; this.exports = []; this.files = []; this.runtime = move(runtime); }
+    constructor(runtime: owned<string[]>) { this.types = []; this.host = null; this.adapters = []; this.exports = []; this.files = []; this.runtime = move(runtime); }
 }
 
 export class CSharpEmission {
@@ -144,7 +145,9 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, selection:
         project.runtime.add("async/Host.cs");
         project.runtime.add("async/Publication.cs");
     }
+    let seen = new Set<string>();
     for (const item of selection.publications) {
+        for (const type of item.types) if (seen.add(type.name)) project.types.add(type.copy());
         project.exports.add(new Exported(item, space + "." + item.owner));
     }
     project.files.add(new CSharpFile("generated/Exports.cs", library(space, selection.publications, hosted)));

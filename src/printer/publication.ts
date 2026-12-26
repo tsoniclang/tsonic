@@ -128,7 +128,7 @@ export function library(namespaceName: string, rows: Publication[], hosted: bool
     let owners = new Set<string>();
     for (const row of rows) {
         if (!owners.add(row.owner)) continue;
-        lines.add(`public static class ${row.owner}`);
+        lines.add(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
         lines.add("{");
         for (const item of rows) if (item.owner === row.owner) method(lines, item, hosted);
         lines.add("}");

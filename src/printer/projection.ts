@@ -76,7 +76,7 @@ export function projections(lines: mut<string[]>, rows: Publication[]): void {
         const slot = shape.slot;
         if (!seen.add(slot.conversion)) continue;
         if (!slot.type.union && !slot.type.block && !slot.type.table) {
-            lines.add(`public struct ${slot.native} {`);
+            lines.add(`public struct ${slot.native.startsWith("@") ? "" : "@"}${slot.native} {`);
             for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
                 lines.add(`    public ${shape.fields[i].native} @${shape.names[i]} { get; set; }`);
             }
