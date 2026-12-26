@@ -4,5 +4,10 @@ import type { ImplicitlyCopyable } from "@platform/core";
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
 
-    constructor(wanted: string | null) { this.wanted = wanted; }
+    readonly manual: boolean;
+
+    constructor(wanted: string | null, manual: boolean) {
+        this.wanted = wanted;
+        this.manual = manual;
+    }
 }

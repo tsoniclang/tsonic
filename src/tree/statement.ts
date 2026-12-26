@@ -133,4 +133,14 @@ export class Guarded implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Storage implements ImplicitlyCopyable {
+    readonly variable: Parameter;
+    readonly input: boolean;
+
+    constructor(variable: Parameter, input: boolean) {
+        this.variable = variable;
+        this.input = input;
+    }
+}
+
+export type Statement = Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;

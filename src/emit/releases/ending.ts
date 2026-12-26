@@ -1,17 +1,18 @@
 import { IdList } from "@base/identity/list";
-import { zeros } from "@base/identity/uint32-vector";
+import { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
+import { Address, Method } from "../../tree/expression.js";
+import { Flags } from "./flags.js";
 import { type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Leave } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { is, move, type mut, type uint32 } from "@platform/core";
-import { Outline } from "@program/rows/outline";
+import { is, move, type owned, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Exits } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
-import type { Layout } from "../../layout/layout.js";
-import { Assign, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
+import { Assign, Branch, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { Access, place } from "../values/place.js";
@@ -22,27 +23,58 @@ export class Ending {
     readonly lists: Releases;
     readonly exits: Exits;
 
-    constructor(program: Program, code: Verified, layout: Layout, frame: Frame) {
+    readonly flags: Flags;
+
+    constructor(tree: mut<Tree>, code: Verified, frame: Frame, lists: owned<Releases>, exits: owned<Exits>) {
         this.frame = frame;
-        const kept = zeros(code.facts.releases.count());
-        this.lists = new Releases(code, layout.releasing, kept);
-        const outline = new Outline(code.body);
-        this.exits = new Exits(code, program.types, layout.releasing, this.lists, outline);
+        this.flags = new Flags(code, lists, tree);
+        this.lists = move(lists);
+        this.exits = move(exits);
     }
 
     private list(tree: mut<Tree>, program: Program, code: Verified, first: uint32, out: mut<IdList<Statement>>): boolean {
         for (let list = first; list !== 0; list = this.lists.rest(list)) {
-            const step = code.facts.releases.at(this.lists.first(list));
-            if (!is<Release>(step) || is<ByFlag>(step.when) || this.lists.throws(list)) return false;
-            const value = place(tree, this.frame, program, code, new Access(step.place, false));
-            if (value === null) return false;
-            out.append(tree.addStatement(release(program, step.type, value)));
+            const id = this.lists.first(list);
+            const step = code.facts.releases.at(id);
+            if (this.lists.fails(id)) return false;
+            if (is<Release>(step)) {
+                const value = place(tree, this.frame, program, code, new Access(step.place, false));
+                if (value === null) return false;
+                const root = code.body.rows.places.at(step.place).root;
+                let owner = value;
+                if (is<Id<Slot>>(root) && tree.bindings.at(this.frame.name(root)).manual) {
+                    const address = tree.expressions.add(new Address(value, false, false));
+                    owner = tree.expressions.add(new Method(address, "read"));
+                }
+                const action = tree.addStatement(release(program, step.type, owner));
+                const when = step.when;
+                if (!is<ByFlag>(when)) out.append(action);
+                else {
+                    let body = new IdList<Statement>();
+                    if (this.flags.plan.readAgain(id)) body.append(this.flags.set(tree, when.flag, false));
+                    body.append(action);
+                    const condition = this.flags.value(tree, when.flag);
+                    const yes = tree.block(body);
+                    const no = tree.block(new IdList<Statement>());
+                    out.append(tree.addStatement(new Branch(condition, yes, no)));
+                }
+            } else {
+                let left = new IdList<Statement>();
+                let right = new IdList<Statement>();
+                if (!this.list(tree, program, code, this.lists.of(step.first), left)) return false;
+                if (!this.list(tree, program, code, this.lists.of(step.second), right)) return false;
+                const condition = this.flags.value(tree, step.flag);
+                const yes = tree.block(left);
+                const no = tree.block(right);
+                out.append(tree.addStatement(new Branch(condition, yes, no)));
+            }
         }
         return true;
     }
 
     private edge(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, way: EdgeWay): IdList<Statement> | null {
         let out = new IdList<Statement>();
+        this.flags.on(tree, id, way, out);
         for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
             if (!this.exits.matters(exit)) continue;
             const row = code.facts.exits.at(exit);
@@ -52,12 +84,16 @@ export class Ending {
         return move(out);
     }
 
+    needed(id: OperationId): boolean {
+        return this.exits.first(id) !== null || this.flags.plan.changes(id) !== 0;
+    }
+
     // A replacement releases its displaced value before storing. A jump runs
     // its scope exits before leaving. A failed call takes only its error edge.
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
         const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
-        if (previous === 0 && this.exits.first(id) === null) return statement;
+        if (previous === 0 && !this.needed(id)) return statement;
         let before = new IdList<Statement>();
         if (!this.list(tree, program, code, previous, before)) return null;
         const ends = this.edge(tree, program, code, id, leaves ? wayLeft : wayCompleted);

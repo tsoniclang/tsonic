@@ -1,3 +1,4 @@
+import { wayCompleted, wayYes, wayNo } from "@core/bodies/edge";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { ArrayBuild, Begin, Join } from "@core/operations/build";
@@ -47,11 +48,20 @@ export class Writer {
                 const object = literal(tree, this.frame, program, code, new Block(block.first + i, block.count - i));
                 if (object === null) return unsupported("RUST", "non-contiguous literal", siteOf(program, row.origin));
                 out.append(tree.addStatement(object.statement));
+                for (let n: uint32 = 0; n <= object.last; n += 1) {
+                    const part = code.body.rows.operation(block, i + n);
+                    const previous = this.ending.lists.of(code.facts.operations.at(part).previous);
+                    if (previous !== 0 || this.ending.exits.first(part) !== null) {
+                        return unsupported("RUST", "cleanup within a literal", siteOf(program, row.origin));
+                    }
+                    this.ending.flags.on(tree, part, wayCompleted, out);
+                }
                 i += object.last;
             } else if (is<Scope>(op)) {
+                this.ending.flags.declare(tree, code, op.mark, out);
                 const reason = this.write(tree, program, code, op.body, out);
                 if (reason !== null) return reason;
-                if (this.ending.exits.first(id) !== null) {
+                if (this.ending.needed(id)) {
                     const end = this.ending.write(tree, program, code, id, null);
                     if (end === null) return unsupported("RUST", "scope cleanup", siteOf(program, row.origin));
                     out.append(tree.addStatement(end));
@@ -94,12 +104,16 @@ export class Writer {
             const value = exit.value;
             if (value === null) return new Return(null, code.facts.fails, false);
             const result = tree.expressions.add(new Variable(this.frame.name(value)));
-            if (this.frame.building(value)) return new Return(tree.expressions.add(new Method(result, "read")), code.facts.fails, false);
+            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), code.facts.fails, false);
             return new Return(result, code.facts.fails, false);
         }
         if (is<Choose>(op) || is<Loop>(op)) {
             let first = new IdList<Statement>();
             let second = new IdList<Statement>();
+            if (is<Choose>(op)) {
+                this.ending.flags.on(tree, id, wayYes, first);
+                this.ending.flags.on(tree, id, wayNo, second);
+            }
             const left = this.write(tree, program, code, is<Choose>(op) ? op.yes : op.body, first);
             if (left !== null) return left;
             const right = this.write(tree, program, code, is<Choose>(op) ? op.no : op.step, second);

@@ -29,7 +29,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (!is<Id<Slot>>(root)) return null;
     const slot = code.body.rows.slots.at(root);
     let value = tree.expressions.add(new Variable(frame.name(root)));
-    if (frame.building(root)) value = tree.expressions.add(new Load(value));
+    if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
     let type = slot.type;
     let content = slot.content;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {

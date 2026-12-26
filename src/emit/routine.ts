@@ -3,17 +3,23 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
 import { InputSlot, type Slot } from "@core/storage/slot";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { contentType } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
+import { rootScope } from "@core/storage/marks";
+import { zeros } from "@base/identity/uint32-vector";
+import { Releases } from "@program/targets/releases";
+import { manualSlots } from "./slots/space.js";
+import { Outline } from "@program/rows/outline";
+import { Exits } from "@program/targets/exits";
 import { Ending } from "./releases/ending.js";
 import { constructed } from "../selection/constructors.js";
 import { functionName } from "../selection/names.js";
 import { Binding } from "../tree/binding.js";
 import { Routine } from "../tree/routine.js";
-import { Declare, type Statement } from "../tree/statement.js";
+import { Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Parameter } from "../tree/type.js";
 import { Writer } from "./body.js";
@@ -28,14 +34,21 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
     const body: borrow<Body> = instance.code.body;
     const frame = new Frame(tree.bindings.count(), constructed(body));
     if (frame.object !== null && instance.code.facts.fails) return unsupported("RUST", "failure during construction", place);
+    const kept = zeros(instance.code.facts.releases.count());
+    const lists = new Releases(instance.code, layout.releasing, kept);
+    const manual = manualSlots(instance.code, lists);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const type = contentType(tree, program, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
-        const binding = tree.bindings.add(new Binding(null));
-        if (!is<InputSlot>(slot.role) && !frame.building(new Id<Slot>(i))) statements.append(tree.addStatement(new Declare(new Parameter(binding, type))));
+        const special = manual.at(i) !== 0;
+        const binding = tree.bindings.add(new Binding(null, special));
+        if (frame.building(new Id<Slot>(i))) continue;
+        const variable = new Parameter(binding, type);
+        if (special) statements.append(tree.addStatement(new Storage(variable, is<InputSlot>(slot.role))));
+        else if (!is<InputSlot>(slot.role)) statements.append(tree.addStatement(new Declare(variable)));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.rows.pool.at(body.inputs, i);
@@ -44,7 +57,10 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
         if (type === null) return unsupported("RUST", "input representation", place);
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
-    const writer = new Writer(frame, new Ending(program, instance.code, layout, frame));
+    const exits = new Exits(instance.code, program.types, layout.releasing, lists, new Outline(body));
+    const ending = new Ending(tree, instance.code, frame, move(lists), move(exits));
+    const writer = new Writer(frame, move(ending));
+    writer.ending.flags.declare(tree, instance.code, rootScope(), statements);
     const refused = writer.write(tree, program, instance.code, body.root, statements);
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);

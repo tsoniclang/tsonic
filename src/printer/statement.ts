@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Destroy, Guarded, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Storage, Destroy, Guarded, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -30,7 +30,8 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 
 function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Guarded>(row)) return guarded(out, tree, row);
-    if (is<Destroy>(row)) {
+    if (is<Storage>(row)) storage(out, tree, row);
+    else if (is<Destroy>(row)) {
         destroy(out, tree, row);
     } else if (is<Construction>(row)) {
         construction(out, tree, row);
@@ -49,8 +50,10 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         expression(out, tree, row.value);
     } else if (is<Assign>(row)) {
         out.text(binding(tree, row.target));
-        out.text(" = ");
+        const manual = tree.bindings.at(row.target).manual;
+        out.text(manual ? ".write(" : " = ");
         expression(out, tree, row.value);
+        if (manual) out.text(")");
     } else if (is<Evaluate>(row)) expression(out, tree, row.value);
     else if (is<Return>(row)) {
         out.text("return");
@@ -144,7 +147,7 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
         else if (is<Assign>(action) || is<Evaluate>(action)) {
             if (is<Assign>(action)) {
                 out.text(binding(tree, action.target));
-                out.text(" = ");
+                out.text(tree.bindings.at(action.target).manual ? ".write(" : " = ");
             }
             out.text("match ");
             printExpression(out, tree, action.value, false);
@@ -155,7 +158,7 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
             out.text("return Err(error);");
             out.depth -= 1;
             out.line();
-            out.text("} };");
+            out.text(is<Assign>(action) && tree.bindings.at(action.target).manual ? "} });" : "} };");
         } else throw new Error("A failure edge requires a fallible action");
     }
     const after = row.after;
@@ -163,4 +166,27 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
         out.line();
         sequence(out, tree, after);
     }
+}
+
+function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
+    const name = binding(tree, row.variable.name);
+    out.text("let mut space");
+    out.text(name);
+    out.text(" = tsonic_runtime::Space::<");
+    printType(out, tree, row.variable.type);
+    out.text(">::new();");
+    out.line();
+    if (row.input) {
+        out.text("space");
+        out.text(name);
+        out.text(".fill(");
+        out.text(name);
+        out.text(");");
+        out.line();
+    }
+    out.text("let ");
+    out.text(name);
+    out.text(" = space");
+    out.text(name);
+    out.text(".at()");
 }

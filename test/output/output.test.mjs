@@ -99,3 +99,21 @@ test("hook cleanup follows both the normal and error edges", () => {
     assert.match(code, /Err\(error\) => \{\s*\w+\.release\(\);\s*return Err\(error\)/);
     assert.match(code, /\.release\(\);\s*return Ok/);
 });
+
+test("a conditional move leaves only one owner to release", () => {
+    const { project, diagnostic } = emit(`
+        class Ticket {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop close(this: mut<this>): void { this.id = 0; }
+        }
+        function consume(value: owned<Ticket>): void {}
+        export function run(pass: boolean): void {
+            const ticket = new Ticket(3);
+            if (pass) consume(move(ticket));
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /if \w*live\w* \{[\s\S]*?\.read\(\)[\s\S]*?\.release\(\)/);
+    assert.match(code, /\.write\(/);
+});

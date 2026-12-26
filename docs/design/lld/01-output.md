@@ -146,7 +146,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
           ending.ts             how one value ends: a call of its release
-          flags.ts              storage, names and assignments for shared release flags (not written yet)
+          flags.ts              storage, names and assignments for shared release flags
           handler.ts            the labelled blocks around statements that release the same when they fail (not written yet)
           release.ts            the lists of releases of a body
           step.ts               the steps of a release of any depth (not written yet)
@@ -160,7 +160,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           moved.ts              moves out of a place (not written yet)
           operand.ts            an operand at its use, or a name before
           plan.ts               the releases of a body that do something, and which slot needs a flag (not written yet)
-          space.ts              slots whose owner Rust cannot follow, and how they are declared (not written yet)
+          space.ts              slots whose owner Rust cannot follow, and how they are declared
           store.ts              the variables before an operation, and the ones that Rust cannot follow (not written yet)
           variable.ts           where the variable of each slot is declared, and whether it changes (not written yet)
         types/                native types, function values and interfaces
