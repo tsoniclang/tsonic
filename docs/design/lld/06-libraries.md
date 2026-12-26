@@ -344,3 +344,87 @@ There is no function for a loop or a state as an input, because no native functi
 | a panic of a crate: [part 5](05-tasks-and-threads.md#12-tests) | programs |
 | a function that a crate keeps and drops, whose release fails | programs: `foreign` |
 | stale native metadata after editing a file, dependency or target, and a build script that records invocation. A cache miss reads the crate in either command. A hit executes no build script. Without imports or native files no tool runs | command |
+
+### Reader boundary for the command
+
+The native tool returns a flat preorder of JSON values. Each row contains a key, scalar text, kind and exclusive end row. This keeps native JSON objects out of the compiler. The reader in Tsonic owns the interpretation of rustdoc items. The tool resolves filesystem identities and locked dependency edges, records inspected inputs and supplies a content identity for the selected documentation. The version of rustdoc is part of the key. Format 60 is the first supported schema.
+
+A cache entry is reusable only for an accounted graph. In particular build scripts, procedural macros, external source links, includes and environment-dependent declarations preclude reuse without an input trace. Keep Cargo outputs separate for each graph. For standard crates use matching installed rustdoc JSON when available. Missing documentation requires the matching toolchain sources. Never install components from the command.
+
+The reader publishes declarations and link recipes in one traversal. The command owns conversion to Answer and application of reached recipes to RustOptions. The reader does not import command or emitter types.
+
+### Resolution and native comparisons
+
+A declaration uses its spelling after the shared naming rule. A reserved
+identifier takes a trailing underscore. Keep the Rust spelling in the
+path. A collision leaves both choices out. A method from a trait needs
+the qualified path of its implementation. A trait name used in a path
+must itself be public. A private type behind a public alias can use the
+alias. Keep the id of the aliased item when looking up the type.
+
+An input with a scalar type and default access has no retention fact.
+State retention on owned inputs. An owned generic input can transfer a
+loan inside its value to the result. State the escape to the result
+when the shared origin rule carries that input. A result loan that
+points inside a converted temporary has no form.
+
+For a reached native operation the command supplies its checked input
+and result forms, including the receiver, the failure and wait flags,
+the native spelling in source order, bounds and the names of any
+origins. Compare the forms after substituting closed type arguments
+and renaming origin parameters by position. Names of fields are
+significant. Use the declared effects of a native operation after
+checking the Rust signature. Preserve the declaration site on any
+refusal. Library features apply to files, before the name lookup.
+
+The application probe keeps the application package name, version and
+locked dependency graph. Use a separate manifest with absolute path
+dependencies, no application targets or application build script, and
+a library root containing just the selected native module paths.
+Compare the graph before using its signatures. Reject a probe that
+cannot reproduce the selected dependencies. Never edit the original
+manifest, lock or source. Put each probe in a separate directory to
+allow simultaneous command invocations.
+
+Class constants use static zero-input readers because the shared
+external class grammar has no static data fields. The link selects the
+named Rust value. For an exhaustive data enum, describe a union of
+external classes named from the enum and each variant. Preserve the
+case order and named fields. Treat non-exhaustive enums as opaque.
+A type alias is a type declaration, with the form of its expansion.
+
+Cargo rejects explicit feature flags on a package outside the workspace.
+Use the resolved dependency selection there. For a workspace member
+pass the selected features explicitly with defaults disabled. The
+selected feature list belongs to the cache identity in either case.
+
+A field accessor uses the Rust field name as its native path. Distinguish
+the setter by its item id. The receiver is a mutable loan for a write.
+Borrow only a directly represented field. A converted field needs a
+fresh value on read. Preserve each lifetime parameter of a foreign
+owner as a private loan. Return an owner carrying a loan only where
+the corresponding origin can be named.
+
+For a public type alias introduced by a Rust use declaration, publish
+the original item exactly once. A second public spelling uses passOn.
+Signatures naming a type from another module use referTo. Each reference
+row names the module that the command must also describe. Keep the
+instance of the crate across module boundaries. The selected view
+takes the requested item names and closes over their type dependencies.
+
+### Installed standard library
+
+Use the selected compiler's sysroot for precompiled metadata. The source
+component can be in another installed toolchain directory only if the
+complete rustdoc version report matches. Match the target triple as
+well. Inspect a source component with the same target architecture,
+backtrace setting and sysroot externs as its standard library. Cache by
+compiler, target, sources and metadata contents. A public module that
+passes through from core or alloc redirects lookup there. Keep the
+defining crate's identity. Never choose an arbitrary installed release.
+
+A standard module reexport with no item in the local index has a
+destination in rustdoc paths. Resolve that module by its own document.
+For a type reexport keep the public spelling as its Rust call path,
+and ask the command to describe the defining module and pass its type
+through. Unsupported destinations stay omissions.

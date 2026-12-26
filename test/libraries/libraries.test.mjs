@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { application, dependency, documentation, feature } from "../../libraries/tool.mjs";
+
+const library = fileURLToPath(new URL("../../libraries", import.meta.url));
+const source = `
+pub fn twice(value: i32) -> i32 { value * 2 }
+pub use twice as double;
+pub use Pair as Also;
+pub mod child { pub fn pick(x: &super::Pair) -> i32 { x.left } }
+pub fn take<T: Clone>(x: T) -> T { x }
+pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
+pub struct Pair { pub left: i32, pub right: i32 }
+pub struct View<'a> { item: &'a Pair }
+pub fn as_view<'a>(x: &'a Pair) -> View<'a> { View { item: x } }
+pub struct Counter(i32);
+impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<i32> { None } }
+impl Pair { pub fn first(&self) -> i32 { self.left } }
+pub fn same(x: &Pair) -> &Pair { x }
+pub fn repeated<'a>(x: &'a Pair, _y: &'a Pair) -> &'a Pair { x }
+pub fn keep(_x: &'static Pair) {}
+pub fn wrong(_x: *const i32) {}
+pub fn nested(_x: Option<Option<i32>>) {}
+pub fn read(p: impl AsRef<std::path::Path>) -> std::io::Result<String> { std::fs::read_to_string(p) }
+pub fn bits(a: &mut [u8], b: usize) -> Option<u8> { a.get(b).copied() }
+pub fn direct(v: Vec<String>) -> Vec<String> { v }
+pub fn numbers(a: [i32; 3]) -> (i32, bool) { (a[0], true) }
+pub fn iter() -> impl Iterator<Item=i32> { 0..2 }
+pub async fn later() -> i32 { 1 }
+pub enum Value { Empty, Count(i32), Point { x: i32, y: i32 } }
+pub enum Direction { Left, Right }
+pub trait Length { fn count(&self) -> u32; }
+impl Length for Pair { fn count(&self) -> u32 { 2 } }
+pub type Alias = Pair;
+pub const SIZE: i32 = 4;
+pub unsafe fn missing() {}
+/// # Safety
+/// Supply a positive value.
+pub unsafe fn checked(_x: i32) {}
+#[cfg(feature = "extra")] #[path = "extra.rs"] pub mod extra;
+`;
+
+function fixture(enabled = false) {
+    const folder = mkdtempSync(join(tmpdir(), "reader test "));
+    mkdirSync(join(folder, "src"));
+    mkdirSync(join(folder, "math/src"), { recursive: true });
+    writeFileSync(join(folder, "src/main.rs"), "fn main() {}");
+    writeFileSync(join(folder, "Cargo.toml"), `[package]
+name="app"
+version="0.1.0"
+edition="2024"
+[dependencies]
+calc={path="math",package="reader-math",features=${enabled ? '["extra"]' : '[]'}}
+`);
+    writeFileSync(join(folder, "Cargo.lock"), `version=4
+[[package]]
+name="app"
+version="0.1.0"
+dependencies=["reader-math"]
+[[package]]
+name="reader-math"
+version="1.0.0"
+`);
+    writeFileSync(join(folder, "math/Cargo.toml"), `[package]
+name="reader-math"
+version="1.0.0"
+edition="2024"
+[features]
+extra=[]
+`);
+    writeFileSync(join(folder, "math/src/lib.rs"), source);
+    writeFileSync(join(folder, "math/src/extra.rs"), "pub fn available() {}");
+    return folder;
+}
+
+test("select a renamed dependency by package path and preserve the selected feature", () => {
+    const folder = fixture();
+    assert.deepEqual(dependency(folder, join(folder, "math")), ["", "calc"]);
+    assert.match(feature(folder, "calc", "extra"), /feature extra/);
+    assert.match(documentation(folder, "reader_math")[0], /direct dependency/);
+    const enabled = fixture(true);
+    assert.equal(feature(enabled, "calc", "extra"), "");
+    const rows = documentation(enabled, "calc");
+    assert.equal(rows[0], "");
+    assert.ok(rows.includes("available"));
+});
+
+test("editing the dependency invalidates a successful read, a failed refresh cannot return the old answer", () => {
+    const folder = fixture();
+    const read = () => documentation(folder, "calc");
+    const initial = read();
+    assert.equal(initial[0], "");
+    const file = join(folder, "math/src/lib.rs");
+    writeFileSync(file, "pub fn changed() {}");
+    const changed = read();
+    assert.equal(changed[0], "");
+    assert.notEqual(changed[1], initial[1]);
+    assert.notEqual(changed[2], initial[2]);
+    assert.ok(changed.includes("changed"));
+    writeFileSync(file, "pub fn invalid(");
+    assert.notEqual(read()[0], "");
+});
+
+test("application probe reads only selected native files and leaves the manifest and lock intact", () => {
+    const folder = join(fixture(), "math");
+    const lock = 'version=4\n[[package]]\nname="reader-math"\nversion="1.0.0"\n';
+    const manifest = readFileSync(join(folder, "Cargo.toml"), "utf8");
+    writeFileSync(join(folder, "Cargo.lock"), lock);
+    writeFileSync(join(folder, "src/render.rs"), "pub fn half(n:i32)->i32 {n/2}");
+    writeFileSync(join(folder, "src/lib.rs"), "not the application");
+    const result = application(folder, ["app_render", "src/render.rs"]);
+    assert.equal(result[0], "");
+    assert.ok(result.includes("half"));
+    assert.equal(readFileSync(join(folder, "Cargo.toml"), "utf8"), manifest);
+    assert.equal(readFileSync(join(folder, "Cargo.lock"), "utf8"), lock);
+    assert.match(application(folder, ["bad name", "src/render.rs"])[0], /Invalid native/);
+});
+
+// Run the reader as a Tsonic client. The installed JS command reads only these modules.
+const client = `
+import { Reader } from "./describe";
+import { Declaration, compare } from "./native";
+function compareStandard(reader: mut<Reader>): string {
+    const requested: string[] = ["read_to_string"];
+    const fs = reader.select(".", "std::fs", requested);
+    if (!fs.error.isEmpty) { throw new Error(fs.error); }
+    for (const item of fs.items) {
+        if (item.text === "export declare function read_to_string(path: string): string;") { return item.link.error; }
+    }
+    return "";
+}
+
+export function main(): void {
+    let reader = new Reader();
+    const lib = reader.read(".", "calc");
+    if (!lib.error.isEmpty) { throw new Error(lib.error); }
+    const requested: string[] = ["pick"];
+    const child = reader.select(".", "calc::child", requested);
+    if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
+        throw new Error("cross-module type");
+    }
+    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].id !== child.references[0].id) {
+        throw new Error("type alias changed identity");
+    }
+    let declarations = new Set<string>();
+    let omitted = new Set<string>();
+    for (const item of lib.items) {
+        declarations.add(item.text);
+        if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
+        if (item.name === "twice") {
+            const link = reader.find(item.id);
+            if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
+        }
+    }
+    for (const row of lib.omissions) { omitted.add(row.name); }
+    for (const name of ["repeated", "wrong", "keep", "nested", "missing"]) {
+        if (!omitted.has(name)) { throw new Error(name); }
+    }
+    for (const text of [
+        "export declare function twice(value: int32): int32;",
+        "export declare function double(value: int32): int32;",
+        "export declare function same(x: Pair): borrow<Pair, x>;",
+        "export declare function read(p: string): string;",
+        "export declare function bits(a: mut<Slice<uint8>>, b: uint64): uint8 | null;",
+        "export declare function iter(): Sequence<int32>;",
+        "export declare function as_view(x: Pair): origins<View, x>;",
+        "sequence(this: owned<Counter>): Sequence<int32>;",
+        "export declare function later(): Task<int32>;",
+        "export type Alias = Pair;",
+        "export const SIZE: int32 = 4;",
+        "export type Value = Value_Empty | Value_Count | Value_Point;"
+    ]) {
+        if (!declarations.has(text)) { throw new Error(text); }
+    }
+    if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
+    let wanted = new Declaration("calc::twice", 0, "int32", false, false);
+    wanted.input("n", "int32");
+    const found = compare(lib, wanted);
+    if (!found.error.isEmpty) { throw new Error(found.error); }
+    wanted.input("extra", "int32");
+    if (compare(lib, wanted).error.isEmpty) { throw new Error("extra input accepted"); }
+    let bad = new Declaration("calc::read", 0, "string", false, false);
+    bad.input("p", "string");
+    if (compare(lib, bad).error.isEmpty) { throw new Error("missing failure edge"); }
+}
+`;
+
+test("the reader publishes forms, omissions, origins and native link checks", () => {
+    const folder = fixture();
+    for (const name of readdirSync(library)) {
+        if (name.endsWith(".ts") || name.endsWith(".rules.json")) copyFileSync(join(library, name), join(folder, "src", name));
+    }
+    const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
+    writeFileSync(join(folder, "src/tool.mjs"), 'export * from ' + JSON.stringify(tool) + ';\n');
+    writeFileSync(join(folder, "src/main.ts"), client);
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
+    writeFileSync(join(folder, "package.json"), '{"type":"module","private":true}');
+    const command = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
+    execFileSync(process.execPath, [command, "build"], { cwd: folder });
+    execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
+});

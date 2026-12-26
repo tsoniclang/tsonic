@@ -1,0 +1,104 @@
+import { Fact, Item } from "./links";
+import { Forms, Form, inputText } from "./forms";
+import { Json } from "./json";
+import { nameOf, parameter, spelling } from "./signatures";
+
+function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
+    const subject = receiver ? "receiver" : "input";
+    const conversion = input.conversion;
+    if (conversion === "&mut") {
+        item.facts.add(new Fact(subject, position, "writes", "replace", item.link.error === "none" ? "none" : "replace"));
+    }
+    if (conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
+        item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
+    } else if (inputText(input).startsWith("owned<")) {
+        if (!receiver) item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
+        if (escapes) { item.facts.add(new Fact(subject, position, "escapes", "result", "")); }
+    }
+    if (!input.callback.isEmpty) {
+        item.facts.add(new Fact(subject, position, "accepts", "no", ""));
+        for (const how of ["during", "foreign", "later", "repeated", "overlapping"]) {
+            if (how === "overlapping" && input.callback !== "Fn") { continue; }
+            if (how === "repeated" && input.callback === "FnOnce") { continue; }
+            item.facts.add(new Fact(subject, position, "calls", how, ""));
+        }
+    }
+}
+
+function safety(item: mut<Item>, docs: string): void {
+    const parts = ("\n" + docs).split("\n# Safety\n");
+    if (parts.count < 2 || parts[1].split("\n# ")[0].trim().isEmpty) {
+        item.reason = "unsafe function without a Safety section";
+        return;
+    }
+    item.link.unsafe = true;
+    item.facts.add(new Fact("whole", 0, "requires", "text", item.id + ": " + parts[1].split("\n# ")[0].trim()));
+}
+
+function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): string {
+    const j: borrow<Json> = forms.doc.json;
+    let args: string[] = [];
+    let seen = new Set<string>();
+    let position: uint32 = 0;
+    for (const pair of j.children(list)) {
+        const name = nameOf(j, pair, position);
+        const receiver = name === "this";
+        if (!seen.add(name)) { item.reason = "duplicate input name " + name; return ""; }
+        const input = forms.read(parameter(j, pair), "input");
+        if (!input.error.isEmpty) { item.reason = input.error; return ""; }
+        if (input.text === "void") { item.reason = "unit input"; return ""; }
+        if (item.link.waits && (input.conversion === "&" || input.conversion === "&mut" || input.conversion === "str")) {
+            item.reason = "a future retains a loan beyond the call";
+            return "";
+        }
+        if (receiver) { item.link.receiver = true; }
+        const text = inputText(input);
+        if (!receiver || text !== forms.owner) { args.add(name + ": " + text); }
+        item.link.inputs.add(text);
+        item.link.names.add(name);
+        item.link.conversions.add(input.conversion);
+        const generic = j.field(parameter(j, pair), "generic");
+        const carried = !generic.isEmpty && generic !== "Self" && item.link.result === spelling(generic);
+        effects(item, input, position, receiver, name === origin || carried);
+        if (!receiver) { position += 1; }
+    }
+    return args.join(", ");
+}
+
+export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
+    const j: borrow<Json> = forms.doc.json;
+    const fn = forms.doc.inner(row);
+    const sig = j.get(fn, "sig");
+    const header = j.get(fn, "header");
+    if (j.field(sig, "is_c_variadic") === "true") { item.reason = "C variadic input"; return; }
+    if (!forms.bounds.error.isEmpty) { item.reason = forms.bounds.error; return; }
+    if (!forms.loans.error.isEmpty) { item.reason = forms.loans.error; return; }
+    if (j.field(header, "is_unsafe") === "true") { safety(item, j.field(row, "docs")); }
+    if (!item.reason.isEmpty) { return; }
+    let result = forms.read(j.get(sig, "output"), "result");
+    if (!result.error.isEmpty) { item.reason = result.error; return; }
+    if (j.field(header, "is_async") === "true") {
+        result.waits = true;
+        result.text = "Task<" + result.text + ">";
+    }
+    item.link.error = result.failure;
+    item.link.waits = result.waits;
+    item.link.result = result.text;
+    const args = inputs(item, forms, j.get(sig, "inputs"), result.origin);
+    if (!item.reason.isEmpty) { return; }
+    item.link.conversions.add(result.conversion);
+    for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
+    for (let i: uint32 = 0; i < forms.bounds.names.count; i += 1) {
+        item.facts.add(new Fact("type", i, "takes", "any", ""));
+    }
+    item.operation(result.failure !== "none");
+    if (result.conversion === "never") { item.whole("ends", "no"); result.text = "never"; }
+    const generic = forms.bounds.declaration;
+    const member = !item.owner.isEmpty;
+    const prefix = !member ? "export declare function " : item.link.receiver ? "" : "static ";
+    if (member && item.name === "new_" && result.text === forms.owner && generic.isEmpty && !item.link.receiver) {
+        item.text = "constructor(" + args + ");";
+    } else {
+        item.text = prefix + item.name + generic + "(" + args + "): " + result.text + ";";
+    }
+}

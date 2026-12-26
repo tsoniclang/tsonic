@@ -1,5 +1,70 @@
 {
-    "version": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "roots": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "manifest": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+    "version": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "roots": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "manifest": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "documentation": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {},
+            {}
+        ]
+    },
+    "dependency": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {},
+            {}
+        ]
+    },
+    "application": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {},
+            {
+                "escapes": "no"
+            }
+        ]
+    },
+    "feature": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {},
+            {},
+            {}
+        ]
+    }
 }
