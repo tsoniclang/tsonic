@@ -15,6 +15,7 @@ For calls, dependencies, exits and frame requirements, walk `Verified.nextReache
 | program/targets/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
 | program/targets/callers | which bodies, calls and releases reach something | what a target does with the answer |
 | program/targets/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
+| program/targets/flags | which flags a release reads, the changes on each operation and the flags declared in each scope | variable names, storage and statements |
 | program/targets/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
 | program/targets/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
 | program/targets/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
@@ -238,6 +239,14 @@ The facts have a list of releases for each [exit of a scope](00-core-and-program
 - `Releases.fails(step)` answers for the value in the place. For a whole slot with a [known nonthrowing function](00-core-and-program.md#which-releases-can-fail) the answer is false. The supplier is an arrow whose owned captures cannot fail on release, a named function or a function made by `code`. Every other value is unknown here, including a choice, a field, an element, a changed slot and an input. It uses `Releasing.throws(type)`. A target still gives back storage and runs any nonthrowing cleanup.
 
 - `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo checks each way out by itself, so it writes a list for every way and uses only `Releases` and `Exits`.
+
+### Flags for a body
+
+`ReleaseFlags(code, releases, omitted)` uses the steps for which `releases.does` is true. The target can pass an additional vector with a one at each step it handles without reading the flag, or `null` to include every such step. For example, JavaScript closes its dedicated iterator separately.
+
+For each scope, visit each release list at most once, including the arms of `Either`. A guarded release on the exit of an inner scope may leave the flag in use in an outer one. In this case `readAgain` tells the target to clear it on release. Mark the flags read by `Either` and `ByFlag` and the flags needed for their conditional changes. A change guard has no further conditions.
+
+Keep one list of marked flags per scope in flag order and one list of changes per operation. Zero ends each list. A link to an item gives its position plus one. The target chooses the variables or fields and emits conditional assignments first so that they can read the previous value of a guard. The lists live only while the target writes the body.
 
 ## 9. Interfaces of a library
 

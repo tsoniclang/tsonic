@@ -42,7 +42,7 @@ export const sources = [
     "program/templates/bonds.ts", "program/rows/boundary.ts", "program/targets/callers.ts", "program/targets/cases.ts", "program/assembly/compile.ts", "program/assembly/device.ts", "program/assembly/features.ts", "program/assembly/storage.ts", "program/assembly/uniformity.ts", "program/evaluation/constants.ts",
     "program/types/contents.ts", "program/projection/decisions.ts", "program/types/declarations.ts", "program/projection/deliveries.ts", "program/applications/demand.ts",
     "program/templates/dependencies.ts", "program/applications/entries.ts", "program/evaluation/evaluation.ts", "program/targets/exits.ts", "program/rows/externals.ts",
-    "program/evaluation/fixed-values.ts", "program/evaluation/fragments.ts", "program/targets/frames.ts", "program/templates/groups.ts", "program/templates/initializers.ts",
+    "program/evaluation/fixed-values.ts", "program/evaluation/fragments.ts", "program/targets/flags.ts", "program/targets/frames.ts", "program/templates/groups.ts", "program/templates/initializers.ts",
     "program/applications/instantiate.ts", "program/rows/intact.ts", "program/rows/kernels.ts", "program/rows/kernel-checks.ts", "program/reads/late-reads.ts", "program/types/layouts.ts", "program/loans/flow.ts",
     "program/loans/nodes.ts", "program/loans/place.ts", "program/loans/scan.ts", "program/loans/sources.ts", "program/loans/table.ts",
     "program/loans/positions.ts", "program/rows/made.ts", "program/templates/needs.ts", "program/reads/nesting.ts", "program/rows/operands.ts", "program/rows/order.ts",
