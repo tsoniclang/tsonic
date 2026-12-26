@@ -1,7 +1,7 @@
 import { concat, decimal } from "./tree.js";
-import type { Arithmetic } from "../core/operations/compute.js";
+import type { Arithmetic, Convert, Unary } from "../core/operations/compute.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
-import { opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor,
+import { opComplement, opNegate, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor,
     opShiftLeft, opShiftRight, opShiftRightUnsigned } from "../syntax/tokens/operators.js";
 import { type Kind, kindBoolean, kindIndex, kindInt8, kindInt16, kindInt32, kindUInt8, kindUInt16, kindUInt32,
     kindFloat32, kindVoid } from "../types/domains/domains.js";
@@ -110,4 +110,40 @@ export function arithmetic(row: Arithmetic, kind: Kind, a: string, b: string): C
     if (!exact || (op !== "+" && op !== "-" && op !== "*")) return new Calculation(result, "", "");
     const bad = width === 32 ? overflow(op, type, a, b, expr) : concat(concat(result, " != "), expr);
     return new Calculation(result, bad, "overflow");
+}
+
+function outsideFloat(value: string, unsigned: boolean, width: uint32): string {
+    const low = unsigned ? "0.0f" : width === 8 ? "-128.0f" : width === 16 ? "-32768.0f" : "-2147483648.0f";
+    const high = unsigned ? (width === 8 ? "256.0f" : width === 16 ? "65536.0f" : "4294967296.0f")
+        : width === 8 ? "128.0f" : width === 16 ? "32768.0f" : "2147483648.0f";
+    const whole = concat("trunc(", concat(value, ")"));
+    const lower = concat(whole, concat(" >= ", low));
+    const upper = concat(whole, concat(" < ", high));
+    return concat("!(", concat(lower, concat(" && ", concat(upper, ")"))));
+}
+
+export function conversion(row: Convert, kind: Kind, value: string): Calculation | null {
+    const type = scalar(kind);
+    if (type === null) return null;
+    const width = bits(kind);
+    const expression = narrow(type, width, concat(type, concat("(", concat(value, ")"))));
+    if (!row.fails) return new Calculation(expression, "", "");
+    if (row.from.label === "Float32") return new Calculation(expression, outsideFloat(value, type === "u32", width), "conversion");
+    const unsigned = row.from.label === "UInt8" || row.from.label === "UInt16" || row.from.label === "UInt32";
+    const back = concat(unsigned ? "u32(" : "i32(", concat(expression, ")"));
+    let invalid = concat(back, concat(" != ", value));
+    if (unsigned && type === "i32") invalid = concat(invalid, concat(" || ", concat(expression, " < 0i")));
+    if (!unsigned && type === "u32") invalid = concat(invalid, concat(" || ", concat(value, " < 0i")));
+    return new Calculation(expression, invalid, "conversion");
+}
+
+export function unary(row: Unary, kind: Kind, value: string): Calculation | null {
+    const name = scalar(kind);
+    if (name === null) return null;
+    const width = bits(kind);
+    const sign = row.operator.same(opComplement) ? "~" : row.operator.same(opNegate) ? (name === "u32" ? "0u - " : "-") : "";
+    const expression = narrow(name, width, concat(sign, concat("(", concat(value, ")"))));
+    if (!row.fails) return new Calculation(expression, "", "");
+    const min = width === 32 ? "bitcast<i32>(2147483648u)" : width === 16 ? "-32768i" : "-128i";
+    return new Calculation(expression, concat(value, name === "u32" ? " != 0u" : concat(" == ", min)), "overflow");
 }

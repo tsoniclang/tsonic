@@ -18,10 +18,10 @@ import type { Slot } from "../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import { replaceRow, rowAt } from "../platform/list.js";
 import type { KernelLaunch } from "../program/rows/kernels.js";
-import { opComplement, opNegate } from "../syntax/tokens/operators.js";
+import { mutablePassing, ownedPassing } from "../types/rows/type-rows.js";
 import type { Profile } from "./profile.js";
 import { Faults } from "./faults.js";
-import { arithmetic, bits, narrow, relation } from "./numbers.js";
+import { arithmetic, type Calculation, conversion, unary, relation } from "./numbers.js";
 import { Expression, Location, Restriction, Tree } from "./tree.js";
 import type { Types } from "./types.js";
 import { arm, Values } from "./values.js";
@@ -55,11 +55,13 @@ export class Routine {
         let parameters = "";
         for (let i: uint32 = 0; i < body.inputs.count + body.captures.count; i += 1) {
             const slot = i < body.inputs.count ? rows.pool.at(body.inputs, i) : rows.pool.at(body.captures, i - body.inputs.count);
+            if (rows.slots.at(slot).content.same(mutablePassing)) return false;
             const name = types.slot(this.instance, slot, rows.slots.at(slot).type, program);
             if (name === null) return false;
             parameters = concat(parameters, concat((i === 0 ? "" : ", "), concat(concat(concat("a", decimal(slot.position)), ": "), name)));
         }
         const result = body.result;
+        if (result !== null && !result.content.same(ownedPassing)) return false;
         const output = result === null ? "" : types.register(result.type);
         if (output === null) return false;
         const suffix = output === "" ? "" : concat(" -> ", output);
@@ -252,17 +254,12 @@ export class Routine {
             if (source === null) return false;
             const value = values.operand(source);
             if (value === null) return false;
-            let expression = concat("!", value);
-            if (is<Convert>(op)) {
-                if (op.fails) return false;
-                expression = narrow(name, bits(kind), concat(concat(concat(name, "("), value), ")"));
-            } else if (is<Unary>(op)) {
-                if (op.fails) return false;
-                const sign = op.operator.same(opComplement) ? "~" : op.operator.same(opNegate) ? "-" : "";
-                expression = narrow(name, bits(kind), concat(sign, value));
+            if (is<Not>(op)) {
+                this.tree.assign(at, target, new Expression(name, concat("!", value)));
+                return true;
             }
-            this.tree.assign(at, target, new Expression(name, expression));
-            return true;
+            const result = is<Convert>(op) ? conversion(op, kind, value) : unary(op, kind, value);
+            return this.calculate(at, target, name, result, faults);
         }
         const a = values.operand(is<Compare>(op) ? op.left : op.left);
         const b = values.operand(is<Compare>(op) ? op.right : op.right);
@@ -271,7 +268,11 @@ export class Routine {
             this.tree.assign(at, target, new Expression(name, concat(concat(concat(concat(concat(concat("(", a), " "), relation(op.relation)), " "), b), ")")));
             return true;
         }
-        const result = arithmetic(op, kind, a, b);
+        return this.calculate(at, target, name, arithmetic(op, kind, a, b), faults);
+    }
+
+    private calculate(this: mut<Routine>, at: Location, target: string, name: string,
+        result: Calculation | null, faults: mut<Faults>): boolean {
         if (result === null) return false;
         if (result.invalid !== "") {
             this.tree.line(at, concat(concat("if (", result.invalid), ") {"));
