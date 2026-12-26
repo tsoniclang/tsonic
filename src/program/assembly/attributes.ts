@@ -13,6 +13,7 @@ import { attrClass, attrFunction, attrMethod, attrRecord } from "../../source/fa
 import { ArrayLiteral, Call, FieldValue, RecordLiteral } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
+import { kindString, kindUInt32 } from "../../types/domains/domains.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Attribute, Attributes, type AttributeSubject } from "../rows/attributes.js";
 import type { ProgramRows } from "../rows/program.js";
@@ -111,7 +112,7 @@ class Directives {
             return false;
         }
         const site = syntax.child(node, call.inputs.first);
-        const value = this.values.value(site, core.same(attrAlign) ? "uint32" : "string");
+        const value = this.values.value(site, core.same(attrAlign) ? kindUInt32 : kindString);
         if (value === null || !valid(value, core)) {
             this.reports.report(Finding.plain(issueATTR03, syntax.span(site), null));
             return false;

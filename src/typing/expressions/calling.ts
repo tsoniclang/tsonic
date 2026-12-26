@@ -7,9 +7,8 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { ClassValue, Family } from "../../names/declarations/symbol.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { Assignment } from "../../syntax/nodes/statement.js";
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { FieldHeader } from "../../signatures/types/publication.js";
@@ -24,11 +23,10 @@ import { ArrowSite } from "../closures/captures.js";
 import { madeForm } from "./computed.js";
 import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "../calls/calls.js";
 import { PartialCall } from "../inputs/callee.js";
-import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Context } from "../context/context.js";
 import { ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
-import { acknowledged, refused, written } from "../calls/externals.js";
+import { acknowledged, refused } from "../calls/externals.js";
 import { misplacedLock } from "../branches/guards.js";
 import { DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
@@ -51,23 +49,6 @@ import { Request } from "../choices/operands.js";
 import { quoting } from "../calls/quoting.js";
 import { elementNode, sourceElement, spreadAt, spreadIn, SpreadList, spreads } from "../collections/spread.js";
 import { Stack } from "./stack.js";
-
-// Only the intrinsic can turn an arrow assignment into a statement in the enclosing body.
-export function acknowledgedWrite(context: Context, node: NodeId): NodeId | null {
-    const bindings: borrow<Bindings> = context.bindings;
-    const syntax = bindings.syntax();
-    const site = ungroup(syntax, node);
-    const call = syntax.production(site);
-    if (!is<Call>(call) || call.inputs.count !== 1) return null;
-    const callee = ungroup(syntax, call.callee.of(site));
-    if (!bindings.named(callee)) return null;
-    const name = bindings.value(callee);
-    if (!is<CoreDeclaration>(name) || !name.isUnsafeOperation()) return null;
-    const body = written(bindings, new Invocation(site, site, call, false, null));
-    if (body === null) return null;
-    const data = syntax.production(body);
-    return is<Assignment>(data) && is<Index>(syntax.production(ungroup(syntax, data.target.of(body)))) ? body : null;
-}
 
 const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
 

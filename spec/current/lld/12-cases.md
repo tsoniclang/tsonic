@@ -16,6 +16,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/owners/probes.mjs` | Read the declarations of the client and follow its re-exports of values once per declaration file to generate calls into the compiler | Type-only exports and direct platform operations of `providers.mjs`, which the JavaScript view supplies |
 | `test/cases/corpus/<group>/<path>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
+| `test/cases/attributes.mjs` | a described library marker imported under an alias, accepted by the shared compiler | each target's support and refusal at the marker |
 | `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |
 | `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
 | `test/cases/comparison/compare.mjs` | differences between an expectation and an outcome, as texts | |
@@ -56,13 +57,13 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cost/basics.ts` | integer chains, recursion, checked division, a floating series and text formatting | target timing |
 | `test/cost/lists.ts` | sieve, matrix multiplication, heapsort, points, words, map counts and spreading a list | target storage |
 | `test/cost/growth.ts` | appending the same text to a local and to a field | target representation |
-| `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors and shared owners | target adapters |
+| `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors, shared owners and a labelled break that releases an owner | target adapters |
 | `test/cost/waits.ts` | iterating a sequence and waiting through five calls | target scheduling |
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluation.mjs` | making a constant for each call and comparing the results or required refusals of the interpreter | running a backend |
 | `test/cases/evaluated.test.mjs` | controls for these comparisons, the interpreter with texts in UTF-8 and the digits of numbers from [part 18](18-text-and-maps.md) | a backend |
-| `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
+| `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. Each run of attributes moves with its declaration. Keep a final run without a subject at the end. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
 | `test/cases/bytes.mjs` | the compiler of this repository with texts in UTF-8: a copy of the frontend or of a target with the frontend whose functions of `platform/strings` count bytes | |
@@ -334,7 +335,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
 | `numbers/integers` | `bit-operands.json`, `operators.json`, `oracle.json`, `ranges.json`, `unsigned-shift.json` |
 | `ownership/activation` | `begun-loans.json`, `callee.json`, `grants.json`, `hook-receivers.json`, `lent-values.json`, `owned.json`, `receiver.json`, `start.json` |
-| `ownership/control` | `branches.json`, `conditions.json`, `early-exits.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
+| `ownership/control` | `branches.json`, `conditions.json`, `early-ends.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
 | `ownership/fields` | `calls.json`, `faults.json`, `grants.json`, `joins.json`, `loops.json`, `nested-fields.json`, `retry.json`, `whole.json` |
 | `ownership/finish` | `arrival.json`, `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
 | `ownership/places` | `exchange-through-places.json`, `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
@@ -471,7 +472,7 @@ For each constant check the added text belongs to the first root. Use the same e
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace` or `ast`, needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. If it is LINK01 at an import, 0.2.0 may have stopped at a module that it cannot read. Then the first new form of the syntax in another module of the case is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace`, `ast` or an attribute directive in [part 27](target-access/27-attributes.md), needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. If it is LINK01 at an import, 0.2.0 may have stopped at a module that it cannot read. Then the first new form of the syntax in another module of the case is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 

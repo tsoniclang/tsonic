@@ -1,3 +1,5 @@
+import { CoreDeclaration } from "../../names/declarations/core.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { IdList } from "../../base/identity/list.js";
 import { Identifier } from "../../syntax/nodes/production.js";
@@ -10,7 +12,7 @@ import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { routeClosed } from "../../flow/routes.js";
-import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow } from "../../platform/list.js";
 import { ArrayLiteral, RecordLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Template,
     Unary } from "../../syntax/nodes/expression.js";
@@ -27,12 +29,12 @@ import { Subscript } from "../collections/arrays.js";
 import { noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
 import { coalesce, Fallback } from "../choices/coalesce.js";
-import { CheckedCall, OperatorUse } from "../calls/calls.js";
+import { CheckedCall, Invocation, OperatorUse } from "../calls/calls.js";
 import type { Context, Expectation } from "../context/context.js";
 import { canFail } from "../branches/errors.js";
 import { fail, go } from "../branches/exits.js";
 import { bound } from "../calls/effects.js";
-import { performed } from "../calls/externals.js";
+import { performed, written } from "../calls/externals.js";
 import { guardName } from "../branches/guards.js";
 import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, StaticRead, type Meaning,
     OpenCalculation, Projection, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
@@ -577,4 +579,21 @@ function selectedField(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     }
     const refined = refine(context, rows, field, reports);
     return noteFunction(context, rows, refined);
+}
+
+// Only the intrinsic can turn an arrow assignment into a statement in the enclosing body.
+export function acknowledgedWrite(context: Context, node: NodeId): NodeId | null {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const site = ungroup(syntax, node);
+    const call = syntax.production(site);
+    if (!is<Call>(call) || call.inputs.count !== 1) return null;
+    const callee = ungroup(syntax, call.callee.of(site));
+    if (!bindings.named(callee)) return null;
+    const name = bindings.value(callee);
+    if (!is<CoreDeclaration>(name) || !name.isUnsafeOperation()) return null;
+    const body = written(bindings, new Invocation(site, site, call, false, null));
+    if (body === null) return null;
+    const data = syntax.production(body);
+    return is<Assignment>(data) && is<Index>(syntax.production(ungroup(syntax, data.target.of(body)))) ? body : null;
 }

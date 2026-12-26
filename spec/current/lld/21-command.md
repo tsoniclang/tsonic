@@ -340,6 +340,8 @@ numbers and access modes as the underlying type. The editor cannot
 verify moves, loans, widths or target capabilities. The shared compiler
 remains the authority for those checks.
 
+Set `useUnknownInCatchVariables` to false so the editor permits access to
+the caught error. The Tsonic checker enforces the error type.
 Use no emit, modern module syntax and bundler resolution so source imports
 may omit the suffix. Preserve the selected target suffix first. Map
 `node:*` to the target's installed node declarations, `js:*` to its
@@ -353,9 +355,14 @@ program. Keep existing user settings unchanged.
 At packaging time `scripts/editor.mjs` reads the library's Tsonic files
 under `src` and writes corresponding declarations under `types`. Preserve
 the target suffix and relative module paths. Work on an in-memory copy.
-Convert every body in an overload set to a signature before TypeScript
-selects an implementation. Preserve the exported names, type parameters,
-optional and rest inputs, visibility and re-exports. An origin names a
+Convert overload bodies to signatures before TypeScript selects an
+implementation. TypeScript requires one visibility per overload set.
+Where public and nonpublic members share a name, emit all and only
+the public signatures. Treat constructors as a set and group static
+and instance methods separately. Keep private-only constructors private
+so the editor cannot invent a public default constructor. Preserve the
+exported names, type parameters, optional and rest inputs, visibility
+and re-exports. An origin names a
 value in Tsonic. Omit that argument from the editor's identity type.
 Ordinary declaration emission removes bodies and their private imports.
 Do not write JavaScript, run a package or load a target. TypeScript is

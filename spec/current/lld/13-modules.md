@@ -392,7 +392,6 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 | `launcher/release.mjs` | prepare backend and binary manifests, pack local test packages, include and verify runtime libraries and notices | publication |
 | `launcher/archives.mjs` | stage native installations and library sources, run editor declaration generation, compare npm inventories and verify local archive contents | building compilers and publishing packages |
 | `launcher/types/index.d.ts` | language declarations for editors | executing the compiler |
-| `scripts/editor.mjs` | turn staged library sources into editor declarations, preserving overloads (part 21) | compiler lookup and runtime execution |
 | `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
 
 `test/architecture/launcher.test.mjs` packs the launcher and installs local backend and executable packages. It exercises both forms of settings, ordering, detection of absent or mismatched packages before the first command starts, forwarding of arguments, environment, streams, signals and exit status, and host selection.

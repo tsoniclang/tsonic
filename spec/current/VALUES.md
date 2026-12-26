@@ -128,6 +128,10 @@ or `await` directly before the left side is refused, as in TypeScript: write
 
 ## Explicit numeric conversions
 
+The [vector library](lld/target-access/29-simd.md) applies these conversions
+to each element of a cast. Part 29 specifies reduction order, saturation and
+when a floating multiply and add may fuse.
+
 The canonical scalar call `D(x)` requires exactly one numeric source. A
 bare integral token going directly into `D` must fit its requested integer
 destination; use an established source to intentionally narrow. An explicit

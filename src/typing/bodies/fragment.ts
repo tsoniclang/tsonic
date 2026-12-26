@@ -137,6 +137,7 @@ function around(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, bef
         if (!around(context, rows, data.value.of(site), before, reports)) return false;
         const made = declare(context, rows, site, data, reports);
         if (!is<Declaration>(made) || made.initializer === null) return false;
+        if (context.headers.types().open(rows.locals.at(made.local).type)) return false;
         before.append(rows.statement(site, made));
     }
     return true;
@@ -157,7 +158,7 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     if (id === null || rows.faulty()) return null;
     const type = expected ?? rows.expressions.at(id).type;
     const types = context.headers.types();
-    if (types.numbers(type) === null && !types.kind(type).same(kindBoolean)) return null;
+    if (types.open(type) || (types.numbers(type) === null && !types.kind(type).same(kindBoolean))) return null;
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped() || reports.findingCount() !== start || rows.faulty()) return null;

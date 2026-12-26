@@ -150,4 +150,21 @@ export function owners(count: int32, seed: int32): int32 {
     return sum;
 }
 
+export function labelledBreak(count: int32, seed: int32): int32 {
+    const items = [new Shared<int32>(seed), new Shared<int32>(seed + 2)];
+    let sum: int32 = 0;
+    for (let i: int32 = 0; i < count; i += 1) {
+        const stop = (i + seed) & 15;
+        rows: for (let r: int32 = 0; r < 3; r += 1) {
+            const part = copy(items[uint32((sum >> 3) & 1)]);
+            for (let c: int32 = 0; c < 4; c += 1) {
+                sum += (part.value + c) & 15;
+                if (r * 4 + c === stop) break rows;
+            }
+            sum += r;
+        }
+    }
+    return sum;
+}
+
 export function floatText(x: float64): string { return `${x}`; }

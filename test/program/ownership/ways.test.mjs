@@ -54,6 +54,7 @@ test("in every shared case each exit has its list, once with and once without a 
     for (const { name, content } of await readCases()) {
         if (content.accepted === undefined) continue;
         const { program } = api.checkSource(build(api, projectOf(content)));
+        assert.ok(program, name);
         const releasing = api.releasing(program);
         for (const body of range(api.bodyCount(program))) for (const all of [false, true]) {
             const text = api.wrongIn(program, releasing, body, all);

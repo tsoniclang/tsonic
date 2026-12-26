@@ -69,9 +69,20 @@ const lanePages = new Set([
     join("docs", "handbook", "gpu", "values.md"),
 ]);
 
+const vectorPages = new Set([
+    join("spec", "current", "lld", "target-access", "29-simd.md"),
+    join("docs", "handbook", "collections", "simd.md"),
+]);
+
 // Mask only hardware terminology. A note about a work lane on the same line must still fail.
 function prose(page, line) {
     const text = line.replace(/`[^`]*`/g, "");
+    if (vectorPages.has(page)) return text
+        .replace(/\blane (?:type|width|order|zero|number|of [ab]|counts)\b|eight-lane\b/g, "")
+        .replace(/\b(?:true|other|active|remaining|corresponding|integer|Rearrange|Select|all|add|its) lanes\b/g, "")
+        .replace(/\b(?:each|every|a true|corresponding|reads one|last|in) lane\b|\blanes of\b/g, "")
+        .replace(/\b(?:lane by$|^lane\. The numeric|the lane$|a lane from|number of lanes|lanes scalar|lane gives 255)\b/g, "")
+        .replace(/\b(?:three lanes|two lanes write|any lanes are|takes a lane|lanes keep|Lane i reads)\b/g, "");
     if (!lanePages.has(page)) return text;
     return text.replace(/\b(?:wave[. ]lane|thread position, lane|lane(?= per \[wave\])|a thread's place in it is its lane)\b/gi, "")
         .replace(/\b(?:lane operations|lanes in index order|tail lanes|active lanes and subgroup size|narrow lanes)\b/gi, "")
@@ -88,6 +99,10 @@ test("no page tells how the work on it was done", () => {
         assert.doesNotMatch(prose(page, "A wave lane may differ."), work);
         assert.match(prose(page, "A wave lane may differ. Assign this to another lane."), work);
         assert.match(prose(page, "Use two lanes for review."), work);
+    }
+    for (const page of vectorPages) {
+        assert.doesNotMatch(prose(page, "Reduce in lane order."), work);
+        assert.match(prose(page, "Reduce in lane order. Use two lanes for review."), work);
     }
     assert.match(prose("README.md", "A wave lane may differ."), work);
     const found = pages.filter(page => page !== join("docs", "architecture", "workspace-agent-policy.md"))

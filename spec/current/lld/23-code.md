@@ -250,6 +250,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 | Function | What |
 | --- | --- |
+| `checkedAttributes` | module directives after the last round, with the values of their constant arguments. A generated function has no module directive of its own. |
 | `Bodies.collect` | the bodies of the program. A body that was checked before a constant had its value is checked again here: `x => x << k` with `k` from a function is NUM04 at 32 and right at 31 |
 | `Execution.again`, `Execution.note`, `Execution.distribute`, `Execution.answers`, `Execution.requested` | the constants of the program |
 | `sites` | the places of operations; a place in a text becomes that of `code` |

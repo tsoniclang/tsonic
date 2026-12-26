@@ -12,6 +12,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 
 | File | Owns | Does not |
 | --- | --- | --- |
+| `scripts/editor.mjs` | turn staged library sources into editor declarations, preserving overloads (part 21) | compiler lookup and runtime execution |
 | `scripts/frontend-project.mjs` | writes the project of the frontend: sources, contracts of the platform modules | compile |
 | `scripts/platform/verify.mjs` in `tsonic-js` | compares the platform files with their recorded digests and exported names | build a project |
 | `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |

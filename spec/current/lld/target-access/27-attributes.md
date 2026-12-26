@@ -115,7 +115,10 @@ to preserve that distinction must refuse the request.
 
 A target reports a marker it cannot implement at its site, naming the
 target and marker. JavaScript accepts `inline` and `align` without output,
-emits escaped deprecation documentation and refuses `cname`. No target may
+emits escaped deprecation documentation and refuses `cname`. Where a
+target has no deprecation facility for the subject, keep the message in
+an escaped comment at the corresponding declaration or use the subject
+name in a comment when the declaration is erased. No target may
 change a layout behind a loan or expose release flags as data.
 
 ## Cases

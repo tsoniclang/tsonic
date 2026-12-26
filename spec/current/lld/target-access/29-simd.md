@@ -47,7 +47,7 @@ applies to the language subscript itself.
 | `a.multiplyAdd(b, c)` | The product of a and b plus c. Integers wrap at the lane width. As in `gpu:math`, floating operations may fuse. JavaScript rounds the product and the sum to the lane type. The bfloat16 fallback rounds the product and the sum. |
 | `sum()`, `dot(other)` | Add in increasing lane order starting from zero. Dot first multiplies corresponding lanes. |
 | `min()`, `max()` | Start at lane zero and take each strict improvement or NaN. On an empty vector the read of lane zero fails. |
-| `cast<U>()` | Apply the ordinary [numeric conversion](../VALUES.md) to every lane. |
+| `cast<U>()` | Apply the ordinary [numeric conversion](../../VALUES.md) to every lane. |
 
 All binary vector inputs have the same shape and element type. The
 ordinary type checker enforces this. A comparison returns a mask of
@@ -65,7 +65,8 @@ only. A mask has `any()`, `all()` and `count()`. Count the true lanes.
 On an empty mask these give false, true and zero.
 
 `v.shuffle(positions)` takes N positions as a `uint32[N]`. A constant
-permutation can be written as `v.shuffle(comptime([2, 0, 1]))`.
+permutation can be written as `const p: uint32[3] = comptime([2, 0, 1]);`
+followed by `v.shuffle(p)`.
 `v.shuffle(w, positions)` numbers the lanes of v followed by those of w.
 Positions may repeat. Any position outside the selected inputs fails.
 
@@ -82,14 +83,16 @@ lane order, so the last lane wins at a repeated scatter position.
 The four forms ending in `At` require an `unsafe` call. Their caller must
 establish the same in-range positions for all active lanes. The bodies use
 the single unchecked subscript of part 28, so `--test` rechecks those
-accesses. Both targets use the same Tsonic bodies. The native register
+accesses. As with `loadAt`, the native gather in `gatherAt` takes the
+positions directly and never checks them again. Both targets use the same
+Tsonic range checks. The native register
 width is unavailable as a Tsonic constant. Mojo chooses it for the target
 when it builds the generated program.
 
 ## 4. Representation and checks
 
 The package sources in `libs/simd` own the contract. The root exports
-the two types and the whole-number operations. The implementation in `src/vector.ts` owns the checks and
+the two types and the whole-number operations from `src/whole.ts`. The implementation in `src/vector.ts` owns the checks and
 the order of the reductions. The private `Packed` value and operations
 have one description in `src/vector.rules.json`. They receive a checked
 range, never replace a slice and never keep an input.

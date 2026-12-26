@@ -139,7 +139,7 @@ method with its own condition requires a condition on the interface method.
 An implementation without one can be called directly without `unsafe`.
 A name without a declaration still gives IN10.
 
-**The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
+**The rules file.** It has the same form for every target. It has a field for each external declaration and for each checked body or interface method with an explicit condition. The name of the field is
 - `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`. A field of an external class may be named as `Class.field` for its uniformity statement. It has no argument list.
 - `name(types)` or `Class.member(types)` if the name has overloads. The types are those of the inputs as the source writes them. Blanks do not count.
 
