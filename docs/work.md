@@ -539,3 +539,8 @@ passes across the retests. Ten runtime checks passed after the isolated
 probes included their fixed-storage, cell and diagnostic dependencies.
 They include an already queued failure, a self-posting timer and a waiting
 entry without referenced host operations. Architecture checks passed 7/7.
+
+Linux x64 adapter repeat on frozen command 40. All 19 affected Node clients
+passed with SDK Roslyn. The local runner initially held standard input open
+for process/handles.ts. Supplying EOF as specified passed the isolated repeat.
+The managed late-result disposal regression passed separately.

@@ -132,3 +132,27 @@ static class Probe {
     }
 }`);
 });
+
+test("abandoned native task disposes a late owner once without importing it", () => {
+    run([...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs",
+        "storage/TextBlock.cs", "storage/Allocation.cs", "text/Text.cs", "text/Boundary.cs"], `using System;
+using System.Threading;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+sealed class Probe : IDisposable {
+    private int calls;
+    public void Dispose() => Interlocked.Increment(ref calls);
+    static void Main() {
+        var source = new TaskCompletionSource<Probe>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var value = new Probe();
+        Loop.Run(() => {
+            var job = Job<int,PlainItems<int>>.Import(source.Task,
+                static _ => throw new Exception("import after close"), true, static x => x.Dispose());
+            job.End();
+        });
+        source.SetResult(value);
+        if (!SpinWait.SpinUntil(() => Volatile.Read(ref value.calls) != 0, 5000) || value.calls != 1)
+            throw new Exception("abandoned owner");
+    }
+}`);
+});
