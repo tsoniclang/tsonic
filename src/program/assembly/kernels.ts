@@ -265,6 +265,26 @@ class Selection {
         return true;
     }
 
+    private values(this: mut<Selection>, here: KernelBody, work: mut<KernelWork>): boolean {
+        const program: borrow<Program> = here.source.program;
+        const code = here.source.bodies.code(program, here.owner);
+        const rows: borrow<BodyRows> = code.body.rows;
+        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
+            const slot = new Id<Slot>(i);
+            if (!program.types.kind(rows.slots.at(slot).type).same(kindCallable)) continue;
+            let fixed = work.kernels.fixed(here.environment, slot);
+            if (fixed === null) {
+                const id = here.fillers.source(slot);
+                if (id === null || !code.reached(id)) continue;
+                const origin = rows.operations.at(id).origin;
+                fixed = this.functions.resolve(here, work, slot, origin, 0);
+                if (fixed === null) return false;
+            }
+            editRow(work.kernels.devices, here.index).values.insert(i, 0, fixed);
+        }
+        return true;
+    }
+
     private visit(this: mut<Selection>, context: KernelSource, demands: Demands, work: mut<KernelWork>, device: boolean,
         index: uint32): boolean {
         const body = device ? rowAt(work.kernels.devices, index).body : rowAt(work.kernels.hosts, index).body;
@@ -272,11 +292,12 @@ class Selection {
         const code = context.bodies.code(context.program, body);
         const rows: borrow<BodyRows> = code.body.rows;
         const here = new KernelBody(context, body, environment, index, device);
+        if (device && !this.values(here, work)) return false;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = rows.operations.at(id);
             const op = row.operation;
             if (device && is<ClosureBuild>(op)) {
-                const fixed = this.functions.resolve(here, work, op.result, row.origin, 0);
+                const fixed = rowAt(work.kernels.devices, index).values.lookup(op.result.position, 0);
                 if (fixed === null) return false;
                 editRow(work.kernels.devices, index).functions.insert(id.position, 0, fixed);
             }

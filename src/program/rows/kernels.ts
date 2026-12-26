@@ -46,6 +46,8 @@ export class KernelInstance {
     calls: PairIndex;
     // The fixed function of a call through a value, a build, or a function input, under the same keys.
     functions: PairIndex;
+    // Static function held by a slot, including whole transfers.
+    values: PairIndex;
     checks: KernelChecks;
 
     constructor(body: uint32, bindings: uint32) {
@@ -53,6 +55,7 @@ export class KernelInstance {
         this.bindings = bindings;
         this.calls = new PairIndex();
         this.functions = new PairIndex();
+        this.values = new PairIndex();
         this.checks = new KernelChecks();
     }
 }

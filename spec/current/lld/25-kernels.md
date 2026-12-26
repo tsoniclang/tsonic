@@ -80,6 +80,9 @@ during the call, (operation, input + 1) selects the device instance of
 that argument. The same keys in the instance's `functions` select the
 fixed function of a call through a value or of a function input. At a
 closure build the second key is zero and selects the function being built.
+The instance's `values` maps (slot, 0) to the same fixed identity through
+whole transfers. The device layout can therefore name the concrete data
+of a function even in a local variable or a borrowed parameter.
 An operation can take several functions. All such paths contribute checks
 and required features, including access through captured values. No native
 operation can keep a function to call later on a device.
