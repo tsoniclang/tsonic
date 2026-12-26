@@ -138,6 +138,17 @@ function output(program: Program, layout: mut<Layout>, result: TypeId, name: str
     return null;
 }
 
+function tuple(program: Program, layout: mut<Layout>, type: TypeId, link: Supplier, adapter: mut<Adapter>): boolean {
+    const count = fieldRun(program, type).count;
+    if (count === 0 || count > link.tuple.count) return false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const member = output(program, layout, type, link.tuple[i], i + 1);
+        if (member === null) return false;
+        adapter.outputs.add(new OutputSlot(member.transport, i + 1, member.member, true));
+    }
+    return true;
+}
+
 function outputs(program: Program, layout: mut<Layout>, result: TypeId, link: Supplier, adapter: mut<Adapter>): boolean {
     const signature = link.signature;
     if (signature === null || link.positions.count !== link.outputs.count) return false;
@@ -162,6 +173,11 @@ function outputs(program: Program, layout: mut<Layout>, result: TypeId, link: Su
 }
 
 function outputType(link: Supplier, adapter: Adapter, types: mut<string[]>): string {
+    if (link.tuple.count > 0) {
+        let fields: string[] = [];
+        for (const member of adapter.outputs) fields.add(member.transport.native);
+        return "System.ValueTuple\u0060" + `${fields.count}<${fields.join(",")}>`;
+    }
     if (adapter.outputs.count === 0) return adapter.result.native;
     const shift: uint32 = link.instance ? 1 : 0;
     for (const slot of adapter.outputs) {
@@ -200,7 +216,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         args.add(name);
     }
     let result = field(program, layout, sig.result, sig.content);
-    if (link.outputs.count !== 0 && program.rows.recordLayout(sig.result) !== null) {
+    if ((link.outputs.count !== 0 || link.tuple.count > 0) && program.rows.recordLayout(sig.result) !== null) {
         const product = layout.select(program, sig.result);
         if (product === null) return null;
         result = new Transport(product, product, 0, product.keyword);
@@ -227,6 +243,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         adapter.inputs.add(value);
     }
     if (link.exclusive && (adapter.inputs.count === 0 || adapter.inputs[0].mode !== "ref ")) return null;
+    if (link.tuple.count > 0 && !tuple(program, layout, sig.result, link, adapter)) return null;
     if (link.outputs.count !== 0 && !outputs(program, layout, sig.result, link, adapter)) return null;
     if (!matches(link, args, owners, types, adapter)) return null;
     return move(adapter);

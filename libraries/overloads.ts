@@ -1,8 +1,9 @@
 import { Assembly } from "./packages/assemblies";
-import { Signature } from "./packages/signatures";
-import { Item } from "./links";
+import { Signature, Type } from "./packages/signatures";
+import { Item, Link } from "./links";
+import { scalar } from "./forms";
 import { Omission } from "./reasons";
-import { methodItem, optional, variadic, packed } from "./signatures";
+import { parameter, methodItem, optional, variadic, packed } from "./signatures";
 
 export class Group {
     items: Item[];
@@ -29,6 +30,31 @@ export class Group {
         this.items.add(move(item));
     }
 
+    defaultConstructor(this: mut<Group>, source: Assembly, path: string): void {
+        for (const item of this.items) if (item.link.name === ".ctor" && item.forms.count === 0) return;
+        let item = new Item(new Link(source.id, path, ".ctor", 0));
+        item.owner = source.id + "::" + path;
+        item.link.signature = "32/0():System.Void";
+        item.text = "constructor();";
+        item.key = "constructor()";
+        item.whole("thread", "program");
+        item.whole("requires", "nothing");
+        item.whole("fails", "no");
+        this.add(move(item));
+    }
+
+    select(this: mut<Group>): void {
+        let kept: Item[] = [];
+        while (this.items.count > 0) {
+            const index = this.items.count - 1;
+            const best = this.keys.get(this.items[index].key);
+            const keep = best !== null && best === index;
+            let item = this.items.pop();
+            if (keep && item !== null) kept.add(move(item));
+        }
+        this.items = move(kept);
+    }
+
     read(this: mut<Group>, source: Assembly, owner: string, method: uint32): void {
         const name = source.doc.text(6, method, 3);
         try {
@@ -40,7 +66,31 @@ export class Group {
             }
         } catch (error) {
             const id = source.id + "::" + owner;
-            this.omissions.add(new Omission(`${id}::${name}#${method}`, id, name, error.message));
+            let row = new Omission(`${id}::${name}#${method}`, id, name, error.message);
+            try {
+                const sig = new Signature(source.doc, method);
+                if (optional(source, method, sig.inputs.count) === 0 && !variadic(source, method, sig)) {
+                    row.forms = knownInputs(source, method, sig);
+                }
+            } catch { /* No reliable signature, keep a name-only omission. */ }
+            this.omissions.add(move(row));
         }
     }
+}
+
+// Preserve input count and known categories even when the native operation
+// has no complete description. A hidden out parameter consumes no argument.
+function knownInputs(source: Assembly, method: uint32, sig: Signature): string[] {
+    let forms: string[] = [];
+    for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
+        const type: borrow<Type> = sig.inputs[i];
+        const row = parameter(source.doc, method, i + 1);
+        if (type.reference && row !== 0 && (source.doc.get(8, row, 0) & 3) === 2) continue;
+        const name = scalar(type.name);
+        if (type.value && name.isEmpty && !type.name.startsWith("System.Nullable")) forms.add("#object");
+        else if (name === "string") forms.add("string | null");
+        else if (!name.isEmpty && name !== "Unknown") forms.add(name);
+        else forms.add("");
+    }
+    return move(forms);
 }

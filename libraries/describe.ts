@@ -5,7 +5,7 @@ import { Item, Link } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember } from "./homes";
-import { base } from "./interfaces";
+import { base, valueType } from "./interfaces";
 import { fieldItem } from "./signatures";
 import { simple } from "./packages/identity";
 import { locate, resolve } from "./find";
@@ -62,6 +62,10 @@ export class Library {
             if (!selected(names, name)) { continue; }
             group.read(source, path, i);
         }
+        if (!inherited && valueType(source.doc, row) && base(source.doc, row) !== "System.Enum") {
+            group.defaultConstructor(source, path);
+        }
+        group.select();
         while (group.items.count > 0) {
             let item = group.items.pop();
             if (item === null) { break; }
@@ -72,7 +76,13 @@ export class Library {
                 item.id = owner + "::base::" + item.id;
             }
             if (item.reason.isEmpty) { this.items.add(move(item)); }
-            else { this.omissions.add(new Omission(item.id, item.owner, item.name, item.reason)); }
+            else {
+                let omission = new Omission(item.id, item.owner, item.name, item.reason);
+                let forms: string[] = [];
+                for (const form of item.forms) forms.add(form);
+                omission.forms = move(forms);
+                this.omissions.add(move(omission));
+            }
         }
         while (group.omissions.count > 0) {
             let row = group.omissions.pop();
@@ -212,7 +222,12 @@ export class Reader {
             let present = false;
             for (const source of this.assemblies.rows) {
                 for (const path of source.members.paths) {
-                    if (path.startsWith(space + ".")) { present = true; }
+                    if (path.startsWith(space + ".")) {
+                        present = true;
+                        lib.files.add(source.path);
+                        lib.content += source.content;
+                        break;
+                    }
                 }
             }
             if (!present) { lib.error = "Missing namespace " + space; }

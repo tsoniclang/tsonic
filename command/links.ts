@@ -1,5 +1,5 @@
 import { assemblyInstance } from "../src/layout/platform";
-import { Answer } from "@command/project/answer";
+import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Library } from "../libraries/describe";
 import { Item } from "../libraries/links";
 
@@ -56,7 +56,18 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
         for (const absent of lib.omissions) {
             const owner = absent.owner;
             if (!owner.isEmpty && !declared.has(owner)) continue;
-            if (published.add(absent.id)) answer.omit(absent.id, owner.isEmpty ? null : owner, absent.name, absent.reason);
+            if (!published.add(absent.id)) continue;
+            const forms: borrow<string[] | null> = absent.forms;
+            if (forms === null) answer.omit(absent.id, owner.isEmpty ? null : owner, absent.name, absent.reason);
+            else {
+                let inputs: OmittedInput[] = [];
+                for (const form of forms) {
+                    if (form.isEmpty) inputs.add(new OmittedInput([new OmittedType(null, [], [])]));
+                    else if (form === "#object") inputs.add(new OmittedInput([new OmittedType(null, [], ["object"])]));
+                    else inputs.add(new OmittedInput([new OmittedType(form, [], [])]));
+                }
+                answer.omitCall(absent.id, owner.isEmpty ? null : owner, absent.name, inputs, absent.reason);
+            }
         }
     }
 }

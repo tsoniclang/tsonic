@@ -207,9 +207,11 @@ replace proof of lifetime, thread or callback facts.
 For a module following the .NET 11 version 2 memory rules use the module
 contract and `RequiresUnsafe` as specified in shared part 14. Otherwise only
 the checked framework policy of that part or an author's rules for a native
-file can state `nothing`. Exclude address-taking APIs, ref and span operations,
-unchecked memory types and numeric addresses from the blanket framework
-claim. Record the framework version, evidence and exclusions. Other modules
+file can state `nothing`. An ordinary hidden out parameter needs no acknowledgement.
+The CLR supplies the reference for the call and the caller reads the
+assigned value only on normal return. Exclude address-taking APIs, returned
+or retained references, stored spans, unchecked memory types and numeric
+addresses from the blanket framework claim. RequiresUnsafe still applies. Record the framework version, evidence and exclusions. Other modules
 receive the specific condition in `requires`. A call without the required
 acknowledgment is a shared finding. A one-line project setting cannot give
 a package a stronger contract.
@@ -352,8 +354,12 @@ the native identity and emits no runtime call.
 ### Selection and callback evidence
 
 Compare overloads at the same generic arity and translated input types.
-An exact declaration owns its form ahead of omitted defaults and params
-expansions. A tie at the same rank remains unavailable. Keep both native
+Prefer an exact declaration, then omitted defaults, then params expansions.
+Within each rank a direct signature precedes a signature with hidden
+out parameters. The latter owes its inputs and result to the projection,
+so it cannot displace an operation that already has those inputs.
+For example, Math.DivRem on two int32 values gives the direct tuple.
+Two direct forms that tie remain unavailable (LINK10). Keep both native
 signatures in the reason. For a direct Action, Func, Predicate or compatible
 delegate, expose an owned function and assume retention, reentry, later,
 foreign, repeated and overlapping invocation unless a narrower contract

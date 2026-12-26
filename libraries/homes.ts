@@ -1,6 +1,6 @@
 import { base, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
-import { Item, Link } from "./links";
+import { Fact, Item, Link } from "./links";
 import { simple } from "./packages/identity";
 
 export function head(source: Assembly, path: string): Item {
@@ -39,6 +39,8 @@ export function arrayMember(name: string, text: string): Item {
     item.link.instance = true;
     item.link.result = "array:" + name;
     item.text = text;
+    item.facts.add(new Fact("receiver", 0, "escapes", name === "get" || name === "toList" ? "result" : "no", ""));
+    if (name === "set") item.facts.add(new Fact("input", 1, "escapes", "no", ""));
     item.whole("thread", "program");
     item.whole("fails", "yes");
     item.whole("requires", "nothing");

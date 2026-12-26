@@ -1,6 +1,7 @@
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
 export class Supplier {
+    tuple: string[];
     outputs: string[];
     positions: uint32[];
     readonly id: string;
@@ -14,6 +15,7 @@ export class Supplier {
     owner: string;
     omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
+        this.tuple = [];
         this.outputs = [];
         this.positions = [];
         this.id = id;

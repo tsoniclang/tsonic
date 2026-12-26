@@ -364,3 +364,17 @@ runtime namespace for the background dispatcher. Two close cases needed
 the state of the loop to be restored when a finalizer replaces close
 with a jump. The unknown-value compile check used an earlier emission
 without the managed message table and passed with the current emitter.
+
+The command adapter passes the assembly image as bytes to the bootstrap.
+Nested metadata names no longer add arities to the containing type.
+The reader describes the implicit zero constructor of a value type and
+records origins for array results. Omitted overloads preserve known input
+types. A direct tuple wins over a hidden out projection and is read once.
+The SpinWait snapshot is mutable because its Count reader lacks a readonly
+annotation. Both Count readers are called as methods. The TryParse case
+uses no unsafe acknowledgement.
+
+Of 85 regressions in this step, 83 passed. The remaining two owner tests
+stop before emission with DROP01 on reference classes with a drop method.
+They remain unchanged pending clarification of FINN-2. The seven structural
+checks passed after extracting label printing from the statement printer.

@@ -10,7 +10,7 @@ import { project, scalar, annotated } from "./forms";
 import { operation } from "./guarantees";
 import { callback, delegate } from "./callbacks";
 
-function parameter(doc: Document, method: uint32, slot: uint32): uint32 {
+export function parameter(doc: Document, method: uint32, slot: uint32): uint32 {
     const end = doc.limit(6, method, 5, 8);
     for (let n = doc.get(6, method, 5); n < end; n += 1) {
         if (doc.get(8, n, 1) === slot) { return n; }
@@ -68,7 +68,7 @@ class Parameters {
         }
         references(item.link, type);
         const form = annotated(type, output, flagsOfType, false);
-        if (type.reference || form.conversion === "span" || type.name.endsWith("Ptr")) { this.risky = true; }
+        if (type.name.endsWith("Ptr")) { this.risky = true; }
         if (output) {
             if (name.isEmpty || name === "returned") { throw new Error("Ambiguous out name"); }
             this.outputs.add(name + ": " + form.text);
@@ -109,7 +109,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";
     item.link.defaults = defaults;
-    item.rank = defaults === 0 ? 0 : 1;
+    item.rank = defaults === 0 ? 0 : 2;
     const generic = genericParameters(source.doc, method, sig.generic);
     let params = new Parameters();
     let native: string[] = [];
@@ -127,6 +127,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     item.link.result = result.conversion;
     item.link.waits = result.conversion.startsWith("await(");
     let text = result.text;
+    if (params.outputs.count > 0) item.rank += 1;
     if (params.outputs.count === 1 && text === "void") { text = params.outputs[0].split(": ")[1]; }
     else if (params.outputs.count > 0) {
         if (text !== "void") { params.outputs.add("returned: " + text); }
@@ -152,6 +153,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         item.facts.add(new Fact("receiver", 0, "writes", "replace", "replace"));
     }
     const args = generic + "(" + receiver + params.text.join(", ") + ")";
+    for (const form of params.forms) item.forms.add(form);
     item.key = prefix + item.name + generic + "(" + params.forms.join(",") + ")";
     item.text = name === ".ctor" ? "constructor" + args + ";" : prefix + item.name + args + ": " + text + ";";
     if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute")) { item.whole("ends", "no"); item.text = prefix + item.name + args + ": never;"; }
@@ -184,7 +186,7 @@ export function variadic(source: Assembly, method: uint32, sig: Signature): bool
 export function packed(source: Assembly, owner: string, method: uint32, sig: Signature, count: uint32): Item {
     let item = methodItem(source, owner, method, sig, 1);
     item.link.defaults = 0;
-    item.rank = 2;
+    item.rank = item.link.outputs.count === 0 ? 4 : 5;
     const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3);
     const parts = item.text.split("): ");
     if (parts.count !== 2) { throw new Error("Unsupported variadic member"); }
@@ -203,6 +205,7 @@ export function packed(source: Assembly, owner: string, method: uint32, sig: Sig
     for (let i: uint32 = 0; i < total; i += 1) {
         if (!forms.endsWith("(")) { forms += ","; }
         forms += type;
+        item.forms.add(type);
     }
     item.key = forms + ")";
     item.id += `:params:${count}`;

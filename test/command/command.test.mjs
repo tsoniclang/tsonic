@@ -61,8 +61,8 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     }
     writeFileSync(source, 'export function main(): void { if (!/x/.test("x")) throw new Error("test"); }');
     invoke(cwd, "build", 0);
-    const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
-    assert.ok(!manifest.files.some(name => name.includes("/reader/")));
+    const literalManifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
+    assert.ok(!literalManifest.files.some(name => name.includes("/reader/")));
 });
 
 test("assembly imports require restored assets and resolve through one namespace", () => {
@@ -303,11 +303,11 @@ import { SpinWait } from "System.Threading";
 export function main(): void {
     const values = new List<int32>();
     values.Add(42);
-    if (values.Count !== 1) throw new Error("constructed receiver");
+    if (values.Count() !== 1) throw new Error("constructed receiver");
     let state = new SpinWait();
-    const previous = state;
+    let previous = state;
     state.SpinOnce();
-    if (previous.Count !== 0 || state.Count !== 1) throw new Error("value writeback");
+    if (previous.Count() !== 0 || state.Count() !== 1) throw new Error("value writeback");
 }
 `);
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
@@ -315,23 +315,47 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
 });
 
-test("a hidden CLR out slot and the method result become one named record", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp out "));
+function arithmetic(source, status = 0) {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp arithmetic "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `import { Math } from "System";
+    writeFileSync(join(cwd, "src/main.ts"), source);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    const report = invoke(cwd, "build", status);
+    if (status !== 0) return report;
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    return readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+}
+
+test("direct tuple precedes a hidden out projection", () => {
+    const code = arithmetic(`import { Math } from "System";
 export function main(): void {
     const n: int32 = 17;
     const d: int32 = 5;
-    const pair = unsafe(() => Math.DivRem(n, d));
-    if (pair.returned !== 3 || pair.result !== 2) throw new Error("quotient and remainder");
-}
-`);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
-    invoke(cwd, "build", 0);
-    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
-    assert.match(code, /@DivRem\([^;]+out int out0\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
+    const pair = Math.DivRem(n, d);
+    if (pair.first !== 3 || pair.second !== 2) throw new Error("quotient and remainder");
+}`);
+    assert.match(code, /@DivRem\([^;]+\)/);
+    assert.doesNotMatch(code, /out int out0/);
+});
+
+test("two direct overloads that collapse to one signature remain unavailable", () => {
+    const message = arithmetic(`import { Math } from "System";
+export function main(): void {
+    const n: int64 = 17;
+    const d: int64 = 5;
+    const pair = Math.DivRem(n, d);
+}`, 1);
+    assert.match(message, /LINK10/);
+});
+
+test("a hidden CLR out slot and the method result become one named record", () => {
+    const code = arithmetic(`import { Int32 } from "System";
+export function main(): void {
+    const pair = Int32.TryParse("17");
+    if (!pair.returned || pair.result !== 17) throw new Error("parsed value");
+}`);
+    assert.match(code, /@TryParse\([^;]+out int out0\)/);
 });
 
 test("managed entry points preserve nullable results and borrowed task arguments", () => {
@@ -391,7 +415,7 @@ test("alignment uses a sequential field or an independently aligned payload", ()
     writeFileSync(join(cwd, "src/main.ts"), `attr(align(8));
 class Small { n: int32; constructor(n: int32) { this.n = n; } }
 attr(align(64));
-class Row { n: int32; constructor(n: int32) { this.n = n; } }
+class Row implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }
 export function main(): void {
     const small = new Small(7);
     const row = new Row(small.n);

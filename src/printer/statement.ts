@@ -112,6 +112,10 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
     if (is<Goto>(value)) return `goto ${label(value.target)};`;
+    return destination(value, waits);
+}
+
+function destination(value: Label, waits: boolean): string {
     const target = label(value) + ": ;";
     if (!waits || value.part.suffix === giveResult.suffix) return target;
     if (value.part.suffix === loopTest.suffix) return `bool closingLoop${value.number} = Interrupted; ` + target;

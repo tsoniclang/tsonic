@@ -13,6 +13,10 @@ export function scalar(name: string): string {
     return "";
 }
 
+export function tupleFields(): string[] {
+    return ["first", "second", "third", "fourth", "fifth", "sixth", "seventh"];
+}
+
 export class Form {
     text: string;
     conversion: string;
@@ -30,6 +34,7 @@ export function project(type: Type, output: boolean, nullable: uint32): Form {
 }
 
 export function annotated(type: Type, output: boolean, flags: mut<Nulls>, returned: boolean): Form {
+    if (type.name === "*") throw new Error("Unmanaged pointer signature");
     const basic = scalar(type.name);
     const skip = type.name === "System.Nullable\u00601" || type.value && type.args.count === 0 ||
         !basic.isEmpty && basic !== "string" && basic !== "Unknown";
@@ -76,7 +81,7 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>): Form {
     if (name === "Array") { return new Form("ClrArray<" + args[0] + ">", "array", true); }
     if (name.startsWith("System.ValueTuple\u0060")) {
         let fields: string[] = [];
-        const labels: string[] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh"];
+        const labels = tupleFields();
         if (args.count > labels.count) { throw new Error("Nested tuple needs flattened member names"); }
         for (let i: uint32 = 0; i < args.count; i += 1) { fields.add(labels[i] + ": " + args[i]); }
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")", false);

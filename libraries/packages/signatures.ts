@@ -39,6 +39,12 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     if (tag === 24 || tag === 25) { return new Type(tag === 24 ? "System.IntPtr" : "System.UIntPtr"); }
     if (tag === 28) { return new Type("System.Object"); }
     if (tag === 19 || tag === 30) { return new Type((tag === 19 ? "T" : "M") + `${cursor.number()}`); }
+    // Decode pointers so an unavailable overload still has an arity.
+    if (tag === 15) {
+        let pointer = new Type("*");
+        pointer.args.add(decode(doc, cursor, depth + 1));
+        return move(pointer);
+    }
     if (tag === 16) {
         let ref = decode(doc, cursor, depth + 1);
         ref.reference = true;

@@ -38,6 +38,11 @@ export function resolve(set: Assemblies, request: string): string {
     for (const source of set.rows) {
         for (const path of source.members.paths) {
             const parts = path.split("\u0060");
+            // A nested type such as List`1_Enumerator is not another arity of List.
+            if (parts.count > 1 && (parts.count !== 2 || uint32.parse(parts[1]) === null)) {
+                if (path === request) match = path;
+                continue;
+            }
             if (parts.count === 2 && parts[0] + "_" + parts[1] === request) { overload = path; }
             if (parts[0] !== request) { continue; }
             if (match.isEmpty || path === request) { match = path; }

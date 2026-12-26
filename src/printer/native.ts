@@ -106,7 +106,7 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
         const slot = row.outputs[i];
         const member = slot.member;
         if (member === null) throw new Error("Missing output record field");
-        const source = slot.returned ? "returned" : `out${i}`;
+        const source = !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
         const imported = returned(slot.transport, source, row.fails);
         before.add(`record.f${member} = ${imported};`);
     }

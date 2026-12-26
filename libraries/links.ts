@@ -56,6 +56,7 @@ export class Item {
     text: string;
     owner: string;
     key: string;
+    forms: string[];
     rank: uint32;
     type: boolean;
     facts: Fact[];
@@ -68,6 +69,7 @@ export class Item {
         this.text = "";
         this.owner = "";
         this.key = "";
+        this.forms = [];
         this.rank = 0;
         this.type = false;
         this.facts = [];

@@ -7,7 +7,7 @@ export function image(path, limit) {
     if (statSync(path).size > limit) throw Error("Assembly exceeds byte budget: " + path);
     const data = readFileSync(path);
     if (data.length > limit) throw Error("Assembly changed during read: " + path);
-    return Array.from(data);
+    return new Uint8Array(data);
 }
 
 export function digest(bytes) {
