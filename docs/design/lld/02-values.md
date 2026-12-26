@@ -315,3 +315,32 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 | instances of one class and of one function that differ only in a type; constructors and methods with one name | cases: `generics`, `classes` |
 | lists, maps and texts against programs by hand | cost |
 | owners, weak owners and locks, also on eight threads | runtime |
+
+## Target access
+
+The following rules apply once the new shared operations are available.
+Until then a missing shared form is a compiler dependency. Never recognize
+a call by spelling, infer privileges from an enclosing unsafe block, or
+reparse source in the Rust backend.
+
+| Shared decision | Rust output and owner |
+| --- | --- |
+| One unchecked read or write, as in `unsafe(() => values[i])` or `unsafe(() => values[i] = x)` | `emit/values/place` consumes the flag of this projection alone. Use the existing typed base and index temporaries. Apply pointer arithmetic to the element base, including a slice's offset, once. Skip only that bounds comparison in a normal build. Test output follows the ordinary checked path, including its source place. Preserve validation of conversions, prior projections, the right side, hooks on a replaced element and all loan rules. Device buffers use the matching device operation in part 9. Never dereference a device address on the host. |
+| `decorate(silu, inline)` or a decorated class and its fields | `emit/routine` and the type emitter attach selected attributes to the declaration item. The printer writes `#[inline]`, `#[repr(align(N))]`, `#[unsafe(export_name = "...")]` on a single ABI-compatible boundary, and `#[deprecated]` with its message. Check target alignment limits, layout conflicts, unique symbols and representable ABI before output. Do not silently change a calling convention. |
+| Imported attribute | The reader supplies the bound crate identity, path, allowed sites and typed arguments. Select the crate through the ordinary library link. Print a Rust attribute from validated components only. Unknown, incompatible, unsafe or unsupported descriptors require a source refusal. No text interpolation or macro expansion during inspection. |
+| CPU SIMD | `layout/shape` selects by shared element type and lane count. Use stable `core::arch` operations where supported by the CPU features guaranteed by the selected platform. For optional features dispatch outside inner loops to a compatible implementation. A fixed array of lanes is a portable representation where the operation has the same result. Preserve lane order, masks, overflow, NaNs, signed zero and alignment. No wider load across an allocation boundary. Instructions specific to one CPU use explicit library links. |
+| Uninitialized storage, pointers and allocators | `runtime/storage` uses `MaybeUninit<T>` and raw pointers that retain provenance. No reference or read before initialization. Consume the verified initialized ranges on early exit, in the planned order. Check size and alignment before allocation. Retain allocator identity and layout until deallocation, including after partial initialization or transfer. Handle zero-size allocations separately. Exhausted storage terminates the program. Never substitute the global allocator for a selected allocator. |
+
+A decoration immediately follows its declaration in the same file, has
+no runtime evaluation and cannot change ownership or cleanup. Only
+`@reference`, `@drop` and `@finish` use the prefix form. The shared
+compiler diagnoses site errors and illegal markers. Rust reports unavailable
+representations at the selected operation and unsupported imported attributes
+at their use. Use `RUST_UNSUPPORTED` only during implementation.
+
+Check indexed reads and writes with effectful operands, nested bounds,
+test-mode faults and a release on overwrite. Compare decoration output
+and duplicate-symbol refusals, CPU lanes against scalar reference values
+on both hosts, and allocator traces including partial failures. Run pointer
+cases under both Miri models. Record the comparison with handwritten code
+under the same checks and platform features, with 1.1 times as the goal.

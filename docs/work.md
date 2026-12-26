@@ -68,7 +68,7 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 
 ### Open cases before the first test round
 
-Keep this list until slices 1 to 5 are complete. The closing slice owns
+Keep this list through the first test round. The closing slice owns
 the implementation and its test cases. Return `RUST_UNSUPPORTED` at
 the source operation or type while support is missing. The first test
 round waits for this list to empty and for permission to use the machine.
@@ -80,6 +80,12 @@ round waits for this list to empty and for permission to use the machine.
 | 3 | Recursive layouts, boxed edges, iterative release, nested constant and union projections. |
 | 4 | Multi-part text extensions and list extension at a write. Fallible collection cleanup closes with slice 2. Compare shortest formatting with R26. |
 | 5 | Moves out of captures and conditional capture storage, interface deliveries without a class, through slices or through projected loans, independent copy policies, recursive or fallible payload releases. |
+| 6 | Finish protected generator close, library task boundaries, external waits and event delivery. |
+| 7 | Pattern engine, Unicode data, dynamic creation through the shared reader and operation coverage. |
+| 1 and 4 | Consume one unchecked access and retain the corresponding test check. Cover list, slice and array. Device lowering belongs to part 9. |
+| 1 and 8 | Emit the four common decorations and consume imported attributes agreed with the crate reader. |
+| 1 and 4 | CPU vector layouts and operations, including masks, lane semantics, CPU dispatch and cost comparisons. |
+| 2 and 4 | Uninitialized storage, raw pointer operations and selected allocators with partial release and Miri coverage. |
 
 ### Slice 1: from the command to a program
 

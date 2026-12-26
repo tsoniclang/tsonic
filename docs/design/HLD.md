@@ -176,3 +176,18 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 ## 6. State
 
 The backend is in development. The shared compiler resolves Promise<T> to Task<T>. The same Rust representation and closing rules apply. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON and device libraries. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
+
+## 7. Target access in this release
+
+The compiler owns binding, operation scope, legality, transfer and failure
+for unchecked access, declaration decorations, CPU vectors and memory.
+The target consumes those decisions. It must retain every unrelated check
+and report a capability it cannot express. An optimization hint cannot
+change program semantics. The Rust crate reader supplies the identity and
+contract of imported attributes. The emitter never executes them during
+inspection. Rust syntax embedded in Tsonic and calls of arbitrary macros
+remain outside this interface.
+
+The [Rust representations](lld/02-values.md#target-access) are planned for
+this pull request. The shared rows and library descriptor are dependencies.
+The first corpus run must include all four subjects.
