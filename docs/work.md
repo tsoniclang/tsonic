@@ -66,25 +66,29 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 | unions | 4 | 3 | 100 | 19 | 12 | 2 | | |
 | unknown | | | | | | | | 13 |
 
-### Open cases before the first test round
+### Work after the first synchronous pass
 
-Keep this list through the first test round. The closing slice owns
-the implementation and its test cases. Return `RUST_UNSUPPORTED` at
-the source operation or type while support is missing. The first test
-round waits for this list to empty and for permission to use the machine.
+The first Linux x64 pass selected 3,730 of 3,953 shared cases with calls.
+All 146 numeric and 3,584 other selected cases passed in debug after
+targeted retries. The [first round](#first-linux-round-closed-synchronous-programs)
+lists the initial operation and interface gaps. The 223 unrun cases are
+listed separately by group. Keep the full shared runner authoritative.
+An untested case can still succeed or fail. Only an observed temporary
+refusal belongs in the pending list.
 
-| Closing slice | Remaining work |
+| Slice | Still to verify or implement |
 | --- | --- |
-| 1 | Verify numeric boundary cases, constants, templates and both task entry conventions at the first permitted run. |
-| 2 | Independent lifetimes for public fields and replaced providers (shared metadata needed), callbacks carrying other callbacks, borrowed iterator frames (shared lifetime proof needed) and nested generic native conversions, audit fallible release routes through nested handlers and partially constructed owners. |
-| 3 | Finish nested constant and loan projections. |
+| 1 | Both entry conventions for tasks, including a synchronous main returning a task. |
+| 2 | Independent public lifetimes, replaced providers and borrowed iterator frames need shared metadata. Check nested native conversions and callback retention through suspension. |
+| 3 | Keep the nested constant, loan projection and explicit absence tests in every round. |
 | 4 | Measure text and list extension at a write. Run the deterministic R26 distribution against Node and measure formatting costs. |
-| 5 | Method signatures without a delivery (shared metadata needed) and native owner copy contracts. |
-| 6 | Verify protected generator close and the closing edge of infallible async advances. Verify local signal cancellation and stalled-loop diagnostics. At the first permitted test round check kqueue on darwin-arm64 and epoll on linux-x64, including callback cancellation, peer close and worker wakeups. Exercise program hooks and shutdown. |
-| 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
-| 1 and 8 | Check record alias identity. Verify the duplicate exported symbol check across closed declarations. |
+| 5 | A public parameter requiring an interface without a delivery still needs shared signatures. Check native copy contracts and cross-thread owners and guards. |
+| 6 | Task start, task cancellation and background release. Synchronous and async sequences, infallible advances, protected close, waits inside handlers and finalizers. Local signals, stall detection, worker wakeups, program hooks and shutdown. Check descriptor cancellation and peer close on Linux epoll and Darwin kqueue. Verify per-loop idle time and independent loops on worker threads. |
+| 7 | The staged reader ran with the selected pattern corpus. Compare the remaining generated pattern operations against Node. |
+| 1 and 8 | Record alias labels and duplicate symbols across independent library roots passed. Distinct aligned record aliases still require shared identity. |
 | 1 and 4 | Link staged CPU vectors and compare lane semantics, native blocks and costs on both hosts. |
-| 2 and 4 | Link the staged memory and pointer adapters and check selected allocators with partial release and Miri coverage. |
+| 2 and 4 | Link staged memory and pointer adapters and check selected allocators with partial release and Miri coverage. |
+| 9–11 | Measurements, packaging on the supported hosts, library integration and the GPU provider and hardware tests remain separate rounds. |
 
 ### Slice 1: from the command to a program
 
@@ -458,3 +462,105 @@ Keep these shared cases in the regression set.
 - `ownership/transfers/choices:coalesce-absent-conditional-leaf-no-retain`
 - `unions/coalesce:coalescing-binds-before-conditional-groups-1`
 - `unions/owners-in-another-union:take-absence-from-a-different-optional`
+
+### Groups outside the first round
+
+The runner listed 223 cases with calls in 77 groups outside this
+selection. The screen excluded the whole concurrency directory and any
+other case whose source or module descriptions contained a word in the
+last column. Some of these words occur in ordinary names or in unused
+types. For example, `modules/kernels/calls` checks that a name alone
+does not require a device. Run all of these cases with their original
+expectations in the next appropriate round.
+
+| Area | Cases | Check |
+| --- | ---: | --- |
+| concurrency/async | 25 | eager start, arrows, background work, generators, method invocation, task names |
+| concurrency/guards | 19 | lock lifetime, resource grants, owners and storage operands |
+| concurrency/inputs | 20 | external boundaries, captured frames, ownership and finish |
+| concurrency/sequences | 13 | close at loop exit or yield, handlers, results and traversal |
+| concurrency/threads | 21 | atomics, transfer, release and weak handles across threads |
+| concurrency/waiting | 40 | loop progress, retained loans, optional owners, suspension and close |
+| loops | 38 | suspension inside generators and ordinary loops, labelled exits and lending |
+| failure | 20 | handlers, release and pending results across a suspension |
+| remaining groups | 27 | callbacks, names, constants, origins, grammar and other contexts below |
+
+| Shared group | Cases | Selection reason |
+| --- | ---: | --- |
+| `ast/order` | 2 | `Task` |
+| `ast/types` | 1 | `Task` |
+| `classes/several-methods` | 1 | `yield` |
+| `closures/callbacks/storage-substitutions` | 2 | `async`, `Task`, `await`, `yield` |
+| `closures/callbacks/views` | 2 | `async`, `Task`, `await`, `yield` |
+| `concurrency/async/arrows` | 5 | Concurrency group |
+| `concurrency/async/background` | 2 | Concurrency group |
+| `concurrency/async/generator-items` | 3 | Concurrency group |
+| `concurrency/async/generators` | 4 | Concurrency group |
+| `concurrency/async/methods` | 3 | Concurrency group |
+| `concurrency/async/names` | 1 | Concurrency group |
+| `concurrency/async/reach` | 2 | Concurrency group |
+| `concurrency/async/task-name` | 5 | Concurrency group |
+| `concurrency/guards/guarded-values` | 4 | Concurrency group |
+| `concurrency/guards/lifetime` | 3 | Concurrency group |
+| `concurrency/guards/locks` | 3 | Concurrency group |
+| `concurrency/guards/owners-and-guards` | 4 | Concurrency group |
+| `concurrency/guards/resource-grants` | 3 | Concurrency group |
+| `concurrency/guards/storage-operands` | 2 | Concurrency group |
+| `concurrency/inputs/advice` | 1 | Concurrency group |
+| `concurrency/inputs/boundaries` | 6 | Concurrency group |
+| `concurrency/inputs/closure-frames` | 11 | Concurrency group |
+| `concurrency/inputs/external-finish` | 1 | Concurrency group |
+| `concurrency/inputs/own-inputs` | 1 | Concurrency group |
+| `concurrency/sequences/close-at-loop` | 1 | Concurrency group |
+| `concurrency/sequences/close-at-yield` | 6 | Concurrency group |
+| `concurrency/sequences/handler-close` | 3 | Concurrency group |
+| `concurrency/sequences/results` | 1 | Concurrency group |
+| `concurrency/sequences/results-without-values` | 1 | Concurrency group |
+| `concurrency/sequences/traversal` | 1 | Concurrency group |
+| `concurrency/threads/atomic-domains` | 2 | Concurrency group |
+| `concurrency/threads/bounds` | 4 | Concurrency group |
+| `concurrency/threads/one-thread` | 2 | Concurrency group |
+| `concurrency/threads/releases` | 2 | Concurrency group |
+| `concurrency/threads/transfer` | 6 | Concurrency group |
+| `concurrency/threads/transfer-bounds` | 1 | Concurrency group |
+| `concurrency/threads/weak-after-release` | 4 | Concurrency group |
+| `concurrency/waiting/loans` | 3 | Concurrency group |
+| `concurrency/waiting/loops` | 21 | Concurrency group |
+| `concurrency/waiting/optional-owners` | 4 | Concurrency group |
+| `concurrency/waiting/sequences` | 4 | Concurrency group |
+| `concurrency/waiting/suspend` | 3 | Concurrency group |
+| `concurrency/waiting/suspension` | 2 | Concurrency group |
+| `concurrency/waiting/wait-and-close` | 3 | Concurrency group |
+| `constants/failure/cleanup/requests` | 2 | `async`, `Task`, `await` |
+| `failure/handlers/numeric-origins` | 1 | `async`, `Task` |
+| `failure/handlers/paths` | 2 | `async`, `Task`, `await` |
+| `failure/handlers/released-handlers` | 3 | `yield` |
+| `failure/releases/async-advance` | 1 | `async`, `yield`, `Task`, `await` |
+| `failure/releases/automatic` | 1 | `Task` |
+| `failure/releases/open-releases` | 1 | `async`, `Task`, `await` |
+| `failure/releases/partial-fields` | 1 | `yield` |
+| `failure/results/and-suspensions` | 3 | `async`, `Task`, `await` |
+| `failure/results/replaced-values` | 1 | `async`, `Task`, `await` |
+| `failure/results/returned-before-handler` | 2 | `yield` |
+| `failure/results/suspended-results` | 3 | `async`, `Task`, `await`, `yield` |
+| `failure/results/taken-inputs` | 1 | `Task` |
+| `functions/arguments/entry` | 1 | `async`, `Task`, `await` |
+| `generics/instances/origins` | 1 | `async`, `Task`, `await` |
+| `generics/static/initializers` | 1 | `async`, `Task` |
+| `interfaces/interfaces` | 1 | `Task` |
+| `loans/choices/constant-choices` | 2 | `async`, `Task`, `await` |
+| `loans/origins/kept-inputs` | 3 | `async`, `Task`, `await`, `yield` |
+| `loops/form` | 3 | `async`, `Task`, `await` |
+| `loops/generator-suspensions` | 13 | `async`, `Task`, `await`, `yield` |
+| `loops/labels` | 1 | `yield` |
+| `loops/lending` | 1 | `async`, `Task`, `await` |
+| `loops/parts` | 3 | `yield` |
+| `loops/sequences` | 3 | `yield` |
+| `loops/suspensions` | 14 | `async`, `Task`, `await`, `yield` |
+| `modules/kernels/calls` | 1 | `gpu` |
+| `ownership/control/known-arms` | 2 | `async`, `Task`, `await` |
+| `ownership/transfers/open-ownership` | 1 | `async`, `Task`, `await` |
+| `records/inputs` | 1 | `yield` |
+| `syntax/statement-operands` | 1 | `yield`, `async`, `Task`, `await` |
+| `unions/never` | 1 | `Task` |
+| `unions/value-cases` | 1 | `async`, `Task`, `await` |
