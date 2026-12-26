@@ -324,3 +324,15 @@ each dependency by full name across the selected images. A handle
 reference contributes its type head even when no members were requested.
 Array links use a single ClrArray<T> identity in the answer. The command
 maps that identity to the same canonical declaration across modules.
+
+### Library attributes
+
+The metadata reader resolves an imported marker by the full name of its
+attribute class. Require a public concrete System.Attribute descendant,
+an applicable AttributeUsage and a unique supported constructor. Read
+writable public instance fields and properties. Record the selected
+constructor, typed positional and named arguments, destinations and
+multiplicity. Classify compiler-sensitive attributes separately. A
+marker never supplies proof about the program or its representation.
+Publish the facts of shared part 27. The target uses the id to retrieve
+the native identity and emits no runtime call.

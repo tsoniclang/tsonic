@@ -23,6 +23,7 @@ export class Attributes {
         }
     }
 
+    index(parent: uint32, name: string): uint32 { return this.records.get(`${parent}:${name}`) ?? 0; }
     has(parent: uint32, name: string): boolean { return this.records.has(`${parent}:${name}`); }
     nullable(doc: Document, parent: uint32, context: boolean): uint32 {
         const name = context ? "NullableContextAttribute" : "NullableAttribute";
@@ -32,5 +33,31 @@ export class Attributes {
         if (blob.take() !== 1 || blob.take() !== 0) { return 3; }
         if (blob.end - blob.at > 6) { blob.at += 4; }
         return blob.take();
+    }
+}
+
+export class Usage {
+    sites: uint32;
+    repeatable: boolean;
+    constructor(doc: Document, index: uint32) {
+        this.sites = 32767;
+        this.repeatable = false;
+        if (index === 0) { return; }
+        let cursor = doc.blob(index);
+        if (cursor.take() !== 1 || cursor.take() !== 0) { throw new Error("Invalid attribute usage"); }
+        this.sites = cursor.bytes.long(cursor.at);
+        cursor.at += 4;
+        const count = cursor.take() + 256 * cursor.take();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (cursor.take() !== 84 || cursor.take() !== 2) { throw new Error("Invalid attribute usage option"); }
+            const length = cursor.number();
+            let name = "";
+            for (let j: uint32 = 0; j < length; j += 1) { name += string.fromCode(cursor.take()) ?? ""; }
+            const value = cursor.take();
+            if (value > 1) { throw new Error("Invalid attribute usage flag"); }
+            if (name === "AllowMultiple") { this.repeatable = value === 1; }
+            else if (name !== "Inherited") { throw new Error("Unknown attribute usage option"); }
+        }
+        if (cursor.at !== cursor.end) { throw new Error("Trailing attribute usage"); }
     }
 }

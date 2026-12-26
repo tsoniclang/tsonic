@@ -1,3 +1,4 @@
+import { Marker } from "./markers";
 import { Assemblies, Assembly } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
 import { Item } from "./links";
@@ -124,6 +125,14 @@ function selected(names: string[], name: string): boolean {
 export class Reader {
     assemblies: Assemblies;
     constructor(bytes: uint32, work: uint32) { this.assemblies = new Assemblies(bytes, work); }
+    marker(space: string, name: string, inputs: uint32): Marker {
+        const path = space + "." + name + "Attribute";
+        const index = locate(this.assemblies, path);
+        if (index === null) { throw new Error("Missing attribute " + path); }
+        const source: borrow<Assembly> = this.assemblies.rows[index];
+        const row = source.members.names.get(path) ?? 0;
+        return new Marker(source, path, row, inputs);
+    }
     open(this: mut<Reader>, inputs: Inputs): void {
         for (let i: uint32 = 0; i < inputs.files.count; i += 1) { this.assemblies.add(inputs.files[i], i < inputs.trusted); }
     }
