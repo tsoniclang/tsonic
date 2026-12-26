@@ -1,6 +1,6 @@
 // Bootstrap for Node. Return Cargo fields verbatim. The version policy lives in cargo.ts.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { parse } from "smol-toml";
 
 export function version() {
@@ -11,8 +11,8 @@ export function manifest(folder) {
     try {
         const cargo = parse(readFileSync(join(folder, "Cargo.toml"), "utf8"));
         const dependency = cargo.dependencies?.tsonic_runtime;
-        const requirement = typeof dependency === "string" ? dependency : dependency?.version;
-        const fields = [cargo.package?.edition, cargo.package?.["rust-version"], requirement, dependency?.package];
+        const [name, release] = runtime(folder, dependency);
+        const fields = [cargo.package?.edition, cargo.package?.["rust-version"], name, release];
         return ["", ...fields.map(field => field === undefined ? "" : typeof field === "string" ? field : "<inherited or invalid>")];
     } catch (error) {
         return [error.message];
@@ -27,5 +27,17 @@ export function roots(folder) {
         return ["", ...values.map(field => typeof field === "string" ? field : "")];
     } catch (error) {
         return [error.message];
+    }
+}
+
+function runtime(folder, dependency) {
+    if (typeof dependency?.path !== "string" || dependency.package !== undefined && dependency.package !== "tsonic_runtime") return [];
+    try {
+        const path = realpathSync(resolve(folder, dependency.path));
+        if (path !== realpathSync(join(folder, "node_modules/@tsonic/rust/runtime"))) return [];
+        const crate = parse(readFileSync(join(path, "Cargo.toml"), "utf8"));
+        return [crate.package?.name, crate.package?.version];
+    } catch {
+        return [];
     }
 }

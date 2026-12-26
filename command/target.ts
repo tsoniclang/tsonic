@@ -38,6 +38,7 @@ export class Rust implements Target {
         let options = createOptions();
         for (const entry of plan.entries) select(program, entry, options, output);
         output.uses(join(plan.folder, "Cargo.toml"));
+        output.uses(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         if (output.refusals.count > 0) return;
         const emission = emitRust(program, options);
         const refused = emission.diagnostic;

@@ -28,7 +28,7 @@ The tests run after a piece of work is written, not after each change.
 | structure | section 5 | reads files |
 | selection | only selected functions need links; paths, native forms, bounds and refusals | the functions of `src/index.ts` with checked programs |
 | output | the text of small bodies, one for each row of the tables in the design; codes of refusals with their places | compares texts |
-| runtime | each file of the runtime at its limits | `cargo test` in `src/runtime`, and the same in Miri |
+| runtime | each file of the runtime at its limits | `cargo test` in `runtime`, and the same in Miri |
 | cases | the results of the shared cases | section 3 |
 | programs | applications: closing, deep releases, threads, the loop, panics, exit codes | section 4 |
 | memory | no undefined behaviour and no lost block in shared cases and programs | section 4 |

@@ -58,11 +58,9 @@ For a new application use Rust 1.98.1 or later and run these steps in an empty f
     npm init -y
     npm install --save-dev tsonic @tsonic/rust
     npx tsonic new rust
-    npm list @tsonic/rust
 
 Move the unused Cargo sample src/main.rs outside src. Keep edition 2024.
-Add `tsonic_runtime = "=<version>"` under the existing [dependencies],
-substituting the installed backend version. Append these tables to Cargo.toml.
+Append these tables to Cargo.toml.
 
     [[bin]]
     name = "app"
@@ -70,6 +68,8 @@ substituting the installed backend version. Append these tables to Cargo.toml.
 
     [profile.release]
     panic = "abort"
+
+Add the runtime with `cargo add --path node_modules/@tsonic/rust/runtime`.
 
 For a Rust library output use `cargo init --lib` and [lib] with
 `path = "out/rust/lib.rs"` in place of [[bin]]. Substitute the configured
@@ -146,6 +146,7 @@ Install the launcher and the Rust backend in the project. These are planned pack
 
 After the setup in section 3 run
 
+    cargo add --path node_modules/@tsonic/rust/runtime
     cargo fetch
     npx tsonic check
     npx tsonic build
@@ -187,11 +188,15 @@ The shared installation proposal owns release compatibility and minimum
 host libraries. Confirm both against the packaged executables before
 distribution.
 
-Cargo distributes `tsonic_runtime` and source libraries. The runtime
-version matches the compiler. Use one resolved copy in the application
-and all linked crates. `scripts/crates.mjs` packs these crates, tests a
-clean client using the local packages and publishes nothing. The native
-command crate of section 6 is a build input for the npm binaries.
+npm distributes the runtime sources and Cargo.toml in @tsonic/rust/runtime.
+No Tsonic crate goes to crates.io. Cargo resolves the application and
+native dependencies to one physical path. A copy of the same struct in
+each crate fails Rust type checking with E0308 when passed across the
+boundary. A shared dependency preserves type identity. See
+[the library layout](../../libraries.md#2-the-crate-of-a-library).
+The command verifies the installed crate name and version and records
+the runtime manifest among its inputs. The distribution check installs
+the packed npm backend and native libraries into a clean client.
 
 ## 7. Tests
 

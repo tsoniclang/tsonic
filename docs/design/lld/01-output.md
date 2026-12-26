@@ -37,53 +37,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         types.ts              types
         words.ts              reserved words, identifiers with r#, quoting
         writer.ts             the growing text with its indentation
-      runtime/                the crate tsonic_runtime
-        Cargo.toml            its name, version and the one crate that it needs, libc
-        lib.rs                the modules, and the names that native files use
+      runtime/                compiler names for the runtime
         catalog.ts            the list of all functions and types of the runtime (not written yet)
-        fault.rs              the error of the language
-        async/                tasks, the loop and threads
-          events.rs             the two hooks of the first thread (not written yet)
-          inbox.rs              what arrives from other threads, and the lock (not written yet)
-          poller.rs             waiting for descriptors (not written yet)
-          pool.rs               the threads for blocking work (not written yet)
-          sequence.rs           sequences and async sequences (not written yet)
-          start.rs              an entry from its call to the exit code
-          task.rs               the block of a task: start, wake, result, close (not written yet)
-          times.rs              the times that are waited for (not written yet)
-          turns.rs              the loop of a thread (not written yet)
-          wait.rs               what a native file can wait for (not written yet)
-        collections/          lists, slices and maps
-          list.rs               what a list needs beside Vec
-          map.rs                the map and the set in the order of their keys (not written yet)
-          slice.rs              parts of a list
-        numbers/              numbers and conversions
-          number.rs             conversions, checked arithmetic, powers
-          number_text.rs        numbers as text, and back (not written yet)
-          small.rs              binary16 and bfloat16 bit operations, rounding and conversions
-        sharing/              shared ownership and locking
-          block.rs              a block with one owner (not written yet)
-          count.rs              the two counts of a block with several owners (not written yet)
-          mutex.rs              lock and guard (not written yet)
-          releases.rs           the list of a release by steps (not written yet)
-          shared.rs             Shared and Weak (not written yet)
-        storage/              addresses and representation
-          function.rs           function values (not written yet)
-          guard.rs              a call into a crate, whose panic ends the program (not written yet)
-          place.rs              the address inside of an Option, elements without a second check, taking and filling a place
-          space.rs              a variable that Rust does not follow
-          unknown.rs            values of a library without a type (not written yet)
-        text/                 text and patterns
-          pattern.rs            RegExp, Match and their operations (not written yet)
-          pattern_create.rs     new RegExp (not written yet)
-          pattern_matches.rs    the sequence of findAll (not written yet)
-          pattern_search.rs     the search of a pattern in a text (not written yet)
-          pattern_steps.rs      from the text of a pattern to its steps (not written yet)
-          position.rs           places in a text (not written yet)
-          split.rs              split, join, replaceAll (not written yet)
-          text.rs               the form of a text, copies, comparison, extension in place
-          unicode.rs            tables of Unicode 17.0 (not written yet)
-          words.rs              trim, upper, lower, counts, bytes, characters (not written yet)
       layout/                 how values and loans are represented
         box.ts                types that contain themselves, and which arm of a union is in a block (not written yet)
         class.ts              the struct of a class or a record: fields, what is derived
@@ -187,6 +142,52 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         files.ts              a generated file
         manifest.ts           the data of manifest.json
         start.ts              startModule for main.rs or lib.rs
+    runtime/                the crate tsonic_runtime
+      Cargo.toml            its name, version and the one crate that it needs, libc
+      lib.rs                the modules, and the names that native files use
+      fault.rs              the error of the language
+      async/                tasks, the loop and threads
+        events.rs             the two hooks of the first thread (not written yet)
+        inbox.rs              what arrives from other threads, and the lock (not written yet)
+        poller.rs             waiting for descriptors (not written yet)
+        pool.rs               the threads for blocking work (not written yet)
+        sequence.rs           sequences and async sequences (not written yet)
+        start.rs              an entry from its call to the exit code
+        task.rs               the block of a task: start, wake, result, close (not written yet)
+        times.rs              the times that are waited for (not written yet)
+        turns.rs              the loop of a thread (not written yet)
+        wait.rs               what a native file can wait for (not written yet)
+      collections/          lists, slices and maps
+        list.rs               what a list needs beside Vec
+        map.rs                the map and the set in the order of their keys (not written yet)
+        slice.rs              parts of a list
+      numbers/              numbers and conversions
+        number.rs             conversions, checked arithmetic, powers
+        number_text.rs        numbers as text, and back (not written yet)
+        small.rs              binary16 and bfloat16 bit operations, rounding and conversions
+      sharing/              shared ownership and locking
+        block.rs              a block with one owner (not written yet)
+        count.rs              the two counts of a block with several owners (not written yet)
+        mutex.rs              lock and guard (not written yet)
+        releases.rs           the list of a release by steps (not written yet)
+        shared.rs             Shared and Weak (not written yet)
+      storage/              addresses and representation
+        function.rs           function values (not written yet)
+        guard.rs              a call into a crate, whose panic ends the program (not written yet)
+        place.rs              the address inside of an Option, elements without a second check, taking and filling a place
+        space.rs              a variable that Rust does not follow
+        unknown.rs            values of a library without a type (not written yet)
+      text/                 text and patterns
+        pattern.rs            RegExp, Match and their operations (not written yet)
+        pattern_create.rs     new RegExp (not written yet)
+        pattern_matches.rs    the sequence of findAll (not written yet)
+        pattern_search.rs     the search of a pattern in a text (not written yet)
+        pattern_steps.rs      from the text of a pattern to its steps (not written yet)
+        position.rs           places in a text (not written yet)
+        split.rs              split, join, replaceAll (not written yet)
+        text.rs               the form of a text, copies, comparison, extension in place
+        unicode.rs            tables of Unicode 17.0 (not written yet)
+        words.rs              trim, upper, lower, counts, bytes, characters (not written yet)
     libraries/                reading crates, beside src
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate (not written yet)
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
@@ -405,7 +406,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 
 ## 7. Runtime
 
-`src/runtime` is a crate with the name `tsonic_runtime`. The program, the installed libraries and their native files all name it in their `Cargo.toml`, and Cargo gives them one copy. Its version is that of the command. `command/describe` compares the two and refuses another one with RUST_VERSION.
+The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The program, the installed libraries and their native files all name it in their `Cargo.toml`, and Cargo gives them one copy. Its version is that of the command. `command/describe` compares the two and refuses another one with RUST_VERSION.
 
 **Why no copy in the output.** The types of the runtime stand in the signatures of native files. With a copy in each output, a library would have the text of another crate than the program. Rule B4 of part 13 of the specification allows the output to refer to a runtime.
 
@@ -505,12 +506,12 @@ During the scalar part of slice 1, modules use `tsonic_program/m<module-id>.rs` 
     path = "out/rust/main.rs"
 
     [dependencies]
-    tsonic_runtime = "=<command-version>"
+    tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
 
     [profile.release]
     panic = "abort"
 
-Replace `<command-version>` with the exact version when writing this file.
+Use `cargo add --path node_modules/@tsonic/rust/runtime` to add this dependency.
 npm resolves the source library. The user adds a Cargo path dependency on its installed folder only when it supplies Rust code. Resolve `path` relative to the root, including a custom output folder.
 For a library intended for callers in Rust the crate root is `lib.rs` in
 that folder, with no application entry. A source library has a different

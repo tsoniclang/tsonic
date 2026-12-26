@@ -33,6 +33,20 @@ So the work is the native part. For Mojo it has 16,118 lines if the shared files
 
 ## 2. The crate of a library
 
+Each native package under node_modules/@tsonic/ declares @tsonic/rust
+as a peer at the same version and uses the sibling path in its Cargo.toml.
+
+    [dependencies]
+    tsonic_runtime = { path = "../rust/runtime" }
+
+Check that all paths resolve to the same runtime as the application.
+An incompatible nested installation needs a single compatible peer.
+The reader reports RUST_LINK with the conflicting paths. No Tsonic
+crate is published to a Cargo registry.
+
+Example layout
+
+
     node_modules/@tsonic/node-rust/
       package.json      npm identity, dependencies and shipped files
       Cargo.toml        [lib] path = "src/native.rs"; include = ["src", "tsonic.json"]

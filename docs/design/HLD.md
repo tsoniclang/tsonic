@@ -59,7 +59,7 @@ The language is described in the [specification](https://github.com/tsoniclang/t
 | Rust as data | `src/tree` | | [1](lld/01-output.md#4-tree) |
 | text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
 | the order of the steps, root file, manifest | `src/project` | the files | [1](lld/01-output.md#9-files-of-a-build) |
-| the crate `tsonic_runtime` | `src/runtime` | | [1](lld/01-output.md#7-runtime) |
+| the crate `tsonic_runtime` | `runtime` | | [1](lld/01-output.md#7-runtime) |
 | reading crates | `libraries` | descriptions and links | [6](lld/06-libraries.md) |
 | the command line | `command` | | [7](lld/07-command.md) |
 
@@ -111,7 +111,7 @@ When a file changes its owner, one representative operation is followed through 
 | constants of numbers and texts, also in classes, arrays and unions | `const` and `static` | native | [2](lld/02-values.md#11-constants) |
 | constants with lists | `LazyLock` | native | [2](lld/02-values.md#11-constants) |
 | interface values | `dyn Trait` | native | [4](lld/04-functions.md#7-interface-values) |
-| the runtime | a crate, `tsonic_runtime` | native. Cargo builds it once and gives one version to the program and to every library. | [1](lld/01-output.md#7-runtime) |
+| the runtime | a crate, `tsonic_runtime` | native. The backend ships it in npm. Cargo builds it once and gives one version to the program and to every library. | [1](lld/01-output.md#7-runtime) |
 
 **Forms of our own**
 

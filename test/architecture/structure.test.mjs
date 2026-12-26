@@ -9,12 +9,12 @@ import { listing, rules } from "./rules.ts";
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
 const [{ checkStructure, checkFunctions, inspect }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
 
-const folders = ["src", "libraries", "compiler", "platform", "scripts", "command", "test"];
+const folders = ["src", "runtime", "libraries", "compiler", "platform", "scripts", "command", "test"];
 
 async function filesOf(folder) {
     if (!existsSync(folder)) return [];
     const rows = await readdir(folder, { recursive: true, withFileTypes: true });
-    return rows.filter(row => row.isFile() && !(folder === "src" && row.parentPath === "src/runtime" && row.name === "Cargo.lock")).map(row => (row.parentPath + "/" + row.name).replaceAll("\\", "/"));
+    return rows.filter(row => row.isFile() && !(folder === "runtime" && row.parentPath === "runtime" && row.name === "Cargo.lock")).map(row => (row.parentPath + "/" + row.name).replaceAll("\\", "/"));
 }
 
 // The name that a section has in a link.

@@ -72,7 +72,7 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 | --- | --- |
 | Language | numbers, truth values, texts with `+`, templates and comparison, functions, branches, `while` and `for (;;)`, modules, classes with a hook and constructors, loans as inputs, in variables and in fields of a class, lists with a literal, `add`, `count` and an index, `throw` and errors through calls |
 | `src/tree`, `src/printer` | everything except `enum` |
-| `src/runtime` | `Cargo.toml`, `lib.rs`, `catalog`, `fault`, `storage/place`, `storage/space`, `text/text`, `numbers/{number,small}`, `collections/list`, `collections/slice` with the check, `async/start` with `plain` |
+| `runtime` | `Cargo.toml`, `lib.rs`, `src/runtime/catalog`, `fault`, `storage/place`, `storage/space`, `text/text`, `numbers/{number,small}`, `collections/list`, `collections/slice` with the check, `async/start` with `plain` |
 | `src/layout` | `layout`, `class`, `shape`, `loan`, `raising`, `release` |
 | `src/selection` | everything except `links`, `native`, `closures`, `arguments` and `kernels`. An external function is refused with RUST_UNSUPPORTED. |
 | `src/emit` | `body`, `module`, `routine`; `frame`; `slots`; `control/{control,jump,part,scope}`; `operations/{build,call,compute,list,transfer}`; `releases/{ending,flags,handler,release}`; `types/{struct,typing}`; `values/{array,constant,number,place,text}` |
@@ -253,7 +253,7 @@ Counted at `a2e74e9` of tsonic-mojo, in lines. "Nearly as it is" means that the 
 | `src/emit` | 10,874 | 1,402 | 7,779 | 1,693 | 9,100 |
 | `src/project`, `src/index` | 359 | 12 | 347 | | 340 |
 | `src/runtime`, TypeScript | 326 | | 326 | | 330 |
-| `src/runtime`, native | 5,780 | | 5,780 | | 5,750 |
+| `runtime`, native | 5,780 | | 5,780 | | 5,750 |
 | `libraries` | 1,595 | | 700 | 895 | 3,800 |
 | `command` | 466 | 210 | 256 | | 480 |
 | `platform` | 720 | 280 | 440 | | 660 |

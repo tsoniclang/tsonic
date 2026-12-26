@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -11,13 +11,18 @@ function fields(toml) {
     return manifest(folder);
 }
 
-test("Cargo declarations use actual TOML keys and retain dependency aliases", () => {
+test("the runtime is the crate in the installed backend", () => {
     const head = '[package]\nedition = "2024"\nrust-version = "1.98.1"\n[dependencies]\n';
-    const required = "=" + version();
-    assert.deepEqual(fields(head + 'tsonic_runtime = "' + required + '"'), ["", "2024", "1.98.1", required, ""]);
-    const dependency = 'tsonic_runtime = { package = "another", version = "' + required + '" }';
-    assert.deepEqual(fields(head + dependency), ["", "2024", "1.98.1", required, "another"]);
-    assert.deepEqual(fields(head + "# " + dependency), ["", "2024", "1.98.1", "", ""]);
+    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-path-"));
+    const runtime = "node_modules/@tsonic/rust/runtime";
+    mkdirSync(join(folder, runtime), { recursive: true });
+    writeFileSync(join(folder, runtime, "Cargo.toml"), `[package]\nname = "tsonic_runtime"\nversion = "${version()}"`);
+    const path = `tsonic_runtime = { path = "./${runtime}" }`;
+    writeFileSync(join(folder, "Cargo.toml"), head + path);
+    assert.deepEqual(manifest(folder), ["", "2024", "1.98.1", "tsonic_runtime", version()]);
+    writeFileSync(join(folder, "Cargo.toml"), head + path.replace("{", '{ package = "other",'));
+    assert.equal(manifest(folder)[3], "");
+    assert.equal(fields(head + 'tsonic_runtime = "1"')[3], "");
     assert.notEqual(fields(head + "tsonic_runtime = {")[0], "");
 });
 

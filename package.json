@@ -8,6 +8,8 @@
   },
   "files": [
     "dist",
+    "runtime/**/*.rs",
+    "runtime/Cargo.toml",
     "scripts",
     "src"
   ],

@@ -25,9 +25,10 @@ export function mismatch(folder: string): string | null {
     if (!fields[0].isEmpty) return "For a new application run cargo init --bin --name app. Cannot read Cargo.toml. " + fields[0];
     if (fields[1] !== edition) return `Cargo.toml declares edition "${fields[1]}". Set edition = "${edition}".`;
     if (!compatible(fields[2])) return `Cargo.toml declares rust-version "${fields[2]}". Set rust-version = "${pinned}" or later.`;
-    const required = "=" + version();
-    if (fields[3] !== required || (!fields[4].isEmpty && fields[4] !== "tsonic_runtime")) {
-        return `Cargo.toml declares tsonic_runtime "${fields[3]}". Use tsonic_runtime = "${required}" in [dependencies].`;
+    const add = "Run cargo add --path node_modules/@tsonic/rust/runtime.";
+    if (fields[3] !== "tsonic_runtime") return "Cargo.toml needs the installed runtime. " + add;
+    if (fields[4] !== version()) {
+        return `Installed runtime version "${fields[4]}" differs from ${version()}. Install @tsonic/rust@${version()}. ` + add;
     }
     return null;
 }
