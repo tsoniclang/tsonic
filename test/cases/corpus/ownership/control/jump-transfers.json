@@ -1,0 +1,375 @@
+{
+  "rules": [
+    {
+      "rule": "A move before a jump empties its owner only on that path. An ordinary exit keeps the value and a refill ends once.",
+      "cases": [
+        {
+          "name": "move-before-break",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "function read(leave: owned<boolean>): void {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        const part = new Token(r);",
+            "        for (let n: int32 = 0; n < 2; n += 1) {",
+            "            if (leave && n === 1) {",
+            "                use(move(part));",
+            "                break rows;",
+            "            }",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>): int32[] {",
+            "    read(leave);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [21, 1, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [11, 1], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-continue",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "function read(leave: owned<boolean>): void {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        const part = new Token(r);",
+            "        for (let n: int32 = 0; n < 2; n += 1) {",
+            "            if (leave && n === 1) {",
+            "                use(move(part));",
+            "                continue rows;",
+            "            }",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>): int32[] {",
+            "    read(leave);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [21, 1, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [11, 1, 12, 2], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-field",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "class Pair {",
+            "    left: Token;",
+            "    right: Token;",
+            "    constructor(id: int32) { this.left = new Token(id); this.right = new Token(id + 4); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "function read(leave: owned<boolean>): void {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        let part = new Pair(r);",
+            "        for (let n: int32 = 0; n < 2; n += 1) {",
+            "            if (leave && n === 1) {",
+            "                use(move(part.left));",
+            "                part.left = new Token(r + 6);",
+            "                break rows;",
+            "            }",
+            "        }",
+            "        record(part.left.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>): int32[] {",
+            "    read(leave);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [21, 5, 1, 22, 6, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [11, 1, 5, 7], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-refill",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "function read(leave: owned<boolean>): void {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        let part = new Token(r);",
+            "        for (let n: int32 = 0; n < 2; n += 1) {",
+            "            if (leave && n === 1) {",
+            "                use(move(part));",
+            "                part = new Token(r + 4);",
+            "                break rows;",
+            "            }",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>): int32[] {",
+            "    read(leave);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [21, 1, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [11, 1, 5], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-failing-call",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>, fail: boolean): void {",
+            "    record(part.id + 10);",
+            "    if (fail) throw new Error(\"taken\");",
+            "}",
+            "",
+            "function read(leave: owned<boolean>, fail: owned<boolean>): void {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        const part = new Token(r);",
+            "        for (let n: int32 = 0; n < 2; n += 1) {",
+            "            if (leave && n === 1) {",
+            "                use(move(part), fail);",
+            "                break rows;",
+            "            }",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>, fail: owned<boolean>): int32[] {",
+            "    try { read(leave, fail); } catch (e) { record(e.message === \"taken\" ? 40 : 99); }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false, false], "gives": [21, 1, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true, false], "gives": [11, 1], "evaluation": "CONST03"},
+            {"call": "run", "with": [true, true], "gives": [11, 1, 40], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-two-loops",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "function read(leave: owned<boolean>): void {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        const part = new Token(r);",
+            "        for (let k: int32 = 0; k < 2; k += 1) {",
+            "            for (let n: int32 = 0; n < 2; n += 1) {",
+            "                if (leave && n === 1) {",
+            "                    use(move(part));",
+            "                    break rows;",
+            "                }",
+            "            }",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>): int32[] {",
+            "    read(leave);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [21, 1, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [11, 1], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-task",
+          "library": true,
+          "turn": true,
+          "boundary": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "async function read(leave: owned<boolean>): Task<void> {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        const part = new Token(r);",
+            "        await later();",
+            "        for (let n: int32 = 0; n < 2; n += 1) {",
+            "            if (leave && n === 1) {",
+            "                use(move(part));",
+            "                break rows;",
+            "            }",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export async function run(leave: owned<boolean>): Task<int32[]> {",
+            "    await read(leave);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [21, 1, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [11, 1], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-generator",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "function* rowsOf(leave: owned<boolean>): Sequence<int32> {",
+            "    rows: for (let r: int32 = 1; r < 3; r += 1) {",
+            "        const part = new Token(r);",
+            "        yield r;",
+            "        for (let n: int32 = 0; n < 2; n += 1) {",
+            "            if (leave && n === 1) {",
+            "                use(move(part));",
+            "                break rows;",
+            "            }",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>): int32[] {",
+            "    for (const item of rowsOf(leave)) record(30 + item);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [31, 21, 1, 32, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [31, 11, 1], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "move-before-direct",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function use(part: owned<Token>): void { record(part.id + 10); }",
+            "",
+            "function read(leave: owned<boolean>): void {",
+            "    for (let r: int32 = 1; r < 3; r += 1) {",
+            "        const part = new Token(r);",
+            "        if (leave) {",
+            "            use(move(part));",
+            "            break;",
+            "        }",
+            "        record(part.id + 20);",
+            "    }",
+            "}",
+            "",
+            "export function run(leave: owned<boolean>): int32[] {",
+            "    read(leave);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [false], "gives": [21, 1, 22, 2], "evaluation": "CONST03"},
+            {"call": "run", "with": [true], "gives": [11, 1], "evaluation": "CONST03"}
+          ]
+        }
+      ]
+    }
+  ]
+}

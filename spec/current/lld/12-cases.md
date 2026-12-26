@@ -57,7 +57,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cost/basics.ts` | integer chains, recursion, checked division, a floating series and text formatting | target timing |
 | `test/cost/lists.ts` | sieve, matrix multiplication, heapsort, points, words, map counts and spreading a list | target storage |
 | `test/cost/growth.ts` | appending the same text to a local and to a field | target representation |
-| `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors and shared owners | target adapters |
+| `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors, shared owners and a labelled break that releases an owner | target adapters |
 | `test/cost/waits.ts` | iterating a sequence and waiting through five calls | target scheduling |
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
@@ -335,7 +335,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
 | `numbers/integers` | `bit-operands.json`, `operators.json`, `oracle.json`, `ranges.json`, `unsigned-shift.json` |
 | `ownership/activation` | `begun-loans.json`, `callee.json`, `grants.json`, `hook-receivers.json`, `lent-values.json`, `owned.json`, `receiver.json`, `start.json` |
-| `ownership/control` | `branches.json`, `conditions.json`, `early-exits.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
+| `ownership/control` | `branches.json`, `conditions.json`, `early-ends.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
 | `ownership/fields` | `calls.json`, `faults.json`, `grants.json`, `joins.json`, `loops.json`, `nested-fields.json`, `retry.json`, `whole.json` |
 | `ownership/finish` | `arrival.json`, `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
 | `ownership/places` | `exchange-through-places.json`, `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
