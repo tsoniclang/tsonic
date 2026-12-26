@@ -78,7 +78,8 @@ export function definitions(extra = "") {
         ...conversions.map(name => '        if (value === "' + name + '") appendRow(result, "Conversion/' + name + '");'), "    }");
     // Part 0 excludes these operations from a published program. Part 12 distinguishes a value from a type-level argument.
     for (const name of ["Operation/OpenCompute", "Operation/Quoted", "Type/Variable", "Type/SelfType", "Type/Application", "Type/Wildcard",
-        "Type/ConstructorType", "Type/StaticValue", "Kind/kindVariable", "Kind/kindSelf", "Kind/kindApplication", "Kind/kindWildcard",
+        "Type/ConstructorType", "Type/StaticValue", "Type/StaticCalculation",
+        "Kind/kindVariable", "Kind/kindSelf", "Kind/kindApplication", "Kind/kindWildcard",
         "Kind/kindTypeConstructor", "Kind/kindStaticValue"]) assert.ok(required.delete(name), "Obsolete distinction for " + name);
     const text = [
         'import { is, move, type uint32 } from "../../src/platform/core.js";',
