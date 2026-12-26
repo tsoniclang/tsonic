@@ -1,0 +1,245 @@
+# 2. Values
+
+How each closed type is represented in Rust. `layout` decides it once for the whole program, and `emit` asks it. Loans in values are in [part 3](03-loans-and-releases.md), function values and interface values in [part 4](04-functions.md), tasks and sequences in [part 5](05-tasks-and-threads.md).
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| `layout/shape` | the type of Rust for each closed type | |
+| `layout/class` | fields of a class or a record in their order, what is derived, the byte of a class without fields | functions of the struct |
+| `layout/union` | when a union is an `Option`; the arms of its enum and their names | tests as code |
+| `layout/block` | classes that contain themselves, and at which arm the pointer is | |
+| `layout/thread` | atomic or plain counts for each `Shared` | whether a value may go to another thread |
+| `layout/constant` | where a constant is: in place, in static memory, or made at its first use | its text |
+| `layout/layout` | the answers of all files of the folder | |
+| `emit/types/struct` | the struct of a class or a record with its release | layouts |
+| `emit/types/variant` | the enum of a union, the enum of its loan, the addresses of the arms, the ways between two unions | |
+| `emit/operations/build`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
+| `emit/values/union` | tests of an arm, `Widen` | |
+| `emit/operations/list`, `emit/operations/map`, `emit/values/text`, `emit/values/unknown`, `emit/values/shared` | the operations of each type as calls | how they work |
+| `runtime/collections`, `runtime/text`, `runtime/numbers`, `runtime/sharing`, `runtime/storage` | how they work | types of a program |
+
+## 2. The form of each type
+
+| Tsonic | Rust | By hand |
+| --- | --- | --- |
+| `int8` … `uint64`, `float32`, `float64` | `i8` … `u64`, `f32`, `f64` | the same |
+| `boolean` | `bool` | the same |
+| `Index<N>` | `u32`, also for a constant index | `usize` |
+| `string` | `Text`: UTF-8, 24 bytes in place, texts shared with an atomic count | `String`, `Arc<str>` |
+| `Position` | a struct with a `Text` and an offset | `usize` |
+| class, also with `@reference`; record | a struct in place | the same |
+| `T[N]` | `[T; N]` in place | the same |
+| `T[]` | `Vec<T>` | the same |
+| `Slice<T>` | `&[T]`, `&mut [T]` as an input, otherwise `*const [T]`, `*mut [T]` | `&[T]`, `&mut [T]` |
+| `Map<K, V>`, `Set<K>` | `Map<K, V>`, `Set<K>` of the runtime | `HashMap`, or `IndexMap` of a crate |
+| `T \| null` | `Option<T>` | the same |
+| other unions | a generated `enum` | the same |
+| function | `Function<F>` of the runtime: two pointers, environment and code | `Box<dyn FnMut>`, `&mut dyn FnMut` |
+| interface | `*mut dyn Shape` with a generated trait | `Box<dyn Shape>`, `&dyn Shape` |
+| `null` alone | `()`. A slot of this type has no variable. | the same |
+| `void` as a result | no result | the same |
+| `never` | `Infallible` inside of another type. A function that gives it has the result `!`, or `Result<Infallible, Failure>` if it can fail. | the same |
+| loan for reading of a number, a truth value, or a union of only these | the value | the same |
+| loan for reading of another union | the union of the loans of its arms ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | a reference |
+| any other loan as an input | a reference | the same |
+| any other loan in a value or as a result | `*const T`, `*mut T` | a reference with a lifetime |
+| `Shared<T>`, `Weak<T>` | a pointer to a block with two counts and the value | `Rc<T>`, `Arc<T>` |
+| `Atomic<T>` | `AtomicI32` and the others of `std` | the same |
+| `Mutex<T>`, guard | the lock of `std` and its owner beside the value; a pointer to it | `Mutex<T>`, `MutexGuard` |
+| `Task<T>`, `Sequence<T>`, `AsyncSequence<T>` | a pointer to a block, or a future in place ([part 5](05-tasks-and-threads.md)) | `JoinHandle`, `impl Iterator` |
+| `RegExp`, `Match` | structs of the runtime ([part 4](04-functions.md#13-regular-expressions)) | |
+| `Error` | `Failure`: text, place in the source | `Box<dyn Error>` |
+| `Unknown` | an enum of the runtime | `Box<dyn Any>` |
+| a type of a crate | that type, with `'static` for each lifetime ([part 6](06-libraries.md#5-forms)) | the same |
+
+There is one struct or function for each closed instance, and no type parameters in the output. Rust makes one copy for each instance too.
+
+## 3. Classes and records
+
+    @reference class Point { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
+
+    #[derive(Clone)]
+    pub struct Point { pub x: i32, pub y: i32 }
+    impl Point { pub unsafe fn new(x: i32, y: i32) -> Self { Point { x, y } } }
+
+- **Fields** are named in the written order in a class. In a record they have the order of `RecordLayout`, which is sorted by name. Rust orders them in memory as it likes, which leaves the fewest gaps. A program cannot see it.
+- **A record** is a struct like a class. One closed record type has one struct in `tsonic_types.rs`, whatever modules use it.
+- **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
+- **A class without fields** has one field `empty: u8`, because otherwise two objects could have the same address.
+- **Construction.** `Begin`, the writes of all fields and `Complete` with nothing between them become one struct expression: `Point { x, y }`. `emit/slots/literal` finds this and compares the fields that are written with those of the object. A constructor in which something stands between the writes, such as a call that can fail, fills a `Space`:
+
+      let mut this = Space::<Pair>::new();
+      fill(&raw mut (*this.at()).left, open(a)?);
+      …
+      return Ok(this.take());
+
+  Each field is written through its own address, so no reference to an object that is not complete exists. If the constructor fails, the plan of `Program` releases the fields that are filled. The optimizer removes the `Space`, as in R21.
+- **Several constructors** are several functions: `Point::new`, `Point::new_1`.
+- **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
+
+**A type that contains itself** does so through an arm of a union, as in `@reference class Node { next: Node | null; … }`. The shared compiler refuses this for a class without `@reference` (SIG06). A type that can contain itself in place, through fields, records, arrays and unions, is in a block with one owner where it is an arm: `Block<T>` of the runtime. `layout/block` finds these types. The rule is about the arm and not about the union, so a value keeps its form when its union gets wider. `Node | null` is `Option<Block<Node>>` everywhere, with 8 bytes. By hand it would be `Option<Box<Node>>` with the same block and the same size.
+
+`Block<T>` is a pointer from `Box::into_raw`. A loan can point into the object while its owner moves. With `Box` this is undefined, because Rust takes a `Box` for the only way to its content (R2).
+
+## 4. Absence and unions
+
+**Absence.** `Option<T>` keeps absence inside of the value where the type has unused bits: `Text`, `Vec`, pointers, `bool`, enums. So `string | null` has 24 bytes like `string`. `int32 | null` has 8 bytes. `null` inside of `null` cannot exist in Tsonic. `Unknown | null` is an `Option` of the enum for `Unknown`, so the two empty states stay apart.
+
+**Other unions.**
+
+    type Item = Circle | string | int32;
+
+    pub enum Union_1 { Circle(Circle), Text(Text), Int32(i32) }
+    #[derive(Clone, Copy)]
+    pub enum Union_1_Loan { Circle(*const Circle), Text(*const Text), Int32(i32) }
+
+- `A | B | null` is `Option<Union_1>`, with the enum of `A | B`. The tag has unused values, so it takes no more room.
+- The name of an arm is that of its type, with a number if it is taken. The order of the arms is that of the program.
+- **A test** is `matches!(x, Union_1::Circle(_))`, or `is_some`. A test of several arms names all of them, `Union_1::Circle(_) | Union_1::Text(_)`, and Rust makes the shortest comparison of tags.
+- **An arm as a place** is one generated function for each arm: `Union_1::at_Circle(p)` gives the address of the content from the address of the union, for reading and for change. It makes no reference for change, because two loans inside of one arm could live at the same time (R19). `inside` of the runtime does the same for `Option`. What was tested before is not tested again: the function tells Rust that the other arms cannot be there.
+- **`Widen`** of an owned value to another union is a `match` with one line for each arm that the source can have:
+
+      match x { Union_1::Circle(v) => Union_2::Circle(v), Union_1::Int32(v) => Union_2::Int32(v), _ => unreachable_unchecked() }
+
+  From one type it is the arm itself, `Union_2::Circle(x)`. `emit/types/variant` writes one function for each pair of unions that the program uses, into `tsonic_types.rs`. After a test the destination can have fewer arms, and an arm that the test excluded is the last line of the `match`.
+- **From a value that is only `null`** a union needs nothing. What gave it still runs: it is a statement of its own at its place, and the union is `None`.
+
+| Other form | Why it is not used |
+| --- | --- |
+| a tag with the same number in the whole program and a `union` for the content, as in the Mojo backend | Getting wider would cost nothing, but Rust could not use unused bits for the tag, nor check that a `match` has all arms. The native form is as fast for a test (R13). |
+
+**A field that several members have** (`SharedStep`) is a `match` for each read or for each loan, and the loan then has the address of the field. If all members that are left have it at the same address, the optimizer joins the branches.
+
+**Copying after a test.** A `Copy` can name the whole union although `is` has excluded some arms. If all arms can be copied, the enum has `Clone`. Otherwise the copy is a `match` over the arms that are left.
+
+## 5. Fixed arrays
+
+`T[N]` is `[T; N]` in place, as the language says. A very large array in a local variable can exhaust the stack. The form does not change for that, because the language promises the place, and the handbook says that a list is the form for large data.
+
+- `ArrayBuild` is `[a, b, c]`. `ArrayFill` is `[0; N]` for numbers and truth values, `[const { None }; N]` for `Option`, and the same with an inner array for arrays of arrays.
+- An index of the type `Index<N>` needs no check. A number that is known is written as `a[2]`, and Rust checks it while it builds. Every other element is reached through its address: `*at(&raw const a, i)`.
+- `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
+
+## 6. Lists and slices
+
+A list is `Vec<T>`. A slice is always a loan in the checked program, and has the form of a loan.
+
+| Operation | Output |
+| --- | --- |
+| `count` | `list.len() as u32` |
+| `add`, `reserve` | `push`, `reserve` |
+| `insert(i, x)` | `insert`. Core has the check `i <= count` before it. |
+| append of a `Slice<T>` | `append_copies` of the runtime: `extend_from_slice` |
+| append of an owned list or array | `append_all` of the runtime: moves the block of elements at once |
+| a literal with `...`, such as `[a, ...b, c]` | a list with room for all parts whose count is known, then the operations above in the written order |
+| `pop` | `pop()` |
+| `remove(i)` | the check, then `remove(i)`, which moves the later elements down |
+| `exchange(i, j)` | both checks, then `ptr::swap` of the two addresses, which may be equal |
+| `replace` of a place | `exchange` of the runtime: takes the value and writes the new one |
+| `clear`, smaller `resize` | elements without a planned release: `clear`, `truncate`. Else the runtime, from the last element to the first. If a release fails, the others still run. |
+| larger `resize` | `resize` with copies of the third input |
+| `part`, `partToChange` | `part` of the runtime: the check of the two limits, then the slice from its address and count |
+| an array or a list as a slice | `as_slice` through the address of the place |
+| `at[i]` | `check(i, count, place)?`, then `*at(&raw const list, i)` without a second check |
+
+- `at` reads the address of the elements from the `Vec` and adds the index. No reference to all elements is made while a loan of one of them lives, because for one model of Rust that ends the loan (R2, rule 3).
+- **The checks are ours**, because the language gives an error for a wrong index and Rust gives a panic. An index that is proved costs nothing, and one with our check about 10 percent (R11).
+- **Extending a list in its place.** `xs = [...xs, x]` becomes `push` under the conditions that `emit/slots/append` checks: the first part is a copy of the whole place that is written afterwards, nobody else uses this copy, and nothing between them can reach the place. They are those of [part 2 of the Mojo design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/02-values.md#6-lists-and-slices), and the file has the same decisions. `Vec` grows by doubling.
+- A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. The specification names no error for a list with more elements, and no check is made for it.
+
+## 7. Text and positions
+
+**Text.** `Text` has a pointer to the bytes, their count, and the address of the head of the block, or null for a text in static memory. The head has an atomic count of the owners and the room in the block. The unit is the byte of UTF-8. `Text` gives a `&str` without cost, so every function of Rust takes it.
+
+| Operation | Form |
+| --- | --- |
+| a literal | `Text::literal("…")`, which makes no block (0.7 ns) |
+| copy | one more owner (3.6 ns), nothing for a literal |
+| `===`, `compare`, `contains`, `startsWith`, `endsWith`, `find` | those of `str`. The order of UTF-8 bytes is that of the characters. |
+| `+` and templates (`Join`) | `join` of the runtime. It measures all parts, takes one block and writes them. Numbers are written into the block without a text of their own. |
+| `trim`, `upper`, `lower` | the runtime with the tables of `unicode`. Rust gives the same results today (R11), but its version of Unicode follows that of the compiler, and the language fixes 17.0. |
+| `split`, `replaceAll` with a text, `toBytes`, `fromBytes`, `fromCode`, `parse` | the runtime. A part of a split text is a text with a block of its own. `fromBytes` gives `null` for bytes that are no UTF-8. |
+| `isEmpty`, `byteCount` | the count |
+| `characterCount` | `chars().count()` |
+| `slice(p)`, `slice(p, q)` | the check of the positions, then a new text of these bytes |
+
+**Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. Which joins are such an extension is found by `emit/slots/append`, with the same conditions as for lists.
+
+**`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16` and `at16` are functions of `runtime/text/position`.
+
+**Numbers as text.** Integers are written by Rust. For a float Rust finds the shortest digits that give the same number again. `number_text` takes them from its form with an exponent and writes the notation of [part 18 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/18-text-and-maps.md) itself: `1e+21`, `100000000000000000000`, `1e-7`, `100`.
+
+## 8. Maps and sets
+
+`Map<K, V>` is a list of entries in the order of their keys and a table of positions. A set has entries without a value.
+
+- `Find` is one search and gives the position of the entry or none. The step to the value uses the position, so there is no second search.
+- A key that is removed leaves a gap. The gaps are closed when more than half of the entries are gaps, at the next change and never in a loop.
+- `replace`, and `remove` of a map, give the old value by a move, or `None`. `add` and `remove` of a set say whether the key is new or was there. `reserve` asks for room in the list and in the table.
+- `clear` releases from the last to the first, in each entry the value before the key, and keeps the memory.
+- Keys are texts, whole numbers and truth values, as part 18 says. The hash function multiplies and folds words of 8 bytes and begins with a random number of the process, so that nobody outside can choose keys that all fall into one place.
+
+`HashMap` has no order. The crate `indexmap` has the same form as ours, but removing an entry either puts the last one in its place or moves all later ones: 376,000 ns with 200,000 entries (R14).
+
+## 9. Shared, Weak, Atomic and Mutex
+
+**`Shared` and `Weak`.** One block: strong count, weak count, value. The step to zero comes first and closes `upgrade`: it adds an owner only if the count is not zero, in one step with the test. Then the release of the value begins, once. All strong owners together hold one weak count, which is given up after the release. So the block lives through it, also if the last `Weak` is inside of the value and goes away there.
+
+`Rc` and `Arc` are not used, because their last owner releases the value with `Drop`, which cannot fail and has another order. The counts are atomic unless `SharedOwners` of `Program` proves for the whole program that no owner of this block leaves its thread. That a type is not `Sendable` is no such proof. The type is `Shared<T, Plain>` or `Shared<T, Atomic>`.
+
+**`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, `fetch_add` and the others. A truth value is an `AtomicBool`. A float is kept as its bits in an `AtomicU64` or `AtomicU32`. A loan for reading is enough for a change, as in the language.
+
+**`Mutex`.** The lock is that of `std` and is beside the value, with the number of the thread that has it. A second attempt of the same thread finds its own number and gives the failure of the language. A guard is a planned value with a pointer to the mutex.
+
+## 10. Copies
+
+`Program.copies(type)` says whether a value may be copied, and a `Copy` in core is the permission. This backend decides only how:
+
+| Value | Copy |
+| --- | --- |
+| numbers, truth values, loans for reading; arrays, classes, records and unions of only these | the bits: the type derives `Copy` |
+| texts, positions, `Shared`, `Weak`, `RegExp`, `Unknown` | `clone()` of the runtime, which counts |
+| lists, maps | `clone()`, which copies each element |
+| other classes, records and unions | `clone()`, which Rust derives from those of the fields |
+
+A struct for which `copies` says yes derives `Clone`. A struct with a planned release never has it. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
+
+A slot with a number is read as `x`, and a slot with an owner as `x`, which moves it. The tree says which one it is, and the printer writes both alike.
+
+## 11. Constants
+
+| Constant | Where it is | Loan of it |
+| --- | --- | --- |
+| number, truth value, `null` | written in place; `pub const LIMIT: i32 = 10;` if it has a name | the value |
+| text, array, class, record or union of numbers and texts | `pub static NAMES: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&raw const NAMES` |
+| one with a list, a map or a set inside | `pub static WORDS: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&raw const *WORDS` |
+| function | a function value with the code and no environment | the value |
+| pattern | `static` with its steps in static memory ([part 4](04-functions.md#13-regular-expressions)) | its address |
+
+- A static value lives as long as the program, so a loan of it can go anywhere, also to another thread. Nothing in a constant can change: `Shared`, `Atomic`, `Mutex` and guards cannot be built while the compiler evaluates.
+- If the constant is taken and not lent, a new value is made in place. A text costs nothing. Of a list a `clone()` is made.
+- A constant without a name in the source, such as `comptime(names())` as an input, gets a `static` with a name of its own in the module that lends it.
+- Rust wants every type in a `static` to be usable from several threads. The types of the runtime and the generated ones say this only if it is true. A constant that holds a raw pointer does not exist.
+- A constant is not released at the end of the program. Nobody can see this, because an object with a hook cannot be a constant (part 7 of the specification).
+- A large array whose elements are mostly equal is written as `{ let mut a = [0; 1000]; a[3] = 7; a }`, which Rust computes while it builds.
+
+## 12. Sizes
+
+- `usize` has 64 bits on every system that is planned. An index is `u32` in the program and is made wider at the address.
+- Rust computes every size. `layout/size` only estimates one, to decide how an input of an async function goes down ([part 5](05-tasks-and-threads.md#4-await)), and both forms are right.
+
+## 13. Tests
+
+| Proof | Group |
+| --- | --- |
+| each file of the runtime at its limits, also in Miri | runtime |
+| each row of section 2; classes that contain each other; copies of a union after an arm was excluded, and copies of a class with a loan | cases |
+| two loans for change inside of one arm, used in turns; the same in an `Option`, an array and a list | memory |
+| each row of section 11 lent, returned from a function and used after it, also on another thread | cases, programs |
+| `exchange` with equal and different positions for an array, a list and a slice | runtime |
+| texts, positions and maps against the tables of part 18 | cases |
+| instances of one class and of one function that differ only in a type; constructors and methods with one name | cases: `generics`, `classes` |
+| lists, maps and texts against programs by hand | cost |
+| owners, weak owners and locks, also on eight threads | runtime |

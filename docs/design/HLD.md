@@ -1,0 +1,161 @@
+# High-level design
+
+## 1. Task
+
+The backend turns a checked `Program` of the shared compiler into modules of Rust, which `cargo build` makes into a native program. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in Rust and how each operation is written. It never decides whether a program is right, when something is released, or whether something is copied, moved or lent.
+
+The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. The target sees closed values. It never evaluates a size expression or fits its integer type.
+
+**Rust as the lower level.** The output uses Rust with raw pointers, `Result` and written releases. The checks of ownership are done by the shared compiler. The Rust compiler gives types, layout, calls, async functions, code generation and the libraries. It checks again what it can follow: types, moves of variables and variables without a value.
+
+**First condition: native first.** The backend uses the types, the memory, the scheduling, the threads, the errors and the calls of the platform. Nothing stands above native correctness and performance. It does not imitate JavaScript, Node or another target. The libraries behind `js:` and `node:` are packages of their own, `globals-rust` and `node-rust` ([plan](../libraries.md)), and nothing of them is in the compiler, in the runtime or in the values of a program. Where the platforms differ and the specification does not fix the result, the result of this platform is right, and a program must not rely on it. A form of our own exists only where the platform cannot give what the specification fixes, or for a technical reason that section 3 names.
+
+**Second condition: the tools of the platform build.** It is that of the [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/HLD.md#second-condition-the-tools-of-the-platform-build). For this backend the tools are `cargo` and `rustc`.
+
+For Rust, native first means:
+
+| | Native |
+| --- | --- |
+| types | `i32`, `f64`, `bool`, `Vec`, `[T; N]`, `&[T]`, `Option`, structs and enums in place |
+| memory | values in place; Rust frees what a variable holds at the end of its block; no collector |
+| scheduling | `async fn` of Rust on a loop for each thread that waits for external events |
+| threads | those of the operating system and of `std`; atomic operations of `std` |
+| errors | `Result` |
+| calls | functions of Rust with references as inputs |
+
+**Native callbacks.** A native function declares an ordinary `FnMut`. Only the argument at a native call is wrapped in a closure of Rust. The function representation and the release plan are independent of native use. [Part 4](lld/04-functions.md#6-function-values) defines the values and [part 6](lld/06-libraries.md#8-native-files) the link.
+
+**Build host.** Node 26.13.1 on Linux x64 builds the initial compiler. The finished native command runs without Node.
+
+**Version.** Rust 1.98.1, edition 2024. Rust promises that a later stable compiler accepts the same source, so the output is built with this version or a later one. The tests run with the pinned version. The reader of crates depends on the number of a format that changes ([part 6](lld/06-libraries.md#3-reading)), so it accepts only the versions that it knows. The output uses no unstable feature. The one unstable option is in the reader and never in a build of a program.
+
+The language is described in the [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/README.md) of the shared compiler. "Part 14 of the specification" is its low-level design with this number, and "part 4" alone is a part of this design. Ids such as R9 are rows of the [measurements](measurements.md).
+
+## 2. From Program to the native program
+
+    Program -> exports and reach -> links -> layout -> names -> emit -> tree -> printer -> modules of Rust -> cargo build -> program
+
+| Step | Folder | Gives | Part |
+| --- | --- | --- | --- |
+| what is emitted, into which file, under which name, with which link | `src/selection` | links, modules, names | [1](lld/01-output.md) |
+| how each type and each loan is represented | `src/layout` | types of Rust | [2](lld/02-values.md), [3](lld/03-loans-and-releases.md) |
+| operations to statements, in a form that keeps the rules for loans | `src/emit` | a tree for each module | [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md) |
+| Rust as data | `src/tree` | | [1](lld/01-output.md#4-tree) |
+| text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
+| the order of the steps, root file, manifest | `src/project` | the files | [1](lld/01-output.md#9-files-of-a-build) |
+| the crate `tsonic_runtime` | `src/runtime` | | [1](lld/01-output.md#7-runtime) |
+| reading crates | `libraries` | descriptions and links | [6](lld/06-libraries.md) |
+| the command line | `command` | | [7](lld/07-command.md) |
+
+The [tests](lld/08-tests.md) are part 8.
+
+    export function half(a: mut<int32>): int32 {        pub unsafe fn half(a: &mut i32) -> i32 {
+        a = a / 2;                                           *a = *a / 2;
+        return a;                                            return *a;
+    }                                                   }
+
+`/` needs no check here, because `Program` says that it cannot fail, and `/` of Rust rounds toward zero as the language does. If the divisor could be −1, the output would be `a.wrapping_div(b)`.
+
+**What the Rust compiler checks again.** A variable that is used after a move, released twice or read without a value is an error of `cargo build` (E0382, E0381). It cannot see a forgotten release, nor an owner behind a raw pointer or in a `Space`. There the facts of the shared compiler and the tests of the order of releases are the proof. Loans are different: Rust checks nothing about raw pointers. The shared compiler has proved them. Each rule that keeps the output to the proof has one owner in the code, listed in [part 3](lld/03-loans-and-releases.md#5-rules-for-loans). The tests run the output in Miri, an interpreter for Rust that reports undefined behaviour and memory that is left.
+
+**Every function of the program is `unsafe fn`.** It is right to call only with loans that the shared compiler has proved. An exported function for callers in Rust has a function without `unsafe` in front ([part 1](lld/01-output.md#8-selection)).
+
+**Size of cleanup code.** Each exit runs its releases in the order of the checked plan. Within a run each step appears once. The cost for an exit must grow at most linearly with the number of owners.
+
+**The same structure as the other targets.** The folders, their order and the names of the files are those of [tsonic-mojo](https://github.com/tsoniclang/tsonic-mojo/tree/main/docs/design), and through it those of [tsonic-js](https://github.com/tsoniclang/tsonic-js/tree/main/docs/design). They differ where Rust has a form of its own:
+
+| In Mojo | In Rust |
+| --- | --- |
+| frames of our own: a struct, a step function, ways back to a point, numbers for frames | `async fn` and async blocks. These files do not exist. |
+| the loop as a hidden input of functions | a variable of the thread, so no function has a hidden input |
+| numbers and branches for function values and interface values, because Mojo refuses an address in a circle | addresses in tables, and `dyn` |
+| truth values for a jump over several loops | labels |
+| wildcard origins, and parameters of structs for them | raw pointers, which have no lifetime |
+
+When a file changes its owner, one representative operation is followed through all targets, for example a write that replaces a resource: its release list comes from the checked operation, layout says how the resource is stored, emit orders release and store, the printer only prints.
+
+## 3. Native forms
+
+| Subject | Form | Reason | Part |
+| --- | --- | --- | --- |
+| instances | one struct or function for each closed instance | Rust makes one copy for each instance as well | [2](lld/02-values.md#2-the-form-of-each-type) |
+| classes, records, arrays, unions, function and interface values | in place. A block is used only for lists, texts, maps, `Shared`, classes that contain themselves, tasks that go on while their caller does something else, and environments that outlive their function. | the same as by hand | [2](lld/02-values.md) |
+| unions | `enum` | native. Rust stores the tag in unused bits where it can. | [2](lld/02-values.md#4-absence-and-unions) |
+| absence | `Option` | native | [2](lld/02-values.md#4-absence-and-unions) |
+| releases that a program can see | a written call for each step of the plan of `Program` | `Drop` of Rust has another order for fields, elements and captures, and cannot fail (R4). Written releases cost the same (R5). | [3](lld/03-loans-and-releases.md#7-releases) |
+| all other values | released by Rust | nobody can see when | [3](lld/03-loans-and-releases.md#7-releases) |
+| the release of a type that can contain itself | a loop with a list of pending work, never nested calls | A chain of any length can be released. Nested `Drop` ends the native stack at 1,000,000 nodes. 20 ns for each node, against 30 ns with `Drop` (R5). | [3](lld/03-loans-and-releases.md#9-deep-structures) |
+| a loan as an input | a reference: `x: &T`, `x: &mut T` | native, and the optimizer uses it | [3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets) |
+| a loan for reading of a number | the value | nobody can change the place meanwhile, and a number has no address that a program can see | [3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets) |
+| any other loan in a variable, a field, a capture, a result | `*const T`, `*mut T` | The borrow checker refuses 7 of 13 programs that are proved (R1). A reference that is kept would promise what the language does not. Raw pointers cost the same (R3). | [3](lld/03-loans-and-releases.md#2-the-forms-of-a-loan) |
+| errors | `Result<T, Failure>` with the failure in a block | 17 ns when it fails, against 1,728 ns for a panic (R6) | [4](lld/04-functions.md#11-errors) |
+| a panic of a library | the program ends | part 14 of the specification | [5](lld/05-tasks-and-threads.md#11-an-entry-that-waits) |
+| async functions | `async fn` of Rust | native. A call that is awaited at once needs no block. 22 ns for a wait through 12 levels (R8). | [5](lld/05-tasks-and-threads.md) |
+| generators | an async block that is asked for the next item | `gen` blocks of Rust are not stable. The optimizer removes the block completely in a loop (R10). | [5](lld/05-tasks-and-threads.md#7-sequences) |
+| constants of numbers and texts, also in classes, arrays and unions | `const` and `static` | native | [2](lld/02-values.md#11-constants) |
+| constants with lists or maps | `LazyLock` | native | [2](lld/02-values.md#11-constants) |
+| interface values | `dyn Trait` | native | [4](lld/04-functions.md#7-interface-values) |
+| the runtime | a crate, `tsonic_runtime` | native. Cargo builds it once and gives one version to the program and to every library. | [1](lld/01-output.md#7-runtime) |
+
+**Forms of our own**
+
+| Own form | Native type not used | Reason |
+| --- | --- | --- |
+| `Failure` | `Box<dyn Error>` | It has the place in the source, which an uncaught error has to print, and the mark of a task that is closed (R7). |
+| `Text` | `String`, `Arc<str>` | A text of the language is copied often and never changes. A copy of `String` makes a block: 9 to 14 ns against 3.6. A literal needs no block: 0.7 ns against 9.0 (R12). `Arc<str>` makes a block for a literal and cannot be extended in place. |
+| `Function` | `Box<dyn FnMut>` | A capture that is changed needs `&mut self`, but a copy of the two pointers has to be possible for a loan. `Box` drops captures in another order and cannot fail. The speed is the same (R13). |
+| `Block` | `Box` | A loan into an object has to stay right when its owner moves. For `Box` this is undefined (R2). |
+| `Map`, `Set` | `HashMap`, `BTreeMap` | Part 18, section 3, of the specification: the order in which keys were added (R14). |
+| `Shared`, `Weak` | `Rc`, `Arc` | They cannot release a value whose release can fail. One type has both kinds of count: 1.1 and 4.0 ns (R15). |
+| `Mutex` | `std::sync::Mutex` | A second lock by its owner is an error of the language. The lock inside is that of `std` (R15). |
+| the loop of a thread, tasks | `tokio` | A closed task has to run its finalizers, and an error of them has to arrive at the one who closes. `tokio` drops a task. A wait through 12 levels takes 22 ns with ours and 101 ns with `tokio` (R8). |
+| floats as text | `{}` | Part 18, section 1, fixes the notation. Rust writes `0.0000001` for `1e-7` (R11). |
+| engine for patterns | the crate `regex` | It has no backreferences and no looking ahead or behind. |
+
+**When a form of our own can go.** At each new version of Rust look at: `gen` blocks, raw pointers as receivers of `dyn` methods, a pattern that gives a raw pointer, and an asynchronous `Drop`. A switch needs the same results in the tests and the row of the measurement again.
+
+## 4. What the platform does not give
+
+These differences are not reported by Rust. Each has one owner here and tests of its own.
+
+| Difference | What we do | Owner |
+| --- | --- | --- |
+| **A reference is a promise** that nothing else reaches the place. A wrong promise is undefined behaviour, also where the program looks right (R2). | References exist only as inputs for one call. The rules G1 to G8 have one owner each. | [part 3](lld/03-loans-and-releases.md#5-rules-for-loans) |
+| **A variable ends with its block**, whether or not a raw pointer to it is still used. | A variable stands in a block that contains every use of each loan of it. | `emit/slots/variable` |
+| **`Drop` runs again** if a place behind a pointer is assigned after its value was taken. | A place that is empty is filled with `write`, not with `=`. | `emit/operations/transfer` |
+| **No address for what is inside of an `Option` or an enum** (R19). | one function of the runtime for `Option`, one generated function for each arm of an enum | `runtime/storage/place`, `emit/types/variant` |
+| **`as` from a float to an integer saturates** (R11). | our check stands before it | `emit/values/number` |
+| **`+` can end the program** if the profile of the user has overflow checks. | `wrapping_add` and the others | `emit/values/number` |
+| **An index is checked with a panic.** | our check gives an error of the language; then an access without a check | `emit/values/place` |
+| **An async function holds each input again** at every level (R9). | a large input goes down as an address, because the caller waits | `layout/size` |
+| **A future that is dropped runs no finalizer** and gives no error (R7). | a task is closed by resuming it once with a mark | `runtime/async/task` |
+| **Raw pointers cannot go to another thread.** | the shared compiler has proved `Sendable`; the value is wrapped at the native call | `emit/adapters/foreign` |
+
+Native code must uphold the contract of its declaration.
+
+## 5. Limits and refusals
+
+A refusal has a code, a message and, where a source caused it, a site. The command resolves a site to a file, line and column. A version finding belongs to the settings of the package. An internal error is a defect of the compiler and never the answer to a correct program.
+
+| Code | When | Owner |
+| --- | --- | --- |
+| RUST_LINK | an external operation has no link or two, a crate has changed, a native file does not have the declared function, or a type lacks a trait that a parameter of a library needs | `libraries/native`, `selection/links` |
+| RUST_EXPORT | the selected functions are none, or two have one name in one module | `selection/exports` |
+| RUST_VERSION | there is no Rust, it is older than the pinned one, its format of signatures is not known, or `tsonic_runtime` has another version than the command | `command/describe` |
+| RUST_UNSUPPORTED | something that this target does not have yet. No finished version uses it. | `Refusal` of the shared compiler |
+
+**Limits of the platform**
+
+| Limit | Behaviour |
+| --- | --- |
+| crates cannot need each other in a circle | The whole program is one crate, because modules can, and an instance of a function of one package can have a type of another one. Cargo builds it with several processors, one for each part of a module (R16). |
+| the native stack ends at some depth | The program ends. Releases do not use it ([part 3](lld/03-loans-and-releases.md#9-deep-structures)), except for the close of a chain of tasks ([part 5](lld/05-tasks-and-threads.md#6-closing)). |
+| the future of an async function contains those of the functions that it awaits | A function that contains itself starts a task at the call that closes the circle ([part 5](lld/05-tasks-and-threads.md#3-tasks)). |
+| signatures of a crate can be read only with an unstable option (R18) | `RUSTC_BOOTSTRAP=1` for this one reading. A Rust whose format is not known is refused with RUST_VERSION if the program imports a crate. |
+| macros have no signature | they are left out of descriptions |
+
+Linux x64 is tested. macOS and ARM were not tried. Windows is not planned.
+
+## 6. State
+
+The design is being written. No code exists. [Work](../work.md) has the slices in their order.

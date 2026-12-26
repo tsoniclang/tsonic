@@ -1,0 +1,313 @@
+# 3. Loans and releases
+
+Which form a loan has in Rust, which rules this backend keeps for it, and how the plan of releases in `Program` is written. Who may lend, and when something is released, is decided by the shared compiler.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| `layout/loan` | the form of each loan; which types contain a loan for reading or for change | whether a loan is allowed |
+| `layout/release` | whether Rust may release a type by itself | the order of releases, which is in `Program` |
+| `emit/operations/transfer` | `Move`, `Copy`, `Borrow`, `Write` | |
+| `emit/values/place` | a place as an expression: field, element, arm, referent, payload; its address | |
+| `emit/slots/moved` | whether Rust follows a place, and moves out of it | |
+| `@program/targets/releases`, `@program/targets/exits` of the shared compiler | the lists of releases of a body without those that do nothing; the exits of each operation, and which releases can fail | what this target adds: the types of `layout/release`, and the places of `emit/slots/space` |
+| `emit/slots/plan` | builds both for a body, with everything else that is known about it before it is written | |
+| `emit/slots/space` | which slots are in a `Space` | |
+| `emit/slots/variable` | the block in which each variable is declared: the innermost one with every use of the slot and of each loan that can come from it. A release that runs behind a finalizer is a use there. | |
+| `emit/slots/mention` | these uses | |
+| `layout/step` | which types are released by steps ([section 9](#9-deep-structures)) | |
+| `emit/control/scope` | which releases belong to each way out: the end of a scope, `return`, `break`, `continue`, an error | |
+| `emit/control/handler` | the labelled blocks around statements that release the same when they fail | |
+| `emit/releases/release` | the statements of a list of releases | when a list applies |
+| `emit/releases/ending` | how one value ends | |
+| `emit/releases/flags` | an owner that is there only on some ways | when the flag changes: `flags` in `Program` |
+| `runtime/storage/place`, `runtime/storage/space` | addresses that Rust has no expression for, and taking from and filling a place that Rust does not follow | |
+
+## 2. The forms of a loan
+
+| Form | Rust | Reads | Changes |
+| --- | --- | --- | --- |
+| value | the type itself | the value | no |
+| reference | an input `x: &T` | `*x` | no |
+| reference for change | an input `x: &mut T` | `*x` | yes |
+| pointer | `*const T` | `*p` | no |
+| pointer for change | `*mut T` | `*p` | yes |
+| view of a slice | `&[T]`, `&mut [T]` as an input, else `*const [T]`, `*mut [T]` | elements | as its type says |
+| loan of a union | a pointer that can be null, or the enum of the loans of its arms ([section 4](#4-loans-that-can-be-missing)) | after a test | no |
+
+**Why raw pointers.** A reference in a variable is a promise to the Rust compiler for as long as it is used: nothing else changes the place, and with `&mut` nothing else reads it. The rules of the language are finer. The borrow checker refuses 7 of 13 programs that the shared compiler has proved, for example two elements of one list (R1). A raw pointer promises nothing. It costs the same: the sum of a list takes 0.034 ns for each element in both forms (R3).
+
+**Why references as inputs.** For the time of one call the promise is right, because the shared compiler has proved that the inputs of a call do not overlap where one of them is for change. The optimizer uses it. It is also what a programmer writes.
+
+**What Miri checks.** Rust has not decided its rules for references and pointers. There are two proposals, Stacked Borrows and Tree Borrows. The rules of [section 5](#5-rules-for-loans) are defined in both (R2, R19), and the tests run in both.
+
+**Structs that contain loans** have pointers as fields. They need no lifetime and no parameter:
+
+    pub struct View { pub from: *const Image, pub count: *mut i32 }
+
+## 3. Which form a loan gets
+
+The form depends on the closed type and on the access. It is the same in a variable, a field, a capture, a result and a slot of a table.
+
+| Type | Loan for reading | Loan for change |
+| --- | --- | --- |
+| number, `boolean`, `Index<N>`, a union of only these and `null` | the value | pointer |
+| other union | loan of a union ([section 4](#4-loans-that-can-be-missing)) | pointer to the whole union |
+| `Slice<T>` | view | view |
+| function | the two pointers of the value ([part 4](04-functions.md#6-function-values)) | pointer to the variable with the value |
+| interface | `*const dyn Shape` | pointer to the variable with the value |
+| a loan, such as the content of a variable of the type `borrow<T>` or `mut<T>` | the same loan, for reading | pointer to the variable |
+| everything else | pointer | pointer |
+
+| Where the loan is | A pointer of this table is there |
+| --- | --- |
+| input of a function | a reference: `x: &T`, `x: &mut T`, `x: &[T]` |
+| input of an async function or a generator | a pointer. Its body goes on after the call has returned, so the time of one call is over. |
+| slot that names a place whose way is fixed | nothing: every use is written as the place itself |
+| any other slot, result of a function, field, capture, item of a list | a pointer |
+| input of a library | what the library declares ([part 6](06-libraries.md#5-forms)) |
+
+**Why a loan of a number is its value.** Nobody can change the place while the loan for reading lives, and a number has no address that a program can see.
+
+**A slot that names a place.** A temporary gets a loan and keeps it while it is there, so nothing can replace that place. If the way to the place has only fields and an input, the temporary has no variable. `x += 1` is such a loan in core, and `*x = x.wrapping_add(1)` in Rust.
+
+**Every other slot with a loan has a variable, also a local variable of the program:**
+
+    export function go(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }
+
+    pub unsafe fn go(a: &mut i32) {
+        let p: *mut i32 = &raw mut *a;
+        *p = 5;
+    }
+
+**At a call** a pointer becomes a reference and ends with the call: `scale(&mut *p, 2)`. A place in a variable is lent as `&mut tx`. An input that is a reference is lent on as `&mut *a`.
+
+**A loan of a loan.** A place that holds a pointer is read through it, so a loan of `p` for the place that it refers to is the same pointer. Only a loan for change of the variable itself, such as `mut<borrow<T>>` inside of an environment, is a pointer to a pointer.
+
+## 4. Loans that can be missing
+
+A loan for reading that can be missing is a loan of a union with `null`. **The loan for reading of a union is the union of the loans of its arms.** It does not refer to the stored union:
+
+| Union | Loan for reading |
+| --- | --- |
+| `int32 \| null` | `Option<i32>`, the value |
+| `V \| null` | `*const V`, which is null for absence |
+| `Shape \| null` with an interface, or a function type | `Option` of its loan, 16 bytes |
+| `A \| B`, `A \| int32` | `Union_1_Loan`, an enum with the loan of each arm |
+| `A \| B \| null` | `Option<Union_1_Loan>` |
+
+    function find(m: Map<string, Row>, k: string): borrow<Row | null, m> { return m.get(k); }
+
+    pub unsafe fn find(m: &Map<Text, Row>, k: &Text) -> *const Row { m.get(k) }
+
+- **From `V` to `V | null`** nothing happens: the pointer is the same, and it is never null for a `V`. After the test `=== null` the loan of `V` is the pointer again.
+- **It is made** from a stored union by a `match` for reading: `Union_1::lent(p)` gives the enum of the loans, and `optional(p)` the pointer to what is inside of an `Option`, or null. The arm cannot change while the loan lives. A loan of `V | null` made from a loan for change of the whole place is made in the same way.
+- **`Widen` of a loan** to a union with more arms is a `match` that gives the same loan as another arm. So the address of the object stays: two loans of one object are equal, and `x.n.store(5)` on an `Atomic` behind `x: A | B` changes the object itself.
+- **A test** asks for the arm of the loan, or `is_null()`.
+- As an input, a pointer that can be null and a `Union_1_Loan` have the same form as everywhere else, not a reference.
+- A record, an array or a slice with a union inside is lent as a whole and never widened. The loan of the union is made when the field or the element is lent.
+
+`mut<V | null>` is something else: through it `null` can be stored. It is a pointer for change to the whole place, `*mut Option<V>`, and cannot be widened. A loan for change that can be missing does not exist in the language.
+
+**A walk along a chain** shows both:
+
+    let p: mut<Node | null> = head;
+    while (p !== null) { p.value += 1; p = p.next; }
+
+    let mut p: *mut Option<Block<Node>> = head;
+    while (&*p).is_some() {
+        let node = (*inside(p)).at();
+        (*node).value = (*node).value.wrapping_add(1);
+        p = &raw mut (*node).next;
+    }
+
+It takes 1.01 ns for each node, and with references by hand 1.25 ns (R19).
+
+## 5. Rules for loans
+
+The shared compiler has proved that the loans of a program are right. Rust checks nothing about raw pointers, and it trusts every reference. So the output keeps to the proof by these rules. Each has one owner in the code. No pass reads the finished statements again: it would have to repeat the decisions of the owners from their results.
+
+| | Rule | Owner | Shown by |
+| --- | --- | --- | --- |
+| G1 | A loan is made only by a `Borrow` of core or by an operation that lends, with the access that it states: `&raw const place`, `&raw mut place`, or a function of the runtime for an element and for what is inside of an `Option` or an enum. No other code of the output casts a pointer. | `emit/values/place`; `emit/types/environment` and `emit/types/interface` for the type behind a function value and an interface value. No name for a cast stands in another file. | structure |
+| G2 | A reference is written only as an input at a call. It is never the value of a variable, a field or a result. | `emit/operations/call`, `emit/adapters` | the type of the row in `tree`, structure |
+| G3 | The order of core stays. An operation runs later than in core only as an operand of another one, and only if `nesting` allows it. A release stands at the edge that `Program` names, and in its order. | `emit/frame/source` asks `nesting`, `emit/slots/plan` and `emit/frame/frame` write what it says | cases |
+| G4 | The loans of one call stay loans of this one call. The proof that they do not overlap holds for the call. So an operation that changes something is never written inside of the inputs of another one that has a loan of it. | `nesting` | cases |
+| G5 | If two inputs of a call are places in one variable and one of them is for change, each is made from its own address: `swap(&mut *at_mut(&raw mut row, i), &mut *at_mut(&raw mut row, j))`. Two fields need this only if Rust cannot see that they are apart. | `emit/operations/call`; Rust refuses the call without it | every build |
+| G6 | The variable of an owner stands in a block that contains every use of each loan that can come from it. | `emit/slots/mention` with `LoanFlow`, `emit/slots/variable` | memory |
+| G7 | An object that a loan can point into while its owner moves is in a `Block`, a `Vec`, a `Shared` or another block that is not `Box`. | `layout/block` | memory |
+| G8 | A place behind a pointer whose value was taken gets its new value with `fill`. | `emit/operations/transfer` | memory |
+
+**What replaces each check that Rust does not make.** A source error stops verification. A contradiction in a checked program stops emission.
+
+| Property | Check and owner | Evidence |
+| --- | --- | --- |
+| Two inputs cannot overlap when one changes the other | `verify/loans` of the shared compiler checks access to the reached regions at the call. G4 and G5 preserve the call boundary and the order of access. | `loans/exclusive-access`, `loans/argument-order`, `lists/exchange` |
+| A move cannot invalidate a live loan | The same verifier checks moves, writes and releases against loans with later uses. G3 preserves the order. | `loans/exclusive-access`, programs: `holes` |
+| A loan cannot outlive its place | `verify/retention` rejects an origin that cannot be handed over. `LoanFlow` carries origins through widening. G6 gives each owner a block that is long enough. | `loans/constant-choices`, programs: `lent` |
+| A value cannot be used after its end | `verify/ownership` and `verify/release`; for a variable also Rust | programs: `holes`, `closing`, `fault` |
+| A slot in a `Space` has a value on every read | the same checked transfers; `emit/slots/store` selects the storage | runtime: `space`, programs: `holes` |
+| An environment lives through the last call | `Stays.inside`, and G6 for the `Space` with the environment | cases: `closures` |
+| A passed function cannot leave a dangling capture | `verify/retention`; an owned environment follows the release plan | programs: `foreign` |
+
+Every one of these programs runs in Miri with both models, which reports a use of memory that has ended, a wrong promise of a reference, a read of a place without a value, and a block that nobody has given back.
+
+The bounds of these guarantees matter. Neither compiler can validate the `unsafe` parts of a native file or of the runtime. The runtime has tests of its own in Miri. A native file has the contract of its declaration.
+
+## 6. Moves, stores and exchange
+
+| Operation | Output |
+| --- | --- |
+| `Move` of an owned variable | `x`. Rust knows then that the variable is empty. |
+| `Move` out of a field of a variable | `x.field`. Rust follows this too, and frees the other automatic fields at the end of the block. |
+| `Move` out of an element, of an arm or from behind a pointer | `take(address)`, which reads the value and leaves the place empty |
+| `Write`, first | `let x = v;`, or `x = v;` if the variable is declared before |
+| `Write`, replacement of an automatic value | `x = v`, `*p = v`. Rust frees the old value. |
+| `Write`, replacement of a planned value | the new value into a name, release of the old one, then the store. If the release can fail, its error waits, the new value is written, and then the error goes on. |
+| `Write` into a place that is empty | `x = v` for a variable and its fields. Behind a pointer `fill(address, v)`, because `=` would free what is not there. |
+| `replace(place, value)` | `exchange(address, v)` of the runtime: the old value is the result |
+| `exchange(i, j)` | [part 2](02-values.md#6-lists-and-slices) |
+
+A planned value behind a pointer is taken by its release, so the store after it is always `fill`. Its automatic fields went with it.
+
+## 7. Releases
+
+**What Rust releases and what we do.**
+
+| Group | Types | In Rust |
+| --- | --- | --- |
+| nothing to do | numbers, `boolean`, loans, arrays and classes of these | `Copy` |
+| automatic | text, lists, maps and `Shared` of values without a hook; classes, records, unions and arrays of these | Rust frees them at the end of their block, on every way out |
+| of a library | structs of a crate, such as a file or a lock | the type as it is. Its `Drop` is right, but the plan says when: `drop(file)` stands where the release is due. |
+| watched | `Shared<T>` without a planned part, if the program has a `Weak<T>`, which sees when the last owner ends | `drop(x)` where the plan says |
+| planned | everything whose release runs a function of the program, can fail, or releases a part that is planned, watched or of a library; every type that can contain itself ([section 9](#9-deep-structures)); tasks, sequences, guards; interfaces, because an owned value has its object in a block; function types of which some value in the program owns something | a struct without `Drop`, with a function `release` |
+
+For the planned group the moment and the order are part of the language, and `Drop` of Rust has another order for fields, elements and captures, and for a variable that is filled late (R4). It also cannot give an error. For the automatic group nobody can see the moment. Rust frees at the end of the block, as in a program by hand. A value that is replaced is freed at once.
+
+**A type is planned as a whole.** If one closure of a function type owns something, every value of this type has a release. If the shared compiler knows the function of a value, its environment is ended directly.
+
+**The release function of a type** follows `Cleanup`: the hook with a loan of the whole value, then the parts in their order. It takes the value:
+
+    class Tx { id: int32; log: Log; name: string; @drop close(): void { … } }
+
+    impl Tx {
+        pub unsafe fn release(mut self) -> Result<(), Failure> {
+            let mut pending = None;
+            if let Err(next) = Tx::close(&mut self) { pending = Some(next); }
+            if let Err(next) = Log::release(self.log) { pending = Some(next); }
+            finish(pending)
+        }
+    }
+
+`name` is automatic, and Rust frees it at the end of the function, because `self` is a variable. For a union it is a `match` with a line for each arm that has something to release.
+
+**What Rust checks.** A release takes the value, so a second release or a later use of the variable is an error of `cargo build` (E0382). A release that was forgotten is not an error for Rust. The tests find it by the order of releases that each program writes, and by the memory that Miri finds left.
+
+**Lists.** The plan comes from `Program`. A list of releases is written at each way out of its scope: the end of the block, before `return`, `break` and `continue`, and in the handler of a failure. Releases of automatic values are left out.
+
+    export function save(items: int32[]): int32 {
+        const tx = new Tx(1);
+        const count = write(tx, items);
+        return count;
+    }
+
+    pub unsafe fn save(items: &Vec<i32>) -> Result<i32, Failure> {
+        let mut tx = Tx::new(1);
+        let count: i32;
+        'ok_1: {
+            let failure = 'failed_1: {
+                count = match write(&mut tx, items) { Ok(value) => value, Err(failure) => break 'failed_1 failure };
+                break 'ok_1;
+            };
+            Tx::release(tx)?;
+            return Err(failure);
+        }
+        Tx::release(tx)?;
+        return Ok(count);
+    }
+
+- **Two labels** and no `Result` of the block: Rust then follows exactly which variables have a value on each way (R5). The costs are those of `Drop`: 5.47 ns against 5.49.
+- If nothing has to be released on failure, the call is `write(&mut tx, items)?`. Most calls have this form.
+- Operations one after the other that have the same list on failure share one group. The list of a failure has the releases of all scopes up to the next `try` of the program, the inner scope first. A variable that is declared in such a group and used behind it is declared before the group. A statement with blocks of its own is not part of a group: its blocks have groups of their own.
+- An error of the plan inside of a release goes on as the language says: here `Tx::release(tx)?` gives the later error and drops the earlier one.
+- Two operations with different lists are never in one statement: the first one gets a name. An owner that a list names always has a variable.
+- **Owners in inputs.** Until every input has succeeded, the earlier owners remain where the release list for a failed input names them. Only then does the operation take them ([part 4](04-functions.md#4-order-of-reading)).
+- **A way through a finalizer of the program.** A list ends at the next finalizer around the operation. The rest of it is written behind the finalizer ([part 4](04-functions.md#11-errors)).
+- A list belongs to an edge of an operation: `completed`, `failed`, `closed`, `left`, `released`, and `yes`, `no`, `ended` for those that branch. `emit/releases/release` takes it from the edge and never works it out.
+- **`closed` and `failed`.** A task that is closed goes on with a failure that has the mark ([part 5](05-tasks-and-threads.md#6-closing)). So both edges take the same way through the output, and handlers of the program let the marked one pass. The list of `closed` is the lists of `failed` at each handler on this way, one after the other. `emit/control/scope` compares them and stops with an internal error if they differ.
+- **A result that nobody gets.** If a release fails on the way of a `return`, the caller gets the error, and the result that is already stored has to be released. The exit `(return, released)` has a list of its own for this, written in the handler around the releases of the scopes that are left.
+
+**Flags.** An owner that is there only on some ways is kept in a `Space` beside a `bool`. The facts `flags` say when the `bool` changes, and a release reads it. For automatic values none is needed: Rust has flags of its own for variables.
+
+**A `Space`** is storage for one value that Rust does not follow: `MaybeUninit<T>` with `at`, `fill` and `take`. A slot is in one if a flag belongs to it, if a part is moved out by an address and the plan releases the rest, if the object of a constructor is filled with other operations in between, or if it has the environment of a closure. For everything else a variable of Rust is enough, also for a field that is moved out, because Rust follows fields of variables. An automatic value in a `Space` has a release in the plan, which `Program` marks `plain`.
+
+**A call that never ends** has the type `!`, and Rust knows that nothing follows it. An owner that is still there is not an error.
+
+**What a panic would do.** No generated code panics, and a panic of a library ends the program ([part 5](05-tasks-and-threads.md#11-an-entry-that-waits)). So no release runs twice or at the wrong time because of one.
+
+## 8. Releases that fail
+
+**One run of releases.** `emit/releases/ending` writes the steps for a scope, several scopes on the same exit, fields or captures in the order of the plan. Each step occurs once. A step that cannot fail is a plain call. If only the last step can fail, its error goes on directly. Otherwise each step that can fail keeps its error, and the last one wins:
+
+    let mut pending = failure;                       // the error of the body, or None without one
+    if let Err(next) = Tx::release(b) { pending = next; }
+    close(&mut a);                                   // cannot fail
+    return Err(pending);
+
+If the failure of the body has the mark of a close, the new error takes it: `pending = next.after(&pending)`. The function is written only in async functions and generators ([part 5](05-tasks-and-threads.md#6-closing)).
+
+The loops of the runtime over elements keep the last failure in the same way.
+
+## 9. Deep structures
+
+A chain of any length can be released: the release of a type that can contain itself uses no native stack that grows with the depth. Order, "exactly once" and errors are those of nested releases. The rule holds for every target. Rust's own `Drop` ends the stack at 1,000,000 nodes (R5).
+
+**Which types.** `Releasing.group` of `Program`: a release of `A` releases a `B`, through a field, an arm, an element, an owned capture, the class behind an interface value, or the value of a `Shared`. Types that lead back to each other are one group. **Every type of a group is planned**, also without a hook, because Rust's own `Drop` would call itself. The plan of `Program` lists these releases too and marks them `plain`. For all other types a plain release is left to Rust.
+
+**The form.** `emit/releases/step` writes for each type of a group a step function into `tsonic_types.rs`. `Releases` of the runtime has the current address, step function and part, and a list of what is still to be done. A step does the work of one part. If this part is of the same group, it puts an entry into the list instead of calling:
+
+    unsafe fn step_Node(releases: &mut Releases) -> Result<(), Failure> {
+        let place = releases.at::<Node>();
+        if releases.part == 0 {
+            releases.again(1);                                              // what comes after the hook, also if the hook fails
+            Node::close(&mut *place)
+        } else {
+            drop(take(&raw mut (*place).name));
+            releases.into(&raw mut (*place).next, step_Option_Block_Node);  // the block is freed after what is in it
+            Ok(())
+        }
+    }
+
+    impl Node { pub unsafe fn release(self) -> Result<(), Failure> { release_steps(self, step_Node) } }
+
+- `release_steps` of the runtime is the loop: it takes the last entry, calls its step, keeps the last error, and frees a block when its entry is done.
+- **Order.** The entry for the rest of a value is under the entries of the part that is being released. So a part is complete before the next one begins. That is the order of nested calls.
+- A list is an entry whose part is the number of elements that are left, from the last to the first. An array, a map, a union and a `Shared` work in the same way with functions of the runtime.
+- An entry is an address, the address of a step function and a part: 24 bytes. A step function can name itself, so no numbers are needed.
+- **An interface value or a function value** in a group has its step in its own table ([part 4](04-functions.md#6-function-values)).
+- **A part of another group or of none** is released by a call, as everywhere else. A release that a hook starts comes from outside of the group and has a list of its own.
+- **A container of planned values**, such as a list of lists of values with a hook, gets the release function of its element: `release_list(list, Row::release)`. It needs no steps outside of a group.
+- **Closing a chain of tasks** is not a release of this kind. It runs bodies of the program, and each body is a call ([part 5](05-tasks-and-threads.md#6-closing)).
+
+By steps a node takes 19 to 20 ns, and by nested `Drop` 30 ns (R5).
+
+## 10. What the platform releases by itself
+
+- Texts, lists of automatic values and other types with a form of the language, at the end of the block of their variable. A value that is replaced is freed at the store.
+- Structs, enums, arrays and `Option` of these, field by field.
+- The automatic locals and the inputs of an async function, when its future ends or is dropped.
+- Everything else is released by the plan. Rust has no collector and no finalizer that could do more.
+
+## 11. Tests
+
+| Proof | Group |
+| --- | --- |
+| only the owners of G1 write an address or a cast, and references are written only as inputs | structure |
+| loans in locals, results, fields and unions (sections 2 to 6), closures made in a round of a loop, the order of releases on every way out, errors of releases | cases: `loans`, `closures`, `failure`, `unions` |
+| the same cases in Miri with both models, and no block that is left | memory |
+| a loan of a temporary that leaves its block, and a field that gets a value after its value was moved out | programs: `lent`, `holes` |
+| owners of a library in a local, a list and a class, whose last use is before the end of their scope | command |
+| a weak owner that sees the end of the last owner | programs: `weak` |
+| 300,000 values inside of each other: through the last part and the first, a list, a map, a union, an interface value, an environment and a `Shared` | programs: `deep` |
+| a function with many owners: the size of the output grows linearly | output |
