@@ -2,8 +2,8 @@ import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { BuiltInTarget } from "@core/operations/call";
 import { Find } from "@core/operations/compute";
-import type { OperationId } from "@core/operations/operation";
-import { is, type uint32, type mut } from "@platform/core";
+import type { OperationRow, OperationId } from "@core/operations/operation";
+import { type borrow, is, type uint32, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude,
     builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
@@ -40,7 +40,7 @@ export function mapFunction(program: Program, target: BuiltInTarget, policy: uin
 }
 
 export function find(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Assign | null {
-    const operation = code.body.rows.operations.at(id);
+    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (!is<Find>(row)) return null;
     const map = place(tree, frame, program, code, new Access(row.map, false, false));

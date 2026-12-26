@@ -1,7 +1,7 @@
-import type { OperationId } from "@core/operations/operation";
+import type { OperationRow, OperationId } from "@core/operations/operation";
 import type { Verified } from "@core/bodies/verified";
 import { Arithmetic, Compare, Convert, Not, Unary } from "@core/operations/compute";
-import { is, type mut } from "@platform/core";
+import { type borrow, is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Place } from "@core/storage/place";
 import { Id } from "@base/identity/id";
@@ -18,7 +18,7 @@ import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight, arithmetic, checked, convert, relation, single } from "../values/number.js";
 
 export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Assign | null {
-    const operation = code.body.rows.operations.at(id);
+    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (is<Unary>(row) || is<Convert>(row)) {
         const value = operand(tree, frame, program, code, is<Unary>(row) ? row.operand : row.operand);

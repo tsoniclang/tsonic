@@ -1,3 +1,4 @@
+import type { Operation } from "@core/operations/operation";
 import { wholeSlot } from "@core/bodies/fillers";
 import { kindString } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
@@ -11,7 +12,7 @@ import type { Block } from "@core/storage/block";
 import type { Constant } from "@core/storage/constant";
 import { ArmStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
-import { is, type mut } from "@platform/core";
+import { type borrow, is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { opAdd } from "@syntax/tokens/operators";
 import { builtGet, builtPut } from "@types/builtins/operations";
@@ -25,8 +26,8 @@ import { clear, Extension, once, uses } from "./append.js";
 import { taken } from "./operand.js";
 
 function sameKey(code: Verified, a: PlaceId, b: PlaceId): boolean {
-    const x = code.body.rows.places.at(a);
-    const y = code.body.rows.places.at(b);
+    const x: borrow<Place> = code.body.rows.places.at(a);
+    const y: borrow<Place> = code.body.rows.places.at(b);
     const l = x.root;
     const r = y.root;
     if (!is<Id<Slot>>(l) || !is<Id<Slot>>(r) || !l.same(r) || x.steps.count !== y.steps.count) return false;
@@ -38,11 +39,11 @@ function sameKey(code: Verified, a: PlaceId, b: PlaceId): boolean {
 function fallback(ending: Ending, code: Verified, branch: Choose, old: Id<Slot>, sum: Arithmetic): Id<Constant> | null {
     if (branch.yes.count !== 2 || branch.no.count !== 1) return null;
     if (!clear(ending, code, branch.yes, 2) || !clear(ending, code, branch.no, 1)) return null;
-    const extract = code.body.rows.operations.at(code.body.rows.operation(branch.yes, 0)).operation;
-    const hit = code.body.rows.operations.at(code.body.rows.operation(branch.yes, 1)).operation;
-    const miss = code.body.rows.operations.at(code.body.rows.operation(branch.no, 0)).operation;
+    const extract: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(branch.yes, 0)).operation;
+    const hit: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(branch.yes, 1)).operation;
+    const miss: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(branch.no, 0)).operation;
     if (!is<Move>(extract) || !is<Write>(hit) || !is<Write>(miss)) return null;
-    const arm = code.body.rows.places.at(extract.place);
+    const arm: borrow<Place> = code.body.rows.places.at(extract.place);
     const root = arm.root;
     if (!is<Id<Slot>>(root) || !root.same(old) || arm.steps.count !== 1) return null;
     if (!is<ArmStep>(code.body.rows.steps.at(code.body.rows.pool.at(arm.steps, 0)))) return null;
@@ -60,14 +61,14 @@ function fallback(ending: Ending, code: Verified, branch: Choose, old: Id<Slot>,
 
 export function update(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
     if (block.count < 9) return null;
-    const sum = code.body.rows.operations.at(code.body.rows.operation(block, 7)).operation;
+    const sum: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 7)).operation;
     if (!is<Arithmetic>(sum) || sum.fails || !sum.operator.same(opAdd) || !sum.policy.same(modeWrapping)) return null;
     const delta = sum.right;
     if (!is<Id<Constant>>(delta)) return null;
-    const dst = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
-    const key = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
-    const src = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
-    const read = code.body.rows.operations.at(code.body.rows.operation(block, 3)).operation;
+    const dst: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
+    const key: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+    const src: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
+    const read: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 3)).operation;
     if (!is<Borrow>(dst) || !dst.access.mutable() || !is<Copy>(key) || key.written || !is<Borrow>(src) || !src.access.read()) return null;
     if (!is<Copy>(read) && !is<Borrow>(read)) return null;
     if (is<Copy>(read) ? read.written : !read.access.read()) return null;
@@ -77,10 +78,10 @@ export function update(tree: mut<Tree>, ending: Ending, program: Program, code: 
     const source = wholeSlot(code.body.rows, src.place);
     if (map === null || source === null || !source.same(map)) return null;
     if (!sameKey(code, key.place, is<Copy>(read) ? read.place : read.place)) return null;
-    const get = code.body.rows.operations.at(code.body.rows.operation(block, 4)).operation;
-    const test = code.body.rows.operations.at(code.body.rows.operation(block, 5)).operation;
-    const branch = code.body.rows.operations.at(code.body.rows.operation(block, 6)).operation;
-    const put = code.body.rows.operations.at(code.body.rows.operation(block, 8)).operation;
+    const get: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 4)).operation;
+    const test: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 5)).operation;
+    const branch: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 6)).operation;
+    const put: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 8)).operation;
     if (!is<Call>(get) || !is<Test>(test) || !is<Choose>(branch) || !is<Call>(put)) return null;
     const arg = is<Copy>(read) ? read.result : read.result;
     if (get.inputs.count !== 2 || !uses(code, get, builtGet, 0, src.result) || !uses(code, get, builtGet, 1, arg)) return null;

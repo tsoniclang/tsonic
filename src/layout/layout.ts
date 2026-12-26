@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import type { DeliveryKey } from "@core/storage/key";
 import type { IdList } from "@base/identity/list";
 import { TypeContents } from "@program/types/type-contents";
@@ -90,7 +91,7 @@ export class Layout {
             if (contents.reads(type) || contents.changes(type)) loans.replace(i, 1);
             // A native lifetime bound needs a proof even for an erased
             // pointer. An external type can supply its own explicit marker.
-            const row = program.rows.classLayout(type);
+            const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
             if (loans.at(i) !== 0 || contents.functions(type) || contents.interfaces(type) ||
                 (row !== null && row.form.external !== null) || kind.same(kindSlice) ||
                 kind.same(kindTask) || steps(kind)) local.replace(i, 1);

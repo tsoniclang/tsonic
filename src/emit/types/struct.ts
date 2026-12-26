@@ -1,6 +1,7 @@
+import type { Instance } from "@core/bodies/function";
 import { localField } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
-import { FieldPart } from "@core/storage/layout";
+import { type Cleanup as CleanupRow, type ClassLayout, FieldPart } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { moduleName } from "../../selection/modules.js";
@@ -8,7 +9,7 @@ import { functionName } from "../../selection/names.js";
 import { Cleanup } from "../../tree/item.js";
 import { Address, type Expression, Field, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, Refusal } from "@program/targets/refusal";
@@ -47,7 +48,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
             if (!variant(tree, program, type, forms, reach)) return unsupported("RUST", "union payload", null);
             continue;
         }
-        const layout = program.rows.classLayout(type);
+        const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
         const site = layout === null ? null : siteOf(program, layout.origin);
         const path = structs.path(i);
         if (path !== "") {
@@ -84,9 +85,9 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
 function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach: Reach, type: TypeId): Cleanup | Refusal | null {
     if (!layout.releasing.has(type)) return null;
-    const cleanup = program.rows.cleanup(type);
+    const cleanup: borrow<CleanupRow | null> = program.rows.cleanup(type);
     if (cleanup === null && layout.releasing.group(type) === null) return null;
-    const row = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.releasing.group(type) !== null;
     let body = new IdList<Statement>();
@@ -94,7 +95,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach:
     const hook = cleanup === null ? null : cleanup.hook;
     if (hook !== null) {
         if (reach.instances.at(hook.position) === 0) return null;
-        const instance = program.rows.instances.at(hook);
+        const instance: borrow<Instance> = program.rows.instances.at(hook);
         let inputs = new IdList<Expression>();
         inputs.append(tree.expressions.add(new Address(receiver, true, true)));
         const run = tree.expressions.run(inputs);

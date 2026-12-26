@@ -2,7 +2,7 @@ import { structPath } from "../layout/class.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
-import { type ImplicitlyCopyable, move, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -26,7 +26,7 @@ function nativeName(program: Program, type: TypeId): string {
         const item = nativeName(program, program.types.argument(type, 0));
         return item === "" ? "" : concat("Vec<", concat(item, ">"));
     }
-    const layout = program.rows.classLayout(type);
+    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
     if (layout !== null && layout.form.external === null) return structPath(type);
     const scalar = scalarType(kind);
     return scalar === null ? "" : scalar.name;

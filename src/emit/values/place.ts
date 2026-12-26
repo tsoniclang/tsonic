@@ -3,9 +3,9 @@ import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import type { Constant } from "@core/storage/constant";
-import { stepType, SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
+import { type Place, stepType, SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindInterface, kindUnion, kindList, kindSlice } from "@types/domains/domains";
 import { readPath } from "../../layout/view.js";
@@ -34,13 +34,13 @@ export class Access implements ImplicitlyCopyable {
 }
 
 export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, access: Access): Id<Expression> | null {
-    const path = code.body.rows.places.at(access.id);
+    const path: borrow<Place> = code.body.rows.places.at(access.id);
     const root = path.root;
     let value: Id<Expression>;
     let type: TypeId;
     let content: PassingMode = ownedPassing;
     if (is<Id<Slot>>(root)) {
-        const slot = code.body.rows.slots.at(root);
+        const slot: borrow<Slot> = code.body.rows.slots.at(root);
         value = tree.expressions.add(new Variable(frame.name(root)));
         if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
         type = slot.type;

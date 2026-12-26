@@ -26,7 +26,7 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     const target = row.target;
     const count = program.types.parameterCount(row.type);
     if (is<Id<InstanceKey>>(target)) {
-        const instance = program.rows.instances.at(target);
+        const instance: borrow<Instance> = program.rows.instances.at(target);
         const home = concat("crate::", concat(moduleName(instance.module), "::"));
         return new FunctionValue(arrowPath(row.type), concat(home, functionName(target)), count, invocationEffect(forms, instance));
     }

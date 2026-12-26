@@ -11,7 +11,7 @@ import { detach, Suspension } from "./control/suspend.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { Background, Advance, Start, Yield, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
-import type { OperationId } from "@core/operations/operation";
+import type { Operation, OperationRow, OperationId } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
 import { Split } from "@core/operations/split";
@@ -58,7 +58,7 @@ export class Writer {
         for (let i: uint32 = 0; i < block.count; i += 1) {
             const id = code.body.rows.operation(block, i);
             if (!code.reached(id)) return pruned(tree, out, i);
-            const row = code.body.rows.operations.at(id);
+            const row: borrow<OperationRow> = code.body.rows.operations.at(id);
             const op = row.operation;
             if (is<Copy | ArrayBuild | Call | Borrow>(op)) {
                 const rest = new Block(block.first + i, block.count - i);
@@ -115,7 +115,7 @@ export class Writer {
     }
 
     private marker(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, out: mut<IdList<Statement>>): Refusal | null {
-        const row = code.body.rows.operations.at(id);
+        const row: borrow<OperationRow> = code.body.rows.operations.at(id);
         const op = row.operation;
         if (is<Complete>(op) && tree.bindings.at(this.frame.name(op.object)).guarded !== 0) {
             out.append(tree.addStatement(new FilledObject(this.frame.name(op.object))));
@@ -128,7 +128,7 @@ export class Writer {
     }
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
-        const op = code.body.rows.operations.at(id).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
         if (is<Background>(op)) return detach(tree, this.frame, program, code, id.position);
         if (is<Start>(op) || is<Yield>(op)) {
             if (!this.frame.yields) return null;
@@ -166,7 +166,7 @@ export class Writer {
     }
 
     private control(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
-        const op = code.body.rows.operations.at(id).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
         if (is<Leave>(op)) {
             const exit = op.exit;
             if (is<BreakExit>(exit)) return exitLoop(exit.loop.position);

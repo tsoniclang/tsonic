@@ -1,6 +1,7 @@
+import type { Cleanup } from "@core/storage/layout";
 import type { Reach } from "@program/targets/reach";
 import { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
@@ -24,7 +25,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (lent === null) return false;
         loans.append(tree.variants.add(new Variant(armName(arm), lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
-        const cleanup = program.rows.cleanup(arm);
+        const cleanup: borrow<Cleanup | null> = program.rows.cleanup(arm);
         const hook = cleanup === null ? null : cleanup.hook;
         const release = layout.releasing.has(arm) && (hook === null || reach.instances.at(hook.position) !== 0);
         if (release) releases = true;

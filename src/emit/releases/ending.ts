@@ -13,7 +13,7 @@ import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Await, Leave, Protect } from "@core/operations/control";
-import type { OperationId, OperationRow } from "@core/operations/operation";
+import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
 import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
@@ -163,7 +163,7 @@ export class Ending {
         const target = route.to;
         while (block !== 0) {
             const id = new Id<OperationRow>(this.outline.owner(block) - 1);
-            const op = code.body.rows.operations.at(id).operation;
+            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
             if (is<Protect>(op) && block === this.outline.inside(id)) {
                 const handler = op.handler;
                 if (handler !== null) return this.frame.name(handler.error).position + 1;
@@ -241,7 +241,7 @@ export class Ending {
     }
 
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
-        const op = code.body.rows.operations.at(id).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
         const leaves = is<Leave>(op);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
         const closing = is<Offer>(statement);
@@ -296,7 +296,7 @@ export class Ending {
     private action(tree: mut<Tree>, code: Verified, id: OperationId, previous: uint32, statement: Statement | null): Id<Statement> | null {
         if (statement === null) return null;
         if (previous !== 0 && is<Store>(statement)) {
-            const op = code.body.rows.operations.at(id).operation;
+            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
             if (is<Write>(op)) {
                 const root = code.body.rows.places.at(op.place).root;
                 if (projected(code, op.place) || (is<Id<Slot>>(root) && tree.bindings.at(this.frame.name(root)).manual)) {

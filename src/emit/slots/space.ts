@@ -1,12 +1,12 @@
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import type { PlaceId } from "@core/storage/place";
+import type { Place, PlaceId } from "@core/storage/place";
 import { Detached, type Expression } from "../../tree/expression.js";
 import { passage } from "../control/finalizer.js";
 import { IdList } from "@base/identity/list";
 import type { Outline } from "@program/rows/outline";
 import type { Program } from "@program/rows/program";
-import type { OperationId } from "@core/operations/operation";
+import type { Operation, OperationId } from "@core/operations/operation";
 import { Begin, Complete } from "@core/operations/build";
 import { Write } from "@core/operations/transfer";
 import { FieldStep } from "@core/storage/place";
@@ -17,7 +17,7 @@ import { failure } from "@program/targets/exits";
 import { ByFlag, type Continuation, type ReleaseList, Release, type ReleaseStep } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import type { Slot } from "@core/storage/slot";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Releasing } from "@program/targets/releasing";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -53,7 +53,7 @@ export function manualSlots(code: Verified, releasing: Releasing, outline: Outli
     }
     delayedOwners(code, delayed, manual);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.rows.operations.at(id).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
         if (!is<Begin>(op)) continue;
         const fields = program.rows.fieldsOf(op.type);
         if (fields === null || fields.count === 0) continue;
@@ -77,17 +77,17 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): Uint32Vec
 }
 
 function contiguous(code: Verified, outline: Outline, start: OperationId, count: uint32, barriers: Uint32Vector): boolean {
-    const begin = code.body.rows.operations.at(start).operation;
+    const begin: borrow<Operation> = code.body.rows.operations.at(start).operation;
     if (!is<Begin>(begin)) return false;
     let current = start;
     for (let i: uint32 = 0; i <= count; i += 1) {
         if (barriers.at(current.position) !== 0 || code.facts.operations.at(current).previous !== null) return false;
         const next = outline.following(code.body.rows, current);
         if (next === null || !code.reached(next)) return false;
-        const op = code.body.rows.operations.at(next).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(next).operation;
         if (i === count) return is<Complete>(op) && op.object.same(begin.result);
         if (!is<Write>(op)) return false;
-        const path = code.body.rows.places.at(op.place);
+        const path: borrow<Place> = code.body.rows.places.at(op.place);
         const root = path.root;
         if (path.steps.count !== 1 || !is<Id<Slot>>(root) || !root.same(begin.result)) return false;
         if (!is<FieldStep>(code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0)))) return false;
@@ -132,7 +132,7 @@ export function guardedFields(program: Program, layout: Layout, type: TypeId): u
 }
 
 export function detached(tree: mut<Tree>, frame: Frame, code: Verified, place: PlaceId, value: Id<Expression>): Id<Expression> {
-    const path = code.body.rows.places.at(place);
+    const path: borrow<Place> = code.body.rows.places.at(place);
     const root = path.root;
     if (!is<Id<Slot>>(root)) return value;
     const binding = frame.name(root);

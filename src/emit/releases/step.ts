@@ -1,7 +1,7 @@
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
-import { FieldPart } from "@core/storage/layout";
-import { is, type mut, type uint32 } from "@platform/core";
+import { type Cleanup, FieldPart } from "@core/storage/layout";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
@@ -13,7 +13,7 @@ import type { Tree } from "../../tree/tree.js";
 export function schedule(tree: mut<Tree>, program: Program, releases: Releasing, type: TypeId, out: mut<IdList<Statement>>): boolean {
     const group = releases.group(type);
     const fields = program.rows.fieldsOf(type);
-    const cleanup = program.rows.cleanup(type);
+    const cleanup: borrow<Cleanup | null> = program.rows.cleanup(type);
     if (group === null || fields === null) return false;
     let used = zeros(fields.count);
     let parts = new IdList<Statement>();

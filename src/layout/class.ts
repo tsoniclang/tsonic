@@ -1,4 +1,5 @@
-import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import type { ClassLayout } from "@core/storage/layout";
+import { type borrow, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -8,7 +9,7 @@ export function structName(id: TypeId): string { return concat("T", decimal(id.p
 export function structPath(id: TypeId): string { return concat("crate::tsonic_types::", structName(id)); }
 
 export function identity(program: Program, id: TypeId): boolean {
-    const layout = program.rows.classLayout(id);
+    const layout: borrow<ClassLayout | null> = program.rows.classLayout(id);
     return layout !== null && layout.form.reference;
 }
 
@@ -26,7 +27,7 @@ export class FieldName implements ImplicitlyCopyable {
 export function localField(position: uint32): string { return concat("field", decimal(position)); }
 
 export function fieldName(program: Program, names: List<FieldName>, type: TypeId, position: uint32): string {
-    const layout = program.rows.classLayout(type);
+    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
     if (layout === null || layout.form.external === null) return localField(position);
     const field = program.rows.fields.at(program.rows.pool.at(layout.fields, position));
     for (let i: uint32 = 0; i < rowCount(names); i += 1) {

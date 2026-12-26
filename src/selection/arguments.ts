@@ -1,4 +1,4 @@
-import { laidOut } from "@core/storage/layout";
+import { type ClassLayout, laidOut } from "@core/storage/layout";
 import { is, move, type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
@@ -97,7 +97,7 @@ function cloneable(program: Program, layout: Layout, type: TypeId, id: string, b
 function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindStaticValue)) return false;
-    const row = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
     const id = row === null ? null : row.form.external;
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
         const allowed = program.rows.layoutCopies(type);
@@ -126,7 +126,7 @@ function problem(program: Program, layout: Layout, type: TypeId | null, bound: T
     if (type === null) return concat("Missing native parameter ", decimal(bound.position));
     if (bound.actual && layout.releasing.has(type)) return concat("Planned release for native argument ", decimal(bound.position));
     if (satisfies(program, layout, type, bound.trait, bounds)) return null;
-    const row = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
     const name = row === null ? concat("argument ", decimal(bound.position)) : row.name;
     return concat(name, concat(" requires ", bound.trait));
 }
@@ -134,7 +134,7 @@ function problem(program: Program, layout: Layout, type: TypeId | null, bound: T
 export function checkArguments(program: Program, layout: Layout, reach: Reach, structs: OutputStructs, bounds: Bounds): Refusal | null {
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
-        const row = program.rows.classLayout(type);
+        const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
         if (row === null) continue;
         const external = row.form.external;
         if (external === null) continue;

@@ -5,16 +5,16 @@ import type { Verified } from "@core/bodies/verified";
 import { ArrayBuild } from "@core/operations/build";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Borrow, Copy, Write } from "@core/operations/transfer";
-import type { OperationRow } from "@core/operations/operation";
-import { TargetStep, type PlaceId } from "@core/storage/place";
+import type { Operation, OperationRow } from "@core/operations/operation";
+import { type Place, TargetStep, type PlaceId } from "@core/storage/place";
 import { InputSlot, SlotUse, constantSlot, isTemporary, localSlot, type Slot } from "@core/storage/slot";
-import { is, move, type uint32 } from "@platform/core";
+import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtAdd, builtJoin } from "@types/builtins/operations";
 import { kindString } from "@types/domains/domains";
 
 function root(code: Verified, id: PlaceId): Id<Slot> | null {
-    const path = code.body.rows.places.at(id);
+    const path: borrow<Place> = code.body.rows.places.at(id);
     const slot = path.root;
     if (!is<Id<Slot>>(slot) || path.steps.count !== 0) return null;
     const role = code.body.rows.slots.at(slot).role;
@@ -26,11 +26,11 @@ function temporary(code: Verified, counts: Uint32Vector, slot: Id<Slot>): boolea
 }
 
 function parameter(program: Program, code: Verified, copy: Copy): boolean {
-    const source = code.body.rows.places.at(copy.place);
+    const source: borrow<Place> = code.body.rows.places.at(copy.place);
     const input = source.root;
     if (copy.written || !is<Id<Slot>>(input) || source.steps.count !== 1) return false;
     if (!is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(source.steps, 0)))) return false;
-    const slot = code.body.rows.slots.at(input);
+    const slot: borrow<Slot> = code.body.rows.slots.at(input);
     return is<InputSlot>(slot.role) && slot.content.read() && program.types.kind(slot.type).same(kindString);
 }
 
@@ -39,7 +39,7 @@ function parameter(program: Program, code: Verified, copy: Copy): boolean {
 function definitions(code: Verified): Uint32Vector {
     let result = zeros(code.body.rows.slots.count());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.rows.operations.at(id).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
         if (is<Write>(op)) {
             const slot = root(code, op.place);
             if (slot !== null) {
@@ -59,11 +59,11 @@ function definitions(code: Verified): Uint32Vector {
 function initial(code: Verified, counts: Uint32Vector, defs: Uint32Vector, list: Id<Slot>): Id<Slot> | null {
     const at = defs.at(list.position);
     if (at === 0 || at === 0xffff_ffff) return null;
-    const write = code.body.rows.operations.at(new Id<OperationRow>(at - 1)).operation;
+    const write: borrow<Operation> = code.body.rows.operations.at(new Id<OperationRow>(at - 1)).operation;
     if (!is<Write>(write)) return null;
     const source = write.value;
     if (!is<Id<Slot>>(source) || !temporary(code, counts, source) || defs.at(source.position) === 0) return null;
-    const build = code.body.rows.operations.at(new Id<OperationRow>(defs.at(source.position) - 1)).operation;
+    const build: borrow<Operation> = code.body.rows.operations.at(new Id<OperationRow>(defs.at(source.position) - 1)).operation;
     return is<ArrayBuild>(build) && build.elements.count === 0 ? source : null;
 }
 
@@ -77,13 +77,13 @@ export function localViews(program: Program, code: Verified, counts: Uint32Vecto
     if (!hasJoin) return move(result);
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const op = code.body.rows.operations.at(id).operation;
+            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
             if (!is<Call>(op) || op.inputs.count !== 2) continue;
             const target = op.target;
             if (!is<BuiltInTarget>(target) || !target.operation.same(pass === 0 ? builtJoin : builtAdd)) continue;
             const receiver = code.body.rows.taken.at(code.body.rows.pool.at(op.inputs, 0));
             if (!is<Id<Slot>>(receiver) || !temporary(code, counts, receiver) || defs.at(receiver.position) === 0) continue;
-            const loan = code.body.rows.operations.at(new Id<OperationRow>(defs.at(receiver.position) - 1)).operation;
+            const loan: borrow<Operation> = code.body.rows.operations.at(new Id<OperationRow>(defs.at(receiver.position) - 1)).operation;
             if (!is<Borrow>(loan)) continue;
             const list = root(code, loan.place);
             if (list === null || counts.at(list.position) !== 2) continue;
@@ -92,7 +92,7 @@ export function localViews(program: Program, code: Verified, counts: Uint32Vecto
             if (join === 0) continue;
             const item = code.body.rows.taken.at(code.body.rows.pool.at(op.inputs, 1));
             if (!is<Id<Slot>>(item) || !temporary(code, counts, item) || defs.at(item.position) === 0) continue;
-            const copy = code.body.rows.operations.at(new Id<OperationRow>(defs.at(item.position) - 1)).operation;
+            const copy: borrow<Operation> = code.body.rows.operations.at(new Id<OperationRow>(defs.at(item.position) - 1)).operation;
             if (!is<Copy>(copy) || !parameter(program, code, copy)) continue;
             const empty = initial(code, counts, defs, list);
             if (empty === null) continue;

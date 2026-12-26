@@ -3,7 +3,7 @@ import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
-import { move, type uint32 } from "@platform/core";
+import { type borrow, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindNominal, kindBoolean, kindIndex, kindEntry, kindAbsence, kindArray, kindAtomic, kindMutex, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -49,7 +49,7 @@ export function needsClone(program: Program, places: Graph, boxes: Boxes): Uint3
         const kind = program.types.kind(type);
         if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) continue;
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
-            const row = program.rows.classLayout(type);
+            const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
             const external = row !== null && row.form.external !== null;
             const allowed = program.rows.layoutCopies(type);
             if (!external && !boxes.has(type) && allowed !== null && allowed) continue;

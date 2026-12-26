@@ -1,7 +1,7 @@
 import { localField } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import type { OperationId, OperationRow } from "@core/operations/operation";
+import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
 import { Environments } from "../../layout/environment.js";
 import { Binding } from "../../tree/binding.js";
 import { Construction, type Statement } from "../../tree/statement.js";
@@ -31,7 +31,7 @@ export class Closures {
         for (let i: uint32 = 0; i < local.count(); i += 1) {
             const id = new Id<OperationRow>(i);
             if (!environments.inside(id)) continue;
-            const row = code.body.rows.operations.at(id).operation;
+            const row: borrow<Operation> = code.body.rows.operations.at(id).operation;
             if (!is<ClosureBuild>(row)) continue;
             const name = tree.bindings.add(new Binding(0, "capture", false, null));
             statements.append(tree.addStatement(new Construction(name, environmentName(row.body), false)));
@@ -42,7 +42,7 @@ export class Closures {
 
     make(tree: mut<Tree>, program: Program, code: Verified, operation: OperationId): Assign | null {
         const frame = this.frame;
-        const row = code.body.rows.operations.at(operation).operation;
+        const row: borrow<Operation> = code.body.rows.operations.at(operation).operation;
         if (!is<ClosureBuild>(row)) return null;
         const body = program.rows.closures.at(row.body);
         if (row.captures.count !== body.code.body.captures.count) return null;

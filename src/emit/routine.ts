@@ -1,3 +1,4 @@
+import type { Instance } from "@core/bodies/function";
 import { concrete, cursors, emitCursor } from "./control/cursor.js";
 import { Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
@@ -53,7 +54,7 @@ class Source {
 
 export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: Layout): Refusal | null {
     if (is<Id<InstanceKey>>(id)) {
-        const row = program.rows.instances.at(id);
+        const row: borrow<Instance> = program.rows.instances.at(id);
         const symbol = program.attributes.find(row.origin, attrCname);
         if (symbol !== null && (row.form.waits || row.form.yields || row.code.facts.fails || !compatible(program, row.signature))) {
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));

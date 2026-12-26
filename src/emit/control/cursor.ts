@@ -1,3 +1,5 @@
+import type { Instance } from "@core/bodies/function";
+import type { Operation } from "@core/operations/operation";
 import type { IdList } from "@base/identity/list";
 import { Cursor, type Routine } from "../../tree/routine.js";
 import { Guarded, Repeat } from "../../tree/statement.js";
@@ -14,7 +16,7 @@ import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Block } from "@core/storage/block";
 import type { InstanceKey } from "@core/storage/key";
 import { InputSlot, isLocal, isTemporary, type Slot } from "@core/storage/slot";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Stays } from "@program/targets/stays";
 import { kindBoolean } from "@types/domains/domains";
@@ -27,7 +29,7 @@ function straight(code: Verified, block: Block, tail: boolean): boolean {
     for (let i: uint32 = 0; i < block.count; i += 1) {
         const id = code.body.rows.operation(block, i);
         if (!code.reached(id)) return false;
-        const op = code.body.rows.operations.at(id).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
         const last = tail && i + 1 === block.count;
         if (is<Yield>(op)) return last;
         if (is<Scope>(op)) {
@@ -45,20 +47,20 @@ function straight(code: Verified, block: Block, tail: boolean): boolean {
 export function concrete(program: Program, code: Verified): boolean {
     const root = code.body.root;
     if (root.count !== 3 || code.body.captures.count !== 0) return false;
-    const first = code.body.rows.operations.at(code.body.rows.operation(root, 0)).operation;
-    const scope = code.body.rows.operations.at(code.body.rows.operation(root, 1)).operation;
-    const last = code.body.rows.operations.at(code.body.rows.operation(root, 2)).operation;
+    const first: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(root, 0)).operation;
+    const scope: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(root, 1)).operation;
+    const last: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(root, 2)).operation;
     if (!is<Start>(first) || !is<Scope>(scope) || !is<Leave>(last) || !is<ReturnExit>(last.exit)) return false;
     if (scope.body.count === 0) return false;
     const n = scope.body.count - 1;
-    const loop = code.body.rows.operations.at(code.body.rows.operation(scope.body, n)).operation;
+    const loop: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(scope.body, n)).operation;
     if (!is<Loop>(loop) || !straight(code, loop.body, true) || !straight(code, loop.step, false)) return false;
     for (let i: uint32 = 0; i < n; i += 1) {
-        const op = code.body.rows.operations.at(code.body.rows.operation(scope.body, i)).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(scope.body, i)).operation;
         if (!is<Scope>(op) || !straight(code, op.body, false)) return false;
     }
     for (let i: uint32 = 0; i < code.body.rows.slots.count(); i += 1) {
-        const slot = code.body.rows.slots.at(new Id<Slot>(i));
+        const slot: borrow<Slot> = code.body.rows.slots.at(new Id<Slot>(i));
         const kind = program.types.kind(slot.type);
         if (!kind.numeric() && !kind.same(kindBoolean)) return false;
         if (isTemporary(slot)) continue;
@@ -77,9 +79,9 @@ export function concrete(program: Program, code: Verified): boolean {
 export function cursors(program: Program, layout: Layout, body: uint32, code: Verified, manual: Uint32Vector): Uint32Vector {
     let slots = zeros(code.body.rows.slots.count());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.rows.operations.at(id).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
         if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target) || op.result === null) continue;
-        const target = program.rows.instances.at(op.target);
+        const target: borrow<Instance> = program.rows.instances.at(op.target);
         if (!target.form.yields || target.form.waits || !layout.frames.inside(body, id)) continue;
         if (!concrete(program, target.code)) continue;
         const stays = new Stays(code.body);

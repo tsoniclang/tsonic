@@ -5,7 +5,7 @@ import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
-import type { OperationId, OperationRow } from "@core/operations/operation";
+import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
 import type { ClosureId } from "@core/storage/key";
 import { is, type borrow, type uint32 } from "@platform/core";
 import { Stays } from "@program/targets/stays";
@@ -30,13 +30,13 @@ export class Environments {
         const allOperations = code.body.rows.operations.count();
         this.positions = zeros(0);
         for (let i: uint32 = 0; i < allOperations; i += 1) {
-            const first = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
+            const first: borrow<Operation> = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
             if (!is<ClosureBuild>(first) || first.captures.count === 0) continue;
             this.positions = zeros(allOperations);
             const stays = new Stays(code.body);
             for (let j = i; j < allOperations; j += 1) {
                 const id = new Id<OperationRow>(j);
-                const row = code.body.rows.operations.at(id).operation;
+                const row: borrow<Operation> = code.body.rows.operations.at(id).operation;
                 if (!code.reached(id) || !is<ClosureBuild>(row) || row.captures.count === 0) continue;
                 if (stays.inside(id)) this.positions.replace(j, 1);
             }

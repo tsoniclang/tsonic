@@ -6,8 +6,8 @@ import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { Bound } from "@core/operations/compute";
 import { Split } from "@core/operations/split";
-import type { OperationId } from "@core/operations/operation";
-import { is, type uint32, type mut } from "@platform/core";
+import type { OperationRow, OperationId } from "@core/operations/operation";
+import { type borrow, is, type uint32, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert,
     builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
@@ -55,7 +55,7 @@ export function listFunction(program: Program, code: Verified, row: Call, target
 }
 
 export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Evaluate | null {
-    const operation = code.body.rows.operations.at(id);
+    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (!is<Bound>(row)) return null;
     const index = operand(tree, frame, program, code, row.index);
@@ -71,12 +71,12 @@ export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 }
 
 export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Pair | null {
-    const operation = code.body.rows.operations.at(id);
+    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (!is<Split>(row)) return null;
     const at = operand(tree, frame, program, code, row.at);
     if (at === null) return null;
-    const source = code.body.rows.slots.at(row.source);
+    const source: borrow<Slot> = code.body.rows.slots.at(row.source);
     const change = source.content.mutable();
     const variable = tree.expressions.add(new Variable(frame.name(row.source)));
     const whole = tree.expressions.add(new Load(variable));

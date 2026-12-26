@@ -1,6 +1,7 @@
+import type { Instance } from "@core/bodies/function";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
-import type { OperationRow } from "@core/operations/operation";
+import type { Operation, OperationRow } from "@core/operations/operation";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
@@ -36,9 +37,9 @@ export class Suspension {
         let releases = zeros(allOperations);
         for (let i: uint32 = 0; i < allOperations; i += 1) {
             const id = new Id<OperationRow>(i);
-            const op = code.body.rows.operations.at(id).operation;
+            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
             if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) continue;
-            const target = program.rows.instances.at(op.target);
+            const target: borrow<Instance> = program.rows.instances.at(op.target);
             if (!target.form.waits || target.form.yields) continue;
             const result = op.result;
             if (result !== null && code.reached(id)) futures.replace(result.position, 1);
@@ -66,7 +67,7 @@ export class Suspension {
     }
 
     launch(tree: mut<Tree>, program: Program, code: Verified, index: uint32, statement: Statement): Statement | null {
-        const row = code.body.rows.operations.at(new Id<OperationRow>(index));
+        const row: borrow<OperationRow> = code.body.rows.operations.at(new Id<OperationRow>(index));
         const op = row.operation;
         if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) return statement;
         const form = program.rows.instances.at(op.target).form;
@@ -105,7 +106,7 @@ export class Suspension {
 }
 
 export function detach(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, index: uint32): Statement | null {
-    const row = code.body.rows.operations.at(new Id<OperationRow>(index));
+    const row: borrow<OperationRow> = code.body.rows.operations.at(new Id<OperationRow>(index));
     const op = row.operation;
     if (!is<Background>(op)) return null;
     const value = taken(tree, frame, program, op.value);

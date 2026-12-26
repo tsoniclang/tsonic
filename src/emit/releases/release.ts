@@ -3,8 +3,8 @@ import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
 import { builtShared } from "@types/builtins/operations";
 import { BuiltInTarget, Call } from "@core/operations/call";
-import type { OperationRow } from "@core/operations/operation";
-import { is, move, type uint32 } from "@platform/core";
+import type { Operation, OperationRow } from "@core/operations/operation";
+import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { releasedElement, type Releasing } from "@program/targets/releasing";
 
@@ -13,7 +13,7 @@ export function releasedInputs(program: Program, code: Verified, releasing: Rele
     const allOperations = code.body.rows.operations.count();
     let inputs = zeros(allOperations);
     for (let i: uint32 = 0; i < allOperations; i += 1) {
-        const op = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
+        const op: borrow<Operation> = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
         if (!is<Call>(op)) continue;
         const target = op.target;
         const result = op.result;

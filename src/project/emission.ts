@@ -1,3 +1,4 @@
+import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
 import type { Export } from "../tree/item.js";
@@ -5,7 +6,7 @@ import { printType } from "../printer/types.js";
 import { Writer } from "../printer/writer.js";
 import type { FieldName } from "../layout/class.js";
 import { checkArguments } from "../selection/arguments.js";
-import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -145,7 +146,7 @@ function plan(program: Program, options: RustOptions, structs: OutputStructs, re
 }
 
 function describe(tree: Tree, program: Program, entry: Entry, item: Export): RustExport {
-    const instance = program.rows.instances.at(entry.instance);
+    const instance: borrow<Instance> = program.rows.instances.at(entry.instance);
     const boundary = item.boundary;
     const fails = boundary === null ? instance.code.facts.fails : boundary.fails || boundary.gate.site !== null;
     const waits = boundary !== null && boundary.gate.waits;

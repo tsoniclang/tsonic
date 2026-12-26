@@ -1,8 +1,9 @@
+import type { Instance } from "@core/bodies/function";
 import type { Taken } from "@core/storage/place";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import type { OperationId } from "@core/operations/operation";
+import type { OperationRow, OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
 import { argument, Position } from "./argument.js";
@@ -19,7 +20,7 @@ import { listFunction } from "./list.js";
 import { builtRegExp, builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { externalName, functionName } from "../../selection/names.js";
@@ -32,7 +33,7 @@ import { taken } from "../slots/operand.js";
 
 export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
     const frame = ending.frame;
-    const operation = code.body.rows.operations.at(id);
+    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
@@ -70,7 +71,7 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
         return new Assign(frame.name(slot), native);
     }
     if (!is<Id<InstanceKey>>(target)) return null;
-    const instance = program.rows.instances.at(target);
+    const instance: borrow<Instance> = program.rows.instances.at(target);
     const module = moduleName(instance.module);
     const run = tree.expressions.run(args);
     const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, !instance.form.waits && !instance.form.yields && instance.code.facts.fails));
@@ -89,7 +90,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         if (is<Id<Slot>>(input)) {
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
-            const slot = code.body.rows.slots.at(input);
+            const slot: borrow<Slot> = code.body.rows.slots.at(input);
             if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.expressions.add(new Load(value));
                 args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
@@ -109,7 +110,7 @@ function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
     if (value === null) return null;
     let fn = value;
     if (is<Id<Slot>>(callee)) {
-        const slot = code.body.rows.slots.at(callee);
+        const slot: borrow<Slot> = code.body.rows.slots.at(callee);
         if (pointer(program, slot.type, slot.content, frame.layout)) fn = tree.expressions.add(new Load(value));
     }
     return fn;
@@ -117,7 +118,7 @@ function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
 
 function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
     const frame = ending.frame;
-    const operation = code.body.rows.operations.at(id);
+    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;

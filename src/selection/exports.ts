@@ -1,5 +1,6 @@
+import type { Instance } from "@core/bodies/function";
 import { appendRow, createList, type List } from "@platform/list";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -25,7 +26,7 @@ export function selectExports(program: Program, options: RustOptions): List<Entr
     const main = program.main;
     if (main !== null) {
         if (count !== 0) return refuse("The only entry of an application is its main function");
-        const instance = program.rows.instances.at(main);
+        const instance: borrow<Instance> = program.rows.instances.at(main);
         appendRow(rows, new Entry(instance.module, instance.name, main));
         return move(rows);
     }

@@ -1,7 +1,7 @@
 import { TextIndex } from "@base/text/text-index";
 import { findUnits } from "@platform/strings";
 import type { FieldName } from "../layout/class.js";
-import type { ClassLayout } from "@core/storage/layout";
+import type { InterfaceLayout, ClassLayout } from "@core/storage/layout";
 import { validPath, type Links } from "./links.js";
 import { siteOf, Refusal } from "@program/targets/refusal";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -78,7 +78,7 @@ export class OutputStructs {
 
     resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>): Refusal | null {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
-            const layout = program.rows.classLayout(this.types.at(i));
+            const layout: borrow<ClassLayout | null> = program.rows.classLayout(this.types.at(i));
             const id = layout === null ? null : layout.form.external;
             if (layout === null || id === null) {
                 appendRow(this.native, "");
@@ -123,7 +123,7 @@ export class OutputStructs {
                 }
                 continue;
             }
-            const layout = program.rows.classLayout(type);
+            const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
             if (layout !== null && layout.form.external !== null) {
                 for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
                     this.add(program, program.types.argument(type, j));
@@ -139,7 +139,7 @@ export class OutputStructs {
     }
 
     private requirements(this: mut<OutputStructs>, program: Program, type: TypeId): void {
-        const layout = program.rows.interfaceLayout(type);
+        const layout: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(type);
         if (layout === null) return;
         for (let i: uint32 = 0; i < layout.requirements.count; i += 1) {
             const signature = program.rows.requirements.at(program.rows.requirementAt(type, i)).signature;

@@ -1,3 +1,4 @@
+import type { Operation } from "@core/operations/operation";
 import { localViews } from "./joined.js";
 import type { Program } from "@program/rows/program";
 import { Call, BuiltInTarget } from "@core/operations/call";
@@ -36,7 +37,7 @@ export class Uses {
         let counts = zeros(code.body.rows.slots.count());
         let inputs = new Inputs();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const op = code.body.rows.operations.at(id).operation;
+            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
             if (is<Copy>(op) && !op.written) copy = true;
             if (is<Borrow>(op) && op.access.read()) loan = true;
             if (is<Call>(op)) {
