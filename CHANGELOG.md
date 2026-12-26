@@ -1,6 +1,11 @@
 # 0.3.0
 
-## Install or upgrade
+Tsonic 0.3.0 introduces a new compiler and a newly specified language.
+It does not accept programs or settings from the earlier npm releases,
+including `tsonic@0.0.84` and `@tsonic/javascript@0.2.0`. Create a new
+project and port your program by hand using the [handbook](docs/handbook/start/install.md).
+
+## Install
 
 Install the project command and a backend together. For JavaScript use
 `npm install --save-dev tsonic@0.3.0 @tsonic/javascript@0.3.0`. For Mojo
@@ -14,7 +19,7 @@ programs can run from macOS 11 when their dependencies allow it.
 See [installation](docs/handbook/start/install.md) and
 [Mojo setup](docs/handbook/mojo/build.md).
 
-## Changes for existing programs
+## Language and compiler
 
 - A task call used as a statement starts background work. Await the task
   to observe failure or require completion before the next statement.
@@ -22,7 +27,7 @@ See [installation](docs/handbook/start/install.md) and
   can close suspended tasks. A background task cannot borrow a local
   that may disappear while it runs.
 - Array sizes and static arguments request compile-time evaluation.
-  Remove redundant `comptime` calls in those positions.
+  An explicit `comptime` call is optional in those positions.
 - The shared checker verifies device calls, barrier participation,
   storage access and feature selection. Kernels do not fall back to
   the CPU. JavaScript reports no devices. GPU execution on Mojo needs
