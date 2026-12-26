@@ -1,0 +1,89 @@
+import { Id } from "@base/identity/id";
+import { Origin, roleWritten } from "@core/storage/origin";
+import { is, type mut, type uint32 } from "@platform/core";
+import { appendRow, createList, rowCount } from "@platform/list";
+import type { Node } from "@syntax/nodes/node";
+import { kindInt8, kindUInt16, kindUInt64 } from "@types/domains/domains";
+import { Faults } from "@wgsl/faults";
+import { translate } from "@wgsl/index";
+import { aligned, bytes } from "@wgsl/layout";
+import { Binding, compatible, endOffset, View } from "@wgsl/memory";
+import { bits, literal, scalar } from "@wgsl/numbers";
+import { print } from "@wgsl/print";
+import { Invalid, Link, Profile, type Validator } from "@wgsl/profile";
+import type { Request } from "@wgsl/selection";
+import { Location, Restriction, Tree } from "@wgsl/tree";
+
+function equal(value: uint32 | null, expected: uint32): boolean {
+    return value !== null && value === expected;
+}
+
+export function limits(): boolean {
+    return equal(aligned(1, 4), 4) && equal(aligned(4, 4), 4) && aligned(0, 0) === null
+        && aligned(0xffff_ffff, 4) === null && bytes(8, 0x2000_0000) === null
+        && equal(bytes(1, 0xffff_ffff), 0xffff_ffff) && equal(bytes(8, 0), 0)
+        && equal(endOffset(2, 3, 4, 20), 20) && endOffset(2, 3, 4, 19) === null
+        && endOffset(0xffff_ffff, 1, 1, 0xffff_ffff) === null;
+}
+
+export function aliases(): boolean {
+    let views = createList<View>();
+    appendRow(views, new View(1, 3, 0, 2, true));
+    appendRow(views, new View(1, 3, 2, 4, false));
+    appendRow(views, new View(1, 3, 1, 1, false));
+    appendRow(views, new View(1, 4, 0, 4, false));
+    if (!compatible(1, views) || compatible(2, views)) return false;
+    appendRow(views, new View(1, 3, 1, 2, false));
+    return !compatible(1, views);
+}
+
+export function ranges(): boolean {
+    const origin = new Origin(new Id<Node>(1), roleWritten);
+    const at = new Location(2, 3, origin);
+    let tree = new Tree(2);
+    tree.line(null, "//");
+    tree.line(at, "//é");
+    const result = print(tree, 8);
+    if (is<Restriction>(result) || result.length !== 8) return false;
+    const last = result.locate(7);
+    if (last === null || last.operation !== 3 || result.locate(2) !== null || result.locate(8) !== null) return false;
+    return is<Restriction>(print(tree, 7));
+}
+
+export function notes(): boolean {
+    const at = new Location(0, 0, new Origin(new Id<Node>(0), roleWritten));
+    let faults = new Faults();
+    let tree = new Tree(1);
+    faults.note(tree, at, "bounds");
+    if (rowCount(faults.sites) !== 1 || tree.failure !== null) return false;
+    tree.line(at, "return;");
+    return tree.failure !== null && faults.register(at, "literal") === 2;
+}
+
+export function lanes(): boolean {
+    const signed = literal(kindInt8, 255);
+    return signed !== null && bits(kindUInt16) === 16 && scalar(kindUInt64) === null
+        && signed === "(((bitcast<i32>(255u)) << 24u) >> 24u)"
+        && new Binding(1, 2, "outbox", 4, true).declaration()
+            === "@group(1) @binding(2) var<storage, read_write> outbox: array<atomic<u32>>;";
+}
+
+export function links(): boolean {
+    let profile = new Profile(64, 0, 1);
+    appendRow(profile.links, new Link(1, "first", "", ""));
+    appendRow(profile.excluded, "waves");
+    if (profile.link(1) === null || profile.supports("waves")) return false;
+    appendRow(profile.links, new Link(1, "second", "", ""));
+    return profile.link(1) === null && profile.link(2) === null;
+}
+
+class Reject implements Validator {
+    validate(this: mut<Reject>, source: string): Invalid | null {
+        return new Invalid(0, source);
+    }
+}
+
+export function refuses(request: Request): boolean {
+    let validator = new Reject();
+    return is<Restriction>(translate(request, validator));
+}
