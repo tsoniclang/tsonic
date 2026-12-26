@@ -50,7 +50,8 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
-| `scripts/handbook.mjs` | compiles and runs the code of the handbook. | |
+| `scripts/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |
+| `scripts/handbook-native.mjs` | shared Tsonic caller for native targets, local C# and Rust projects, builds and execution | selecting examples or expected outcomes |
 | `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
@@ -102,7 +103,7 @@ A page teaches one feature. It starts with the simplest use, describes the compl
 
 ### Examples
 
-A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The same example runs on both targets unless a fence names one with `target="js"` or `target="mojo"`. Put the JavaScript form first. A project can have shared source and different files or commands for the two targets. For each target, select the shared fences and those naming that target, then check the project as a unit. Every fence of a checked example belongs to at least one complete project. Unrecognized targets and incomplete projects fail the check. Keep the expected answer with the example.
+A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The same example runs on all four targets unless a fence selects one with `target="js"`, `target="mojo"`, `target="csharp"` or `target="rust"`. Put the JavaScript form first. A project can have shared source and different files or commands for each target. For each target, select the shared fences and those naming that target, then check the project as a unit. Every fence of a checked example belongs to at least one complete project. Unrecognized targets and incomplete projects fail the check. Keep the expected answer with the example.
 
 The checker uses these forms:
 
@@ -124,7 +125,17 @@ For a command example, the outcome is a `sh` block with the same `{project="shop
 
 An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are sibling folders with the lowercase target name, for example `node-rust` and `globals-rust`. The packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
 
-Each JavaScript call runs in a new process. For Mojo, put the calls of a page in one application, with a folder per project. A generated caller checks the same values and failures in the order written. If a group fails, run each of its projects separately to locate the error. Entries, refusal checks and command projects stay separate.
+For C# and Rust the driver uses the corresponding `TSONIC_CSHARP_COMMAND` or
+`TSONIC_RUST_COMMAND`. Set `TSONIC_CSHARP_RUNTIME` for the bootstrap command and
+`TSONIC_RUST_RUNTIME` to the staged runtime crate. Prepare native project
+references from the packages of the example. Use local SDK and Cargo inputs.
+When the example puts the C# companion in a subfolder, place the shared
+source files and their rules beside it and use the printed entry path.
+A target with no GPU provider must reject each of the thirteen GPU examples at
+the import. Check the diagnostic codes in order and the named GPU modules.
+The expected refusals belong to the example data in the runner.
+
+Each JavaScript call runs in a new process. For native targets, put the calls of a page in one application, with a folder per project. Run native files with path-dependent names in separate applications so their names stay unchanged. A generated caller checks the same values and failures in the order written. If a group fails, run each of its projects separately to locate the error. Entries, refusal checks and command projects stay separate.
 
 ### Coverage
 
