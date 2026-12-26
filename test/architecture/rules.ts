@@ -14,6 +14,8 @@ export interface Rules {
     // Classes whose constants are compared by their label, each with the file that declares all of them. A repeated label
     // would make two choices of the language equal.
     readonly choices: ReadonlyMap<string, string>;
+    // Vocabulary positions also have a single owner. Their labels live in the spelling tables.
+    readonly positions?: ReadonlyMap<string, string>;
 }
 
 // The position of the folder, or -1. A file beside the folders comes after all of them.
@@ -98,11 +100,22 @@ function declaredIn(tree: ts.SourceFile, name: string): string | undefined {
 
 function checkChoice(rules: Rules, tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {
     const name = node.expression.getText(tree);
-    const owner = rules.choices.get(name);
+    const position = rules.positions?.get(name);
+    const owner = position ?? rules.choices.get(name);
     // Another class can have the same name in another file.
     if (owner === undefined || (declaredIn(tree, name) ?? owner) !== owner) return;
     assert.equal(tree.fileName, owner, name + " belongs to " + owner);
     const inputs: readonly ts.Expression[] = node.arguments ?? [];
+    if (position !== undefined) {
+        assert.equal(inputs.length, 1);
+        const input = inputs[0];
+        if (ts.isIdentifier(input) && input.text === "position" && name !== "Builtin") return;
+        assert.ok(ts.isNumericLiteral(input), name + " needs a vocabulary position");
+        const key = "position/" + Number(input.text);
+        assert.ok(!labels.has(key), "Duplicate vocabulary position " + input.text);
+        labels.add(key);
+        return;
+    }
     const texts = inputs.filter(row => ts.isStringLiteral(row));
     assert.ok(texts.length > 0, name + " needs a literal label");
     for (const [index, label] of texts.entries()) {

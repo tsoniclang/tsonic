@@ -1,39 +1,37 @@
-import { type borrow, Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { Id } from "../../base/identity/id.js";
+import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { ConversionRule as ConversionName, TypeKind } from "../../platform/vocabulary.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain,
-    Library } from "../../names/declarations/standard.js";
+    domainAt, libraryAt, numericTypes, standardTypes, Library } from "../../names/declarations/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
-    readonly label: TypeKind;
-
-    constructor(label: TypeKind) { this.label = label; }
-    same(other: Builtin): boolean { return this.label === other.label; }
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
 }
 
 // A classification for queries. The interned type itself carries its own constituents.
-type Subject = NumericDomain | Library | Builtin;
+type KindEntry = NumericDomain | Library | Builtin;
 
 export class Kind implements ImplicitlyCopyable {
-    readonly subject: Subject;
+    private readonly id: Id<KindEntry>;
 
-    constructor(subject: Subject) { this.subject = subject; }
-
-    numeric(): boolean { return is<NumericDomain>(this.subject); }
-    // A type parameter or its application. A value of any type can be there.
-    open(): boolean { return this.same(kindVariable) || this.same(kindApplication); }
-    library(): boolean { return is<Library>(this.subject); }
-
-    same(other: Kind): boolean {
-        const left: borrow<Subject> = this.subject;
-        const right: borrow<Subject> = other.subject;
-        if (is<NumericDomain>(left)) return is<NumericDomain>(right) && left.same(right);
-        if (is<Library>(left)) return is<Library>(right) && left.same(right);
-        return is<Builtin>(right) && left.same(right);
+    constructor(entry: KindEntry) {
+        // The bootstrap compiler needs each arm narrowed to read its position.
+        const position = is<NumericDomain>(entry) ? entry.position : is<Library>(entry) ? entry.position : entry.position;
+        this.id = new Id<KindEntry>(position);
     }
+
+    numeric(): boolean { return this.id.position < numericTypes; }
+    library(): boolean { return this.id.position >= numericTypes && this.id.position < standardTypes; }
+    open(): boolean { return this.id.position >= kindVariable.id.position && this.id.position <= kindApplication.id.position; }
+    same(other: Kind): boolean { return this.id.same(other.id); }
+
+    domain(): NumericDomain | null { return this.numeric() ? domainAt(this.id.position) : null; }
+    family(): Library { return libraryAt(this.id.position); }
 }
 
 export const kindInt8 = new Kind(domainInt8);
@@ -48,11 +46,6 @@ export const kindFloat16 = new Kind(domainFloat16);
 export const kindBFloat16 = new Kind(domainBFloat16);
 export const kindFloat32 = new Kind(domainFloat32);
 export const kindFloat64 = new Kind(domainFloat64);
-export const kindBoolean = new Kind(new Builtin("Boolean"));
-export const kindString = new Kind(new Builtin("String"));
-export const kindNever = new Kind(new Builtin("Never"));
-export const kindAbsence = new Kind(new Builtin("Absence"));
-export const kindVoid = new Kind(new Builtin("Void"));
 export const kindArray = new Kind(libraryArray);
 export const kindList = new Kind(libraryList);
 export const kindSlice = new Kind(librarySlice);
@@ -66,29 +59,56 @@ export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
 export const kindAsyncSequence = new Kind(libraryAsyncSequence);
 export const kindError = new Kind(libraryError);
+export const kindMap = new Kind(libraryMap);
+export const kindSet = new Kind(librarySet);
 export const kindPosition = new Kind(libraryPosition);
 export const kindRegExp = new Kind(libraryRegExp);
 export const kindMatch = new Kind(libraryMatch);
 export const kindUnknown = new Kind(libraryUnknown);
-export const kindMap = new Kind(libraryMap);
-export const kindSet = new Kind(librarySet);
-// One entry of a map or a set, or none. Only the compiler has values of this type.
-export const kindEntry = new Kind(new Builtin("Entry"));
-export const kindSelf = new Kind(new Builtin("Self"));
-export const kindTypeConstructor = new Kind(new Builtin("TypeConstructor"));
-export const kindStaticValue = new Kind(new Builtin("StaticValue"));
-export const kindCallable = new Kind(new Builtin("Callable"));
-export const kindVariable = new Kind(new Builtin("Variable"));
-export const kindUnion = new Kind(new Builtin("Union"));
-export const kindRecord = new Kind(new Builtin("Record"));
-export const kindNominal = new Kind(new Builtin("Nominal"));
-export const kindInterface = new Kind(new Builtin("Interface"));
-export const kindApplication = new Kind(new Builtin("Application"));
-export const kindWildcard = new Kind(new Builtin("Wildcard"));
 
-export function numeric(kind: Kind): NumericDomain | null {
-    const value: borrow<Subject> = kind.subject;
-    return is<NumericDomain>(value) ? value : null;
+export const kindBoolean = new Kind(new Builtin(31));
+export const kindString = new Kind(new Builtin(32));
+export const kindNever = new Kind(new Builtin(33));
+export const kindAbsence = new Kind(new Builtin(34));
+export const kindVoid = new Kind(new Builtin(35));
+// One entry of a map or a set, or none. Only the compiler has values of this type.
+export const kindEntry = new Kind(new Builtin(36));
+export const kindSelf = new Kind(new Builtin(37));
+export const kindTypeConstructor = new Kind(new Builtin(38));
+export const kindStaticValue = new Kind(new Builtin(39));
+export const kindCallable = new Kind(new Builtin(40));
+export const kindUnion = new Kind(new Builtin(41));
+export const kindRecord = new Kind(new Builtin(42));
+export const kindNominal = new Kind(new Builtin(43));
+export const kindInterface = new Kind(new Builtin(44));
+export const kindWildcard = new Kind(new Builtin(45));
+export const kindVariable = new Kind(new Builtin(46));
+export const kindApplication = new Kind(new Builtin(47));
+
+export function numeric(kind: Kind): NumericDomain | null { return kind.domain(); }
+
+export function labelOf(kind: Kind): TypeKind {
+    const domain = kind.domain();
+    if (domain !== null) return domain.label();
+    if (kind.library()) return kind.family().name();
+    if (kind.same(kindBoolean)) return "Boolean";
+    if (kind.same(kindString)) return "String";
+    if (kind.same(kindNever)) return "Never";
+    if (kind.same(kindAbsence)) return "Absence";
+    if (kind.same(kindVoid)) return "Void";
+    if (kind.same(kindEntry)) return "Entry";
+    if (kind.same(kindSelf)) return "Self";
+    if (kind.same(kindTypeConstructor)) return "TypeConstructor";
+    if (kind.same(kindStaticValue)) return "StaticValue";
+    if (kind.same(kindCallable)) return "Callable";
+    if (kind.same(kindUnion)) return "Union";
+    if (kind.same(kindRecord)) return "Record";
+    if (kind.same(kindNominal)) return "Nominal";
+    if (kind.same(kindInterface)) return "Interface";
+    if (kind.same(kindWildcard)) return "Wildcard";
+    if (kind.same(kindVariable)) return "Variable";
+    if (kind.same(kindApplication)) return "Application";
+    throw new Error("Expected a type");
 }
 
 // The number of elements is known only when the program runs.
@@ -120,12 +140,6 @@ export function libraryKind(declaration: CoreDeclaration): Kind {
     const value = declaration.meaning;
     if (!is<Library>(value)) throw new Error("Expected library declaration");
     return new Kind(value);
-}
-
-export function libraryArity(kind: Kind): uint32 {
-    const value: borrow<Subject> = kind.subject;
-    if (!is<Library>(value)) throw new Error("Expected library type");
-    return value.arity;
 }
 
 export function atomicDomain(kind: Kind): boolean {

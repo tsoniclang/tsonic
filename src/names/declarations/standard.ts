@@ -1,70 +1,130 @@
 import type { NumericKind, TypeKind, ThreadCapability as ThreadName, TransferCapability as TransferName } from "../../platform/vocabulary.js";
-import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 
+// Positions in the standard vocabulary are also the bit indices of number sets.
 export class NumericDomain implements ImplicitlyCopyable {
-    readonly name: string;
-    readonly label: NumericKind;
-
-    constructor(name: string, label: NumericKind) {
-        this.name = name;
-        this.label = label;
-    }
-
-    same(other: NumericDomain): boolean { return this.label === other.label; }
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+    same(other: NumericDomain): boolean { return this.position === other.position; }
+    name(): string { return spellingOf(this).name; }
+    label(): NumericKind { return spellingOf(this).label; }
 }
 
-export const domainInt8 = new NumericDomain("int8", "Int8");
-export const domainInt16 = new NumericDomain("int16", "Int16");
-export const domainInt32 = new NumericDomain("int32", "Int32");
-export const domainInt64 = new NumericDomain("int64", "Int64");
-export const domainUInt8 = new NumericDomain("uint8", "UInt8");
-export const domainUInt16 = new NumericDomain("uint16", "UInt16");
-export const domainUInt32 = new NumericDomain("uint32", "UInt32");
-export const domainUInt64 = new NumericDomain("uint64", "UInt64");
-export const domainFloat16 = new NumericDomain("float16", "Float16");
-export const domainBFloat16 = new NumericDomain("bfloat16", "BFloat16");
-export const domainFloat32 = new NumericDomain("float32", "Float32");
-export const domainFloat64 = new NumericDomain("float64", "Float64");
+export const domainInt8 = new NumericDomain(0);
+export const domainInt16 = new NumericDomain(1);
+export const domainInt32 = new NumericDomain(2);
+export const domainInt64 = new NumericDomain(3);
+export const domainUInt8 = new NumericDomain(4);
+export const domainUInt16 = new NumericDomain(5);
+export const domainUInt32 = new NumericDomain(6);
+export const domainUInt64 = new NumericDomain(7);
+export const domainFloat16 = new NumericDomain(8);
+export const domainBFloat16 = new NumericDomain(9);
+export const domainFloat32 = new NumericDomain(10);
+export const domainFloat64 = new NumericDomain(11);
+export const numericTypes: uint32 = 12;
+
+export function domainAt(position: uint32): NumericDomain {
+    if (position >= numericTypes) throw new Error("Expected a numeric type");
+    return new NumericDomain(position);
+}
+
+class NumericSpelling implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly label: NumericKind;
+    constructor(name: string, label: NumericKind) { this.name = name; this.label = label; }
+}
+
+function spellingOf(domain: NumericDomain): NumericSpelling {
+    if (domain.same(domainInt8)) return new NumericSpelling("int8", "Int8");
+    if (domain.same(domainInt16)) return new NumericSpelling("int16", "Int16");
+    if (domain.same(domainInt32)) return new NumericSpelling("int32", "Int32");
+    if (domain.same(domainInt64)) return new NumericSpelling("int64", "Int64");
+    if (domain.same(domainUInt8)) return new NumericSpelling("uint8", "UInt8");
+    if (domain.same(domainUInt16)) return new NumericSpelling("uint16", "UInt16");
+    if (domain.same(domainUInt32)) return new NumericSpelling("uint32", "UInt32");
+    if (domain.same(domainUInt64)) return new NumericSpelling("uint64", "UInt64");
+    if (domain.same(domainFloat16)) return new NumericSpelling("float16", "Float16");
+    if (domain.same(domainBFloat16)) return new NumericSpelling("bfloat16", "BFloat16");
+    if (domain.same(domainFloat32)) return new NumericSpelling("float32", "Float32");
+    if (domain.same(domainFloat64)) return new NumericSpelling("float64", "Float64");
+    throw new Error("Expected a numeric type");
+}
 
 // The types that the language has beside numbers, texts and functions.
 export class Library implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+    same(other: Library): boolean { return this.position === other.position; }
+    name(): TypeKind { return libraryInfo(this).name; }
+    arity(): uint32 { return libraryInfo(this).arity; }
+    constructible(): boolean { return libraryInfo(this).constructible; }
+}
+
+// An array and a list have no names of their own. Only the brackets of a type write them.
+export const libraryArray = new Library(12);
+export const libraryList = new Library(13);
+// A part of an array or a list. No value has this type, only a loan does.
+export const librarySlice = new Library(14);
+export const libraryIndex = new Library(15);
+export const libraryShared = new Library(16);
+export const libraryWeak = new Library(17);
+export const libraryAtomic = new Library(18);
+export const libraryMutex = new Library(19);
+export const libraryGuard = new Library(20);
+export const libraryTask = new Library(21);
+export const librarySequence = new Library(22);
+export const libraryAsyncSequence = new Library(23);
+export const libraryError = new Library(24);
+export const libraryMap = new Library(25);
+export const librarySet = new Library(26);
+// A place in a text.
+export const libraryPosition = new Library(27);
+export const libraryRegExp = new Library(28);
+// What a pattern has found in a text.
+export const libraryMatch = new Library(29);
+// A value of a library whose type the library does not say.
+export const libraryUnknown = new Library(30);
+export const standardTypes: uint32 = 31;
+
+export function libraryAt(position: uint32): Library {
+    if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
+    return new Library(position);
+}
+
+class LibraryInfo implements ImplicitlyCopyable {
     readonly name: TypeKind;
     readonly constructible: boolean;
     readonly arity: uint32;
-
     constructor(name: TypeKind, constructible: boolean, arity: uint32) {
         this.name = name;
         this.constructible = constructible;
         this.arity = arity;
     }
-
-    same(other: Library): boolean { return this.name === other.name; }
 }
 
-// An array and a list have no names of their own. Only the brackets of a type write them.
-export const libraryArray = new Library("Array", true, 2);
-export const libraryList = new Library("List", true, 1);
-// A part of an array or a list. No value has this type, only a loan does.
-export const librarySlice = new Library("Slice", false, 1);
-export const libraryIndex = new Library("Index", true, 1);
-export const libraryShared = new Library("Shared", true, 1);
-export const libraryWeak = new Library("Weak", false, 1);
-export const libraryAtomic = new Library("Atomic", true, 1);
-export const libraryMutex = new Library("Mutex", true, 1);
-export const libraryGuard = new Library("Guard", false, 1);
-export const libraryTask = new Library("Task", false, 1);
-export const librarySequence = new Library("Sequence", false, 1);
-export const libraryAsyncSequence = new Library("AsyncSequence", false, 1);
-export const libraryError = new Library("Error", true, 0);
-export const libraryMap = new Library("Map", true, 2);
-export const librarySet = new Library("Set", true, 1);
-// A place in a text.
-export const libraryPosition = new Library("Position", false, 0);
-export const libraryRegExp = new Library("RegExp", true, 0);
-// What a pattern has found in a text.
-export const libraryMatch = new Library("Match", false, 0);
-// A value of a library whose type the library does not say.
-export const libraryUnknown = new Library("Unknown", false, 0);
+function libraryInfo(family: Library): LibraryInfo {
+    if (family.same(libraryArray)) return new LibraryInfo("Array", true, 2);
+    if (family.same(libraryList)) return new LibraryInfo("List", true, 1);
+    if (family.same(librarySlice)) return new LibraryInfo("Slice", false, 1);
+    if (family.same(libraryIndex)) return new LibraryInfo("Index", true, 1);
+    if (family.same(libraryShared)) return new LibraryInfo("Shared", true, 1);
+    if (family.same(libraryWeak)) return new LibraryInfo("Weak", false, 1);
+    if (family.same(libraryAtomic)) return new LibraryInfo("Atomic", true, 1);
+    if (family.same(libraryMutex)) return new LibraryInfo("Mutex", true, 1);
+    if (family.same(libraryGuard)) return new LibraryInfo("Guard", false, 1);
+    if (family.same(libraryTask)) return new LibraryInfo("Task", false, 1);
+    if (family.same(librarySequence)) return new LibraryInfo("Sequence", false, 1);
+    if (family.same(libraryAsyncSequence)) return new LibraryInfo("AsyncSequence", false, 1);
+    if (family.same(libraryError)) return new LibraryInfo("Error", true, 0);
+    if (family.same(libraryMap)) return new LibraryInfo("Map", true, 2);
+    if (family.same(librarySet)) return new LibraryInfo("Set", true, 1);
+    if (family.same(libraryPosition)) return new LibraryInfo("Position", false, 0);
+    if (family.same(libraryRegExp)) return new LibraryInfo("RegExp", true, 0);
+    if (family.same(libraryMatch)) return new LibraryInfo("Match", false, 0);
+    if (family.same(libraryUnknown)) return new LibraryInfo("Unknown", false, 0);
+    throw new Error("Expected a library type");
+}
 
 // A storage property independent of copying, sending and sharing.
 export class PlainCapability implements ImplicitlyCopyable {

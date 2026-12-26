@@ -5,14 +5,13 @@ import { OrderedPositions } from "../../base/order/order.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import type { Library, NumericDomain, TransferCapability } from "../../names/declarations/standard.js";
+import type { NumericDomain, TransferCapability } from "../../names/declarations/standard.js";
 import { move, Error, is, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { TypeBounds } from "./bounds.js";
 import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
-    kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry, kindUnion } from "../domains/domains.js";
+    kindUInt32, kindVoid, kindWildcard, type Kind, numeric, kindEntry, kindUnion } from "../domains/domains.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
 import { NumberSet } from "../builtins/open-numbers.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
@@ -36,7 +35,6 @@ export class Types {
     private environments: Environments;
     private bindings: ResultBindings;
     private primitives: TypeList;
-    private families: List<Library>;
     private hole: TypeId | null;
     private storageInstances: TypeList;
     private storageHead: uint32;
@@ -66,7 +64,6 @@ export class Types {
         this.environments = new Environments();
         this.bindings = new ResultBindings();
         this.primitives = new IdList<TypeRow>();
-        this.families = createList<Library>();
         this.hole = null;
         this.storageInstances = new IdList<TypeRow>();
         this.storageHead = 0;
@@ -154,8 +151,8 @@ export class Types {
     parameterAccess(id: TypeId, position: uint32): PassingMode { return this.input(id, position).access; }
     parameterType(id: TypeId, position: uint32): TypeId { return this.input(id, position).type; }
 
-    // The primitive vocabulary and library families are small and closed.
-    // Their order of first appearance affects neither equality nor their meaning.
+    // The primitive vocabulary is small and closed.
+    // Order of first appearance affects neither equality nor meaning.
     private knownPrimitive(kind: Kind): TypeId | null {
         for (let position: uint32 = 0; position < this.primitives.count(); position += 1) {
             const id = this.primitives.at(position);
@@ -168,14 +165,6 @@ export class Types {
         const id = this.knownPrimitive(kind);
         if (id === null) throw new Error("Primitive not prepared before publication");
         return id;
-    }
-    private family(this: mut<Types>, kind: Library): uint32 {
-        const count = rowCount(this.families);
-        for (let position: uint32 = 0; position < count; position += 1) {
-            if (rowAt(this.families, position).same(kind)) return position;
-        }
-        appendRow(this.families, kind);
-        return count;
     }
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
@@ -375,9 +364,8 @@ export class Types {
     }
 
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {
-        const family = kind.subject;
-        if (!is<Library>(family)) throw new Error("Expected a library type");
-        const width = libraryArity(kind);
+        const family = kind.family();
+        const width = family.arity();
         if (actuals.count() !== width) throw new Error("Wrong library arity");
         if (kind.same(kindArray) || kind.same(kindIndex)) {
             const extent = actuals.at(width - 1);
@@ -386,9 +374,8 @@ export class Types {
             }
         }
         const domain = this.sequences.intern(actuals);
-        const key = this.family(family);
         const index = this.count();
-        const prior = this.libraries.insert(key, domain, index);
+        const prior = this.libraries.insert(family.position, domain, index);
         if (prior !== null) return new Id<TypeRow>(prior);
         const range = this.sequences.retain(this.rows, domain, actuals);
         return this.rows.add(new TypeRow(new LibraryType(family, range), range.open, range.patterned));

@@ -39,7 +39,7 @@ export function fit(types: mut<Types>, term: TypeId, domain: TypeId | null, site
     let text = createText();
     appendText(text, whole(value.bits, from));
     appendText(text, " does not fit ");
-    appendText(text, to.name);
+    appendText(text, to.name());
     appendText(text, ".");
     reports.report(Finding.hinted(issueCONST03, site, null, finishText(text)));
     return null;

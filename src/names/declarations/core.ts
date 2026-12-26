@@ -95,7 +95,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     arity(): uint32 {
         const meaning = this.meaning;
         if (!is<Library>(meaning)) throw new Error("Expected library declaration");
-        return meaning.arity;
+        return meaning.arity();
     }
 
     denotes(library: Library): boolean {
@@ -172,13 +172,13 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
-    if (is<Library>(meaning)) return meaning.constructible || binding.hasMembers() ? binding : null;
+    if (is<Library>(meaning)) return meaning.constructible() || binding.hasMembers() ? binding : null;
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }
 
 function spelling(meaning: Meaning): string {
-    if (is<NumericDomain>(meaning)) return meaning.name;
-    if (is<Library>(meaning)) return meaning.name;
+    if (is<NumericDomain>(meaning)) return meaning.name();
+    if (is<Library>(meaning)) return meaning.name();
     if (is<Operation>(meaning)) return meaning.name;
     if (is<CoreMarker>(meaning)) return meaning.name;
     if (is<Qualifier>(meaning)) return meaning.name;
@@ -278,7 +278,7 @@ export class CoreCatalog {
     }
 
     lookup(name: string): CoreDeclaration | null {
-        const slot = this.names.lookup(name === taskAlias ? libraryTask.name : name);
+        const slot = this.names.lookup(name === taskAlias ? libraryTask.name() : name);
         return slot === null ? null : this.at(slot);
     }
 }

@@ -24,7 +24,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { Identifier, TextLiteral } from "../../syntax/nodes/production.js";
 import { falseLiteral, Literal, primitiveBooleanType, primitiveStringType, Primitive, trueLiteral } from "../../syntax/tokens/leaves.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { domainAt, numericTypes } from "../../types/builtins/open-numbers.js";
+import { domainAt, numericTypes } from "../../names/declarations/standard.js";
 import { Kind, kindString, kindBoolean, numeric } from "../../types/domains/domains.js";
 import { Literal as Magnitude, readLiteral } from "../../types/domains/literals.js";
 import { encodeLiteral } from "../../types/domains/numbers.js";
@@ -40,7 +40,7 @@ function argumentType(name: string): Kind | null {
     if (name === "boolean") return kindBoolean;
     for (let i: uint32 = 0; i < numericTypes; i += 1) {
         const domain = domainAt(i);
-        if (domain.name === name) return new Kind(domain);
+        if (domain.name() === name) return new Kind(domain);
     }
     return null;
 }

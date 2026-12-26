@@ -1,7 +1,7 @@
-import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt8, NumericDomain } from "../../names/declarations/standard.js";
+import { domainAt, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt64, domainUInt64,
+    NumericDomain, numericTypes } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
-import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericOperator, shift } from "../../syntax/tokens/operators.js";
 import { floating } from "../domains/domains.js";
 import { arithmeticFails, conversionFails } from "./faults.js";
@@ -11,31 +11,9 @@ import { convertingTo, modeChecked, NumericConversion, NumericOperation, Relatio
 import type { TypeId } from "../rows/type-rows.js";
 import { Scalar, zeroBits } from "../domains/value.js";
 
-// How many numeric types there are. The order of their positions is the one in which findings and descriptions name them.
-export const numericTypes: uint32 = 12;
-
-export function domainAt(position: uint32): NumericDomain {
-    if (position === 0) return domainInt8;
-    if (position === 1) return domainInt16;
-    if (position === 2) return domainInt32;
-    if (position === 3) return domainInt64;
-    if (position === 4) return domainUInt8;
-    if (position === 5) return domainUInt16;
-    if (position === 6) return domainUInt32;
-    if (position === 7) return domainUInt64;
-    if (position === 8) return domainFloat16;
-    if (position === 9) return domainBFloat16;
-    if (position === 10) return domainFloat32;
-    if (position === 11) return domainFloat64;
-    throw new Error("Expected a numeric type");
-}
-
 function bitOf(domain: NumericDomain): uint32 {
     const one: uint32 = 1;
-    for (let position: uint32 = 0; position < numericTypes; position += 1) {
-        if (domainAt(position).same(domain)) return one << position;
-    }
-    throw new Error("Missing numeric type");
+    return one << domain.position;
 }
 
 // The numeric types that a type can be.
