@@ -29,3 +29,17 @@ export function scope(tree: Tree, id: Id<Expression>): boolean {
     if (is<Remap>(row)) return rawPlace(tree, row.value);
     return rawPlace(tree, id);
 }
+
+// Reuse a raw pointer without changing the type or lifetime of a Rust
+// reference. A captured or manually stored value still needs a projection.
+export function forwarded(tree: Tree, id: Id<Expression>): Id<Expression> | null {
+    const address = tree.expressions.at(id);
+    if (!is<Address>(address) || address.reference) return null;
+    const place = tree.expressions.at(address.place);
+    if (!is<Load>(place) || place.boxed) return null;
+    const pointer = tree.expressions.at(place.pointer);
+    if (!is<Variable>(pointer) || tree.reference(pointer.name)) return null;
+    const binding = tree.bindings.at(pointer.name);
+    if (binding.manual || binding.capture !== null) return null;
+    return place.pointer;
+}

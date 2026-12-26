@@ -3,7 +3,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { VariantPath } from "../tree/expression.js";
-import { rawPlace, scope } from "./access.js";
+import { forwarded, rawPlace, scope } from "./access.js";
 import { VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
@@ -17,6 +17,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 }
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
+    const source = forwarded(tree, id);
+    if (source !== null) return plain(out, tree, source, propagate);
     const guard = scope(tree, id);
     if (guard) out.text("(unsafe { ");
     plain(out, tree, id, propagate);

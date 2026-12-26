@@ -138,8 +138,8 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /slice::empty\(\(unsafe \{ &raw const /);
-    assert.match(code, /slice::empty_mut\(\(unsafe \{ &raw mut /);
+    assert.match(code, /slice::empty\(_v\d+\)/);
+    assert.match(code, /slice::empty_mut\(_v\d+\)/);
 });
 
 test("an immediate update stays on the parameter and an immediate call borrows the local", () => {
@@ -196,4 +196,12 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
     assert.match(code, /let Some\(element\d+\).*\.get\(.*fault::bounds[\s\S]*unreachable!\(\)/);
+});
+
+test("a raw address of the original pointer accesses no storage", () => {
+    const { project, diagnostic } = emit("export function pass(x: mut<int32>): mut<int32> { return x; }");
+    assert.equal(diagnostic, null);
+    const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+    assert.match(code, /(?:return|=) _v0;/);
+    assert.doesNotMatch(code, /&raw mut \(\*_v\d+\)/);
 });
