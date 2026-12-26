@@ -7,7 +7,7 @@ import type { Forms } from "../types/typing.js";
 import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { loanArm, onlyArm, armPath, nullable, tagged } from "../../layout/union.js";
+import { absence, loanArm, onlyArm, armPath, nullable, tagged } from "../../layout/union.js";
 import { readPassing } from "@types/rows/type-rows";
 import { pointer } from "../../layout/loan.js";
 import { Common, Field, Extract, Method, Load, Payload, Projection, VariantPath, Builtin, type Expression, Optional } from "../../tree/expression.js";
@@ -71,6 +71,8 @@ export class ArmSource implements ImplicitlyCopyable {
 
 export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: TypeId): Id<Expression> | null {
     const write = owner.write;
+    // The verifier has selected absence. There is no payload to address.
+    if (absence(forms.program, arm)) return write ? null : tree.expressions.add(new Optional(null));
     const only = onlyArm(forms.program, owner.type);
     if (only !== null && !only.same(arm)) return null;
     if (owner.loan) {
