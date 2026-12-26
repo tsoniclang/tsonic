@@ -28,11 +28,9 @@ import { readExports } from "@command/settings/exports";
 
 export class Rust implements Target {
     private reader: Reader;
-    private files: Set<string>;
 
     constructor() {
         this.reader = new Reader();
-        this.files = new Set<string>();
     }
 
     name(): string { return "rust"; }
@@ -45,18 +43,18 @@ export class Rust implements Target {
 
     installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
 
-    describe(this: mut<Rust>, question: Question, answer: mut<Answer>): void { describe(this.reader, question, answer, this.files); }
+    describe(this: mut<Rust>, question: Question, answer: mut<Answer>): void { describe(this.reader, question, answer); }
 
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);
-        output.uses(join(plan.folder, "Cargo.toml"));
-        output.uses(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
+        this.reader.files.add(join(plan.folder, "Cargo.toml"));
+        this.reader.files.add(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         if (output.refusals.count > 0) return;
-        for (const file of this.files) output.uses(file);
         const native = links(this.reader, program, options, plan, output);
         if (output.failure !== null || output.refusals.count > 0) return;
+        for (const file of this.reader.files) output.uses(file);
         const emission = emitRust(program, options);
         const refused = emission.diagnostic;
         if (refused !== null) return reportEmission(output, refused);

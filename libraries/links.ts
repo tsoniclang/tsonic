@@ -182,7 +182,6 @@ export class Library {
     content: string;
     items: Item[];
     omissions: Omission[];
-    files: string[];
 
     constructor(module: string) {
         this.module = module;
@@ -196,7 +195,6 @@ export class Library {
         this.references = [];
         this.redirect = "";
         this.forwards = [];
-        this.files = [];
     }
 
     add(this: mut<Library>, item: owned<Item>): void {

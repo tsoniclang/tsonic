@@ -81,7 +81,7 @@ class Sources {
         }
     }
 
-    read(this: mut<Sources>, reader: mut<Reader>, answer: mut<Answer>, files: mut<Set<string>>): boolean {
+    read(this: mut<Sources>, reader: mut<Reader>, answer: mut<Answer>): boolean {
         for (let step: uint32 = 0; step < this.pending.count; step += 1) {
             const i = this.pending[step];
             this.queue[i].queued = false;
@@ -92,7 +92,6 @@ class Sources {
                 answer.refuse(lib.code, lib.error);
                 return false;
             }
-            for (const file of lib.files) files.add(file);
             const key = lib.instance + "\u0000" + lib.module;
             const known = this.known.get(key);
             if (known !== null && this.queue[i].index === null) {
@@ -170,7 +169,7 @@ class Sources {
     }
 }
 
-export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>, files: mut<Set<string>>): void {
+export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
     const reason = mismatch(question.folder);
     if (reason !== null) return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
     let sources = new Sources();
@@ -178,5 +177,5 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         if (use.names.count === 0) sources.ask(use.folder, use.specifier, "");
         for (const name of use.names) sources.ask(use.folder, use.specifier, name);
     }
-    if (sources.read(reader, answer, files)) sources.write(question, answer);
+    if (sources.read(reader, answer)) sources.write(question, answer);
 }

@@ -22,30 +22,29 @@ function header(lib: mut<Library>, rows: string[]): uint32 {
     lib.instance = rows[1];
     lib.content = rows[2];
     if (!rows[4].isEmpty) lib.crate = new Crate(rows[4], rows[5], rows[6]);
-    for (let i: uint32 = 0; i < count; i += 1) { lib.files.add(rows[7 + i]); }
     return count + 7;
 }
 
-function selected(module: string, rows: owned<string[]>, requested: string[]): Library {
+function selected(module: string, rows: owned<string[]>, requested: string[], files: mut<Set<string>>): Library {
     const modules: string[] = [module];
-    let result = indexed(module.split("::")[0], move(rows), modules, requested);
+    let result = indexed(module.split("::")[0], move(rows), modules, requested, files);
     return result.remove(0);
 }
 
-export function applicationModules(folder: string, modules: string[]): Library[] {
+export function applicationModules(folder: string, modules: string[], files: mut<Set<string>>): Library[] {
     let paths: string[] = [];
     for (let i: uint32 = 0; i < modules.count; i += 2) paths.add("crate::" + modules[i]);
     const all: string[] = [];
-    return indexed("crate", application(folder, modules), paths, all);
+    return indexed("crate", application(folder, modules), paths, all, files);
 }
 
-export function installedModules(folder: string, alias: string, modules: string[]): Library[] {
+export function installedModules(folder: string, alias: string, modules: string[], files: mut<Set<string>>): Library[] {
     const all: string[] = [];
-    return indexed(alias, documentation(folder, alias), modules, all);
+    return indexed(alias, documentation(folder, alias), modules, all, files);
 }
 
 // Each crate has one document per inspection. All its reached modules use the same index.
-function indexed(root: string, rows: owned<string[]>, modules: string[], requested: string[]): Library[] {
+function indexed(root: string, rows: owned<string[]>, modules: string[], requested: string[], files: mut<Set<string>>): Library[] {
     let result: Library[] = [];
     let offset: uint32 = 0;
     for (const path of modules) {
@@ -54,6 +53,7 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
         result.add(move(lib));
     }
     if (offset === 0) return move(result);
+    for (let i: uint32 = 7; i < offset; i += 1) files.add(rows[i]);
     const doc = new Document(new Json(move(rows), offset));
     const homes = new Homes(doc, root);
     for (let i: uint32 = 0; i < result.count; i += 1) inModule(result[i], doc, homes, requested);
@@ -85,6 +85,7 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
 }
 
 export class Reader {
+    files: Set<string>;
     crates: Crate[];
     private described: Set<string>;
 
@@ -97,6 +98,7 @@ export class Reader {
     private links: Link[];
 
     constructor() {
+        this.files = new Set<string>();
         this.crates = [];
         this.described = new Set<string>();
         this.ids = new Map<string, uint32>();
@@ -111,11 +113,11 @@ export class Reader {
     select(this: mut<Reader>, folder: string, specifier: string, requested: string[]): Library {
         let parts = specifier.split("::");
         parts[0] = parts[0].replaceAll("-", "_");
-        let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested);
+        let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested, this.files);
         this.remember(lib);
         if (!lib.redirect.isEmpty) {
             const destination = lib.redirect;
-            lib = selected(destination, documentation(folder, destination.split("::")[0]), requested);
+            lib = selected(destination, documentation(folder, destination.split("::")[0]), requested, this.files);
             this.remember(lib);
         }
         for (const item of lib.items) {

@@ -200,7 +200,6 @@ class NativeFiles {
             output.refuseAt(instance, source, start, "RUST_LINK", "Missing native file " + path);
             return;
         }
-        output.uses(path);
         if (instance === "project") this.add(plan, path, source);
         else {
             this.paths.set(path, 0);
@@ -232,12 +231,11 @@ class NativeFiles {
             this.classes.add({ site: site, uses: [type] });
             this.include(plan, site.instance, site.source, site.start, output);
         }
-        if (output.refusals.count === 0 && this.modules.count > 0) {
-            this.libraries = applicationModules(plan.folder, this.modules);
-        }
     }
 
     dependencies(this: mut<NativeFiles>, plan: Plan, reader: mut<Reader>, output: mut<Output>): void {
+        for (const entry of this.paths) reader.files.add(entry.key);
+        if (this.modules.count > 0) this.libraries = applicationModules(plan.folder, this.modules, reader.files);
         let aliases = new Map<string, string>();
         let names = new Map<string, string>();
         for (const item of this.packages) {
@@ -267,7 +265,7 @@ class NativeFiles {
                 paths.add(item.path);
                 modules.add(name.isEmpty ? pair.value : pair.value + "::" + name);
             }
-            let group = installedModules(plan.folder, pair.value, modules);
+            let group = installedModules(plan.folder, pair.value, modules, reader.files);
             while (group.count > 0) {
                 const last = group.count - 1;
                 this.paths.set(paths[last], this.libraries.count);
@@ -282,7 +280,6 @@ class NativeFiles {
         const path = plan.native(site.instance, site.source);
         if (path === null) return null;
         const lib: borrow<Library> = this.libraries[this.paths[path]];
-        for (const file of lib.files) output.uses(file);
         const wanted = lib.module + "::" + site.name;
         for (const item of lib.items) {
             if (!item.type || item.path !== wanted) continue;
@@ -332,7 +329,6 @@ class NativeFiles {
         const path = plan.native(site.instance, site.source);
         if (path === null) return;
         const lib: borrow<Library> = this.libraries[this.paths[path]];
-        for (const file of lib.files) output.uses(file);
         const wanted = declaration(program, row, lib.module);
         const matched = compareAt(lib, wanted, actuals(program, row));
         supply(options, program, key, matched, output);

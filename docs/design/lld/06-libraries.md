@@ -76,6 +76,11 @@ the user's permissions even during `check`.
   unresolved declaration gives RUST_LINK, an unsupported signature format
   gives RUST_VERSION. Never fall back to an older answer.
 
+Each inspection registers the file list of its document once in the reader.
+Collect distinct input paths across crates, native files and manifests before
+reporting them to the command. Preserve each spelling so the command can check
+both the supplied path and the resolved path against the output directory.
+
 Cargo may reuse its own intermediate build products between library inspection
 and the application probe. Set `build.build-dir` under
 `target/tsonic/read/build`, partitioned by compiler, target, lock contents,

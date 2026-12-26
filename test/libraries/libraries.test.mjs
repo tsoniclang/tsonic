@@ -266,8 +266,10 @@ export function main(): void {
     let reader = new Reader();
     const lib = reader.read(".", "calc");
     if (!lib.error.isEmpty) { throw new Error(lib.error); }
+    const fileCount = reader.files.count;
     const requested: string[] = ["pick"];
     const child = reader.select(".", "calc::child", requested);
+    if (fileCount === 0 || reader.files.count !== fileCount) throw new Error("repeated crate inputs");
     if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
         throw new Error("cross-module type");
     }
