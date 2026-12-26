@@ -20,6 +20,11 @@ export function emitRust(program: Program, options: RustOptions): RustEmission {
 export function externals(program: Program): List<ExternalSite> { return externalSites(program); }
 export function externalClasses(program: Program): List<ExternalType> { return externalTypes(program); }
 
+export function linkClass(options: mut<RustOptions>, id: string, path: string): void {
+    options.classes.begin(id, path);
+    options.classes.finish("none", false);
+}
+
 export function linkFunction(options: mut<RustOptions>, id: string, path: string): void {
     options.links.begin(id, path);
 }

@@ -8,6 +8,7 @@ import type { Entry } from "@program/rows/boundary";
 // What the caller selects. For an application the list of entries is empty.
 export class RustOptions {
     entries: IdList<Entry>;
+    classes: Links;
     links: Links;
     markers: Markers;
     test: boolean;
@@ -15,6 +16,7 @@ export class RustOptions {
     constructor() {
         this.test = false;
         this.markers = new Markers();
+        this.classes = new Links();
         this.links = new Links();
         this.entries = new IdList<Entry>();
     }
