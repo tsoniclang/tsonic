@@ -11,6 +11,7 @@ static SEED: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one(0u8));
 struct Words(u64);
 
 impl Words {
+    #[inline]
     fn mix(&mut self, word: u64) {
         let product = u128::from(self.0 ^ word) * 0xa076_1d64_78bd_642f_u128;
         self.0 = product as u64 ^ (product >> 64) as u64;
@@ -18,6 +19,7 @@ impl Words {
 }
 
 impl Hasher for Words {
+    #[inline]
     fn finish(&self) -> u64 { self.0 }
 
     fn write(&mut self, bytes: &[u8]) {
@@ -60,6 +62,7 @@ pub fn new<K, V>() -> Map<K, V> {
 }
 
 impl<K, V> Map<K, V> {
+    #[inline]
     fn entry(&self, index: u32) -> &Entry<K, V> {
         self.entries[index as usize].as_ref().unwrap()
     }
@@ -120,6 +123,7 @@ pub fn reserve<K, V>(map: &mut Map<K, V>, total: u32) {
     map.prepare(total as usize);
 }
 
+#[inline]
 pub fn length<K, V>(map: &Map<K, V>) -> u32 { map.live }
 
 pub fn clear<K, V>(map: &mut Map<K, V>) {
@@ -134,16 +138,19 @@ impl<K, V> Drop for Map<K, V> {
     }
 }
 
+#[inline]
 pub fn find<K: Eq + Hash, V>(map: &Map<K, V>, key: &K) -> u32 {
     if map.live == 0 { return NONE; }
     map.slots[map.probe(hash(key), key)]
 }
 
+#[inline]
 pub fn require<K: Eq + Hash, V>(map: &Map<K, V>, key: &K, site: &'static str) -> Result<u32, Failure> {
     let index = find(map, key);
     if found(index) { Ok(index) } else { Err(fault::missingkey(site)) }
 }
 
+#[inline]
 pub fn found(index: u32) -> bool { index != NONE }
 
 fn scan<K, V>(map: &Map<K, V>, start: usize) -> u32 {
@@ -153,26 +160,33 @@ fn scan<K, V>(map: &Map<K, V>, start: usize) -> u32 {
     NONE
 }
 
+#[inline]
 pub fn first<K, V>(map: &Map<K, V>) -> u32 { scan(map, 0) }
+#[inline]
 pub fn following<K, V>(map: &Map<K, V>, previous: u32) -> u32 { scan(map, previous as usize + 1) }
 
+#[inline]
 pub fn key<K, V>(map: &Map<K, V>, index: u32) -> *const K {
     &raw const map.entry(index).key
 }
 
+#[inline]
 pub fn value<K, V>(map: &Map<K, V>, index: u32) -> *const V {
     &raw const map.entry(index).value
 }
 
+#[inline]
 pub fn value_mut<K, V>(map: &mut Map<K, V>, index: u32) -> *mut V {
     &raw mut map.entries[index as usize].as_mut().unwrap().value
 }
 
+#[inline]
 pub fn get<K: Eq + Hash, V: Clone>(map: &Map<K, V>, key: impl Borrow<K>) -> Option<V> {
     let index = find(map, key.borrow());
     found(index).then(|| map.entry(index).value.clone())
 }
 
+#[inline]
 pub fn replace<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) -> Option<V> {
     install(map, key, value, std::convert::identity)
 }
@@ -198,6 +212,7 @@ fn install<K: Eq + Hash, V, R>(map: &mut Map<K, V>, key: K, value: V, displaced:
     None
 }
 
+#[inline]
 pub fn put<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) {
     install(map, key, value, drop);
 }

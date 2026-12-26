@@ -1,10 +1,14 @@
 use crate::{Text, list};
 use std::cmp::Ordering;
 
+#[inline]
 pub fn is_empty(value: &Text) -> bool { value.is_empty() }
+#[inline]
 pub fn byte_count(value: &Text) -> u32 { list::count(value.len()) }
+#[inline]
 pub fn character_count(value: &Text) -> u32 { list::count(value.chars().count()) }
 
+#[inline]
 pub fn compare(a: &Text, b: &Text) -> i32 {
     match a.cmp(b) {
         Ordering::Less => -1,
@@ -13,23 +17,29 @@ pub fn compare(a: &Text, b: &Text) -> i32 {
     }
 }
 
+#[inline]
 pub fn contains(text: &Text, needle: &Text) -> bool { text.contains(needle.as_str()) }
+#[inline]
 pub fn starts_with(text: &Text, needle: &Text) -> bool { text.starts_with(needle.as_str()) }
+#[inline]
 pub fn ends_with(text: &Text, needle: &Text) -> bool { text.ends_with(needle.as_str()) }
 pub fn bytes(text: &Text) -> Vec<u8> {
     byte_count(text);
     text.as_bytes().to_vec()
 }
 pub fn from_bytes(value: &[u8]) -> Option<Text> { str::from_utf8(value).ok().map(Text::from) }
+#[inline]
 pub fn from_code(code: u32) -> Option<Text> {
     let ch = char::from_u32(code)?;
     Some(Text::from(&*ch.encode_utf8(&mut [0; 4])))
 }
 
 // Only core character iteration supplies these offsets, one scalar at a time.
+#[inline]
 pub fn code_at(text: &Text, at: u32) -> u32 {
     text[at as usize..].chars().next().expect("character iteration before end") as u32
 }
+#[inline]
 pub fn width(code: u32) -> u32 {
     char::from_u32(code).expect("character iteration yields scalars").len_utf8() as u32
 }
@@ -123,6 +133,7 @@ fn contextual_and_expanding_case() {
     assert_eq!(trim(&Text::literal("\u{85}\u{feff} \u{3000}")).as_str(), "\u{feff}");
 }
 
+#[inline]
 pub fn extend(suffix: Text, target: &mut Text) { target.extend(suffix.as_str()); }
 
 #[test]

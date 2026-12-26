@@ -1,25 +1,30 @@
 // Storage exhaustion is terminal. Check even zero-sized elements and native lists.
+#[inline]
 pub fn count(length: usize) -> u32 {
     u32::try_from(length).unwrap_or_else(|_| std::process::abort())
 }
 
+#[inline]
 pub fn reserve<T>(items: &mut Vec<T>, total: u32) {
     if items.capacity() < total as usize {
         items.try_reserve(total as usize - items.len()).unwrap_or_else(|_| std::process::abort());
     }
 }
 
+#[inline]
 fn grow<T>(items: &mut Vec<T>, extra: usize) {
     let needed = items.len().checked_add(extra).unwrap_or_else(|| std::process::abort());
     reserve(items, count(needed));
 }
 
+#[inline]
 pub fn add<T>(items: &mut Vec<T>, item: T) {
     grow(items, 1);
     items.push(item);
 }
 
 // Core checks the insertion point before the value is consumed.
+#[inline]
 pub fn insert<T>(items: &mut Vec<T>, index: u32, item: T) {
     grow(items, 1);
     items.insert(index as usize, item);
@@ -50,15 +55,19 @@ mod tests {
 
 // A loan of the vector header does not borrow the range of live elements.
 #[allow(clippy::ptr_arg)]
+#[inline]
 pub fn length<T>(items: &Vec<T>) -> u32 { count(items.len()) }
 
+#[inline]
 pub fn pop<T>(items: &mut Vec<T>) -> Option<T> { items.pop() }
 
+#[inline]
 pub fn remove<T>(items: &mut Vec<T>, index: u32, place: &'static str) -> Result<T, crate::Failure> {
     crate::slice::check(index, length(items), place)?;
     Ok(items.remove(index as usize))
 }
 
+#[inline]
 pub fn exchange<T>(items: &mut [T], first: u32, second: u32, place: &'static str) -> Result<(), crate::Failure> {
     let size = count(items.len());
     crate::slice::check(first, size, place)?;
@@ -67,10 +76,12 @@ pub fn exchange<T>(items: &mut [T], first: u32, second: u32, place: &'static str
     Ok(())
 }
 
+#[inline]
 pub fn clear<T>(items: &mut Vec<T>) {
     while items.pop().is_some() {}
 }
 
+#[inline]
 fn spread<T>(items: &mut Vec<T>, now: usize, later: u32) {
     grow(items, now.checked_add(later as usize).unwrap_or_else(|| std::process::abort()));
 }
@@ -179,4 +190,5 @@ pub fn resize_try<T: crate::TryRelease + Clone>(
 }
 
 // Evaluate the entire suffix before borrowing the destination for a push.
+#[inline]
 pub fn extend_one<T>(value: T, items: &mut Vec<T>) { add(items, value); }

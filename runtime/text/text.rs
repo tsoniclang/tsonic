@@ -28,6 +28,7 @@ fn layout(capacity: usize) -> Layout {
 }
 
 impl Text {
+    #[inline]
     pub const fn literal(value: &'static str) -> Self {
         Self { bytes: NonNull::from_ref(value).cast(), len: value.len(), head: None }
     }
@@ -44,11 +45,13 @@ impl Text {
         }
     }
 
+    #[inline]
     pub fn as_str(&self) -> &str {
         // The initialized prefix consists exclusively of complete strings.
         unsafe { str::from_utf8_unchecked(std::slice::from_raw_parts(self.bytes.as_ptr(), self.len)) }
     }
 
+    #[inline]
     fn writable(&self, needed: usize) -> bool {
         let Some(head) = self.head else { return false };
         // A live handle protects this header. Acquire pairs with the other owners' releases.
@@ -57,6 +60,7 @@ impl Text {
     }
 
     // Caller holds the only owner and has reserved the entire suffix.
+    #[inline]
     unsafe fn append(&mut self, part: &str) {
         if part.is_empty() { return; }
         unsafe { ptr::copy_nonoverlapping(part.as_ptr(), self.bytes.as_ptr().add(self.len), part.len()) };
@@ -119,6 +123,7 @@ impl Drop for Text {
 
 impl Deref for Text {
     type Target = str;
+    #[inline]
     fn deref(&self) -> &str { self.as_str() }
 }
 impl fmt::Display for Text {
@@ -128,18 +133,22 @@ impl fmt::Debug for Text {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { fmt::Debug::fmt(self.as_str(), f) }
 }
 impl PartialEq for Text {
+    #[inline]
     fn eq(&self, other: &Self) -> bool {
         self.len == other.len && (self.bytes == other.bytes || self.as_str() == other.as_str())
     }
 }
 impl Eq for Text {}
 impl Ord for Text {
+    #[inline]
     fn cmp(&self, other: &Self) -> Ordering { self.as_str().cmp(other.as_str()) }
 }
 impl PartialOrd for Text {
+    #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
 }
 impl Hash for Text {
+    #[inline]
     fn hash<H: Hasher>(&self, state: &mut H) { self.as_str().hash(state) }
 }
 

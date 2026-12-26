@@ -84,7 +84,7 @@ path = "main.rs"
 tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 [profile.release]
 opt-level = 3
-lto = "thin"
+lto = "off"
 `);
     writeFileSync(join(dir, "main.rs"), `#![allow(dead_code, unused_variables)]
 #[path = ${JSON.stringify(file(group + "/hand.rs"))}] mod hand;

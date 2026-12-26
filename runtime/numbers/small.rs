@@ -60,6 +60,7 @@ macro_rules! operation {
     ($ty:ident, $trait:ident, $method:ident, $op:tt) => {
         impl std::ops::$trait for $ty {
             type Output = Self;
+            #[inline]
             fn $method(self, rhs: Self) -> Self {
                 Self::from(self.to_f64() $op rhs.to_f64())
             }
@@ -74,38 +75,49 @@ macro_rules! small {
         pub struct $ty(u16);
 
         impl $ty {
+            #[inline]
             pub const fn from_bits(bits: u16) -> Self { Self(bits) }
+            #[inline]
             pub const fn to_bits(self) -> u16 { self.0 }
+            #[inline]
             pub fn powf(self, exponent: Self) -> Self {
                 Self::from(self.to_f64().powf(exponent.to_f64()))
             }
 
+            #[inline]
             pub fn to_f64(self) -> f64 { widen(self.0, $width) }
         }
         impl From<f64> for $ty {
+            #[inline]
             fn from(value: f64) -> Self { Self(narrow(value, $width)) }
         }
         impl From<f32> for $ty {
+            #[inline]
             fn from(value: f32) -> Self { Self::from(value as f64) }
         }
         impl From<u64> for $ty {
+            #[inline]
             fn from(value: u64) -> Self { Self(encode(0, value, 0, $width)) }
         }
         impl From<i64> for $ty {
+            #[inline]
             fn from(value: i64) -> Self {
                 Self(encode(if value < 0 { 0x8000 } else { 0 }, value.unsigned_abs(), 0, $width))
             }
         }
         impl PartialEq for $ty {
+            #[inline]
             fn eq(&self, other: &Self) -> bool { self.to_f64() == other.to_f64() }
         }
         impl PartialOrd for $ty {
+            #[inline]
             fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
                 self.to_f64().partial_cmp(&other.to_f64())
             }
         }
         impl std::ops::Neg for $ty {
             type Output = Self;
+            #[inline]
             fn neg(self) -> Self { Self(self.0 ^ 0x8000) }
         }
         operation!($ty, Add, add, +);

@@ -137,6 +137,11 @@ starts another. Check the absence of an active loop at a Rust export.
 
 ## 6. Cost
 
+Measure release costs with link-time optimization off. Small runtime checks,
+accessors and numeric operators carry `#[inline]` so callers in another crate
+can optimize the success path. Failure constructors stay cold and out of line.
+Keep every index check unless its bound is proved.
+
 The first test round includes the cost suite. Pair each Tsonic function
 with handwritten Rust using the same algorithm, input, checks and
 observable result. Keep correctness, conformance and readable source

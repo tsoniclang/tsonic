@@ -15,6 +15,8 @@ pub struct Failure {
 }
 
 impl Failure {
+    #[cold]
+    #[inline(never)]
     pub fn new(message: Text, place: &'static str) -> Self {
         Self { report: Some(Box::new(Report { message, place })), closing: false, offered: false }
     }
@@ -39,6 +41,8 @@ impl fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
+#[cold]
+#[inline(never)]
 pub fn from_native(error: impl fmt::Display, place: &'static str) -> Failure {
     Failure::new(Text::from(error.to_string().as_str()), place)
 }
@@ -46,6 +50,7 @@ pub fn from_native(error: impl fmt::Display, place: &'static str) -> Failure {
 macro_rules! fault {
     ($name:ident, $text:literal) => {
         #[cold]
+        #[inline(never)]
         pub fn $name(place: &'static str) -> Failure {
             Failure::new(Text::literal($text), place)
         }

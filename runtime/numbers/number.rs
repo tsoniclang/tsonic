@@ -1,13 +1,16 @@
 use crate::{Failure, fault};
 
+#[inline]
 pub fn checked<T>(result: Option<T>, place: &'static str) -> Result<T, Failure> {
     result.ok_or_else(|| fault::overflow(place))
 }
 
+#[inline]
 pub fn convert<T, U: TryFrom<T>>(value: T, place: &'static str) -> Result<U, Failure> {
     U::try_from(value).map_err(|_| fault::overflow(place))
 }
 
+#[inline]
 pub fn shift(count: u32, width: u32, place: &'static str) -> Result<u32, Failure> {
     if count >= width { Err(fault::shiftrange(place)) } else { Ok(count) }
 }
@@ -17,6 +20,7 @@ macro_rules! integer {
         pub mod $ty {
             use super::*;
 
+            #[inline]
             pub fn from_float(value: f64, place: &'static str) -> Result<$ty, Failure> {
                 let truncated = value.trunc();
                 let low = $ty::MIN as f64;
@@ -25,24 +29,29 @@ macro_rules! integer {
                 else { Err(fault::conversion(place)) }
             }
 
+            #[inline]
             pub fn divide<const EXACT: bool>(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
                 if b == 0 { return Err(fault::divisor(place)); }
                 if EXACT { checked(a.checked_div(b), place) } else { Ok(a.wrapping_div(b)) }
             }
 
+            #[inline]
             pub fn remainder(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
                 if b == 0 { return Err(fault::divisor(place)); }
                 Ok(a.wrapping_rem(b))
             }
 
+            #[inline]
             pub fn right(a: $ty, count: u32, place: &'static str) -> Result<$ty, Failure> {
                 Ok(a.wrapping_shr(shift(count, $ty::BITS, place)?))
             }
 
+            #[inline]
             pub fn unsigned_right(a: $ty, count: u32, place: &'static str) -> Result<$ty, Failure> {
                 Ok((a as $unsigned).wrapping_shr(shift(count, $ty::BITS, place)?) as $ty)
             }
 
+            #[inline]
             pub fn left<const EXACT: bool>(a: $ty, count: u32, place: &'static str) -> Result<$ty, Failure> {
                 let result = a.wrapping_shl(shift(count, $ty::BITS, place)?);
                 if EXACT && result.wrapping_shr(count) != a { return Err(fault::overflow(place)); }

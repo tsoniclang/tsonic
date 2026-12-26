@@ -8,46 +8,57 @@ pub struct Position {
     byte: usize,
 }
 
+#[inline]
 pub(crate) fn position(text: &Text, byte: usize) -> Position {
     debug_assert!(text.is_char_boundary(byte));
     Position { text: text.clone(), byte }
 }
 
+#[inline]
 pub(crate) fn checked(text: &Text, pos: &Position, site: &'static str) -> Result<usize, Failure> {
     if text != &pos.text { Err(fault::foreignplace(site)) } else { Ok(pos.byte) }
 }
 
+#[inline]
 pub fn start(text: &Text) -> Position { position(text, 0) }
+#[inline]
 pub fn end(text: &Text) -> Position { position(text, text.len()) }
 
+#[inline]
 pub fn find(text: &Text, needle: &Text) -> Option<Position> {
     text.find(needle.as_str()).map(|byte| position(text, byte))
 }
 
+#[inline]
 pub fn find_from(text: &Text, needle: &Text, from: &Position, site: &'static str) -> Result<Option<Position>, Failure> {
     let base = checked(text, from, site)?;
     Ok(text[base..].find(needle.as_str()).map(|n| position(text, base + n)))
 }
 
+#[inline]
 pub fn find_last(text: &Text, needle: &Text) -> Option<Position> {
     text.rfind(needle.as_str()).map(|byte| position(text, byte))
 }
 
+#[inline]
 pub fn after(pos: &Position, needle: &Text) -> Option<Position> {
     pos.text[pos.byte..].starts_with(needle.as_str())
         .then(|| position(&pos.text, pos.byte + needle.len()))
 }
 
+#[inline]
 pub fn next(pos: &Position) -> Option<Position> {
     let ch = pos.text[pos.byte..].chars().next()?;
     Some(position(&pos.text, pos.byte + ch.len_utf8()))
 }
 
+#[inline]
 pub fn previous(pos: &Position) -> Option<Position> {
     let ch = pos.text[..pos.byte].chars().next_back()?;
     Some(position(&pos.text, pos.byte - ch.len_utf8()))
 }
 
+#[inline]
 pub fn code(pos: &Position) -> Option<u32> { pos.text[pos.byte..].chars().next().map(u32::from) }
 
 pub fn offset16(text: &Text, pos: &Position, site: &'static str) -> Result<u32, Failure> {
@@ -64,11 +75,13 @@ pub fn at16(text: &Text, offset: u32) -> Option<Position> {
     (remaining == 0).then(|| end(text))
 }
 
+#[inline]
 pub fn tail(text: &Text, from: &Position, site: &'static str) -> Result<Text, Failure> {
     let first = checked(text, from, site)?;
     Ok(Text::from(&text[first..]))
 }
 
+#[inline]
 pub fn slice(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<Text, Failure> {
     let first = checked(text, from, site)?;
     let last = checked(text, to, site)?;
@@ -103,6 +116,7 @@ mod tests {
 // Every comparison, including equality, must reject unrelated texts.
 macro_rules! compare {
     ($name:ident, $operator:tt) => {
+        #[inline]
         pub fn $name(a: &Position, b: &Position, site: &'static str) -> Result<bool, Failure> {
             Ok(a.byte $operator checked(&a.text, b, site)?)
         }
