@@ -27,7 +27,7 @@ export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expr
     const row = program.rows.constants.at(id);
     if (is<AbsentConstant>(row)) return tree.expressions.add(new Optional(null));
     if (is<PatternConstant>(row)) return literalPattern(tree, program, id, row);
-    if (is<CallableConstant>(row)) return tree.expressions.add(plain(program, row));
+    if (is<CallableConstant>(row)) return tree.expressions.add(plain(forms, row));
     if (is<AggregateConstant>(row)) return aggregate(tree, forms, row);
     if (is<FilledConstant>(row)) return zeros(tree, forms, row.type, row);
     if (is<TextConstant>(row)) return tree.expressions.add(new TextValue(row.value, true));

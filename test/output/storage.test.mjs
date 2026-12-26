@@ -241,3 +241,16 @@ export function run(): Task<int32> {
     assert.match(text, /if error\.closing \{[^}]*break 'finish/);
     assert.match(text, /pending\d+\.take\(\)\.expect\("pending close"\)/);
 });
+
+test("an async function taken by name starts when called through a function value", () => {
+    const { project, diagnostic } = emit(`
+        async function f(): Task<int32> { return 1; }
+        export function run(): Task<int32> {
+            const g: () => Task<int32> = f;
+            return g();
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(crate::/);
+});

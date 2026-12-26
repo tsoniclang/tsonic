@@ -80,7 +80,7 @@ round waits for this list to empty and for permission to use the machine.
 | 3 | Finish nested constant and loan projections. |
 | 4 | Check multi-part text and list extension at a write against the measured shapes. Compare shortest formatting with R26. |
 | 5 | Method signatures without a delivery (shared metadata needed), slice implementations and independent copy policies. |
-| 6 | Finish protected generator close, library async arrows, external waits and event delivery. |
+| 6 | Finish protected generator close, external waits and event delivery. |
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
 | 1 and 8 | Check record alias identity and duplicate exported symbols across closed declarations. |
 | 1 and 4 | Link staged CPU vectors and compare lane semantics, native blocks and costs on both hosts. |
