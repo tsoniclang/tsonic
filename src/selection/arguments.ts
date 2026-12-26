@@ -116,7 +116,7 @@ function span(program: Program, layout: mut<Layout>, id: TypeId, access: Passing
     const type = layout.select(program, id);
     if (type === null) return null;
     if (scalar.keyword === "Text") {
-        let texts = new Transport(type, scalar, 0, "System.String[]");
+        let texts = new Transport(type, scalar, 0, "System.ReadOnlySpan\u00601<System.String>");
         texts.conversion = "TextArrays";
         return texts;
     }

@@ -223,3 +223,16 @@ export function main(): void {
     if (exact.get(1023) !== 12 || wide.get(1024) !== 16 || saved.get(0) !== 2) throw new Error("width");
 }`);
 });
+
+test("one application links the generated V2 and V4 carriers of memory and simd", () => {
+    client("memory",`import { unfilledArray } from "@tsonic/memory";
+import { Vector } from "@tsonic/simd";
+export function main(): void {
+    let pair = unsafe(() => unfilledArray<int32, 2>());
+    pair[0] = 2;
+    pair[1] = 3;
+    const a = new Vector<int32, 4>(pair[0]);
+    const b = new Vector<int32, 4>(pair[1]);
+    if (a.dot(b) !== 24) throw new Error("dot");
+}`, ["simd"]);
+});

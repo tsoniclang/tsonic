@@ -12,11 +12,13 @@ internal sealed class Fields(SemanticModel model, int position)
     {
         var inputs = paths.Skip(1).Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p)).ToArray();
         var references = Directory.GetFiles(paths[0], "*.dll").Select(p => MetadataReference.CreateFromFile(p));
-        var query = CSharpSyntaxTree.ParseText("internal class __TsonicQueries { void Here() { } }");
-        var program = CSharpCompilation.Create("Inspection", inputs.Append(query), references);
+        var request = Console.In.ReadToEnd().Split('\0', 2);
+        var declarations = CSharpSyntaxTree.ParseText(request[0], path: "generated/Types0.cs");
+        var query = CSharpSyntaxTree.ParseText("namespace Tsonic.Generated; internal class __TsonicQueries { void Here() { } }");
+        var program = CSharpCompilation.Create("Inspection", inputs.Append(declarations).Append(query), references);
         var site = query.GetRoot().DescendantNodes().OfType<BlockSyntax>().Single().OpenBraceToken.Span.End;
         var reader = new Fields(program.GetSemanticModel(query), site);
-        foreach (var line in Console.In.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var line in request[1].Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var row = line.Split('\t');
             Console.WriteLine(row[3] == "namespace" ? Namespace(inputs[int.Parse(row[0])], row[2]) : reader.Inspect(row));
@@ -46,8 +48,13 @@ internal sealed class Fields(SemanticModel model, int position)
         return Compare(Bind(row[0]) as INamedTypeSymbol, row, Bind(row[2]));
     }
 
-    static string Show(ITypeSymbol type) =>
-        type?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) ?? "unresolved type";
+    static string Show(ITypeSymbol type)
+    {
+        if (type == null) return "unresolved type";
+        var name = type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+        if (type.TypeKind == TypeKind.Error) return name + " (unresolved in " + type.ContainingNamespace + ")";
+        return type.ContainingModule is { } module ? name + " [" + module.Name + "]" : name;
+    }
 
     static bool Same(ITypeSymbol x, ITypeSymbol y)
     {

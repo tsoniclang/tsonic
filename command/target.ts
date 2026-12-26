@@ -88,7 +88,7 @@ export class CSharp implements Target {
         if (refused !== null) report(refused, output);
         const project: borrow<CSharpProject | null> = emission.project;
         if (project === null) return;
-        checks.operations(program, options.names, project.adapters);
+        checks.operations(program, options.names, project);
         if (checks.check(program, options.names, this.references.providers, output)) write(project, this.references, output);
     }
 

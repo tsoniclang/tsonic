@@ -213,3 +213,25 @@ public static class Values {
 export function main():void { const x=Values.Read(); }`);
     assert.match(invoke(cwd,"check",1),/LINK10.*nested tail.*named record/);
 });
+
+test("read text slices bind only to a read-only span of strings", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "text slice "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { first } from "./words";
+export function main(): void {
+    const data: string[] = ["zero", "one"];
+    if (first(data.slice(1)) !== "one") throw new Error("slice");
+}`);
+    writeFileSync(join(cwd, "src/words.ts"), "export declare function first(values: Slice<string>): string;");
+    writeFileSync(join(cwd, "src/words.rules.json"), JSON.stringify({
+        first: { thread: "program", requires: "nothing", fails: true, reenters: false, inputs: [{ escapes: "no" }] }
+    }));
+    const path = join(cwd, "src/words.cs");
+    const source = "public static class words { public static string first(System.ReadOnlySpan<string> values) => values[0]; }";
+    writeFileSync(path, source);
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    writeFileSync(path, source.replace("System.ReadOnlySpan<string>", "string[]"));
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected System.ReadOnlySpan<string>.*found string\[\]/);
+});

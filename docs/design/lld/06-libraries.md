@@ -541,13 +541,12 @@ with exactly one owner of disposal, including on early close.
 
 ## Native signatures across modules
 
-Bind provider files from slots, signatures, arms and type arguments even without a call.
-A fieldless copyable value is a public unmanaged, non-ref-like struct. Keep explicit
-widths and block positive arrays of unknown stride. Bind all selected inputs and the
-result to one SDK symbol. Report CSHARP_LINK at the declaration with the differing types.
+Bind providers from slots, signatures, arms and type arguments even without calls.
+Fieldless copyable values require public unmanaged non-ref structs. Keep explicit widths and reject positive arrays of unknown stride.
+Bind inputs and result to one SDK symbol in the generated namespace with emitted Types0.cs in scope.
+Report CSHARP_LINK at the declaration with unresolved types or differing modules identified.
 
-For a native value constructor read named scalar fields of the returned
-struct in declaration order. Prepare an independent supplier struct for
+For native value constructors read named scalar fields in declaration order. Prepare an independent supplier struct for
 an instance call. Write fields back on all exits only for an exclusive
 receiver. Free functions returning a tuple keep their positional mapping.
 
@@ -566,8 +565,9 @@ uses the ordinary array conversion, including methods of native owners.
 
 ## Synchronous span inputs
 
-For a native read result with verified input origins, receive a supported
-Boolean or numeric scalar by value and use the scalar read rule of part 3.
+For native read results with verified origins, copy Boolean or numeric scalars per part 3.
+A read Slice<string> requires ReadOnlySpan<string> over converted strings for the call.
+Only the visible elements are converted. The span requires no second copy.
 For a read loan of text or a byte list, allow a native source signature
 to choose `ReadOnlySpan<char>` or `ReadOnlySpan<byte>` when the operation
 is synchronous, the parameter has `escapes: "no"` and it is not retained.

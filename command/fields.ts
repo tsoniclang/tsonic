@@ -1,5 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
+import type { CSharpProject } from "../src/project/emission";
 import type { Adapter, Transport } from "../src/tree/binding";
 import { resolveOwners } from "../src/project/emission";
 import type { Program } from "@program/rows/program";
@@ -82,6 +83,7 @@ function contract(adapter: Adapter, names: OutputNames): string {
 }
 
 export class FieldChecks {
+    private declarations: string;
     private paths: string[];
     private seen: Set<string>;
     types: TypeId[];
@@ -91,6 +93,7 @@ export class FieldChecks {
     private labels: string[];
 
     constructor() {
+        this.declarations = "";
         this.paths = [];
         this.seen = new Set<string>();
         this.types = [];
@@ -110,8 +113,11 @@ export class FieldChecks {
         this.paths.add(path);
     }
 
-    operations(this: mut<FieldChecks>, program: Program, names: OutputNames, adapters: Adapter[]): void {
-        for (const adapter of adapters) {
+    operations(this: mut<FieldChecks>, program: Program, names: OutputNames, project: CSharpProject): void {
+        for (const file of project.files) {
+            if (file.path === "generated/Types0.cs") this.declarations = file.text;
+        }
+        for (const adapter of project.adapters) {
             const row = program.rows.externals.at(new Id<ExternalKey>(adapter.id));
             if (row.rules.described) continue;
             this.rows.add(contract(adapter, names));
@@ -157,7 +163,10 @@ export class FieldChecks {
         const source = join(runtime(), "inspection", "Fields.cs");
         const reference = join(join(sdk.root, "Microsoft.NETCore.App.Ref", referenceVersion), "ref", targetFramework);
         try {
-            const messages = inspectFields(sdk.tools, reference, source, this.paths, this.rows);
+            // Frame the generated declarations separately from the line-oriented contracts.
+            let input: string[] = [this.declarations + "\u0000"];
+            for (const row of this.rows) input.add(row);
+            const messages = inspectFields(sdk.tools, reference, source, this.paths, input);
             if (messages.count !== this.rows.count) throw new Error("Incomplete SDK declaration report.");
             let valid = true;
             for (let i: uint32 = 0; i < messages.count; i += 1) {
