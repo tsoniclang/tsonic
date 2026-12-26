@@ -11,5 +11,5 @@ export function mode(content: PassingMode): string {
 
 export function variable(slot: Slot, type: Type): Variable {
     const scope = isResult(slot) ? rootScope() : slot.scope;
-    return new Variable(type, mode(slot.content), scope.position);
+    return new Variable(type, type.view ? "" : mode(slot.content), scope.position);
 }

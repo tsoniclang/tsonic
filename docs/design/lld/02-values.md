@@ -162,6 +162,12 @@ from the physical absence of GC references.
 
 ## 5. Arrays, lists and slices
 
+The initial scalar specialization uses ListBlock<T> for both dynamic
+and fixed lengths. A fixed length is set at creation and only the
+operations selected by the shared compiler are accessible. The small
+inline form below remains a later optimization. Slice<T> always holds
+the view directly. No view owns or frees its backing block.
+
 * `T[N]` has a closed unsigned count. Use an inline array of unmanaged fields
   for a positive small count, an empty marker for zero and a single native
   block for large counts. No inline element is required for `T[0]`. A

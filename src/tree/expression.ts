@@ -5,7 +5,9 @@ import type { Type } from "./type.js";
 export class Member implements ImplicitlyCopyable {
     readonly name: string;
     readonly position: uint32 | null;
+    index: uint32 | null;
     constructor(name: string, position: uint32 | null) {
+        this.index = null;
         this.name = name;
         this.position = position;
     }
@@ -76,7 +78,7 @@ export class Allocate implements ImplicitlyCopyable {
     constructor(type: Type) { this.type = type; }
 }
 
-export type Expression = Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -143,5 +145,18 @@ export class Widening {
         this.source = move(source);
         this.destination = destination;
         this.tags = [];
+    }
+}
+
+export class CollectionCall {
+    readonly slot: uint32 | null;
+    readonly owner: string;
+    readonly method: string;
+    arguments: Operand[];
+    constructor(slot: uint32 | null, owner: string, method: string) {
+        this.slot = slot;
+        this.owner = owner;
+        this.method = method;
+        this.arguments = [];
     }
 }

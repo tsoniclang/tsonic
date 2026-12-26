@@ -55,3 +55,29 @@ static class Probe {
     }
 }`);
 });
+
+test("reserve preserves items and exchange checks both indexes before mutation", () => {
+    run(["storage/Allocation.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+static class Messages { internal const string Bounds = "index", Order = "order"; }
+class Probe
+{
+    static void Main()
+    {
+        ListBlock<int> list = default;
+        list.Add(3);
+        list.Insert(0, 4);
+        list.Reserve(1024);
+        try { list.Exchange(0, 2); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Bounds) {}
+        if (list.At(0) != 4 || list.Count() != 2) throw new Exception();
+        list.Part(1).At(0) = 6;
+        if (list.Remove(1) != 6) throw new Exception();
+        list.Resize(10, 8);
+        var moved = list.Take();
+        list.End();
+        if (moved.At(9) != 8 || moved.At(0) != 4) throw new Exception();
+        moved.End();
+    }
+}`);
+});

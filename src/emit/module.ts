@@ -22,7 +22,7 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Ro
     if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {
         return unsupported("CSHARP", "method result", at);
     }
-    result.address = !instance.signature.content.owned();
+    result.address = !result.view && !instance.signature.content.owned();
     let routine = new Routine(method, result);
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {

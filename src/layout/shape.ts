@@ -1,4 +1,6 @@
-import { type Kind, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { type Kind, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
@@ -20,4 +22,23 @@ export function plainType(kind: Kind): Type | null {
     if (kind.same(kindFloat32)) return new Type("float");
     if (kind.same(kindFloat64)) return new Type("double");
     return null;
+}
+
+export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
+
+export function storage(program: Program, type: TypeId): boolean {
+    return program.rows.shared(type) || blockKind(program.types.kind(type));
+}
+
+export function sequenceType(program: Program, type: TypeId): Type | null {
+    const kind = program.types.kind(type);
+    if (!blockKind(kind) && !kind.same(kindSlice)) return null;
+    const part = plainType(program.types.kind(program.types.argument(type, 0)));
+    if (part === null || part.keyword === "Fault" || part.keyword === "void") return null;
+    const view = kind.same(kindSlice);
+    let result = new Type(`${view ? "Slice" : "ListBlock"}<${part.keyword}>`);
+    result.block = !view;
+    result.view = view;
+    result.smallElement = part.small();
+    return result;
 }

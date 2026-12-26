@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
@@ -14,6 +14,11 @@ export function operand(value: Operand): string {
     if (!is<Reference>(value)) return numberText(value);
     let name = `v${value.slot}`;
     for (const member of value.fields) {
+        const index = member.index;
+        if (index !== null) {
+            name += member.name === "variable" ? `.At(v${index})` : `.At(${index}U)`;
+            continue;
+        }
         name += "." + member.name;
         const position = member.position;
         if (position !== null) name += `${position}`;
@@ -22,6 +27,13 @@ export function operand(value: Operand): string {
 }
 
 export function expression(value: Expression): string {
+    if (is<CollectionCall>(value)) {
+        const slot = value.slot;
+        const receiver = slot === null ? value.owner : `v${slot}`;
+        let inputs: string[] = [];
+        for (const input of value.arguments) inputs.add(operand(input));
+        return `${receiver}.${value.method}(${inputs.join(", ")})`;
+    }
     if (is<ArmTest>(value)) {
         if (value.tags.count === 0) return "false";
         let tests: string[] = [];

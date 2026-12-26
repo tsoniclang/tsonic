@@ -1,3 +1,4 @@
+import type { TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
@@ -8,7 +9,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { plainType } from "./shape.js";
+import { blockKind, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -23,6 +24,9 @@ export class Layout {
             const row = program.rows.classes.at(new Id<ClassLayout>(i));
             if (row.form.reference) own.replace(row.type.position, 1);
         }
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            if (blockKind(program.types.kind(new Id<TypeRow>(i)))) own.replace(i, 1);
+        }
         this.releasing = new Releasing(program, new BodyList(program), own);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
@@ -32,6 +36,8 @@ export class Layout {
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
+        const sequence = sequenceType(program, type);
+        if (sequence !== null) return sequence;
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const indirect = program.rows.shared(type);
@@ -45,7 +51,7 @@ export class Layout {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
                 const part = this.select(program, arm);
-                if (part === null || part.indirect || part.keyword === "Fault") return null;
+                if (part === null || part.view || part.storage() || part.keyword === "Fault") return null;
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);
@@ -59,7 +65,7 @@ export class Layout {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
-            if (part === null || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
+            if (part === null || part.block || part.view || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
         }
         return true;
     }

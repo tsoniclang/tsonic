@@ -1,0 +1,49 @@
+namespace Tsonic.Generated;
+
+internal static class Bounds
+{
+    internal static void Check(uint index, uint count)
+    {
+        if (index >= count) throw new Fault(Messages.Bounds);
+    }
+}
+
+// The verifier owns the loan. The memory is stable until the last use of this view.
+internal readonly unsafe struct Slice<T> where T : unmanaged
+{
+    private readonly T* data;
+    private readonly uint count;
+
+    internal Slice(T* data, uint count)
+    {
+        this.data = data;
+        this.count = count;
+    }
+
+    internal uint Count() => count;
+
+    internal ref T At(uint index)
+    {
+        Bounds.Check(index, count);
+        return ref data[index];
+    }
+
+    internal Slice<T> Part() => this;
+    internal Slice<T> Part(uint start) => Part(start, count);
+
+    internal Slice<T> Part(uint start, uint end)
+    {
+        if (start > count || end > count) throw new Fault(Messages.Bounds);
+        if (end < start) throw new Fault(Messages.Order);
+        return new Slice<T>(data + start, end - start);
+    }
+
+    internal void Exchange(uint first, uint second)
+    {
+        ref T a = ref At(first);
+        ref T b = ref At(second);
+        T saved = a;
+        a = b;
+        b = saved;
+    }
+}

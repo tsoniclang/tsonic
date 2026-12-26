@@ -53,7 +53,7 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     let used = new Runtime();
     used.include(tree, types);
     let project = new CSharpProject(runtimeFiles(used));
-    if (used.numbers) project.files.add(messages());
+    if (used.numbers || used.collections) project.files.add(messages());
     project.files.add(startModule(main.position));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
     if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types)));

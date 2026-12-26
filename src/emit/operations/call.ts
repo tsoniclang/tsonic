@@ -1,3 +1,6 @@
+import { listCall } from "./list.js";
+import { kindSlice } from "@types/domains/domains";
+import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import { builtError } from "@types/builtins/operations";
@@ -13,22 +16,24 @@ import { whole } from "../slots/operand.js";
 export function call(program: Program, rows: BodyRows, operation: Call): Assign | null {
     const target = operation.target;
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return createError(program, rows, operation);
+    if (is<BuiltInTarget>(target)) return listCall(program, rows, operation, target.operation);
     if (!is<Id<InstanceKey>>(target)) return null;
     const signature = program.rows.instances.at(target).signature;
     let invoke = new Invoke(target.position);
-    invoke.address = !signature.content.owned();
+    invoke.address = !signature.content.owned() && !program.types.kind(signature.result).same(kindSlice);
     for (let i: uint32 = 0; i < operation.inputs.count; i += 1) {
         const argument = rows.taken.at(rows.pool.at(operation.inputs, i));
         let value = whole(program, argument);
         if (value === null) return null;
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
-        if (is<Reference>(value) && input.content.owned() && program.rows.shared(input.type)) value.take = true;
-        invoke.modes.add(is<Reference>(value) ? mode(input.content) : "");
+        if (is<Reference>(value) && input.content.owned() && storage(program, input.type)) value.take = true;
+        invoke.modes.add(is<Reference>(value) && !program.types.kind(input.type).same(kindSlice) ? mode(input.content) : "");
         invoke.arguments.add(move(value));
     }
     const result = operation.result;
+    const bind = invoke.address;
     let assign = new Assign(result === null ? null : result.position, move(invoke));
-    assign.bind = !signature.content.owned();
-    assign.install = signature.content.owned() && program.rows.shared(signature.result);
+    assign.bind = bind;
+    assign.install = signature.content.owned() && storage(program, signature.result);
     return move(assign);
 }

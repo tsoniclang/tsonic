@@ -146,3 +146,22 @@ export function main(): void {
     assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /LayoutKind\.Explicit/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj")], { cwd, timeout: 30000 });
 });
+
+test("list mutation and lending use the same storage", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp list "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    let values: int32[] = [7, 2];
+    values.reserve(20);
+    values.insert(1, 3);
+    values.exchange(0, 2);
+    const removed = values.remove(1);
+    const tail = values.slice(1);
+    while (removed !== 3 || values.count !== 2 || values[0] !== 2 || tail[0] !== 7) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

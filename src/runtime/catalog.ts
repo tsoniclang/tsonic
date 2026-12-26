@@ -1,10 +1,11 @@
-import { Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    collections: boolean;
     numbers: boolean;
     faults: boolean;
     objects: boolean;
@@ -12,6 +13,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.collections = false;
         this.numbers = false;
         this.faults = false;
         this.objects = false;
@@ -22,7 +24,8 @@ export class Runtime {
     private type(this: mut<Runtime>, type: Type): void {
         if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
-        if (type.small()) this.small = true;
+        if (type.block || type.view) this.collections = true;
+        if (type.smallElement || type.small()) this.small = true;
         if (type.keyword === "Fault") this.faults = true;
     }
 
@@ -31,6 +34,7 @@ export class Runtime {
     }
 
     private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<CollectionCall>(value)) this.collections = true;
         if (is<Literal>(value)) this.type(value.type);
         if (is<NumericCall>(value) && value.method.name !== "Pow") this.numbers = true;
         if (is<Binary>(value)) {

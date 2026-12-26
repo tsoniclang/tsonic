@@ -33,5 +33,5 @@ export class Variable implements ImplicitlyCopyable {
         this.scope = scope;
     }
 
-    storage(scope: uint32): boolean { return this.scope === scope && this.mode === "" && this.type.indirect; }
+    storage(scope: uint32): boolean { return this.scope === scope && this.mode === "" && this.type.storage(); }
 }

@@ -53,7 +53,7 @@ export function statement(value: Statement, resultType: Type): string {
         const slot = value.slot;
         if (slot === null) return "return;";
         if (resultType.address) return `return Address.Of(in v${slot});`;
-        return resultType.indirect ? `return v${slot}.Take();` : `return v${slot};`;
+        return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
     }
     if (is<If>(value)) return `if (${expression(value.test)}) {`;
     if (is<Else>(value)) return "} else {";

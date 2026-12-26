@@ -80,7 +80,7 @@ this list against the checkout in both directions.
           call.ts
           closure.ts (not written yet)
           compute.ts
-          list.ts (not written yet)
+          list.ts
           map.ts (not written yet)
           parts.ts
           transfer.ts
@@ -113,7 +113,7 @@ this list against the checkout in both directions.
           variant.ts
         values/
           arm.ts (not written yet)
-          array.ts (not written yet)
+          array.ts
           constant.ts
           number.ts
           pattern.ts (not written yet)
@@ -175,10 +175,10 @@ this list against the checkout in both directions.
         catalog.ts
         collections/
           Entries.cs (not written yet)
-          List.cs (not written yet)
+          List.cs
           Map.cs (not written yet)
           Set.cs (not written yet)
-          Slice.cs (not written yet)
+          Slice.cs
         files.ts
         numbers/
           Number.cs

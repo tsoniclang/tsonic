@@ -1,0 +1,67 @@
+import { Id } from "@base/identity/id";
+import type { BodyRows } from "@core/bodies/body";
+import type { Call } from "@core/operations/call";
+import type { Bound } from "@core/operations/compute";
+import type { Split } from "@core/operations/split";
+import type { Slot } from "@core/storage/slot";
+import type { Program } from "@program/rows/program";
+import { type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange,
+    builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
+import { sequenceType } from "../../layout/shape.js";
+import { CollectionCall, Literal } from "../../tree/expression.js";
+import type { Routine } from "../../tree/routine.js";
+import { Assign } from "../../tree/statement.js";
+import { Type } from "../../tree/type.js";
+import { operand, whole } from "../slots/operand.js";
+
+function method(built: BuiltIn): string | null {
+    if (built.same(builtCount)) return "Count";
+    if (built.same(builtAdd)) return "Add";
+    if (built.same(builtClear)) return "Clear";
+    if (built.same(builtExchange)) return "Exchange";
+    if (built.same(builtInsert)) return "Insert";
+    if (built.same(builtRemove)) return "Remove";
+    if (built.same(builtReserve)) return "Reserve";
+    if (built.same(builtResize)) return "Resize";
+    if (built.same(builtPart) || built.same(builtPartToChange)) return "Part";
+    return null;
+}
+
+export function listCall(program: Program, rows: BodyRows, row: Call, built: BuiltIn): Assign | null {
+    const name = method(built);
+    if (name === null || row.inputs.count === 0) return null;
+    const source = rows.taken.at(rows.pool.at(row.inputs, 0));
+    if (!is<Id<Slot>>(source) || sequenceType(program, rows.slots.at(source).type) === null) return null;
+    let call = new CollectionCall(source.position, "", name);
+    for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
+        const value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
+        if (value === null) return null;
+        call.arguments.add(move(value));
+    }
+    const result = row.result;
+    return new Assign(result === null ? null : result.position, move(call));
+}
+
+export function bound(program: Program, rows: BodyRows, row: Bound): Assign | null {
+    const index = operand(program, rows, row.index);
+    const size = operand(program, rows, row.length);
+    if (index === null || size === null) return null;
+    let check = new CollectionCall(null, "Bounds", "Check");
+    check.arguments.add(move(index));
+    check.arguments.add(move(size));
+    return new Assign(null, move(check));
+}
+
+export function split(program: Program, rows: BodyRows, row: Split, routine: mut<Routine>): boolean {
+    const left = operand(program, rows, row.at);
+    const right = operand(program, rows, row.at);
+    if (left === null || right === null) return false;
+    let first = new CollectionCall(row.source.position, "", "Part");
+    first.arguments.add(new Literal(new Type("uint"), 0, 0));
+    first.arguments.add(move(left));
+    let second = new CollectionCall(row.source.position, "", "Part");
+    second.arguments.add(move(right));
+    routine.statements.add(new Assign(row.first.position, move(first)));
+    routine.statements.add(new Assign(row.second.position, move(second)));
+    return true;
+}

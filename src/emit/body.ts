@@ -2,7 +2,11 @@ import type { BodyRows } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { Pin, Unpin } from "@core/operations/transfer";
 import { openStorage, closeStorage } from "./releases/ending.js";
-import { Complete } from "@core/operations/build";
+import { array } from "./values/array.js";
+import { bound, split } from "./operations/list.js";
+import { Split } from "@core/operations/split";
+import { Bound } from "@core/operations/compute";
+import { ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
@@ -77,12 +81,29 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
         return null;
     }
     if (is<Protect>(operation)) return protect(id, routine, frame);
+    return data(id, routine, frame);
+}
+
+function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | null {
+    const program: borrow<Program> = frame.plan.program;
+    const rows: borrow<BodyRows> = frame.plan.code.body.rows;
+    const row = rows.operations.at(id);
+    const operation = row.operation;
+    if (is<ArrayBuild>(operation) || is<ArrayFill>(operation)) {
+        if (array(program, rows, operation, routine)) return null;
+        return unsupported("CSHARP", "array construction", siteOf(program, row.origin));
+    }
+    if (is<Split>(operation)) {
+        if (split(program, rows, operation, routine)) return null;
+        return unsupported("CSHARP", "slice split", siteOf(program, row.origin));
+    }
+    if (is<Bound>(operation) && !operation.fails) return null;
     if (is<Unpack>(operation)) {
         unpack(rows, operation, routine);
         return null;
     }
-    const result = is<Call>(operation) ? call(program, rows, operation) : transfer(program, rows, operation);
-    if (result === null) return unsupported("CSHARP", "operation outside scalar emission", siteOf(program, row.origin));
+    const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation) : transfer(program, rows, operation);
+    if (result === null) return unsupported("CSHARP", is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     routine.statements.add(move(result));
     return null;
 }

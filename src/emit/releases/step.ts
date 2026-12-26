@@ -1,3 +1,4 @@
+import { blockKind, storage } from "../../layout/shape.js";
 import { ArmPart, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -27,8 +28,12 @@ function arm(program: Program, type: TypeId, place: Reference, routine: mut<Rout
 
 // The selected layout excludes recursive and suspending owners until they have their own runner.
 export function stepRelease(program: Program, type: TypeId, place: Reference, routine: mut<Routine>): void {
+    if (blockKind(program.types.kind(type))) {
+        routine.statements.add(new ReleaseValue(location(place), null, true));
+        return;
+    }
     const cleanup = program.rows.cleanup(type);
-    const free = program.rows.shared(type);
+    const free = storage(program, type);
     if (cleanup !== null) {
         const hook = cleanup.hook;
         if (hook !== null) routine.statements.add(new ReleaseValue(location(place), hook.position, false));
