@@ -514,8 +514,9 @@ internal static class Probe
 });
 
 test("strict UTF-8 windows keep pairs, reject malformed sequences and round trip zero units", () => {
-    run(["Fault.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Encoding.cs",
-        "collections/Items.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/List.cs"], `using System;
+    const files = ["Fault.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Encoding.cs",
+        "collections/Items.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/List.cs"];
+    const source = `using System;
 using System.Text;
 namespace Tsonic.Generated;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
@@ -545,5 +546,10 @@ class Probe
             bytes.End();
         }
     }
-}`);
+}`;
+    run(files, source);
+    run(files, source, {
+        "text/Text.cs": ["const uint max = int.MaxValue / 3;", "const uint max = 7;"],
+        "text/Encoding.cs": ["Math.Min(size - next, int.MaxValue)", "Math.Min(size - next, 7u)"],
+    });
 });
