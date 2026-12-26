@@ -41,7 +41,7 @@ Return `null` for the one number the implementation cannot handle. After the che
 declare function magnitude(n: int32): int32;
 
 export function length(n: int32): int32 | null {
-    if (n === -2147483648) return null;
+    if (n === -2147483648) { return null; }
     return unsafe(() => magnitude(n));
 }
 ```
@@ -109,7 +109,9 @@ Some conditions have no built-in name. Write the exact requirement in `text`. Th
 {
     "clip": {
         "thread": "any",
-        "requires": { "text": "The lower bound must not exceed the upper bound." }
+        "requires": {
+            "text": "The lower bound must not exceed the upper bound."
+        }
     }
 }
 ```
@@ -135,7 +137,9 @@ def clip(value: Int32, low: Int32, high: Int32) -> Int32:
 declare function clip(value: int32, low: int32, high: int32): int32;
 
 function checkedClip(value: int32, low: int32, high: int32): int32 {
-    if (low > high) throw new Error("Reversed limits");
+    if (low > high) {
+        throw new Error("Reversed limits");
+    }
     return unsafe(() => clip(value, low, high));
 }
 

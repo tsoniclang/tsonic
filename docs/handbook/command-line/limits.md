@@ -8,18 +8,10 @@ spec: ["lld/21-command.md", "lld/07-evaluation.md", "lld/23-code.md", "lld/11-in
 
 The command normally reports up to 200 findings. Use `--diagnostics` to ask for fewer while correcting a first error. This option affects the report. It gives the compiler no extra space for a calculation.
 
-```sh {project="report" target="js"}
-npx tsonic-js new
-npx tsonic-js check --diagnostics 1
-npx tsonic-js build --diagnostics 5
-```
-
-For Mojo, run these commands.
-
-```sh {project="report" target="mojo"}
-pixi run tsonic-mojo new
-pixi run tsonic-mojo check --diagnostics 1
-pixi run tsonic-mojo build --diagnostics 5
+```sh {project="report"}
+npx tsonic new
+npx tsonic check --diagnostics 1
+npx tsonic build --diagnostics 5
 ```
 
 ## Read a limit on a calculation
@@ -28,7 +20,7 @@ A [compile-time expression](../compile-time/comptime.md) runs in the compiler. A
 
 ```ts {file="index.ts" call="total()" gives="6"}
 function tiers(rows: int32): int32 {
-    if (rows === 0) return 0;
+    if (rows === 0) { return 0; }
     return rows + tiers(rows - 1);
 }
 
@@ -40,7 +32,8 @@ export function total(): int32 {
 With `comptime(tiers(300))` on the same line, the next call would need more than 256 open calls. The compiler stops and reports the limit.
 
 ```text
-The budget for evaluationFrames is exceeded during constant: 256 used, 1 requested, 256 allowed.
+The budget for evaluationFrames is exceeded during constant: 256 used, 1
+requested, 256 allowed.
   at src/index.ts:3:19, 255 times
   at src/index.ts:7:21
   at src/index.ts:7:12
@@ -55,7 +48,9 @@ The number of rows can change while one calculation stays open. A loop carries t
 ```ts {file="index.ts" call="total()" gives="45150"}
 function tiers(rows: int32): int32 {
     let seats = 0;
-    for (let row = 1; row <= rows; row += 1) seats += row;
+    for (let row = 1; row <= rows; row += 1) {
+        seats += row;
+    }
     return seats;
 }
 
@@ -68,7 +63,9 @@ The loop still costs steps. If the program learns the number of rows only after 
 
 ```ts {file="rows.ts" call="seats(300)" gives="45150"}
 export function seats(rows: int32): int32 {
-    if (rows < 0 || rows > 300) throw new Error("Invalid hall size");
+    if (rows < 0 || rows > 300) {
+        throw new Error("Invalid hall size");
+    }
     return rows * (rows + 1) / 2;
 }
 ```

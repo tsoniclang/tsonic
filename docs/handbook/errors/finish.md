@@ -23,8 +23,12 @@ class Transfer {
 export function save(accepted: boolean): int32 {
     let account = 0;
     const transaction = new Transfer(account);
-    if (accepted) move(transaction).commit();
-    else move(transaction).cancel();
+    if (accepted) {
+        move(transaction).commit();
+    }
+    else {
+        move(transaction).cancel();
+    }
     return account;
 }
 ```
@@ -43,7 +47,7 @@ class Request {
 
 export function decide(accepted: boolean): void {
     const pending = new Request();
-    if (accepted) move(pending).approve();
+    if (accepted) { move(pending).approve(); }
 }
 ```
 
@@ -127,14 +131,14 @@ class Reservation {
 
 export function complete(hold: owned<Reservation | null>): void {
     const empty = hold === null;
-    if (empty) return;
-    if (hold !== null) move(hold).book();
+    if (empty) { return; }
+    if (hold !== null) { move(hold).book(); }
 }
 ```
 
 ```errors
-if (empty) return;
-           ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
+if (empty) { return; }
+             ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
 Test the value itself. At the end of a branch, a possible reservation still needs a decision if any path could have left one there. In this version only the path with no reservation returns immediately.
@@ -145,13 +149,15 @@ class Reservation {
 }
 
 function complete(hold: owned<Reservation | null>): string {
-    if (hold === null) return "absent";
+    if (hold === null) { return "absent"; }
     move(hold).book();
     return "booked";
 }
 
 export function submit(ready: boolean): string {
-    if (ready) return complete(new Reservation());
+    if (ready) {
+        return complete(new Reservation());
+    }
     return complete(null);
 }
 ```
@@ -183,7 +189,9 @@ class Order {
 }
 
 function verify(address: string): void {
-    if (address === "") throw new Error("Missing address");
+    if (address === "") {
+        throw new Error("Missing address");
+    }
 }
 
 export function stockAfter(address: string): int32 {

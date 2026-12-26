@@ -20,7 +20,7 @@ async function* readings(): AsyncSequence<int32> {
 export async function peak(): Task<int32> {
     let highest = 0;
     for await (const value of readings()) {
-        if (value > highest) highest = value;
+        if (value > highest) { highest = value; }
     }
     return highest;
 }
@@ -30,20 +30,22 @@ The generator prepares no items in advance. Its body starts on the first request
 
 ## Choose the right loop
 
-Only an async function can use `for await`. The loop needs an async sequence. Unlike JavaScript, it does not also read ordinary [sequences](sequences.md) or lists.
+Only an async function can use `for await`. The loop needs an async sequence. Use `for` without `await` for ordinary [sequences](sequences.md) and lists.
 
 ```ts {file="parts.ts" refused="LOOP03"}
 function* parts(): Sequence<int32> { yield 3; }
 
 export async function total(): Task<int32> {
     let result = 0;
-    for await (const part of parts()) result += part;
+    for await (const part of parts()) {
+        result += part;
+    }
     return result;
 }
 ```
 
 ```errors
-for await (const part of parts()) result += part;
+for await (const part of parts()) {
                          ^ LOOP03 expected AsyncSequence found Sequence<int32> Only an array, a list, a map, a set, a text, a sequence or a value with exactly one Indexed<T> can stand after of. After for await it is an AsyncSequence.
 ```
 
@@ -79,7 +81,7 @@ async function* entries(): AsyncSequence<string> {
 export async function history(): Task<string> {
     let result = "";
     for await (const entry of entries()) {
-        if (result !== "") result += " ";
+        if (result !== "") { result += " "; }
         result += entry;
     }
     return result;
@@ -88,9 +90,7 @@ export async function history(): Task<string> {
 
 ## Stop making requests
 
-The reader owns the sequence. On JavaScript, leaving `for await` early waits for the iterator's `return()`. A pending request can delay that return indefinitely. If the loop body throws and closing throws too, the original error wins. Returning an iterator before its first request runs no generator code. JavaScript refuses a visible unused sequence with inputs that need cleanup. An error before the first request can leave that cleanup undone. An async generator cannot give a task or a value with a callable `then` as an item on JavaScript.
-
-Mojo closes immediately. An open request ends without an item, and a failure during cleanup reaches the caller closing the sequence.
+The reader owns the sequence. Leaving the loop early closes it. The [target](../reference/targets.md#tasks-and-async-sequences) determines how a pending request finishes and which error reaches the reader if the body and cleanup both fail.
 
 | Where the generator stopped | What closing does |
 | --- | --- |
@@ -119,15 +119,15 @@ async function* names(): AsyncSequence<string> {
 }
 
 export async function page(limit: int32): Task<string> {
-    if (limit <= 0) return "";
+    if (limit <= 0) { return ""; }
     let text = "";
     let count = 0;
     try {
         for await (const name of names()) {
-            if (count > 0) text += ", ";
+            if (count > 0) { text += ", "; }
             text += name;
             count += 1;
-            if (count === limit) break;
+            if (count === limit) { break; }
         }
     } catch (error) {
         return text + " (" + error.message + ")";

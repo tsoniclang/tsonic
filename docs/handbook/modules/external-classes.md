@@ -75,7 +75,9 @@ export class Printer {
     }
 
     issue() {
-        if (this.last === 2147483647) throw new Error("No tickets left");
+        if (this.last === 2147483647) {
+            throw new Error("No tickets left");
+        }
         this.last += 1;
         return this.prefix + this.last;
     }
@@ -127,7 +129,7 @@ A handle declared with `const` keeps pointing to the same printer even as its nu
 import { Printer } from "./printer.ts";
 
 function check(condition: boolean, message: string): void {
-    if (!condition) throw new Error(message);
+    if (!condition) { throw new Error(message); }
 }
 
 export function main(): void {
@@ -153,15 +155,20 @@ export function main(): void {
 { "targets": ["js", "mojo"], "main": "src/main.ts" }
 ```
 
+```sh {project="tickets"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="tickets" target="js"}
-npx tsonic-js build
 node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
+For Mojo, compile the generated source and run the executable.
 
 ```sh {project="tickets" target="mojo"}
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
@@ -181,7 +188,7 @@ An external owner describes anything it keeps from the program with private fiel
 
 ## Copy a value independently
 
-For a value with public fields, a copy needs only the fields. The native implementation cannot assume that the copy kept a JavaScript prototype. JavaScript calls a static function on the native class with the value as the first input. Mojo calls an instance method on a struct containing the two fields.
+A value with public fields must remain usable when a copy holds only the fields. See [native values in JavaScript](../javascript/libraries.md#native-values-and-owners). Mojo calls an instance method on a struct containing the two fields.
 
 ```ts {file="point.ts" project="point" call="sample()" gives="9"}
 export declare class Point implements ImplicitlyCopyable {
@@ -237,4 +244,4 @@ Changing `other.x` leaves the sum for `original` at 9. The caller sees the two c
 
 ## Check who releases a native owner
 
-An owner needs a `release` rule. On JavaScript, `"platform"` leaves reclamation to the garbage collector. `"finish"` requires explicit completion. JavaScript cannot use this storage to hold a Tsonic value that needs automatic cleanup. It also cannot supply an implicit implementation of `Copyable` for a native owner. Give the class an explicit operation if its implementation can make an independent copy.
+An owner needs a `release` rule. Check the [target's conventions](../reference/targets.md) before putting a value with automatic cleanup in native storage. Use explicit completion when the caller must finish an operation.

@@ -33,7 +33,9 @@ class Ring<N extends comptime<uint32>> {
     static readonly size: uint32 = N * 2;
     private readonly items: int32[Ring.size];
 
-    constructor(items: owned<int32[Ring.size]>) { this.items = move(items); }
+    constructor(items: owned<int32[Ring.size]>) {
+        this.items = move(items);
+    }
 
     width(): uint32 { return Ring.size; }
 }

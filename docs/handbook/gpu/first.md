@@ -1,0 +1,51 @@
+---
+title: "Run a first kernel"
+description: "Copy four numbers to a GPU, scale each number in a separate thread and read the result on the host."
+spec: ["GPU.md", "BOUNDARIES.md"]
+---
+
+## Prepare the project
+
+A GPU is a device that can run many copies of a function in parallel. That function is a **kernel**. The host is the part of the program running on the CPU. It chooses a device, prepares the data and starts the work.
+
+For device execution use the [Mojo backend](../mojo/build.md) with Mojo, MAX and a compatible GPU and driver. Install the GPU library from the Tsonic package channel in the [Pixi environment](../mojo/libraries.md). The library supplies `gpu:core`, `gpu:math` and `gpu:algorithms`.
+
+For the [JavaScript backend](../javascript/build.md), install `@tsonic/gpu` with npm. This target checks the same kernel code. It reports no devices. The application decides what to do when a device is absent.
+
+For a kernel that also runs on other targets, check the device restrictions for [C#](../csharp/limits.md) and [Rust](../rust/limits.md).
+
+## Multiply each number by three
+
+Save this program in `src/main.ts`. Use the [build command](../command-line/build.md) and the run instructions for your target.
+
+```ts {file="main.ts" entry="main" result="compiles"}
+import { Gpu } from "gpu:core";
+
+export async function main(): Task<void> {
+    const gpu = await Gpu.first();
+    if (gpu === null) {
+        throw new Error("This computer has no usable GPU");
+    }
+
+    const values = gpu.buffer<float32>([1, 2, 3, 4]);
+    const factor: float32 = 3;
+
+    gpu.each(values.count, at => {
+        const cells = at.cells(values);
+        cells.store(at.index, cells.load(at.index) * factor);
+    });
+
+    const result = await values.read();      // 3, 6, 9, 12
+}
+```
+
+The program produces no console output on success. Inspect `result` after the wait. The four elements should be 3, 6, 9 and 12. With no device, this example throws an error before allocating storage.
+
+## Follow the work
+
+1. `await Gpu.first()` gives a device or `null`. To offer a choice, use `await Gpu.all()`. An empty list means that no device is available.
+2. `gpu.buffer<float32>` creates a [buffer](buffers.md) from four values. The device owns a separate copy of the data.
+3. `gpu.each` schedules the arrow for indices 0 through 3. Each thread uses `at.index` to read and replace its own element. The arrow captures `factor` at the call.
+4. The host can continue immediately. `await values.read()` waits for that work and copies the elements back. A failed device check is reported [at the wait](errors.md).
+
+If the program also works without a GPU, handle `null` by calling an ordinary function in that branch. The compiler never substitutes a CPU loop for a launch.

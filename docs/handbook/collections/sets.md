@@ -64,7 +64,7 @@ export function route(): string {
     stops.add("Market");
 
     let result: string[] = [];
-    for (const name of stops) result.add(name);
+    for (const name of stops) { result.add(name); }
     return result.join(", ");
 }
 ```
@@ -96,9 +96,11 @@ export function remaining(): uint32 {
 
     let expired: uint32[] = [];
     for (const seat of seats) {
-        if (seat < 10) expired.add(seat);
+        if (seat < 10) { expired.add(seat); }
     }
-    for (const seat of expired) seats.remove(seat);
+    for (const seat of expired) {
+        seats.remove(seat);
+    }
     return seats.count;
 }
 ```
@@ -107,7 +109,7 @@ export function remaining(): uint32 {
 
 A set has [one owner](../ownership/values.md). It cannot be copied or compared as a whole. Here a single set records the names already included. The function keeps the spelling of the first occurrence and compares later ones after converting them to lower case.
 
-The call to `reserve` requests room for the total number of keys expected. It does not add keys. On JavaScript the platform controls the storage.
+The call to `reserve` requests room for the total number of keys expected. It does not add keys.
 
 ```ts {file="names.ts" call="names()" gives='"Ina, Ravi, Jin"'}
 function firstNames(lines: Slice<string>): string[] {
@@ -117,7 +119,7 @@ function firstNames(lines: Slice<string>): string[] {
 
     for (const line of lines) {
         const name = line.trim();
-        if (name.isEmpty) continue;
+        if (name.isEmpty) { continue; }
 
         const key = name.lower();
         if (seen.add(key)) {

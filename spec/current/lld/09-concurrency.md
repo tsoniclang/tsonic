@@ -237,7 +237,7 @@ A handler does not help, because the operation has run. A release runs the hooks
 
 ### A task stays on its thread
 
-The frontend, JavaScript and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md) implement this rule. The .NET backend lists scheduling and thread transfer as pending. A callback invoked on another thread is a separate case covered by [part 14](14-descriptions.md#11-what-is-built-and-what-a-target-needs).
+The frontend, JavaScript and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md) implement this rule. The C# and Rust designs require the same scheduling and transfer checks. A callback invoked on another thread is a separate case covered by [part 14](14-descriptions.md#11-what-is-built-and-what-a-target-needs).
 
 **The rule.** A task runs on the thread that started it, from its first statement to its release. The same holds for the body of a `Sequence` and of an `AsyncSequence`: every step runs on the thread that made it. Whoever awaits, asks for an item or closes is on this thread too, because these three types are never `Sendable` or `Shareable`.
 
@@ -293,12 +293,14 @@ A task has one owner. Awaiting it takes its outcome once. Moving it hands the du
 
 **JavaScript.** A task is a promise. A known task reaching release on an ordinary path without an await or transfer is a target error. On an error path, or if the release cannot be known statically, the body can go on after the end of ownership. There is no join. A late value is released once on the original thread. There is no caller for a late failure of the task or of that cleanup. A stored task that fails early remains available to its eventual await. [The target design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/05-tasks-and-threads.md) specifies the checks and the observations of promises.
 
-**Immediate close on Mojo.** Closing runs on the thread of the task. If an operation outside has not ended yet, exactly one of two things happens:
+**Immediate close on Mojo, C# and Rust.** Closing runs on the thread of the task. If an operation outside has not ended yet, exactly one of two things happens:
 
 | First | Then |
 | --- | --- |
 | the result arrives | The task owns it. If the task is closed before it goes on, closing releases the result. |
 | the task is closed | The task goes on with its closing and does not wait. The program never sees a result that arrives later. It is released once, on the thread of the task, or on another one if its type can change its thread. |
+
+In the C# design, runtime async starts on the owning thread. A private exception resumes the innermost wait on close. It bypasses source handlers and runs each required release. The last failure reaches the owner. Both the entry loop and worker loops drain background work on normal return.
 
 **Where a task can be started.**
 
@@ -421,7 +423,7 @@ Differences from 0.2.0:
 - `test/verify`: hand-written bodies for `closed` and `released` on each kind of exit, with nested finalizers that end normally, fail, return and jump; for chains over branches and loops; and for `verify/obligations/threads` with bodies in both orders and in a cycle.
 - `test/evaluate`: every kind of body with a suspension stops the evaluation with its trail.
 - Random bodies with suspensions, compared with 0.2.0. A second implementation by enumeration of paths gives `live`, CLOSE01 and the releases of `closed`.
-- The interpreter does not run tasks. Every backend runs the emitted programs for completion, error, ownership and locks. Immediate close at every suspension, close before the first advance and failures of close are tested on Mojo. JavaScript tests its refusals, late outcomes and native iterator closing. See [the JavaScript test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases).
+- The interpreter does not run tasks. Every backend runs the emitted programs for completion, error, ownership and locks. Immediate close at every suspension, close before the first advance and failures of close are tested on every target with immediate close. JavaScript tests its refusals, late outcomes and native iterator closing. See [the JavaScript test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases).
 - Loops that wait: each kind of source and each owner; a source that is moved or gets another value in the loop, directly and through an arrow; an owned list on which another view exists; a loop in a loop, with the cursor of the outer one as the index; closing at the `await` and an error there, with a release that reads the item. The release runs once, after what the round made, and before that of the source.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 

@@ -90,12 +90,12 @@ A fixed array has one owner and cannot be copied, even as a field of a record or
 | | `int32[3]` | `int32[]` | `Slice<int32>` |
 | --- | --- | --- | --- |
 | JavaScript | an array | an array | the array with start and count |
-| .NET | a value with 3 elements in place | an `int[]` and a count, in place at the owner | `Span<int>`, `ReadOnlySpan<int>` |
+| .NET | a value with 3 elements in place | a Tsonic-owned native block, count and capacity | `Span<int>`, `ReadOnlySpan<int>` |
 | Mojo | `Array` | `List` | `Span` |
 | Rust | `[i32; 3]` | `Vec<i32>` | `&[i32]`, `&mut [i32]` |
 
 - The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.
-- .NET: a list has one owner in Tsonic, so it needs no object of its own as `List<int>` has. This has to be measured.
+- C# uses native storage owned by Tsonic for lists, text and objects. Keep a borrowed span stable for the entire call. A managed array belongs to the boundary described below.
 - JavaScript: an array of numbers is a plain array, except that one of `uint8` is a `Uint8Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms as an `Int32Array` and 2 ms as a plain array.
 
 ## 5. `int[]` of .NET, and similar types
@@ -107,7 +107,7 @@ It has a size that is known when the program runs, and it cannot grow. A Tsonic 
 | input `ReadOnlySpan<int>` | a slice, no copy |
 | input `Span<int>` | a slice that can be changed, no copy |
 | input `int[]` | a copy of exactly the elements, or the list is given away with `move` |
-| given away with `move` | the block itself if it is full, else a copy of the elements. The spare places are never visible. |
+| given away with `move` | Copy exactly the live elements into a managed array and end the old owner. Even a full native block cannot become a CLR array. |
 | input `int[]` that the library changes, such as `Array.Reverse` | needs a handle, see below, because a change of a copy would be lost |
 | result `int[]` | a handle, because the library may still hold it. It can be passed on without a copy, and `toList()` copies it. |
 

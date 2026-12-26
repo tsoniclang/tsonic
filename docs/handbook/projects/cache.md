@@ -15,7 +15,9 @@ type Slot = Price | null;
 export function sample(): int32 {
     const slots: Slot[2] = [{ item: "Sample", cents: 0 }, null];
     const first = slots[0];
-    if (first === null) throw new Error("Missing sample");
+    if (first === null) {
+        throw new Error("Missing sample");
+    }
     return first.cents;
 }
 ```
@@ -31,7 +33,9 @@ type Slot = Price | null;
 export function lookup(name: string): int32 | null {
     const slots: Slot[2] = [null, { item: "Tea", cents: 120 }];
     for (const slot of slots) {
-        if (slot !== null && slot.item === name) return slot.cents;
+        if (slot !== null && slot.item === name) {
+            return slot.cents;
+        }
     }
     return null;
 }
@@ -62,13 +66,18 @@ Keep the same replacement policy. Give the [class](../generics/classes.md) a typ
 Save the two files below in `src` of a [program](../modules/programs.md) with the [globals library](../libraries/globals.md).
 
 ```ts {file="cache.ts" project="prices"}
-export class Cache<T extends ImplicitlyCopyable, Size extends comptime<uint32>> {
+export class Cache<
+    T extends ImplicitlyCopyable,
+    Size extends comptime<uint32>
+> {
     private keys: (string | null)[Size];
     private values: (T | null)[Size];
     private next: uint32;
 
     constructor() {
-        if (Size === 0) throw new Error("A cache needs at least one slot");
+        if (Size === 0) {
+            throw new Error("A cache needs at least one slot");
+        }
         this.keys = new (string | null)[Size]();
         this.values = new (T | null)[Size]();
         this.next = 0;
@@ -77,14 +86,16 @@ export class Cache<T extends ImplicitlyCopyable, Size extends comptime<uint32>> 
     private find(name: string): uint32 | null {
         for (let i: uint32 = 0; i < Size; i++) {
             const key = this.keys[i];
-            if (key !== null && key === name) return i;
+            if (key !== null && key === name) {
+                return i;
+            }
         }
         return null;
     }
 
     get(name: string): T | null {
         const index = this.find(name);
-        if (index === null) return null;
+        if (index === null) { return null; }
         return this.values[index];
     }
 

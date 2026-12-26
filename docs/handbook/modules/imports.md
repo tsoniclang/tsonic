@@ -192,7 +192,7 @@ export function packing(): string {
     const boxes = [new Parcel("Books", books), new Parcel("Pens", 1)];
     let text = "";
     for (const box of boxes) {
-        if (text !== "") text += ", ";
+        if (text !== "") { text += ", "; }
         text += label(box);
     }
     return text;

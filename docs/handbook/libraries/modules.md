@@ -6,7 +6,7 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 ## Choose a Node module
 
-[Install](../modules/packages.md) `@tsonic/node-js@0.1.0` for JavaScript or `node-mojo` for Mojo. Both targets provide the modules below. The links give their public signatures.
+[Install](../modules/packages.md) `@tsonic/node-js` for JavaScript or `node-mojo` for Mojo. Both targets provide the modules below. The links give their public signatures.
 
 | Module | Use |
 | --- | --- |
@@ -63,7 +63,7 @@ On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program
 
 ## Choose a JavaScript module
 
-For the `js:` modules, install `@tsonic/globals-js@0.1.0` for JavaScript or `globals-mojo` for Mojo. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
+For the `js:` modules, install `@tsonic/globals-js` for JavaScript or `globals-mojo` for Mojo. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
 
 | Module | Use |
 | --- | --- |
@@ -89,7 +89,7 @@ For the `js:` modules, install `@tsonic/globals-js@0.1.0` for JavaScript or `glo
 
 ## Call a function to read a property
 
-Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. Where a missing variable in Node gives `undefined`, the Tsonic library returns `null`.
+Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. A missing variable gives `null`.
 
 ```ts {file="link.ts" prints="https://example.org/shop\n"}
 import { env, environment, stdout } from "node:process";
@@ -105,7 +105,7 @@ export function main(): void {
 
 ## Set options on a class
 
-Create the options object, then change the fields you need. The following program removes only its own new folder. A call that gives a promise in Node gives a [task](../concurrency/async.md) here.
+Create the options object, then change the fields you need. The following program removes only its own new folder. The asynchronous operation returns a [task](../concurrency/async.md).
 
 ```ts {file="folder.ts" prints="Removed\n"}
 import { RmOptions } from "node:fs";
@@ -185,7 +185,9 @@ import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     const child = await execFile("/usr/bin/printf", ["%s\n", "250"]);
-    if ((child.exitCode ?? -1) !== 0) throw new Error(child.stderr);
+    if ((child.exitCode ?? -1) !== 0) {
+        throw new Error(child.stderr);
+    }
     stdout().write(child.stdout);
 }
 ```

@@ -1,5 +1,5 @@
 ---
-title: "Calling Tsonic from JavaScript"
+title: "Call from the host"
 description: "Select functions for a JavaScript application, load their modules through the manifest and pass arguments with the expected types."
 spec: ["lld/13-modules.md", "lld/21-command.md", "lld/09-concurrency.md", "BOUNDARIES.md"]
 ---
@@ -36,7 +36,7 @@ export function share(cents: int32, people: int32): int32 {
 
 ## Load the modules by name
 
-The build writes `out/js/manifest.json`. Its `entries` give the module and name of each exported function and how to pass the inputs and result. The names of generated files can change. Make the caller read them from this manifest.
+The build writes `out/js/manifest.json`. Its `exports` give the module and name of each exported function and how to pass the inputs and result. The names of generated files can change. Make the caller read them from this manifest.
 
 Put the loader the callers need in one file, `load.mjs`. This library uses distinct function names, so each name identifies one export. An async function returns a native promise.
 
@@ -45,10 +45,10 @@ import { readFileSync } from "node:fs";
 
 const output = new URL("./out/js/", import.meta.url);
 const manifest = new URL("manifest.json", output);
-const { entries } = JSON.parse(readFileSync(manifest, "utf8"));
+const { exports } = JSON.parse(readFileSync(manifest, "utf8"));
 export const library = {};
 
-for (const { name, module } of entries) {
+for (const { name, module } of exports) {
     const code = await import(new URL(module, output));
     library[name] = code[name];
 }
@@ -122,7 +122,9 @@ assert.equal(price, 12);
 assert.deepEqual([...shop.ids()], [1, 2]);
 
 const names = [];
-for await (const name of shop.names()) names.push(name);
+for await (const name of shop.names()) {
+    names.push(name);
+}
 assert.deepEqual(names, ["Tea", "Rice"]);
 ```
 
@@ -162,7 +164,9 @@ import { library as api } from "./load.mjs";
 
 if (isMainThread) {
     const counter = api.create();
-    const worker = new Worker(new URL(import.meta.url), { workerData: counter });
+    const worker = new Worker(
+        new URL(import.meta.url), { workerData: counter }
+    );
     const [status] = await once(worker, "exit");
     assert.equal(status, 0);
     assert.equal(api.read(counter), 1);
@@ -172,8 +176,46 @@ if (isMainThread) {
 ```
 
 ```sh {project="host" target="js"}
-npx tsonic-js build
+npx tsonic build
 node receipt.mjs
 node shop.mjs
 node sale.mjs
+```
+
+## Test a separate application
+
+In a separate project, if the package is a source library, `build` returns status 2 and prints this message.
+
+```text
+This package is a library. It is installed with its sources, so there is
+nothing to build. Use check.
+```
+
+To produce JavaScript for a host, name the functions the host needs. This example tests a price calculation from an ES module.
+
+```json {file="tsonic.json" project="price" target="js"}
+{ "targets": { "js": { "exports": { "src/price.ts": ["net"] } } } }
+```
+
+```ts {file="price.ts" project="price" target="js"}
+export function net(price: int32, discount: int32): int32 {
+    return price - discount;
+}
+```
+
+```js {file="check.mjs" project="price" target="js"}
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const { exports } = JSON.parse(
+    readFileSync("out/js/manifest.json", "utf8")
+);
+const { module, name } = exports[0];
+const price = await import("./out/js/" + module);
+assert.equal(price[name](300, 25), 275);
+```
+
+```sh {project="price" target="js"}
+npx tsonic build
+node check.mjs
 ```

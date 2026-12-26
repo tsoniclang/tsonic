@@ -34,7 +34,9 @@ The public entry uses a relative import to reach the helper. It exports only the
 import { offPeak } from "./rates.ts";
 
 export function ticket(cents: int32, peak: boolean): int32 {
-    if (cents < 0) throw new Error("Negative fare");
+    if (cents < 0) {
+        throw new Error("Negative fare");
+    }
     return peak ? cents : offPeak(cents);
 }
 ```
@@ -64,14 +66,8 @@ For JavaScript the npm package needs its own name and version. Here they are ind
 
 Check all three modules from the library directory.
 
-```sh {project="fare" target="js"}
-npx tsonic-js check
-```
-
-For Mojo, run these commands.
-
-```sh {project="fare" target="mojo"}
-pixi run tsonic-mojo check
+```sh {project="fare"}
+npx tsonic check
 ```
 
 For Mojo, a conda package installs `src` and `tsonic.json` under `share/tsonic/<package>` in the Pixi environment. The [JSON recipe](https://github.com/tsoniclang/libs/blob/main/json/recipe.yaml) shows this layout.
@@ -90,4 +86,4 @@ For Mojo, make the package available in your local channel. Add its package name
 
 On either target, the application's entry file can import `ticket` with `import { ticket } from "fare";` and `week` with `import { week } from "fare/pass";`. A ticket at the off-peak fare of 400 cents costs 300 cents. A weekly pass costs 3000 cents.
 
-Build the application from its folder with [`tsonic-js build`](../command-line/build.md). The compiler includes the modules that the application uses.
+Build the application from its folder with [`npx tsonic build`](../command-line/build.md). The compiler includes the modules that the application uses.

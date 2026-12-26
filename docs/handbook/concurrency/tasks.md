@@ -81,46 +81,7 @@ If you already have a task in a variable, [await it later](async.md#give-a-task-
 
 ## Close work you no longer need
 
-A named task belongs to its owner. This example leaves a task in `pending` at the end of the block.
-
-```ts {file="backup.ts" target="js" entry="main" refused="JS_ASYNC01"}
-import { schedulerWait } from "node:timers/promises";
-
-export function main(): void {
-    const pending = schedulerWait(100);
-}
-```
-
-```errors
-}
-^ JS_ASYNC01 Await this task, hand it on, or call it as a statement to run it in the background.
-```
-
-On Mojo the same block closes the task immediately. Closing runs the waiting function's [finalizers](../errors/finally.md) and releases its locals. It skips its handlers. An error from cleanup reaches the code that closed the task. An external operation may still complete later.
-
-```ts {file="backup.ts" target="mojo" call="preferLocal()" gives='"Closing backup"'}
-import { schedulerWait } from "node:timers/promises";
-
-async function backup(): Task<string> {
-    try {
-        await schedulerWait(100);
-        return "Remote";
-    } finally {
-        throw new Error("Closing backup");
-    }
-}
-
-export function preferLocal(): string {
-    try {
-        const pending = backup();
-        return "Local";
-    } catch (error) {
-        return error.message;
-    }
-}
-```
-
-On JavaScript, if an exception ends ownership, the task can keep running. Its result is released when it arrives. Neither its error nor an error of that late cleanup reaches the former owner. This differs from a deliberate background call, whose error Node reports.
+A named task belongs to its owner. To control cleanup, await the task or transfer ownership before leaving the block. An ordinary exit that leaves an owned task behind can give a [compile error](../javascript/limits.md#work-with-promises-and-async-generators). On a target with [immediate close](../mojo/limits.md#wait-for-work-and-handle-errors), a finalizer can fail as the enclosing block ends. On an error path some targets let the operation finish later.
 
 ## Wait with a result or an error ready
 
@@ -136,7 +97,7 @@ async function record(): Task<void> {}
 
 async function send(ready: boolean): Task<Receipt> {
     try {
-        if (!ready) throw new Error("missing");
+        if (!ready) { throw new Error("missing"); }
         const receipt = new Receipt("sent");
         return move(receipt);
     } finally {
@@ -159,7 +120,7 @@ The `try` itself has no wait here. If closing a waiting task can reach the `fina
 
 ## Wait for a list of tasks
 
-Tsonic has no built-in equivalent of JavaScript's `Promise.all` or `Promise.race`. To start one request per supplier, put the tasks into a list before waiting. A loop over a list lends each element. Even moving the list into a loop does not give the loop ownership of each task.
+To start one request per supplier, put the tasks into a list before waiting. A loop over a list lends each element. Even moving the list into a loop does not give the loop ownership of each task.
 
 ```ts {file="quotes.ts" refused="MOVE01"}
 async function quote(n: int32): Task<int32> { return n; }
@@ -193,7 +154,9 @@ async function quote(n: int32): Task<int32> {
 
 export async function total(): Task<int32> {
     let tasks: Task<int32>[] = [];
-    for (const n of [95, 80, 75]) tasks.add(quote(n));
+    for (const n of [95, 80, 75]) {
+        tasks.add(quote(n));
+    }
     let sum = 0;
     while (tasks.count > 0) {
         const task = tasks.remove(0);
@@ -213,7 +176,7 @@ import { schedulerWait } from "node:timers/promises";
 
 async function offer(cents: int32): Task<int32> {
     await schedulerWait(1);
-    if (cents <= 0) throw new Error("No stock");
+    if (cents <= 0) { throw new Error("No stock"); }
     return cents;
 }
 
@@ -231,10 +194,10 @@ export async function compare(): Task<string> {
     const a = await usable(move(first));
     const b = await usable(move(second));
     if (a === null) {
-        if (b === null) return "No offers";
+        if (b === null) { return "No offers"; }
         return `Order at ${b}`;
     }
-    if (b === null) return `Order at ${a}`;
+    if (b === null) { return `Order at ${a}`; }
     const best = a < b ? a : b;
     return `Order at ${best}`;
 }

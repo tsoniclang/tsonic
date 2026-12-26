@@ -32,7 +32,7 @@ An [arrow](arrows.md) can take its parameter type from the function being called
 function count(items: Slice<int32>, keep: (kg: int32) => boolean): int32 {
     let matches = 0;
     for (const item of items) {
-        if (keep(item)) matches++;
+        if (keep(item)) { matches++; }
     }
     return matches;
 }
@@ -123,7 +123,9 @@ function double<T extends int32 | float64>(value: T): T {
     return value + value;
 }
 
-function resize(change: (value: int32) => int32): int32 { return change(7); }
+function resize(change: (value: int32) => int32): int32 {
+    return change(7);
+}
 
 export function stock(): int32 { return resize(double); }
 ```
@@ -140,7 +142,9 @@ function double<T extends int32 | float64>(value: T): T {
     return value + value;
 }
 
-function resize(change: (value: int32) => int32): int32 { return change(7); }
+function resize(change: (value: int32) => int32): int32 {
+    return change(7);
+}
 
 export function stock(): int32 { return resize(n => double(n)); }
 ```
@@ -159,13 +163,15 @@ function regular(line: Line): int32 {
 
 function promotion(line: Line): int32 {
     const full = regular(line);
-    if (line.units >= 3) return full - 50;
+    if (line.units >= 3) { return full - 50; }
     return full;
 }
 
 function total(lines: Line[], price: Rule): int32 {
     let cents = 0;
-    for (const line of lines) cents += price(line);
+    for (const line of lines) {
+        cents += price(line);
+    }
     return cents;
 }
 

@@ -11,7 +11,7 @@ How an import finds its module, and how one program has different files for diff
 | Term | Meaning |
 | --- | --- |
 | package | a folder with Tsonic sources and a `tsonic.json`. The project that is compiled is a package. A library written in Tsonic is a package. Both have the same form. |
-| target | what a backend produces code for. It has a short name, for example `js` or `cil`. |
+| target | what a backend produces code for. It has a short name, for example `js` or `csharp`. |
 | module | one source, identified by (package, logical path) |
 | logical path | the path of a file below `src` without the name of a target, for example `text/render.ts` |
 | library name | the text of an import that does not start with `./` or `../` |
@@ -44,12 +44,12 @@ All languages share one folder. The files of a target stand beside the files tha
             shared.ts           for all targets
             markdown.ts         what every target offers
             markdown.js.ts      the code for JavaScript
-            markdown.cil.ts     the code for .NET
+            markdown.csharp.ts     the code for .NET
             render.ts           declares a native function
             render.mjs  render.cs  render.mojo  render.rs
     out/<target>/               the output of a build, never edited
 
-    { "main": "src/main.ts", "targets": ["js", "cil"] }         tsonic.json
+    { "main": "src/main.ts", "targets": ["js", "csharp"] }         tsonic.json
 
 | Rule | |
 | --- | --- |
@@ -68,7 +68,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | `main` | none: a library | the module with the function `main` |
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
-| `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/cil/text/markdown.ts`. |
+| `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/csharp/text/markdown.ts`. |
 | `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
 | `ambient` | none | library modules whose names need no import ([part 16](16-our-libraries.md), section 3) |
@@ -76,14 +76,14 @@ All languages share one folder. The files of a target stand beside the files tha
 
     {
         "main": "src/main.ts",
-        "targets": { "js": {}, "cil": { "output": "build/dotnet", "project": "app.csproj" } }
+        "targets": { "js": {}, "csharp": { "project": "app.csproj", "output": "build/dotnet" } }
     }
 
 - `output` can also be set for one target. What else a target accepts, such as `project`, belongs to its backend.
 - A project has one pattern for `files` and one for `native`. So there is still only one place for each file, and no search.
 - A field or a placeholder that is not known is an error.
 - A relative import always counts from the place where the file is, for every pattern. So Node, TypeScript and Tsonic find the same file.
-- Two paths that lead to files of the same module are the same module: from `src/cil/text/markdown.ts` the import `../../text/shared.ts` is `text/shared.ts`.
+- Two paths that lead to files of the same module are the same module: from `src/csharp/text/markdown.ts` the import `../../text/shared.ts` is `text/shared.ts`.
 - P4 speaks of the default pattern. For another pattern the same rule holds for the names that this pattern makes.
 
 **Reason for one folder.** Every tool finds a relative path from the place of the file. With a separate folder `targets/js`, the import `./shared.ts` in a file of the target points to a file that is not there: Node reports ERR_MODULE_NOT_FOUND and TypeScript TS2307. Beside each other the same import works in Node, in an editor and in the compiler, without a setting. Tried with TypeScript 6.0, Node, .NET 11, Mojo 1.0 and Rust 1.98 in one folder.
@@ -134,13 +134,13 @@ What is compared:
 - **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
 - **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.
 
-**Native files.** A module in force can contain external declarations (`declare function`, `declare class`). They are implemented by the native file beside it with the same name and an ending that the target names: `.mjs`, `.cs`, `.mojo`, `.rs`. The build of the target compiles it into the program. A missing file or a missing function is an error of the target at the declaration.
+**Native files.** A module in force can contain external declarations (`declare function`, `declare class`). They are implemented by the native file for the logical module path with the ending of the target: `.mjs`, `.cs`, `.mojo`, `.rs`. The build of the target compiles it into the program. A missing file or a missing function is an error of the target at the declaration.
 
 | Case | for all | for one target |
 | --- | --- | --- |
 | same code everywhere | `path.ts` | |
-| own code on one target | `sort.ts` | `sort.cil.ts` |
-| own code on every target | `markdown.ts` with declarations | `markdown.js.ts`, `markdown.cil.ts` |
+| own code on one target | `sort.ts` | `sort.csharp.ts` |
+| own code on every target | `markdown.ts` with declarations | `markdown.js.ts`, `markdown.csharp.ts` |
 | native code on every target | `render.ts` with declarations | `render.mjs`, `render.cs` |
 
 There is no fifth case, and no list of replacements in a configuration file.
@@ -150,9 +150,9 @@ There is no fifth case, and no list of replacements in a configuration file.
 | Tool | What it needs |
 | --- | --- |
 | TypeScript, VS Code | `"moduleSuffixes": [".js", ""]` in `tsconfig.json`: the editor opens the file of that target. One further `tsconfig.<target>.json` for each other target. |
-| .NET, C# in an editor | the `.csproj` takes `src/**/*.cs` and the output for .NET, and leaves out `node_modules` |
+| .NET, C# in an editor | the root library includes `src/**/*.cs` and excludes generated output and `node_modules`. A separate SDK project compiles the generated sources |
 | Mojo | `src` as a folder for imports |
-| Rust | the crate in `out/rust` refers to the native files with `#[path]`, so they are edited in place |
+| Rust | the output in `out/rust` refers to native files of the package with `#[path]`. Native files of a dependency are modules of its own crate |
 
 `tsonic-<target> new` writes these files once, and they belong to the project after that. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. Such a server uses the stage of section 7.
 
@@ -270,6 +270,10 @@ An import without an owner is LINK07 with the reason, for example "no installed 
 
 **Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. A package that is written in Tsonic alone contains the same sources everywhere. One for a single target is only in the package manager of that platform. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
 
+**Installed packages on C#.** Read direct dependencies from the requesting project's restored NuGet graph. A Tsonic package has `tsonic.json` at its root and its sources, rules and native identities at the declared paths. Read declarations from compile assets and keep runtime identities separately for verification. Use ordinary source resolution before CLR namespace lookup.
+
+**Installed packages on Rust.** The program lists direct dependencies in its root `Cargo.toml`. Read names, versions, features and folders with locked offline `cargo metadata`, even for installed Tsonic source. A native library includes `src` and `tsonic.json` and names `src/native.rs` as its crate root. For pure multi-target source use an empty `lib.rs` outside `src` (P6). Reading Tsonic sources alone needs no Rustdoc.
+
 **Installed packages on Mojo.** A library author uses `rattler-build` and `recipe.yaml` to make a conda package. The recipe supplies the dependencies for the package. It installs the source tree and `tsonic.json` under `share/tsonic/<package>`. A program lists its direct dependencies in `pixi.toml`. The target reads the installed names, versions and dependencies from the records in `conda-meta`. Building a program needs neither a recipe nor another platform's package metadata.
 
 **Installed packages on JavaScript.** The JavaScript backend reads the types of an installed npm package. A program can import the package directly. It can use every declaration that the reader can express in Tsonic. At the use of a declaration it cannot express, the compiler reports `LINK10` with the reason. A native file can wrap that operation. The name `fs` asks for the platform module. The name `node:fs` asks for a Tsonic library that supplies `node:`, normally `@tsonic/node-js`. The same distinction holds for all `node:` names.
@@ -325,27 +329,25 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 | Target | Before: install libraries | 1. `tsonic-<target> build` writes | 2. The tool of the platform |
 | --- | --- | --- | --- |
 | js | `npm install` | modules in `out/js` | none, Node runs them |
-| cil | `dotnet restore` | IL and a project file in `out/cil` | `dotnet publish`, with NativeAOT |
+| csharp | `dotnet restore` | C# source and a project file in `out/csharp` | `dotnet publish` with NativeAOT for an application or `dotnet build` for a managed library |
 | mojo | `pixi install` | Mojo modules in `out/mojo` | `mojo build` |
-| rust | `cargo fetch` | a crate in `out/rust` | `cargo build` |
+| rust | `cargo fetch` | modules in `out/rust` named as the program or library by the root `Cargo.toml` | `cargo build` |
 
 | Rule | |
 | --- | --- |
-| B1 | `tsonic-<target> build` never compiles the program with the compiler of a platform. It can use a platform tool to read a library (part 14, section 6). Only `emit` knows which native files the program reaches, so it can inspect their declarations with such a tool. Inspection compiles nothing, writes nothing and runs no code of the package. A library without entries is checked without `emit` ([part 21](21-command.md#5-what-a-target-gives)). |
-| B2 | Native files are compiled in step 2 and in place. They are not copied or changed. The output refers to them. |
+| B1 | Neither `check` nor `build` compiles generated program sources. A target may inspect installed dependencies and read library declarations. Only `emit` inspects reached native files. A library without entries skips `emit`. Inspection normally compiles nothing, writes nothing and runs no package code. The exceptions are the C# native library build (B8) and Rustdoc type checking when crate signatures are missing or stale ([part 14](14-descriptions.md)). Both commands use the same rules ([part 21](21-command.md#5-what-a-target-gives)). |
+| B2 | Native files stay in place for step 2 and any inspection under B1. They are not copied or changed. The output refers to them. |
 | B3 | Settings of a platform stay in its project file. There is no field in `tsonic.json` for them. |
 | B4 | The output is complete: step 2 needs no part of Tsonic except the runtime that the output refers to. |
 | B5 | What the check accepted, step 2 has to accept, if the native files of the project are correct and step 2 uses the libraries and options of step 1. Otherwise an error in a file of the output is a defect of the backend or of a description. |
 | B6 | For JavaScript, `package.json` and `node_modules` stand in the root beside `tsonic.json`. The output in `out/js` and the native files belong to that one package, so an import of a library is found from there. No folder below the root has a `package.json`. |
 | B7 | A build for one target reads no project file of another target and needs none of its tools. It checks the package for this target only. Whether all targets of P1 fit is the result of one build for each. |
-| B8 | If the project has C# files, the caller runs `dotnet build` for them before step 1, because an assembly is what the reader reads. The reader compares each declaration with the compiled function. `dotnet publish` uses the same assembly, or compares its content and that of every library again and stops if one has changed. |
+| B8 | The caller restores dependencies. When a reached C# file requires a missing or stale assembly, run `dotnet build <project> -c Release --no-restore` on the native library and its required native dependencies. Reuse a current assembly. Check declarations against compiled members. At publish verify assembly identities and contents for all checked references and stop on any change. |
 | B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.mjs`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for exactly this text from the folder of the output, with the lookup of an `import` and its default conditions, and compares the real paths. Types beside the file and the options of the process that builds have no influence, and no code of a package runs. If Node finds another file or none, because the library lies inside of another library or its `exports` leave the file out or lead elsewhere, the path is used. Such an output works where it was built. |
 
-**The compiler on each platform.** Each backend combines the same frontend and commands with one code generator and a reader for its platform. A project with several targets invokes its backends separately. [Part 21, section 12](21-command.md#12-installation-with-npm) defines the npm packages, selection of the executable, order of calls and error handling.
+**The compiler on each platform.** Each backend combines the same frontend and commands with one code generator and a reader for its platform. A build for several targets invokes the backends separately. The [npm installation section](21-command.md#12-installation-with-npm) defines package names, platform selection, the order of calls and error handling. `tsonic build` takes its targets from the project.
 
-Each one builds for its own target. All of them have the same commands, `new`, `check` and `build`, and the same messages. A project with two targets uses two of them. Until a backend can compile the compiler, its command runs on Node. That is a state of the work and not of the design: nothing in the frontend or in `command` may need Node.
-
-For .NET the `.csproj` in the root is a library with the C# files and the packages from NuGet. The project in `out/cil` refers to it and contains the start of the program. So C# never refers to Tsonic by name: it gets functions as arguments.
+For .NET the `.csproj` in the root is a library with the C# files and the packages from NuGet. The project in `out/csharp` refers to it and contains the start of the program. So C# never refers to Tsonic by name: it gets functions as arguments.
 
 ## 9. Files
 
@@ -379,7 +381,7 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 **tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, wide numbers and the bits of a float. `platform/catalog` has the declarations of these 11 modules with all their rules in one list in Tsonic. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 
-**tsonic/launcher.** The package `tsonic` on npm:
+**tsonic/launcher.** The following inventory describes the existing launcher until the proposal in part 21 replaces it.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -409,7 +411,7 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 **Tried with prototypes:** a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
 
-**Choices:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
+**Choices:** one compiler per target, with a common launcher and separate tools for building the generated code; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
 The settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; a program can import a platform library or package directly and use a native wrapper where needed. What either does while loaded or called is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 

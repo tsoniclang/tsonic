@@ -6,9 +6,9 @@ spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and
 
 ## Import a global name
 
-The [globals package](../modules/packages.md) supplies common JavaScript operations. Install `@tsonic/globals-js@0.1.0` with npm for JavaScript or `globals-mojo` with Pixi for Mojo. Then import a name from `js:globals`.
+The [globals package](../modules/packages.md) supplies common JavaScript operations. Install `@tsonic/globals-js` with npm for JavaScript or `globals-mojo` with Pixi for Mojo. Then import a name from `js:globals`.
 
-On both targets, `Math.round` takes the nearer integer and breaks a tie towards positive infinity. A direct call to Mojo’s own `round(2.5)` gives 2. Arithmetic, numeric parsing, limits and the last digits of math functions can vary by target.
+In this library, `Math.round` takes the nearer integer and breaks a tie towards positive infinity. A direct call to Mojo’s own `round(2.5)` gives 2. Arithmetic, numeric parsing, limits and the last digits of math functions can vary by target.
 
 ```ts {file="round.ts" prints="3\n-2\n"}
 import { Math, console } from "js:globals";
@@ -54,7 +54,7 @@ export function main(): void {
 }
 ```
 
-The last two calls show deliberate differences from JavaScript. A nonexistent day stays invalid. A time without a zone cannot silently take the computer's time zone. Years from 0 through 99 keep their written value.
+A nonexistent day stays invalid. A time without a zone cannot silently take the computer's time zone. Years from 0 through 99 keep their written value.
 
 ## Build a link
 
@@ -72,7 +72,7 @@ export function search(): string {
 
 ## Run a timer
 
-`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later. A pending `setTimeout` normally keeps Node running after `main` returns. Mojo closes it when `main` ends. Here `main` waits until the callback signals that it finished.
+`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later. The [target](../reference/targets.md#tasks-and-async-sequences) decides whether a timer keeps the program running. Here `main` waits until the callback signals that it finished.
 
 ```ts {file="wait.ts" prints="Started\nDone\n"}
 import { setTimeout, console } from "js:globals";
@@ -86,7 +86,9 @@ export async function main(): Task<void> {
         signal.value.store(true);
     }), 1);
     console.log("Started");
-    while (!done.value.load()) await schedulerWait(1);
+    while (!done.value.load()) {
+        await schedulerWait(1);
+    }
 }
 ```
 
@@ -129,8 +131,8 @@ async function waitForReport(): Task<boolean> {
     let reports = new Reports();
     for (let attempt = 1; attempt <= 3; attempt += 1) {
         console.log(`Attempt ${attempt}`);
-        if (reports.ready()) return true;
-        if (attempt < 3) await schedulerWait(1);
+        if (reports.ready()) { return true; }
+        if (attempt < 3) { await schedulerWait(1); }
     }
     return false;
 }

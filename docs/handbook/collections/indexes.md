@@ -32,7 +32,9 @@ When a caller can enter an invalid number, use `Index.from<3>`. The number betwe
 export function shelf(position: uint32): string {
     const labels = ["bottom", "middle", "top"];
     const index = Index.from<3>(position);
-    if (index === null) return "Choose another shelf";
+    if (index === null) {
+        return "Choose another shelf";
+    }
     return labels[index];
 }
 ```
@@ -69,7 +71,7 @@ function label(names: string[3], position: Index<3>): string {
 
 export function show(raw: uint32): string {
     const position = Index.from<3>(raw);
-    if (position === null) return "unknown";
+    if (position === null) { return "unknown"; }
     return label(["bottom", "middle", "top"], position);
 }
 ```
@@ -79,10 +81,14 @@ export function show(raw: uint32): string {
 These shelves have three names, three counts and three reorder levels. One check gives the caller a position that fits all three arrays. It promises only that the position fits. Two checked positions can still name the same element.
 
 ```ts {file="stock.ts" call="[report(1), report(2), report(5)]" gives='["middle needs 3", "top is full", "Unknown shelf"]'}
-function shortfall(counts: uint32[3], targets: uint32[3], at: Index<3>): uint32 {
+function shortfall(
+    counts: uint32[3],
+    targets: uint32[3],
+    at: Index<3>
+): uint32 {
     const stock = counts[at];
     const target = targets[at];
-    if (stock >= target) return 0;
+    if (stock >= target) { return 0; }
     return target - stock;
 }
 

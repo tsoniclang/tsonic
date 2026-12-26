@@ -24,7 +24,7 @@ A plus means one or more. Use `find` for the first occurrence of a pattern. It g
 ```ts {file="weight.ts" call='[weight("bag 12 kg"), weight("unknown")]' gives='["12", "unknown"]'}
 export function weight(label: string): string {
     const match = /\d+/.find(label);
-    if (match === null) return "unknown";
+    if (match === null) { return "unknown"; }
     return match.text;
 }
 ```
@@ -38,7 +38,7 @@ Parentheses capture part of a match. Read a group by its number, counting openin
 ```ts {file="date.ts" call='month("paid 2026-12")' gives='"12 of 2026"'}
 export function month(line: string): string {
     const match = /(?<year>\d{4})-(\d{2})/.find(line);
-    if (match === null) return "";
+    if (match === null) { return ""; }
     const year = match.group("year") ?? "";
     const month = match.group(2) ?? "";
     return month + " of " + year;
@@ -50,7 +50,7 @@ A question mark after a group makes it optional. A star allows zero or more occu
 ```ts {file="extension.ts" call='[extension("desk"), extension("desk:"), extension("desk:23")]' gives='["none", "", "23"]'}
 export function extension(label: string): string {
     const found = /^desk(?::(\d*))?$/.find(label);
-    if (found === null) return "bad label";
+    if (found === null) { return "bad label"; }
     return found.group(1) ?? "none";
 }
 ```
@@ -60,7 +60,7 @@ The outer `(?:…)` groups the colon and digits without giving them a number. As
 ```ts {file="ticket.ts" call='prefix("AB-123")' throws="The pattern has no such group"}
 export function prefix(text: string): string {
     const found = /([A-Z]+)-\d+/.find(text);
-    if (found === null) return "";
+    if (found === null) { return ""; }
     return found.group(2) ?? "";
 }
 ```
@@ -72,10 +72,12 @@ A lookbehind checks what comes before a match. Here it checks for a currency fol
 ```ts {file="amount.ts" call='amount("paid EUR 15")' gives='"15 EUR"'}
 export function amount(line: string): string {
     const found = /(?<=(?<currency>[A-Z]{3}) )\d+/.find(line);
-    if (found === null) return "";
+    if (found === null) { return ""; }
     const start = found.groupStart("currency");
     const end = found.groupEnd(1);
-    if (start === null || end === null) return "";
+    if (start === null || end === null) {
+        return "";
+    }
     return found.text + " " + line.slice(start, end);
 }
 ```
@@ -90,7 +92,7 @@ export function heading(page: string): boolean {
 }
 ```
 
-A pattern has no changing search index. In JavaScript the flag `g` can advance an index on each call. In Tsonic a second search with the same inputs gives the same answer.
+A pattern has no changing search index. A second search with the same inputs gives the same answer.
 
 ```ts {file="heading.ts" refused="REG02"}
 export function hasTitle(page: string): boolean {
@@ -103,7 +105,7 @@ return /title/g.test(page);
               ^ REG02 "g" Use only the flags i, m and s, each once. The flag u is always on. There is no flag g. Use findAll or replaceAll
 ```
 
-Use [findAll or replaceAll](replacement.md) for repetition. Use a starting position and check the match starts there for a sticky search, the role of `y` in JavaScript. Group positions are always available, so `d` is refused too.
+Use [findAll or replaceAll](replacement.md) for repetition. Use a starting position and check the match starts there for a sticky search. The flag `y` is refused. Group positions are always available, so `d` is refused too.
 
 ## Build a pattern from text
 
@@ -118,7 +120,7 @@ export function matches(label: string): boolean {
 
 A literal gets checked when the program compiles. A search still needs to run with the program. A [compile-time calculation](../compile-time/comptime.md) cannot run a match.
 
-## Move a JavaScript pattern to Tsonic
+## Use Unicode patterns
 
 Tsonic uses the Unicode rules of ECMAScript 2024. Whole characters are automatic. Leave out `u`. The set operations of `v` and properties of strings such as `\p{RGI_Emoji}` are unavailable. Character properties such as `\p{Letter}` follow Unicode 17.0.
 

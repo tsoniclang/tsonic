@@ -33,7 +33,7 @@ export function available(): int32 {
 
 The field `free` [borrows](../ownership/views.md) the caller's number for changes. The method needs that number when the inner block ends, so the borrow lasts until then. `places` is available again on the return line.
 
-Unlike an object left to a garbage collector in JavaScript, `pass` has a known end. The same action runs if a `return`, a jump out of the block or a [throw](throwing.md) ends its life.
+The lifetime of `pass` has a known end. The same action runs if a `return`, a jump out of the block or a [throw](throwing.md) ends its life.
 
 ## Keep the backing value through cleanup
 
@@ -156,7 +156,7 @@ export function average(count: int32): int32 {
 }
 ```
 
-The compiler checks the method even if nobody constructs the class. On Mojo a [failure from closing an owned task](release-order.md) during automatic cleanup can still reach the caller. JavaScript cannot cancel an async function by releasing its promise. A [background call](../concurrency/tasks.md#run-work-in-the-background) owns its own outcome on both targets.
+The compiler checks the method even if nobody constructs the class. On targets with immediate close, a [failure from closing an owned task](release-order.md) during automatic cleanup can still reach the caller. A [background call](../concurrency/tasks.md#run-work-in-the-background) owns its own outcome.
 
 ## Keep the receiver intact
 
@@ -218,7 +218,7 @@ class PrintJob {
 
 function print(busy: mut<boolean>, pages: int32): void {
     const job = new PrintJob(busy);
-    if (pages < 1) throw new Error("No pages");
+    if (pages < 1) { throw new Error("No pages"); }
 }
 
 export function readyAfter(pages: int32): boolean {

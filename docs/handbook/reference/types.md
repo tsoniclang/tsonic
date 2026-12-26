@@ -10,7 +10,7 @@ spec: ["LANGUAGE.md", "VALUES.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"
 | --- | --- | --- |
 | `int8`, `int16`, `int32`, `int64` | `const delta: int16 = -150` | [Signed integers](../basics/numbers.md) with the indicated number of bits |
 | `uint8`, `uint16`, `uint32`, `uint64` | `const channel: uint8 = 255` | [Unsigned integers](../basics/numbers.md) starting at zero |
-| `float32`, `float64` | `const mass: float64 = 2.5` | [Binary floating-point numbers](../basics/numbers.md#measure-a-fraction) |
+| `float16`, `bfloat16`, `float32`, `float64` | `const mass: float64 = 2.5` | [Binary floating-point numbers](../basics/numbers.md#measure-a-fraction) |
 | `boolean` | `const ready = true` | [True or false](../basics/comparisons.md) |
 | `string` | `const city = "Pune"` | [Immutable text](../basics/strings.md) |
 | `null`, `undefined` | `const seat: int32 \| null = null` | Two spellings of [absence](../basics/absence.md) |
@@ -94,7 +94,7 @@ Use [function results](../functions/functions.md) to distinguish returning nothi
 function missing(): never { throw new Error("Missing menu"); }
 
 export function price(item: string): int32 | null {
-    if (item === "") missing();
+    if (item === "") { missing(); }
     return item === "tea" ? 90 : null;
 }
 ```

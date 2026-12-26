@@ -148,7 +148,9 @@ function route(order: Request): string {
         case is<Local>:
             return "walk to " + order.street;
         case is<Freight>:
-            if (order.weight > 100) return "book a truck";
+            if (order.weight > 100) {
+                return "book a truck";
+            }
             return `van ${order.van}`;
     }
 }

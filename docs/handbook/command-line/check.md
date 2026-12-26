@@ -6,7 +6,7 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 
 ## Check the whole package
 
-Run `check` in the directory with `tsonic.json`. The command takes no source file argument. Here it follows a relative import from the entry to a helper.
+Run `check` in the directory with `tsonic.json`. The command takes no source file argument. It runs every configured backend in order. For [Rust](../rust/build.md#check-build-and-run), reading a crate can run build scripts and macros. Here the command follows a relative import from the entry to a helper.
 
 ```json {file="tsonic.json" project="shop"}
 { "main": "src/main.ts", "targets": ["js", "mojo"] }
@@ -20,21 +20,17 @@ export function stock(): int32 { return 10; }
 import { stock } from "./stock.ts";
 
 export function main(): void {
-    if (stock() < 1) throw new Error("No stock");
+    if (stock() < 1) {
+        throw new Error("No stock");
+    }
 }
 ```
 
-```sh {project="shop" target="js"}
-npx tsonic-js check
+```sh {project="shop"}
+npx tsonic check
 ```
 
-For Mojo, run these commands.
-
-```sh {project="shop" target="mojo"}
-pixi run tsonic-mojo check
-```
-
-The command prints `Checked 2 modules`. The count includes source modules read from installed libraries. This check leaves the output folder alone. It does not run the application.
+Each backend reports its module count. The count includes source modules read from installed libraries. This check leaves the output folder alone. It does not run the application.
 
 ## Read a diagnostic
 
@@ -68,32 +64,18 @@ export function main(): void {
 
 The default is 200. Use `--diagnostics` with a positive whole number to set a different maximum. Limiting the report does not make an invalid program pass.
 
-```sh {project="limit" target="js"}
-npx tsonic-js new
-npx tsonic-js check --diagnostics 5
-```
-
-For Mojo, run these commands.
-
-```sh {project="limit" target="mojo"}
-pixi run tsonic-mojo new
-pixi run tsonic-mojo check --diagnostics 5
+```sh {project="limit"}
+npx tsonic new
+npx tsonic check --diagnostics 5
 ```
 
 ## Check a library
 
-With no entry or exported JavaScript functions in the settings, `check` reads every source module available to this target. A source library is not emitted on its own. A check of the final application can therefore find a missing [native implementation](../modules/native-files.md) that the source-only check could not find.
+With no entry or selected host functions in the settings, `check` reads every source module available to this target. A source library is not emitted on its own. A check of the final application can therefore find a missing [native implementation](../modules/native-files.md) that the source-only check could not find.
 
-```sh {project="packages" target="js"}
-npx tsonic-js new --library prices
-npx tsonic-js check
-```
-
-For Mojo, run these commands.
-
-```sh {project="packages" target="mojo"}
-pixi run tsonic-mojo new --library prices
-pixi run tsonic-mojo check
+```sh {project="packages"}
+npx tsonic new --library prices
+npx tsonic check
 ```
 
 A package with an entry gets the same checks as [`build`](build.md), including output generation in memory and an inspection of the destination. An actual write can still fail later, for example if the disk fills.
@@ -116,27 +98,7 @@ For a compiler defect, keep the version, settings, command and smallest program 
 In a shell, `&&` runs the command on its right only when the one on its left succeeds. This prevents a failed check or build from starting old output.
 
 ```sh
-npx tsonic-js check && npx tsonic-js build && node out/js/start.mjs
+npx tsonic check && npx tsonic build && node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
-
-```sh
-pixi run tsonic-mojo check && pixi run build && ./app
-```
-
-For JavaScript, keep the same sequence as the `start` script in `package.json`. Add this property alongside the existing settings and dependencies.
-
-```json
-{
-    "scripts": {
-        "start": "npx tsonic-js check && npx tsonic-js build && node out/js/start.mjs"
-    }
-}
-```
-
-Run the script from the package directory.
-
-```sh
-npm start
-```
+For a native application, continue with the target’s build command only after `npx tsonic build` succeeds. See [building and running a program](build.md).

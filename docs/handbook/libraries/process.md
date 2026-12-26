@@ -84,7 +84,9 @@ export function main(): void {
     setExitCode(2);
     console.log(`${exitCode() ?? 0}`);
     setExitCode(null);
-    if (exitCode() === null) console.log("cleared");
+    if (exitCode() === null) {
+        console.log("cleared");
+    }
 }
 ```
 
@@ -98,12 +100,14 @@ import { console } from "js:globals";
 
 function format(): string {
     const args = argv();
-    if (args.count > 2) return args[2];
+    if (args.count > 2) { return args[2]; }
     return env("ORDER_REPORT_FORMAT") ?? "csv";
 }
 
 function line(item: string, price: int32, mode: string): string {
-    if (mode === "csv") return `${item},${price}`;
+    if (mode === "csv") {
+        return `${item},${price}`;
+    }
     return `${item} costs ${price} cents`;
 }
 
@@ -115,7 +119,9 @@ export function main(): void {
         return;
     }
     const out = stdout();
-    if (mode === "csv") out.write("item,price\n");
+    if (mode === "csv") {
+        out.write("item,price\n");
+    }
     out.write(line("Tea", 120, mode) + "\n");
     out.write(line("Rice", 90, mode) + "\n");
 }

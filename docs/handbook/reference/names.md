@@ -37,7 +37,7 @@ The words `boolean`, `string`, `null`, `undefined`, `void` and `never` are part 
 | --- | --- | --- |
 | `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
 | `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
-| `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
+| `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
 | `checked` | `checked(count + 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
@@ -47,7 +47,7 @@ A numeric name in a type position selects the type. In a call it converts one nu
 ```ts {file="packs.ts" call='[packs("23"),packs("none")]' gives='[46,null]'}
 export function packs(text: string): int32 | null {
     const pairs = int32.parse(text);
-    if (pairs === null) return null;
+    if (pairs === null) { return null; }
     return checked(pairs * 2);
 }
 ```
@@ -70,6 +70,7 @@ export function packs(text: string): int32 | null {
 
 | Name | Where it goes | Meaning |
 | --- | --- | --- |
+| `Plain` | `T extends Plain` | Store elements of this type in [device memory](../gpu/values.md) |
 | `Movable` | `T extends Movable` | [Transfer](../generics/capabilities.md) the owner |
 | `Copyable` | `class Point implements Copyable` | Allow `copy` when the [fields permit it](../ownership/copying.md) |
 | `ImplicitlyCopyable` | `T extends ImplicitlyCopyable` | Allow a copy [without an explicit request](../generics/capabilities.md) |
@@ -117,7 +118,7 @@ export function same(): boolean {
 export function ticket(line: string): string {
     const ticket: RegExp = /AB[0-9]+/;
     const found: Match | null = ticket.find(line);
-    if (found === null) return "";
+    if (found === null) { return ""; }
     const start: Position = found.start;
     return line.slice(start, found.end);
 }
@@ -137,7 +138,7 @@ export function ticket(line: string): string {
 
 | Name | Example | Meaning |
 | --- | --- | --- |
-| `Task` | `Task<string>` | [Work with one result](../concurrency/async.md) |
+| `Task` | Write `Task<T>`. The compiler also accepts `Promise<T>` for code from TypeScript. | [Work with one result](../concurrency/async.md) |
 | `Sequence` | `Sequence<string>` | [Items produced on request](../concurrency/sequences.md) |
 | `AsyncSequence` | `AsyncSequence<string>` | [Items that can take time](../concurrency/async-sequences.md) |
 | `Shared` | `new Shared<string>("open")` | [Another owner](../concurrency/shared.md) can keep the same value alive |

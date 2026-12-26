@@ -202,7 +202,7 @@ class Transfer {
     }
 
     pay(this: mut<this>, amount: int32): void {
-        if (amount > this.debit) return;
+        if (amount > this.debit) { return; }
         this.debit -= amount;
         this.credit += amount;
     }

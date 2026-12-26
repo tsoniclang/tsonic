@@ -96,7 +96,7 @@ function reject(id: int32): never { throw new Error(`Duplicate ${id}`); }
 function reject(id: int32 | null): void {}
 
 function scan(id: mut<int32 | null>, attempts: int32): void {
-    if (id === null) return;
+    if (id === null) { return; }
     for (let i = 0; i < attempts; i++) {
         reject(id);
         id = null;
@@ -118,7 +118,7 @@ function reject(id: int32 | null): void {}
 export function scan(attempts: int32): void {
     let id: int32 | null = 42;
     for (let i = 0; i < attempts; i++) {
-        if (id === null) return;
+        if (id === null) { return; }
         reject(id);
         id = null;
     }

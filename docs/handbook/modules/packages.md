@@ -9,10 +9,10 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
 For JavaScript, add the source library for Node in the folder containing your application's `package.json`.
 
 ```sh
-npm install @tsonic/node-js@0.1.0
+npm install @tsonic/node-js
 ```
 
-For Mojo, add `node-mojo = "*"` under `[dependencies]` in the [Pixi project](../start/install.md#install-the-mojo-target-with-pixi) and run `pixi install`.
+For Mojo, add `node-mojo = "*"` under `[dependencies]` in the [Pixi project](../mojo/build.md#install-the-tools) and run `pixi install`.
 
 Import one function in `src/main.ts`. The program checks that `basename` keeps just the file name.
 
@@ -21,19 +21,20 @@ import { basename } from "node:path";
 
 export function main(): void {
     const file = basename("orders/report.txt");
-    if (file !== "report.txt") throw new Error(file);
+    if (file !== "report.txt") {
+        throw new Error(file);
+    }
 }
 ```
 
 ```sh
-npx tsonic-js build
-node out/js/start.mjs
+npx tsonic build
 ```
 
-For Mojo, run these commands.
+For JavaScript run `node out/js/start.mjs`. For Mojo compile the output and run it.
 
 ```sh
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
@@ -45,12 +46,12 @@ Use the package name for your target when you install a library. The name to imp
 
 | JavaScript (npm) | Mojo (Pixi) | Import | What it supplies |
 | --- | --- | --- | --- |
-| `@tsonic/node-js@0.1.0` | `node-mojo` | `node:path` | Operations on file names |
-| `@tsonic/globals-js@0.1.0` | `globals-mojo` | `js:globals` | Console, dates and other JavaScript operations |
-| `@tsonic/json@0.1.0` | `json` | `@tsonic/json` | Reading and writing JSON |
+| `@tsonic/node-js` | `node-mojo` | `node:path` | Operations on file names |
+| `@tsonic/globals-js` | `globals-mojo` | `js:globals` | Console, dates and other JavaScript operations |
+| `@tsonic/json` | `json` | `@tsonic/json` | Reading and writing JSON |
 
 ```sh
-npm install @tsonic/globals-js@0.1.0 @tsonic/json@0.1.0
+npm install @tsonic/globals-js @tsonic/json
 ```
 
 For Mojo add `globals-mojo = "*"` and `json = "*"` under `[dependencies]`, one per line. Run `pixi install` after changing the dependencies.
@@ -89,54 +90,23 @@ import { read } from "@tsonic/json/reader";
 
 Use the public `parse` function above. Names of the language, such as `int32`, need no import at all. The names `tsonic` and those starting with `tsonic/` or `tsonic:` are reserved.
 
-## Read a JavaScript package
-
-For a name outside the installed Tsonic libraries, the JavaScript target reads the package's TypeScript declarations. For example, a package describing a function from `number` to `number` gives Tsonic a function from `float64` to `float64`. Here a small installed package contains an implementation and its declaration.
-
-```json {file="package.json" project="measure" target="js"}
-{ "private": true, "type": "module", "dependencies": { "measures": "1.0.0" } }
-```
-
-```json {file="node_modules/measures/package.json" project="measure" target="js"}
-{ "name": "measures", "version": "1.0.0", "type": "module", "types": "index.d.ts" }
-```
-
-```js {file="node_modules/measures/index.js" project="measure" target="js"}
-export function metres(km) { return km * 1000; }
-```
-
-```js {file="node_modules/measures/index.d.ts" project="measure" target="js"}
-export declare function metres(km: number): number;
-```
-
-```json {file="tsonic.json" project="measure" target="js"}
-{ "targets": ["js"], "main": "src/main.ts" }
-```
-
-```ts {file="main.ts" project="measure" target="js"}
-import { metres } from "measures";
-
-export function main(): void {
-    const distance: float64 = metres(1.5);
-    if (distance !== 1500.0) throw new Error("Unexpected length");
-}
-```
-
-```sh {project="measure" target="js"}
-npx tsonic-js build
-node out/js/start.mjs
-```
-
-In a real installation the package manager supplies the files under `node_modules`. A type the target cannot express gives `LINK10` when you use that declaration. Other declarations remain available. Use a [native file](native-files.md) for the operation you need.
-
-On JavaScript a bare import of `fs` uses Node's own module and needs its type declarations. `node:fs` uses the installed Tsonic library on every target.
+For other names the backend reads the platform's libraries. See [npm packages](../javascript/libraries.md), [Mojo packages](../mojo/libraries.md), [.NET assemblies](../csharp/libraries.md) and [Rust crates](../rust/libraries.md).
 
 ## Make names available in every file
 
 The optional `ambient` list in [project settings](settings.md) gives library module names such as `js:globals`. Add this entry to an application with the globals package installed to use `console` in every file.
 
 ```json
-{ "main": "src/main.ts", "targets": ["js", "mojo"], "ambient": ["js:globals"] }
+{
+    "main": "src/main.ts",
+    "targets": [
+        "js",
+        "mojo"
+    ],
+    "ambient": [
+        "js:globals"
+    ]
+}
 ```
 
 Both targets use the same name `js:globals`.

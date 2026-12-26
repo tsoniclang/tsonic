@@ -200,7 +200,7 @@ A fixed array has no `length` property. Use `for…of` to visit every value in o
 ```ts {file="weekly.ts" call="totalParcels()" gives="35"}
 function sum<N extends comptime<uint32>>(counts: int32[N]): int32 {
     let total = 0;
-    for (const count of counts) total += count;
+    for (const count of counts) { total += count; }
     return total;
 }
 

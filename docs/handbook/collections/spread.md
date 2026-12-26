@@ -25,7 +25,10 @@ Each group of elements keeps its order. A [slice](slices.md) adds only the part 
 export function route(): string {
     const errands = ["School", "Pool"];
     const venues: string[] = ["Pool", "Park"];
-    const stops = ["Home", ...errands, ...venues.slice(1), ...errands.slice(0, 1), "Home"];
+    const stops = [
+        "Home", ...errands, ...venues.slice(1),
+        ...errands.slice(0, 1), "Home"
+    ];
     return stops.join(", ");
 }
 ```

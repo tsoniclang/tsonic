@@ -37,7 +37,7 @@ export function distance(): int32 {
         { name: "Harbour", km: 12 }
     ];
     let km = 0;
-    for (const stop of route) km += stop.km;
+    for (const stop of route) { km += stop.km; }
     return km;
 }
 ```
@@ -53,7 +53,7 @@ type Label = string | int32;
 type Labels = (string | int32)[];
 
 function number(label: Label): int32 {
-    if (is<int32>(label)) return label;
+    if (is<int32>(label)) { return label; }
     return 0;
 }
 

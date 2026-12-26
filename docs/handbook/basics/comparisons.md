@@ -83,17 +83,17 @@ export function enough(seats: int32, people: int32): boolean {
 
 ## Ask a yes or no question
 
-JavaScript accepts a number as a condition. Tsonic needs a boolean. A bare count leaves it unclear whether negative values belong.
+A condition must be a boolean. A bare count leaves it unclear whether negative values belong.
 
 ```ts {file="places.ts" refused="BODY03"}
 export function ticket(count: int32): string {
-    if (count) return "available";
+    if (count) { return "available"; }
     return "sold out";
 }
 ```
 
 ```errors
-if (count) return "available";
+if (count) { return "available"; }
     ^ BODY03 expected boolean found int32 An operand has an incompatible type for this operation.
 ```
 
@@ -101,7 +101,7 @@ Write the comparison you intend.
 
 ```ts {file="places.ts" call="[ticket(-1), ticket(2)]" gives='["sold out", "available"]'}
 export function ticket(count: int32): string {
-    if (count > 0) return "available";
+    if (count > 0) { return "available"; }
     return "sold out";
 }
 ```

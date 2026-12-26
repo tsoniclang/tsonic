@@ -70,7 +70,7 @@ return 256;
 
 Without an explicit type, `const big = 3_000_000_000` also gives NUM01 because the default type is `int32`.
 
-Use a wider type when each value must include 256. For a large identifier, write the type on the variable itself. The digits are read exactly. Here the last digit matters even though a JavaScript number would round it away.
+Use a wider type when each value must include 256. For a large identifier, write the type on the variable itself. The digits are read exactly. Here the last digit matters because converting the identifier to `float64` would round it away.
 
 ```ts {file="invoice.ts" call="invoice()" gives="9007199254740993n"}
 export function invoice(): uint64 {
@@ -79,7 +79,7 @@ export function invoice(): uint64 {
 }
 ```
 
-The `n` in the displayed result is JavaScript's notation for a large integer. Do not add it to the Tsonic literal.
+The `n` in the displayed result marks a large integer in the example output. Do not add it to the Tsonic literal.
 
 ## Use other bases
 
@@ -107,7 +107,7 @@ export function metres(): float64 {
 
 A `float32` has 24 binary digits of precision, including its leading digit. A `float64` has 53. Arithmetic rounds to the nearest value the type can hold. An exact tie goes to the value whose last binary digit is zero.
 
-A target may calculate `a * b + c` in one operation. Another may round the product before adding `c`. Do not rely on the last digits being the same across targets. A function from a native package follows that package's rounding rules. The [JavaScript and Node libraries](../libraries/globals.md) keep their own rounding rules on each target.
+A target may calculate `a * b + c` in one operation. Another may round the product before adding `c`. Do not rely on the last digits being the same across targets. A function from a native package follows that package's rounding rules. The [platform libraries](../libraries/globals.md) keep their own rounding rules on each target.
 
 ```ts {file="readings.ts" call="lostStep()" gives="true"}
 export function lostStep(): boolean {
@@ -115,6 +115,12 @@ export function lostStep(): boolean {
     return samples + 1 === samples;
 }
 ```
+
+## Store a fraction in 16 bits
+
+`float16` has five exponent bits and ten fraction bits. Its largest finite value is 65,504. `bfloat16` has eight exponent bits and seven fraction bits. Use it when exponent range matters more than precision. Both are available on the host. [Device calculations](../gpu/values.md) can require a feature check.
+
+A literal takes these types only when requested. Converting an existing number rounds directly to the destination format. An intermediate conversion to `float32` can change which side of a midpoint the original value falls on.
 
 ## Read a very small measurement
 

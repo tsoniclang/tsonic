@@ -1,64 +1,50 @@
 ---
 title: "Install Tsonic and run a program"
-description: "Install the compiler in a new project folder. Build a program that prints a price and run it with Node or as a native application."
+description: "Set up the command, select a backend and build a small application. Use the tool for your target to run it."
 spec: ["lld/21-command.md", "lld/13-modules.md", "lld/16-our-libraries.md"]
 ---
 
-## Check Node and install the compiler
+## Install the command
 
-Use Node 26, starting with 26.13.1, and npm. These instructions are for Tsonic 0.3.0. The commands of 0.2.0 differ. Open a terminal in an empty folder for the program.
+Use Linux x64 with glibc or macOS on Apple silicon. Start in an empty folder with Node and npm installed.
 
 ```sh
-node --version
 npm init -y
-npm install --save-dev @tsonic/javascript@0.3.0
-npm install @tsonic/globals-js@0.1.0
+npm install --save-dev tsonic
 ```
 
-The compiler is a development dependency. The second package supplies [JavaScript globals](../libraries/globals.md), including the console used by the program. The command `npx` runs the compiler installed in this project.
+This adds `tsonic` to the project's development dependencies. Run it with `npx tsonic` from this folder. Install a backend separately. This example uses [JavaScript](../javascript/build.md) under Node. For this example use Node 26 from 26.13.1. Install its console library as an application dependency.
 
-## Install the Mojo target with Pixi
-
-On Linux x86-64 with glibc 2.38 or later, use Pixi and Mojo 1.3.0. The Mojo packages are still local. You need a channel containing `tsonic-mojo`, `globals-mojo`, `node-mojo` and `json`. The [installation test](https://github.com/tsoniclang/tsonic-mojo#test-installation-with-pixi) builds one.
-
-Start with an empty project folder. Put the following in `pixi.toml`, replacing `file:///path/to/channel` with the absolute URL of that channel. The package `globals-mojo` supplies the console.
-
-```text
-[workspace]
-name = "app"
-channels = ["file:///path/to/channel", "https://conda.modular.com/max", "conda-forge"]
-platforms = [{ subdir = "linux-64", glibc = "2.38" }]
-
-[dependencies]
-tsonic-mojo = "*"
-mojo = "==1.3.0"
-globals-mojo = "*"
-
-[tasks]
-build = "tsonic-mojo build && mojo build -I out/mojo out/mojo/start.mojo -o app"
+```sh
+npm install --save-dev @tsonic/javascript
+npm install @tsonic/globals-js
 ```
 
-Run `pixi install` in that folder. Use `pixi run` for the compiler commands so Mojo can find its standard library.
+For a different target follow the instructions for [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md). The compiler package supplies a backend. It does not install your platform's tools or your program's libraries.
+
+## Check the installation
+
+Each backend lists its binary packages as optional dependencies. npm selects the one that fits the operating system, processor and, on Linux, system C library. There is no download step in an install script. Commit the lock file. After switching machines install the dependencies on the new machine.
+
+If the command names a missing backend, install that package in this project. If it names a missing platform binary after `npm install --omit=optional`, restore the optional dependencies.
+
+```sh
+npm install --include=optional
+```
+
+An unsupported system or processor requires a different build host. Installing another machine's binary will not help.
 
 ## Create the files
 
-Run [new](../command-line/new.md) in the same folder. The version command prints the version of the compiler you are running.
+With a single backend installed, run [new](../command-line/new.md).
 
-```sh {project="shop" target="js"}
-npx tsonic-js --version
-npx tsonic-js new
-npx tsonic-js check
+```sh
+npx tsonic new
 ```
 
-For Mojo, run these commands.
+With several backends installed, specify the first target, for example `npx tsonic new js`. Add other targets to the settings when you need them.
 
-```sh {project="shop" target="mojo"}
-pixi run tsonic-mojo --version
-pixi run tsonic-mojo new
-pixi run tsonic-mojo check
-```
-
-The source goes in `src/main.ts`. The file `tsonic.json` selects the first file of the program and the target. For JavaScript the settings are as follows.
+Open `tsonic.json` to see the first source file and the project's targets. Here `js` selects the JavaScript backend.
 
 ```json
 {
@@ -67,7 +53,7 @@ The source goes in `src/main.ts`. The file `tsonic.json` selects the first file 
 }
 ```
 
-For Mojo the entry is the same and the list is `"targets": ["mojo"]`. The command leaves your `pixi.toml` in place.
+For `check` and `build`, the command first looks for every backend named in `targets`. It then runs them in order and stops at the first error. An earlier successful build keeps its output.
 
 The `package.json` file belongs to npm. The `tsconfig.json` file supplies editor settings. The compiler reads its own [project settings](../modules/settings.md).
 
@@ -85,23 +71,15 @@ export function main(): void {
 
 ## Check, build and run
 
-From the project folder, [check](../command-line/check.md) the source, [build](../command-line/build.md) the program and run it. For JavaScript the compiler writes modules under `out/js`.
+Run [check](../command-line/check.md) to report problems without writing output. Then [build](../command-line/build.md) the application and run it with Node.
 
 ```sh
-npx tsonic-js check
-npx tsonic-js build
+npx tsonic check
+npx tsonic build
 node out/js/start.mjs
 ```
 
-On Mojo the [build task](../command-line/build.md) in `pixi.toml` generates the sources in `out/mojo` and compiles them into the executable `app`. Run that command with `pixi run` too.
-
-```sh
-pixi run tsonic-mojo check
-pixi run build
-./app
-```
-
-The program prints `Tea costs 125 cents`. If a library is missing, check your dependencies in `package.json` or `pixi.toml` and run `npm install` or `pixi install` again. [Read a compiler error](diagnostics.md) explains the file, position and code in the message.
+The application prints `Tea costs 125 cents`. If a name or package is missing, [read the compiler error](diagnostics.md) and check the project's dependencies.
 
 ## Calculate the total
 
@@ -120,7 +98,7 @@ export function main(): void {
 }
 ```
 
-Build again after each change. Running `node out/js/start.mjs` or `./app` alone runs the last successful build.
+Build again after each change. Running the application without rebuilding uses the last successful build.
 
 ## Give the application a valid entry point
 
@@ -137,7 +115,7 @@ export function main(): int32 {
                         ^ ENTRY02 expected void or Task<void> found int32 The application entry must return void or Task<void>.
 ```
 
-Move a calculation with a result into its own function as above. To return that number directly to a JavaScript caller, make a [library](first-library.md).
+Move a calculation with a result into its own function as above. To let another program call the calculation, make a [library](../modules/writing-libraries.md).
 
 ```ts {file="main.ts" prints=""}
 export function main(): void {

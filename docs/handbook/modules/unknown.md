@@ -6,7 +6,7 @@ spec: ["lld/15-iteration-and-async.md", "lld/14-descriptions.md"]
 
 ## Ask for a string or a boolean
 
-A JavaScript package may describe a result as `unknown` or `any`. Tsonic uses `Unknown` for both. Ask what the value contains before you use it. Here `Unknown.from` supplies sample values without an outside library.
+A platform library may supply a value whose type is known only at runtime. Use `Unknown` to represent it. Ask what the value contains before you use it. Here `Unknown.from` supplies sample values without an outside library.
 
 ```ts {file="title.ts" call="title()" gives='"Lunch"'}
 function readTitle(value: Unknown): string {
@@ -46,7 +46,7 @@ export function counts(): string {
 }
 ```
 
-A negative zero, infinity or `NaN` fits only a floating point type. On JavaScript the test handles both `number` and `bigint`.
+A negative zero, infinity or `NaN` fits only a floating point type.
 
 ## Tell absence from a type mismatch
 
@@ -54,14 +54,15 @@ An unknown can contain no value. `isAbsent` answers that question. In `Unknown |
 
 ```ts {file="name.ts" call="names()" gives='"Missing, Empty, Tea"'}
 function name(value: Unknown | null): string {
-    if (value === null) return "Missing";
-    if (value.isAbsent()) return "Empty";
+    if (value === null) { return "Missing"; }
+    if (value.isAbsent()) { return "Empty"; }
     return value.asString() ?? "Wrong type";
 }
 
 export function names(): string {
     const empty = Unknown.from(null);
-    return name(null) + ", " + name(empty) + ", " + name(Unknown.from("Tea"));
+    return name(null) + ", " +
+        name(empty) + ", " + name(Unknown.from("Tea"));
 }
 ```
 
@@ -88,12 +89,14 @@ Give defaults to absent preferences and reject malformed ones. This reader disti
 
 ```ts {file="preferences.ts" call='[settings(true), settings(false)]' gives='["Tea 20", "Menu 10"]'}
 function title(text: string | null): Unknown {
-    if (text === null) return Unknown.from(null);
+    if (text === null) {
+        return Unknown.from(null);
+    }
     return Unknown.from(text);
 }
 
 function pageSize(input: Unknown): int32 {
-    if (input.isAbsent()) return 10;
+    if (input.isAbsent()) { return 10; }
     const size = input.asNumber<int32>();
     if (size === null || size < 1) {
         throw new Error("Invalid size");

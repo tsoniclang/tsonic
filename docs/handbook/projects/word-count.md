@@ -78,7 +78,8 @@ export function sort<T extends ImplicitlyCopyable>(
             let a = start;
             let b = middle;
             while (a < middle || b < end) {
-                if (a === middle || (b < end && before(items[b], items[a]))) {
+                if (a === middle ||
+                    (b < end && before(items[b], items[a]))) {
                     next.add(items[b]);
                     b++;
                 } else {
@@ -160,11 +161,19 @@ function example(limit: uint32): string {
 export function main(): void {
     const args = argv();
     const limit = uint32.parse(args.count > 2 ? args[2] : "2");
-    if (limit === null) throw new Error("Expected a row count");
+    if (limit === null) {
+        throw new Error("Expected a row count");
+    }
     let files: string[] = [];
-    for (let i: uint32 = 3; i < args.count; i++) files.add(args[i]);
-    const result = files.count === 0 ? example(limit) : report(files, limit);
-    if (!result.isEmpty) stdout().write(result + "\n");
+    for (let i: uint32 = 3; i < args.count; i++) {
+        files.add(args[i]);
+    }
+    const result = files.count === 0
+        ? example(limit)
+        : report(files, limit);
+    if (!result.isEmpty) {
+        stdout().write(result + "\n");
+    }
 }
 ```
 

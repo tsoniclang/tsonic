@@ -87,7 +87,10 @@ A map lookup can lend a value that may be missing. Put `null` inside the borrowe
 For a list of prices, `get` lends the list. The following function can pass that borrow on to the caller.
 
 ```ts {file="lookup.ts" call="price()" gives="75"}
-function find(prices: Map<string, int32[]>, key: string): borrow<int32[] | null, prices> {
+function find(
+    prices: Map<string, int32[]>,
+    key: string
+): borrow<int32[] | null, prices> {
     return prices.get(key);
 }
 
@@ -95,7 +98,7 @@ export function price(): int32 {
     let prices = new Map<string, int32[]>();
     prices.set("tea", [75, 80]);
     const options = find(prices, "tea");
-    if (options === null) return 0;
+    if (options === null) { return 0; }
     return options[0];
 }
 ```
@@ -103,7 +106,10 @@ export function price(): int32 {
 A map of numbers copies the number out of the map. A function cannot return a borrow of that temporary result.
 
 ```ts {file="copy.ts" refused="LOAN01"}
-function find(prices: Map<string, int32>, key: string): borrow<int32 | null, prices> {
+function find(
+    prices: Map<string, int32>,
+    key: string
+): borrow<int32 | null, prices> {
     return prices.get(key);
 }
 ```

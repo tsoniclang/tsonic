@@ -65,7 +65,7 @@ function reduce(price: mut<int32>): void {
 export function offer(drink: string): int32 | null {
     let prices = new Map<string, int32>();
     prices.set("Tea", 125);
-    if (!prices.has(drink)) return null;
+    if (!prices.has(drink)) { return null; }
     reduce(prices[drink]);
     return prices[drink];
 }
@@ -93,9 +93,11 @@ When the value type can itself contain `null`, `get`, `replace` and `remove` are
 export function status(drink: string): string {
     let prices = new Map<string, int32 | null>();
     prices.set("Tea", null);
-    if (!prices.has(drink)) return "Unknown drink";
+    if (!prices.has(drink)) {
+        return "Unknown drink";
+    }
     const price = prices[drink];
-    if (price === null) return "Set price";
+    if (price === null) { return "Set price"; }
     return `${price} cents`;
 }
 ```
@@ -109,7 +111,7 @@ export function table(): string {
     let orders = new Map<string, string[]>();
     orders.set("6", ["Tea", "Water"]);
     const drinks = orders.get("6");
-    if (drinks === null) return "Empty";
+    if (drinks === null) { return "Empty"; }
     return drinks.join(", ");
 }
 ```
@@ -120,7 +122,7 @@ A map itself cannot be copied or compared with `===`. Use `move` to hand it over
 
 A loop visits the keys in the order they were first added. A replacement keeps the position. Removing a key and adding it again puts it last. Access each key and value through `entry.key` and `entry.value`. The pair itself cannot be stored or passed to another function. Leave the map unchanged until the loop has finished.
 
-The call to `reserve` requests room for that many entries in total. On JavaScript the map manages that space itself. Use `clear` when all entries should go.
+The call to `reserve` requests room for that many entries in total. Use `clear` when all entries should go.
 
 ```ts {file="orders.ts" call="order()" gives='"Tea 2, Water 1, Coffee 1"'}
 function count(orders: Slice<string>): Map<string, uint32> {

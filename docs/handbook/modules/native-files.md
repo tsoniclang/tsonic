@@ -9,14 +9,17 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "BOUNDARIES.md"]
 A native file contains the implementation of [external declarations](external.md). On JavaScript use an ES module with the same name and the extension `.mjs`. On Mojo use `.mojo` and add `__init__.mojo` to the package folder. Here a scanner takes a line of text and calls a function once for each nonempty word.
 
 ```ts {file="scan.ts" project="words"}
-export declare function scan(line: string, visit: (word: string) => void): int32;
+export declare function scan(
+    line: string,
+    visit: (word: string) => void
+): int32;
 ```
 
 ```js {file="src/scan.mjs" project="words" target="js"}
 export function scan(line, visit) {
     let count = 0;
     for (const word of line.split(" ")) {
-        if (word === "") continue;
+        if (word === "") { continue; }
         visit(word);
         count++;
     }
@@ -39,7 +42,9 @@ trait Visit(Callback):
     def invoke(self, mut loop: Loop, word: String) raises Failure:
         ...
 
-def scan[F: Visit, //](mut loop: Loop, line: String, visit: F) raises -> Int32:
+def scan[F: Visit, //](
+    mut loop: Loop, line: String, visit: F
+) raises -> Int32:
     var count: Int32 = 0
     for word in line.split(" "):
         if word.byte_length() > 0:
@@ -89,14 +94,18 @@ import { scan } from "./scan.ts";
 
 function countWords(line: string): int32 {
     return scan(line, (word: string): void => {
-        if (word === "") throw new Error("Empty word");
+        if (word === "") {
+            throw new Error("Empty word");
+        }
     });
 }
 
 function validate(line: string): string {
     try {
         scan(line, (word: string): void => {
-            if (word === "stop") throw new Error("Interrupted");
+            if (word === "stop") {
+                throw new Error("Interrupted");
+            }
         });
         return "Accepted";
     } catch (error) {
@@ -105,9 +114,15 @@ function validate(line: string): string {
 }
 
 export function main(): void {
-    if (countWords("one  two three") !== 3) throw new Error("Count");
-    if (validate("go now") !== "Accepted") throw new Error("Valid line");
-    if (validate("go stop") !== "Interrupted") throw new Error("Stop");
+    if (countWords("one  two three") !== 3) {
+        throw new Error("Count");
+    }
+    if (validate("go now") !== "Accepted") {
+        throw new Error("Valid line");
+    }
+    if (validate("go stop") !== "Interrupted") {
+        throw new Error("Stop");
+    }
 }
 ```
 
@@ -115,37 +130,24 @@ export function main(): void {
 { "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
 
+```sh {project="words"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="words" target="js"}
-npx tsonic-js build
 node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
+For Mojo, compile the generated source and run the executable.
 
 ```sh {project="words" target="mojo"}
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-## Use the JavaScript representation
-
-| At the declaration | In the JavaScript implementation |
-| --- | --- |
-| Integers through 32 bits and floats | `number` |
-| 64-bit integers | `bigint` |
-| `string`, `boolean` and `null` | The same values |
-| Byte array or list | `Uint8Array` |
-| Byte slice | A `Uint8Array` view of those bytes |
-| Other arrays and lists | Array |
-| Other slices | An object with `data`, `start` and `count` |
-| Record | An object with the named fields |
-| Function | A callable function |
-| Task | Promise |
-| Sequence | Iterator |
-| Async sequence | Async iterable |
-| `Error` | JavaScript `Error` |
-
-The file may use a borrowed slice only during the call. On JavaScript, an ordinary `mut` input other than a slice arrives as two arguments, the storage object and a key. See [calling from JavaScript](embedding.md) for this convention. On Mojo the corresponding input has a `mut` parameter. Treat internal objects such as maps as opaque and only pass them on.
+A borrowed slice is available only during the call. Check [JavaScript representations](../javascript/limits.md#use-the-javascript-representation) and [Mojo conventions](../mojo/libraries.md#supply-the-implementation) before passing a mutable input. Keep maps and other internal values opaque.
 
 ## Read some bytes
 
@@ -156,7 +158,9 @@ export declare function countBreaks(bytes: Slice<uint8>): uint32;
 
 export function main(): void {
     const data: uint8[] = [65, 10, 66, 10];
-    if (countBreaks(data.slice(0)) !== 2) throw new Error("Lines");
+    if (countBreaks(data.slice(0)) !== 2) {
+        throw new Error("Lines");
+    }
 }
 ```
 
@@ -172,7 +176,11 @@ export function main(): void {
 ```js {file="src/lines.mjs" project="bytes" target="js"}
 export function countBreaks(bytes) {
     let lines = 0;
-    for (const byte of bytes) if (byte === 10) lines++;
+    for (const byte of bytes) {
+        if (byte === 10) {
+            lines++;
+        }
+    }
     return lines;
 }
 ```
@@ -196,15 +204,20 @@ def countBreaks(data: Span[UInt8, _]) -> UInt32:
 { "main": "src/lines.ts", "targets": ["js", "mojo"] }
 ```
 
+```sh {project="bytes"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="bytes" target="js"}
-npx tsonic-js build
 node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
+For Mojo, compile the generated source and run the executable.
 
 ```sh {project="bytes" target="mojo"}
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 

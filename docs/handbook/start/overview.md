@@ -1,12 +1,33 @@
 ---
 title: "Tsonic"
-description: "Tsonic is a programming language with TypeScript syntax and an ownership system. It compiles to JavaScript for Node or to Mojo for a native program."
-spec: ["HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"]
+description: "Tsonic is a programming language with TypeScript syntax and an ownership system. Install the command and choose a compiler for each target."
+spec: ["lld/21-command.md", "HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"]
 ---
 
-A [TypeScript program](from-typescript.md) needs changes before it can compile with Tsonic because numbers, ownership and missing values have their own rules.
+## Install Tsonic
+
+In a project folder with a `package.json`, install the `tsonic` command. Run `npm init -y` first in an empty folder.
+
+```sh
+npm install --save-dev tsonic
+```
+
+Install one or more backends. The middle column gives the name to use in `tsonic.json`.
+
+| Target | Key | Command |
+| --- | --- | --- |
+| [JavaScript](../javascript/build.md) | `js` | `npm install --save-dev @tsonic/javascript` |
+| [Mojo](../mojo/build.md) | `mojo` | `npm install --save-dev @tsonic/mojo` |
+| [C#](../csharp/build.md) | `csharp` | `npm install --save-dev @tsonic/csharp` |
+| [Rust](../rust/build.md) | `rust` | `npm install --save-dev @tsonic/rust` |
+
+npm selects the compiler binary for Linux x64 with glibc or macOS on Apple silicon. Install the tools for your target separately. For example, [Mojo](../mojo/build.md) needs Modular's compiler.
+
+[Run your first program](install.md) or [choose a target](../reference/targets.md) in `tsonic.json`. The `targets` field tells `npx tsonic build` which installed backends to call. A missing backend gives a message naming the package to install.
 
 ## Write a function
+
+Tsonic checks number types, missing values and [ownership](../ownership/values.md) before it generates code. The [guide for TypeScript programmers](from-typescript.md) explains which parts of an existing program need changes.
 
 A shop sells notebooks for 250 cents each. The function takes a whole number of notebooks and returns the amount in cents.
 
@@ -19,7 +40,7 @@ export function total(count: int32): int32 {
 
 A colon gives the type of the input and another gives the type of the result. Here both are `int32`, a signed integer with 32 bits. The compiler gives `price` the same type from its first value. The word `export` makes the function available outside the file.
 
-[Install Tsonic](install.md) to run a program or [call a library from JavaScript](first-library.md). Each example here shows a complete file. The line below it gives the call and its result.
+Each example here shows a complete file. The line below it gives the call and its result.
 
 ## Choose a number type
 
@@ -45,7 +66,9 @@ A price of zero and an unknown price are different. The type `int32 | null` admi
 
 ```ts {file="label.ts" call="[label(0), label(null)]" gives='["0 cents", "Ask at the counter"]'}
 export function label(price: int32 | null): string {
-    if (price === null) return "Ask at the counter";
+    if (price === null) {
+        return "Ask at the counter";
+    }
     return `${price} cents`;
 }
 ```
@@ -75,7 +98,7 @@ Write `mut<Stock>` to borrow the record for a change. At the call, the compiler 
 type Stock = { left: int32 };
 
 function sell(stock: mut<Stock>): void {
-    if (stock.left > 0) stock.left -= 1;
+    if (stock.left > 0) { stock.left -= 1; }
 }
 
 export function afterSale(): int32 {
@@ -94,7 +117,9 @@ In a fixed array the size is part of the type. A function can use that size as a
 ```ts {file="sales.ts" call="sales()" gives="12"}
 function sum<N extends comptime<uint32>>(days: int32[N]): int32 {
     let result = 0;
-    for (const count of days) result = checked(result + count);
+    for (const count of days) {
+        result = checked(result + count);
+    }
     return result;
 }
 
@@ -126,7 +151,7 @@ export function order(text: string): string {
     for (const line of lines) {
         number += 1;
         const entry = line.trim();
-        if (entry.isEmpty) continue;
+        if (entry.isEmpty) { continue; }
 
         const count = uint32.parse(entry);
         if (count === null) {
@@ -145,4 +170,5 @@ export function order(text: string): string {
 - Learn the [basics](../basics/variables.md), [functions and control flow](../functions/functions.md), [data types](../types/aliases.md) and [collections](../collections/arrays.md).
 - Follow [generics](../generics/functions.md), [ownership](../ownership/values.md), [errors and cleanup](../errors/throwing.md), [async and threads](../concurrency/async.md) or [compile time](../compile-time/constants.md).
 - Build a package with [modules](../modules/imports.md), [libraries](../libraries/files.md) and the [command line](../command-line/new.md).
+- [Run calculations on a GPU](../gpu/first.md) from a Tsonic program.
 - Run a [worked project](../projects/word-count.md) or look up a rule in the [reference](../reference/types.md).

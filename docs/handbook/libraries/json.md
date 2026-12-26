@@ -9,10 +9,10 @@ spec: ["lld/16-our-libraries.md", "lld/20-records-and-patterns.md", "lld/13-modu
 JSON is a separate [library](../modules/packages.md). Install it in the package that imports it.
 
 ```sh
-npm install @tsonic/json@0.1.0
+npm install @tsonic/json
 ```
 
-For Mojo, add `json = "*"` under `[dependencies]` in the [Pixi project](../start/install.md#install-the-mojo-target-with-pixi) and run `pixi install`. Both targets use the same import.
+For Mojo, add `json = "*"` under `[dependencies]` in the [Pixi project](../mojo/build.md#install-the-tools) and run `pixi install`. Both targets use the same import.
 
 Choose the expected type before reading. `parse<Order>` reads a JSON object and checks that its fields have the right types. No cast is necessary.
 
@@ -29,7 +29,7 @@ export function total(): int32 {
 
 ## Keep large integers exact
 
-An integer field needs a whole number in the range of its type. The library reads digits directly, so a 64-bit identifier can survive a trip through text even when it would be rounded as a JavaScript number.
+An integer field needs a whole number in the range of its type. The library reads digits directly, so a 64-bit identifier can survive a trip through text without losing precision.
 
 ```ts {file="identifier.ts" call="ticket()" gives='"9007199254740993"'}
 import { parse, stringify } from "@tsonic/json";
@@ -110,7 +110,9 @@ class Stock {
     constructor(name: string, quantity: int32) {
         this.name = name;
         this.quantity = quantity;
-        if (quantity <= 0) throw new Error("Quantity must be positive");
+        if (quantity <= 0) {
+            throw new Error("Quantity must be positive");
+        }
     }
 }
 
@@ -141,7 +143,9 @@ type Delivery = { id: int32, service: string };
 
 export function delivery(): string {
     const order = parse<Order | Delivery>('{"id":3,"service":"express"}');
-    if (is<Delivery>(order)) return order.service;
+    if (is<Delivery>(order)) {
+        return order.service;
+    }
     return "collection";
 }
 ```

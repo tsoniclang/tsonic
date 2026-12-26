@@ -11,7 +11,7 @@ The vertical bar separates permitted types. The zero, input elements and result 
 ```ts {file="sum.ts" call='totals()' gives='"6 and 3.75"'}
 function sum<T extends int32 | float64>(items: Slice<T>): T {
     let total: T = 0;
-    for (const item of items) total += item;
+    for (const item of items) { total += item; }
     return total;
 }
 
@@ -140,7 +140,7 @@ function print<T extends int32 | float64>(n: T): string {
 }
 
 function label<T extends int32 | float64>(n: T | null): string {
-    if (n === null) return "missing";
+    if (n === null) { return "missing"; }
     return print<T>(n);
 }
 

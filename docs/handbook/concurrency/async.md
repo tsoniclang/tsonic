@@ -8,6 +8,8 @@ spec: ["lld/09-concurrency.md", "lld/15-iteration-and-async.md", "RESOURCES.md"]
 
 A normal function can return a price as an `int32`. An `async` function returns a task, a value that represents work that might still be running. Write `Task<int32>` for a task that delivers a price.
 
+`Task` is the name of the type. For code from TypeScript, the compiler accepts `Promise<T>` and treats it as `Task<T>` on every target. Write `Task` in new code. The alias is a type only. Using the alias as a value in `new Promise(...)` or `Promise.all(...)` gives [BIND04](../start/diagnostics.md). Use an async function and `await`. A task has no `then` method. A type argument is required. The wrong number gives SIG03.
+
 ```ts {file="price.ts" call="await invoice()" gives="240"}
 async function price(): Task<int32> {
     return 80;
@@ -23,9 +25,9 @@ The call to `price` gives a task. The expression `await price()` gives the numbe
 
 The task from `price()` is already complete. The code after `await price()` may continue immediately or on a later turn. Do not rely on other work running in between.
 
-On JavaScript `Task<T>` uses a native promise. Resolution automatically follows another promise or an object with a callable `then` property. A Tsonic class method becomes a separate function and is safe. A function field or an interface table entry called `then` becomes a property. The target refuses those known result types, including after generic substitution. Put such a value in a record with a differently named field to keep it intact.
+Check the [target restrictions](../reference/targets.md#tasks-and-async-sequences) before returning another task as a result.
 
-A JavaScript promise can have many readers. A Tsonic task has one owner, who can take the result only once.
+A task has one owner, who can take the result only once.
 
 ## Give a task a name
 

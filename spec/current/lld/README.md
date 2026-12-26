@@ -1,6 +1,6 @@
 # Low-level design
 
-The [high-level design](../HLD.md) says what the compiler consists of. These files say how each part is built. A file is written before the code of its part.
+The [high-level design](../HLD.md) says what the compiler consists of. These files describe the shared compiler. The JavaScript, Mojo, C# and Rust backends each have a separate design in their target repository. A file is written before the code of its part.
 
 | Part | Contents | File | State |
 | ---: | --- | --- | --- |
@@ -30,6 +30,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
 | 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
 | 25 | kernels and device instances | [25-kernels.md](25-kernels.md) | in progress |
+| 26 | optional WGSL translation for C# and Rust | [26-wgsl.md](26-wgsl.md) | designed |
 | | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) | built |
 | | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | built |
 

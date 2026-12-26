@@ -6,7 +6,7 @@ spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
 
 ## Write the signature
 
-On JavaScript, if an [npm package already has usable TypeScript declarations](packages.md), import it directly. You need none of the files below. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
+If the [platform reader](packages.md#find-the-owner-of-a-name) can describe a library operation, import it directly. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
 
 This project removes space from the start and end of a label. Put the declaration, rules and implementation for your target together in `src`.
 
@@ -57,7 +57,9 @@ import { trimLabel } from "./label.ts";
 
 export function main(): void {
     const name = trimLabel("  Rice  ");
-    if (name !== "Rice") throw new Error("Extra space in label");
+    if (name !== "Rice") {
+        throw new Error("Extra space in label");
+    }
 }
 ```
 
@@ -65,17 +67,21 @@ export function main(): void {
 { "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
 
+```sh {project="trim"}
+npx tsonic check
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="trim" target="js"}
-npx tsonic-js check
-npx tsonic-js build
 node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
+For Mojo, compile the generated source and run the executable.
 
 ```sh {project="trim" target="mojo"}
-pixi run tsonic-mojo check
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
@@ -132,8 +138,12 @@ def tag(value: Int32) -> String:
 import { tag } from "./tag.ts";
 
 export function main(): void {
-    if (tag(4) !== "#4") throw new Error("Number label");
-    if (tag("rice") !== "#rice") throw new Error("Text label");
+    if (tag(4) !== "#4") {
+        throw new Error("Number label");
+    }
+    if (tag("rice") !== "#rice") {
+        throw new Error("Text label");
+    }
 }
 ```
 
@@ -141,15 +151,20 @@ export function main(): void {
 { "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
 
+```sh {project="tags"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="tags" target="js"}
-npx tsonic-js build
 node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
+For Mojo, compile the generated source and run the executable.
 
 ```sh {project="tags" target="mojo"}
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 

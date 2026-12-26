@@ -144,6 +144,7 @@ function libraries(sources) {
         ["node:", "NODE_" + target.toUpperCase(), "node-" + target],
         ["js:", "GLOBALS_" + target.toUpperCase(), "globals-" + target],
         ["@tsonic/json", "JSON", "libs/json"],
+        ["gpu:", "GPU", "libs/gpu"],
     ]) {
         if (!imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix)) continue;
         const key = "TSONIC_" + field, name = "@tsonic/" + folder.split("/").at(-1);
@@ -168,6 +169,15 @@ function install(place, sources) {
     if (Object.keys(dependencies).length) {
         writeFileSync(join(place, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }));
     }
+}
+
+// Run one backend per handbook pass. The launcher's package lookup and the
+// order of targets are tested with the launcher, not with these local builds.
+function backendLine(line) {
+    if (!line.startsWith("npx tsonic ")) return line;
+    const args = line.slice("npx tsonic ".length);
+    const command = args === "new " + target ? "new" : args;
+    return (javascript ? "npx tsonic-js " : "pixi run tsonic-mojo ") + command;
 }
 
 async function runLine(line, place) {
@@ -198,9 +208,9 @@ function writeProject(place, sources) {
 async function check({ place, sources, outcome, part, commands: lines }) {
     writeProject(place, sources);
     if (lines.length) {
-        if (javascript) for (const line of lines) await runLine(line, place);
+        if (javascript) for (const line of lines) await runLine(backendLine(line), place);
         else {
-            await driver.commands(place, lines, libraries(sources));
+            await driver.commands(place, lines.map(backendLine), libraries(sources));
             commands += lines.length;
         }
         return;

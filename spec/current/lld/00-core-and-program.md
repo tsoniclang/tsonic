@@ -22,7 +22,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/operations/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
 | core/operations/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join`, `Quoted` | layout of a target |
 | core/operations/call | `Call`, the union `Target` | choosing a target |
-| core/operations/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
+| core/operations/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Background`, `Await`, `Yield`, `Advance` | |
 | core/operations/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](08-failure.md#2-which-operations-can-fail) |
 | core/storage/block | `Block`: operations in order | |
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
@@ -132,6 +132,7 @@ An `OpenNumber(type, whole, small, single, double)` belongs only to a template a
 | `Join` | result, parts: Run of Taken | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. | |
 | `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |
 | `Start` | | only in a body that gives a sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
+| `Background` | value: SlotId | Takes the owned task for the thread ([part 9](09-concurrency.md#background-tasks)). Gives no result, cannot fail synchronously and does not suspend. | |
 | `Await` | result or null, task: Taken | | yes |
 | `Yield` | value: Taken | | |
 | `Advance` | result, sequence: Slot, end: Block, waits | asks for the next item. `waits` is true for an `AsyncSequence`: then the step is a suspension, and the operation has the sequence while it waits. The operation takes the sequence. With an item it gives the sequence back and goes on after the block. At the end, the block `end` runs without the sequence. It contains a `Leave` as its last operation. | yes. The sequence is gone. |
@@ -233,7 +234,7 @@ An edge that goes out of several scopes has one exit for each, inside out. A fin
 
 **Expression statements.** An owned task from a stand-alone call is a [background transfer](09-concurrency.md#background-tasks). `Background` takes one task slot. No release of that task remains in the expression scope. Ordinary temporary cleanup still applies if evaluation fails before transfer. In the examples below `const t = start();` binds a task and leaves the duty with its scope.
 
-**Scope of the closing rules.** The exits and possible failures below are checked for every target. Examples in which dropping a task runs its finalizers immediately describe a target with immediate close, such as Mojo. See [part 9](09-concurrency.md#ending-ownership-of-a-task) for JavaScript and [part 15](15-iteration-and-async.md#3-async-generators) for early exit from an async loop.
+**Scope of the closing rules.** The exits and possible failures below are checked for every target. Examples in which dropping a task runs its finalizers immediately describe a target with immediate close, such as Mojo, C# or Rust. See [part 9](09-concurrency.md#ending-ownership-of-a-task) for JavaScript and [part 15](15-iteration-and-async.md#3-async-generators) for early exit from an async loop.
 
 **Releases that fail.** An operation of the source in a cleanup method cannot let an error out (DROP03). Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies, and so can a cleanup method that closes one. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
 
@@ -541,7 +542,7 @@ All targets use `LoanFlow`, and none has a calculation of its own. What a backen
 
 The connections between loans ignore the order of the operations. A variable that gets two loans after each other refers to both. So they can name too much and never too little. For a call they use the origins of the signature. If the callee is a function of an interface, every input counts. A call that gets a loan for change of a type that holds loans can put the loans of its other inputs there. If two slots have the same loan for change, or values that contain it, what is put in through one of them counts for both. A function cannot put its inputs or captures anywhere (ORIGIN02), so a function value does not count here. So a slot that can hold loans and was itself lent for change also names itself.
 
-The CIL target design (part 1) names `LoanSources` for the choice of how to store a loan and which uses its storage must serve. The Mojo target uses `lastOperations` to transfer a narrowed optional on its last read.
+The [C# design](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/HLD.md) uses `LoanSources` within a body and `LoanFlow` across bodies to select storage for loans. The Mojo target uses `lastOperations` to transfer a narrowed optional on its last read.
 
 **Two loans of one call are separate.** No answer is needed: verify has proved for every body in the program that nothing overlaps a loan for change while a call uses it, neither another input of the call nor anything the inputs refer to. A backend relies on it for two inputs of one call. It does not rely on it for two operations of which it changes the order.
 
