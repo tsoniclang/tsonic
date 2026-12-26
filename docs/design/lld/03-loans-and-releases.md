@@ -87,24 +87,32 @@ The form depends on the closed type and on the access. It is the same in a varia
 
 ## 4. Loans that can be missing
 
+Pointer arms use `NonNull` so Rust represents optional addresses with a
+null pointer for absence. A projection uses `as_ptr()` for reading only.
+The verifier grants no write permission through this representation.
+When borrowing an owned enum, match its address and take the payload
+address once. For recursive arms use the payload of the storage block.
+When copying the loan, copy its tag and pointer. A copy of the value
+through it instead clones the payload and rebuilds any owning block.
+
 A loan for reading that can be missing is a loan of a union with `null`. **The loan for reading of a union is the union of the loans of its arms.** It does not refer to the stored union:
 
 | Union | Loan for reading |
 | --- | --- |
 | `int32 \| null` | `Option<i32>`, the value |
-| `V \| null` | `*const V`, which is null for absence |
-| `Shape \| null` with an interface, or a function type | `Option` of its loan, 16 bytes |
+| `V \| null` | `Option<NonNull<V>>`, one pointer, null for absence |
+| `Shape \| null` with an interface, or a function type | `Option<NonNull<dyn Shape>>` for the interface, a nullable pointer to the handle for a function |
 | `A \| B`, `A \| int32` | `Union_1_Loan`, an enum with the loan of each arm |
 | `A \| B \| null` | `Option<Union_1_Loan>` |
 
     function find(m: Map<string, Row>, k: string): borrow<Row | null, m> { return m.get(k); }
 
-    pub unsafe fn find(m: &Map<Text, Row>, k: &Text) -> *const Row { m.get(k) }
+    // The lowered lookup returns Option<NonNull<Row>>.
 
 - **From `V` to `V | null`** nothing happens: the pointer is the same, and it is never null for a `V`. After the test `=== null` the loan of `V` is the pointer again.
 - **It is made** from a stored union by a `match` for reading: `Union_1::lent(p)` gives the enum of the loans, and `optional(p)` the pointer to what is inside of an `Option`, or null. The arm cannot change while the loan lives. A loan of `V | null` made from a loan for change of the whole place is made in the same way.
 - **`Widen` of a loan** to a union with more arms is a `match` that gives the same loan as another arm. So the address of the object stays: two loans of one object are equal, and `x.n.store(5)` on an `Atomic` behind `x: A | B` changes the object itself.
-- **A test** asks for the arm of the loan, or `is_null()`.
+- **A test** asks for the arm of the loan, or `is_none()`.
 - As an input, a pointer that can be null and a `Union_1_Loan` have the same form as everywhere else, not a reference.
 - A record, an array or a slice with a union inside is lent as a whole and never widened. The loan of the union is made when the field or the element is lent.
 
@@ -264,17 +272,24 @@ No second scan of captures or replacement expressions decides failure.
 
 ## 8. Releases that fail
 
-**One run of releases.** `emit/releases/ending` writes the steps for a scope, several scopes on the same exit, fields or captures in the order of the plan. Each step occurs once. A step that cannot fail is a plain call. If only the last step can fail, its error goes on directly. Otherwise each step that can fail keeps its error, and the last one wins:
+**One run of releases.** `emit/releases/ending` writes the steps for a scope, several scopes on the same exit, fields or captures in the order of the plan. Each step occurs once. A step that cannot fail is a plain call. Use the same accumulator for one step or several. A later failure replaces the earlier one.
 
     let mut pending = failure;                       // on an already failing edge
     if let Err(next) = Tx::release(b) { pending = next; }
     close(&mut a);                                   // cannot fail
     return Err(pending);
 
-If the failure of the body has the mark of a close, the new error takes it: `pending = next.after(&pending)`. The function is written only in async functions and generators ([part 5](05-tasks-and-threads.md#6-closing)).
+The generated `Collect` statement starts a `Result<(), Failure>` for a run
+of releases. Each `Attempt` passes its result to `remember`, which keeps a
+close mark when replacing an error. `OnError` runs any additional exits or
+abandoned result before passing the final error to its destination.
+Use `Release` for actions known to succeed and `TryRelease` for actions
+that can fail. At an erased boundary the table entry always returns a
+result. The calling site can require success only with the corresponding
+shared proof. Closing is described in [part 5](05-tasks-and-threads.md#6-closing).
 
-On a successful edge start with `None` and store each new error as
-`Some(next)`. Continue the original transfer only if it stays `None`.
+On a successful edge start with `Ok(())` and store each new error as
+`Err(next)`. Continue the original transfer only if it stays `Ok(())`.
 Otherwise take `released` with the last error. A catch observes the
 replacement installed, a cleared collection empty, and a shortened list
 at its new count. The loops over elements keep the last failure in the
@@ -286,23 +301,27 @@ A chain of any length can be released: the release of a type that can contain it
 
 **Which types.** `Releasing.group` of `Program`: a release of `A` releases a `B`, through a field, an arm, an element, an owned capture, the class behind an interface value, or the value of a `Shared`. Types that lead back to each other are one group. **Every type of a group is planned**, also without a hook, because Rust's own `Drop` would call itself. The plan of `Program` lists these releases too and marks them `plain`. For all other types a plain release is left to Rust.
 
-**The form.** `emit/releases/step` writes for each type of a group a step function into `tsonic_types.rs`. `Releases` of the runtime has the current address, step function and part, and a list of what is still to be done. A step does the work of one part. If this part is of the same group, it puts an entry into the list instead of calling:
+**The form.** Each recursive struct or enum implements `Step`. The
+runtime owns a stack of addresses, callbacks and sequence cursors. Its
+root lives in `ManuallyDrop`. Each callback consumes the owner at one
+address and queues disjoint parts in reverse order of execution.
+`emit/releases/step` reads the checked parts and the group identity.
+A hook runs before the fields. Its failure is saved while the remaining
+work continues. A member outside this group can use its usual release.
+For a chain with a text field and an optional next node the shape is
 
-    unsafe fn step_Node(releases: &mut Releases) -> Result<(), Failure> {
-        let place = releases.at::<Node>();
-        if releases.part == 0 {
-            releases.again(1);                                              // what comes after the hook, also if the hook fails
-            Node::close(&mut *place)
-        } else {
-            drop(take(&raw mut (*place).name));
-            releases.into(&raw mut (*place).next, step_Option_Block_Node);  // the block is freed after what is in it
+    unsafe impl tsonic_runtime::Step for Node {
+        unsafe fn step(at: *mut Self, steps: &mut tsonic_runtime::Steps)
+            -> Result<(), tsonic_runtime::Failure> {
+            steps.native(&raw mut (*at).field0);
+            steps.visit(&raw mut (*at).field1);
             Ok(())
         }
     }
 
-    impl Node { pub unsafe fn release(self) -> Result<(), Failure> { release_steps(self, step_Node) } }
-
-- `release_steps` of the runtime is the loop: it takes the last entry, calls its step, keeps the last error, and frees a block when its entry is done.
+- `release_steps` pops the work, records the last failure and frees a
+  block only after its queued payload steps. A last shared owner holds
+  the collective weak count through every queued payload step.
 - **Order.** The entry for the rest of a value is under the entries of the part that is being released. So a part is complete before the next one begins. That is the order of nested calls.
 - A list is an entry whose part is the number of elements that are left, from the last to the first. An array, a map, a union and a `Shared` work in the same way with functions of the runtime.
 - An entry is an address, the address of a step function and a part: 24 bytes. A step function can name itself, so no numbers are needed.
@@ -326,10 +345,13 @@ the trait in cleanup order and enums select the active payload.
 `Option`, fixed arrays, lists and maps implement it once in the runtime.
 A collection mutation uses the same implementation when the shared
 `releasedElement` and `Releasing` say it releases an owner. For a map
-replacement, install the new value first. During clear, pop from the end,
+replacement, release the displaced value before installing the new one.
+Keep the original key and position. Install the replacement even after
+failure and only then propagate the error. During clear, pop from the end,
 release the value before the key, and retain the buffers. Rust storage
 destruction never invokes this trait implicitly. Fallible releases need
-the error path of section 8 and remain refused until it is emitted.
+the error path of section 8. A shrinking resize drains the suffix in
+reverse order and keeps the last failure after finishing every release.
 
 ## 11. Tests
 
@@ -343,3 +365,15 @@ the error path of section 8 and remain refused until it is emitted.
 | a weak owner that sees the end of the last owner | programs: `weak` |
 | 300,000 values inside of each other: through the last part and the first, a list, a map, a union, an interface value, an environment and a `Shared` | programs: `deep` |
 | a function with many owners: the size of the output grows linearly | output |
+
+### Public result references
+
+For a synchronous direct loan, `emit/adapters/entry` uses the result
+binding of the selected closed signature. Assign one lifetime to the
+result and to every input named by that binding, accounting for the
+receiver. Other inputs keep independent elided lifetimes. The root calls
+the internal function once, propagates a failure before dereferencing
+anything, and reborrows the returned pointer for that lifetime. An
+ordinary scalar read represented by a value needs no wrapper. A carried
+origin requires the corresponding lifetime on its containing type.
+Refuse that case while its representation is missing.

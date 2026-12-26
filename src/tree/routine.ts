@@ -1,4 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Parameter, Type } from "./type.js";
@@ -6,9 +7,13 @@ import type { Parameter, Type } from "./type.js";
 export class Effects implements ImplicitlyCopyable {
     readonly fails: boolean;
     readonly waits: boolean;
+    readonly yields: boolean;
+    readonly attributes: Run<Mark> | null;
 
-    constructor(fails: boolean, waits: boolean) {
-        this.fails = fails || waits;
+    constructor(fails: boolean, waits: boolean, yields: boolean, attributes: Run<Mark> | null) {
+        this.attributes = attributes;
+        this.yields = yields;
+        this.fails = !yields && (fails || waits);
         this.waits = waits;
     }
 }

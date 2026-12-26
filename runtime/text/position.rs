@@ -8,12 +8,12 @@ pub struct Position {
     byte: usize,
 }
 
-fn position(text: &Text, byte: usize) -> Position {
+pub(crate) fn position(text: &Text, byte: usize) -> Position {
     debug_assert!(text.is_char_boundary(byte));
     Position { text: text.clone(), byte }
 }
 
-fn checked(text: &Text, pos: &Position, site: &'static str) -> Result<usize, Failure> {
+pub(crate) fn checked(text: &Text, pos: &Position, site: &'static str) -> Result<usize, Failure> {
     if text != &pos.text { Err(fault::foreignplace(site)) } else { Ok(pos.byte) }
 }
 
@@ -98,4 +98,31 @@ mod tests {
         assert_eq!(code(&q), Some(98));
         assert_eq!(code(&next(&q).unwrap()), None);
     }
+}
+
+// Every comparison, including equality, must reject unrelated texts.
+macro_rules! compare {
+    ($name:ident, $operator:tt) => {
+        pub fn $name(a: &Position, b: &Position, site: &'static str) -> Result<bool, Failure> {
+            Ok(a.byte $operator checked(&a.text, b, site)?)
+        }
+    };
+}
+
+compare!(equal, ==);
+compare!(different, !=);
+compare!(less, <);
+compare!(less_equal, <=);
+compare!(greater, >);
+compare!(greater_equal, >=);
+
+#[test]
+fn positions_require_equal_text_even_for_inequality() {
+    let a = Text::from("λ");
+    let b = Text::from("λ");
+    let c = Text::from("x");
+    assert!(equal(&start(&a), &start(&b), "a").unwrap());
+    assert!(less(&start(&a), &end(&b), "b").unwrap());
+    assert!(different(&start(&a), &start(&c), "c").is_err());
+    assert!(greater_equal(&end(&a), &start(&c), "c").is_err());
 }

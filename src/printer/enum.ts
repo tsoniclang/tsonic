@@ -1,12 +1,16 @@
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
+import { enumStep } from "./step.js";
 import type { Tag } from "../tree/expression.js";
-import type { Enumeration } from "../tree/item.js";
+import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
-export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    if (row.copies) {
+export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
+    if (is<LoanEnum>(row)) {
+        out.text("#[derive(Clone, Copy)]");
+        out.line();
+    } else if (row.copies) {
         out.text("#[derive(Clone)]");
         out.line();
     }
@@ -14,8 +18,10 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration): voi
     out.text(row.name);
     out.text(" {");
     out.depth += 1;
+    let recursive = false;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         const arm = tree.variants.at(tree.variants.item(row.arms, i));
+        if (arm.recursive) recursive = true;
         out.line();
         out.text(arm.name);
         out.text("(");
@@ -25,6 +31,8 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration): voi
     out.depth -= 1;
     out.line();
     out.text("}");
+    if (is<LoanEnum>(row)) return;
+    if (recursive) return enumStep(out, tree, row);
     if (row.releases) release(out, tree, row);
 }
 
@@ -41,16 +49,20 @@ export function pattern(out: mut<Writer>, tag: Tag, bind: boolean): void {
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
     out.line();
-    out.text("impl tsonic_runtime::Release for ");
+    out.text(row.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
     out.text(row.name);
-    out.text(" { fn release(self) { match self {");
+    if (row.fails) out.text(" { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { match self {");
+    else out.text(" { fn release(self) { match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         const arm = tree.variants.at(tree.variants.item(row.arms, i));
         out.line();
         out.text("Self::");
         out.text(arm.name);
-        if (arm.release) out.text("(item) => tsonic_runtime::Release::release(item),");
+        if (arm.fails) out.text("(item) => tsonic_runtime::TryRelease::try_release(item),");
+        else if (row.fails && arm.release) out.text("(item) => { tsonic_runtime::Release::release(item); Ok(()) },");
+        else if (row.fails) out.text("(_) => Ok(()),");
+        else if (arm.release) out.text("(item) => tsonic_runtime::Release::release(item),");
         else out.text("(_) => {},");
     }
     out.depth -= 1;

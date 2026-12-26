@@ -1,3 +1,4 @@
+import { Markers } from "../layout/attributes.js";
 import { Links } from "./links.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -8,8 +9,12 @@ import type { Entry } from "@program/rows/boundary";
 export class RustOptions {
     entries: IdList<Entry>;
     links: Links;
+    markers: Markers;
+    test: boolean;
 
     constructor() {
+        this.test = false;
+        this.markers = new Markers();
         this.links = new Links();
         this.entries = new IdList<Entry>();
     }

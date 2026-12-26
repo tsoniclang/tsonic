@@ -1,7 +1,9 @@
-import { type BuiltIn, builtShared, builtAtomic, builtMutex, builtLock, builtLoad, builtStore,
+import { type BuiltIn, builtReplaceValue, builtShared, builtAtomic, builtMutex, builtLock, builtLoad, builtStore,
     builtUpgrade, builtWeaken } from "@types/builtins/operations";
 
-export function sharedFunction(op: BuiltIn, releasing: boolean): string | null {
+export function sharedFunction(op: BuiltIn, releasing: boolean, fails: boolean): string | null {
+    if (op.same(builtReplaceValue)) return "tsonic_runtime::place::exchange";
+    if (op.same(builtShared) && fails) return "tsonic_runtime::shared::new_try";
     if (op.same(builtShared)) return releasing ? "tsonic_runtime::shared::new_releasing" : "tsonic_runtime::shared::new";
     if (op.same(builtWeaken)) return "tsonic_runtime::shared::weaken";
     if (op.same(builtUpgrade)) return "tsonic_runtime::shared::upgrade";

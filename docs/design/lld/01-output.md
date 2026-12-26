@@ -11,6 +11,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     src/
       index.ts                what a caller of the backend can use
       tree/                   Rust as data
+        attribute.ts          a Rust item or field attribute
         binding.ts            bindings: a wanted name, or none
         block.ts              the statements of a block
         expression.ts         expressions
@@ -26,6 +27,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         tree.ts               one output module
         type.ts               types of Rust
       printer/                the only place that produces text
+        attributes.ts         print validated Rust attributes and escaped text
         code.ts               expressions and functions
         enum.ts               enums, their loans and the functions for their arms
         module.ts             the use lines and the order of the items
@@ -33,6 +35,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         numbers.ts            numeric literals
         parts.ts              binding patterns for records and sequences
         statement.ts          statements, with the labels of blocks and loops
+        step.ts               iterative release of structs and enums
         strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks
         types.ts              types
@@ -41,7 +44,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       runtime/                compiler names for the runtime
         catalog.ts            the list of all functions and types of the runtime (not written yet)
       layout/                 how values and loans are represented
-        box.ts                types that contain themselves, and which arm of a union is in a block (not written yet)
+        attributes.ts         resolve requested markers by identity
+        box.ts                types that contain themselves, and which arm of a union is in a block
         class.ts              the struct of a class or a record: fields, what is derived
         constant.ts           where a constant is (not written yet)
         device.ts             host packing from shared WGSL layouts (not written yet)
@@ -70,12 +74,14 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structs.ts            which classes, records, unions and function types the output has, and in which file
         taken.ts              the names that are taken in several places
       emit/                   from operations to the tree
+        attributes.ts         attach attributes to closed items and check C signatures
         body.ts               one body, operation by operation
         module.ts             one output module
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
           apply.ts              calls of functions of the runtime (not written yet)
           callback.ts           ordinary native callback, with the selected Fn bound (not written yet)
+          entry.ts              bind the lifetimes of public results
           foreign.ts            the call of a function of a library, with its conversions
           kernel.ts             submissions and the values of captures (not written yet)
           plain.ts              a declared function or a native one as a function value
@@ -105,7 +111,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           flags.ts              storage, names and assignments for shared release flags
           handler.ts            the labelled blocks around statements that release the same when they fail (not written yet)
           release.ts            the lists of releases of a body
-          step.ts               the steps of a release of any depth (not written yet)
+          step.ts               the steps of a release of any depth
           stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
           append.ts             which joins and spreads extend their first place at its write
@@ -131,12 +137,12 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           array.ts              arrays and lists from their elements
           constant.ts           constants in place and of a module
           number.ts             arithmetic, comparison, conversion and their checks
-          pattern.ts            operations of patterns (not written yet)
+          pattern.ts            operations of patterns
           place.ts              a place as an expression of Rust
           shared.ts             Shared, Weak, Atomic, Mutex
           text.ts               texts from parts, operations on texts
           union.ts              tests of an arm, a value in a wider union
-          unknown.ts            operations of Unknown (not written yet)
+          unknown.ts            operations of Unknown
           view.ts               interface values
       project/                from modules to files
         emission.ts           the order of the steps, and the result
@@ -149,12 +155,12 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       fault.rs              the error of the language
       async/                tasks, the loop and threads
         events.rs             the two hooks of the first thread (not written yet)
-        inbox.rs              what arrives from other threads, and the lock (not written yet)
+        inbox.rs              what arrives from other threads, and the lock
         poller.rs             waiting for descriptors (not written yet)
         pool.rs               the threads for blocking work (not written yet)
         sequence.rs           sequences and async sequences
         start.rs              an entry from its call to the exit code
-        task.rs               the block of a task: start, wake, result, close (not written yet)
+        task.rs               the block of a task: start, wake, result, close
         times.rs              the times that are waited for (not written yet)
         turns.rs              the loop of a thread
         wait.rs               what a native file can wait for (not written yet)
@@ -167,30 +173,41 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         number_text.rs        numbers as text, and back
         small.rs              binary16 and bfloat16 bit operations, rounding and conversions
       sharing/              shared ownership and locking
-        block.rs              a block with one owner (not written yet)
+        block.rs              a block with one owner
         atomic.rs             atomic integer and boolean storage
         count.rs              the two counts of a block with several owners
         mutex.rs              lock and guard
         releases.rs           planned release of owners and collections
         shared.rs             Shared and Weak
+        steps.rs              the stack of pending releases
       storage/              addresses and representation
         function.rs           function values
         guard.rs              a call into a crate, whose panic ends the program
         place.rs              the address inside of an Option, elements without a second check, taking and filling a place
         space.rs              a variable that Rust does not follow
-        unknown.rs            values of a library without a type (not written yet)
+        unknown.rs            values of a library without a type
       text/                 text and patterns
-        pattern.rs            RegExp, Match and their operations (not written yet)
-        pattern_create.rs     new RegExp (not written yet)
-        pattern_matches.rs    the sequence of findAll (not written yet)
-        pattern_search.rs     the search of a pattern in a text (not written yet)
-        pattern_steps.rs      from the text of a pattern to its steps (not written yet)
+        pattern.rs            RegExp, Match and their operations
+        pattern_create.rs     new RegExp
+        pattern_matches.rs    the sequence of findAll
+        pattern_search.rs     the search of a pattern in a text
+        pattern_steps.rs      from the text of a pattern to its steps
         position.rs           places in a text
         split.rs              split, join, replaceAll
         text.rs               the form of a text, copies, comparison, extension in place
         unicode.rs            tables of Unicode 17.0
         words.rs              trim, upper, lower, counts, bytes, characters
-    libraries/                reading crates, beside src
+    libraries/                reading crates and staging native package sources
+      packages/
+        memory/
+          src/
+            index.rs          unfilled lists and arrays
+        pointers/
+          src/
+            index.rs          plain addresses and heap blocks
+        simd/
+          src/
+            vector.rs         CPU vector operations
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node
@@ -204,6 +221,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       json.ts                 the form in which cargo and rustdoc answer
       lifetimes.ts            where a loan of an input can go
       links.ts                the function behind each id, and what a call needs
+      markers.ts              imported Rust attributes and derives
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
@@ -214,23 +232,23 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     compiler/
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
-      choice.ts               one of two values (not written yet)
-      core.ts                 failures of the compiler itself (not written yet)
+      choice.ts               one of two values
+      core.ts                 failures of the compiler itself
       ieee.ts                 the bits of a float (not written yet)
       ieee.rs                 its native file (not written yet)
       ieee.rules.json         the statements about it (not written yet)
-      input.ts                the bytes of a file (not written yet)
-      list.ts                 a list with rows (not written yet)
-      names.ts                numbers for texts (not written yet)
-      strings.ts              units and characters of a text (not written yet)
-      strings.rs              its native file (not written yet)
-      strings.rules.json      the statements about it (not written yet)
-      unicode.ts              building a text (not written yet)
-      utf8.ts                 a text from bytes (not written yet)
+      input.ts                the bytes of a file
+      list.ts                 a list with rows
+      names.ts                numbers for texts
+      strings.ts              units and characters of a text
+      strings.rs              its native file
+      strings.rules.json      the statements about it
+      unicode.ts              building a text
+      utf8.ts                 a text from bytes
       wide.ts                 whole numbers of any size (not written yet)
       wide.rs                 its native file (not written yet)
       wide.rules.json         the statements about it (not written yet)
-      words.ts                a hash of two words (not written yet)
+      words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file (not written yet)
         format.ts               numbers as text (not written yet)
@@ -242,7 +260,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project (not written yet)
       native-command.mjs      the finished command as a crate (not written yet)
-      pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler (not written yet)
+      pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
       unicode.mjs             writes unicode.rs from the tables of the shared compiler
@@ -250,7 +268,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       build.ts                the build line for an application
       project.ts              check the Cargo target path and release profile
       describe.ts             the answers of the reader as calls of the shared command
-      links.ts                the links of the reader as calls of the backend (not written yet)
+      links.ts                the links of the reader as calls of the backend
       manifest.ts             platform fields in the shared JSON format
       main.ts                 tsonic-rust: makes the target and runs the shared command
       target.ts               the class that implements Target
@@ -260,6 +278,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         rules.ts              import order, module inventories and structure constraints
       output/
         output.test.mjs
+        source.mjs            shared source to Rust output helper
+        storage.test.mjs      move, replacement and conditional cleanup
       selection/
         selection.test.mjs
       runtime/
@@ -406,7 +426,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 - Indentation of four spaces, one statement on a line, parentheses only where they are needed. `rustfmt` is not run: it would add a tool to step 1 and changes nothing in the meaning.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
 - **A loan of what is behind a pointer** is written with its reference: `(&*p).len()`. Rust refuses the silent form (R3).
-- **Warnings.** `root` allows, for the whole crate, what the source itself says or what the form of the output makes: names that are not in the style of Rust, unused names, values and results, a `mut` that is not needed, statements that cannot be reached, and operations that need `unsafe` in an `unsafe fn`. All other warnings stay, and the tests refuse them. No attribute is written at an item, because a reader of the output would find more attributes than code.
+- **Warnings.** `root` allows, for the whole crate, what the source itself says or what the form of the output makes: names that are not in the style of Rust, unused names, values and results, a `mut` that is not needed, statements that cannot be reached, and operations that need `unsafe` in an `unsafe fn`. All other warnings stay, and the tests refuse them. Per-item attributes come from part 27 requests or the Rust representation. Keep warning policy at the crate root.
 - **Depth.** The parser of Rust uses the native stack. `emit` gives a part a name at depth 100.
 
 ## 6. Names
@@ -499,7 +519,7 @@ A launch adds the device links selected in [part 9](09-kernels.md). Device-only 
 
     options -> exports -> reach -> links -> layout -> modules, names -> emit, printer -> root, manifest
 
-Every step before `emit` is finished for the whole program first. If one of them finds something, nothing is emitted. Layout does not depend on links, but both are refusals of the settings, so links come first.
+Every step before `emit` is finished for the whole program first. If one of them finds something, nothing is emitted. The command supplies available recipes. Only selection knows which declarations are reached. It checks missing, duplicate and incomplete recipes at the declaration and passes the checked rows to emission in reach order. Layout starts after this check.
 
     Cargo.toml                        in the root of the package, written by the user or by `new`
     src/                              the sources, with native files beside them

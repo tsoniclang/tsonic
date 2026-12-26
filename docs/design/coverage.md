@@ -71,6 +71,10 @@ refer to the following files.
 | 23 Code | Parse, scope, check, type references, identity, generated function and source location. | 1 §6 and 4 §3. Use that ordinary instance. No Rust parser for Tsonic, runtime compiler or interpretation. |
 | 24 Native targets | Reach, caller and escape proofs, task makers, live slots, shared owners, cleanup, Unicode, interface requirements, supply and refusal shape. | 1 §§3,7–8 and 3 §§5–9. Preserve facts in layouts and access paths. Use one link per external id and the first refusal at the responsible site. |
 | 25 Kernels | Admissibility, concrete function environments, guards, device instances, storage accesses and barrier uniformity. | 9 §§3–8. Emit selected variants, check actual aliases, limits and features before work, and report a device fault at a covering wait. Preserve KERNEL01–06. Use RUST_KERNEL for a proven provider limit. |
+| [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
+| [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
+| [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |
+| [30 Memory](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md) | Plain unfilled storage, pointers and selected allocators via library contracts. | 2 Target access. Use the storage and pointer providers selected for Rust. |
 
 ## Cross-cutting checks
 

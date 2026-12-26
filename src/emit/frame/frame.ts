@@ -1,16 +1,23 @@
 import { Id } from "@base/identity/id";
 import type { SlotId } from "@core/storage/slot";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Layout } from "../../layout/layout.js";
+import type { borrow, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "../../tree/binding.js";
 
 // The routine reserves one consecutive run of bindings in slot order.
 export class Frame implements ImplicitlyCopyable {
+    readonly layout: borrow<Layout, layout>;
+    readonly test: boolean;
     readonly waits: boolean;
+    readonly yields: boolean;
     readonly first: uint32;
 
     readonly object: SlotId | null;
 
-    constructor(first: uint32, object: SlotId | null, waits: boolean) {
+    constructor(first: uint32, object: SlotId | null, waits: boolean, yields: boolean, layout: Layout) {
+        this.layout = layout;
+        this.test = layout.test;
+        this.yields = yields;
         this.waits = waits;
         this.first = first;
         this.object = object;

@@ -1,21 +1,22 @@
+import type { Releasing } from "@program/targets/releasing";
+import type { CallSignature } from "@core/storage/signature";
+import { requirement } from "../../selection/structs.js";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
-import type { mut, uint32 } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { viewName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
-import { Trait, TraitMethod } from "../../tree/item.js";
+import { Trait, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
 
-function method(tree: mut<Tree>, forms: Forms, id: InstanceId): TraitMethod | null {
-    const instance = forms.program.rows.instances.at(id);
-    const signature = instance.signature;
-    if (!signature.receiver || signature.inputs.count === 0 || instance.form.waits || instance.form.yields) return null;
+function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: InstanceId | null): TraitMethod | null {
+    if (!signature.receiver || signature.inputs.count === 0) return null;
     const receiver = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, 0));
     if (receiver.content.owned()) return null;
     let inputs = new IdList<Type>();
@@ -27,9 +28,12 @@ function method(tree: mut<Tree>, forms: Forms, id: InstanceId): TraitMethod | nu
     }
     const result = contentType(tree, forms, signature.result, signature.content, false);
     if (result === null) return null;
+    const run = tree.types.run(inputs);
+    if (id === null) return new TraitMethod(null, run, result, receiver.content.mutable(), false);
+    const instance = forms.program.rows.instances.at(id);
+    if (instance.form.waits || instance.form.yields) return null;
     const home = concat("crate::", concat(moduleName(instance.module), "::"));
     const path = concat(home, functionName(id));
-    const run = tree.types.run(inputs);
     return new TraitMethod(path, run, result, receiver.content.mutable(), instance.code.facts.fails);
 }
 
@@ -38,24 +42,34 @@ function method(tree: mut<Tree>, forms: Forms, id: InstanceId): TraitMethod | nu
 export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<DeliveryKey>): boolean {
     const layout = forms.program.rows.interfaceLayout(id);
     if (layout === null || layout.external !== null) return false;
-    let declared = false;
+    let declarations = new IdList<TraitMethod>();
+    for (let j: uint32 = 0; j < layout.requirements.count; j += 1) {
+        const signature = requirement(forms.program, layout, j, deliveries);
+        if (signature === null) return false;
+        const item = method(tree, forms, signature, null);
+        if (item === null) return false;
+        declarations.append(tree.methods.add(item));
+    }
+    const declared = tree.methods.run(declarations);
+    const plan: borrow<Releasing> = forms.layout.releasing;
+    const walk = plan.group(id) !== null;
+    tree.items.add(new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false)));
     for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
         const row = forms.program.rows.deliveries.at(deliveries.at(i));
         if (!row.seen.same(id)) continue;
         if (forms.program.types.kind(row.concrete).same(kindSlice)) return false;
-        if (forms.layout.releasing.group(id) !== null || forms.layout.releasing.throws(id)) return false;
         const type = valueType(tree, forms, row.concrete);
         if (type === null) return false;
         let methods = new IdList<TraitMethod>();
         for (let j: uint32 = 0; j < row.functions.count; j += 1) {
-            const entry = method(tree, forms, forms.program.rows.pool.at(row.functions, j));
+            const key = forms.program.rows.pool.at(row.functions, j);
+            const entry = method(tree, forms, forms.program.rows.instances.at(key).signature, key);
             if (entry === null) return false;
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
-        if (!declared) tree.items.add(new Trait(viewName(id), null, run, false));
-        declared = true;
-        tree.items.add(new Trait(viewName(id), type, run, forms.layout.releasing.has(row.concrete)));
+        const end = new TraitEnd(plan.has(row.concrete), plan.throws(row.concrete), walk, walk && plan.group(row.concrete) !== null);
+        tree.items.add(new Trait(viewName(id), type, run, end));
     }
-    return declared;
+    return true;
 }

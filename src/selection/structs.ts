@@ -2,7 +2,9 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { InterfaceBuild } from "@core/operations/build";
-import type { DeliveryKey, InstanceKey, ClosureKey } from "@core/storage/key";
+import type { ModuleConstantKey, DeliveryKey, InstanceKey, ClosureKey } from "@core/storage/key";
+import type { InterfaceLayout } from "@core/storage/layout";
+import type { CallSignature } from "@core/storage/signature";
 import type { BodyRows } from "@core/bodies/body";
 import { BodyList } from "@program/rows/body-list";
 import { Operands } from "@program/rows/operands";
@@ -54,8 +56,19 @@ export class OutputStructs {
                 }
             }
         }
+        for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
+            if (reach.constants.at(i) !== 0) this.add(program, program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i)).type);
+        }
+        this.expand(program);
+    }
+
+    private expand(this: mut<OutputStructs>, program: Program): void {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
             const type = this.types.at(i);
+            if (program.types.kind(type).same(kindInterface)) {
+                this.requirements(program, type);
+                continue;
+            }
             if (program.types.kind(type).same(kindCallable)) {
                 this.add(program, program.types.resultType(type));
                 for (let j: uint32 = 0; j < program.types.parameterCount(type); j += 1) {
@@ -81,6 +94,19 @@ export class OutputStructs {
         }
     }
 
+    private requirements(this: mut<OutputStructs>, program: Program, type: TypeId): void {
+        const layout = program.rows.interfaceLayout(type);
+        if (layout === null) return;
+        for (let i: uint32 = 0; i < layout.requirements.count; i += 1) {
+            const signature = requirement(program, layout, i, this.deliveries);
+            if (signature === null) continue;
+            this.add(program, signature.result);
+            for (let j: uint32 = 1; j < signature.inputs.count; j += 1) {
+                this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
+            }
+        }
+    }
+
     private add(this: mut<OutputStructs>, program: Program, type: TypeId): void {
         let id = type;
         for (;;) {
@@ -95,4 +121,18 @@ export class OutputStructs {
         this.known.replace(id.position, 1);
         if (program.types.kind(id).same(kindInterface) || program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
     }
+}
+
+// Until Requirement carries the closed signature, only a delivery supplies it.
+// Never infer an interface from a subset of its call sites.
+export function requirement(program: Program, layout: InterfaceLayout, position: uint32, deliveries: IdList<DeliveryKey>): CallSignature | null {
+    for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
+        const row = program.rows.deliveries.at(deliveries.at(i));
+        if (!row.seen.same(layout.type)) continue;
+        if (position >= row.functions.count) return null;
+        const instance = program.rows.instances.at(program.rows.pool.at(row.functions, position));
+        if (instance.form.waits || instance.form.yields) return null;
+        return instance.signature;
+    }
+    return null;
 }

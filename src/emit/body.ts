@@ -1,4 +1,4 @@
-import { wayCompleted, wayLeft, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
+import { wayCompleted, wayLeft, wayReleased, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
 import { failure } from "@program/targets/exits";
 import { passage } from "./control/finalizer.js";
 import { IdList } from "@base/identity/list";
@@ -6,24 +6,24 @@ import type { Verified } from "@core/bodies/verified";
 import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
-import { Suspension } from "./control/suspend.js";
+import { detach, Suspension } from "./control/suspend.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
-import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
+import { Background, Advance, Start, Yield, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
 import { Split } from "@core/operations/split";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
-import { is, move, type owned, type mut, type uint32 } from "@platform/core";
+import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
 import { extension } from "./slots/append.js";
 import { literal } from "./slots/literal.js";
 import { Method, Variable } from "../tree/expression.js";
-import { Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -39,12 +39,12 @@ import { taken, operand } from "./slots/operand.js";
 
 // Scopes with only native destruction can share the enclosing Rust block.
 export class Writer {
-    readonly frame: Frame;
+    readonly frame: borrow<Frame, frame>;
 
-    readonly ending: Ending;
+    readonly ending: origins<Ending, ending>;
 
     readonly suspension: Suspension;
-    readonly closures: Closures;
+    readonly closures: origins<Closures, closures>;
 
     constructor(frame: Frame, ending: owned<Ending>, closures: owned<Closures>, suspension: owned<Suspension>) {
         this.suspension = move(suspension);
@@ -59,7 +59,7 @@ export class Writer {
             if (!code.reached(id)) break;
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
-            if (is<Copy>(op)) {
+            if (is<Copy>(op) || is<ArrayBuild>(op)) {
                 const append = extension(tree, this.ending, program, code, new Block(block.first + i, block.count - i));
                 if (append !== null) {
                     out.append(tree.addStatement(append.statement));
@@ -67,7 +67,7 @@ export class Writer {
                     continue;
                 }
             }
-            if (is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.fails)) {
+            if (is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.check(this.frame.test))) {
                 if (!this.ending.needed(id)) continue;
                 const end = this.ending.write(tree, program, code, id, null);
                 if (end === null) return unsupported("RUST", "cleanup after a marker", siteOf(program, row.origin));
@@ -97,13 +97,13 @@ export class Writer {
                     out.append(tree.addStatement(end));
                 }
             } else {
-                if (is<Call>(op) && !this.suspension.accepts(program, code, block, i)) {
-                    return unsupported("RUST", "started task", siteOf(program, row.origin));
-                }
                 const statement = is<Await>(op) ? this.suspension.wait(tree, this.frame, code, block, i) : this.operation(tree, program, code, id);
                 if (statement === null) return unsupported("RUST", "operation in a function", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
-                const end = this.ending.write(tree, program, code, id, statement);
+                const action = is<Call>(op) && !this.suspension.immediate(code, block, i)
+                    ? this.suspension.launch(tree, program, code, id.position, statement) : statement;
+                if (action === null) return unsupported("RUST", "started task at a library boundary", siteOf(program, row.origin));
+                const end = this.ending.write(tree, program, code, id, action);
                 if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
             }
@@ -113,6 +113,21 @@ export class Writer {
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
         const op = code.body.rows.operations.at(id).operation;
+        if (is<Background>(op)) return detach(tree, this.frame, program, code, id.position);
+        if (is<Start>(op) || is<Yield>(op)) {
+            if (!this.frame.yields) return null;
+            if (is<Start>(op)) return new Offer(null);
+            const item = taken(tree, this.frame, program, op.value);
+            return item === null ? null : new Offer(item);
+        }
+        if (is<Advance>(op)) {
+            const source = this.frame.name(op.sequence);
+            if (tree.bindings.at(source).manual) return null;
+            let rows = new IdList<Statement>();
+            const refused = this.write(tree, program, code, op.end, rows);
+            if (refused !== null) return refused;
+            return new ReadItem(source, this.frame.name(op.result), tree.block(rows), op.waits, code.facts.operations.at(id).fails);
+        }
         if (is<Begin>(op)) {
             const fields = program.rows.fieldsOf(op.type);
             if (fields === null) return null;
@@ -131,6 +146,11 @@ export class Writer {
         if (is<Call>(op)) return call(tree, this.ending, program, code, id);
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op) || is<Write>(op)) return transfer(tree, this.frame, program, code, op);
         if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
+        return this.control(tree, program, code, id);
+    }
+
+    private control(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
+        const op = code.body.rows.operations.at(id).operation;
         if (is<Leave>(op)) {
             const exit = op.exit;
             if (is<BreakExit>(exit)) return new Jump(exit.loop.position, false);
@@ -142,12 +162,13 @@ export class Writer {
             }
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
-            if (value === null) return new Return(null, this.frame.waits || code.facts.fails, false);
+            if (value === null) return new Return(null, this.frame.yields || this.frame.waits || code.facts.fails, false);
             const result = tree.expressions.add(new Variable(this.frame.name(value)));
-            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), this.frame.waits || code.facts.fails, false);
-            return new Return(result, this.frame.waits || code.facts.fails, false);
+            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), this.frame.yields || this.frame.waits || code.facts.fails, false);
+            return new Return(result, this.frame.yields || this.frame.waits || code.facts.fails, false);
         }
         if (is<Protect>(op)) {
+            if (this.frame.yields) return null;
             return this.protectedBlock(tree, program, code, id, op);
         }
         if (is<Choose>(op) || is<Loop>(op)) {
@@ -207,7 +228,9 @@ export class Writer {
         const waiting = code.facts.operations.at(id).continuations;
         for (let i: uint32 = 0; i < waiting.count; i += 1) {
             const edge = code.facts.continuations.at(code.facts.pool.at(waiting, i)).edge;
-            if (!edge.way.same(wayFailed) && !edge.way.same(wayLeft)) continue;
+            if (!edge.way.same(wayFailed) && !edge.way.same(wayLeft) && !edge.way.same(wayReleased)) continue;
+            if (edge.way.same(wayReleased) && !this.ending.exits.endThrows(edge.operation) &&
+                !this.ending.exits.shortensThrows(edge.operation) && !this.ending.exits.replacedThrows(edge.operation)) continue;
             if (edge.way.same(wayFailed) && !code.facts.operations.at(edge.operation).fails) continue;
             const next = passage(this.ending.outline, code, edge, id);
             let body = this.ending.edge(tree, program, code, next);

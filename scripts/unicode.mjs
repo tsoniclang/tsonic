@@ -40,6 +40,34 @@ for (const direction of ["upper", "lower"]) {
         n => "[" + [n(4), n(8), n(12)].join(", ") + "]");
 }
 for (const name of ["cased", "ignored"]) table(name + "Rows", name.toUpperCase(), 6, "(u32, u32)", n => n(4, 2));
+// Property aliases and simple case folding come from the same pinned
+// edition and host data used by every target.
+const { unicode, version } = await import(new URL("../scripts/unicode.mjs", import.meta.resolve("@tsonic/host/build")));
+if (version !== "17.0") throw new Error("Review the target Unicode version");
+const data = unicode();
+function rowsOf(name, type, rows, width) {
+    lines.push("pub static " + name + ": &[" + type + "] = &[");
+    for (let i = 0; i < rows.length; i += width) lines.push("    " + rows.slice(i, i + width).join(",") + ",");
+    lines.push("];");
+}
+const properties = [];
+for (const [kind, aliases] of [data.categories, data.properties, data.scripts, data.extensions].entries()) {
+    for (const [alias, set] of aliases) properties.push('("' + kind + alias + '",' + set + ')');
+}
+rowsOf("PROPERTIES", "(&str, usize)", properties.sort(), 30);
+const ranges = [], sets = [];
+for (const set of data.sets) {
+    sets.push("(" + ranges.length + "," + set.length + ")");
+    for (const [a,b] of set) ranges.push("(" + a + "," + b + ")");
+}
+rowsOf("PROPERTY_SETS", "(usize, usize)", sets, 32);
+rowsOf("PROPERTY_RANGES", "(u32, u32)", ranges, 200);
+const groups = new Map();
+for (const [c, key] of data.folding) {
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+}
+rowsOf("FOLDINGS", "(u32, &[u32])", data.folding.map(([c,key]) => "(" + c + ",&[" + groups.get(key).join(",") + "])"), 50);
 const result = lines.join("\n") + "\n";
 if (process.argv.includes("--check")) {
     if (await readFile(output, "utf8") !== result) throw new Error("Regenerate runtime/text/unicode.rs");

@@ -36,3 +36,9 @@ export function armName(type: TypeId): string { return concat("Arm", decimal(typ
 export function armPath(type: TypeId, arm: TypeId): string {
     return concat(concat(unionPath(type), "::"), armName(arm));
 }
+
+export function loanName(type: TypeId): string { return concat(unionName(type), "_Loan"); }
+export function loanPath(type: TypeId): string { return concat("crate::tsonic_types::", loanName(type)); }
+export function loanArm(type: TypeId, arm: TypeId): string {
+    return concat(concat(loanPath(type), "::"), armName(arm));
+}

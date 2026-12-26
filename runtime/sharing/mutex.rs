@@ -63,3 +63,23 @@ fn reentry_fails_without_deadlock_and_release_unlocks() {
     let second = lock(&mutex, "second").unwrap();
     assert_eq!(unsafe { *second.payload() }, 2);
 }
+
+impl<T: crate::TryRelease> crate::TryRelease for Mutex<T> {
+    fn try_release(self) -> Result<(), Failure> {
+        self.value.into_inner().unwrap_or_else(|poison| poison.into_inner()).try_release()
+    }
+}
+
+unsafe impl<T: crate::Step> crate::Step for Mutex<T> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), Failure> {
+        let lock = unsafe { at.read() };
+        let value = lock.value.into_inner().unwrap_or_else(|poison| poison.into_inner());
+        // The old lock is gone. The original storage fits its payload
+        // and remains live for the entire release of this child.
+        unsafe {
+            at.cast::<T>().write(value);
+            steps.visit(at.cast::<T>());
+        }
+        Ok(())
+    }
+}

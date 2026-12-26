@@ -1,9 +1,10 @@
+import type { Mark } from "./attribute.js";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression, Initializer, Projection, Tag } from "./expression.js";
+import type { Expression, Mapping, Initializer, Projection, Tag } from "./expression.js";
 import type { Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
@@ -12,6 +13,7 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
@@ -23,9 +25,11 @@ export class Tree {
     methods: Rows<TraitMethod>;
     variants: Rows<Variant>;
     projections: Rows<Projection>;
+    mappings: Rows<Mapping>;
     tags: Rows<Tag>;
 
     constructor() {
+        this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();
@@ -37,6 +41,7 @@ export class Tree {
         this.methods = new Rows<TraitMethod>();
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
+        this.mappings = new Rows<Mapping>();
         this.tags = new Rows<Tag>();
     }
 

@@ -159,7 +159,66 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Offer implements ImplicitlyCopyable {
+    readonly value: Id<Expression> | null;
+
+    constructor(value: Id<Expression> | null) { this.value = value; }
+}
+
+export class ReadItem implements ImplicitlyCopyable {
+    readonly source: Id<Binding>;
+    readonly target: Id<Binding>;
+    readonly end: Block;
+    readonly waits: boolean;
+    readonly fails: boolean;
+
+    constructor(source: Id<Binding>, target: Id<Binding>, end: Block, waits: boolean, fails: boolean) {
+        this.source = source;
+        this.target = target;
+        this.end = end;
+        this.waits = waits;
+        this.fails = fails;
+    }
+}
+
+// Save a failed hook or release without skipping subsequent steps.
+export class Attempt implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly hook: boolean;
+
+    constructor(value: Id<Expression>, hook: boolean) {
+        this.value = value;
+        this.hook = hook;
+    }
+}
+
+export class Collect implements ImplicitlyCopyable {
+    readonly closing: boolean;
+    constructor(closing: boolean) { this.closing = closing; }
+}
+
+export class OnError implements ImplicitlyCopyable {
+    readonly extra: Block;
+    readonly target: uint32 | null;
+    readonly number: uint32;
+
+    constructor(extra: Block, target: uint32 | null, number: uint32) {
+        this.extra = extra;
+        this.target = target;
+        this.number = number;
+    }
+}
+
+export class Defer implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly method: string;
+    constructor(position: uint32, method: string) {
+        this.position = position;
+        this.method = method;
+    }
+}
+
+export type Statement = Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.

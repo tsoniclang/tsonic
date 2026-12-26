@@ -1,6 +1,10 @@
+import { decimal } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
-import { Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { attributes } from "./attributes.js";
+import { quote } from "./words.js";
+import { expression } from "./code.js";
+import { LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure, trait } from "./struct.js";
@@ -9,7 +13,9 @@ import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text(row.effects.waits ? "pub async fn " : "pub fn ");
+    const c = attributes(out, tree, row.effects.attributes, null);
+    if (c) out.text("pub extern \"C\" fn ");
+    else out.text(row.effects.waits && !row.effects.yields ? "pub async fn " : "pub fn ");
     out.text(row.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -20,9 +26,17 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.fails) out.text("Result<");
     printType(out, tree, row.result);
     if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
-    out.text(" { unsafe ");
-    block(out, tree, row.body);
-    out.text(" }");
+    if (row.effects.yields) {
+        out.text(" { unsafe { tsonic_runtime::sequence::");
+        out.text(row.effects.waits ? "async_sequence" : "sequence");
+        out.text("(move |items| async move ");
+        block(out, tree, row.body);
+        out.text(") } }");
+    } else {
+        out.text(" { unsafe ");
+        block(out, tree, row.body);
+        out.text(" }");
+    }
 }
 
 export function printModule(tree: Tree, root: boolean): string {
@@ -37,9 +51,23 @@ export function printModule(tree: Tree, root: boolean): string {
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<Trait>(item)) trait(out, tree, item);
+        if (is<StaticValue>(item)) storage(out, tree, item);
+        else if (is<Notice>(item)) {
+            out.text("// deprecated ");
+            quote(out, item.subject);
+            out.text(" ");
+            quote(out, item.text);
+        } else if (is<Pattern>(item)) {
+            out.text("static PATTERN_");
+            out.text(decimal(item.index));
+            out.text(": std::sync::LazyLock<tsonic_runtime::pattern::RegExp> = std::sync::LazyLock::new(|| tsonic_runtime::pattern::RegExp::literal(");
+            quote(out, item.text);
+            out.text(item.lines ? ", true" : ", false");
+            out.text(item.dotAll ? ", true" : ", false");
+            out.text(item.fold ? ", true));" : ", false));");
+        } else if (is<Trait>(item)) trait(out, tree, item);
         else if (is<Arrow>(item)) arrowType(out, tree, item);
-        else if (is<Enumeration>(item)) enumeration(out, tree, item);
+        else if (is<Enumeration | LoanEnum>(item)) enumeration(out, tree, item);
         else if (is<Struct>(item)) structure(out, tree, item);
         else if (is<Module>(item)) {
             out.text("#[path = \"");
@@ -51,7 +79,8 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text("fn main() -> std::process::ExitCode {");
             out.depth += 1;
             out.line();
-            out.text(item.waits ? "tsonic_runtime::start::run(" : "tsonic_runtime::start::plain(|| { ");
+            if (item.waits) out.text("tsonic_runtime::start::run_task(");
+            else out.text(item.tasks ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
             out.text(item.module);
             out.text("::");
             out.text(item.name);
@@ -60,16 +89,63 @@ export function printModule(tree: Tree, root: boolean): string {
             out.depth -= 1;
             out.line();
             out.text("}");
-        } else if (is<Export>(item)) {
-            out.text("pub use ");
-            out.text(item.module);
-            out.text("::");
-            out.text(item.name);
-            out.text(" as ");
-            out.text(item.alias);
-            out.text(";");
-        } else routine(out, tree, item);
+        } else if (is<Export>(item)) exported(out, tree, item);
+        else routine(out, tree, item);
         out.line();
     }
     return out.finish();
+}
+
+function exported(out: mut<Writer>, tree: Tree, item: Export): void {
+    const row = item.boundary;
+    if (row === null) {
+        out.text("pub use ");
+        out.text(item.module);
+        out.text("::");
+        out.text(item.name);
+        out.text(" as ");
+        out.text(item.alias);
+        out.text(";");
+        return;
+    }
+    out.text("pub fn ");
+    out.text(item.alias);
+    out.text("<'a>(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+        out.text(": ");
+        printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
+    }
+    out.text(") -> ");
+    if (row.fails) out.text("Result<");
+    printType(out, tree, row.output);
+    if (row.fails) out.text(", tsonic_runtime::Failure>");
+    out.text(" { let result = ");
+    out.text(item.module);
+    out.text("::");
+    out.text(item.name);
+    out.text("(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+    }
+    out.text(row.fails ? ")?; Ok(" : "); ");
+    out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
+    out.text(row.fails ? ") }" : " }");
+}
+
+function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
+    out.text("pub(crate) static VALUE_");
+    out.text(decimal(row.index));
+    out.text(": ");
+    if (row.lazy) out.text("std::sync::LazyLock<");
+    out.text("tsonic_runtime::Fixed<");
+    printType(out, tree, row.type);
+    out.text(row.lazy ? ">> = std::sync::LazyLock::new(|| " : "> = ");
+    out.text("unsafe { tsonic_runtime::Fixed::new(");
+    expression(out, tree, row.value);
+    out.text(row.lazy ? ") });" : ") };");
 }

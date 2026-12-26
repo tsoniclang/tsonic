@@ -174,14 +174,23 @@ pub fn get<K: Eq + Hash, V: Clone>(map: &Map<K, V>, key: impl Borrow<K>) -> Opti
 }
 
 pub fn replace<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) -> Option<V> {
+    install(map, key, value, std::convert::identity)
+}
+
+// A release returns its error as data. Finish the replacement before the
+// caller can observe the error, retaining the old key and its order.
+fn install<K: Eq + Hash, V, R>(map: &mut Map<K, V>, key: K, value: V, displaced: impl FnOnce(V) -> R) -> Option<R> {
     let code = hash(&key);
     let total = map.live as usize;
     map.prepare(total.saturating_add(1).min(NONE as usize));
     let at = map.probe(code, &key);
     let index = map.slots[at];
     if found(index) {
-        let entry = map.entries[index as usize].as_mut().unwrap();
-        return Some(std::mem::replace(&mut entry.value, value));
+        let slot = &mut map.entries[index as usize];
+        let entry = slot.take().unwrap();
+        let result = displaced(entry.value);
+        *slot = Some(Entry { key: entry.key, hash: entry.hash, value });
+        return Some(result);
     }
     map.live = list::count(total + 1);
     map.slots[at] = list::count(map.entries.len());
@@ -190,7 +199,7 @@ pub fn replace<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) -> Option
 }
 
 pub fn put<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) {
-    drop(replace(map, key, value));
+    install(map, key, value, drop);
 }
 
 pub fn take<K: Eq + Hash, V>(map: &mut Map<K, V>, key: impl Borrow<K>) -> Option<V> {
@@ -269,5 +278,46 @@ impl<K, V: crate::Release> crate::Release for Map<K, V> {
 }
 
 pub fn put_releasing<K: Eq + Hash, V: crate::Release>(map: &mut Map<K, V>, key: K, value: V) {
-    if let Some(old) = replace(map, key, value) { old.release(); }
+    install(map, key, value, V::release);
+}
+
+pub fn clear_try<K, V: crate::TryRelease>(map: &mut Map<K, V>) -> Result<(), crate::Failure> {
+    map.live = 0;
+    map.slots.fill(NONE);
+    let mut pending = Ok(());
+    for item in map.entries.drain(..).rev().flatten() {
+        crate::remember(&mut pending, item.value.try_release());
+        drop(item.key);
+    }
+    pending
+}
+
+impl<K, V: crate::TryRelease> crate::TryRelease for Map<K, V> {
+    fn try_release(mut self) -> Result<(), crate::Failure> { clear_try(&mut self) }
+}
+
+pub fn put_try<K: Eq + Hash, V: crate::TryRelease>(
+    map: &mut Map<K, V>, key: K, value: V,
+) -> Result<(), crate::Failure> {
+    install(map, key, value, V::try_release).unwrap_or(Ok(()))
+}
+
+unsafe impl<K, V: crate::Step> crate::Step for Entry<K, V> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+        unsafe {
+            steps.native(&raw mut (*at).key);
+            steps.visit(&raw mut (*at).value);
+        }
+        Ok(())
+    }
+}
+
+unsafe impl<K, V: crate::Step> crate::Step for Map<K, V> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+        unsafe {
+            steps.native(&raw mut (*at).slots);
+            steps.visit(&raw mut (*at).entries);
+        }
+        Ok(())
+    }
 }

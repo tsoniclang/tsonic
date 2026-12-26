@@ -197,7 +197,7 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 | `slice(p)`, `slice(p, q)` | the check of the positions, then a new text of these bytes |
 
 **Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. The emitter recognizes a copy of the held place, a text suffix,
-a two-part join and a store to the same place. Both removed temporaries
+a join and a store to the same place. Format multiple suffix parts using the same rules as a normal join. A single string passes directly. Removed temporaries
 must be single-use. Preserve the suffix before taking the mutable
 reference. Keep the ordinary join if a branch, release, call or flag
 change intervenes. When a moved list is spread into an empty destination
@@ -274,11 +274,20 @@ A failure on the reentrant path leaves the first guard untouched.
 | lists, maps | `clone()`, which copies each element |
 | other classes, records and unions | `clone()`, which Rust derives from those of the fields |
 
+A verified copy after narrowing may exclude a noncopyable arm. In that case match by reference and clone only the remaining payloads. When converting to a smaller union, name only arms of the destination. A missing arm is unreachable by the shared proof.
+
 Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. Emit the specified native copy call for a copyable external owner. A raw move or a count increment cannot replace that call. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
 
 A slot with a number is read as `x`, and a slot with an owner as `x`, which moves it. The tree says which one it is, and the printer writes both alike.
 
 ## 11. Constants
+
+For a reachable module place the crate stores one `VALUE_n` in
+`tsonic_types`. The following table shows the payloads. The static wraps
+the payload in transparent `Fixed<T>` and reads it through `get()`. Its
+unsafe constructor is reserved for verified immutable constants. A nested
+list, function adapter or pattern requires first-use initialization of
+the containing value. A write to a constant place cannot be emitted.
 
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
@@ -315,3 +324,97 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 | instances of one class and of one function that differ only in a type; constructors and methods with one name | cases: `generics`, `classes` |
 | lists, maps and texts against programs by hand | cost |
 | owners, weak owners and locks, also on eight threads | runtime |
+
+## Target access
+
+The following rules apply once the new shared operations are available.
+Until then a missing shared form is a compiler dependency. Never recognize
+a call by spelling, infer privileges from an enclosing unsafe block, or
+reparse source in the Rust backend.
+
+| Shared decision | Rust output and owner |
+| --- | --- |
+| One unchecked read or write, as in `unsafe(() => values[i])` or `unsafe(() => values[i] = x)` | `emit/values/place` consumes the flag of this projection alone. Use the existing typed base and index temporaries. Apply pointer arithmetic to the element base, including a slice's offset, once. Skip only that bounds comparison in a normal build. Test output follows the ordinary checked path, including its source place. Preserve validation of conversions, prior projections, the right side, hooks on a replaced element and all loan rules. Device buffers use the matching device operation in part 9. Never dereference a device address on the host. |
+| `attr(inline);` or a class with field attributes | `emit/routine` and the type emitter attach selected attributes to the declaration item. The printer writes `#[inline]`, `#[repr(align(N))]`, `#[unsafe(export_name = "...")]` on a single ABI-compatible boundary, and `#[deprecated]` with its message. Check target alignment limits, layout conflicts, unique symbols and representable ABI before output. Do not silently change a calling convention. |
+| Imported attribute | The reader supplies the bound crate identity, path, allowed sites and typed arguments. Select the crate through the ordinary library link. Print a Rust attribute from validated components only. Unknown, incompatible, unsafe or unsupported descriptors require a source refusal. No text interpolation or macro expansion during inspection. |
+| CPU SIMD | The native Packed binding carries the closed lane type and count. Use a transparent array with scalar alignment. The library processes complete f32 and f64 blocks using SSE2 or NEON, then a scalar tail. Integer operations use wrapping primitives. The short float fallback rounds each product and sum. Reductions, conversions and division stay in the package source. Use stable `core::arch` operations where supported by the CPU features guaranteed by the selected platform. For optional features dispatch outside inner loops to a compatible implementation. A fixed array of lanes is a portable representation where the operation has the same result. Preserve lane order, masks, overflow, NaNs, signed zero and alignment. No wider load across an allocation boundary. Instructions specific to one CPU use explicit library links. |
+| Uninitialized storage, pointers and allocators | The memory package initializes zero-valid Plain storage before creating typed values, without granting a read or copy to the caller. The pointer package keeps raw pointers with provenance. No reference or read before initialization. The package owners track initialized ranges. Check size and alignment before allocation. Retain allocator identity and layout until deallocation, including after partial initialization or transfer. Handle zero-size allocations separately. An explicit heap allocation can fail through its declared result. Exhausting the language collection count terminates the program. Never substitute the global allocator for a selected allocator. |
+
+An `attr(...);` line precedes its subject. Consecutive lines apply to the
+same next declaration or statement, with comments allowed between them.
+The subject may be a function, class, record type or a loop with a supported
+marker. The optional final object names class members or parameters.
+For example, `attr(align(64));` before a class sets its alignment.
+Members inside the class body cannot have separate attribute lines.
+An absent subject, an unknown member or a marker that does not fit is a
+shared diagnostic. No attribute executes or changes ownership or cleanup. Only
+`@reference`, `@drop` and `@finish` use the prefix form. The shared
+compiler diagnoses site errors and illegal markers. Rust reports unavailable
+representations at the selected operation and unsupported imported attributes
+at their use. Use `RUST_UNSUPPORTED` only during implementation.
+
+Check indexed reads and writes with effectful operands, nested bounds,
+test-mode faults and a release on overwrite. Compare attribute output
+and duplicate-symbol refusals, CPU lanes against scalar reference values
+on both hosts, and allocator traces including partial failures. Run pointer
+cases under both Miri models. Record the comparison with handwritten code
+under the same checks and platform features, with 1.1 times as the goal.
+
+### Shared inputs and current limits
+
+Read [typed markers](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md)
+from `Program.attributes`. Use the core identity or the imported binding.
+Read argument names, values and sites from the arena. Shared diagnostics
+ATTR01–03 precede emission. Reject class alignment above 536870912 bytes
+and unsupported record alignment. Reserve C names across closed instances
+and native inputs. Require a non-generic synchronous infallible function
+with C-compatible arguments and result. Native collision checks and separate
+aligned alias layouts are still missing. General imported macros with typed
+arguments still require descriptor support.
+
+Use [Bound.check(test)](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md)
+with `options.test`, copied directly from `plan.test` by the command. Keep each index expression once.
+[SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
+loadAt and storeAt and [pointer operations](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
+remain unchecked under that flag. Staged adapters need Rust package entries
+before installation. Check installed cases under both build modes.
+
+For a Tsonic body the only extra rule is a whole-operation `requires`
+with text. Check the body, its arguments and nested calls independently.
+The shared checker requires an acknowledgement at the call or construction,
+including calls through an interface or a bounded type. A conditioned
+implementation requires a conditioned interface. An unconditioned method
+can still be called directly. Refuse an erasure that loses the condition.
+Emit only the checked delivery and preserve the native contract.
+
+### Rust attribute identities
+
+Part 27 supplies one row for each checked marker. Match a closed subject
+by its origin. Preserve record alias identity through layout selection.
+If the target cannot represent that distinction, diagnose the marker
+before emitting anything. Use the row's site for unavailable attributes.
+Deprecation always compiles. Print Rust metadata on a distinct item or
+field. For a parameter, structural alias or structural field, print the
+quoted source label and message as one line comment in the root. Never
+deprecate its containing function or another alias of the same layout.
+
+A described derive macro arrives through an ordinary import. For example,
+`import { Serialize } from "serde";` followed by `attr(Serialize);` on
+a class requests `#[derive(serde::Serialize)]`. Look up its native path
+by the bound item ID. An alias in the source cannot change this path.
+Preserve all requested derives and omit a duplicate of a trait generated
+by the layout itself. A text supplied by the program cannot name a derive.
+An attribute macro needs a described argument contract. Macros called
+with an exclamation mark and helpers with untyped syntax stay in native
+files. The shared reader reports unknown imports and invalid marker sites.
+
+### Unknown values
+
+Keep a present absent value distinct from an empty Option. Use signed
+128-bit storage for all integer inputs so every uint64 survives. Widen
+floating inputs to f64. For an integer question reject negative zero,
+non-finite values, fractions and out-of-range values. For a floating
+question compare the widened answer with the input, preserving signed
+zero and accepting NaN. A handle retains its native identity through
+a thread-local reference count. Only a native adapter can ask for the
+concrete handle. External class bindings are still required to import one.

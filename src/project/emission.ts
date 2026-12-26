@@ -1,19 +1,24 @@
-import { is, move, type owned, type uint32 } from "@platform/core";
+import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
+import { patterns } from "../emit/values/pattern.js";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { emitTypes } from "../emit/types/struct.js";
+import type { Mark } from "../tree/attribute.js";
+import { checkSymbols, resolved } from "../layout/attributes.js";
 import { Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
+import { resolveLinks } from "../selection/links.js";
 import { selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
-import { functionName } from "../selection/names.js";
 import type { RustOptions } from "../selection/options.js";
-import { Export, Module } from "../tree/item.js";
+import { entryPoint } from "../emit/adapters/entry.js";
+import { Forms } from "../emit/types/typing.js";
+import { Module, Notice } from "../tree/item.js";
 import { Tree } from "../tree/tree.js";
 import { RustFile } from "./files.js";
 import { RustExport, RustManifest } from "./manifest.js";
@@ -46,20 +51,27 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return refused(entries);
     const reach = new Reach(program, entries);
-    const layout = new Layout(program);
+    const links = resolveLinks(program, reach, options.links);
+    if (is<Refusal>(links)) return refused(links);
+    const conflict = checkSymbols(program, reach);
+    if (conflict !== null) return refused(conflict);
+    const layout = plan(program, options);
+    if (is<Refusal>(layout)) return refused(layout);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();
     let exports = createList<RustExport>();
     let root = new Tree();
+    notices(root, program, layout);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const reason = foreign(root, program, reach.externals.at(i), options.links, layout);
+        const reason = foreign(root, new Forms(program, layout), reach.externals.at(i), options.links, rowAt(links, i));
         if (reason !== null) return refused(reason);
     }
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
         const tree = emitModule(program, file, layout);
         if (is<Refusal>(tree)) return refused(tree);
+        patterns(root, tree, program);
         const path = filePath(file.id);
         root.items.add(new Module(moduleName(file.id), path));
         appendRow(paths, path);
@@ -67,19 +79,22 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     }
     const types = emitTypes(program, reach, layout);
     if (is<Refusal>(types)) return refused(types);
+    patterns(root, types, program);
     if (types.items.count() !== 0) {
         root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
         appendRow(paths, "tsonic_types.rs");
         appendRow(files, new RustFile("tsonic_types.rs", printModule(types, false)));
     }
     const main = program.main;
-    if (main !== null) root.items.add(startModule(program, main));
+    if (main !== null) root.items.add(startModule(program, main, layout.starts.body(main.position)));
     else {
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
             const instance = program.rows.instances.at(entry.instance);
             const alias = concat("entry_", decimal(i));
-            root.items.add(new Export(moduleName(instance.module), functionName(entry.instance), alias));
+            const item = entryPoint(root, new Forms(program, layout), entry, alias);
+            if (is<Refusal>(item)) return refused(item);
+            root.items.add(item);
             appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, instance.code.facts.fails, instance.form.waits));
         }
     }
@@ -88,4 +103,21 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     appendRow(files, new RustFile(start, printModule(root, true)));
     const manifest = new RustManifest(main !== null, move(paths), move(exports));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
+}
+
+function notices(root: mut<Tree>, program: Program, layout: Layout): void {
+    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
+        const mark = rowAt(layout.attributes, i);
+        if (mark.kind === "notice") root.items.add(new Notice(program.attributes.at(i).label, mark.text));
+    }
+}
+
+function plan(program: Program, options: RustOptions): Layout | Refusal {
+    let attributes = createList<Mark>();
+    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
+        const mark = resolved(program, options.markers, i);
+        if (is<Refusal>(mark)) return mark;
+        appendRow(attributes, mark);
+    }
+    return new Layout(program, move(attributes), options.test);
 }

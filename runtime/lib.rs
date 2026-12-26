@@ -20,7 +20,7 @@ mod text;
 
 pub use fault::Failure;
 pub use small::{BF16, F16};
-pub use space::Space;
+pub use space::{Fixed, Space};
 pub use text::{Text, join, template};
 
 #[path = "storage/guard.rs"]
@@ -45,7 +45,7 @@ pub mod number_text;
 
 #[path = "sharing/releases.rs"]
 mod releases;
-pub use releases::Release;
+pub use releases::{Release, TryRelease, remember};
 #[path = "sharing/count.rs"]
 pub mod count;
 #[path = "sharing/shared.rs"]
@@ -62,3 +62,28 @@ pub mod function;
 mod turns;
 #[path = "async/sequence.rs"]
 pub mod sequence;
+#[path = "async/inbox.rs"]
+mod inbox;
+#[path = "async/task.rs"]
+pub mod task;
+#[path = "text/pattern_steps.rs"]
+mod pattern_steps;
+#[path = "text/pattern_search.rs"]
+mod pattern_search;
+#[path = "text/pattern.rs"]
+pub mod pattern;
+#[path = "text/pattern_matches.rs"]
+pub mod pattern_matches;
+#[path = "text/pattern_create.rs"]
+mod pattern_create;
+
+#[path = "sharing/block.rs"]
+mod block;
+pub use block::Block;
+#[path = "sharing/steps.rs"]
+mod steps;
+pub use steps::{Step, Steps, release_steps};
+
+#[path = "storage/unknown.rs"]
+pub mod unknown;
+pub use unknown::Unknown;

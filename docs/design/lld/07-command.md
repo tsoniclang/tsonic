@@ -218,3 +218,21 @@ the packed npm backend and native libraries into a clean client.
 | the compiler that Rust built gives the same output as the one on Node, and the compiler built from that result gives the same output again | self |
 | pack and install from a lock file with scripts disabled on both hosts, exercise the example and the launcher errors above, including a missing second backend and omitted optional packages | command |
 | check the native compiler executable independently of the launcher. A Rust project needs no Mojo development files | self |
+
+### Editor declarations
+
+Follow [part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#editor-declarations).
+The launcher supplies `types/index.d.ts`. Use only `tsonic` in
+`compilerOptions.types`, with no ambient platform libraries. Use no emit,
+bundler resolution and the Rust suffix first. Map `node:*`, `js:*`,
+`gpu:*` and package subpaths to the actual installed declarations, with
+source fallback for unpackaged projects. Keep user settings intact.
+
+Run shared `scripts/editor.mjs` at packaging. Preserve paths and suffixes
+from `src` under `types`. Convert overload bodies to signatures on a copy
+and omit origin arguments only from editor identities. Preserve visibility,
+re-exports and generic, optional and rest parameters. Include all declarations
+in the archive. Missing or malformed output fails packaging. TypeScript
+is a packaging dependency. Do not load a target or execute a library.
+Verify archive contents and editor resolution separately from source
+checking. Rust package archive checks await the installed packages.

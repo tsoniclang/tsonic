@@ -5,7 +5,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { OperationRow } from "@core/operations/operation";
 import { move, type uint32 } from "@platform/core";
 
-// Saturate at two. Only the distinction between unique and repeated reads matters.
+// Keep exact counts through the two receiver loans and one list transfer.
 export function uses(code: Verified): Uint32Vector {
     let counts = zeros(code.body.rows.slots.count());
     let inputs = new Inputs();
@@ -15,7 +15,7 @@ export function uses(code: Verified): Uint32Vector {
         inputs.read(code.body.rows, code.body.rows.operations.at(id).operation);
         for (let j: uint32 = 0; j < inputs.count(); j += 1) {
             const slot = inputs.at(j).slot;
-            if (counts.at(slot.position) < 2) counts.replace(slot.position, counts.at(slot.position) + 1);
+            if (counts.at(slot.position) < 4) counts.replace(slot.position, counts.at(slot.position) + 1);
         }
     }
     return move(counts);

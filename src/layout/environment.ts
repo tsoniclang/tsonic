@@ -1,14 +1,26 @@
+import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import type { Program } from "@program/rows/program";
+import type { Releasing } from "@program/targets/releasing";
 import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import type { ClosureId } from "@core/storage/key";
-import { is, type uint32 } from "@platform/core";
+import { is, type borrow, type uint32 } from "@platform/core";
 import { Stays } from "@program/targets/stays";
 import { concat, decimal } from "../platform/format.js";
 
 export function environmentName(id: ClosureId): string { return concat("Captures_", decimal(id.position)); }
+
+export function walks(program: Program, releasing: Releasing, id: ClosureId): boolean {
+    const body: borrow<Body> = program.rows.closures.at(id).code.body;
+    for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+        const slot = body.rows.slots.at(body.rows.pool.at(body.captures, i));
+        if (slot.content.owned() && releasing.group(slot.type) !== null) return true;
+    }
+    return false;
+}
 
 // Stays also checks the back edge when the construction is in a loop.
 export class Environments {

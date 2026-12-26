@@ -144,7 +144,7 @@ Three places need care:
 - The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
 - **The result** is `T`, or `Result<T, Failure>` if the function can fail. A result that is a loan has the form of part 3. No input or result has a written lifetime: the references are only inputs, and the results are pointers.
 - **A function that can fail** uses `?` only when a direct return performs its entire failure edge. Otherwise follow the planned releases, handler and finalizers ([part 3](03-loans-and-releases.md#7-releases)). A result that is not used is `let _ = …;` for an automatic value, which frees it at once.
-- Rust decides about inlining. No attribute is written.
+- Rust decides about inlining unless the program supplies an inline attribute.
 - **A known target.** If `ValueTarget.known` names the function behind a value, the call is written directly with the environment as its first input.
 
 ## 6. Function values
@@ -189,10 +189,20 @@ Each function type of the output has a name in `tsonic_types.rs`:
   pointer once. Recursive and fallible releases need the extended
   entries shown above and remain refused.
 - **A loan for reading** borrows the two words. The plan of releases says who ends the value. `mut<F>` is a pointer to the variable, because another function can be stored there. A function value has 16 bytes, also in an `Option`.
-- **The environment** is a struct in the module of its closure, with a field for each capture: a value, or a loan as in a field of a class. A field has the name of what it captures, with a number if it is taken. A nested path such as `pixel.name` gives `pixel_name`.
+- **The environment** is a struct in the module of its closure, with a field for each capture: a value, or a loan as in a field of a class. The field number is the capture position. An owned capture uses the
+  field address directly as manual storage. A move reads the selected
+  place once. A replacement follows the verified release list and uses a
+  raw write, including when only some paths moved the previous value.
+  The environment stays allocated across the call. LLD 6 (ARROW02)
+  guarantees that each owned capture is whole at every return and failure.
+  No extra release of the environment belongs at a call exit.
 - **Environment in the frame** of the function that makes it, in a `Space`, if `Stays.inside` of `Program` allows it. In an async function this is a variable like every other, because its future never moves.
 - **Environment in a block** otherwise. "In a block" is always correct.
-- **Two ends.** `add_end` releases the planned captures, the last one first, and frees the automatic ones. `add_free` does the same and gives the block back. The table has the one that belongs to the place, or `nothing`. If the shared compiler knows the function of a value, its end is called directly. A capture that belongs to a group of [deep structures](03-loans-and-releases.md#9-deep-structures) makes `step` of the table point to its step.
+- **Two ends.** `add_end` releases the planned captures, the last one first, and frees the automatic ones. `add_free` does the same and gives the block back. The table selects the release function for the storage or `nothing`.
+  A release entry takes an optional active Steps walk. With recursive
+  captures it enqueues the environment at its stable address, with the
+  heap deallocation below it on the stack. Outside a walk the same entry
+  starts cleanup through TryRelease. If the shared compiler knows the function of a value, its end is called directly. A capture that belongs to a group of [deep structures](03-loans-and-releases.md#9-deep-structures) makes `step` of the table point to its step.
 
 ## 7. Interface values
 
@@ -205,12 +215,15 @@ results in `Ok`. The following example uses an infallible cleanup.
     pub trait View_1 {
         fn call_0(&self) -> Result<f64, Failure>;
         fn call_1(&mut self, by: f64) -> Result<(), Failure>;
-        fn end(self: Box<Self>);
+        fn end(self: Box<Self>) -> Result<(), Failure>;
     }
     impl View_1 for Circle {
         fn call_0(&self) -> Result<f64, Failure> { Ok(area(self)) }
         fn call_1(&mut self, by: f64) -> Result<(), Failure> { grow(self, by) }
-        fn end(self: Box<Self>) { tsonic_runtime::Release::release(*self) }
+        fn end(self: Box<Self>) -> Result<(), Failure> {
+            tsonic_runtime::Release::release(*self);
+            Ok(())
+        }
     }
 
 - An owned interface uses `Box<dyn View_1>`. The consuming `end` method
@@ -218,13 +231,21 @@ results in `Ok`. The following example uses an infallible cleanup.
   sized. No code must recover the layout from an erased pointer.
 - A read loan uses `*const dyn View_1` in storage and a reference during
   a call. A concrete read loan coerces without allocation. The static
-  bound on the erased concrete type does not extend the loan.
+  bound on the erased concrete type does not extend the loan. At a projected
+  place, the final read TargetStep already names the object. Otherwise
+  dereference the box once before taking the address.
 - A mutable loan refers to the variable containing the box, so it can
   replace the implementation. A direct class call bypasses the trait.
-- A fallible end needs the error route of part 3. Until then return
-  `RUST_UNSUPPORTED` for such a delivery.
+- A fallible end returns the concrete TryRelease result through the
+  error route of part 3. For a recursive interface, end takes the
+  current Steps walk. Concrete recursive objects transfer their box to
+  that walk. The typed deallocation follows every action on the payload,
+  including on failure. Nonrecursive implementations finish directly.
 - **From a slice.** A slice as `Indexed<T>` has no object of a fixed size, and `dyn` needs one. If `delivery` has a slice for an interface type, the type is an enum with two arms, `Object(*const dyn …)` and `Slice(*const [T])`, and a call is a `match`. Only the interface types with such a delivery have this form.
-- **An interface without a class** has no value. The trait exists without an impl, and Rust accepts calls through it.
+- **An interface without a class** has no value. Emit the trait without an impl. With no methods this needs only end.
+  With methods, use the closed requirements of the shared layout. Until the
+  shared program exposes those signatures, refuse with `RUST_UNSUPPORTED` when
+  no delivery supplies them.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 
 ## 8. Control flow

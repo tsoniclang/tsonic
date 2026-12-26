@@ -24,7 +24,7 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     }
     out.text(type.name);
     if (inner === null) return;
-    const generic = type.name !== "&" && type.name !== "&mut" && type.name !== "*const" && type.name !== "*mut";
+    const generic = type.name !== "&'a" && type.name !== "&'a mut" && type.name !== "&" && type.name !== "&mut" && type.name !== "*const" && type.name !== "*mut";
     if (type.name === "tsonic_runtime::mutex::Guard") out.text("<'_, ");
     else out.text(generic ? "<" : " ");
     printType(out, tree, tree.types.at(inner));

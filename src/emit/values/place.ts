@@ -6,11 +6,12 @@ import { SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, ty
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindArray, kindInterface, kindUnion, kindList, kindSlice } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { projections } from "./arm.js";
-import { Common, Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { Forms } from "../types/typing.js";
+import { ArmSource, projections, selectArm } from "./arm.js";
+import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
+import { Lent, Global, Common, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -20,7 +21,10 @@ export class Access implements ImplicitlyCopyable {
     readonly id: PlaceId;
     readonly write: boolean;
 
-    constructor(id: PlaceId, write: boolean) {
+    readonly view: boolean;
+
+    constructor(id: PlaceId, write: boolean, view: boolean) {
+        this.view = view;
         this.id = id;
         this.write = write;
     }
@@ -29,30 +33,39 @@ export class Access implements ImplicitlyCopyable {
 export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, access: Access): Id<Expression> | null {
     const path = code.body.rows.places.at(access.id);
     const root = path.root;
-    if (!is<Id<Slot>>(root)) return null;
-    const slot = code.body.rows.slots.at(root);
-    let value = tree.expressions.add(new Variable(frame.name(root)));
-    if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
-    let type = slot.type;
-    let content = slot.content;
+    let value: Id<Expression>;
+    let type: TypeId;
+    let content: PassingMode = ownedPassing;
+    if (is<Id<Slot>>(root)) {
+        const slot = code.body.rows.slots.at(root);
+        value = tree.expressions.add(new Variable(frame.name(root)));
+        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
+        type = slot.type;
+        content = slot.content;
+    } else {
+        if (access.write) return null;
+        type = program.rows.moduleConstants.at(root).type;
+        value = tree.expressions.add(new Global(root.position));
+    }
+    let erased = false;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
         if (is<TargetStep>(step)) {
-            if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
+            erased = access.view && i + 1 === path.steps.count && content.read();
+            if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
+            else if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
             value = tree.expressions.add(new Load(address));
         } else if (is<ArmStep>(step)) {
-            const arm = onlyArm(program, type);
-            if (tagged(program, type)) {
-                const tag = new Tag(armPath(type, step.type), nullable(program, type));
-                value = tree.expressions.add(new Extract(value, tag, access.write, false));
-            } else {
-                if (arm === null || !arm.same(step.type)) return null;
-                value = tree.expressions.add(new Payload(value, access.write));
-            }
+            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)));
+            const arm = selectArm(tree, new Forms(program, frame.layout), owner, step.type, access.write);
+            if (arm === null) return null;
+            value = arm;
+            erased = owner.loan && program.types.kind(step.type).same(kindInterface);
         } else if (is<SharedStep>(step)) {
-            const fields = projections(tree, program, code, type, step);
+            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)));
+            const fields = projections(tree, new Forms(program, frame.layout), code, owner, step);
             if (fields === null) return null;
             value = tree.expressions.add(new Common(value, fields, access.write));
         } else if (is<FieldStep>(step)) {
@@ -61,15 +74,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
             value = tree.expressions.add(new Field(value, step.position));
         } else if (is<EntryStep>(step)) {
-            if (step.key && access.write) return null;
-            let args = new IdList<Expression>();
-            args.append(tree.expressions.add(new Address(value, access.write, true)));
-            args.append(tree.expressions.add(new Variable(frame.name(step.entry))));
-            const item = access.write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
-            const name = step.key ? "tsonic_runtime::map::key" : item;
-            const run = tree.expressions.run(args);
-            const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
-            value = tree.expressions.add(new Load(pointerToEntry));
+            const selected = entry(tree, frame, step, value, access.write);
+            if (selected === null) return null;
+            value = selected;
         } else if (is<ElementStep>(step) && (program.types.kind(type).same(kindList) || program.types.kind(type).same(kindArray) || program.types.kind(type).same(kindSlice))) {
             const index = step.index;
             const at = is<Id<Constant>>(index) ? constant(tree, program, index) : tree.expressions.add(new Variable(frame.name(index)));
@@ -78,5 +85,19 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         } else return null;
         type = step.type;
     }
+    // A read loan targets the object. Owners and mutable loans store a box.
+    if (access.view && !erased) return tree.expressions.add(new Load(value));
     return value;
+}
+
+function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Expression>, write: boolean): Id<Expression> | null {
+    if (step.key && write) return null;
+    let args = new IdList<Expression>();
+    args.append(tree.expressions.add(new Address(value, write, true)));
+    args.append(tree.expressions.add(new Variable(frame.name(step.entry))));
+    const item = write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
+    const name = step.key ? "tsonic_runtime::map::key" : item;
+    const run = tree.expressions.run(args);
+    const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
+    return tree.expressions.add(new Load(pointerToEntry));
 }

@@ -2,7 +2,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -40,19 +40,19 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Pause>(row)) return pause(out, tree, row);
     if (is<Handled>(row)) return handled(out, tree, row);
     if (is<Guarded>(row)) return guarded(out, tree, row);
-    if (is<Decompose>(row)) decompose(out, tree, row);
-    else if (is<Storage>(row)) storage(out, tree, row);
-    else if (is<Destroy>(row)) {
-        destroy(out, tree, row);
-    } else if (is<Construction>(row)) {
-        construction(out, tree, row);
-    } else if (is<Initialize>(row)) {
-        out.text("(&raw mut ");
-        expression(out, tree, row.place);
-        out.text(").write(");
-        expression(out, tree, row.value);
+    if (is<ReadItem>(row)) return readItem(out, tree, row, null);
+    if (is<Offer>(row)) return offer(out, tree, row, null);
+    if (is<OnError>(row)) return onError(out, tree, row);
+    if (is<Defer>(row)) {
+        out.text("steps.");
+        out.text(row.method);
+        out.text("(&raw mut (*at).field");
+        out.text(decimal(row.position));
         out.text(")");
-    } else if (is<Declare>(row)) {
+    } else if (is<Collect | Attempt>(row)) collecting(out, tree, row);
+    else if (is<Decompose>(row)) decompose(out, tree, row);
+    else if (is<Storage | Destroy | Construction | Initialize>(row)) initialize(out, tree, row);
+    else if (is<Declare>(row)) {
         out.text("let ");
         parameter(out, tree, row.variable);
     } else if (is<Store>(row)) {
@@ -117,7 +117,7 @@ function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
     out.text(")");
 }
 
-function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
         statement(out, tree, tree.statement(rows, i));
         out.line();
@@ -129,7 +129,9 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     const id = row.action;
     if (id !== null) {
         const action = tree.statementAt(id);
-        if (row.failed.count === 0 && (!row.fallible || out.handler === "")) statement(out, tree, action);
+        if (is<Offer>(action)) offer(out, tree, action, row.failed);
+        else if (row.failed.count === 0 && (!row.fallible || out.handler === "")) statement(out, tree, action);
+        else if (is<ReadItem>(action)) readItem(out, tree, action, row.failed);
         else if (is<Assign>(action) || is<Pair>(action) || is<Evaluate>(action)) {
             if (is<Pair>(action)) pair(out, tree, action);
             if (is<Assign>(action)) {
@@ -338,4 +340,80 @@ function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
     out.text(", ");
     out.text(binding(tree, row.second));
     out.text(") = ");
+}
+
+function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | null): void {
+    out.text(binding(tree, row.target));
+    const manual = tree.bindings.at(row.target).manual;
+    out.text(manual ? ".write(match " : " = match ");
+    out.text(binding(tree, row.source));
+    out.text(row.waits ? ".next().await" : ".next()");
+    out.text(" { Ok(Some(value)) => value, Ok(None) => ");
+    block(out, tree, row.end);
+    out.text(", Err(error) => { ");
+    if (failed !== null) sequence(out, tree, failed);
+    if (failed === null || failed.count === 0 || !is<Pause>(tree.statement(failed, failed.count - 1))) {
+        if (!row.fails) out.text("unreachable!(\"infallible sequence failed\");");
+        else if (out.handler === "") out.text("return Err(error);");
+        else {
+            out.text("break 'catch");
+            out.text(out.handler);
+            out.text(" error;");
+        }
+    }
+    out.text(manual ? "} });" : "} };");
+}
+
+function offer(out: mut<Writer>, tree: Tree, row: Offer, closed: Block | null): void {
+    out.text("if let Err(error) = ");
+    const value = row.value;
+    if (value === null) out.text("items.check()");
+    else {
+        out.text("items.give(");
+        expression(out, tree, value);
+        out.text(").await");
+    }
+    out.text(" { ");
+    if (closed !== null) sequence(out, tree, closed);
+    out.text("return Err(error); }");
+}
+
+function onError(out: mut<Writer>, tree: Tree, row: OnError): void {
+    out.text("if cleanup.is_err() {");
+    out.depth += 1;
+    out.line();
+    sequence(out, tree, row.extra);
+    out.text("let error = cleanup.unwrap_err();");
+    out.line();
+    pause(out, tree, new Pause(row.target, row.number, true, null, null));
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
+function collecting(out: mut<Writer>, tree: Tree, row: Collect | Attempt): void {
+    if (is<Collect>(row)) {
+        out.text("let mut cleanup: Result<(), tsonic_runtime::Failure> = ");
+        out.text(row.closing ? "Err(error.clone())" : "Ok(())");
+    } else if (is<Attempt>(row)) {
+        out.text("tsonic_runtime::remember(&mut cleanup, ");
+        if (!row.hook) out.text("tsonic_runtime::TryRelease::try_release(");
+        expression(out, tree, row.value);
+        out.text(row.hook ? ")" : "))");
+    }
+}
+
+function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Construction | Initialize): void {
+    if (is<Storage>(row)) storage(out, tree, row);
+    else if (is<Destroy>(row)) {
+        destroy(out, tree, row);
+    } else if (is<Construction>(row)) {
+        construction(out, tree, row);
+    } else if (is<Initialize>(row)) {
+        out.text("(&raw mut ");
+        expression(out, tree, row.place);
+        out.text(").write(");
+        expression(out, tree, row.value);
+        out.text(")");
+    }
 }

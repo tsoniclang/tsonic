@@ -5,11 +5,12 @@ import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { viewPath } from "../../layout/view.js";
-import { kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
-import { nullable, onlyArm, tagged, unionPath } from "../../layout/union.js";
+import { loanPath, nullable, onlyArm, tagged, unionPath } from "../../layout/union.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
@@ -25,6 +26,9 @@ export class Forms {
 
 function resource(forms: Forms, id: TypeId): string | null {
     const kind = forms.program.types.kind(id);
+    if (kind.same(kindTask)) return "tsonic_runtime::task::Task";
+    if (kind.same(kindSequence)) return "tsonic_runtime::sequence::Sequence";
+    if (kind.same(kindAsyncSequence)) return "tsonic_runtime::sequence::AsyncSequence";
     if (kind.same(kindAtomic)) return "tsonic_runtime::atomic::Atomic";
     if (kind.same(kindMutex)) return "tsonic_runtime::mutex::Mutex";
     if (kind.same(kindGuard)) return "tsonic_runtime::mutex::Guard";
@@ -32,6 +36,12 @@ function resource(forms: Forms, id: TypeId): string | null {
     const cross = forms.layout.owners.cross(forms.program.types.argument(id, 0));
     if (kind.same(kindShared)) return cross ? "tsonic_runtime::shared::Concurrent" : "tsonic_runtime::shared::Local";
     return cross ? "tsonic_runtime::shared::ConcurrentWeak" : "tsonic_runtime::shared::LocalWeak";
+}
+
+export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    const value = valueType(tree, forms, id);
+    if (value === null || !forms.layout.boxes.has(id)) return value;
+    return new Type("tsonic_runtime::Block", tree.types.add(value), null, null);
 }
 
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
@@ -46,7 +56,7 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
     }
     const arm = onlyArm(program, id);
     if (arm !== null) {
-        const payload = valueType(tree, forms, arm);
+        const payload = armType(tree, forms, arm);
         if (payload === null) return null;
         return new Type("Option", tree.types.add(payload), null, null);
     }
@@ -79,13 +89,29 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
 }
 
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
+    if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
+        const only = onlyArm(forms.program, id);
+        const payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
+        if (payload === null || !nullable(forms.program, id)) return payload;
+        return new Type("Option", tree.types.add(payload), null, null);
+    }
     if (mode.read() && forms.program.types.kind(id).same(kindInterface)) {
         const name = viewPath(id);
-        const spelling = input ? concat("&(dyn ", concat(name, " + 'static)")) : concat("*const dyn ", name);
-        return new Type(spelling, null, null, null);
+        const object = input ? concat("(dyn ", concat(name, " + 'static)")) : concat("dyn ", name);
+        const inner = tree.types.add(new Type(object, null, null, null));
+        return new Type(input ? "&" : "*const", inner, null, null);
     }
     const type = valueType(tree, forms, id);
     if (type === null || !pointer(forms.program, id, mode)) return type;
     if (input) return new Type(mode.mutable() ? "&mut" : "&", tree.types.add(type), null, null);
     return new Type(mode.mutable() ? "*mut" : "*const", tree.types.add(type), null, null);
+}
+
+// NonNull gives Option the null niche, including for trait objects.
+export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    if (!pointer(forms.program, id, readPassing)) return valueType(tree, forms, id);
+    const payload = forms.program.types.kind(id).same(kindInterface)
+        ? new Type(concat("dyn ", viewPath(id)), null, null, null) : valueType(tree, forms, id);
+    if (payload === null) return null;
+    return new Type("core::ptr::NonNull", tree.types.add(payload), null, null);
 }

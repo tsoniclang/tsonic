@@ -25,9 +25,9 @@ pub fn insert<T>(items: &mut Vec<T>, index: u32, item: T) {
     items.insert(index as usize, item);
 }
 
-pub fn resize<T: Clone>(items: &mut Vec<T>, length: u32, value: &T) {
+pub fn resize<T: Clone>(items: &mut Vec<T>, length: u32, value: impl std::borrow::Borrow<T>) {
     reserve(items, length);
-    items.resize_with(length as usize, || value.clone());
+    items.resize_with(length as usize, || value.borrow().clone());
 }
 
 #[cfg(test)]
@@ -71,10 +71,6 @@ pub fn exchange<T>(items: &mut [T], first: u32, second: u32, place: &'static str
 
 pub fn clear<T>(items: &mut Vec<T>) {
     while items.pop().is_some() {}
-}
-
-pub fn resize_value<T: Clone>(items: &mut Vec<T>, length: u32, value: T) {
-    resize(items, length, &value);
 }
 
 fn spread<T>(items: &mut Vec<T>, now: usize, later: u32) {
@@ -137,7 +133,7 @@ pub fn clear_releasing<T: crate::Release>(items: &mut Vec<T>) {
     while let Some(item) = items.pop() { item.release(); }
 }
 
-pub fn resize_releasing<T: crate::Release + Clone>(items: &mut Vec<T>, length: u32, value: &T) {
+pub fn resize_releasing<T: crate::Release + Clone>(items: &mut Vec<T>, length: u32, value: impl std::borrow::Borrow<T>) {
     while items.len() > length as usize { items.pop().unwrap().release(); }
     resize(items, length, value);
 }
@@ -151,3 +147,21 @@ fn transferred_list_keeps_its_allocation() {
     assert_eq!(target.as_ptr(), address);
     assert_eq!(target, [1, 2, 3]);
 }
+
+pub fn clear_try<T: crate::TryRelease>(items: &mut Vec<T>) -> Result<(), crate::Failure> {
+    crate::releases::finish(items.drain(..).rev())
+}
+
+pub fn resize_try<T: crate::TryRelease + Clone>(
+    items: &mut Vec<T>, length: u32, value: impl std::borrow::Borrow<T>,
+) -> Result<(), crate::Failure> {
+    if (length as usize) < items.len() {
+        crate::releases::finish(items.drain(length as usize..).rev())
+    } else {
+        resize(items, length, value);
+        Ok(())
+    }
+}
+
+// Evaluate the entire suffix before borrowing the destination for a push.
+pub fn extend_one<T>(value: T, items: &mut Vec<T>) { add(items, value); }

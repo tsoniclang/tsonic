@@ -1,5 +1,9 @@
+import type { Program } from "@program/rows/program";
+import type { External } from "@program/rows/boundary";
+import type { Reach } from "@program/targets/reach";
+import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { TextIndex } from "@base/text/text-index";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { scalarAt, unitLength } from "@platform/strings";
 
@@ -26,56 +30,96 @@ export class Link implements ImplicitlyCopyable {
     readonly count: uint32;
     readonly error: string;
     readonly waits: boolean;
-    readonly direct: boolean;
+    readonly start: uint32;
 
-    constructor(path: string, count: uint32, error: string, waits: boolean, direct: boolean) {
+    constructor(path: string, count: uint32, error: string, waits: boolean, start: uint32) {
         this.path = path;
         this.count = count;
         this.error = error;
         this.waits = waits;
-        this.direct = direct;
+        this.start = start;
     }
 }
 
 // A row becomes visible only once all its conversions and effects are present.
 export class Links {
     private ids: TextIndex;
+    private duplicates: TextIndex;
+    private duplicate: boolean;
     private rows: List<Link>;
     private path: string;
     private count: uint32;
-    private direct: boolean;
+    private values: List<string>;
 
     constructor() {
+        this.duplicates = new TextIndex(0xffff_fff0);
+        this.duplicate = false;
         this.ids = new TextIndex(0xffff_fff0);
         this.rows = createList<Link>();
         this.path = "";
         this.count = 0;
-        this.direct = true;
+        this.values = createList<string>();
     }
 
     begin(this: mut<Links>, id: string, path: string): void {
-        if (this.ids.count() !== rowCount(this.rows)) throw new Error("Missing linkNeeds");
+        if (this.ids.count() !== rowCount(this.rows)) this.finish("", false);
         const index = this.ids.intern(id);
-        if (index === null || index !== rowCount(this.rows)) throw new Error("Duplicate Rust link");
+        this.duplicate = index === null || index !== rowCount(this.rows);
+        if (this.duplicate) this.duplicates.intern(id);
         this.path = path;
         this.count = 0;
-        this.direct = true;
     }
 
     value(this: mut<Links>, conversion: string): void {
+        if (this.duplicate) return;
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
-        if (conversion !== "direct") this.direct = false;
+        appendRow(this.values, conversion);
         this.count += 1;
     }
 
     finish(this: mut<Links>, error: string, waits: boolean): void {
+        if (this.duplicate) return;
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
-        appendRow(this.rows, new Link(this.path, this.count, error, waits, this.direct));
+        appendRow(this.rows, new Link(this.path, this.count, error, waits, rowCount(this.values) - this.count));
+    }
+
+    conversion(link: Link, index: uint32): string {
+        if (index >= link.count) throw new Error("Missing Rust conversion");
+        return rowAt(this.values, link.start + index);
     }
 
     find(id: string): Link | null {
+        if (this.duplicates.lookup(id) !== null) return null;
         const index = this.ids.lookup(id);
         if (index === null || index >= rowCount(this.rows)) return null;
         return rowAt(this.rows, index);
     }
+}
+
+function checked(program: Program, external: External, links: Links): Link | Refusal {
+    const site = siteOf(program, external.origin);
+    const link = links.find(external.rules.id);
+    if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
+    if (!validPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
+    if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
+    if (link.waits || !external.signature.content.owned()) return unsupported("RUST", "native conversion", site);
+    if (external.rules.effects.device !== null) return unsupported("RUST", "device function", site);
+    if (link.error !== "none" && link.error !== "failure" && link.error !== "debug" && link.error !== "name" && link.error !== "display") return new Refusal("RUST_LINK", "Invalid native error conversion", site);
+    if (link.error !== "none" && !external.rules.effects.mayFail) {
+        return new Refusal("RUST_LINK", "A fallible native call needs a failure edge", site);
+    }
+    return link;
+}
+
+// Keep the exact checked rows in Reach order. An unselected declaration
+// has no obligation to supply a native implementation.
+export function resolveLinks(program: Program, reach: Reach, links: Links): List<Link> | Refusal {
+    let result = createList<Link>();
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+        const row = program.rows.externals.at(reach.externals.at(i));
+        const link = checked(program, row, links);
+        if (is<Refusal>(link)) return link;
+        appendRow(result, link);
+    }
+    return move(result);
 }

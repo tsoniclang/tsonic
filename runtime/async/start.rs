@@ -12,6 +12,14 @@ pub fn plain(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
     }
 }
 
-pub fn run(entry: impl Future<Output = Result<(), Failure>>) -> ExitCode {
+pub fn run_task(entry: impl Future<Output = Result<(), Failure>>) -> ExitCode {
     plain(|| crate::turns::drive(entry))
+}
+
+pub fn enter<T>(entry: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
+    crate::turns::drive(async move { entry() })
+}
+
+pub fn run(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
+    plain(|| enter(entry))
 }

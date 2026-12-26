@@ -19,7 +19,7 @@ export function releasedInputs(program: Program, code: Verified, releasing: Rele
         const result = op.result;
         if (is<BuiltInTarget>(target) && target.operation.same(builtShared) && result !== null) {
             const payload = program.types.argument(code.body.rows.slots.at(result).type, 0);
-            if (releasing.has(payload)) inputs.replace(i, 1);
+            if (releasing.has(payload)) inputs.replace(i, releasing.throws(payload) ? 2 : 1);
         }
         const element = releasedElement(program.types, op);
         if (element !== null && releasing.has(element)) inputs.replace(i, 1);

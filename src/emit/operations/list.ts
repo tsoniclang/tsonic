@@ -2,14 +2,13 @@ import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import { kindArray, kindList, kindSlice, kindUnion } from "@types/domains/domains";
-import { pointer } from "../../layout/loan.js";
 import { nullable } from "../../layout/union.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { Bound } from "@core/operations/compute";
 import { Split } from "@core/operations/split";
 import type { OperationId } from "@core/operations/operation";
-import { is, type mut } from "@platform/core";
+import { is, type uint32, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert,
     builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
@@ -20,7 +19,7 @@ import type { Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { operand } from "../slots/operand.js";
 
-export function listFunction(program: Program, code: Verified, row: Call, target: BuiltInTarget, releasing: boolean): string | null {
+export function listFunction(program: Program, code: Verified, row: Call, target: BuiltInTarget, policy: uint32): string | null {
     const op = target.operation;
     const kind = program.types.kind(target.type);
     if (kind.same(kindList) || kind.same(kindArray) || kind.same(kindSlice)) {
@@ -52,17 +51,12 @@ export function listFunction(program: Program, code: Verified, row: Call, target
         if (!nullable(program, element)) return null;
         return "tsonic_runtime::list::pop_optional";
     }
-    if (releasing && op.same(builtClear)) return "tsonic_runtime::list::clear_releasing";
-    if (releasing && op.same(builtResize)) return "tsonic_runtime::list::resize_releasing";
+    if (policy === 2 && op.same(builtClear)) return "tsonic_runtime::list::clear_try";
+    if (policy !== 0 && op.same(builtClear)) return "tsonic_runtime::list::clear_releasing";
+    if (policy === 2 && op.same(builtResize)) return "tsonic_runtime::list::resize_try";
+    if (policy !== 0 && op.same(builtResize)) return "tsonic_runtime::list::resize_releasing";
     if (op.same(builtClear)) return "tsonic_runtime::list::clear";
-    if (op.same(builtResize)) {
-        const last = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 2));
-        if (is<Id<Slot>>(last)) {
-            const slot = code.body.rows.slots.at(last);
-            if (pointer(program, slot.type, slot.content)) return "tsonic_runtime::list::resize";
-        }
-        return "tsonic_runtime::list::resize_value";
-    }
+    if (op.same(builtResize)) return "tsonic_runtime::list::resize";
     return null;
 }
 

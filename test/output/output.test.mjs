@@ -1,17 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as api from "@tsonic/rust";
-
-function emit(text, application = false) {
-    const source = api.createProject(application);
-    api.addModule(source, "project", "main.ts", Buffer.from(text));
-    api.addRoot(source, "project", "main.ts");
-    const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const options = api.createOptions();
-    if (!application) api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
-    return api.emitRust(checked.program, options);
-}
+import { emit } from "./source.mjs";
 
 test("application root and generated modules have one path each", () => {
     const { project, diagnostic } = emit("export function main(): void {}", true);
@@ -32,7 +21,7 @@ test("integer arithmetic keeps wrapping semantics in debug builds", () => {
 });
 
 test("unsupported output returns only the refusal", () => {
-    const { project, diagnostic } = emit("export function* work(): Sequence<int32> { yield 1; }");
+    const { project, diagnostic } = emit("async function first(): Task<int32> { return 1; } export async function work(): Task<int32> { const t = first(); return await move(t); }");
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
     assert.equal(diagnostic.site.source, "main.ts");
@@ -97,8 +86,8 @@ test("hook cleanup follows both the normal and error edges", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /fn release\(mut self\)/);
-    assert.match(code, /Err\(error\) => \{\s*\w+\.release\(\);\s*return Err\(error\)/);
-    assert.match(code, /\.release\(\);\s*return Ok/);
+    assert.match(code, /Err\(error\) => \{\s*tsonic_runtime::Release::release\([^;]*\);\s*return Err\(error\)/);
+    assert.match(code, /tsonic_runtime::Release::release\([^;]*\);\s*return Ok/);
 });
 
 test("a conditional move leaves only one owner to release", () => {
@@ -115,7 +104,7 @@ test("a conditional move leaves only one owner to release", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /if \w*live\w* \{[\s\S]*?\.read\(\)[\s\S]*?\.release\(\)/);
+    assert.match(code, /if \w*live\w* \{[\s\S]*?Release::release\([^;]*\.read\(\)/);
     assert.match(code, /\.write\(/);
 });
 
@@ -350,4 +339,241 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.match(code, /pub async fn /);
     assert.match(code, /\.await\?/);
     assert.doesNotMatch(code, /Box::pin/);
+});
+
+test("a generator starts on request and advances through the verified end block", () => {
+    const { project, diagnostic } = emit(`
+        function* numbers(): Sequence<int32> { yield 3; yield 4; }
+        export function sum(): int32 {
+            let n: int32 = 0;
+            for (const x of numbers()) n += x;
+            return n;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /sequence::sequence\(move \|items\| async move/);
+    assert.match(code, /items\.check\(\)/);
+    assert.match(code, /items\.give\(.*\)\.await/);
+    assert.match(code, /\.next\(\).*Ok\(None\)/);
+});
+
+test("a named task starts before its wait and a detached task stays on the entry loop", () => {
+    const { project, diagnostic } = emit(`
+        async function worker(): Task<void> {}
+        export async function main(): Task<void> {
+            const work = worker();
+            worker();
+            await move(work);
+        }
+    `, true);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /start::run_task/);
+    assert.match(code, /task::begin\(/);
+    assert.match(code, /\.background\(/);
+    assert.match(code, /\.wait\(\)\.await/);
+});
+
+test("two uses of a checked pattern share one lazy table", () => {
+    const { project, diagnostic } = emit(`
+        export function has(a: string, b: string): boolean {
+            return /(?<word>[a-z]+)/m.test(a) || /(?<word>[a-z]+)/m.test(b);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/static PATTERN_/g)?.length, 1);
+    assert.equal(code.match(/pattern::test\(/g)?.length, 2);
+});
+
+test("case-insensitive literal keeps the folding flag", () => {
+    const { project, diagnostic } = emit("export function has(a: string): boolean { return /k/i.test(a); }");
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /literal\("k", false, false, true\)/);
+});
+
+test("runtime pattern construction calls the staged shared reader", () => {
+    const { project, diagnostic } = emit(`
+        export function has(source: string, flags: string, value: string): boolean {
+            return new RegExp(source, flags).test(value);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /tsonic_runtime::create_pattern\(.*main\.ts:\d+:\d+"\)\?/);
+});
+
+test("stacked attributes attach to the next function and quote Rust text", () => {
+    const { project, diagnostic } = emit(`
+        attr(inline);
+        // The declaration still follows the attribute.
+        attr(deprecated("use next"));
+        export function work(n: int32): int32 { return n; }
+    `);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /#\[inline\]\s*#\[deprecated\(note = "use next"\)\]\s*pub fn/);
+    assert.doesNotMatch(text, /attr\(/);
+});
+
+test("cname checks the ABI and attaches a symbol on the declaration", () => {
+    const { project, diagnostic } = emit('attr(cname("times_two")); export function twice(n: int32): int32 { return n + n; }');
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /#\[unsafe\(export_name = "times_two"\)\]\s*pub extern "C" fn/);
+    const bad = emit('attr(cname("text_id")); export function label(s: string): string { return s; }');
+    assert.equal(bad.project, null);
+    assert.equal(bad.diagnostic.code, "RUST_ATTRIBUTE");
+    assert.equal(bad.diagnostic.site.source, "main.ts");
+});
+
+test("only the acknowledged subscript loses its check, and only outside test mode", () => {
+    const source = `
+        export function read(values: int32[], i: uint32, j: uint32): int32 {
+            return unsafe(() => values[i]) + values[j];
+        }
+    `;
+    for (const testBuild of [false, true]) {
+        const { project, diagnostic } = emit(source, false, testBuild);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        assert.equal(text.match(/tsonic_runtime::slice::check\(/g)?.length, testBuild ? 2 : 1);
+        assert.equal(text.match(/\.as_ptr\(\)\.add\(/g)?.length, 2);
+    }
+});
+
+test("the error from releasing an unawaited task enters its catch", () => {
+    const { project, diagnostic } = emit(`
+        async function bad(): Task<void> { throw new Error("release"); }
+        export function main(): void {
+            try {
+                const task = bad();
+            } catch (e) {
+                throw e;
+            }
+        }`, true);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /TryRelease::try_release\(/);
+    assert.match(code, /if cleanup\.is_err\(\)[\s\S]*break 'catch/);
+});
+
+test("a public loan binds only the provider named in its result", () => {
+    const { project, diagnostic } = emit(`
+        export function first(rows: string[], other: string[]): borrow<string, rows> {
+            return rows[0];
+        }`);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /entry_0<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
+    assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
+    assert.match(root, /\(a0, a1\)\?; Ok\(unsafe \{ &\*result \}\)/);
+});
+
+test("text extension keeps the suffix ahead of the exclusive reference", () => {
+    const { project, diagnostic } = emit(`
+        export function grow(s: mut<string>, other: string): void {
+            s += other;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /words::extend\([^;]*, &mut /);
+});
+
+test("a copied prefix and one element reuse the destination list", () => {
+    const { project, diagnostic } = emit(`
+        export function append(n: int32): int32[] {
+            let items: int32[] = [1];
+            items = [...items, n];
+            return move(items);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /list::extend_one/);
+});
+
+test("parameter deprecation stays local to the named parameter", () => {
+    const { project, diagnostic } = emit(`
+        attr({ count: deprecated("use size") });
+        export function old(count: int32): int32 { return count; }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /\/\/ deprecated "old.count" "use size"/);
+    assert.doesNotMatch(code, /#\[deprecated/);
+});
+
+test("a recursive optional field uses stable arm storage and iterative release", () => {
+    const { project, diagnostic } = emit(`
+        @reference class Node {
+            next: Node | null;
+            constructor() { this.next = null; }
+        }
+        export function empty(): void { const value = new Node(); }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Option<tsonic_runtime::Block</);
+    assert.match(code, /unsafe impl tsonic_runtime::Step/);
+    assert.match(code, /steps\.visit\(&raw mut \(\*at\)\.field0\)/);
+});
+
+test("position equality checks that both texts are equal", () => {
+    const { project, diagnostic } = emit(`
+        export function atStart(a: string, b: string): boolean { return a.start === b.start; }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /position::equal\(/);
+});
+
+test("reference comparison uses live object identity", () => {
+    const { project, diagnostic } = emit(`
+        @reference class Cell { constructor() {} }
+        export function same(left: Cell, right: Cell): boolean { return left === right; }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /core::ptr::eq\(/);
+});
+
+test("unknown number width and a present absent value", () => {
+    const { project, diagnostic } = emit(`
+        export function recover(x: uint64): float64 | null {
+            return Unknown.from(x).asNumber<float64>();
+        }
+        export function empty(): boolean { return Unknown.from(null).isAbsent(); }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Unknown::number::<f64>/);
+    assert.match(code, /Unknown::absent\(\)/);
+});
+
+test("a read of an interface field borrows the object inside its box", () => {
+    const { project, diagnostic } = emit(`
+interface Read { number(): int32; }
+class Value implements Read { number(): int32 { return 7; } }
+class Holder {
+    value: Read;
+    constructor(value: Read) { this.value = value; }
+}
+function use(x: Holder): int32 { return x.value.number(); }
+export function run(): int32 { return use(new Holder(new Value())); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /&raw const \(\*[^;]*\.field0\)/);
+    assert.match(text, /\.call_0\(/);
+});
+
+test("acknowledged writes to lists, arrays and slices keep their address and restore checks under --test", () => {
+    for (const type of ["int32[]", "int32[4]", "Slice<int32>"]) {
+        const source = `export function set(a: mut<${type}>, i: uint32): void {
+            unsafe(() => (a[i] = 3));
+        }`;
+        for (const mode of [false, true]) {
+            const { project, diagnostic } = emit(source, false, mode);
+            assert.equal(diagnostic, null);
+            const text = project.files.map(file => file.text).join("\n");
+            assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
+            assert.equal(text.match(/\.as_mut_ptr\(\)\.add\(/g)?.length, 1);
+        }
+    }
 });

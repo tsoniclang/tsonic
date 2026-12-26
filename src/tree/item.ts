@@ -1,7 +1,10 @@
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { Expression } from "./expression.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Type } from "./type.js";
+import type { Mark } from "./attribute.js";
 import type { Routine } from "./routine.js";
 
 export class Module implements ImplicitlyCopyable {
@@ -16,15 +19,31 @@ export class Module implements ImplicitlyCopyable {
 
 export class Start implements ImplicitlyCopyable {
     readonly waits: boolean;
+    readonly tasks: boolean;
     readonly fails: boolean;
     readonly module: string;
     readonly name: string;
 
-    constructor(module: string, name: string, fails: boolean, waits: boolean) {
+    constructor(module: string, name: string, fails: boolean, waits: boolean, tasks: boolean) {
+        this.tasks = tasks;
         this.waits = waits;
         this.fails = fails;
         this.module = module;
         this.name = name;
+    }
+}
+
+export class Boundary implements ImplicitlyCopyable {
+    readonly inputs: Run<Type>;
+    readonly output: Type;
+    readonly changes: boolean;
+    readonly fails: boolean;
+
+    constructor(inputs: Run<Type>, output: Type, changes: boolean, fails: boolean) {
+        this.inputs = inputs;
+        this.output = output;
+        this.changes = changes;
+        this.fails = fails;
     }
 }
 
@@ -33,20 +52,37 @@ export class Export implements ImplicitlyCopyable {
     readonly name: string;
     readonly alias: string;
 
-    constructor(module: string, name: string, alias: string) {
+    readonly boundary: Boundary | null;
+
+    constructor(module: string, name: string, alias: string, boundary: Boundary | null) {
+        this.boundary = boundary;
         this.module = module;
         this.name = name;
         this.alias = alias;
     }
 }
 
+export class Cleanup implements ImplicitlyCopyable {
+    readonly actions: Block;
+    readonly fails: boolean;
+
+    readonly recursive: boolean;
+    constructor(actions: Block, fails: boolean, recursive: boolean) {
+        this.recursive = recursive;
+        this.actions = actions;
+        this.fails = fails;
+    }
+}
+
 export class Struct implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Type>;
+    readonly attributes: Run<Mark> | null;
     readonly copies: boolean;
-    readonly release: Block | null;
+    readonly release: Cleanup | null;
 
-    constructor(name: string, fields: Run<Type>, copies: boolean, release: Block | null) {
+    constructor(name: string, fields: Run<Type>, copies: boolean, release: Cleanup | null, attributes: Run<Mark> | null) {
+        this.attributes = attributes;
         this.release = release;
         this.name = name;
         this.fields = fields;
@@ -54,7 +90,47 @@ export class Struct implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export class Pattern implements ImplicitlyCopyable {
+    readonly index: uint32;
+    readonly text: string;
+    readonly lines: boolean;
+    readonly fold: boolean;
+    readonly dotAll: boolean;
+
+    constructor(index: uint32, text: string, lines: boolean, dotAll: boolean, fold: boolean) {
+        this.fold = fold;
+        this.index = index;
+        this.text = text;
+        this.lines = lines;
+        this.dotAll = dotAll;
+    }
+}
+
+export class Notice implements ImplicitlyCopyable {
+    readonly subject: string;
+    readonly text: string;
+
+    constructor(subject: string, text: string) {
+        this.subject = subject;
+        this.text = text;
+    }
+}
+
+export class StaticValue implements ImplicitlyCopyable {
+    readonly index: uint32;
+    readonly type: Type;
+    readonly value: Id<Expression>;
+    readonly lazy: boolean;
+
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean) {
+        this.index = index;
+        this.type = type;
+        this.value = value;
+        this.lazy = lazy;
+    }
+}
+
+export type Item = LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;
@@ -62,10 +138,25 @@ export class Variant implements ImplicitlyCopyable {
 
     readonly release: boolean;
 
-    constructor(name: string, type: Type, release: boolean) {
+    readonly fails: boolean;
+
+    readonly recursive: boolean;
+    constructor(name: string, type: Type, release: boolean, fails: boolean, recursive: boolean) {
+        this.recursive = recursive;
+        this.fails = fails;
         this.release = release;
         this.name = name;
         this.type = type;
+    }
+}
+
+export class LoanEnum implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly arms: Run<Variant>;
+
+    constructor(name: string, arms: Run<Variant>) {
+        this.name = name;
+        this.arms = arms;
     }
 }
 
@@ -76,7 +167,10 @@ export class Enumeration implements ImplicitlyCopyable {
 
     readonly releases: boolean;
 
-    constructor(name: string, arms: Run<Variant>, copies: boolean, releases: boolean) {
+    readonly fails: boolean;
+
+    constructor(name: string, arms: Run<Variant>, copies: boolean, releases: boolean, fails: boolean) {
+        this.fails = fails;
         this.releases = releases;
         this.name = name;
         this.arms = arms;
@@ -97,13 +191,13 @@ export class Arrow implements ImplicitlyCopyable {
 }
 
 export class TraitMethod implements ImplicitlyCopyable {
-    readonly path: string;
+    readonly path: string | null;
     readonly inputs: Run<Type>;
     readonly result: Type;
     readonly changes: boolean;
     readonly fails: boolean;
 
-    constructor(path: string, inputs: Run<Type>, result: Type, changes: boolean, fails: boolean) {
+    constructor(path: string | null, inputs: Run<Type>, result: Type, changes: boolean, fails: boolean) {
         this.path = path;
         this.inputs = inputs;
         this.result = result;
@@ -112,16 +206,30 @@ export class TraitMethod implements ImplicitlyCopyable {
     }
 }
 
+export class TraitEnd implements ImplicitlyCopyable {
+    readonly releases: boolean;
+    readonly fails: boolean;
+    readonly walk: boolean;
+    readonly visit: boolean;
+
+    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean) {
+        this.releases = releases;
+        this.fails = fails;
+        this.walk = walk;
+        this.visit = visit;
+    }
+}
+
 export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
     readonly methods: Run<TraitMethod>;
-    readonly releases: boolean;
+    readonly end: TraitEnd;
 
-    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, releases: boolean) {
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
         this.name = name;
         this.concrete = concrete;
         this.methods = methods;
-        this.releases = releases;
+        this.end = end;
     }
 }

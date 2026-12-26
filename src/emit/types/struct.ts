@@ -4,19 +4,22 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
-import type { Block } from "../../tree/block.js";
+import { Cleanup } from "../../tree/item.js";
 import { Address, type Expression, Field, Invoke, Receiver } from "../../tree/expression.js";
-import { Destroy, Evaluate, type Statement } from "../../tree/statement.js";
+import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, Refusal } from "@program/targets/refusal";
 import { structName } from "../../layout/class.js";
 import { OutputStructs } from "../../selection/structs.js";
+import { schedule } from "../releases/step.js";
+import { marks } from "../attributes.js";
 import { Struct } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
+import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
 import { kindInterface, kindCallable, kindMap } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
@@ -38,13 +41,9 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
             continue;
         }
         if (program.types.kind(type).same(kindMap)) {
-            if (forms.releasing.throws(type) || forms.releasing.group(type) !== null) return unsupported("RUST", "recursive or failing map release", null);
             continue;
         }
         if (tagged(program, type)) {
-            if (forms.releasing.throws(type) || forms.releasing.group(type) !== null) {
-                return unsupported("RUST", "recursive or failing tagged release", null);
-            }
             if (!variant(tree, program, type, forms)) return unsupported("RUST", "union payload", null);
             continue;
         }
@@ -63,22 +62,24 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
             types.append(tree.types.add(form));
         }
         const run = tree.types.run(types);
-        tree.items.add(new Struct(structName(type), run, program.copies(type), method));
+        const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
+        tree.items.add(new Struct(structName(type), run, program.copies(type), method, attributes));
     }
+    const reason = globals(tree, typesOf, reach);
+    if (reason !== null) return reason;
     return move(tree);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
-function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach: Reach, type: TypeId): Block | Refusal | null {
+function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach: Reach, type: TypeId): Cleanup | Refusal | null {
     if (!layout.releasing.has(type)) return null;
     const cleanup = program.rows.cleanup(type);
     if (cleanup === null) return null;
     const row = program.rows.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
-    if (layout.releasing.group(type) !== null) return unsupported("RUST", "recursive release", site);
-    if (layout.releasing.throws(type)) return unsupported("RUST", "failing release", site);
+    const recursive = layout.releasing.group(type) !== null;
     let body = new IdList<Statement>();
-    const receiver = tree.expressions.add(new Receiver());
+    const receiver = tree.expressions.add(new Receiver(recursive));
     const hook = cleanup.hook;
     if (hook !== null) {
         if (reach.instances.at(hook.position) === 0) return null;
@@ -87,14 +88,18 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach:
         inputs.append(tree.expressions.add(new Address(receiver, true, true)));
         const run = tree.expressions.run(inputs);
         const call = tree.expressions.add(new Invoke(moduleName(instance.module), functionName(hook), run, false));
-        body.append(tree.addStatement(new Evaluate(call)));
+        body.append(tree.addStatement(instance.code.facts.fails ? new Attempt(call, true) : new Evaluate(call)));
+    }
+    if (recursive) {
+        if (!schedule(tree, program, layout.releasing, type, body)) return unsupported("RUST", "recursive field release", site);
+        return new Cleanup(tree.block(body), layout.releasing.throws(type), true);
     }
     for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
         const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
         if (!is<FieldPart>(part)) return unsupported("RUST", "non-field release", site);
         if (!layout.releasing.has(part.type)) continue;
         const value = tree.expressions.add(new Field(receiver, part.position));
-        body.append(tree.addStatement(new Destroy(value, false)));
+        body.append(tree.addStatement(layout.releasing.throws(part.type) ? new Attempt(value, false) : new Destroy(value, false)));
     }
-    return tree.block(body);
+    return new Cleanup(tree.block(body), layout.releasing.throws(type), false);
 }

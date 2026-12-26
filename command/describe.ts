@@ -1,12 +1,182 @@
-import { handbook } from "./project";
 import { Answer } from "@command/project/answer";
-import { Question } from "@command/project/question";
+import { Question, Use } from "@command/project/question";
 import { mismatch } from "../libraries/cargo";
+import { Reader } from "../libraries/describe";
+import { Fact, Item, Library } from "../libraries/links";
+import { handbook } from "./project";
 
-export function describe(question: Question, answer: mut<Answer>): void {
+function state(answer: mut<Answer>, id: string, fact: Fact): void {
+    const subject = fact.subject;
+    const index = fact.position;
+    if (fact.name === "requires") {
+        answer.requires(id, subject, index, fact.value, fact.value === "text" ? fact.other : null);
+    } else if (fact.name === "thread") answer.thread(id, fact.value, index);
+    else if (fact.name === "writes") answer.writes(id, subject, index, fact.value, fact.other);
+    else if (fact.name === "calls") answer.calls(id, subject, index, fact.value);
+    else answer.fact(id, subject, index, fact.name, fact.value);
+}
+
+function declare(answer: mut<Answer>, item: Item): void {
+    if (item.type) answer.type(item.id, item.name, item.path, item.text);
+    else if (!item.owner.isEmpty) answer.member(item.id, item.path, item.text);
+    else answer.item(item.id, item.name, item.path, item.text);
+    for (const fact of item.facts) state(answer, item.id, fact);
+}
+
+function reference(answer: mut<Answer>, name: string, id: string, exported: boolean): void {
+    if (exported) answer.pass(name, id);
+    else answer.refer(name, id);
+}
+
+class Request {
+    readonly folder: string;
+    readonly module: string;
+    names: string[];
+    queued: boolean;
+    all: boolean;
+    index: uint32 | null;
+
+    constructor(folder: string, module: string) {
+        this.folder = folder;
+        this.module = module;
+        this.names = [];
+        this.queued = false;
+        this.all = false;
+        this.index = null;
+    }
+}
+
+class Sources {
+    private pending: uint32[];
+    private lookup: Map<string, uint32>;
+    private queue: Request[];
+    private modules: Library[];
+    private known: Map<string, uint32>;
+
+    constructor() {
+        this.pending = [];
+        this.lookup = new Map<string, uint32>();
+        this.queue = [];
+        this.modules = [];
+        this.known = new Map<string, uint32>();
+    }
+
+    ask(this: mut<Sources>, folder: string, module: string, name: string): void {
+        const key = folder + "\u0000" + module;
+        let index = this.lookup.get(key);
+        if (index === null) {
+            index = this.queue.count;
+            this.lookup.set(key, index);
+            this.queue.add(new Request(folder, module));
+        }
+        if (this.queue[index].all) return;
+        if (name.isEmpty) this.queue[index].all = true;
+        else {
+            for (const previous of this.queue[index].names) if (previous === name) return;
+            this.queue[index].names.add(name);
+        }
+        if (!this.queue[index].queued) {
+            this.pending.add(index);
+            this.queue[index].queued = true;
+        }
+    }
+
+    read(this: mut<Sources>, reader: mut<Reader>, answer: mut<Answer>, files: mut<Set<string>>): boolean {
+        for (let step: uint32 = 0; step < this.pending.count; step += 1) {
+            const i = this.pending[step];
+            this.queue[i].queued = false;
+            const folder = this.queue[i].folder;
+            const module = this.queue[i].module;
+            let lib = this.queue[i].all ? reader.read(folder, module) : reader.select(folder, module, this.queue[i].names);
+            if (!lib.error.isEmpty) {
+                answer.refuse(lib.code, lib.error);
+                return false;
+            }
+            for (const file of lib.files) files.add(file);
+            const key = lib.instance + "\u0000" + lib.module;
+            const known = this.known.get(key);
+            if (known !== null && this.queue[i].index === null) {
+                this.queue[i].index = known;
+                const original = this.modules[known].module;
+                if (this.queue[i].all) this.ask(folder, original, "");
+                else {
+                    let names: string[] = [];
+                    for (const name of this.queue[i].names) names.add(name);
+                    for (const name of names) this.ask(folder, original, name);
+                }
+                continue;
+            }
+            this.queue[i].index = known ?? this.modules.count;
+            if (known === null) this.known.set(key, this.modules.count);
+            for (const row of lib.references) this.ask(folder, row.module, row.name);
+            for (const row of lib.forwards) this.ask(folder, row.module, row.target);
+            if (known === null) this.modules.add(move(lib));
+            else this.modules[known] = move(lib);
+        }
+        return true;
+    }
+
+    find(folder: string, module: string): uint32 | null {
+        const index = this.lookup.get(folder + "\u0000" + module);
+        return index === null ? null : this.queue[index].index;
+    }
+
+    forwarded(folder: string, module: string, name: string): string | null {
+        let at = this.find(folder, module);
+        let wanted = name;
+        for (let i: uint32 = 0; i < this.modules.count && at !== null; i += 1) {
+            const lib: borrow<Library> = this.modules[at];
+            for (const item of lib.items) {
+                if (item.owner.isEmpty && item.name === wanted) return item.id;
+            }
+            for (const row of lib.references) {
+                if (row.exported && row.name === wanted) return row.id;
+            }
+            at = null;
+            for (const row of lib.forwards) {
+                if (!row.exported || row.name !== wanted) continue;
+                at = this.find(folder, row.module);
+                wanted = row.target;
+                break;
+            }
+        }
+        return null;
+    }
+
+    write(question: Question, answer: mut<Answer>): void {
+        let sent = new Set<uint32>();
+        for (const request of this.queue) {
+            const index = request.index;
+            if (index === null || !sent.add(index)) continue;
+            const lib: borrow<Library> = this.modules[index];
+            answer.module(lib.instance, lib.module, lib.module, lib.content);
+            for (const item of lib.items) declare(answer, item);
+            for (const omitted of lib.omissions) {
+                answer.omit(omitted.id, omitted.owner.isEmpty ? null : omitted.owner, omitted.name, omitted.reason);
+            }
+            for (const row of lib.references) reference(answer, row.name, row.id, row.exported);
+            for (const row of lib.forwards) {
+                const id = this.forwarded(request.folder, row.module, row.target);
+                if (id === null) return answer.refuse("RUST_LINK", "Unresolved crate export " + row.module + "::" + row.target);
+                reference(answer, row.name, id, row.exported);
+            }
+        }
+        for (let i: uint32 = 0; i < question.uses.count; i += 1) {
+            const use: borrow<Use> = question.uses[i];
+            const index = this.find(use.folder, use.specifier);
+            if (index === null) answer.missing(i, "No Rust crate for " + use.specifier);
+            else answer.found(i, this.modules[index].instance, this.modules[index].module);
+        }
+    }
+}
+
+export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>, files: mut<Set<string>>): void {
     const reason = mismatch(question.folder);
     if (reason !== null) return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
-    if (question.uses.count !== 0) {
-        answer.refuse("RUST_UNSUPPORTED", `The Rust target cannot yet read the crate for ${question.uses[0].specifier}.`);
+    let sources = new Sources();
+    for (const use of question.uses) {
+        if (use.names.count === 0) sources.ask(use.folder, use.specifier, "");
+        for (const name of use.names) sources.ask(use.folder, use.specifier, name);
     }
+    if (sources.read(reader, answer, files)) sources.write(question, answer);
 }

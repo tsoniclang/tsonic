@@ -174,7 +174,8 @@ export class ObjectValue implements ImplicitlyCopyable {
 }
 
 export class Receiver implements ImplicitlyCopyable {
-    constructor() {}
+    readonly step: boolean;
+    constructor(step: boolean) { this.step = step; }
 }
 
 export class Filled implements ImplicitlyCopyable {
@@ -189,6 +190,20 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
+export class Launch implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly place: string;
+    readonly release: uint32;
+    readonly background: boolean;
+
+    constructor(value: Id<Expression>, place: string, release: uint32, background: boolean) {
+        this.value = value;
+        this.place = place;
+        this.release = release;
+        this.background = background;
+    }
+}
+
 export class Wait implements ImplicitlyCopyable {
     readonly task: Id<Expression>;
     readonly boxed: boolean;
@@ -199,13 +214,48 @@ export class Wait implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class PatternValue implements ImplicitlyCopyable {
+    readonly index: uint32;
+    constructor(index: uint32) { this.index = index; }
+}
+
+export class Rewrite implements ImplicitlyCopyable {
+    readonly inputs: Run<Expression>;
+    readonly all: boolean;
+    readonly fails: boolean;
+
+    constructor(inputs: Run<Expression>, all: boolean, fails: boolean) {
+        this.inputs = inputs;
+        this.all = all;
+        this.fails = fails;
+    }
+}
+
+export class Global implements ImplicitlyCopyable {
+    readonly index: uint32;
+    constructor(index: uint32) { this.index = index; }
+}
+
+export type Expression = Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+
+export class Adapt implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly form: string;
+    constructor(value: Id<Expression>, form: string) {
+        this.value = value;
+        this.form = form;
+    }
+}
 
 export class Foreign implements ImplicitlyCopyable {
+    readonly error: string;
+    readonly site: string;
     readonly path: string;
     readonly inputs: Run<Expression>;
 
-    constructor(path: string, inputs: Run<Expression>) {
+    constructor(path: string, inputs: Run<Expression>, error: string, site: string) {
+        this.error = error;
+        this.site = site;
         this.path = path;
         this.inputs = inputs;
     }
@@ -219,7 +269,9 @@ export class Optional implements ImplicitlyCopyable {
 export class Payload implements ImplicitlyCopyable {
     readonly owner: Id<Expression>;
     readonly write: boolean;
-    constructor(owner: Id<Expression>, write: boolean) {
+    readonly boxed: boolean;
+    constructor(owner: Id<Expression>, write: boolean, boxed: boolean) {
+        this.boxed = boxed;
         this.owner = owner;
         this.write = write;
     }
@@ -251,7 +303,9 @@ export class Extract implements ImplicitlyCopyable {
     readonly write: boolean;
     readonly consume: boolean;
 
-    constructor(value: Id<Expression>, tag: Tag, write: boolean, consume: boolean) {
+    readonly boxed: boolean;
+    constructor(value: Id<Expression>, tag: Tag, write: boolean, consume: boolean, boxed: boolean) {
+        this.boxed = boxed;
         this.value = value;
         this.tag = tag;
         this.write = write;
@@ -260,13 +314,34 @@ export class Extract implements ImplicitlyCopyable {
 }
 
 // Each pair of tags maps one source arm to the corresponding destination.
+// A place which already holds a union of read loans.
+export class Lent implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) { this.value = value; }
+}
+
+export class Mapping implements ImplicitlyCopyable {
+    readonly source: Tag;
+    readonly target: Tag;
+    readonly action: string;
+    constructor(source: Tag, target: Tag, action: string) {
+        this.source = source;
+        this.target = target;
+        this.action = action;
+    }
+}
+
 export class Remap implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly tags: Run<Tag>;
+    readonly mappings: Run<Mapping>;
+    readonly reference: boolean;
+    readonly partial: boolean;
 
-    constructor(value: Id<Expression>, tags: Run<Tag>) {
+    constructor(value: Id<Expression>, mappings: Run<Mapping>, reference: boolean, partial: boolean) {
+        this.reference = reference;
+        this.partial = partial;
         this.value = value;
-        this.tags = tags;
+        this.mappings = mappings;
     }
 }
 
@@ -302,7 +377,10 @@ export class Captured implements ImplicitlyCopyable {
     readonly object: Id<Expression>;
     readonly local: Id<Binding> | null;
 
-    constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: Id<Binding> | null) {
+    readonly recursive: boolean;
+
+    constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: Id<Binding> | null, recursive: boolean) {
+        this.recursive = recursive;
         this.entry = entry;
         this.name = name;
         this.object = object;
@@ -324,12 +402,12 @@ export class Dispatch implements ImplicitlyCopyable {
 
 export class Projection implements ImplicitlyCopyable {
     readonly tag: Tag;
-    readonly structure: string;
+    readonly boxed: boolean;
     readonly position: uint32;
 
-    constructor(tag: Tag, structure: string, position: uint32) {
+    constructor(tag: Tag, boxed: boolean, position: uint32) {
         this.tag = tag;
-        this.structure = structure;
+        this.boxed = boxed;
         this.position = position;
     }
 }
