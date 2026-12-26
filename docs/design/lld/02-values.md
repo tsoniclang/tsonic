@@ -417,3 +417,24 @@ before exposure. Unused capacity is never readable as text.
 An integer quotient or remainder by a nonzero literal other than signed
 minus one uses the CLR operator at the selected width. Keep the runtime
 zero and signed-minimum rules for every unproven divisor.
+
+### Read-only projections and empty owners
+
+For synchronous bodies, slots/lending.ts checks an implicit projection from
+a read input or a constant already proved to refer to one. The place is
+a direct owned field or an active arm, optionally after the input loan.
+The source must be a value without identity. A copied record, union or text
+can instead bind a scoped ref readonly local when every use tests, compares,
+copies, initializes its one constant name, or supplies a read loan with
+one nested use by a synchronous direct scalar reader. The reader has only
+read inputs and an owned numeric or boolean result without origins.
+Check every use of the name too. The caller keeps the root alive throughout.
+No independent owner is installed or ended. Explicit copies, language
+cleanup, changes through aliases, moves and retained arguments keep the
+ordinary path. A borrowed union input keeps its existing descriptor ABI.
+
+A union end selects the active payload by tag. Zero owns no payload.
+A record with several independently testable owners may clear the row
+once when every field is inactive. A literal text or position needs no
+count change. Lists and maps check allocation, including reserved empty
+containers. Unknown or indirect storage keeps ordinary end order.

@@ -589,3 +589,7 @@ SDK 11.0.100 and reference pack 11.0.0 with 176 reference files on Linux.
 Focused Release check on build 50 passed. Synchronous iteration exhausted
 one generator and left another by break. Long division and remainder by
 two used the C# operators and the variable divisor kept its zero failure.
+
+Build 55 passed the focused Linux Release check for a named union read,
+its narrowed record arm, a field argument and an explicit copy. Check the
+combined text, row release and shared source changes on the next freeze.

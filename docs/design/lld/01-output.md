@@ -103,6 +103,7 @@ this list against the checkout in both directions.
           accessor.ts
           append.ts
           incoming.ts (not written yet)
+          lending.ts
           level.ts (not written yet)
           literal.ts (not written yet)
           mention.ts (not written yet)

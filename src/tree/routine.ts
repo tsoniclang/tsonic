@@ -19,6 +19,7 @@ export class Routine {
     collecting: boolean;
     fallible: boolean;
     returns: Set<uint32>;
+    lent: Set<uint32>;
     omitted: Set<uint32>;
     captures: uint32[];
     environments: uint32[];
@@ -43,6 +44,7 @@ export class Routine {
         this.collecting = false;
         this.fallible = false;
         this.returns = new Set<uint32>();
+        this.lent = new Set<uint32>();
         this.omitted = new Set<uint32>();
         this.captures = [];
         this.environments = [];

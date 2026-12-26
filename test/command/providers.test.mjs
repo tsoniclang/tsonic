@@ -334,3 +334,32 @@ export function main():void {
     assert.match(code,/\.Element\(v\d+\)\.Copy\(\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
+
+test("read projections lend named unions and scalar arguments while explicit copies stay owned", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "projected reads "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), `type Part = { name: string };
+type Container = { part: Part, value: Part | boolean };
+function length(a: Part): uint32 { return a.name.byteCount; }
+function check(x: Container): boolean {
+    const left = x.value;
+    return is<Part>(left) && length(left) === length(x.part);
+}
+function explicit(x: Container): uint32 { return length(copy(x.part)); }
+export function main(): void {
+    const x: Container = { part: {name:"ok"}, value: {name:"hi"} };
+    if (!check(x) || explicit(x) !== 2) throw new Error("bad");
+}`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const reader = code.split("internal static bool ").find(body => body.split("\n    }")[0].includes(".Tag is"));
+    assert.ok(reader);
+    const method = reader.split("\n    }")[0];
+    assert.match(method,/ = ref v0\.f1;/);
+    assert.match(method,/ = ref v0\.f0;/);
+    assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
+    assert.match(code,/v0\.f0\.Copy\(\)/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});

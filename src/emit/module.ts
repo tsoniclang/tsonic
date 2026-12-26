@@ -1,3 +1,4 @@
+import { lendReads } from "./slots/lending.js";
 import { foldAccessors } from "./slots/accessor.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
@@ -72,6 +73,7 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     const at = siteOf(program, instance.origin);
     const body: borrow<Body> = instance.code.body;
     const plan = new Plan(program, instance.code, layout, choices);
+    lendReads(plan, routine);
     const missing = releaseIssue(plan);
     if (missing !== null) return unsupported("CSHARP", missing, at);
     let frame = new Frame(plan);

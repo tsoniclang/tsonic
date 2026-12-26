@@ -1,3 +1,4 @@
+import { bindRead } from "./slots/lending.js";
 import { catchForm } from "@program/targets/regions";
 import { Start, Yield, Advance, Await, Background } from "@core/operations/control";
 import { suspend, request } from "./control/suspend.js";
@@ -147,8 +148,9 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         unpack(program, rows, operation, routine);
         return null;
     }
-    const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation, routine, frame.plan.choices) : transfer(program, rows, operation);
+    let result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation, routine, frame.plan.choices) : transfer(program, rows, operation);
     if (result === null) return unsupported("CSHARP", is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
+    bindRead(result, routine);
     append(frame.plan.nesting, routine, move(result));
     return null;
 }
