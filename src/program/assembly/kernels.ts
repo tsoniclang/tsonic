@@ -3,7 +3,6 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Graph } from "../../base/order/graph.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { Fillers } from "../../core/bodies/fillers.js";
 import { Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { ExternalKey, InstanceKey } from "../../core/storage/key.js";
@@ -16,10 +15,10 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindCallable } from "../../types/domains/domains.js";
-import { BodyList } from "../rows/body-list.js";
+import type { BodyList } from "../rows/body-list.js";
 import { KernelInstance, KernelLaunch, Kernels } from "../rows/kernels.js";
 import type { Program } from "../rows/program.js";
-import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource, separateHosts } from "./functions.js";
+import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource, KernelBody, KernelSource, KernelWork, separateHosts } from "./functions.js";
 
 function kernelInputs(program: Program): PairIndex {
     let inputs = new PairIndex();
@@ -90,23 +89,24 @@ class Demands {
     }
 
     // The data in a captured function need not be static. Its identity and the identities it captures do.
-    private require(this: mut<Demands>, program: Program, rows: BodyRows, fillers: Fillers, kernels: mut<Kernels>,
-        body: uint32, value: Taken, seen: mut<PairIndex>, origin: Origin, bindings: Bindings, reports: mut<Reports>): boolean {
-        const source = functionSource(program, rows, fillers, value);
+    private require(this: mut<Demands>, here: KernelBody, work: mut<KernelWork>, value: Taken, seen: mut<PairIndex>,
+        origin: Origin): boolean {
+        const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
+        const source = functionSource(here.source.program, rows, here.fillers, value);
         if (is<Id<InstanceKey>>(source)) return true;
         if (is<Id<Slot>>(source)) {
             const role = rows.slots.at(source).role;
             if (is<InputSlot>(role)) {
-                if (kernels.inputs.insert(body, role.position, 0) === null) this.changed(body);
+                if (work.kernels.inputs.insert(here.owner, role.position, 0) === null) this.changed(here.owner);
                 return true;
             }
             if (is<CaptureSlot>(role)) {
-                if (this.captures.insert(body, role.position, 0) === null) this.changed(body);
+                if (this.captures.insert(here.owner, role.position, 0) === null) this.changed(here.owner);
                 return true;
             }
         }
         if (!is<Id<OperationRow>>(source)) {
-            dynamicFunction(bindings, origin, reports);
+            dynamicFunction(here.source.bindings, origin, work.reports);
             return false;
         }
         if (seen.insert(source.position, 0, 0) !== null) return true;
@@ -114,49 +114,47 @@ class Demands {
         return true;
     }
 
-    private visit(this: mut<Demands>, program: Program, bodies: BodyList, native: PairIndex, body: uint32,
-        kernels: mut<Kernels>, bindings: Bindings, reports: mut<Reports>): boolean {
-        const code = bodies.code(program, body);
+    private visit(this: mut<Demands>, context: KernelSource, body: uint32, work: mut<KernelWork>): boolean {
+        const code = context.bodies.code(context.program, body);
         const rows: borrow<BodyRows> = code.body.rows;
-        const fillers = new Fillers(rows);
+        const here = new KernelBody(context, body, 0, 0, false);
         let seen = new PairIndex();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = rows.operations.at(id);
             const call = row.operation;
             if (!is<Call>(call)) continue;
             const external = externalOfTarget(call.target);
-            const target = calleeBody(bodies, call);
+            const target = calleeBody(context.bodies, call);
             const value = call.target;
             if (target !== null && this.specialized.at(target) !== 0 && is<ValueTarget>(value)) {
-                if (!this.require(program, rows, fillers, kernels, body, value.callee, seen, row.origin, bindings, reports)) return false;
+                if (!this.require(here, work, value.callee, seen, row.origin)) return false;
             }
             for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-                const required = external !== null ? native.lookup(external.position, i) !== null
-                    : target !== null && kernels.kernelInput(target, i);
+                const required = external !== null ? context.native.lookup(external.position, i) !== null
+                    : target !== null && work.kernels.kernelInput(target, i);
                 if (!required) continue;
                 const input = argument(rows, call, i);
-                if (!this.require(program, rows, fillers, kernels, body, input, seen, row.origin, bindings, reports)) return false;
+                if (!this.require(here, work, input, seen, row.origin)) return false;
             }
         }
         while (this.operations.count() !== 0) {
             const build = buildAt(rows, new Id<OperationRow>(this.operations.pop()));
             for (let i: uint32 = 0; i < build.captures.count; i += 1) {
                 const capture = rows.captures.at(rows.pool.at(build.captures, i));
-                if (!program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) continue;
-                if (!this.require(program, rows, fillers, kernels, body, capture.value, seen, capture.use, bindings, reports)) return false;
+                if (!context.program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) continue;
+                if (!this.require(here, work, capture.value, seen, capture.use)) return false;
             }
         }
         return true;
     }
 
-    run(this: mut<Demands>, program: Program, bodies: BodyList, native: PairIndex, kernels: mut<Kernels>,
-        bindings: Bindings, reports: mut<Reports>): boolean {
-        this.index(program, bodies, native);
+    run(this: mut<Demands>, context: KernelSource, work: mut<KernelWork>): boolean {
+        this.index(context.program, context.bodies, context.native);
         while (this.pending.count() !== 0) {
             const body = this.pending.pop();
             this.needed.replace(body, 1);
             this.queued.replace(body, 0);
-            if (!this.visit(program, bodies, native, body, kernels, bindings, reports)) return false;
+            if (!this.visit(context, body, work)) return false;
         }
         return true;
     }
@@ -193,97 +191,91 @@ class Selection {
         this.devices = new Instances();
     }
 
-    private launch(this: mut<Selection>, program: Program, bodies: BodyList, bindings: Bindings, kernels: mut<Kernels>,
-        host: uint32, id: OperationId, input: uint32, fixed: uint32, reports: mut<Reports>): boolean {
-        const fn = rowAt(kernels.functions, fixed);
-        const entry = this.devices.add(kernels.devices, fn.body, fn.bindings, 0);
-        let launch = new KernelLaunch(host, id, input, fixed, entry);
-        if (!collectCaptures(program, bodies, bindings, kernels, fixed, launch, 0, reports)) return false;
-        appendRow(kernels.launches, move(launch));
+    private launch(this: mut<Selection>, here: KernelBody, work: mut<KernelWork>, id: OperationId, input: uint32,
+        fixed: uint32): boolean {
+        const fn = rowAt(work.kernels.functions, fixed);
+        const entry = this.devices.add(work.kernels.devices, fn.body, fn.bindings, 0);
+        let launch = new KernelLaunch(here.index, id, input, fixed, entry);
+        if (!collectCaptures(here.source, work, fixed, launch, 0)) return false;
+        appendRow(work.kernels.launches, move(launch));
         return true;
     }
 
-    private call(this: mut<Selection>, program: Program, bodies: BodyList, bindings: Bindings, demands: Demands,
-        kernels: mut<Kernels>, owner: uint32, environment: uint32, fillers: Fillers, device: boolean, index: uint32,
-        id: OperationId, call: Call, origin: Origin, reports: mut<Reports>): boolean {
+    private call(this: mut<Selection>, here: KernelBody, work: mut<KernelWork>, id: OperationId, call: Call, origin: Origin): boolean {
         const target = call.target;
-        let body = calleeBody(bodies, call);
-        if (!device && (body === null || demands.specialized.at(body) === 0)) return true;
+        let body = calleeBody(here.source.bodies, call);
         let selected: uint32 = 0;
         if (is<ValueTarget>(target)) {
-            const fixed = this.functions.resolve(program, bodies, bindings, kernels, owner, environment, fillers,
-                target.callee, origin, 0, reports);
+            const fixed = this.functions.resolve(here, work, target.callee, origin, 0);
             if (fixed === null) return false;
-            const fn = rowAt(kernels.functions, fixed);
+            const fn = rowAt(work.kernels.functions, fixed);
             body = fn.body;
             selected = fn.bindings;
         }
         if (body === null) return true;
-        const rows: borrow<BodyRows> = bodies.code(program, owner).body.rows;
-        const called = bodies.code(program, body);
+        const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
+        const called = here.source.bodies.code(here.source.program, body);
         for (let i = call.inputs.count; i > 0; i -= 1) {
             const formal = called.body.rows.pool.at<Slot>(called.body.inputs, i - 1);
             const type = called.body.rows.slots.at(formal).type;
-            if (device ? !program.types.kind(type).same(kindCallable) : !kernels.kernelInput(body, i - 1)) continue;
-            const fixed = this.functions.resolve(program, bodies, bindings, kernels, owner, environment, fillers,
-                argument(rows, call, i - 1), origin, 0, reports);
+            if (here.device ? !here.source.program.types.kind(type).same(kindCallable) : !work.kernels.kernelInput(body, i - 1)) continue;
+            const fixed = this.functions.resolve(here, work, argument(rows, call, i - 1), origin, 0);
             if (fixed === null) return false;
-            selected = this.functions.bind(kernels, formal, fixed, selected);
+            selected = this.functions.bind(work.kernels, formal, fixed, selected);
         }
-        const depth = device ? this.devices.depths.at(index) : this.hosts.depths.at(index);
-        const span = bindings.syntax().span(origin.node);
-        if (!reports.admitWork(chargePublication, 1, span)) return false;
-        if (!reports.checkDepth(chargeSpecialization, depth, span)) return false;
-        if (device) {
-            const child = this.devices.add(kernels.devices, body, selected, depth + 1);
-            editRow(kernels.devices, index).calls.insert(id.position, 0, child);
+        const depth = here.device ? this.devices.depths.at(here.index) : this.hosts.depths.at(here.index);
+        const span = here.source.bindings.syntax().span(origin.node);
+        if (!work.reports.admitWork(chargePublication, 1, span)) return false;
+        if (!work.reports.checkDepth(chargeSpecialization, depth, span)) return false;
+        if (here.device) {
+            const child = this.devices.add(work.kernels.devices, body, selected, depth + 1);
+            editRow(work.kernels.devices, here.index).calls.insert(id.position, 0, child);
         } else {
-            const child = this.hosts.add(kernels.hosts, body, selected, depth + 1);
-            editRow(kernels.hosts, index).calls.insert(id.position, 0, child);
+            const child = this.hosts.add(work.kernels.hosts, body, selected, depth + 1);
+            editRow(work.kernels.hosts, here.index).calls.insert(id.position, 0, child);
         }
         return true;
     }
 
-    private visit(this: mut<Selection>, program: Program, bodies: BodyList, bindings: Bindings, demands: Demands,
-        native: PairIndex, kernels: mut<Kernels>, device: boolean, index: uint32, reports: mut<Reports>): boolean {
-        const body = device ? rowAt(kernels.devices, index).body : rowAt(kernels.hosts, index).body;
-        const environment = device ? rowAt(kernels.devices, index).bindings : rowAt(kernels.hosts, index).bindings;
-        const code = bodies.code(program, body);
+    private visit(this: mut<Selection>, context: KernelSource, demands: Demands, work: mut<KernelWork>, device: boolean,
+        index: uint32): boolean {
+        const body = device ? rowAt(work.kernels.devices, index).body : rowAt(work.kernels.hosts, index).body;
+        const environment = device ? rowAt(work.kernels.devices, index).bindings : rowAt(work.kernels.hosts, index).bindings;
+        const code = context.bodies.code(context.program, body);
         const rows: borrow<BodyRows> = code.body.rows;
-        const fillers = new Fillers(rows);
+        const here = new KernelBody(context, body, environment, index, device);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = rows.operations.at(id);
             const op = row.operation;
             if (!is<Call>(op)) continue;
             const external = externalOfTarget(op.target);
             if (external === null) {
-                if (!this.call(program, bodies, bindings, demands, kernels, body, environment, fillers, device,
-                    index, id, op, row.origin, reports)) return false;
+                const child = calleeBody(context.bodies, op);
+                if (!device && (child === null || demands.specialized.at(child) === 0)) continue;
+                if (!this.call(here, work, id, op, row.origin)) return false;
             } else if (!device) {
                 for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
-                    if (native.lookup(external.position, i) === null) continue;
-                    const fixed = this.functions.resolve(program, bodies, bindings, kernels, body, environment, fillers,
-                        argument(rows, op, i), row.origin, 0, reports);
-                    if (fixed === null || !this.launch(program, bodies, bindings, kernels, index, id, i, fixed, reports)) return false;
+                    if (context.native.lookup(external.position, i) === null) continue;
+                    const fixed = this.functions.resolve(here, work, argument(rows, op, i), row.origin, 0);
+                    if (fixed === null || !this.launch(here, work, id, i, fixed)) return false;
                 }
             }
         }
         return true;
     }
 
-    run(this: mut<Selection>, program: Program, bodies: BodyList, bindings: Bindings, demands: Demands,
-        native: PairIndex, kernels: mut<Kernels>, reports: mut<Reports>): boolean {
-        for (let body: uint32 = 0; body < bodies.count; body += 1) {
-            if (demands.needed.at(body) !== 0 && demands.specialized.at(body) === 0) this.hosts.add(kernels.hosts, body, 0, 0);
+    run(this: mut<Selection>, context: KernelSource, demands: Demands, work: mut<KernelWork>): boolean {
+        for (let body: uint32 = 0; body < context.bodies.count; body += 1) {
+            if (demands.needed.at(body) !== 0 && demands.specialized.at(body) === 0) this.hosts.add(work.kernels.hosts, body, 0, 0);
         }
-        for (let i: uint32 = 0; i < rowCount(kernels.hosts); i += 1) {
-            if (!this.visit(program, bodies, bindings, demands, native, kernels, false, i, reports)) return false;
+        for (let i: uint32 = 0; i < rowCount(work.kernels.hosts); i += 1) {
+            if (!this.visit(context, demands, work, false, i)) return false;
         }
-        for (let i: uint32 = 0; i < rowCount(kernels.devices); i += 1) {
-            if (!this.visit(program, bodies, bindings, demands, native, kernels, true, i, reports)) return false;
+        for (let i: uint32 = 0; i < rowCount(work.kernels.devices); i += 1) {
+            if (!this.visit(context, demands, work, true, i)) return false;
         }
-        for (let i: uint32 = 0; i < rowCount(kernels.launches); i += 1) {
-            reached(kernels.devices, editRow(kernels.launches, i));
+        for (let i: uint32 = 0; i < rowCount(work.kernels.launches); i += 1) {
+            reached(work.kernels.devices, editRow(work.kernels.launches, i));
         }
         return true;
     }
@@ -306,11 +298,12 @@ export function prepareKernels(program: Program, bindings: Bindings, reports: mu
     let kernels = new Kernels();
     const native = kernelInputs(program);
     if (native.count() === 0) return move(kernels);
-    const bodies = new BodyList(program);
-    let demands = new Demands(bodies);
-    if (!demands.run(program, bodies, native, kernels, bindings, reports)) return null;
+    const context = new KernelSource(program, bindings, native);
+    let work = new KernelWork(kernels, reports);
+    let demands = new Demands(context.bodies);
+    if (!demands.run(context, work)) return null;
     let selection = new Selection();
-    if (!selection.run(program, bodies, bindings, demands, native, kernels, reports)) return null;
-    if (rowCount(kernels.functions) !== 0) separateHosts(program, bodies, native, kernels);
+    if (!selection.run(context, demands, work)) return null;
+    if (rowCount(kernels.functions) !== 0) separateHosts(context, kernels);
     return move(kernels);
 }

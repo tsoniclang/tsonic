@@ -3,8 +3,9 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { zeros } from "../../base/identity/uint32-vector.js";
 import { Graph } from "../../base/order/graph.js";
 import { Inputs } from "../../core/bodies/inputs.js";
+import type { Verified } from "../../core/bodies/verified.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { behind, filled, type Fillers } from "../../core/bodies/fillers.js";
+import { behind, filled, Fillers } from "../../core/bodies/fillers.js";
 import { ClosureBuild, Widen } from "../../core/operations/build.js";
 import { bodyOfTarget, Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -19,14 +20,57 @@ import { chargePublication, chargeSpecialization } from "../../diagnostics/dimen
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, rowAt, rowCount } from "../../platform/list.js";
 import { kindCallable } from "../../types/domains/domains.js";
-import { type BodyList, SlotSpace } from "../rows/body-list.js";
+import { BodyList, SlotSpace } from "../rows/body-list.js";
 import { FixedFunction, KernelBinding, KernelCapture, type KernelLaunch, type Kernels } from "../rows/kernels.js";
 import type { Entry } from "../rows/boundary.js";
 import { Operands } from "../rows/operands.js";
 import type { Program } from "../rows/program.js";
+
+// The verified input of selection. A visit never changes a body it reads.
+export class KernelSource {
+    readonly program: borrow<Program, program>;
+    readonly bindings: borrow<Bindings, bindings>;
+    readonly bodies: BodyList;
+    readonly native: borrow<PairIndex, native>;
+
+    constructor(program: Program, bindings: Bindings, native: PairIndex) {
+        this.program = program;
+        this.bindings = bindings;
+        this.bodies = new BodyList(program);
+        this.native = native;
+    }
+}
+
+export class KernelWork {
+    kernels: mut<Kernels, kernels>;
+    reports: mut<Reports, reports>;
+
+    constructor(kernels: mut<Kernels>, reports: mut<Reports>) {
+        this.kernels = kernels;
+        this.reports = reports;
+    }
+}
+
+export class KernelBody {
+    readonly source: borrow<KernelSource, source>;
+    readonly owner: uint32;
+    readonly environment: uint32;
+    readonly index: uint32;
+    readonly device: boolean;
+    readonly fillers: origins<Fillers, source>;
+
+    constructor(source: KernelSource, body: uint32, environment: uint32, index: uint32, device: boolean) {
+        this.source = source;
+        this.owner = body;
+        this.environment = environment;
+        this.index = index;
+        this.device = device;
+        this.fillers = new Fillers(source.bodies.code(source.program, body).body.rows);
+    }
+}
 
 export function calleeBody(bodies: BodyList, call: Call): uint32 | null {
     const target = bodyOfTarget(call.target);
@@ -113,152 +157,164 @@ export class Functions {
     }
 
     // Resolve functions recursively in the environment where the arrow was built. Other captures stay as values.
-    resolve(this: mut<Functions>, program: Program, bodies: BodyList, bindings: Bindings, kernels: mut<Kernels>,
-        owner: uint32, environment: uint32, fillers: Fillers, value: Taken, site: Origin, depth: uint32,
-        reports: mut<Reports>): uint32 | null {
-        const rows: borrow<BodyRows> = bodies.code(program, owner).body.rows;
-        const source = functionSource(program, rows, fillers, value);
-        if (is<Id<InstanceKey>>(source)) return this.intern(kernels, new FixedFunction(source.position, 0, source.position, null));
+    resolve(this: mut<Functions>, here: KernelBody, work: mut<KernelWork>, value: Taken, site: Origin,
+        depth: uint32): uint32 | null {
+        const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
+        const source = functionSource(here.source.program, rows, here.fillers, value);
+        if (is<Id<InstanceKey>>(source)) return this.intern(work.kernels, new FixedFunction(source.position, 0, source.position, null));
         if (is<Id<Slot>>(source)) {
-            const fixed = kernels.fixed(environment, source);
+            const fixed = work.kernels.fixed(here.environment, source);
             if (fixed !== null) return fixed;
         }
         if (!is<Id<OperationRow>>(source)) {
-            dynamicFunction(bindings, site, reports);
+            dynamicFunction(here.source.bindings, site, work.reports);
             return null;
         }
-        const span = bindings.syntax().span(site.node);
-        if (!reports.checkDepth(chargeSpecialization, depth, span)) return null;
+        const span = here.source.bindings.syntax().span(site.node);
+        if (!work.reports.checkDepth(chargeSpecialization, depth, span)) return null;
         const build = buildAt(rows, source);
-        const body = bodies.closure(build.body);
-        const closed = bodies.code(program, body);
-        if (!reports.admitWork(chargePublication, 1 + build.captures.count, span)) return null;
+        const body = here.source.bodies.closure(build.body);
+        const closed = here.source.bodies.code(here.source.program, body);
+        if (!work.reports.admitWork(chargePublication, 1 + build.captures.count, span)) return null;
         let captures: uint32 = 0;
         for (let i = build.captures.count; i > 0; i -= 1) {
             const capture = rows.captures.at(rows.pool.at(build.captures, i - 1));
-            if (!program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) continue;
-            const fixed = this.resolve(program, bodies, bindings, kernels, owner, environment, fillers, capture.value,
-                capture.use, depth + 1, reports);
+            if (!here.source.program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) continue;
+            const fixed = this.resolve(here, work, capture.value, capture.use, depth + 1);
             if (fixed === null) return null;
             const slot = closed.body.rows.pool.at<Slot>(closed.body.captures, i - 1);
-            captures = this.bind(kernels, slot, fixed, captures);
+            captures = this.bind(work.kernels, slot, fixed, captures);
         }
-        return this.intern(kernels, new FixedFunction(body, captures, owner, source));
+        return this.intern(work.kernels, new FixedFunction(body, captures, here.owner, source));
     }
 }
 
 // Flatten in build order, including repeated captures. They can have distinct values despite having the same function.
-export function collectCaptures(program: Program, bodies: BodyList, bindings: Bindings, kernels: Kernels, fixed: uint32,
-    launch: mut<KernelLaunch>, depth: uint32, reports: mut<Reports>): boolean {
-    const fn = rowAt(kernels.functions, fixed);
+export function collectCaptures(context: KernelSource, work: mut<KernelWork>, fixed: uint32, launch: mut<KernelLaunch>,
+    depth: uint32): boolean {
+    const fn: FixedFunction = rowAt(work.kernels.functions, fixed);
     const id = fn.build;
     if (id === null) return true;
-    const rows: borrow<BodyRows> = bodies.code(program, fn.owner).body.rows;
+    const rows: borrow<BodyRows> = context.bodies.code(context.program, fn.owner).body.rows;
     const build = buildAt(rows, id);
-    const span = bindings.syntax().span(rows.operations.at(id).origin.node);
-    if (!reports.checkDepth(chargeSpecialization, depth, span)) return false;
-    if (!reports.admitWork(chargePublication, 1 + build.captures.count, span)) return false;
-    const code = bodies.code(program, fn.body);
+    const span = context.bindings.syntax().span(rows.operations.at(id).origin.node);
+    if (!work.reports.checkDepth(chargeSpecialization, depth, span)) return false;
+    if (!work.reports.admitWork(chargePublication, 1 + build.captures.count, span)) return false;
+    const code = context.bodies.code(context.program, fn.body);
     for (let i: uint32 = 0; i < build.captures.count; i += 1) {
         const capture = rows.captures.at(rows.pool.at(build.captures, i));
         const type = rows.slots.at(capture.value).type;
         const slot = code.body.rows.pool.at<Slot>(code.body.captures, i);
-        const inner = kernels.fixed(fn.bindings, slot);
+        const inner = work.kernels.fixed(fn.bindings, slot);
         if (inner === null) appendRow(launch.captures, new KernelCapture(fixed, i, capture.value, type, capture.use));
-        else if (!collectCaptures(program, bodies, bindings, kernels, inner, launch, depth + 1, reports)) return false;
+        else if (!collectCaptures(context, work, inner, launch, depth + 1)) return false;
     }
     return true;
 }
 
 // Host uses flow backwards through function values. Formals of a forwarding function can have both ordinary
 // and kernel uses. A launch alone creates no edge to a function's host code. Its values still have host lifetimes.
-function use(program: Program, rows: BodyRows, space: SlotSpace, edges: mut<Graph>, owner: uint32,
-    consumer: uint32, value: Taken): void {
-    if (is<Id<Slot>>(value)) {
-        if (program.types.kind(rows.slots.at(value).type).same(kindCallable)) edges.connect(consumer, space.at(owner, value));
-        return;
-    }
-    const constant = program.rows.constants.at(value);
-    if (!is<CallableConstant>(constant)) return;
-    const target = constant.target;
-    if (is<Id<InstanceKey>>(target)) edges.connect(consumer, space.count + target.position);
-}
+class HostUses {
+    private readonly context: borrow<KernelSource, context>;
+    private readonly kernels: borrow<Kernels, kernels>;
+    readonly space: SlotSpace;
+    edges: Graph;
 
-function hostCall(program: Program, bodies: BodyList, rows: BodyRows, space: SlotSpace, native: PairIndex, kernels: Kernels,
-    edges: mut<Graph>, owner: uint32, call: Call): void {
-    const caller = space.count + owner;
-    const body = calleeBody(bodies, call);
-    const external = externalOfTarget(call.target);
-    const target = call.target;
-    if (body !== null) edges.connect(caller, space.count + body);
-    if (is<ValueTarget>(target)) use(program, rows, space, edges, owner, caller, target.callee);
-    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-        if (external !== null && native.lookup(external.position, i) !== null) continue;
-        const consumer = body !== null && kernels.kernelInput(body, i) ? space.listed(program, bodies, body, false, i) : caller;
-        use(program, rows, space, edges, owner, consumer, argument(rows, call, i));
+    constructor(context: KernelSource, kernels: Kernels) {
+        this.context = context;
+        this.kernels = kernels;
+        this.space = new SlotSpace(context.program, context.bodies);
+        this.edges = new Graph(this.space.count + context.bodies.count);
     }
-}
 
-function hostUses(program: Program, bodies: BodyList, space: SlotSpace, native: PairIndex, kernels: Kernels,
-    edges: mut<Graph>, owner: uint32): void {
-    const code = bodies.code(program, owner);
-    const rows: borrow<BodyRows> = code.body.rows;
-    const caller = space.count + owner;
-    edges.connect(caller, space.result(program, bodies, owner));
-    let inputs = new Inputs();
-    let operands = new Operands();
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = rows.operations.at(id).operation;
-        if (is<Call>(op)) {
-            hostCall(program, bodies, rows, space, native, kernels, edges, owner, op);
-            continue;
+    private use(this: mut<HostUses>, owner: uint32, consumer: uint32, value: Taken): void {
+        if (is<Id<Slot>>(value)) {
+            const rows: borrow<BodyRows> = this.context.bodies.code(this.context.program, owner).body.rows;
+            if (this.context.program.types.kind(rows.slots.at(value).type).same(kindCallable)) this.edges.connect(consumer, this.space.at(owner, value));
+            return;
         }
-        if (is<ClosureBuild>(op)) {
-            const body = bodies.closure(op.body);
-            edges.connect(space.at(owner, op.result), space.count + body);
-            for (let i: uint32 = 0; i < op.captures.count; i += 1) {
-                const value = rows.captures.at(rows.pool.at(op.captures, i)).value;
-                use(program, rows, space, edges, owner, space.listed(program, bodies, body, true, i), value);
+        const constant = this.context.program.rows.constants.at(value);
+        if (!is<CallableConstant>(constant)) return;
+        const target = constant.target;
+        if (is<Id<InstanceKey>>(target)) this.edges.connect(consumer, this.space.count + target.position);
+    }
+
+    private call(this: mut<HostUses>, owner: uint32, rows: BodyRows, call: Call): void {
+        const caller = this.space.count + owner;
+        const body = calleeBody(this.context.bodies, call);
+        const external = externalOfTarget(call.target);
+        const target = call.target;
+        if (body !== null) this.edges.connect(caller, this.space.count + body);
+        if (is<ValueTarget>(target)) this.use(owner, caller, target.callee);
+        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+            if (external !== null && this.context.native.lookup(external.position, i) !== null) continue;
+            const consumer = body !== null && this.kernels.kernelInput(body, i) ? this.space.listed(this.context.program, this.context.bodies, body, false, i) : caller;
+            this.use(owner, consumer, argument(rows, call, i));
+        }
+    }
+
+    body(this: mut<HostUses>, owner: uint32, code: Verified): void {
+        const rows: borrow<BodyRows> = code.body.rows;
+        const caller = this.space.count + owner;
+        this.edges.connect(caller, this.space.result(this.context.program, this.context.bodies, owner));
+        let inputs = new Inputs();
+        let operands = new Operands();
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const op = rows.operations.at(id).operation;
+            if (is<Call>(op)) {
+                this.call(owner, rows, op);
+                continue;
             }
-            continue;
-        }
-        const result = filled(rows, op);
-        const consumer = result !== null && program.types.kind(rows.slots.at(result).type).same(kindCallable)
-            ? space.at(owner, result) : caller;
-        inputs.read(rows, op);
-        for (let i: uint32 = 0; i < inputs.count(); i += 1) use(program, rows, space, edges, owner, consumer, inputs.at(i).slot);
-        operands.read(rows, op);
-        for (let i: uint32 = 0; i < operands.values.count(); i += 1) use(program, rows, space, edges, owner, consumer, operands.values.at(i));
-        for (let i: uint32 = 0; i < operands.globals.count(); i += 1) {
-            const value = program.rows.moduleConstants.at(operands.globals.at(i)).value;
-            use(program, rows, space, edges, owner, consumer, value);
+            if (is<ClosureBuild>(op)) {
+                const body = this.context.bodies.closure(op.body);
+                this.edges.connect(this.space.at(owner, op.result), this.space.count + body);
+                for (let i: uint32 = 0; i < op.captures.count; i += 1) {
+                    const value = rows.captures.at(rows.pool.at(op.captures, i)).value;
+                    const consumer = this.space.listed(this.context.program, this.context.bodies, body, true, i);
+                    this.use(owner, consumer, value);
+                }
+                continue;
+            }
+            const result = filled(rows, op);
+            const consumer = result !== null && this.context.program.types.kind(rows.slots.at(result).type).same(kindCallable)
+                ? this.space.at(owner, result) : caller;
+            inputs.read(rows, op);
+            for (let i: uint32 = 0; i < inputs.count(); i += 1) this.use(owner, consumer, inputs.at(i).slot);
+            operands.read(rows, op);
+            for (let i: uint32 = 0; i < operands.values.count(); i += 1) this.use(owner, consumer, operands.values.at(i));
+            for (let i: uint32 = 0; i < operands.globals.count(); i += 1) {
+                const value = this.context.program.rows.moduleConstants.at(operands.globals.at(i)).value;
+                this.use(owner, consumer, value);
+            }
         }
     }
 }
 
 // Only a function selected for a device can lose its host body. Ordinary declarations and interface dispatch remain roots.
-export function separateHosts(program: Program, bodies: BodyList, native: PairIndex, kernels: mut<Kernels>): void {
-    const space = new SlotSpace(program, bodies);
-    let edges = new Graph(space.count + bodies.count);
-    let marks = zeros(space.count + bodies.count);
+export function separateHosts(context: KernelSource, kernels: mut<Kernels>): void {
+    const program: borrow<Program> = context.program;
+    const bodies: borrow<BodyList> = context.bodies;
+    let hosts = new HostUses(context, kernels);
+    const offset = hosts.space.count;
+    let marks = zeros(offset + bodies.count);
     let candidates = new PairIndex();
     for (let i: uint32 = 0; i < rowCount(kernels.devices); i += 1) candidates.insert(rowAt(kernels.devices, i).body, 0, 0);
     for (let i: uint32 = 0; i < rowCount(kernels.functions); i += 1) candidates.insert(rowAt(kernels.functions, i).body, 0, 0);
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
-        if (candidates.lookup(body, 0) === null) marks.replace(space.count + body, 1);
-        hostUses(program, bodies, space, native, kernels, edges, body);
+        if (candidates.lookup(body, 0) === null) marks.replace(offset + body, 1);
+        hosts.body(body, bodies.code(program, body));
     }
-    if (program.main !== null) marks.replace(space.count + program.main.position, 1);
+    if (program.main !== null) marks.replace(offset + program.main.position, 1);
     for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
-        marks.replace(space.count + program.rows.entries.at(new Id<Entry>(i)).instance.position, 1);
+        marks.replace(offset + program.rows.entries.at(new Id<Entry>(i)).instance.position, 1);
     }
     for (let i: uint32 = 0; i < program.rows.deliveries.count(); i += 1) {
         const methods = program.rows.deliveries.at(new Id<DeliveryKey>(i)).functions;
-        for (let j: uint32 = 0; j < methods.count; j += 1) marks.replace(space.count + program.rows.pool.at(methods, j).position, 1);
+        for (let j: uint32 = 0; j < methods.count; j += 1) marks.replace(offset + program.rows.pool.at(methods, j).position, 1);
     }
-    edges.spread(marks);
+    hosts.edges.spread(marks);
     for (let i: uint32 = 0; i < candidates.count(); i += 1) {
         const body = candidates.leftAt(i);
-        if (marks.at(space.count + body) === 0) kernels.exclusive.insert(body, 0, 0);
+        if (marks.at(offset + body) === 0) kernels.exclusive.insert(body, 0, 0);
     }
 }
