@@ -13,6 +13,18 @@ internal static class TextArrays
         return result;
     }
 
+    internal static OwnedFixed<Text, S, TextItems> FixedImport<S>(string[] source) where S : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var result = OwnedFixed<Text, S, TextItems>.Create((uint)source.Length);
+        try
+        {
+            for (uint i = 0; i < source.Length; ++i) result.Element(i) = Text.Import(source[i]);
+            return result.Take();
+        }
+        finally { result.End(); }
+    }
+
     internal static ListBlock<Text, TextItems> Import(string[] input, uint? extent = null)
     {
         ArgumentNullException.ThrowIfNull(input);

@@ -136,6 +136,7 @@ this list against the checkout in both directions.
         release.ts (not written yet)
         shape.ts
         size.ts
+        stride.ts
         step.ts (not written yet)
         struct.ts (not written yet)
         thread.ts (not written yet)
@@ -187,6 +188,7 @@ this list against the checkout in both directions.
           Entries.cs
           TextArrays.cs
           Items.cs
+          Fixed.cs
           List.cs
           Map.cs
           TextKey.cs

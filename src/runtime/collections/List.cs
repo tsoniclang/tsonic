@@ -222,6 +222,27 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
         for (uint i = 0; i < source.Count(); ++i) data[count++] = Policy.Copy(source.Element(i));
     }
 
+    internal void AppendOwned<S>(uint remaining, Fixed<T, S> source) where S : unmanaged =>
+        Extend(remaining, source.Part(), true);
+
+    internal void AppendOwned<S>(uint remaining, OwnedFixed<T, S, Policy> source) where S : unmanaged =>
+        Extend(remaining, source.Part(), true);
+
+    internal void Range<S>(in Fixed<T, S> source, uint first, uint end) where S : unmanaged
+    {
+        var limit = Math.Min(end, source.Count());
+        if (first < limit) Extend(0, source.Part(first, limit), true);
+    }
+
+    internal void Range<S>(in OwnedFixed<T, S, Policy> source, uint first, uint end) where S : unmanaged
+    {
+        var limit = Math.Min(end, source.Count());
+        if (first >= limit) return;
+        var part = source.Part(first, limit);
+        Extend(0, part, true);
+        part.Span().Clear();
+    }
+
     internal void AppendOwned(uint remaining, ListBlock<T, Policy> source)
     {
         if (capacity == 0 && remaining == 0)

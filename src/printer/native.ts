@@ -7,6 +7,9 @@ export function converted(input: Transport, name: string): string {
     if (input.type.keyword === "BFloat") return `(float)(double)${name}`;
     if (input.conversion === "Descriptor") return name;
     const keyword = input.scalar.keyword;
+    if (input.conversion === "Inline") return `${name}.Data`;
+    if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") return `TextArrays.Export(${name}.Part())`;
+    if (!input.type.inlineStorage.isEmpty) return `${name}.Export()`;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
     if (input.type.block) return `${input.conversion}.Export(${name})`;
     if (keyword === "Managed" && input.armIndex === 0) return `((${input.spelling})${name}.Value!)`;
@@ -40,6 +43,9 @@ export function returned(output: Transport, call: string, fails: boolean): strin
         const extent = count === null ? "" : `, ${count}U`;
         return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
     }
+    if (output.conversion === "Inline") return `${output.type.keyword}.From(${call})`;
+    if (!output.type.inlineStorage.isEmpty && output.conversion === "TextArrays") return `TextArrays.FixedImport<${output.type.inlineStorage}>(${call})`;
+    if (!output.type.inlineStorage.isEmpty) return `${output.type.keyword}.Import(${call})`;
     if (output.type.block) {
         const extent = output.extent;
         const count = extent === null ? "" : `, ${extent}U`;

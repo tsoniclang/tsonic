@@ -96,22 +96,17 @@ export class Layout {
         }
         const sequence = sequenceType(program, type);
         if (sequence !== null) {
+            if (!sequence.inlineStorage.isEmpty) {
+                const count = program.types.size(program.types.extent(type));
+                if (count === null) return null;
+                this.widths.add(count);
+            }
             if (!this.element(program, sequence, program.types.argument(type, 0))) return null;
             return sequence;
         }
         if (platformOwner(program, type)) return foreignType();
         const localHandle = handleValue(program, type);
-        if (localHandle !== null) {
-            if (localHandle.keyword === "Managed") return localHandle;
-            const scalar = this.select(program, program.types.argument(type, 0));
-            if (scalar === null) return null;
-            const width = inlineCount(program, type);
-            if (width !== null) {
-                if (plainType(program.types.kind(program.types.argument(type, 0))) === null) return null;
-                if (!wide(program, type)) this.widths.add(width);
-            }
-            return localHandle;
-        }
+        if (localHandle !== null) return this.local(program, type, localHandle);
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const name = aggregateType(program, type);
@@ -129,6 +124,18 @@ export class Layout {
         this.done.add(type.position);
         this.structs.add(type);
         return name;
+    }
+
+    private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
+        if (handle.keyword === "Managed") return handle;
+        const arg = program.types.argument(type, 0);
+        if (this.select(program, arg) === null) return null;
+        const width = inlineCount(program, type);
+        if (width !== null) {
+            if (plainType(program.types.kind(arg)) === null) return null;
+            if (!wide(program, type)) this.widths.add(width);
+        }
+        return handle;
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {

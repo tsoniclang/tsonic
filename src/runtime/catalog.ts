@@ -94,7 +94,11 @@ export class Runtime {
 
     private type(this: mut<Runtime>, type: Type): void {
         if (type.keyword === "Managed") this.managed = true;
-        if (type.keyword === "Foreign") this.foreign = true;
+        if (type.keyword === "Foreign") {
+            this.foreign = true;
+            this.addresses = true;
+            this.text = true;
+        }
         if (type.runner !== "") this.tasks = true;
         if (type.item !== "") this.sequences = true;
         if (type.keyword === "Binding") this.bindings = true;

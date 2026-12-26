@@ -31,9 +31,8 @@ An inline cycle must already be excluded by the shared compiler. Keep list,
 reference, callable and other indirect edges indirect. For an exceptionally
 large inline component use dedicated owner storage before enclosing layouts
 overflow the CLR's limit. A representation threshold belongs to the closed
-type, never the call site. Initial proposed limit for in-place **fixed
-arrays** is 4 KiB of elements. Measure stack use, large structs and call
-costs before fixing this threshold. A large inline aggregate can be referred
+type, never the call site. The inclusive limit for in-place **fixed
+arrays** is 4096 bytes of elements. A large inline aggregate can be referred
 to by address even when one field has a different storage policy.
 For records and value classes, budget 256 field and union-arm occurrences
 per closed shape, counting a repeated field independently. Stop at borrowed
@@ -233,10 +232,15 @@ be a source-language failure. A removed element is transferred, and
 replacement installs the new value before releasing the previous one.
 Append transfers an owned block’s elements without retaining them. A
 destructuring pattern empties a transferred position before ending the
-source block. The same block representation serves both dynamic
-and fixed lengths. A fixed length is set at creation and only the
-operations selected by the shared compiler are accessible. The small
-inline form below remains a later optimization. Slice<T> always holds
+source block. Select storage once per closed shape. Compute the stride of nested
+elements first, including alignment and any live count. A dynamic or
+over-limit child contributes its descriptor. Through 4096 bytes of
+elements inclusive use Fixed<T,Vn<T>>. V0<T> is an empty marker.
+When elements require cleanup, OwnedFixed holds that storage and the
+live count. A default or moved owner has no live elements. End live
+elements in reverse, collecting failures as for lists. A transferred
+element leaves an empty position. Slices point into the original field.
+Frame and captured slots are in stable storage. Slice<T> always holds
 the view directly. No view owns or frees its backing block.
 
 * `T[N]` has a closed unsigned count. Use an inline array of unmanaged fields

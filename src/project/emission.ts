@@ -73,6 +73,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
+    if (layout.widths.has(0)) used.collections = true;
     for (const row of selection.publications) {
         used.published(row.result);
         for (const shape of row.shapes) for (const field of shape.fields) used.published(field);

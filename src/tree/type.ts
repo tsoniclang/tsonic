@@ -6,6 +6,7 @@ export class Type implements ImplicitlyCopyable {
     item: string;
     union: boolean;
     block: boolean;
+    inlineStorage: string;
     view: boolean;
     borrowed: boolean;
     elementHandle: string;
@@ -40,6 +41,7 @@ export class Type implements ImplicitlyCopyable {
         this.moveOnly = false;
         this.union = false;
         this.block = false;
+        this.inlineStorage = "";
         this.view = false;
         this.borrowed = false;
         this.textElement = false;

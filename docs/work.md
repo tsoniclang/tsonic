@@ -458,3 +458,15 @@ All 47 internal boundary sources compiled. Interface delivery, receiver
 text loans, native tuples, sequences and returned delegate calls ran.
 The two remaining callback records await a rerun after distinguishing
 automatic field cleanup from a user release hook.
+
+The two callback records now pass. The SDK boundary total is 90/90.
+At ece1339 the combined callable ledger has 3,951 SDK passes, one
+FINN-1 failure and one export refusal. There are 5,709 other SDK compile
+entries with FINN-1 and FINN-3 as the two failures. NativeAOT covered
+the initial 3,756 calls. The per-case ledger is .temp/round1-final.tsv.
+
+Fixed arrays now select inline storage at 4096 bytes inclusive, including
+nested and tracked elements. The first affected SDK set passed 145/147
+and the two spread calls passed after adding inline transfer. The ten
+layout examples and two zero-extent checks compile. Inspect the emitted
+fixed storage separately from any dynamic lists in the same functions.

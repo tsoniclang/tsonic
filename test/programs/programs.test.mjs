@@ -522,3 +522,26 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("fixed scalar storage uses the inclusive byte limit and a zero marker", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "fixed storage "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    let empty = new int32[0]();
+    let local = new int32[4]();
+    let edge = new int32[1024]();
+    let over = new int32[1025]();
+    local[1] = 19;
+    edge[1023] = local[1];
+    over[1024] = edge[1023];
+    if (empty.slice(0).count !== 0 || over[1024] !== 19) throw new Error("extent");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd,timeout:30000});
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    for (const count of [0,4,1024]) assert.ok(code.includes(`Fixed<int, V${count}<int>>`));
+    assert.match(code, /ListBlock<int, PlainItems<int>>/);
+    assert.doesNotMatch(code, /V1025<int>/);
+    execFileSync("dotnet", ["run","--project","Example.csproj"], {cwd,timeout:60000});
+});

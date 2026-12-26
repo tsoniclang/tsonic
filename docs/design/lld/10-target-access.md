@@ -96,21 +96,20 @@ be a public layout. For wider shapes compose fixed pieces or individual lanes
 if the shared operation admits an exact implementation. Special instructions
 require the corresponding provider and the specified feature contract.
 
-The staged provider in `providers/simd` stores each closed Packed value
+The provider in `libs/simd` stores each closed Packed value
 in a generated inline array of the scalar type. The CLR type parameter
 supplies the storage layout. The constructor and each instance call take
 the unsigned width as their final argument. Zero lanes have an empty
-marker and perform no accesses. Widths above 512 lanes use nint for the provider storage
+marker and perform no accesses. Widths above 4096 bytes use nint for the provider storage
 argument and one native immutable block with an atomic count preceding
 the contiguous lane bytes. Read, store and arithmetic operate on the lane
 region. A copy adds a claim. A physical end drops it and the last frees
 the block. Use the physical element policy below for a pointer to a vector. Keep counted descriptors out of untyped byte copies.
-Use Vector128 blocks with unaligned full loads and stores and scalar
-tails. Half without native support uses Half arithmetic. Bfloat16
-arithmetic stays in the common source, while comparison widens the
-payload exactly. For saturating integer addition use Vector128.AddSaturate on complete
-hardware-accelerated blocks. For the tail or an unavailable vector
-representation add in Int128 and saturate on conversion back.
+Instruction selection belongs to the SIMD package in libs/simd/docs/design.md.
+Use the same ABI for direct Vector128, Vector256 and Vector512 arithmetic
+on matching inline shapes, multiple blocks, scalar tails and scalar fallback.
+Preserve the source arithmetic of Half and Bfloat16, including conversion
+order and saturation bounds for integer arithmetic.
 Check the special lane conversions against the already converted argument.
 
 Evaluate arguments once. Preserve masks, signedness, NaNs, negative zero,
@@ -130,12 +129,13 @@ owners zero-initialized. Never read, copy, expose or destroy an uninitialized
 slot as a Tsonic value. On partial failure unwind only the initialized values
 in shared order. Use the requested allocation mode for payload bytes, retaining
 initialized control data separately. Check count and byte multiplication before
-allocation. Exhausted storage, including a count beyond uint32, ends the program.
+allocation. Exhausting a fixed array allocation or exceeding uint32 ends the program.
+An allocator or list provider that declares allocation failure translates
+an allocation exception to InvalidOperationException.
 
-Stage `providers/memory/src/index.cs` and `memory.csproj` with the shared
-declarations. A local generic supplier takes closed unmanaged types as CLR
+Use the C# project and declarations in `libs/memory`. A local generic supplier takes closed unmanaged types as CLR
 type arguments and unsigned static counts as trailing uint arguments.
-For a generic owned plain list or fixed array result the ABI transfers a
+For a generic owned plain list or large fixed array result the ABI transfers a
 `(nint, uint)` pair allocated by NativeMemory. Verify the fixed extent and
 address before adoption. This form transfers bytes directly, so unwritten
 elements are never read during adaptation. The generated list frees them
@@ -146,8 +146,7 @@ been written. AdoptZeroed checks the release policy and the ordinary extent
 and address checks. Zero descriptors have no claim. Unfilled storage may
 be initialized under shared part 30.
 
-Stage `providers/pointers/src/index.cs` with the shared declaration and
-rules. Its copyable handle is the supplier's closed nested value type.
+Use the C# project and declarations in `libs/pointers`. Its copyable handle is the supplier's closed nested value type.
 Pass the receiver first to the adapter and call the instance directly.
 Generic slice parameters and results carry `(nint, uint)` by value.
 A range carries only the loan. The generated adapter obtains the original
@@ -159,7 +158,7 @@ An offset preserves both. Use the same physical representation for the
 slice and heap. A read duplicates the claim. A write duplicates before
 ending the old claim, so a write from the same slot is valid. A fixed
 array used as the handle element crosses directly as its descriptor,
-unlike the borrowed range for a provider array parameter. The adapter
+including its inline bytes when present. The adapter
 still ends owned inputs. Prefix copies duplicate each initialized claim,
 and freeing the old block ends each claim including stale slots beyond
 the logical count. These are physical operations on Plain values and
@@ -202,3 +201,22 @@ implementation can still be called directly. Reject escaping a condition
 through an ordinary function value or implicit hook. Check UNSAFE01 for an
 unacknowledged call, IN10 for an unknown declaration and nested-call cases.
 Emit the checked call normally. Never infer a raw access from its condition.
+
+### Fixed arrays in source providers
+
+Use the closed physical size limit of part 2, 4096 bytes inclusive.
+An inline argument or result uses Vn<T> by value, including V0<T>.
+Larger arrays use (nint,uint), borrowed for reads and transferred on
+return. A generic method takes one additional unmanaged storage type
+parameter per fixed array occurrence, inputs in order followed by the
+result. Do not deduplicate. Substituting uint32 for T can make two
+otherwise distinct occurrences identical and cannot change CLR arity.
+Append these parameters after ordinary CLR type arguments. Count values
+remain trailing arguments. A slice has no storage type argument.
+
+This also applies to instance methods, including Packed.lanes<R>(),
+Packed.less<Mask>() and Packed.choose<Mask,R>() with their ordinary
+arguments. A constructor cannot add method type parameters. Packed uses
+the enclosing Storage parameter for an inline argument, and an overload
+taking (nint,uint) for a wide argument. The enclosing wide Packed storage
+remains nint. Select the overload by the closed argument type.

@@ -1,4 +1,5 @@
 import { assemblyInstance, className } from "./platform.js";
+import { fits, tracked } from "./stride.js";
 import { separate } from "./size.js";
 import { fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
@@ -86,7 +87,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
 // policy id, distinct from the one inside its closed CLR type.
 export function wide(program: Program, id: TypeId): boolean {
     const count = inlineCount(program, id);
-    return count !== null && count > 512;
+    return count !== null && !fits(program, program.types.argument(id, 0), count);
 }
 
 export function handleValue(program: Program, id: TypeId): Type | null {
@@ -181,7 +182,12 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     if (part === null || part.handle === "Guard" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
     const text = part.keyword === "Text";
-    let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy(part)}>`);
+    const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
+    const storage = count !== null && fits(program, element, count) ? `V${count}<${part.keyword}>` : "";
+    const block = storage.isEmpty ? `ListBlock<${part.keyword}, ${policy(part)}>` :
+        tracked(program, element) ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>` : `Fixed<${part.keyword}, ${storage}>`;
+    let result = new Type(view ? `Slice<${part.keyword}>` : block);
+    result.inlineStorage = storage;
     result.policy = part.handle === "" ? part.policy : null;
     result.textElement = text || part.textElement;
     result.elementHandle = part.handle === "" ? part.elementHandle : part.handle;

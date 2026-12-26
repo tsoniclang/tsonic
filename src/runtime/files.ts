@@ -51,6 +51,7 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.textItems) files.add("text/TextItems.cs");
     if (used.collections) {
         if (used.textItems) files.add("text/Parts.cs");
+        files.add("collections/Fixed.cs");
         files.add("collections/List.cs");
         files.add("collections/Slice.cs");
     }

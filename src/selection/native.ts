@@ -9,7 +9,7 @@ import type { Supplier } from "./names.js";
 import { fieldAt, ownStruct, inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
 import { className } from "../layout/platform.js";
 import { kindString, kindSlice } from "@types/domains/domains";
-import { unmanaged, argumentsOf, bufferResult, range, direct } from "./generic.js";
+import { unmanaged, arrayArguments, argumentsOf, bufferResult, range, direct } from "./generic.js";
 import { mutableFields, outcome, passage } from "./arguments.js";
 
 export function plainAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
@@ -26,7 +26,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     const generic = method || construct || row.application.actuals.count !== 0;
     const textLoan = method && owner !== null && platformOwner(program, owner) && sig.content.read() && program.types.kind(sig.result).same(kindString);
     if (!sig.content.owned() && !textLoan && !(generic && program.types.kind(sig.result).same(kindSlice))) return null;
-    const args = argumentsOf(program, layout, row);
+    let args = argumentsOf(program, layout, row);
     if (args === null) return null;
     const element = owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1 ?
         program.types.argument(owner, 0) : null;
@@ -44,6 +44,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
         result = new Transport(address, result.scalar, 0, result.native);
         result.conversion = "TextLoan";
     }
+    if (generic && !construct) arrayArguments(program, row, element, args);
     const target = width !== null ? result.type.keyword : result.native;
     const name = construct ? "new " + target : args.method(method ? className(row.name) : link.name);
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail);
@@ -78,7 +79,8 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             field = callback(program, layout, input.type, input.content, rule);
         }
         if (field === null || field.type.keyword === "void") return false;
-        if (field.type.block && field.conversion === "Range") {
+        if (field.conversion === "Inline" && input.content.mutable()) return false;
+        if (field.type.block && (field.conversion === "Range" || field.conversion === "Inline")) {
             if (input.content.mutable()) field.mode = "ref ";
             else if (input.content.read()) field.mode = "in ";
         }
