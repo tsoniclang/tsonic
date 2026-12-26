@@ -1,0 +1,290 @@
+{
+  "rules": [
+    {
+      "rule": "A method and another constant read the value for the current class arguments.",
+      "cases": [
+        {
+          "name": "number",
+          "source": [
+            "class Units<N extends comptime<int32>> {",
+            "    static readonly value = N + 1;",
+            "    static readonly other = Units.value * 3;",
+            "    read(): int32 { return Units.value; }",
+            "    readOther(): int32 { return Units.other; }",
+            "}",
+            "export function direct(): int32 { return new Units<2>().read() * 100 + new Units<5>().read(); }",
+            "export function through(): int32 { return new Units<2>().readOther() * 100 + new Units<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 306}, {"call": "through", "gives": 918}]
+        },
+        {
+          "name": "boolean",
+          "source": [
+            "class Flag<N extends comptime<int32>> {",
+            "    static readonly value = N === 2;",
+            "    static readonly other = !Flag.value;",
+            "    read(): int32 { return Flag.value ? 1 : 0; }",
+            "    readOther(): int32 { return Flag.other ? 1 : 0; }",
+            "}",
+            "export function direct(): int32 { return new Flag<2>().read() * 100 + new Flag<5>().read(); }",
+            "export function through(): int32 { return new Flag<2>().readOther() * 100 + new Flag<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 100}, {"call": "through", "gives": 1}]
+        },
+        {
+          "name": "text",
+          "source": [
+            "class Words<N extends comptime<int32>> {",
+            "    static readonly value = N === 2 ? \"hi\" : \"hello\";",
+            "    static readonly other = Words.value + \"!\";",
+            "    read(): string { return Words.value; }",
+            "    readOther(): string { return Words.other; }",
+            "}",
+            "export function direct(): string { return new Words<2>().read() + \":\" + new Words<5>().read(); }",
+            "export function through(): string { return new Words<2>().readOther() + \":\" + new Words<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": "hi:hello"}, {"call": "through", "gives": "hi!:hello!"}]
+        },
+        {
+          "name": "union-arm",
+          "source": [
+            "type Answer = int32 | string;",
+            "function amount(value: Answer): int32 { return is<int32>(value) ? value : 9; }",
+            "class Choice<N extends comptime<int32>> {",
+            "    static readonly value: Answer = N === 2 ? N : \"large\";",
+            "    static readonly other = amount(Choice.value) + 2;",
+            "    read(): int32 { return amount(Choice.value); }",
+            "    readOther(): int32 { return Choice.other; }",
+            "}",
+            "export function direct(): int32 { return new Choice<2>().read() * 100 + new Choice<5>().read(); }",
+            "export function through(): int32 { return new Choice<2>().readOther() * 100 + new Choice<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 209}, {"call": "through", "gives": 411}]
+        },
+        {
+          "name": "fixed-array",
+          "source": [
+            "function total(row: int32[2]): int32 { return row[0] + row[1]; }",
+            "class Pair<N extends comptime<int32>> {",
+            "    static readonly items: int32[2] = [N, N + 1];",
+            "    static readonly other = total(Pair.items) + 1;",
+            "    read(): int32 { return Pair.items[0] + Pair.items[1]; }",
+            "    readOther(): int32 { return Pair.other; }",
+            "}",
+            "export function direct(): int32 { return new Pair<2>().read() * 100 + new Pair<5>().read(); }",
+            "export function through(): int32 { return new Pair<2>().readOther() * 100 + new Pair<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 511}, {"call": "through", "gives": 612}]
+        },
+        {
+          "name": "record",
+          "source": [
+            "type Bounds = { width: int32, height: int32 };",
+            "function area(item: Bounds): int32 { return item.width * item.height; }",
+            "class Tile<N extends comptime<int32>> {",
+            "    static readonly size: Bounds = { width: N, height: N + 1 };",
+            "    static readonly other = area(Tile.size) + 1;",
+            "    read(): int32 { return area(Tile.size); }",
+            "    readOther(): int32 { return Tile.other; }",
+            "}",
+            "export function direct(): int32 { return new Tile<2>().read() * 100 + new Tile<5>().read(); }",
+            "export function through(): int32 { return new Tile<2>().readOther() * 100 + new Tile<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 630}, {"call": "through", "gives": 731}]
+        },
+        {
+          "name": "record-field",
+          "source": [
+            "class Sheet<N extends comptime<int32>> {",
+            "    static readonly item = { metrics: { width: N + 1 } };",
+            "    static readonly other = Sheet.item.metrics.width * 2;",
+            "    read(): int32 { return Sheet.item.metrics.width; }",
+            "    readOther(): int32 { return Sheet.other; }",
+            "}",
+            "export function direct(): int32 { return new Sheet<2>().read() * 100 + new Sheet<5>().read(); }",
+            "export function through(): int32 { return new Sheet<2>().readOther() * 100 + new Sheet<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 306}, {"call": "through", "gives": 612}]
+        },
+        {
+          "name": "null-arm",
+          "source": [
+            "class Maybe<N extends comptime<int32>> {",
+            "    static readonly value: int32 | null = N === 2 ? null : N;",
+            "    static readonly other = Maybe.value ?? 8;",
+            "    read(): int32 { return Maybe.value ?? 7; }",
+            "    readOther(): int32 { return Maybe.other; }",
+            "}",
+            "export function direct(): int32 { return new Maybe<2>().read() * 100 + new Maybe<5>().read(); }",
+            "export function through(): int32 { return new Maybe<2>().readOther() * 100 + new Maybe<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 705}, {"call": "through", "gives": 805}]
+        },
+        {
+          "name": "null",
+          "source": [
+            "function absent(n: int32): null { if (n === 0) throw new Error(\"zero\"); return null; }",
+            "class Missing<N extends comptime<int32>> {",
+            "    static readonly value: null = absent(N);",
+            "    static readonly other = Missing.value === null ? N + 1 : 0;",
+            "    read(): int32 { return Missing.value === null ? N : 0; }",
+            "    readOther(): int32 { return Missing.other; }",
+            "}",
+            "export function direct(): int32 { return new Missing<2>().read() * 100 + new Missing<5>().read(); }",
+            "export function through(): int32 { return new Missing<2>().readOther() * 100 + new Missing<5>().readOther(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "direct", "gives": 205}, {"call": "through", "gives": 306}]
+        }
+      ]
+    },
+    {
+      "rule": "An open caller projects the same size into a field and a result across module and package boundaries.",
+      "cases": [
+        {
+          "name": "field-and-result",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = N * 2;",
+            "    readonly row: int32[Ring.size];",
+            "    constructor() { this.row = new int32[Ring.size](); }",
+            "    copyRow(): int32[Ring.size] { return new int32[Ring.size](); }",
+            "}",
+            "function read<M extends comptime<uint32>>(): uint32 {",
+            "    const ring = new Ring<M>();",
+            "    const other = ring.copyRow();",
+            "    return ring.row.slice(0).count * 10 + other.slice(0).count;",
+            "}",
+            "export function positive(): uint32 { return read<4>(); }",
+            "export function empty(): uint32 { return read<0>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "positive", "gives": 88}, {"call": "empty", "gives": 0}]
+        },
+        {
+          "name": "imported-owner",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { Ring } from \"./ring\";",
+                "function read<M extends comptime<uint32>>(): uint32 {",
+                "    const ring = new Ring<M>();",
+                "    const other = ring.copyRow();",
+                "    return ring.row.slice(0).count * 10 + other.slice(0).count;",
+                "}",
+                "export function positive(): uint32 { return read<4>(); }",
+                "export function empty(): uint32 { return read<0>(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "ring",
+              "logical": "ring.ts",
+              "text": [
+                "export class Ring<N extends comptime<uint32>> {",
+                "    static readonly size: uint32 = N * 2;",
+                "    readonly row: int32[Ring.size];",
+                "    constructor() { this.row = new int32[Ring.size](); }",
+                "    copyRow(): int32[Ring.size] { return new int32[Ring.size](); }",
+                "}"
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "positive", "gives": 88}, {"call": "empty", "gives": 0}]
+        },
+        {
+          "name": "installed-owner",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { Ring } from \"sizes\";",
+                "function read<M extends comptime<uint32>>(): uint32 {",
+                "    const ring = new Ring<M>();",
+                "    const other = ring.copyRow();",
+                "    return ring.row.slice(0).count * 10 + other.slice(0).count;",
+                "}",
+                "export function positive(): uint32 { return read<4>(); }",
+                "export function empty(): uint32 { return read<0>(); }"
+              ]
+            },
+            {
+              "instance": "sizes",
+              "module": "ring",
+              "logical": "index.ts",
+              "text": [
+                "export class Ring<N extends comptime<uint32>> {",
+                "    static readonly size: uint32 = N * 2;",
+                "    readonly row: int32[Ring.size];",
+                "    constructor() { this.row = new int32[Ring.size](); }",
+                "    copyRow(): int32[Ring.size] { return new int32[Ring.size](); }",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "sizes", ["sizes", "ring"]]],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "positive", "gives": 88}, {"call": "empty", "gives": 0}]
+        }
+      ]
+    },
+    {
+      "rule": "Reading a union arm keeps its type whether or not another function mentions the same type.",
+      "cases": [
+        {
+          "name": "arm-without-helper",
+          "source": [
+            "class C<N extends comptime<int32>> {",
+            "    static readonly x: int32 | string = N;",
+            "    read(): int32 { return is<int32>(C.x) ? 1 : 0; }",
+            "}",
+            "export function run(): int32 { return new C<2>().read() + new C<5>().read(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "arm-with-unused-helper",
+          "source": [
+            "function amount(x: int32 | string): int32 { return is<int32>(x) ? x : 9; }",
+            "class C<N extends comptime<int32>> {",
+            "    static readonly x: int32 | string = N;",
+            "    read(): int32 { return is<int32>(C.x) ? 1 : 0; }",
+            "}",
+            "export function run(): int32 { return new C<2>().read() + new C<5>().read(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    }
+  ]
+}
