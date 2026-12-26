@@ -3,9 +3,8 @@
 Shared sources under `spec/current/lld/target-access/` are
 [27-attributes.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md), [28-access.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md), [29-simd.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) and [30-memory.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md).
 
-The four additions belong to this release. They depend on shared specification,
-Core and reader changes. Until the shared contract is present, existing safe
-operations retain their checks. Unsupported new operations stop at selection
+The C# backend is under development. It consumes the shared Core and
+reader contracts. Ordinary accesses retain their checks. Unsupported new operations stop at selection
 with `CSHARP_UNSUPPORTED`. Never recognize one by spelling or file name.
 The C# compiler consumes the same closed rows in every application and provider.
 
@@ -90,7 +89,7 @@ unrepresentable placements and absence of runtime attribute calls.
 ## 3. CPU vectors
 
 The C# native files of `@tsonic/simd`, `@tsonic/memory` and
-`@tsonic/pointers` stay in this worktree until provider integration.
+`@tsonic/pointers` are staged separately until provider integration.
 Use the one shared vector type, lane count, element type and ordinary operation
 identities. Reuse `gpu:core` names where semantics coincide. Select a fixed
 `System.Runtime.Intrinsics` representation when width, lane order and operation

@@ -1,11 +1,11 @@
 # C# and the shared specification
 
-Design cross-check on 26 December 2026 against
-[the GPU branch at 10b3575b7](https://github.com/tsoniclang/tsonic/tree/10b3575b7d708dbb36c68d05aa09c5f2314d20a3/spec/current).
-The [high-level design](HLD.md) gives the division of responsibility.
-This table identifies the owner of each behavior and the evidence to
-collect. It is a design review. Implementation and test evidence are
-still outstanding.
+This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/main/spec/current)
+to the [target design](HLD.md). The backend is under development.
+Each row describes a requirement.
+Shared language checks apply to all targets. A native operation also
+needs a provider for the selected target. A design entry alone does
+not establish that an operation is available.
 
 ## Shared boundaries
 
@@ -35,7 +35,7 @@ operation during construction uses the temporary unsupported code only.
 | 11 Interface | Project, source ids, compiler demand and answer protocol, diagnostics and immutable result | [1](lld/01-output.md), [6](lld/06-libraries.md), [7](lld/07-command.md). Preserve module and package identity, missing answers and UTF-16 source coordinates. |
 | 12 Cases | Inputs, outcomes, runner, generated programs and whole-project comparison | [8](lld/08-tests.md). Provide the target adapter. Include every case and the shared comparison logic. |
 | 13 Modules | File selection, import names, headers, re-exports, access, reach and package rules | [6](lld/06-libraries.md), [7](lld/07-command.md). Use shared npm discovery and project references for native dependencies, inspect reached native files, check package grouping and output isolation. |
-| 14 Descriptions | Declared facts for operations and types, native obligations, omissions and preconditions | [6](lld/06-libraries.md). Inspect real metadata. Verify selected overload and assembly, implicit uses, callbacks, spans, options, tuples and records of outputs. |
+| 14 Descriptions | Declared facts for operations and types, native obligations, omissions and preconditions | [6](lld/06-libraries.md) and [10](lld/10-target-access.md). Check the condition on the selected interface method independently of the implementation. Inspect real metadata. Verify selected overload and assembly, implicit uses, callbacks, spans, options, tuples and records of outputs. |
 | 15 Iteration and async | `Indexed`, sequences, async entry and arrows, background statements, `Unknown` and error text | [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md), [6](lld/06-libraries.md). Check close before first use, step failure, nested tasks and exact unboxing. |
 | 16 Libraries | `js:`, `node:`, ordinary providers, ambient resolution and export limits | [Libraries](../libraries.md). Compare both scopes, direct and ambient clients, JSON as a package and deliberate platform differences. |
 | 17 Arrays | Extents, `Index`, growable and fixed storage, parts, exchange, spread and split | [2](lld/02-values.md), [6](lld/06-libraries.md). Test capacity, mixed ownership, bounds and visible array identity. A full native block still needs conversion. |
@@ -47,6 +47,11 @@ operation during construction uses the temporary unsupported code only.
 | 23 Code | Checked construction, generated function and origin, bound names | [4](lld/04-functions.md). Use reached closed bodies. Exercise generated JSON readers. No runtime compiler. |
 | 24 Native targets | Shared reach, outside suppliers, calls, lifetime, release, ownership, Unicode and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
 | 25 Kernels | Device legality, binding, uniformity, fixed functions, captures, guards, access paths and element checks | [9](lld/09-kernels.md). Validate shader restrictions, dynamic aliases, first error, later use of failed projections, device reuse and host-only selection. |
+| [26 WGSL](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/26-wgsl.md) | Optional translation for the C# and Rust designs. | [Part 9](lld/09-kernels.md) supplies the provider profile and validates the resulting shader. Translation is planned. |
+| [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
+| [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
+| [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
+| [30 Memory](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
 
 ## Outstanding alignment
 

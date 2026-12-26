@@ -88,7 +88,7 @@ generated code in a single project. Only the user owns project files.
 * `attr` precedes its subject and carries only compile-time metadata.
   Readers supply library attributes. CPU vectors use closed fixed layouts.
   Unfilled storage, pointers and custom allocators need the corresponding
-  shared permission. All four additions are planned for this release.
+  shared permission. These are requirements for the C# backend under development.
 
 ## 4. Native forms and necessary differences
 

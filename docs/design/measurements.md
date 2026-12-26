@@ -10,7 +10,6 @@ These measurements answer three questions before the design is written: whether 
 - **A time** is that of one operation, or of one element where the row says so. Each case runs once to warm up and then nine times, if the section does not say otherwise. The tables have the median. Where the best run differs by more than a quarter, both are given. Differences below 15% say nothing.
 - **Bytes** are what the collector gave out for one operation.
 - **Programs.** Written by hand in the form that a backend would write. They are not output of a compiler. They are not in the repository.
-- **Date.** 2026-12-26.
 
 ## 2. Loans: the three reasons for IL
 
@@ -339,7 +338,7 @@ A file of 96,007 lines with 3,000 functions, each with a list, a loop, checks, a
 
 ## 14. Synchronous producer choice
 
-On 2026-12-26, one isolated .NET 11.0.0 JIT probe on Linux x64 used
+One isolated .NET 11.0.0 JIT probe on Linux x64 used
 SDK 11.0.100, optimization on, `runtime-async=on`, tiered compilation off,
 one pinned CPU and ordinary shared machine load. Each implementation
 yielded `int32` values 0 through 9,999,999. Both sums were 49,999,995,000,000.
