@@ -132,3 +132,55 @@ export function area(): uint32 {
 ```
 
 A failure during mandatory evaluation is reported at compile time. An ordinary run-time calculation that can fail keeps its usual [error handling](../errors/throwing.md).
+
+## Give a number limits
+
+The two limits belong to the type. The constructor checks the number
+against both limits. A value equal to either limit also fails.
+
+```ts {file="seats.ts" call="total()" gives="40"}
+class Between<Low extends comptime<int32>, High extends comptime<int32>> {
+    readonly value: int32;
+
+    constructor(value: int32) {
+        if (value <= Low || value >= High) {
+            throw new Error(`${value} is not between ${Low} and ${High}`);
+        }
+        this.value = value;
+    }
+}
+
+function seats(x: Between<12, 32>): int32 { return x.value * 2; }
+
+export function total(): int32 {
+    return seats(new Between<12, 32>(20));
+}
+```
+
+Without `comptime` the constructor throws when the program runs if
+the number is outside the limits. Ask for the value at compile time
+to report a bad constant during compilation.
+
+```ts {file="limits.ts" refused="CONST04"}
+class Between<Low extends comptime<int32>, High extends comptime<int32>> {
+    readonly value: int32;
+
+    constructor(value: int32) {
+        if (value <= Low || value >= High) {
+            throw new Error(`${value} is not between ${Low} and ${High}`);
+        }
+        this.value = value;
+    }
+}
+
+function known(): int32 { return new Between<12, 32>(40).value; }
+
+export function total(): int32 {
+    return comptime(known());
+}
+```
+
+```errors
+return comptime(known());
+       ^ CONST04 found Throw A required compile-time evaluation failed. 40 is not between 12 and 32
+```
