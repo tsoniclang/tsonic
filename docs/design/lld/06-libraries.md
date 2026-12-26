@@ -100,7 +100,7 @@ id as `render.ts`.
 4. Read PE sections and CLI metadata tables with bounds on lengths, offsets,
    nesting and references. Index public names first. Read requested members,
    constructors, bases, bounds, signatures and their referenced types to
-   closure. Charge bytes and work to the shared request limits. Never run a
+   closure. Charge bytes and work to the C# reader's limits. Never run a
    type initializer, attribute constructor, analyzer or generator.
 5. Intern a type by assembly identity, namespace, containing types, metadata
    name and arity. Add member kind, static/instance, name, generic arity,
@@ -308,10 +308,9 @@ member independently of the rest of its type.
 Select public names before reading member signatures. The command passes
 the selected names and member spellings and applies the returned facts,
 references and omissions. Keep native links outside the shared answer.
-The project owns the byte and work budgets for all its assemblies.
-The bootstrap limits the graph to 512 MiB of assembly images and
-16,777,216 index and member work units until shared request budgets
-are available. Coalesce all uses of one namespace before publication,
+The [reader](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#2-the-interface)
+limits the graph for the whole project to 512 MiB of assembly images
+and 16,777,216 index and member work units. Coalesce all uses of one namespace before publication,
 describe a referenced type only once by assembly identity and use
 `refer` for its type-only imports. Keep provider paths for build inputs.
 

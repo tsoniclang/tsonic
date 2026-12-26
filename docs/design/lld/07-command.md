@@ -1,9 +1,10 @@
 # 7. Command, settings and installation
 
-This is the contract for the planned backend. Its command is `tsonic-csharp`.
+The public command is `tsonic`. The launcher selects the planned C# backend
+with `tsonic build csharp` or the project's targets. `tsonic-csharp` is its native executable.
 The shared [command](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md)
 owns the arguments, project, diagnostics and replacement of output. The npm
-distribution below follows the launcher proposal. Package contents and
+distribution below uses its host table. Package contents and
 minimum system versions still require a release check.
 
 ## 1. Installing and building
@@ -168,7 +169,7 @@ errors are launcher errors before Tsonic checks source.
 
 ## 5. Distribution
 
-The planned shared launcher selection covers `@tsonic/csharp-linux-x64`
+The planned C# packages for the shared host table are `@tsonic/csharp-linux-x64`
 (Linux x64, glibc) or `@tsonic/csharp-darwin-arm64` (macOS, Apple silicon).
 Linux ARM64 is planned. Add it only after host validation and a new row in
 the same table. No Intel macOS package. The package `@tsonic/csharp` names
@@ -190,9 +191,9 @@ emitter and command for a working host compiler. Build the same inputs again
 with this target and publish the command with NativeAOT. The new command
 must reproduce its generated C# sources and diagnostics from the same
 inputs. [Part 8](08-tests.md) defines comparison, packing and installation
-checks. No native binary is claimed to exist here. The local launcher currently
-enables only Linux x64. macOS arm64 requires shared launcher enablement and
-host validation.
+checks. The shared launcher already selects Linux x64 and macOS on Apple silicon.
+The C# packages still need self-build and validation on each host.
+See the [compiler build plan](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands).
 
 Run `node scripts/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer

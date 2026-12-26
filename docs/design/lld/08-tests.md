@@ -177,8 +177,8 @@ machine or approve a storage policy from one run.
 
 Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
-inputs, checks, failure behavior and observed result. Target a median time
-ratio (generated / handwritten) of at most 1.10. A case may specify up to
+inputs, checks, failure behavior and observed result. Apply the [shared cost rule](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target).
+Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
 1.50 only with its reason beside the limit. A result above the applicable
 limit is a defect. Preserve correctness, specification conformance and
 readability. Account for temporary owners and inspect the emitted hot loop.
@@ -191,7 +191,9 @@ matching `Hand.cs` next to each `main.ts`. Select the generated probe by
 its source line. Fail if the binding is missing or ambiguous. The driver
 compiles both sides into one Release application with tiering disabled.
 It first compares results, warms both methods, then alternates order in
-11 pairs and prints repeat count, raw ticks and median of paired ratios.
+15 pairs. Print the repeat count and raw ticks for each pair. Divide the
+best generated time by the best handwritten time, even when they occur
+in different pairs.
 List spread measurements include setup and consumption on both sides.
 Treat them as whole operations. Inspect the spread itself separately
 before drawing conclusions about bandwidth. The fixture for ordinal

@@ -152,7 +152,13 @@ scope and platform exclusions of [each library](../libraries.md).
 No test, binary, package or supported-hardware result is implied by this
 design.
 
-## 7. Contracts shared with the command and libraries
+## 7. Target access
+
+The [shared launcher](lld/07-command.md) selects native commands on Linux x64
+and macOS on Apple silicon. The C# binary packages still require validation.
+The [task design](lld/05-tasks-and-threads.md) uses .NET 11 async.
+A background call transfers ownership to the thread. Closing a named task
+signals its innermost wait so finalizers run before control leaves the task.
 
 [Part 10](lld/10-target-access.md) applies the shared rules for
 [typed attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md),
