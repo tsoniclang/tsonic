@@ -335,6 +335,10 @@ export function main():void {
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
 
+function projectedReader(code) {
+    return code.split("internal static bool ").map(part => part.split("\n    }")[0]).find(part => part.includes(".Tag is"));
+}
+
 test("read projections lend named unions and scalar arguments while explicit copies stay owned", () => {
     const cwd = mkdtempSync(join(tmpdir(), "projected reads "));
     application(cwd);
@@ -354,13 +358,10 @@ export function main(): void {
 }`);
     invoke(cwd,"build",0);
     const code = moduleSource(cwd);
-    const reader = code.split("internal static bool ").find(body => body.split("\n    }")[0].includes(".Tag is"));
-    assert.ok(reader);
-    const method = reader.split("\n    }")[0];
+    const method = projectedReader(code);
     assert.match(method,/ = ref v0\.f1;/);
     assert.equal(method.match(/\bv0\.f0\b/g)?.length, 1);
     assert.match(method,/\bF\d+\(in v0\.f0\)/);
-    assert.doesNotMatch(method,/ = ref v0\.f0;/);
     assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
     assert.match(code,/v0\.f0\.Copy\(\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
@@ -414,10 +415,7 @@ export function main(): void {
     if (a.same(b)) throw new Error("bad");
 }`);
     invoke(cwd,"build",0);
-    const code = moduleSource(cwd);
-    const reader = code.split("internal static bool ").find(body => body.split("\n    }")[0].includes(".Tag is"));
-    assert.ok(reader);
-    const method = reader.split("\n    }")[0];
+    const method = projectedReader(moduleSource(cwd));
     assert.equal(method.match(/ = ref v\d+\.As<T\d+>\(\);/g)?.length,2);
     assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
