@@ -1,3 +1,4 @@
+import { localField } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -158,13 +159,13 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
         const id = forms.program.rows.fields.at(forms.program.rows.pool.at(rows, j)).type;
         const type = valueType(tree, forms, id);
         if (type === null) return null;
-        const field = side.input ? tree.expressions.add(new Field(source, j))
+        const field = side.input ? tree.expressions.add(new Field(source, localField(j)))
             : tree.expressions.add(new NativeField(source, i, parts.range));
         const child = rowAt(parts.items, parts.range ? 0 : i);
         const part = convert(tree, forms, field, child, new Side(id, type, side.input));
         if (part === null) return null;
         if (side.input) args.append(part);
-        else fields.append(tree.initializers.add(new Initializer(j, part)));
+        else fields.append(tree.initializers.add(new Initializer(localField(j), part)));
     }
     const values = tree.expressions.run(args);
     const initializers = tree.initializers.run(fields);

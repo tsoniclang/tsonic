@@ -301,3 +301,20 @@ test("a closed record of integers meets a native static bound", () => {
     api.linkActual(options, 0, 0, "'static");
     assert.equal(api.emitRust(checked.program, options).diagnostic, null);
 });
+
+test("native value fields keep their Rust spelling through projection", () => {
+    const edge = input("edge", "export declare class Pair implements ImplicitlyCopyable { type_: int32; }");
+    edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "value" } }];
+    const entry = input("entry", 'import { Pair } from "./edge"; export function run(x: Pair): int32 { return x.type_; }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkClass(options, "edge#Pair", "native::Pair");
+    api.linkField(options, "edge#Pair", "type_", "type");
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    assert.ok(project.files.some(file => file.text.includes(".r#type")));
+    api.linkField(options, "edge#Pair", "type_", "other");
+    assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
+});

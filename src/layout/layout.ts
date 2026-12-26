@@ -3,6 +3,7 @@ import type { IdList } from "@base/identity/list";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
+import type { FieldName } from "./class.js";
 import type { List } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { move, type owned, type uint32 } from "@platform/core";
@@ -31,6 +32,7 @@ export class Layout {
     private readonly slices: Uint32Vector;
     sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
 
+    readonly fields: List<FieldName>;
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
@@ -40,7 +42,8 @@ export class Layout {
     readonly owners: SharedOwners;
     readonly releasing: Releasing;
 
-    constructor(program: Program, attributes: owned<List<Mark>>, test: boolean, deliveries: IdList<DeliveryKey>) {
+    constructor(program: Program, attributes: owned<List<Mark>>, test: boolean, deliveries: IdList<DeliveryKey>, fields: owned<List<FieldName>>) {
+        this.fields = move(fields);
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
             const row = program.rows.deliveries.at(deliveries.at(i));

@@ -146,20 +146,20 @@ export class Minus implements ImplicitlyCopyable {
 
 export class Field implements ImplicitlyCopyable {
     readonly object: Id<Expression>;
-    readonly position: uint32;
+    readonly name: string;
 
-    constructor(object: Id<Expression>, position: uint32) {
+    constructor(object: Id<Expression>, name: string) {
         this.object = object;
-        this.position = position;
+        this.name = name;
     }
 }
 
 export class Initializer implements ImplicitlyCopyable {
-    readonly position: uint32;
+    readonly name: string;
     readonly value: Id<Expression>;
 
-    constructor(position: uint32, value: Id<Expression>) {
-        this.position = position;
+    constructor(name: string, value: Id<Expression>) {
+        this.name = name;
         this.value = value;
     }
 }
@@ -435,12 +435,12 @@ export class Dispatch implements ImplicitlyCopyable {
 export class Projection implements ImplicitlyCopyable {
     readonly tag: Tag;
     readonly boxed: boolean;
-    readonly position: uint32;
+    readonly name: string;
 
-    constructor(tag: Tag, boxed: boolean, position: uint32) {
+    constructor(tag: Tag, boxed: boolean, name: string) {
         this.tag = tag;
         this.boxed = boxed;
-        this.position = position;
+        this.name = name;
     }
 }
 

@@ -1,3 +1,4 @@
+import { localField } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
@@ -108,7 +109,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach:
         const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
         if (!is<FieldPart>(part)) return unsupported("RUST", "non-field release", site);
         if (!layout.releasing.has(part.type)) continue;
-        const value = tree.expressions.add(new Field(receiver, part.position));
+        const value = tree.expressions.add(new Field(receiver, localField(part.position)));
         body.append(tree.addStatement(layout.releasing.throws(part.type) ? new Attempt(value, false) : new Destroy(value, false)));
     }
     return new Cleanup(tree.block(body), layout.releasing.throws(type), false);

@@ -8,7 +8,7 @@ import type { Block } from "@core/storage/block";
 import { FieldStep } from "@core/storage/place";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { identity, structPath } from "../../layout/class.js";
+import { fieldName, identity, structPath } from "../../layout/class.js";
 import { Initializer, ObjectValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -43,7 +43,7 @@ export function literal(tree: mut<Tree>, frame: Frame, program: Program, code: V
         if (!is<FieldStep>(field)) return null;
         const value = taken(tree, frame, program, write.value);
         if (value === null) return null;
-        values.append(tree.initializers.add(new Initializer(field.position, value)));
+        values.append(tree.initializers.add(new Initializer(fieldName(program, frame.layout.fields, begin.type, field.position), value)));
     }
     const last = fields.count + 1;
     const end = code.body.rows.operations.at(code.body.rows.operation(start, last)).operation;

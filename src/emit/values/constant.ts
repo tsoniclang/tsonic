@@ -1,3 +1,4 @@
+import { decimal } from "../../platform/format.js";
 import type { Program } from "@program/rows/program";
 import { IdList } from "@base/identity/list";
 import type { ModuleConstantKey } from "@core/storage/key";
@@ -16,7 +17,7 @@ import { kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
-import { identity, structPath } from "../../layout/class.js";
+import { fieldName, identity, structPath } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
 import { type Expression, Filled, Initializer, ObjectValue, Optional, TextValue, Vector } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
@@ -64,7 +65,7 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
         const value = constant(tree, forms, program.rows.pool.at(row.components, i));
         if (value === null) return null;
         if (sequence) values.append(value);
-        else fields.append(tree.initializers.add(new Initializer(i, value)));
+        else fields.append(tree.initializers.add(new Initializer(fieldName(program, forms.layout.fields, row.type, i), value)));
     }
     if (sequence) {
         const items = tree.expressions.run(values);
@@ -95,7 +96,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
             const change = program.rows.changes.at(program.rows.pool.at(row.changes, i));
             const value = constant(tree, forms, change.value);
             if (value === null) return null;
-            changes.append(tree.initializers.add(new Initializer(change.position, value)));
+            changes.append(tree.initializers.add(new Initializer(decimal(change.position), value)));
         }
     }
     const run = tree.initializers.run(changes);

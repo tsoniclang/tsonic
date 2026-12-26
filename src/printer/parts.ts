@@ -69,7 +69,7 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     else {
         for (let i: uint32 = 0; i < row.named.count; i += 1) {
             const target = tree.destinations.at(tree.destinations.item(row.named, i));
-            assign(out, tree, target.target, concat("source.field", decimal(target.position)));
+            assign(out, tree, target.target, concat("source.", target.field));
         }
     }
     out.depth -= 1;

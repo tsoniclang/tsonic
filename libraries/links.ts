@@ -16,6 +16,7 @@ export class Fact {
 
 export class Link {
     path: string;
+    fields: { source: string, native: string }[];
     conversions: string[];
     bounds: string[];
     inputs: string[];
@@ -30,6 +31,7 @@ export class Link {
 
     constructor(path: string) {
         this.path = path;
+        this.fields = [];
         this.conversions = [];
         this.bounds = [];
         this.inputs = [];
@@ -45,6 +47,7 @@ export class Link {
 
     copy(): Link {
         let link = new Link(this.path);
+        for (const field of this.fields) link.fields.add({ source: field.source, native: field.native });
         for (const value of this.conversions) { link.conversions.add(value); }
         for (const value of this.bounds) { link.bounds.add(value); }
         for (const value of this.inputs) { link.inputs.add(value); }

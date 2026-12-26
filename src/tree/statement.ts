@@ -293,10 +293,12 @@ export class Pair implements ImplicitlyCopyable {
 }
 
 export class Destination implements ImplicitlyCopyable {
+    readonly field: string;
     readonly position: uint32;
     readonly target: Id<Binding>;
     readonly next: Id<Expression> | null;
-    constructor(position: uint32, target: Id<Binding>, next: Id<Expression> | null) {
+    constructor(position: uint32, target: Id<Binding>, next: Id<Expression> | null, field: string) {
+        this.field = field;
         this.next = next;
         this.position = position;
         this.target = target;

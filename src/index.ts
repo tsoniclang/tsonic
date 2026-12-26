@@ -3,6 +3,7 @@ import { type ExternalSite, type ExternalType, externalSites, externalTypes } fr
 import { move, invalidRange, isUint32, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { emitProject, type RustEmission } from "./project/emission.js";
+import { FieldName } from "./layout/class.js";
 import { TypeBound } from "./selection/arguments.js";
 import { validPath } from "./selection/links.js";
 import { RustOptions } from "./selection/options.js";
@@ -20,6 +21,10 @@ export function emitRust(program: Program, options: RustOptions): RustEmission {
 
 export function externals(program: Program): List<ExternalSite> { return externalSites(program); }
 export function externalClasses(program: Program): List<ExternalType> { return externalTypes(program); }
+
+export function linkField(options: mut<RustOptions>, id: string, source: string, native: string): void {
+    appendRow(options.fields, new FieldName(id, source, native));
+}
 
 export function linkClass(options: mut<RustOptions>, id: string, path: string): void {
     options.classes.begin(id, path);

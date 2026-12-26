@@ -1,3 +1,5 @@
+import type { FieldName } from "../layout/class.js";
+import { createList, type List } from "@platform/list";
 import { Bounds } from "./arguments.js";
 import { Markers } from "../layout/attributes.js";
 import { Links } from "./links.js";
@@ -10,6 +12,7 @@ import type { Entry } from "@program/rows/boundary";
 export class RustOptions {
     entries: IdList<Entry>;
     bounds: Bounds;
+    fields: List<FieldName>;
     classes: Links;
     links: Links;
     markers: Markers;
@@ -19,6 +22,7 @@ export class RustOptions {
         this.bounds = new Bounds();
         this.test = false;
         this.markers = new Markers();
+        this.fields = createList<FieldName>();
         this.classes = new Links();
         this.links = new Links();
         this.entries = new IdList<Entry>();

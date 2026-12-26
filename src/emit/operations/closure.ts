@@ -1,3 +1,4 @@
+import { localField } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { OperationId, OperationRow } from "@core/operations/operation";
@@ -54,7 +55,7 @@ export class Closures {
             const field = code.body.rows.captures.at(code.body.rows.pool.at(row.captures, i));
             const input = taken(tree, frame, program, field.value);
             if (input === null) return null;
-            fields.append(tree.initializers.add(new Initializer(i, input)));
+            fields.append(tree.initializers.add(new Initializer(localField(i), input)));
         }
         const name = environmentName(row.body);
         const run = tree.initializers.run(fields);

@@ -1,3 +1,4 @@
+import { localField } from "../../layout/class.js";
 import type { Releasing } from "@program/targets/releasing";
 import { IdList } from "@base/identity/list";
 import type { ClosureId } from "@core/storage/key";
@@ -41,7 +42,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
             continue;
         }
         if (!forms.layout.releasing.has(slot.type)) continue;
-        const field = tree.expressions.add(new Field(receiver, index));
+        const field = tree.expressions.add(new Field(receiver, localField(index)));
         actions.append(tree.addStatement(forms.layout.releasing.throws(slot.type) ? new Attempt(field, false) : new Destroy(field, false)));
     }
     const run = tree.types.run(fields);

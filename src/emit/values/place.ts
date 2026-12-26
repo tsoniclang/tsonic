@@ -1,3 +1,4 @@
+import { fieldName } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
@@ -74,7 +75,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const fields = program.rows.fieldsOf(type);
             if (fields === null) return null;
             content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
-            value = tree.expressions.add(new Field(value, step.position));
+            value = tree.expressions.add(new Field(value, fieldName(program, frame.layout.fields, type, step.position)));
         } else if (is<EntryStep>(step)) {
             const selected = entry(tree, frame, step, value, access.write);
             if (selected === null) return null;

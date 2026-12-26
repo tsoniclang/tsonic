@@ -1,3 +1,4 @@
+import { fieldName } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { Unpack, type UnpackList } from "@core/operations/parts";
@@ -15,15 +16,15 @@ import { taken } from "../slots/operand.js";
 export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Unpack | UnpackList): Decompose | null {
     const owner = taken(tree, frame, program, row.value);
     if (owner === null) return null;
+    const type = code.body.rows.slots.at(row.value).type;
     let named = new IdList<Destination>();
     if (is<Unpack>(row)) {
         for (let i: uint32 = 0; i < row.parts.count; i += 1) {
             const slot = code.body.rows.pool.at(row.parts, i);
-            named.append(tree.destinations.add(new Destination(i, frame.name(slot), null)));
+            named.append(tree.destinations.add(new Destination(i, frame.name(slot), null, fieldName(program, frame.layout.fields, type, i))));
         }
         return new Decompose(owner, tree.destinations.run(named), null, 0);
     }
-    const type = code.body.rows.slots.at(row.value).type;
     const element = program.types.argument(type, 0);
     const empty = tree.expressions.run(new IdList<Expression>());
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
@@ -31,7 +32,7 @@ export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         const output = code.body.rows.slots.at(part.slot).type;
         const next = tree.expressions.add(new Builtin("items.next", empty, false));
         const value = row.count === null ? null : lift(tree, new Forms(program, frame.layout), element, output, next);
-        named.append(tree.destinations.add(new Destination(part.position, frame.name(part.slot), value)));
+        named.append(tree.destinations.add(new Destination(part.position, frame.name(part.slot), value, "")));
     }
     const count = row.count;
     const skipped = row.others.skipped;

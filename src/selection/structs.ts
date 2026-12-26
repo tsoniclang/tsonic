@@ -1,6 +1,9 @@
+import { findUnits } from "@platform/strings";
+import type { FieldName } from "../layout/class.js";
+import type { ClassLayout } from "@core/storage/layout";
 import { validPath, type Links } from "./links.js";
 import { siteOf, Refusal } from "@program/targets/refusal";
-import { appendRow, createList, type List, rowAt } from "@platform/list";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -77,7 +80,7 @@ export class OutputStructs {
         this.expand(program);
     }
 
-    resolve(this: mut<OutputStructs>, program: Program, classes: Links): Refusal | null {
+    resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>): Refusal | null {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
             const layout = program.rows.classLayout(this.types.at(i));
             const id = layout === null ? null : layout.form.external;
@@ -88,6 +91,9 @@ export class OutputStructs {
             const link = classes.find(id);
             if (link === null || !validPath(link.path)) {
                 return new Refusal("RUST_LINK", "Expected exactly one native type path for this class", siteOf(program, layout.origin));
+            }
+            if (!members(program, layout, id, fields)) {
+                return new Refusal("RUST_LINK", "Invalid native field name or repeated mapping", siteOf(program, layout.origin));
             }
             appendRow(this.native, link.path);
         }
@@ -180,4 +186,22 @@ export function requirement(program: Program, layout: InterfaceLayout, position:
         return instance.signature;
     }
     return null;
+}
+
+function members(program: Program, layout: ClassLayout, id: string, fields: List<FieldName>): boolean {
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        const source = program.rows.fields.at(program.rows.pool.at(layout.fields, i)).name;
+        let name = source;
+        let mapped = false;
+        for (let j: uint32 = 0; j < rowCount(fields); j += 1) {
+            const field = rowAt(fields, j);
+            if (field.owner !== id || field.source !== source) continue;
+            if (mapped) return false;
+            name = field.native;
+            mapped = true;
+        }
+        if (!validPath(name) || findUnits(name, ":", 0) !== null || name === "_" ||
+            name === "self" || name === "Self" || name === "crate" || name === "super") return false;
+    }
+    return true;
 }

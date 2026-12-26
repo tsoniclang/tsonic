@@ -114,8 +114,8 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
 function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
     if (is<Field>(row)) {
         expression(out, tree, row.object);
-        out.text(".field");
-        out.text(decimal(row.position));
+        out.text(".");
+        out.text(row.name);
         return;
     }
     out.text(row.name);
@@ -125,8 +125,7 @@ function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         if (i !== 0) out.text(", ");
         const field = tree.initializers.at(tree.initializers.item(row.fields, i));
-        out.text("field");
-        out.text(decimal(field.position));
+        out.text(field.name);
         out.text(": ");
         expression(out, tree, field.value);
     }
@@ -146,7 +145,7 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     for (let i: uint32 = 0; i < row.changes.count; i += 1) {
         const change = tree.initializers.at(tree.initializers.item(row.changes, i));
         out.text("; array[");
-        out.text(decimal(change.position));
+        out.text(change.name);
         out.text("] = ");
         expression(out, tree, change.value);
     }
@@ -371,8 +370,8 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
         if (is<Lent>(tree.expressions.at(row.owner))) out.text("(*arm.as_ptr())");
         else if (field.boxed) out.text(row.write ? "(*arm.payload_mut())" : "(*arm.payload())");
         else out.text("arm");
-        out.text(".field");
-        out.text(decimal(field.position));
+        out.text(".");
+        out.text(field.name);
         out.text(", ");
     }
     out.text("_ => unreachable!() }))");

@@ -2,6 +2,7 @@ import type { Entry } from "@program/rows/boundary";
 import type { Export } from "../tree/item.js";
 import { printType } from "../printer/types.js";
 import { Writer } from "../printer/writer.js";
+import type { FieldName } from "../layout/class.js";
 import { checkArguments } from "../selection/arguments.js";
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -60,7 +61,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const links = resolveLinks(program, reach, options.links);
     if (is<Refusal>(links)) return refused(links);
     let structs = new OutputStructs(program, reach);
-    const problem = structs.resolve(program, options.classes);
+    const problem = structs.resolve(program, options.classes, options.fields);
     if (problem !== null) return refused(problem);
     const conflict = checkSymbols(program, reach);
     if (conflict !== null) return refused(conflict);
@@ -127,7 +128,12 @@ function plan(program: Program, options: RustOptions, structs: OutputStructs, re
         if (is<Refusal>(mark)) return mark;
         appendRow(attributes, mark);
     }
-    const layout = new Layout(program, move(attributes), options.test, structs.deliveries);
+    let fields = createList<FieldName>();
+    for (let i: uint32 = 0; i < rowCount(options.fields); i += 1) {
+        const field = rowAt(options.fields, i);
+        appendRow(fields, field);
+    }
+    const layout = new Layout(program, move(attributes), options.test, structs.deliveries, move(fields));
     const bound = checkArguments(program, layout, reach, structs, options.bounds);
     if (bound !== null) return bound;
     return move(layout);

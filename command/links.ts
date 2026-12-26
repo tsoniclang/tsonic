@@ -18,7 +18,7 @@ import { closeLink, compareAt, Declaration, installed, Match } from "../librarie
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
-import { externalClasses, linkClass, linkMarker, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
+import { externalClasses, linkClass, linkField, linkMarker, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
 
 export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
     const entries = selectExports(program, options);
@@ -42,6 +42,7 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
         const link = reader.find(site.id);
         if (link === null) continue;
         linkClass(options, site.id, link.path);
+        for (const field of link.fields) linkField(options, site.id, field.source, field.native);
         for (const bound of link.bounds) {
             for (let j: uint32 = 0; j < link.parameters.count; j += 1) {
                 const at = bound.start.after(link.parameters[j] + ":");
