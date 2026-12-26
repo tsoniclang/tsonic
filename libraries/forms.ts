@@ -1,0 +1,72 @@
+import { Type } from "./metadata/signatures";
+import { simple } from "./identity";
+
+export function scalar(name: string): string {
+    const native: string[] = ["Void","Boolean","Char","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64",
+        "Half","Single","Double","IntPtr","UIntPtr","String","Object"];
+    const forms: string[] = ["void","boolean","uint16","int8","uint8","int16","uint16","int32","uint32","int64","uint64",
+        "float16","float32","float64","int64","uint64","string","Unknown"];
+    for (let i: uint32 = 0; i < native.count; i += 1) {
+        if ("System." + native[i] === name) { return forms[i]; }
+    }
+    return "";
+}
+
+export class Form {
+    text: string;
+    conversion: string;
+    reference: boolean;
+    constructor(text: string, conversion: string, reference: boolean) {
+        this.text = text;
+        this.conversion = conversion;
+        this.reference = reference;
+    }
+}
+
+export function project(type: Type, output: boolean, nullable: uint32): Form {
+    let value = plain(type, output);
+    if (value.reference && (nullable === 2 || output && nullable !== 1)) { value.text += " | null"; }
+    if (type.reference && output && (value.reference || scalar(type.name).isEmpty)) {
+        throw new Error("No stable origin for a returned reference");
+    }
+    return move(value);
+}
+
+function plain(type: Type, output: boolean): Form {
+    const name = type.name;
+    const basic = scalar(name);
+    if (!basic.isEmpty) {
+        if (basic === "string") { return new Form(basic, "text", true); }
+        if (basic === "Unknown") { return new Form(basic, "box", true); }
+        return new Form(basic, "direct", false);
+    }
+    let args: string[] = [];
+    let conversions: string[] = [];
+    for (const arg of type.args) {
+        const part = project(arg, output, 3);
+        args.add(part.text);
+        conversions.add(part.conversion);
+    }
+    if (name === "System.Nullable\u00601") {
+        if (args[0].contains(" | null")) { throw new Error("Nested absence"); }
+        return new Form(args[0] + " | null", "nullable(" + conversions[0] + ")", false);
+    }
+    if (name === "System.Span\u00601" || name === "System.ReadOnlySpan\u00601") {
+        if (output || conversions[0] !== "direct") { throw new Error("Span has no stable compatible storage"); }
+        const text = "Slice<" + args[0] + ">";
+        return new Form(name === "System.Span\u00601" ? "mut<" + text + ">" : text, "span", false);
+    }
+    if (name.startsWith("System.Threading.Tasks.Task") || name.startsWith("System.Threading.Tasks.ValueTask")) {
+        const result = args.count === 0 ? "void" : args[0];
+        const task = "Task<" + result + ">";
+        return new Form(output ? task : "owned<" + task + ">", "await(" + conversions.join(",") + ")", false);
+    }
+    if (name === "Array") { return new Form("ClrArray<" + args[0] + ">", "array", true); }
+    if (name.startsWith("System.ValueTuple\u0060")) {
+        let fields: string[] = [];
+        for (let i: uint32 = 0; i < args.count; i += 1) { fields.add(`Item${i+1}: ${args[i]}`); }
+        return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")", false);
+    }
+    const suffix = args.count === 0 ? "" : "<" + args.join(", ") + ">";
+    return new Form(simple(name) + suffix, type.value ? "value" : "handle", !type.value);
+}
