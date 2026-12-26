@@ -24,6 +24,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     public object? GetService(Type serviceType)
     {
         if (serviceType == typeof(CancellationToken)) return end;
+        if (serviceType == typeof(Func<long>)) return (Func<long>)Events.IdleNanoseconds;
         if (serviceType == typeof(Register)) return (Register)Install;
         if (serviceType == typeof(Action<int>)) return (Action<int>)ExitNow;
         return null;

@@ -473,3 +473,8 @@ Select by the program's external ID. The command qualifies source
 owners globally. A test provider in the generated namespace has a
 relative owner. In either case apply the same supplier uniqueness,
 reachability and native adapter rules.
+
+Func<long> reports cumulative idle nanoseconds of this dispatcher.
+Accumulate monotonic ticks around Monitor.Wait alone and convert the
+total using the clock frequency. Queue processing and handler execution
+do not count as idle.

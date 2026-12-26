@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Diagnostics;
 
 namespace Tsonic.Generated;
 
@@ -13,6 +14,9 @@ internal sealed class Events
     private bool stopped;
     private bool ending;
     private int operations;
+    private long waited;
+    internal long IdleNanoseconds() =>
+        checked((long)((Int128)Interlocked.Read(ref waited) * 1_000_000_000 / Stopwatch.Frequency));
 
     internal void Start()
     {
@@ -60,7 +64,9 @@ internal sealed class Events
                     if (seal) ending = true;
                     return false;
                 }
+                long start = Stopwatch.GetTimestamp();
                 Monitor.Wait(ready);
+                Interlocked.Add(ref waited, Stopwatch.GetTimestamp() - start);
             }
             resume = ready.Dequeue();
         }

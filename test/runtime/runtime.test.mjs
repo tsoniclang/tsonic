@@ -524,11 +524,15 @@ static class Probe {
                 ended++;
             });
             context.Send(_ => count++, null);
+            var idle = (Func<long>)((IServiceProvider)context).GetService(typeof(Func<long>))!;
+            if (idle() != 0) throw new Exception("initial idle");
             context.OperationStarted();
             new Thread(() => {
+                Thread.Sleep(50);
                 try { context.Send(_ => count++, null); }
                 catch (NotSupportedException) { refused = true; }
                 context.Post(_ => {
+                    if (idle() <= 0) throw new Exception("no wait recorded");
                     if (Environment.CurrentManagedThreadId != thread || ended != 0) throw new Exception("foreign post");
                     count++;
                 }, null);
