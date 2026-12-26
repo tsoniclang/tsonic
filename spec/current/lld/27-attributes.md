@@ -97,6 +97,8 @@ establishes a marker. Ordinary module and import checks apply.
 `Program.attributes` has `count()`, `at(index)` and
 `find(subject, marker)` for a closed `CoreMarker` on the given origin.
 `AttributePlace` identifies the permitted destinations.
+`parameter(subject, position, marker)` indexes a core attribute by its
+written parameter number, starting at zero and excluding the receiver.
 A row carries `declaration`, `subject` (the origin of the function, class
 or field), `site` (the marker origin), `place`, `member` (the field name of
 a record or a parameter name), `parameter` (its written index or null),
