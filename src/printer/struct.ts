@@ -56,12 +56,4 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     }
     lines.add("        this = default;");
     lines.add("    }");
-    if (item.type.retained) variantStorage(lines, item);
-    if (item.fields.count === 1) {
-        const name = item.type.keyword;
-        const tag = item.tags[0];
-        const field = typeName(item.fields[0]);
-        lines.add(`    internal static ${name} From(${field}? value) => value.HasValue`);
-        lines.add(`        ? new ${name} { Tag = ${tag}U, Data = new Payload { a${tag} = value.Value } } : default;`);
-    }
 }

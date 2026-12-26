@@ -66,10 +66,12 @@ export function tableType(program: Program, type: TypeId): Type | null {
     if (!kind.same(kindMap) && !kind.same(kindSet)) return null;
     const key = plainType(program.types.kind(program.types.argument(type, 0)));
     const value = kind.same(kindSet) ? new Type("byte") : plainType(program.types.kind(program.types.argument(type, 1)));
-    if (key === null || value === null || value.storage() || value.keyword === "Fault" || value.keyword === "void") return null;
+    if (key === null || value === null || value.keyword === "Position" || value.keyword === "Fault" || value.keyword === "void") return null;
     const text = key.keyword === "Text";
     const policy = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
-    let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${policy}>`);
+    const items = value.keyword === "Text" ? "TextItems" : `PlainItems<${value.keyword}>`;
+    let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${policy}, ${items}>`);
+    result.textElement = value.keyword === "Text";
     result.table = true;
     result.textKey = text;
     result.smallElement = value.small();

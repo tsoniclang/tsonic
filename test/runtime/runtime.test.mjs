@@ -111,14 +111,14 @@ class Probe
 });
 
 test("compaction preserves order across holes and rehashing", () => {
-    run(["storage/Allocation.cs", "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
+    run(["storage/Allocation.cs", "collections/Items.cs", "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages { internal const string Key = "key"; }
 class Probe
 {
     static void Main()
     {
-        MapBlock<uint, int, ScalarKey<uint>> map = default;
+        MapBlock<uint, int, ScalarKey<uint>, PlainItems<int>> map = default;
         for (uint i = 0; i < 100; ++i) map.Put(i, (int)i);
         for (uint i = 1; i < 90; ++i) map.Remove(i);
         map.Put(1, -1);

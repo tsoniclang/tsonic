@@ -3,9 +3,10 @@ using System;
 namespace Tsonic.Generated;
 
 // One-based links leave zero for a miss, including at the largest uint count.
-// Entry storage is in insertion order. Only scalar values use this specialization.
-internal unsafe struct MapBlock<K, V, Policy>
+// Entry storage is in insertion order.
+internal unsafe struct MapBlock<K, V, Policy, Values>
     where K : unmanaged where V : unmanaged where Policy : struct, KeyPolicy<K>
+    where Values : struct, Items<V>
 {
     private MapEntry<K, V>* entries;
     private uint* heads;
@@ -15,14 +16,14 @@ internal unsafe struct MapBlock<K, V, Policy>
 
     internal readonly uint Count() => count;
 
-    internal MapBlock<K, V, Policy> Take()
+    internal MapBlock<K, V, Policy, Values> Take()
     {
         var value = this;
         this = default;
         return value;
     }
 
-    internal void Set(MapBlock<K, V, Policy> next)
+    internal void Set(MapBlock<K, V, Policy, Values> next)
     {
         End();
         this = next;
@@ -43,6 +44,7 @@ internal unsafe struct MapBlock<K, V, Policy>
             ref var entry = ref entries[--used];
             if (!entry.Live) continue;
             heads[entry.Hash % capacity] = 0;
+            Values.End(ref entry.Value);
             Policy.End(ref entry.Key);
         }
         count = 0;
@@ -85,7 +87,7 @@ internal unsafe struct MapBlock<K, V, Policy>
     internal readonly V? Get(K key)
     {
         uint link = Find(key);
-        return link == 0 ? null : ValueAt(link);
+        return link == 0 ? null : Values.Copy(ValueAt(link));
     }
 
     private void Insert(MapEntry<K, V> item)
@@ -146,7 +148,11 @@ internal unsafe struct MapBlock<K, V, Policy>
         return null;
     }
 
-    internal void Put(K key, V value) => Replace(key, value);
+    internal void Put(K key, V value)
+    {
+        var previous = Replace(key, value);
+        if (Values.Releases && previous is V old) Values.End(ref old);
+    }
 
     internal V? Remove(K key)
     {

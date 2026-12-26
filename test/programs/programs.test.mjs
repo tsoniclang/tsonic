@@ -300,3 +300,24 @@ test("a weak upgrade holds the original payload and a guard releases its lock", 
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("map replacement transfers optional text owners through clear", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp map "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    let table = new Map<int32, string>();
+    table.set(1, "a");
+    table.set(1, "b");
+    const previous = table.replace(1, "c");
+    const removed = table.remove(1);
+    table.set(2, "d");
+    table.clear();
+    while (previous !== "b" || removed !== "c" || table.count !== 0) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});
+
