@@ -501,3 +501,11 @@ same owner and the same parameters in order. Resolve its concrete right
 side through the ordinary form reader, including loan checks. Leave
 specializations, associated types with parameters, nested projections and
 unresolved or competing definitions out with a reason.
+
+A slice of owners with anonymous lifetime arguments keeps the existing
+element storage and its loans. Pass the slice as one loan, mutable when
+requested. This applies to vectored I/O descriptors as well as local
+owners. It never turns an array of references into an array of values.
+Reject named element lifetimes and elements that require conversion.
+Apply the same owner lifetime check to a re-exported type as to a local
+type. Its public path changes, its lifetimes do not.

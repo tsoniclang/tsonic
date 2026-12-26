@@ -27,6 +27,10 @@ pub fn text(x: &str) -> std::borrow::Cow<'_, str> { std::borrow::Cow::Borrowed(x
 pub struct Counter(i32);
 impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<Self::Item> { None } }
 impl Pair { pub fn first(&self) -> i32 { self.left } }
+pub fn examine(items: &[View<'_>]) -> usize { items.len() }
+pub fn exchange(items: &mut [View<'_>]) { items.reverse() }
+pub fn tied<'a>(items: &[View<'a>]) -> usize { items.len() }
+pub fn refs(items: &[&Pair]) -> usize { items.len() }
 pub fn copied(x: &&i32) -> i32 { **x }
 pub fn offsets(i: usize) -> Option<(usize, isize)> { Some((i, -1)) }
 pub fn sized<T: ?Sized>(x: &T) -> &T { x }
@@ -170,7 +174,7 @@ export function main(): void {
         }
     }
     for (const row of lib.omissions) { omitted.add(row.name); }
-    for (const name of ["repeated", "wrong", "keep", "nested"]) {
+    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs"]) {
         if (!omitted.has(name)) { throw new Error(name); }
     }
     for (const text of [
@@ -182,6 +186,8 @@ export function main(): void {
         "export declare function interval(): { start: uint64; end: uint64 };",
         "export declare function count(): uint64;",
         "export declare function text(x: string): string;",
+        "export declare function examine(items: Slice<View>): uint64;",
+        "export declare function exchange(items: mut<Slice<View>>): void;",
         "export declare function offsets(i: uint64): { first: uint64; second: int64 } | null;",
         "export declare function sized<T>(x: T): borrow<T, x>;",
         "export declare function maybe(x: Pair): borrow<Pair | null, x>;",

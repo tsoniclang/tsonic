@@ -122,7 +122,7 @@ export class Forms {
             return new Form("string", input ? "str" : "copy-str");
         }
         const slice = j.get(type, "slice");
-        let child = this.read(slice === 0 ? type : slice, input && slice === 0 ? "read-owner" : "inner");
+        let child = this.read(slice === 0 ? type : slice, input ? "read-owner" : "inner");
         if (!child.error.isEmpty) { return move(child); }
         if (!write && slice === 0 && child.conversion === "direct" && this.copyable(type)) { child.copy = true; }
         if (!write && slice === 0 && (child.conversion === "copy" || child.conversion === "copy-str")) {
@@ -224,7 +224,7 @@ export class Forms {
             const path = this.homes.imported.get(j.field(row, "id"));
             if (path !== null) {
                 const parts = path.split("::");
-                return direct(spelling(parts[parts.count - 1]), false);
+                return this.ownerForm(row, spelling(parts[parts.count - 1]), side);
             }
         }
         if (local.isEmpty || item === 0) { return missing("no public declaration for " + name); }
