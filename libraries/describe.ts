@@ -86,9 +86,9 @@ export class Reader {
     marker(id: string): Marker | null {
         const index = this.ids.get(id);
         if (index === null) { return null; }
-        const parts = id.split("::");
-        if (parts.count !== 3 || parts[1] !== "attribute" || !parts[0].startsWith("core#")) { return null; }
-        return new Marker(parts[0], parts[2]);
+        const link: borrow<Link> = this.links[index];
+        if (link.result !== "derive" && link.result !== "attribute") { return null; }
+        return new Marker(id.split("::attribute::")[0], link.path, link.result === "derive");
     }
 
     find(id: string): Link | null {
@@ -114,11 +114,16 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     let names = new Set<string>();
     let repeated = new Set<string>();
     let written = new Set<string>();
+    let conflicts = new Set<string>();
     let wanted = new Set<string>();
     for (const name of requested) { wanted.add(name); }
     for (const home of homes.entries) {
         if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
         const name = spelling(home.name);
+        if (homes.derives.has(home.path)) {
+            const kind = doc.json.key(doc.inner(home.item));
+            if (home.item !== 0 && kind !== "proc_macro" && kind !== "trait") { conflicts.add(home.path); }
+        }
         if (!names.add(name)) { repeated.add(name); }
     }
     let again = true;
@@ -130,7 +135,10 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
             if (requested.count !== 0 && !wanted.has(name)) { continue; }
             if (!written.add(name)) { continue; }
-            if (home.item === 0 && homes.redirects.has(home.path)) {
+            if (homes.derives.has(home.path) && !conflicts.has(home.path)) {
+                const marker = new Marker(lib.instance, home.path, true);
+                lib.add(marker.describe(name));
+            } else if (home.item === 0 && homes.redirects.has(home.path)) {
                 lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", true));
             } else if (repeated.has(name)) {
                 let item = new Item(lib.instance, name, home.path, "");

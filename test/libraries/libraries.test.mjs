@@ -185,13 +185,18 @@ export function main(): void {
     ]) {
         if (!declarations.has(text)) { throw new Error(text); }
     }
-    const attributes: string[] = ["cold", "must_use", "derive"];
+    const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
-    if (core.items.count !== 3) { throw new Error("core attributes"); }
+    if (core.items.count !== 2) { throw new Error("core attributes"); }
     for (const entry of core.items) {
         const marker = reader.marker(entry.id);
         if (marker === null || marker.path !== entry.name) { throw new Error("attribute identity"); }
     }
+    const derived: string[] = ["Debug"];
+    const format = reader.select(".", "core::fmt", derived);
+    if (format.items.count !== 1) { throw new Error("derive export"); }
+    const debug = reader.marker(format.items[0].id);
+    if (debug === null || !debug.derive || debug.path !== "core::fmt::Debug") { throw new Error("derive path"); }
     if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
     let wanted = new Declaration("calc::twice", 0, "int32", false, false);
     wanted.input("n", "int32");

@@ -450,10 +450,16 @@ or allocator through those slots.
 
 ### Attributes
 
-On the pinned Rust toolchain the reader supplies cold, must_use and derive
-from core. Use the selected core instance for identity. These contracts
-describe compiler attributes. They do not authorize loading or expanding
-a procedural macro. The shared checker validates sites and argument kinds
-under part 27. The Rust emitter selects only a known derivation from the
-checked argument, verifies applicable fields, and rejects any collision
-with generated implementations. Raw Rust fragments are never arguments.
+The pinned core supplies cold and must_use. Import a derive macro
+directly from its public module. Rustdoc identifies local proc_macro rows
+with kind derive and re-exported paths with kind proc_derive. At that
+spelling use the derive when a trait shares its name. A different value
+collision stays ambiguous. Use the public import path for output,
+including the selected Cargo dependency alias. Keep the package instance
+and selected features in the resolution key.
+
+A derive takes no arguments and applies to a class or a record. The target
+checks the native representation and refuses a duplicate implementation.
+There is no derive marker taking a string. Never run a macro to discover
+its contract. An attribute macro with unknown grammar, a helper without a
+typed shape and a function-like macro require a native file.
