@@ -239,3 +239,13 @@ mod tests {
         stream.close().unwrap();
     }
 }
+
+// Only selected for a release proven infallible by the compiler. Fallible
+// release sites must use close directly and route the error through the plan.
+impl<T> crate::Release for Sequence<T> {
+    fn release(self) { self.close().expect("infallible sequence close"); }
+}
+
+impl<T> crate::Release for AsyncSequence<T> {
+    fn release(self) { self.close().expect("infallible async sequence close"); }
+}

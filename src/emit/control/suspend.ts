@@ -39,7 +39,7 @@ export class Suspension {
         const call = rows.operations.at(rows.operation(block, index)).operation;
         if (!is<Call>(call)) return true;
         const target = call.target;
-        if (!is<Id<InstanceKey>>(target) || !program.rows.instances.at(target).form.waits) return true;
+        if (!is<Id<InstanceKey>>(target) || !program.rows.instances.at(target).form.waits || program.rows.instances.at(target).form.yields) return true;
         if (this.body === null || index + 1 >= block.count) return false;
         const next = rows.operation(block, index + 1);
         const wait = rows.operations.at(next).operation;

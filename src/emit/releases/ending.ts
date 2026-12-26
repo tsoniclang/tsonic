@@ -1,3 +1,4 @@
+import { Offer, ReadItem } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import { CaptureSlot, type Slot } from "@core/storage/slot";
@@ -9,7 +10,7 @@ import type { ReleaseStep } from "@core/bodies/release";
 import { Outline } from "@program/rows/outline";
 import type { Layout } from "../../layout/layout.js";
 import { Flags } from "./flags.js";
-import { Edge, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
+import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Leave } from "@core/operations/control";
@@ -120,19 +121,20 @@ export class Ending {
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
         const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
-        const fallible = code.facts.operations.at(id).fails && (is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
+        const closing = is<Offer>(statement);
+        const fallible = closing || code.facts.operations.at(id).fails && (is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
         if (previous === 0 && !this.needed(id) && !fallible && !leaves) return statement;
         let before = new IdList<Statement>();
         if (!this.list(tree, program, code, previous, before)) return null;
         const route = passage(this.outline, code, new Edge(id, leaves ? wayLeft : wayCompleted), null);
         const ends = this.edge(tree, program, code, route);
         if (ends === null) return null;
-        const failure = passage(this.outline, code, new Edge(id, wayFailed), null);
+        const failure = passage(this.outline, code, new Edge(id, closing ? wayClosed : wayFailed), null);
         let failed = this.edge(tree, program, code, failure);
         if (failed === null) return null;
         const handler = failure.to;
         if (fallible && handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));
-        if (failed.count() !== 0 && !is<Assign>(statement) && !is<Pair>(statement) && !is<Evaluate>(statement)) return null;
+        if (failed.count() !== 0 && !closing && !is<ReadItem>(statement) && !is<Assign>(statement) && !is<Pair>(statement) && !is<Evaluate>(statement)) return null;
         if (leaves) for (let i: uint32 = 0; i < ends.count(); i += 1) before.append(ends.at(i));
         const first = tree.block(before);
         const last = leaves ? null : tree.block(ends);

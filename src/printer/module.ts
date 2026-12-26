@@ -9,7 +9,7 @@ import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text(row.effects.waits ? "pub async fn " : "pub fn ");
+    out.text(row.effects.waits && !row.effects.yields ? "pub async fn " : "pub fn ");
     out.text(row.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -20,9 +20,17 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.fails) out.text("Result<");
     printType(out, tree, row.result);
     if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
-    out.text(" { unsafe ");
-    block(out, tree, row.body);
-    out.text(" }");
+    if (row.effects.yields) {
+        out.text(" { unsafe { tsonic_runtime::sequence::");
+        out.text(row.effects.waits ? "async_sequence" : "sequence");
+        out.text("(move |items| async move ");
+        block(out, tree, row.body);
+        out.text(") } }");
+    } else {
+        out.text(" { unsafe ");
+        block(out, tree, row.body);
+        out.text(" }");
+    }
 }
 
 export function printModule(tree: Tree, root: boolean): string {

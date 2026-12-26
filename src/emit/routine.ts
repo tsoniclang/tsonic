@@ -49,9 +49,8 @@ class Source {
 export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: Layout): Refusal | null {
     if (is<Id<InstanceKey>>(id)) {
         const row = program.rows.instances.at(id);
-        if (row.form.yields) return unsupported("RUST", "generator body", siteOf(program, row.origin));
         const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
-        return write(tree, program, source, layout, row.form.waits ? id.position : null);
+        return write(tree, program, source, layout, row.form.waits || row.form.yields ? id.position : null);
     }
     const row = program.rows.closures.at(id);
     if (row.form.waits || row.form.yields) return unsupported("RUST", "suspending arrow", siteOf(program, row.origin));
@@ -66,9 +65,11 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, asyncBody: uint32 | null): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
-    const waits = asyncBody !== null;
+    const form = asyncBody === null ? null : program.rows.instances.at(new Id<InstanceKey>(asyncBody)).form;
+    const waits = form !== null && form.waits;
+    const yields = form !== null && form.yields;
     const output = instance.signature.result;
-    const result = contentType(tree, forms, waits ? program.types.argument(output, 0) : output, instance.signature.content, false);
+    const result = contentType(tree, forms, waits && !yields ? program.types.argument(output, 0) : output, instance.signature.content, false);
     if (result === null) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
     const manual = manualSlots(instance.code, layout.releasing);
@@ -82,7 +83,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
         receiver = id;
     }
-    const frame = new Frame(tree.bindings.count(), constructed(body), waits);
+    const frame = new Frame(tree.bindings.count(), constructed(body), waits, yields);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const future = waits && program.types.kind(slot.type).same(kindTask);
@@ -105,7 +106,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.rows.pool.at(body.inputs, i);
         const input = body.rows.slots.at(slot);
-        const type = contentType(tree, forms, input.type, input.content, !waits);
+        const type = contentType(tree, forms, input.type, input.content, !waits && !yields);
         if (type === null) return unsupported("RUST", "input representation", place);
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
@@ -117,6 +118,6 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
     const block = tree.block(statements);
-    tree.items.add(new Routine(instance.name, parameters, result, block, new Effects(instance.code.facts.fails, waits)));
+    tree.items.add(new Routine(instance.name, parameters, result, block, new Effects(instance.code.facts.fails, waits, yields)));
     return null;
 }

@@ -2,7 +2,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -40,6 +40,8 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Pause>(row)) return pause(out, tree, row);
     if (is<Handled>(row)) return handled(out, tree, row);
     if (is<Guarded>(row)) return guarded(out, tree, row);
+    if (is<ReadItem>(row)) return readItem(out, tree, row, null);
+    if (is<Offer>(row)) return offer(out, tree, row, null);
     if (is<Decompose>(row)) decompose(out, tree, row);
     else if (is<Storage>(row)) storage(out, tree, row);
     else if (is<Destroy>(row)) {
@@ -129,7 +131,9 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     const id = row.action;
     if (id !== null) {
         const action = tree.statementAt(id);
-        if (row.failed.count === 0 && (!row.fallible || out.handler === "")) statement(out, tree, action);
+        if (is<Offer>(action)) offer(out, tree, action, row.failed);
+        else if (row.failed.count === 0 && (!row.fallible || out.handler === "")) statement(out, tree, action);
+        else if (is<ReadItem>(action)) readItem(out, tree, action, row.failed);
         else if (is<Assign>(action) || is<Pair>(action) || is<Evaluate>(action)) {
             if (is<Pair>(action)) pair(out, tree, action);
             if (is<Assign>(action)) {
@@ -338,4 +342,40 @@ function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
     out.text(", ");
     out.text(binding(tree, row.second));
     out.text(") = ");
+}
+
+function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | null): void {
+    out.text(binding(tree, row.target));
+    const manual = tree.bindings.at(row.target).manual;
+    out.text(manual ? ".write(match " : " = match ");
+    out.text(binding(tree, row.source));
+    out.text(row.waits ? ".next().await" : ".next()");
+    out.text(" { Ok(Some(value)) => value, Ok(None) => ");
+    block(out, tree, row.end);
+    out.text(", Err(error) => { ");
+    if (failed !== null) sequence(out, tree, failed);
+    if (failed === null || failed.count === 0 || !is<Pause>(tree.statement(failed, failed.count - 1))) {
+        if (!row.fails) out.text("unreachable!(\"infallible sequence failed\");");
+        else if (out.handler === "") out.text("return Err(error);");
+        else {
+            out.text("break 'catch");
+            out.text(out.handler);
+            out.text(" error;");
+        }
+    }
+    out.text(manual ? "} });" : "} };");
+}
+
+function offer(out: mut<Writer>, tree: Tree, row: Offer, closed: Block | null): void {
+    out.text("if let Err(error) = ");
+    const value = row.value;
+    if (value === null) out.text("items.check()");
+    else {
+        out.text("items.give(");
+        expression(out, tree, value);
+        out.text(").await");
+    }
+    out.text(" { ");
+    if (closed !== null) sequence(out, tree, closed);
+    out.text("return Err(error); }");
 }

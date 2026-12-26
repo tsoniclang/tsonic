@@ -9,7 +9,7 @@ import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, J
 import { Suspension } from "./control/suspend.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
-import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
+import { Advance, Start, Yield, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
@@ -23,7 +23,7 @@ import { structPath } from "../layout/class.js";
 import { extension } from "./slots/append.js";
 import { literal } from "./slots/literal.js";
 import { Method, Variable } from "../tree/expression.js";
-import { Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -113,6 +113,20 @@ export class Writer {
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
         const op = code.body.rows.operations.at(id).operation;
+        if (is<Start>(op) || is<Yield>(op)) {
+            if (!this.frame.yields) return null;
+            if (is<Start>(op)) return new Offer(null);
+            const item = taken(tree, this.frame, program, op.value);
+            return item === null ? null : new Offer(item);
+        }
+        if (is<Advance>(op)) {
+            const source = this.frame.name(op.sequence);
+            if (tree.bindings.at(source).manual) return null;
+            let rows = new IdList<Statement>();
+            const refused = this.write(tree, program, code, op.end, rows);
+            if (refused !== null) return refused;
+            return new ReadItem(source, this.frame.name(op.result), tree.block(rows), op.waits, code.facts.operations.at(id).fails);
+        }
         if (is<Begin>(op)) {
             const fields = program.rows.fieldsOf(op.type);
             if (fields === null) return null;
@@ -142,12 +156,13 @@ export class Writer {
             }
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
-            if (value === null) return new Return(null, this.frame.waits || code.facts.fails, false);
+            if (value === null) return new Return(null, this.frame.yields || this.frame.waits || code.facts.fails, false);
             const result = tree.expressions.add(new Variable(this.frame.name(value)));
-            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), this.frame.waits || code.facts.fails, false);
-            return new Return(result, this.frame.waits || code.facts.fails, false);
+            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), this.frame.yields || this.frame.waits || code.facts.fails, false);
+            return new Return(result, this.frame.yields || this.frame.waits || code.facts.fails, false);
         }
         if (is<Protect>(op)) {
+            if (this.frame.yields) return null;
             return this.protectedBlock(tree, program, code, id, op);
         }
         if (is<Choose>(op) || is<Loop>(op)) {

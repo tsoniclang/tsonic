@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import type { uint32 } from "@platform/core";
 import { Frames } from "@program/targets/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
-import { kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
+import { steps, kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
@@ -25,7 +25,7 @@ export class Layout {
         // including when the payload has no hook of its own.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const kind = program.types.kind(new Id<TypeRow>(i));
-            if (kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
+            if (steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         this.releasing = new Releasing(program, bodies, native);
     }
