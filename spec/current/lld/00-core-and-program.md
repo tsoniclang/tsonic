@@ -539,7 +539,7 @@ All targets use `LoanFlow`, and none has a calculation of its own. What a backen
 
 The connections between loans ignore the order of the operations. A variable that gets two loans after each other refers to both. So they can name too much and never too little. For a call they use the origins of the signature. If the callee is a function of an interface, every input counts. A call that gets a loan for change of a type that holds loans can put the loans of its other inputs there. If two slots have the same loan for change, or values that contain it, what is put in through one of them counts for both. A function cannot put its inputs or captures anywhere (ORIGIN02), so a function value does not count here. So a slot that can hold loans and was itself lent for change also names itself.
 
-The CIL target design (part 1) names `LoanSources` for the choice of how to store a loan and which uses its storage must serve. The Mojo target uses `lastOperations` to transfer a narrowed optional on its last read.
+The [C# design](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/HLD.md) uses `LoanSources` within a body and `LoanFlow` across bodies to select storage for loans. The Mojo target uses `lastOperations` to transfer a narrowed optional on its last read.
 
 **Two loans of one call are separate.** No answer is needed: verify has proved for every body in the program that nothing overlaps a loan for change while a call uses it, neither another input of the call nor anything the inputs refer to. A backend relies on it for two inputs of one call. It does not rely on it for two operations of which it changes the order.
 

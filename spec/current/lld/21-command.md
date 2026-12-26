@@ -4,7 +4,7 @@
 
 State: built for `tsonic-js` and `tsonic-mojo`. [Section 11](#11-choices) lists the choices and what they were made against.
 
-The command line of every backend: `tsonic-js`, `tsonic-cil`, `tsonic-mojo`, `tsonic-rust`. It is one Tsonic program part in the folder `command` of the repository `tsonic`. A backend adds a `Target` and a `main` of a few lines. The rules for packages, files and names are in part 13, and this part says how the command follows them.
+The command line of every backend: `tsonic-js`, `tsonic-mojo`, `tsonic-csharp`, `tsonic-rust`. It is one Tsonic program part in the folder `command` of the repository `tsonic`. A backend adds a `Target` and a `main` of a few lines. The rules for packages, files and names are in part 13, and this part says how the command follows them.
 
 ## 1. Commands
 
@@ -193,7 +193,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | --- | --- | --- |
 | `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
 | `installed` | once for each package that asks for a name | the direct dependencies as rows `Installed`: the text that identifies the installed instance, and its folder. The target reads the file of the platform for this, for example `package.json`. It does not say which of them are Tsonic libraries: the command finds a `tsonic.json` or none. |
-| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-cil` reads here the metadata of the assembly that the author has built from the native files (B8), and compares it in `emit`. |
+| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. It builds a reached native project if needed and checks its assembly in `emit` (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `created` | in `new` | the files of the platform |
 

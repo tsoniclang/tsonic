@@ -291,7 +291,7 @@ The [JavaScript design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/d
 | emit | operations of the checked program to nodes of the target tree |
 | project | order of the steps, files, manifest and launcher |
 
-**Execution order.** The project selects entries and finds what they reach. On [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md), linking needs the shapes of values, so layout precedes linking. On [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md), layout needs to know which external calls take the loop. On [.NET](https://github.com/tsoniclang/tsonic-cil), layout needs the assembly and method references. These targets resolve links before layout. Each target then emits its tree and prints it. The target designs give their implementation status.
+**Execution order.** The project selects entries and finds what they reach. On [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md), linking needs the shapes of values, so layout precedes linking. On [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md), layout needs to know which external calls take the loop. On [C#](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/HLD.md), layout needs assembly identities and calling conventions. These targets resolve links before layout. Each target then emits its tree and prints it. The target designs give their implementation status.
 
 **Ownership.** The checked program decides release, copy, move and borrow. Layout decides how the platform represents them.
 

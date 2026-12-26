@@ -124,8 +124,8 @@ test("on Windows the program ends in .exe or .cmd", () => {
         ["/a/b/node_modules/.bin", "/a/node_modules/.bin", "/node_modules/.bin", "/bin", "/c"].map(folder => folder + "/tsonic-js"));
     assert.equal(find("tsonic-none", { platform: "win32", folder: "C:\\", path: undefined }), null);
     assert.ok(isTarget("js") && !isTarget("js build"));
-    const exe = startOf("C:\\tools\\tsonic-cil.exe", ["a b"], { platform: "win32" });
-    assert.deepEqual(exe, { file: "C:\\tools\\tsonic-cil.exe", words: ["a b"], options: {} });
+    const exe = startOf("C:\\tools\\tsonic-csharp.exe", ["a b"], { platform: "win32" });
+    assert.deepEqual(exe, { file: "C:\\tools\\tsonic-csharp.exe", words: ["a b"], options: {} });
 });
 
 // One reading of a line by cmd.exe. The line has no text in quotes, because each quote has a `^` before it.
