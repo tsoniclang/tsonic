@@ -32,13 +32,15 @@ How the target reads crates and describes them to the shared compiler, and how g
 - `cargo metadata --format-version 1 --locked --offline` gives the crates with their versions, features and folders. It needs no output, because `Cargo.toml` stands in the root (R20). If `Cargo.lock` is missing when needed or a crate is absent, RUST_LINK names the dependency and says to run `cargo fetch`. Never fetch from the compiler.
 - **Identity:** the name, the version and the checksum of `Cargo.lock`. A crate from a folder has the content of its files.
 - **Several versions.** Cargo can build two versions of one crate. A package gets the one that its own `Cargo.toml` names, and their types are different types, as for Rust.
-- An installed library of Tsonic is a crate with a `tsonic.json` beside its `Cargo.toml`.
+- The shared npm reader resolves Tsonic libraries through the importing package's `package.json` and `node_modules`. The import name comes from the selected package's `tsonic.json`. Preserve the npm instance even if a Cargo package has the same name. Pure Tsonic code needs no Cargo dependency.
+- A package with native Rust code ships its own `Cargo.toml` and Rust sources inside that npm package. For each such library used by the application, the user supplies a direct Cargo path dependency on the selected folder. Match the resolved path to that npm instance, including nested installs and workspace links. Use the dependency alias Cargo resolves in emitted paths. Cargo brings along the crate's native dependencies.
+- For a missing or mismatched path, give RUST_LINK at the declaration with the exact command for the selected package. For example, `cargo add --path node_modules/@tsonic/node-rust`. Use the shared command quoting for the actual relative path. Include an explicit alias when two instances need different names. Preserve the project manifest. A clean checkout supports metadata after `npm install` with a prepared Cargo lock and cache, before emission.
 
 ## 3. Reading
 
 **When a tool runs.** A program without Rust imports and native files starts
 no tool. Read the local project settings directly. An import resolved through Cargo counts
-as a Rust package import, including an installed Tsonic source crate.
+as a Rust package import. Finding a Tsonic package through npm starts no Cargo tool.
 Use its locked offline graph on demand. Local source paths need no
 Cargo query. Reading a Tsonic source module
 alone needs no Rustdoc. For an imported Rust declaration `describe` reads
@@ -234,7 +236,7 @@ An application can.
 
       #[path = "fs/file.rs"] pub mod fs_file;
 
-  So Cargo resolves the crates that these files need, and one copy of the library exists in a program. The output calls `node_rust::fs_file::open`. The name of the module is the path with `_`. For a Rust-only library without declarations the module root can be empty. For a pure multi-target source library put an empty `lib.rs` in the Cargo package root, outside `src`, and set `[lib].path` accordingly. It is packaging metadata for Cargo. No target files or rules enter the multi-target source tree (P6).
+  So Cargo resolves the crates that these files need, and one copy of the library exists in a program. The output calls `node_rust::fs_file::open`. The name of the module is the path with `_`. A pure source package has no required Rust root or Cargo metadata. An optional local Cargo project for development may keep its root outside `src` to preserve P6.
 - **Features.** A library can make its larger dependencies optional, as crates do. The line of a native file that needs one then has the feature in front:
 
       #[cfg(feature = "tls")] #[path = "tls/peer.rs"] pub mod tls_peer;
@@ -326,7 +328,8 @@ There is no function for a loop or a state as an input, because no native functi
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
 | a native file with a wrong input, result or error, and one that is missing | command |
 | native files: a failure, a result that comes later, a class with a constructor and methods, two functions with one name | command |
-| an installed library of Tsonic with native files and a crate of its own | command |
+| npm source-only dependency without Cargo files, nested npm instances, workspace path links, native dependency with a Cargo alias | command |
+| missing or wrong native dependency path gives RUST_LINK with the selected npm folder and quoted cargo add command, even with spaces | command |
 | a library with an optional feature that is off: a program that does not reach its file builds, one that does gets the sentence of section 8 | command |
 | a panic of a crate: [part 5](05-tasks-and-threads.md#12-tests) | programs |
 | a function that a crate keeps and drops, whose release fails | programs: `foreign` |

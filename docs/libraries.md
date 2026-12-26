@@ -1,6 +1,6 @@
 # Libraries
 
-Rust supplies the Cargo packages `node-rust` and `globals-rust` for `node:` and `js:`. Section 8 covers the common JSON and GPU packages. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
+npm supplies `@tsonic/node-rust` and `@tsonic/globals-rust` for `node:` and `js:`. Section 8 covers the common JSON and GPU packages. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
 
 The crates below are candidates. Versions, licenses, features and functions were read from the crates on 2026-12-26. None was tried with our loop yet.
 
@@ -33,7 +33,8 @@ So the work is the native part. For Mojo it has 16,118 lines if the shared files
 
 ## 2. The crate of a library
 
-    node-rust/
+    node_modules/@tsonic/node-rust/
+      package.json      npm identity, dependencies and shipped files
       Cargo.toml        [lib] path = "src/native.rs"; include = ["src", "tsonic.json"]
       tsonic.json       "name": "node:"
       src/native.rs     one line for each native file
@@ -41,7 +42,7 @@ So the work is the native part. For Mojo it has 16,118 lines if the shared files
 
 Keep `[package].include` separate from `[lib].path` in Cargo. Ship the
 license too. Use the same tree in `globals-rust` with `"name": "js:"`.
-An application lists the packages it needs directly. Each package
+An application declares Tsonic dependencies in package.json and adds native crates by path, for example `cargo add --path node_modules/@tsonic/node-rust`. Each package
 resolves its own dependencies. The command and backend have no list of
 their names.
 
@@ -214,8 +215,7 @@ No JavaScript value representation is needed.
 
 **JSON.** Package the same `@tsonic/json` sources from `libs/json` for
 Rust. Set `name` to `@tsonic/json` in the installed Tsonic manifest and
-include `rust` in its targets. The Cargo crate includes the five files,
-the manifest, the license and an empty Cargo root `lib.rs` outside `src`. It needs no
+include `rust` in its targets. The npm package includes the five files, the manifest and the license. It needs no Cargo entry, 
 native declarations, JSON intrinsic or Rust serialization dependency.
 
 | File | Work |
@@ -231,7 +231,7 @@ input, missing fields, nested records, escaping and invalid type arguments.
 The compiler's private readers for settings and Rustdoc data are unrelated.
 
 **GPU.** Use the single `@tsonic/gpu` source package from `libs/gpu`,
-with the import prefix `gpu:`. Cargo delivers the common modules,
+with the import prefix `gpu:`. npm delivers the Rust crate, common modules,
 `*.rules.json`, native declarations and shader sources together. List the
 native files of [part 9](design/lld/09-kernels.md#7-native-package) in
 the package. Keep the provider dependency in this crate. A CPU program

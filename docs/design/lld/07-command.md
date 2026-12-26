@@ -44,6 +44,8 @@ A source library for other Tsonic programs has neither `main` nor `exports`.
 Its `check` visits all applicable modules and skips emission, including native
 link inspection. Its `build` is a usage error.
 
+Install Tsonic libraries with npm. Pure libraries need no Cargo entry. For a native Rust library add its installed path to the project once, for example `cargo add --path node_modules/@tsonic/node-rust`. RUST_LINK supplies the command for the resolved instance as described in [part 6](06-libraries.md#2-finding). Neither check nor build edits Cargo.toml. The optional empty root of a newly scaffolded library serves local Cargo development only.
+
 The crates, their versions and features, the profiles and the options for the linker are in `Cargo.toml` (rule B3). There is no field here that repeats one of them, and none that says whether a crate can be trusted.
 
 ## 3. New packages
@@ -72,7 +74,7 @@ case only missing target files are created.
 | `name`, `program`, `ending` | `rust`, `tsonic-rust` with its version, `.rs` |
 | `input` | the bytes of a source, through `libraries/bytes`, without transcoding the file |
 | `configure` | the fields of section 2 |
-| `installed` | the direct dependencies of the package that asks, with their versions and folders, from one locked offline `cargo metadata` query when needed. It gives this for the package of the command and for each installed crate. |
+| `installed` | the shared npm reader resolves Tsonic dependencies from each importing folder. Use the selected package identity, version, content and folder. The Rust reader looks up native dependencies only. |
 | `describe` | checks the manifest and reads imported crate signatures on demand ([part 6](06-libraries.md#3-reading)) |
 | `emit` | reads the native files that the program reaches, compares them with their declarations, and gives the links, the backend, the files of the output. `output.uses` names what was read: `Cargo.toml`, `Cargo.lock` when used, rule and native files, and any provider shader source read for this build. |
 | `created` | the files of section 3 |

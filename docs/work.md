@@ -338,7 +338,7 @@ keeps the command from compiling its generated output.
 
 | Point | Where it is written |
 | --- | --- |
-| A native library names `src/native.rs` as its crate. A pure multi-target library has an empty Cargo root outside its sources. | [part 6, section 8](design/lld/06-libraries.md#8-native-files) |
+| npm resolves all Tsonic libraries. Native libraries add a Cargo path dependency with `src/native.rs` as root. Pure libraries need no Cargo entry. | [part 6, section 8](design/lld/06-libraries.md#8-native-files) |
 | The native reference packages had 71 shared files at the count. They belong to `globals-rust`, and `node-rust` has a copy that a test compares, as on Mojo. | [libraries](libraries.md#1-what-exists) |
 | Dependencies such as OpenSSL are features of the crate of a library. | [libraries](libraries.md#2-the-crate-of-a-library) |
 | The work of a crate that blocks goes to a thread of the pool with `work`. | [part 5, section 9](design/lld/05-tasks-and-threads.md#9-results-from-outside) |

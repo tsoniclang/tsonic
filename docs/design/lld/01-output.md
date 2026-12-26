@@ -90,7 +90,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         constant.ts           where a constant is (not written yet)
         device.ts             host packing from shared WGSL layouts (not written yet)
         environment.ts        the environment of each closure: in the frame or in a block (not written yet)
-        layout.ts             the answers of all files (not written yet)
+        layout.ts             the answers of all files
         loan.ts               the form of each loan, and which types contain one
         raising.ts            which operations and bodies can end with an error (not written yet)
         release.ts            which types Rust releases by itself (not written yet)
@@ -145,10 +145,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           parts.ts              taking a record, an array or a list apart (not written yet)
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
-          ending.ts             how one value ends: a call of its release (not written yet)
+          ending.ts             how one value ends: a call of its release
           flags.ts              storage, names and assignments for shared release flags (not written yet)
           handler.ts            the labelled blocks around statements that release the same when they fail (not written yet)
-          release.ts            the lists of releases of a body (not written yet)
+          release.ts            the lists of releases of a body
           step.ts               the steps of a release of any depth (not written yet)
           stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
@@ -511,11 +511,10 @@ During the scalar part of slice 1, modules use `tsonic_program/m<module-id>.rs` 
     panic = "abort"
 
 Replace `<command-version>` with the exact version when writing this file.
-The dependency on a source library such as `node-rust` is added by its
-user. Resolve `path` relative to the root, including a custom output folder.
+npm resolves the source library. The user adds a Cargo path dependency on its installed folder only when it supplies Rust code. Resolve `path` relative to the root, including a custom output folder.
 For a library intended for callers in Rust the crate root is `lib.rs` in
 that folder, with no application entry. A source library has a different
-root, `src/native.rs`, and no generated output. Pure multi-target source packages use a Cargo-only empty `lib.rs` outside their Tsonic source folder, as in part 6.
+root, `src/native.rs`, and no generated output. Pure Tsonic packages need no Cargo project. A local Cargo scaffold for a multi-target library keeps its empty root outside the source folder.
 
 `edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The line `panic` makes the program smaller. Nothing depends on it, because the output ends the program itself at a panic of a crate ([part 6](06-libraries.md#7-links-and-calls)).
 

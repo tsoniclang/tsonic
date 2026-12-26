@@ -243,7 +243,7 @@ the note and permit another launch. Do not reuse a note while work owns it.
 ## 7. Native package
 
 The common package in `libs/gpu` supplies `gpu:core`, `gpu:math` and
-`gpu:algorithms`. The Cargo distribution of this same package includes target
+`gpu:algorithms`. The npm distribution includes the native crate as a Cargo path dependency and target
 `rust`, name `gpu:`, its rules, Cargo dependencies and native modules.
 See [libraries](../../libraries.md). The proposed Rust files in this
 package are as follows.
