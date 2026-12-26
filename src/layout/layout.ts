@@ -37,6 +37,9 @@ export class Layout {
     private readonly loans: Uint32Vector;
     carriesLoan(type: TypeId): boolean { return this.loans.at(type.position) !== 0; }
 
+    private readonly incomplete: Uint32Vector;
+    needsDelivery(type: TypeId): boolean { return this.incomplete.at(type.position) !== 0; }
+
     private readonly local: Uint32Vector;
     independent(type: TypeId): boolean { return this.local.at(type.position) === 0; }
 
@@ -84,6 +87,7 @@ export class Layout {
         this.frames = new Frames(program, bodies);
         this.owners = new SharedOwners(program, bodies);
         const contents = new TypeContents(program);
+        let incomplete = zeros(program.types.count());
         let local = zeros(program.types.count());
         let loans = zeros(program.types.count());
         let native = zeros(program.types.count());
@@ -92,6 +96,7 @@ export class Layout {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
+            if (kind.same(kindInterface) && this.delivered.at(i) === 0) incomplete.replace(i, 1);
             if (contents.reads(type) || contents.changes(type)) loans.replace(i, 1);
             // A native lifetime bound needs a proof even for an erased
             // pointer. An external type can supply its own explicit marker.
@@ -101,6 +106,8 @@ export class Layout {
                 kind.same(kindTask) || steps(kind)) local.replace(i, 1);
             if (contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
+        contents.named().spread(incomplete);
+        this.incomplete = move(incomplete);
         contents.named().spread(local);
         this.local = move(local);
         this.loans = move(loans);
