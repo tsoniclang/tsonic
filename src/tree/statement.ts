@@ -109,4 +109,28 @@ export class Initialize implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Destroy implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly depth: uint32;
+
+    constructor(value: Id<Expression>, depth: uint32) {
+        this.value = value;
+        this.depth = depth;
+    }
+}
+
+export class Guarded implements ImplicitlyCopyable {
+    readonly before: Block;
+    readonly action: Id<Statement> | null;
+    readonly after: Block | null;
+    readonly failed: Block;
+
+    constructor(first: Block, action: Id<Statement> | null, last: Block | null, failed: Block) {
+        this.before = first;
+        this.action = action;
+        this.after = last;
+        this.failed = failed;
+    }
+}
+
+export type Statement = Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;

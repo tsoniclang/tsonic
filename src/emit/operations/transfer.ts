@@ -1,4 +1,6 @@
 import type { Verified } from "@core/bodies/verified";
+import { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -21,7 +23,8 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (value === null) return null;
         const path = code.body.rows.places.at(row.place);
         const object = frame.object;
-        if (object !== null && path.root.position === object.position && path.steps.count === 1) return new Initialize(variable, value);
+        const root = path.root;
+        if (object !== null && is<Id<Slot>>(root) && root.same(object) && path.steps.count === 1) return new Initialize(variable, value);
         return new Store(variable, value);
     }
     const result = frame.name(row.result);

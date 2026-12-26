@@ -1,11 +1,11 @@
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Destroy, Guarded, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
-import { expression } from "./code.js";
+import { expression, printExpression } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -29,7 +29,10 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
-    if (is<Construction>(row)) {
+    if (is<Guarded>(row)) return guarded(out, tree, row);
+    if (is<Destroy>(row)) {
+        destroy(out, tree, row);
+    } else if (is<Construction>(row)) {
         construction(out, tree, row);
     } else if (is<Initialize>(row)) {
         out.text("(&raw mut ");
@@ -109,5 +112,55 @@ function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
         out.text("(*");
         out.text(name);
         out.text(").empty = 0");
+    }
+}
+
+function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
+    for (let i: uint32 = 0; i < row.depth; i += 1) {
+        out.text("for item in ");
+        if (i === 0) expression(out, tree, row.value);
+        else out.text("item");
+        out.text(".into_iter().rev() { ");
+    }
+    if (row.depth === 0) expression(out, tree, row.value);
+    else out.text("item");
+    out.text(".release()");
+    for (let i: uint32 = 0; i < row.depth; i += 1) out.text(" }");
+}
+
+function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+    for (let i: uint32 = 0; i < rows.count; i += 1) {
+        statement(out, tree, tree.statement(rows, i));
+        out.line();
+    }
+}
+
+function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
+    sequence(out, tree, row.before);
+    const id = row.action;
+    if (id !== null) {
+        const action = tree.statementAt(id);
+        if (row.failed.count === 0) statement(out, tree, action);
+        else if (is<Assign>(action) || is<Evaluate>(action)) {
+            if (is<Assign>(action)) {
+                out.text(binding(tree, action.target));
+                out.text(" = ");
+            }
+            out.text("match ");
+            printExpression(out, tree, action.value, false);
+            out.text(" { Ok(value) => value, Err(error) => {");
+            out.depth += 1;
+            out.line();
+            sequence(out, tree, row.failed);
+            out.text("return Err(error);");
+            out.depth -= 1;
+            out.line();
+            out.text("} };");
+        } else throw new Error("A failure edge requires a fallible action");
+    }
+    const after = row.after;
+    if (after !== null && after.count !== 0) {
+        out.line();
+        sequence(out, tree, after);
     }
 }

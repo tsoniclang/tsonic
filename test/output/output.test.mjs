@@ -80,3 +80,22 @@ test("constructors initialize storage before moving the result", () => {
     assert.match(code, /\.field0\).write\(/);
     assert.match(code, /\.read\(\)/);
 });
+
+test("hook cleanup follows both the normal and error edges", () => {
+    const text = `
+        class Log {
+            n: mut<int32>;
+            constructor(n: mut<int32>) { this.n = n; }
+            @drop close(this: mut<this>): void { this.n += 1; }
+        }
+        export function use(n: mut<int32>, divisor: int32): int32 {
+            const owner = new Log(n);
+            return 6 / divisor;
+        }`;
+    const { project, diagnostic } = emit(text);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /fn release\(mut self\)/);
+    assert.match(code, /Err\(error\) => \{\s*\w+\.release\(\);\s*return Err\(error\)/);
+    assert.match(code, /\.release\(\);\s*return Ok/);
+});

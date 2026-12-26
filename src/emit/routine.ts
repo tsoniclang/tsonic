@@ -7,6 +7,8 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { contentType } from "./types/typing.js";
+import type { Layout } from "../layout/layout.js";
+import { Ending } from "./releases/ending.js";
 import { constructed } from "../selection/constructors.js";
 import { functionName } from "../selection/names.js";
 import { Binding } from "../tree/binding.js";
@@ -17,7 +19,7 @@ import { Parameter } from "../tree/type.js";
 import { Writer } from "./body.js";
 import { Frame } from "./frame/frame.js";
 
-export function routine(tree: mut<Tree>, program: Program, id: InstanceId): Refusal | null {
+export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layout: Layout): Refusal | null {
     const instance = program.rows.instances.at(id);
     const place = siteOf(program, instance.origin);
     if (instance.form.waits || instance.form.yields) return unsupported("RUST", "suspending body", place);
@@ -42,7 +44,7 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId): Refu
         if (type === null) return unsupported("RUST", "input representation", place);
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
-    const writer = new Writer(frame);
+    const writer = new Writer(frame, new Ending(program, instance.code, layout, frame));
     const refused = writer.write(tree, program, instance.code, body.root, statements);
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);

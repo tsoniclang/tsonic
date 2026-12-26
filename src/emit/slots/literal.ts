@@ -1,3 +1,5 @@
+import { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { Begin, Complete } from "@core/operations/build";
@@ -36,7 +38,7 @@ export function literal(tree: mut<Tree>, frame: Frame, program: Program, code: V
         if (!is<Write>(write)) return null;
         const path = code.body.rows.places.at(write.place);
         const root = path.root;
-        if (path.steps.count !== 1 || root.position !== begin.result.position) return null;
+        if (path.steps.count !== 1 || !is<Id<Slot>>(root) || !root.same(begin.result)) return null;
         const field = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0));
         if (!is<FieldStep>(field)) return null;
         const value = taken(tree, frame, program, write.value);

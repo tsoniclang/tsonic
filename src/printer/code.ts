@@ -1,7 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import { Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -10,8 +10,13 @@ import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+    printExpression(out, tree, id, true);
+}
+
+export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Literal>(row)) out.text(numberText(row));
+    if (is<Receiver>(row)) out.text("self");
+    else if (is<Literal>(row)) out.text(numberText(row));
     else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
@@ -58,7 +63,7 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
             expression(out, tree, tree.expressions.item(row.inputs, i));
         }
         out.text(")");
-        if (is<Builtin>(row) ? row.propagate : row.fails) out.text("?");
+        if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
     }
 }
 

@@ -4,6 +4,7 @@ import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { emitTypes } from "../emit/types/struct.js";
+import { Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
@@ -48,6 +49,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         const site = siteOf(program, rowAt(reach.origins, 0));
         return refused(unsupported("RUST", "native function", site));
     }
+    const layout = new Layout(program);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();
@@ -55,14 +57,14 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     let root = new Tree();
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
-        const tree = emitModule(program, file);
+        const tree = emitModule(program, file, layout);
         if (is<Refusal>(tree)) return refused(tree);
         const path = filePath(file.id);
         root.items.add(new Module(moduleName(file.id), path));
         appendRow(paths, path);
         appendRow(files, new RustFile(path, printModule(tree)));
     }
-    const types = emitTypes(program, reach);
+    const types = emitTypes(program, reach, layout);
     if (is<Refusal>(types)) return refused(types);
     if (types.items.count() !== 0) {
         root.items.add(new Module("tsonic_types", "tsonic_types.rs"));

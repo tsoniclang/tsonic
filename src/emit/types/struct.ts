@@ -1,8 +1,17 @@
 import { IdList } from "@base/identity/list";
-import { move, type uint32 } from "@platform/core";
+import { FieldPart } from "@core/storage/layout";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Layout } from "../../layout/layout.js";
+import { moduleName } from "../../selection/modules.js";
+import { functionName } from "../../selection/names.js";
+import type { Block } from "../../tree/block.js";
+import { Address, type Expression, Field, Invoke, Receiver } from "../../tree/expression.js";
+import { Evaluate, type Statement } from "../../tree/statement.js";
+import { release } from "../releases/release.js";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
-import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
+import { siteOf, unsupported, Refusal } from "@program/targets/refusal";
 import { structName } from "../../layout/class.js";
 import { OutputStructs } from "../../selection/structs.js";
 import { Struct } from "../../tree/item.js";
@@ -10,7 +19,7 @@ import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { contentType } from "./typing.js";
 
-export function emitTypes(program: Program, reach: Reach): Tree | Refusal {
+export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree | Refusal {
     const structs = new OutputStructs(program, reach);
     let tree = new Tree();
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
@@ -18,8 +27,8 @@ export function emitTypes(program: Program, reach: Reach): Tree | Refusal {
         const layout = program.rows.classLayout(type);
         const site = layout === null ? null : siteOf(program, layout.origin);
         if (layout !== null && layout.form.external !== null) return unsupported("RUST", "external class", site);
-        const cleanup = program.rows.cleanup(type);
-        if (cleanup !== null && cleanup.hook !== null) return unsupported("RUST", "release hook", site);
+        const method = releaseMethod(tree, program, forms, reach, type);
+        if (is<Refusal>(method)) return method;
         const fields = program.rows.fieldsOf(type);
         if (fields === null) return unsupported("RUST", "aggregate layout", site);
         let types = new IdList<Type>();
@@ -30,7 +39,38 @@ export function emitTypes(program: Program, reach: Reach): Tree | Refusal {
             types.append(tree.types.add(form));
         }
         const run = tree.types.run(types);
-        tree.items.add(new Struct(structName(type), run, program.copies(type)));
+        tree.items.add(new Struct(structName(type), run, program.copies(type), method));
     }
     return move(tree);
+}
+
+// Cleanup order belongs to Program. Only the representation of each call is target-specific.
+function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach: Reach, type: TypeId): Block | Refusal | null {
+    if (!layout.releasing.has(type)) return null;
+    const cleanup = program.rows.cleanup(type);
+    if (cleanup === null) return null;
+    const row = program.rows.classLayout(type);
+    const site = row === null ? null : siteOf(program, row.origin);
+    if (layout.releasing.group(type) !== null) return unsupported("RUST", "recursive release", site);
+    if (layout.releasing.throws(type)) return unsupported("RUST", "failing release", site);
+    let body = new IdList<Statement>();
+    const receiver = tree.expressions.add(new Receiver());
+    const hook = cleanup.hook;
+    if (hook !== null) {
+        if (reach.instances.at(hook.position) === 0) return null;
+        const instance = program.rows.instances.at(hook);
+        let inputs = new IdList<Expression>();
+        inputs.append(tree.expressions.add(new Address(receiver, true, true)));
+        const run = tree.expressions.run(inputs);
+        const call = tree.expressions.add(new Invoke(moduleName(instance.module), functionName(hook), run, false));
+        body.append(tree.addStatement(new Evaluate(call)));
+    }
+    for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
+        const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
+        if (!is<FieldPart>(part)) return unsupported("RUST", "non-field release", site);
+        if (!layout.releasing.has(part.type)) continue;
+        const value = tree.expressions.add(new Field(receiver, part.position));
+        body.append(tree.addStatement(release(program, part.type, value)));
+    }
+    return tree.block(body);
 }

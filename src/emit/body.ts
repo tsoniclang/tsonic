@@ -7,7 +7,7 @@ import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope, ThrowE
 import type { OperationId } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, move, type owned, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
@@ -16,6 +16,7 @@ import { Method, Variable } from "../tree/expression.js";
 import { Construction, Branch, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
+import type { Ending } from "./releases/ending.js";
 import { call } from "./operations/call.js";
 import { compute } from "./operations/compute.js";
 import { transfer } from "./operations/transfer.js";
@@ -28,7 +29,12 @@ import { taken, operand } from "./slots/operand.js";
 export class Writer {
     readonly frame: Frame;
 
-    constructor(frame: Frame) { this.frame = frame; }
+    readonly ending: Ending;
+
+    constructor(frame: Frame, ending: owned<Ending>) {
+        this.frame = frame;
+        this.ending = move(ending);
+    }
 
     write(tree: mut<Tree>, program: Program, code: Verified, block: Block, out: mut<IdList<Statement>>): Refusal | null {
         for (let i: uint32 = 0; i < block.count; i += 1) {
@@ -45,11 +51,18 @@ export class Writer {
             } else if (is<Scope>(op)) {
                 const reason = this.write(tree, program, code, op.body, out);
                 if (reason !== null) return reason;
+                if (this.ending.exits.first(id) !== null) {
+                    const end = this.ending.write(tree, program, code, id, null);
+                    if (end === null) return unsupported("RUST", "scope cleanup", siteOf(program, row.origin));
+                    out.append(tree.addStatement(end));
+                }
             } else {
                 const statement = this.operation(tree, program, code, id);
                 if (statement === null) return unsupported("RUST", "operation in a function", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
-                out.append(tree.addStatement(statement));
+                const end = this.ending.write(tree, program, code, id, statement);
+                if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
+                out.append(tree.addStatement(end));
             }
         }
         return null;

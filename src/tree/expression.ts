@@ -169,4 +169,8 @@ export class ObjectValue implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class Receiver implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type Expression = Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;

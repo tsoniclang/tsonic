@@ -31,11 +31,15 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     let value = tree.expressions.add(new Variable(frame.name(root)));
     if (frame.building(root)) value = tree.expressions.add(new Load(value));
     let type = slot.type;
+    let content = slot.content;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
-        if (is<TargetStep>(step) && i === 0) {
-            if (pointer(program, type, slot.content)) value = tree.expressions.add(new Load(value));
+        if (is<TargetStep>(step)) {
+            if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
         } else if (is<FieldStep>(step)) {
+            const fields = program.rows.fieldsOf(type);
+            if (fields === null) return null;
+            content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
             value = tree.expressions.add(new Field(value, step.position));
         } else if (is<ElementStep>(step) && program.types.kind(type).same(kindList)) {
             const index = step.index;

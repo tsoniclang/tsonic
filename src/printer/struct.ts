@@ -2,6 +2,7 @@ import type { mut, uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Struct } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
+import { block } from "./statement.js";
 import { printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
@@ -29,4 +30,13 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.depth -= 1;
     out.line();
     out.text("}");
+    const release = row.release;
+    if (release !== null) {
+        out.line();
+        out.text("impl ");
+        out.text(row.name);
+        out.text(" { pub fn release(mut self) ");
+        block(out, tree, release);
+        out.text(" }");
+    }
 }
