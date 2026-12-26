@@ -308,6 +308,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         libraries.test.mjs
       command/
         command.test.mjs
+        manifest.test.mjs       Cargo manifests, package paths and versions
         contract.test.mjs (not written yet)
       self/
         self.test.mjs           compiler parity, nesting and host independence
