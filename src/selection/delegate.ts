@@ -1,6 +1,4 @@
 import { fieldAt, ownStruct } from "../layout/class.js";
-import { Id } from "@base/identity/id";
-import type { DeliveryKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { ParameterRule, InputRules } from "@source/external";
 import type { TypeId, PassingMode } from "@types/rows/type-rows";
@@ -55,32 +53,27 @@ function exported(program: Program, id: TypeId, mode: PassingMode, later: boolea
 function singleMethod(program: Program, id: TypeId): Transport | null {
     const row = program.rows.interfaceLayout(id);
     if (row === null || row.requirements.count !== 1) return null;
-    for (let i: uint32 = 0; i < program.rows.deliveries.count(); i += 1) {
-        const item = program.rows.deliveries.at(new Id<DeliveryKey>(i));
-        if (!item.seen.same(id)) continue;
-        const sig = program.rows.instances.at(program.rows.pool.at(item.functions, 0)).signature;
-        const result = transport(program, sig.result);
-        if (result === null || !sig.content.owned()) return null;
-        let args: string[] = [];
-        for (let j: uint32 = 0; j < sig.inputs.count; j += 1) {
-            const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, j));
-            if (input.content.mutable()) return null;
-            if (j === 0) {
-                if (!input.content.read()) return null;
-                continue;
-            }
-            const part = transport(program, input.type);
-            if (part === null || part.keyword === "void") return null;
-            args.add(spelling(part));
+    const sig = program.rows.requirements.at(program.rows.requirementAt(id, 0)).signature;
+    const result = transport(program, sig.result);
+    if (result === null || !sig.content.owned()) return null;
+    let args: string[] = [];
+    for (let j: uint32 = 0; j < sig.inputs.count; j += 1) {
+        const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, j));
+        if (input.content.mutable()) return null;
+        if (j === 0) {
+            if (!input.content.read()) return null;
+            continue;
         }
-        let type = new Type("Binding");
-        type.borrowed = true;
-        let slot = new Transport(type, type, 0, name(args, spelling(result)));
-        slot.callback = id.position;
-        slot.conversion = "Method";
-        return slot;
+        const part = transport(program, input.type);
+        if (part === null || part.keyword === "void") return null;
+        args.add(spelling(part));
     }
-    return null;
+    let type = new Type("Binding");
+    type.borrowed = true;
+    let slot = new Transport(type, type, 0, name(args, spelling(result)));
+    slot.callback = id.position;
+    slot.conversion = "Method";
+    return slot;
 }
 
 function member(program: Program, id: TypeId): TypeId | null {

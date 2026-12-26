@@ -570,3 +570,12 @@ An ordinary string or byte array parameter still receives an exact copy.
 The C# call resolves the conversion from a stack-only argument. An ambiguous
 overload requires a unique supplier method. Assembly descriptions still
 use the selected metadata signature.
+
+## Source member identity
+
+Use `External.declaringClass` for a static member even if that class has no
+closed layout. A receiver denotes an instance method and `constructs()`
+denotes a constructor. The overload index comes from the complete source
+family and can identify a refusal. C# methods retain their common name.
+Select the member by the closed argument types and passing modes. Never
+renumber the family from reached applications or parse an opaque rules id.

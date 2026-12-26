@@ -257,3 +257,12 @@ application project or suppress diagnostics in a provider.
 A generated layout includes all declared fields even when this program
 only reads their zero values. Scope CS0649 suppression to generated type
 files. Keep diagnostics for user and supplier fields enabled.
+
+## Closed interface slots
+
+Use `ProgramRows.requirementAt` and the closed signature of the requirement
+for each interface slot. The signature includes the declared receiver mode
+and result origins, even if no concrete class is reached. Only deliveries
+supply target bodies. Consult each concrete signature for the receiver
+adaptation at its call. Do not infer a slot contract from delivery order.
+Use the same requirement for a single-method delegate conversion.

@@ -169,6 +169,31 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
 
+test("static operations with equal names use the declaring class even without a layout", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "declaring class "));
+    invoke(cwd,"new",0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"), `import { Left, Right } from "./answer";
+export function main(): void {
+    if (Left.read() !== 1 || Right.read() !== 2) throw new Error("wrong class");
+}`);
+    writeFileSync(join(cwd,"src/answer.ts"), `export declare class Left implements ImplicitlyCopyable { static read(): int32; }
+export declare class Right implements ImplicitlyCopyable { static read(): int32; }`);
+    const type = { category: "value" };
+    const op = { thread: "any", requires: "nothing", fails: false, inputs: [] };
+    writeFileSync(join(cwd,"src/answer.rules.json"), JSON.stringify({
+        Left: type, Right: type, "Left.read": op, "Right.read": op
+    }));
+    writeFileSync(join(cwd,"src/answer.cs"), `public static class answer {
+    public struct Left { public static int read() => 1; }
+    public struct Right { public static int read() => 2; }
+}`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    for (const name of ["Left","Right"]) assert.ok(code.includes("global::answer." + name + ".read()"));
+    execFileSync("dotnet", ["run","--project","Example.csproj"], {cwd,timeout:30000});
+});
+
 test("selected library exports have matching managed names and no entry point", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp exports "));
     invoke(cwd, "new", 0);

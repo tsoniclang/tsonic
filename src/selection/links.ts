@@ -24,7 +24,10 @@ export function selectLinks(program: Program, reach: Reach, layout: mut<Layout>,
         if (supply.repeated(i)) return new Refusal("CSHARP_LINK", `Multiple suppliers for ${external.rules.id}.`, at);
         const link: borrow<Supplier> = names.suppliers[found];
         const adapter = plainAdapter(program, layout, external, key.position, link);
-        if (adapter === null) return unsupported("CSHARP", `native adapter ${external.name} in ${link.source}`, at);
+        if (adapter === null) {
+            const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
+            return unsupported("CSHARP", `native adapter ${external.name}${position} in ${link.source}`, at);
+        }
         result.add(move(adapter));
     }
     return move(result);

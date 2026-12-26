@@ -107,3 +107,21 @@ public static class entries {
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
+
+test("a native overload keeps its C# name when the first declaration is unused", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "selected overload "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { tag } from "./tags";
+export function main(): void { if (tag(7) !== "second") throw new Error("wrong overload"); }`);
+    writeFileSync(join(cwd, "src/tags.ts"), `export declare function tag(v: string): string;
+export declare function tag(v: int32): string;`);
+    const facts = {thread: "any", requires: "nothing"};
+    writeFileSync(join(cwd, "src/tags.rules.json"), JSON.stringify({"tag(string)": facts, "tag(int32)": facts}));
+    writeFileSync(join(cwd, "src/tags.cs"), `public static class tags {
+    public static string tag(string v) => "first";
+    public static string tag(int v) => "second";
+}`);
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+});

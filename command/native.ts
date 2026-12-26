@@ -12,7 +12,7 @@ import type { Library } from "../libraries/describe";
 import { tupleFields } from "../libraries/forms";
 import type { Item, Link } from "../libraries/links";
 import { className } from "../src/layout/platform";
-import { qualified, supply, Supplier, type OutputNames } from "../src/selection/names";
+import { qualified, sourceMember, supply, Supplier, type OutputNames } from "../src/selection/names";
 import type { Selection } from "../src/selection/modules";
 
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {
@@ -109,8 +109,9 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         const at = siteOf(program, rowAt(selection.reach.origins, i));
         try {
             const module = program.rows.modules.at(row.module);
-            const bound = bindFile(plan, providers, module, row.name, output);
-            supply(names, row, bound.owner, bound.path, row.name);
+            const member = sourceMember(program, row, row.name);
+            const bound = bindFile(plan, providers, module, member, output);
+            supply(names, row, bound.owner, bound.path, member);
             for (const id of typeModules(program, row)) {
                 if (names.owners.get(id.position) !== null) continue;
                 const typeFile = bindFile(plan, providers, program.rows.modules.at(id), row.name, output);

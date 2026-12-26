@@ -1,5 +1,5 @@
 import type { ExternalKey } from "@core/storage/key";
-import { supply, qualified, identifier } from "./selection/names.js";
+import { sourceMember, supply, qualified, identifier } from "./selection/names.js";
 import { Id } from "@base/identity/id";
 import { invalidRange, isUint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
@@ -43,7 +43,7 @@ export function supplySerialSource(program: Program, options: mut<CSharpOptions>
         const row = program.rows.externals.at(new Id<ExternalKey>(i));
         if (row.rules.id !== key) continue;
         const index = options.names.suppliers.count;
-        supply(options.names, row, path, owner + ".cs", member);
+        supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));
         options.names.suppliers[index].serialCallbacks = true;
         return;
     }

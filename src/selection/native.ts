@@ -20,7 +20,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     const method = sig.receiver && owner !== null;
     if (sig.receiver && !method) return null;
     const width = owner === null ? null : inlineCount(program, owner);
-    const construct = owner !== null && !sig.receiver && (width !== null || row.name === "constructor");
+    const construct = row.constructs();
     const fields = owner === null || width !== null ? null : mutableFields(program, layout, owner);
     if (fields === null && method && owner !== null && width === null && !nativeHandle(program, owner) && !platformOwner(program, owner)) return null;
 

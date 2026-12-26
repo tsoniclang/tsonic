@@ -1,3 +1,4 @@
+import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import { className } from "../layout/platform.js";
 // Carry complete member names across the command boundary. Keep the physical
@@ -67,8 +68,19 @@ export function qualified(name: string): string | null {
 }
 
 
+export function sourceMember(program: Program, row: External, member: string): string {
+    const declaration = row.declaringClass;
+    if (row.signature.receiver || row.constructs() || declaration === null) return member;
+    return program.rows.nameOfDeclaration(declaration) + "." + member;
+}
+
 export function supply(names: mut<OutputNames>, row: External, owner: string, path: string, member: string): void {
     names.owners.set(row.module.position, owner);
-    const target = owner + "." + className(member);
-    names.suppliers.add(new Supplier(row.rules.id, target, path, null, identifier(member)));
+    let target = owner;
+    let valid = true;
+    for (const part of member.split(".")) {
+        if (!identifier(part)) valid = false;
+        target += "." + className(part);
+    }
+    names.suppliers.add(new Supplier(row.rules.id, target, path, null, valid));
 }

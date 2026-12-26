@@ -1,9 +1,10 @@
+import type { TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import { BodyList } from "@program/rows/body-list";
 import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
 import type { Verified } from "@core/bodies/verified";
-import type { InstanceKey, DeliveryKey } from "@core/storage/key";
+import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import type { CallSignature } from "@core/storage/signature";
@@ -52,11 +53,7 @@ export class Alternatives {
 
     requirement(program: Program, type: uint32, position: uint32): CallSignature | null {
         if (!this.deliveries.has(type)) return null;
-        for (const id of this.deliveries[type]) {
-            const row = program.rows.deliveries.at(new Id<DeliveryKey>(id));
-            const key = program.rows.pool.at(row.functions, position);
-            return program.rows.instances.at(key).signature;
-        }
-        return null;
+        const key = program.rows.requirementAt(new Id<TypeRow>(type), position);
+        return program.rows.requirements.at(key).signature;
     }
 }
