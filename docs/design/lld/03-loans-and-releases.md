@@ -189,7 +189,7 @@ For the planned group the moment and the order are part of the language, and `Dr
 
 **The release function of a type** follows `Cleanup`: the hook with a loan of the whole value, then the parts in their order. It takes the value:
 
-    class Tx { id: int32; log: Log; name: string; @drop close(): void { … } }
+    class Tx { id: int32; log: Log; name: string; @drop close(this: mut<this>): void { … } }
 
     impl Tx {
         pub unsafe fn release(mut self) -> Result<(), Failure> {

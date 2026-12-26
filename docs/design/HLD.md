@@ -158,4 +158,4 @@ Linux x64 is tested. macOS and ARM were not tried. Windows is not planned.
 
 ## 6. State
 
-The design is being written. No code exists. [Work](../work.md) has the slices in their order.
+The design is written. No code exists. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:` and `js:`.
