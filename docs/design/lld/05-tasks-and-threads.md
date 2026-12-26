@@ -175,7 +175,12 @@ Each thread that runs tasks has one `Loop`. Its address is in a variable of the 
 - **One turn** steps one ready task or handles one answer from outside.
 - **Sleeping.** If nothing is ready, the thread sleeps in `epoll_wait` until the earliest time. A descriptor is registered at its first wait. An `eventfd` lets another thread wake the loop, which writes to it after its entry is in the inbox. Without a wait for something outside the program opens nothing. On macOS use `kqueue`, a nonblocking wake pipe and the same ordering of registrations, generations and timeouts. Coalesce wake signals without losing an inbox entry.
 - **When nothing can come.** The loop knows its descriptors, times, senders and the number of `Waker`s that crates have. If the entry waits, no task is ready and all of these are zero, nothing can bring a result, and the loop reports this as an error of the program. When the last `Waker` goes away on another thread, it wakes the loop, so that the loop looks again.
-- **Idle time** is counted from the first call of `measure_idle()`. `idle_time()` gives the nanoseconds of waits that had a time or none, without delivery and without tasks.
+- **Idle time.** `tsonic_runtime::wait::idle_time() -> std::time::Duration`
+  returns the cumulative elapsed time spent in blocking waits since the
+  current loop was installed. Count both descriptor waits and thread parks
+  for timers and worker notifications. Exclude readiness probes, delivery
+  and task execution. Outside a loop the result is zero. Read a baseline
+  and subtract it from a later reading to measure one interval.
 - The order in which two ready tasks go on is not specified, and a program must not rely on it.
 
 **The loop is found through the thread**, as `tokio` does it, and not through an input of each function. A look costs the same as such an input (R23), and a signature of the output is that of the source. An ordinary wait does not look at all: the head of the task knows its loop.
