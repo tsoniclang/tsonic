@@ -47,6 +47,15 @@ unchanged.
 Maps and sets copy entries in enumeration order. CLR collections give
 no ordering guarantee here. Export an array when the order matters.
 
+### Choose a public class form
+
+| Class | What the caller gets |
+| --- | --- |
+| Public data only | A copied struct. A mutable parameter writes changes back through `ref`. |
+| Private state, a drop hook or an owned value with either | A sealed disposable handle. Private fields are never public. |
+| `@reference` | A handle that preserves object identity across transfers. |
+| Explicit `@finish` obligation | No CLR representation. Finish the resource inside a Tsonic wrapper. |
+
 ### Transfer a handle
 
 A class marked `@reference` can cross the boundary as a direct input
@@ -60,7 +69,37 @@ input transfers the object. Access through the old handle then throws
 handle usable again. Dispose a live owner with `using` or `Dispose()`.
 Repeated disposal releases it only once. No finalizer runs user cleanup.
 
+### Dispose a value with a drop hook
+
+A class with a `@drop` method crosses as a handle that you dispose.
+This applies to a direct parameter or result with no loans or explicit
+finish obligation. Use the sealed handle with
+`using`. A forgotten handle never runs its drop hook. For example, if
+`Api.make` returns a resource and `Api.read` borrows it, write
+
+```csharp
+using var resource = Api.make(5);
+int value = Api.read(resource);
+```
+
+Passing the handle to an owned input empties it. If the function fails,
+the function releases the resource.
+A returned value has a fresh handle. Further access through the old one
+throws `ObjectDisposedException`. A read can coexist with another read.
+Mutation, transfer and disposal require exclusive access.
+
 ### Change an unsupported signature
+
+Keep nested owners out of records, lists and unions at this boundary.
+Pass each owner directly or return a snapshot. Finish an `@finish`
+resource inside a Tsonic wrapper before returning data. Keep classes
+whose representation belongs to a provider in the library too.
+For recursive data, return flat records with identifiers for links.
+
+A CLR record cannot retain a Tsonic loan. Pass mutable fields separately.
+A scalar read field can be copied out. To supply a view as input, pass
+the data and construct the view inside the function. Return an owned
+value for other borrowed results, including a list for a slice.
 
 If `CSHARP_EXPORT` identifies a type inside a parameter or result,
 change that part of the public signature. Expose operations on an
