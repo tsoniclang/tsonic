@@ -108,13 +108,13 @@ impl Inbox {
             if let Some(port) = kernel {
                 // The nonblocking probe may have drained a concurrent wake.
                 if !self.ready.lock().unwrap().order.is_empty() { continue; }
-                if let Some(id) = port.wait(delay)? { return Ok(Some(Ready::Watch(id))); }
+                if let Some(id) = poller.block(|| port.wait(delay))? { return Ok(Some(Ready::Watch(id))); }
             } else if let Some(duration) = delay {
-                thread::park_timeout(duration);
+                poller.block(|| thread::park_timeout(duration));
             } else if self.live.load(Ordering::Acquire) == 0 {
                 return Ok(self.ready.lock().unwrap().pop_front().map(Ready::Task));
             } else {
-                thread::park();
+                poller.block(thread::park);
             }
         }
     }

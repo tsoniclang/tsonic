@@ -27,6 +27,10 @@ pub(crate) struct Loop {
     detached: RefCell<HashMap<usize, Rc<dyn Runnable>>>,
 }
 
+pub fn idle_time() -> std::time::Duration {
+    CURRENT.with_borrow(Weak::upgrade).map_or(std::time::Duration::ZERO, |owner| owner.poller.idle.get())
+}
+
 impl Loop {
     pub fn current(place: &'static str) -> Result<Rc<Self>, Failure> {
         CURRENT

@@ -9,7 +9,7 @@ use std::time::Duration;
 pub use crate::poller::{Watch, watch, interrupt};
 pub use crate::pool::{answer, work, Sender};
 pub use crate::times::Timer;
-pub use crate::turns::drive as finish;
+pub use crate::turns::{drive as finish, idle_time};
 
 pub fn timer(
     delay: Duration,
@@ -244,6 +244,18 @@ impl Signal {
 #[cfg(test)]
 mod signal_tests {
     use super::*;
+
+    #[test]
+    fn idle_time_belongs_to_the_installed_loop() {
+        assert_eq!(idle_time(), Duration::ZERO);
+        finish(async {
+            assert_eq!(idle_time(), Duration::ZERO);
+            sleep(Duration::from_millis(10))?.await?;
+            assert!(idle_time() > Duration::ZERO);
+            Ok(())
+        }).unwrap();
+        assert_eq!(idle_time(), Duration::ZERO);
+    }
 
     #[test]
     fn local_wait_cannot_keep_a_stalled_program_alive() {

@@ -143,6 +143,7 @@ struct Entry {
 
 #[derive(Default)]
 pub(crate) struct Poller {
+    pub idle: Cell<Duration>,
     next: Cell<usize>,
     entries: RefCell<HashMap<usize, Entry>>,
     keys: RefCell<HashMap<(RawFd, bool), usize>>,
@@ -164,6 +165,13 @@ impl Watch {
 fn failure(error: io::Error) -> Failure { crate::fault::from_native(error, "watch") }
 
 impl Poller {
+    pub fn block<T>(&self, wait: impl FnOnce() -> T) -> T {
+        let start = std::time::Instant::now();
+        let result = wait();
+        self.idle.set(self.idle.get().saturating_add(start.elapsed()));
+        result
+    }
+
     pub fn active(&self) -> bool { !self.entries.borrow().is_empty() }
 
     pub fn interrupted(&self) -> Option<usize> { self.interrupted.borrow_mut().pop_front() }
