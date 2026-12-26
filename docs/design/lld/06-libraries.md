@@ -404,3 +404,10 @@ Borrow only a directly represented field. A converted field needs a
 fresh value on read. Preserve each lifetime parameter of a foreign
 owner as a private loan. Return an owner carrying a loan only where
 the corresponding origin can be named.
+
+For a public type alias introduced by a Rust use declaration, publish
+the original item exactly once. A second public spelling uses passOn.
+Signatures naming a type from another module use referTo. Each reference
+row names the module that the command must also describe. Keep the
+instance of the crate across module boundaries. The selected view
+takes the requested item names and closes over their type dependencies.

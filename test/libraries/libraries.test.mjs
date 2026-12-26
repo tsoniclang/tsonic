@@ -11,6 +11,8 @@ const library = fileURLToPath(new URL("../../libraries", import.meta.url));
 const source = `
 pub fn twice(value: i32) -> i32 { value * 2 }
 pub use twice as double;
+pub use Pair as Also;
+pub mod child { pub fn pick(x: &super::Pair) -> i32 { x.left } }
 pub fn take<T: Clone>(x: T) -> T { x }
 pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
 pub struct Pair { pub left: i32, pub right: i32 }
@@ -123,6 +125,14 @@ export function main(): void {
     let reader = new Reader();
     const lib = reader.read(".", "calc");
     if (!lib.error.isEmpty) { throw new Error(lib.error); }
+    const requested: string[] = ["pick"];
+    const child = reader.select(".", "calc::child", requested);
+    if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
+        throw new Error("cross-module type");
+    }
+    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].id !== child.references[0].id) {
+        throw new Error("type alias changed identity");
+    }
     let declarations = new Set<string>();
     let omitted = new Set<string>();
     for (const item of lib.items) {

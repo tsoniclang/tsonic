@@ -1,11 +1,17 @@
-import { documentation } from "./tool";
 import { Json } from "./json";
+import { spelling } from "./signatures";
+import { documentation } from "./tool";
 import { Document } from "./document";
-import { Homes } from "./homes";
-import { Library, Link } from "./links";
+import { Home, Homes } from "./homes";
+import { Library, Link, Reference, Item } from "./links";
 import { describeItem, wrappers } from "./shapes";
 
 export function describe(module: string, rows: owned<string[]>): Library {
+    const all: string[] = [];
+    return selected(module, move(rows), all);
+}
+
+function selected(module: string, rows: owned<string[]>, requested: string[]): Library {
     let lib = new Library(module);
     if (rows.count < 4 || !rows[0].isEmpty) {
         lib.code = "RUST_LINK";
@@ -33,9 +39,7 @@ export function describe(module: string, rows: owned<string[]>): Library {
         lib.error = "No public Rust module " + module;
         return move(lib);
     }
-    for (const home of homes.entries) {
-        if (home.module === module) { describeItem(lib, doc, homes, home); }
-    }
+    collect(lib, doc, homes, requested);
     wrappers(lib);
     return move(lib);
 }
@@ -50,9 +54,14 @@ export class Reader {
     }
 
     read(this: mut<Reader>, folder: string, specifier: string): Library {
+        const all: string[] = [];
+        return this.select(folder, specifier, all);
+    }
+
+    select(this: mut<Reader>, folder: string, specifier: string, requested: string[]): Library {
         let parts = specifier.split("::");
         parts[0] = parts[0].replaceAll("-", "_");
-        let lib = describe(parts.join("::"), documentation(folder, parts[0]));
+        let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested);
         for (const item of lib.items) {
             if (this.ids.has(item.id)) { continue; }
             this.ids.set(item.id, this.links.count);
@@ -65,5 +74,87 @@ export class Reader {
         const index = this.ids.get(id);
         if (index === null) { return null; }
         return this.links[index].copy();
+    }
+}
+
+function namedType(doc: Document, item: uint32): boolean {
+    const kind = doc.json.key(doc.inner(item));
+    return kind === "struct" || kind === "enum" || kind === "type_alias" || kind === "trait";
+}
+
+function reference(home: Home, lib: Library, homes: Homes, exported: boolean): Reference {
+    const path = homes.paths.get(home.item) ?? home.path;
+    const module = homes.owners.get(home.item) ?? home.module;
+    return new Reference(module, spelling(home.name), lib.instance + "::" + path, exported);
+}
+
+// Keep the owner and its members together. Only canonical homes supply a type id.
+function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: string[]): void {
+    let names = new Set<string>();
+    let repeated = new Set<string>();
+    let written = new Set<string>();
+    let wanted = new Set<string>();
+    for (const name of requested) { wanted.add(name); }
+    for (const home of homes.entries) {
+        if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
+        const name = spelling(home.name);
+        if (!names.add(name)) { repeated.add(name); }
+    }
+    let again = true;
+    while (again) {
+        again = false;
+        for (const home of homes.entries) {
+            const name = spelling(home.name);
+            if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
+            if (requested.count !== 0 && !wanted.has(name)) { continue; }
+            if (!written.add(name)) { continue; }
+            if (repeated.has(name)) {
+                let item = new Item(lib.instance, name, home.path, "");
+                item.reason = "multiple Rust items have this spelling";
+                lib.add(move(item));
+            } else if (namedType(doc, home.item) && (homes.paths.get(home.item) ?? "") !== home.path) {
+                let row = reference(home, lib, homes, true);
+                if (row.module === lib.module) { wanted.add(spelling(homes.names.get(home.item) ?? "")); }
+                lib.references.add(move(row));
+            } else {
+                describeItem(lib, doc, homes, home);
+                if (requested.count !== 0) { referencedTypes(doc, homes, home.item, wanted); }
+            }
+            again = requested.count !== 0;
+        }
+    }
+    if (requested.count === 0) {
+        for (const home of homes.entries) {
+            if (home.module === lib.module) { referencedTypes(doc, homes, home.item, wanted); }
+        }
+    }
+    for (const home of homes.entries) {
+        if (home.module === lib.module || !namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path) { continue; }
+        const name = spelling(home.name);
+        if (!wanted.has(name) || !written.add(name)) { continue; }
+        let row = reference(home, lib, homes, false);
+        lib.references.add(move(row));
+    }
+}
+
+function referencedTypes(doc: Document, homes: Homes, item: uint32, wanted: mut<Set<string>>): void {
+    const inner = doc.inner(item);
+    if (inner === 0 || doc.json.key(inner) === "module") { return; }
+    scan(doc, homes, inner, wanted);
+}
+
+function scan(doc: Document, homes: Homes, node: uint32, wanted: mut<Set<string>>): void {
+    const j: borrow<Json> = doc.json;
+    const key = j.key(node);
+    if (key === "resolved_path" || key === "trait") {
+        const target = doc.item(j.field(node, "id"));
+        const name = homes.names.get(target);
+        if (name !== null) { wanted.add(spelling(name)); }
+    }
+    for (const part of j.children(node)) {
+        if (key === "fields" || key === "items" || key === "impls" || key === "variants") {
+            const item = doc.item(j.text(part));
+            if (item !== 0 && !namedType(doc, item)) { referencedTypes(doc, homes, item, wanted); }
+        } else { scan(doc, homes, part, wanted); }
     }
 }

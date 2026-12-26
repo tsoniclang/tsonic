@@ -106,7 +106,21 @@ export class Omission {
     }
 }
 
+export class Reference {
+    readonly module: string;
+    readonly name: string;
+    readonly id: string;
+    readonly exported: boolean;
+    constructor(module: string, name: string, id: string, exported: boolean) {
+        this.module = module;
+        this.name = name;
+        this.id = id;
+        this.exported = exported;
+    }
+}
+
 export class Library {
+    references: Reference[];
     error: string;
     code: string;
     instance: string;
@@ -124,6 +138,7 @@ export class Library {
         this.code = "";
         this.items = [];
         this.omissions = [];
+        this.references = [];
         this.files = [];
     }
 
