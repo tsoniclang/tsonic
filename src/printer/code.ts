@@ -403,6 +403,7 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
 
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    if (name === "empty-array") out.text("tsonic_runtime::Empty::from");
     if (name === "future") out.text("async move { Ok");
     if (name === "borrow") out.text("core::ptr::from_ref");
     if (name === "mut") out.text("core::ptr::from_mut");

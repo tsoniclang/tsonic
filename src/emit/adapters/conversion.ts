@@ -15,8 +15,18 @@ import type { Tree } from "../../tree/tree.js";
 import { type Type } from "../../tree/type.js";
 import { contentType, Forms, valueType } from "../types/typing.js";
 
+function emptyArray(type: Type): boolean {
+    const size = type.extent;
+    return size !== null && size === 0;
+}
+
 function incoming(tree: mut<Tree>, value: Id<Expression>, form: string, type: Type): Id<Expression> | null {
-    if (form === "direct") return value;
+    if (form === "direct") return emptyArray(type) ? tree.expressions.add(new Method(value, "into_array")) : value;
+    const target = type.inner;
+    if (target !== null && (type.name === "&" || type.name === "&mut") && emptyArray(tree.types.at(target))) {
+        if (form === "&") return tree.expressions.add(new Method(value, "as_array"));
+        if (form === "&mut" && type.name === "&mut") return tree.expressions.add(new Method(value, "as_mut_array"));
+    }
     if (form === "ref-copy(copy)" || form === "ref-copy(copy-str)") {
         const inner = form === "ref-copy(copy)" ? incoming(tree, value, "&", type) : incoming(tree, value, "str", type);
         return inner === null ? null : tree.expressions.add(new Address(inner, false, true));
@@ -37,6 +47,7 @@ function incoming(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
 }
 
 function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Type): Id<Expression> | null {
+    if (form === "direct" && emptyArray(type)) return tree.expressions.add(new Adapt(value, "empty-array"));
     if (form === "direct" || form === "never") return value;
     if (form === "usize" && type.name === "u64") return tree.expressions.add(new Cast(value, "u64"));
     if (form === "isize" && type.name === "i64") return tree.expressions.add(new Cast(value, "i64"));
@@ -125,7 +136,10 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
         const variable = tree.expressions.add(new Variable(local));
         const body = convert(tree, forms, variable, child, new Side(item, type, side.input));
         if (body === null) return null;
-        return tree.expressions.add(new Converted(value, local, spelling, body));
+        const empty = spelling === "array" && emptyArray(side.type);
+        const source = empty && side.input ? tree.expressions.add(new Method(value, "into_array")) : value;
+        const result = tree.expressions.add(new Converted(source, local, spelling, body));
+        return empty && !side.input ? tree.expressions.add(new Adapt(result, "empty-array")) : result;
     }
     return null;
 }

@@ -87,6 +87,9 @@ impl<T> Borrowed<'_, crate::Owned<T>> {
 pub struct Empty<T>(std::marker::PhantomData<fn() -> T>);
 
 impl<T> Empty<T> {
+    pub fn into_array(self) -> [T; 0] { self.into() }
+    pub fn as_array(&self) -> &[T; 0] { &[] }
+    pub fn as_mut_array(&mut self) -> &mut [T; 0] { &mut [] }
     pub const fn new() -> Self { Self(std::marker::PhantomData) }
 }
 
@@ -208,4 +211,13 @@ mod field_tests {
         drop(unsafe { space.take() });
         assert_eq!(Rc::strong_count(&shared), 1);
     }
+}
+
+#[test]
+fn native_empty_array_round_trip() {
+    struct Element;
+    let mut value = Empty::<Element>::from([]);
+    let _: &[Element; 0] = value.as_array();
+    let _: &mut [Element; 0] = value.as_mut_array();
+    let _: [Element; 0] = value.into_array();
 }

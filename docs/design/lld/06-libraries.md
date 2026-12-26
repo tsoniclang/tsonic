@@ -145,6 +145,8 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 
 Every other type parameter stays one. Its bounds have these forms: `Clone` is `Copyable`, `Send` is `Sendable`, `Sync` is `Shareable`, `'static` says that no loan is inside, and `Sized` is always true. A trait of the crate that is an interface is that interface. Another trait leaves the function out, with its name.
 
+At a Rust boundary the compiler translates a zero extent between `Empty<T>` and `[T; 0]` before input element conversion and after result conversion. A native loan uses a zero-length array reference for the duration of the call. No element is read or constructed. A Rust `const N: usize` used for an array extent accepts a closed Tsonic `comptime<uint32>` argument. Resolve owner parameters independently from method parameters. A read of an optional scalar has the native `Option<T>` representation.
+
 ## 6. Facts
 
 | Fact | From |
