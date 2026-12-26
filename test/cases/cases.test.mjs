@@ -10,7 +10,7 @@ const { calledCases, runCalls } = await shared("runner.mjs");
 const pending = [];
 
 test("shared calls agree with the case results and pending inventory", async context => {
-    const cases = interpreterCases(await calledCases(), context);
+    const cases = [...interpreterCases(await calledCases(), context), ...returnedLoans()];
     const { ran, wrong } = await runCalls(engine(), cases, { runAll, pending });
     context.diagnostic(ran + " cases ran");
     assert.ok(ran > 0);
@@ -109,3 +109,37 @@ test("public projections are emitted even when the client calls only their wrapp
     assert.equal(answers.length, rows.length);
     rows.forEach((row, i) => assert.deepEqual(compareCalls(row.calls, answers[i]), [], row.name));
 });
+
+function returnedLoans() {
+    const cases = [];
+    function add(name, source) {
+        const content = { source, library: true, accepted: ["run"], calls: [{ call: "run", with: [], gives: 4 }] };
+        cases.push({ name: "rust/returned-loans:" + name, content });
+    }
+    for (const [name, type, guard] of [
+        ["union", "A | B", "if (!is<A>(x)) return 0;"],
+        ["optional", "A | null", "if (x === null) return 0;"],
+        ["plain", "A", ""],
+        ["holder", "A | B", "if (!is<A>(x)) return 0;"],
+    ]) {
+        const held = name === "holder";
+        const destination = held ? "p.v" : "p";
+        add(name, [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type A = { a: int32, v: C }; type B = { v: C, z: string };",
+            held ? "class Edit { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } }" : "",
+            held ? "function pick(c: mut<C>): Edit { return new Edit(c.n); }"
+                : "function pick(c: mut<C>): mut<int32> { return c.n; }",
+            "function f(x: mut<" + type + ">): int32 { " + guard,
+            held ? "let p = pick(x.v);" : "let p: mut<int32> = pick(x.v);",
+            destination + " = 1; const s = x.a; " + destination + " = s + 1; return " + destination + "; }",
+            "export function run(): int32 { let x: " + type + " = { a: 3, v: new C(2) }; return f(x); }",
+        ]);
+    }
+    add("map", [
+        "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+        "export function run(): int32 { let m = new Map<string, Item>(); m.set('a', new Item(3));",
+        "const p: borrow<Item> = m['a']; const n = m.count; return p.n + int32(n); }",
+    ]);
+    return cases;
+}

@@ -108,6 +108,11 @@ permits each kind of copy. Neither Rust traits nor the library policy
 
 ## 4. Absence and unions
 
+**Arm addresses.** For inline payloads, a shared pattern locates the arm.
+`place::project` applies that address to the owner's original raw pointer.
+For a recursive arm, `Block::payload` reads the stored `NonNull` directly.
+The allocated value is outside the enum and never uses its provenance.
+
 **Absence.** A slot narrowed to absence alone has one value, `None` of type `Option<core::convert::Infallible>`. A read passes this zero-sized value directly. For a nullable payload, `Option<T>` keeps absence inside of the value where the type has unused bits: `Text`, `Vec`, pointers, `bool`, enums. So `string | null` has 24 bytes like `string`. `int32 | null` has 8 bytes. `null` inside of `null` cannot exist in Tsonic. `Unknown | null` is an `Option` of the enum for `Unknown`, so the two empty states stay apart.
 
 **Other unions.** During slice 3 internal spellings use `Union_<type id>`

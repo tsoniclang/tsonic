@@ -79,9 +79,9 @@ export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     const source: borrow<Slot> = code.body.rows.slots.at(row.source);
     const change = source.content.mutable();
     const variable = tree.expressions.add(new Variable(frame.name(row.source)));
-    const whole = tree.expressions.add(new Load(variable));
+
     let args = new IdList<Expression>();
-    args.append(tree.expressions.add(new Address(whole, change, true)));
+    args.append(sliceBase(tree, program, source, variable));
     args.append(at);
     if (row.fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
     const checked = change ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
@@ -89,4 +89,15 @@ export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     const run = tree.expressions.run(args);
     const call = tree.expressions.add(new Builtin(row.fails ? checked : plain, run, row.fails));
     return new Pair(frame.name(row.first), frame.name(row.second), call);
+}
+
+export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, variable: Id<Expression>): Id<Expression> {
+    const whole = tree.expressions.add(new Load(variable));
+    const address = tree.expressions.add(new Address(whole, source.content.mutable(), false));
+    if (!program.types.kind(source.type).same(kindList)) return address;
+    let inputs = new IdList<Expression>();
+    inputs.append(address);
+    const run = tree.expressions.run(inputs);
+    const name = source.content.mutable() ? "tsonic_runtime::slice::list_mut" : "tsonic_runtime::slice::list";
+    return tree.expressions.add(new Builtin(name, run, false));
 }

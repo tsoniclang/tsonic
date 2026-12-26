@@ -95,3 +95,9 @@ test("companion files share a unit", () => {
     assert.equal(unit("a/b.ts"), unit("a/b.rs"));
     assert.notEqual(unit("a/b.ts"), unit("a/b.test.mjs"));
 });
+
+test("projected loans never take exclusive access to the entire arm", async () => {
+    for (const path of await filesOf("src/printer")) {
+        assert.doesNotMatch(await readFile(path, "utf8"), /match\s+&mut\b|\.as_mut\s*\(|\bref\s+mut\s+arm\b/, path);
+    }
+});

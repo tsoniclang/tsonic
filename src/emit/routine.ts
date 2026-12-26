@@ -8,6 +8,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { Origin } from "@core/storage/origin";
+import { lendsInput } from "../layout/loan.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
 import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
@@ -113,7 +114,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         if (direct && isLocal(slot)) locals.append(tree.parameters.add(new Parameter(binding, type)));
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
     }
-    if (!parametersOf(tree, forms, frame, body, inputs)) return internal("input representation", place);
+    if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
     const ending = new Ending(tree, instance.code, frame, program, move(outline));
     const closures = new Closures(tree, frame, instance.code, statements);
     const writer = new Writer(frame, move(ending), move(closures), move(suspension));
@@ -158,11 +159,12 @@ function declareFields(tree: mut<Tree>, forms: Forms, plan: ConstructionPlan, bo
     return true;
 }
 
-function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, body: Body, inputs: mut<IdList<Parameter>>): boolean {
+function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Source, inputs: mut<IdList<Parameter>>): boolean {
+    const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.rows.pool.at(body.inputs, i);
         const input = body.rows.slots.at(slot);
-        const type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields);
+        const type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
         if (type === null) return false;
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }

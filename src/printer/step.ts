@@ -33,7 +33,7 @@ export function structureStep(out: mut<Writer>, tree: Tree, name: string, cleanu
 
 export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
     header(out, row.name, row.fails);
-    out.text("match &mut *at {");
+    out.text("match &*at {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         const arm = tree.variants.at(tree.variants.item(row.arms, i));
@@ -42,7 +42,7 @@ export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
         out.text(arm.name);
         out.text("(item) => steps.");
         out.text(arm.recursive ? "visit" : arm.fails ? "attempt" : arm.release ? "release" : "native");
-        out.text("(item),");
+        out.text("(tsonic_runtime::place::project(at, item).cast_mut()),");
     }
     out.depth -= 1;
     out.line();

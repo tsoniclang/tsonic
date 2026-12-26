@@ -106,7 +106,7 @@ function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression
 function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Expression>, write: boolean): Id<Expression> | null {
     if (step.key && write) return null;
     let args = new IdList<Expression>();
-    args.append(tree.expressions.add(new Address(value, write, true)));
+    args.append(tree.expressions.add(new Address(value, write, false)));
     args.append(tree.expressions.add(new Variable(frame.name(step.entry))));
     const item = write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
     const name = step.key ? "tsonic_runtime::map::key" : item;

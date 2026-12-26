@@ -10,7 +10,7 @@ import type { Entry } from "@program/rows/boundary";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { type mut, type uint32 } from "@platform/core";
 import { scalarType } from "../../layout/shape.js";
-import { pointer } from "../../layout/loan.js";
+import { pointer, originIndex } from "../../layout/loan.js";
 import { placeText } from "../frame/link.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
@@ -89,9 +89,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     if ((loan || optional) && origins.count() === 0) return internal("the public result origin", site);
     for (let i: uint32 = 0; mode !== "value" && i < origins.count(); i += 1) {
         const origin = origins.at(i);
-        const parameter = origin.parameter;
-        const offset: uint32 = signature.receiver ? 1 : 0;
-        const at: uint32 = parameter === null ? 0 : parameter + offset;
+        const at = originIndex(origin.parameter, signature.receiver);
         if (at >= signature.inputs.count) return internal("public origin position", site);
         if (origin.carried || linked.at(at) === 0) linked.replace(at, origin.carried ? 2 : 1);
     }

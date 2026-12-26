@@ -165,19 +165,29 @@ pub fn first<K, V>(map: &Map<K, V>) -> u32 { scan(map, 0) }
 #[inline]
 pub fn following<K, V>(map: &Map<K, V>, previous: u32) -> u32 { scan(map, previous as usize + 1) }
 
+/// # Safety
+/// The map is live and the selected entry remains present throughout the loan.
 #[inline]
-pub fn key<K, V>(map: &Map<K, V>, index: u32) -> *const K {
-    &raw const map.entry(index).key
+pub unsafe fn key<K, V>(map: *const Map<K, V>, index: u32) -> *const K {
+    &raw const unsafe { &*map }.entry(index).key
 }
 
+/// # Safety
+/// The map is live and the selected entry remains present throughout the loan.
 #[inline]
-pub fn value<K, V>(map: &Map<K, V>, index: u32) -> *const V {
-    &raw const map.entry(index).value
+pub unsafe fn value<K, V>(map: *const Map<K, V>, index: u32) -> *const V {
+    &raw const unsafe { &*map }.entry(index).value
 }
 
+/// # Safety
+/// The map is writable and the selected entry cannot move during the loan.
 #[inline]
-pub fn value_mut<K, V>(map: &mut Map<K, V>, index: u32) -> *mut V {
-    &raw mut map.entries[index as usize].as_mut().unwrap().value
+pub unsafe fn value_mut<K, V>(map: *mut Map<K, V>, index: u32) -> *mut V {
+    let entries = unsafe { &mut (*map).entries };
+    assert!((index as usize) < entries.len());
+    let slot = entries.as_mut_ptr().wrapping_add(index as usize);
+    let entry = unsafe { &*slot }.as_ref().unwrap();
+    crate::place::project(slot, &entry.value).cast_mut()
 }
 
 #[inline]
@@ -394,4 +404,23 @@ where
 {
     use std::num::Wrapping;
     update_copy(map, key, |old| (Wrapping(old.unwrap_or(missing)) + Wrapping(delta)).0);
+}
+
+#[test]
+fn different_slots_keep_their_addresses() {
+    let mut map = new();
+    put(&mut map, 0, 1);
+    put(&mut map, 1, 2);
+    let first = find(&map, &0);
+    let second = find(&map, &1);
+    let base = &raw mut map;
+    // Both entries stay in place and the keys select different slots.
+    unsafe {
+        let a = value_mut(base, first);
+        *a = 4;
+        let b = value_mut(base, second);
+        *b += 1;
+        *a += length(&*base);
+        assert_eq!((*a, *b), (6, 3));
+    }
 }

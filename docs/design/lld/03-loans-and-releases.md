@@ -132,7 +132,7 @@ A loan for reading that can be missing is a loan of a union with `null`. **The l
 
     let mut p: *mut Option<Block<Node>> = head;
     while (&*p).is_some() {
-        let node = (*inside(p)).at();
+        let node = (*inside(p)).payload().cast_mut();
         (*node).value = (*node).value.wrapping_add(1);
         p = &raw mut (*node).next;
     }
@@ -145,11 +145,11 @@ The shared compiler has proved that the loans of a program are right. Rust check
 
 | | Rule | Owner | Shown by |
 | --- | --- | --- | --- |
-| G1 | A loan is made only by a `Borrow` of core or by an operation that lends, with the access that it states: `&raw const place`, `&raw mut place`, or a function of the runtime for an element and for what is inside of an `Option` or an enum. No other code of the output casts a pointer. | `emit/values/place`; `emit/types/environment` and `emit/types/interface` for the type behind a function value and an interface value. No name for a cast stands in another file. | structure |
-| G2 | An internal body creates a Rust reference for a call input only. Persistent internal loans use their selected storage. The safe Rust export and native adapters bind the actual lifetimes at the boundary. | `emit/operations/call`, `emit/adapters` | the type of the row in `tree`, structure |
+| G1 | A loan is made only by a `Borrow` of core or by an operation that lends, with the access that it states: `&raw const place`, `&raw mut place`, or a function of the runtime for an element and for what is inside of an `Option` or an enum. Use the original raw base for arm projections and a shared match only for the address. | `emit/values/place`; `emit/types/environment` and `emit/types/interface` for the type behind a function value and an interface value. `printer/code` prints the selected access with `place::project`. | structure |
+| G2 | Rust references are for call-local inputs. For every pointer input named by the result origins, keep the original raw pointer through calls, closures and returns, including loans held in a result. The safe Rust export and native adapters bind the actual lifetimes at the boundary. | `emit/operations/call`, `emit/adapters` | the type of the row in `tree`, structure |
 | G3 | The order of core stays. An operation runs later than in core only as an operand of another one, and only if `nesting` allows it. A release stands at the edge that `Program` names, and in its order. | `emit/frame/source` asks `nesting`, `emit/slots/plan` and `emit/frame/frame` write what it says | cases |
 | G4 | The loans of one call stay loans of this one call. The proof that they do not overlap holds for the call. So an operation that changes something is never written inside of the inputs of another one that has a loan of it. | `nesting` | cases |
-| G5 | If two inputs of a call are places in one variable and one of them is for change, each is made from its own address: `swap(&mut *at_mut(&raw mut row, i), &mut *at_mut(&raw mut row, j))`. Two fields need this only if Rust cannot see that they are apart. | `emit/operations/call`; Rust refuses the call without it | every build |
+| G5 | If two inputs of a call are places in one variable and one of them is for change, each is made from its own address: `swap(&mut *at_mut(&raw mut row, i), &mut *at_mut(&raw mut row, j))`. Never take exclusive access to a containing arm, optional value or array to address a field or element. | `emit/operations/call`; `printer/code` | structure and both Miri models |
 | G6 | The variable of an owner stands in a block that contains every use of each loan that can come from it. | `emit/slots/mention` with `LoanFlow`, `emit/slots/variable` | memory |
 | G7 | An object that a loan can point into while its owner moves is in a `Block`, a `Vec`, a `Shared` or another block that is not `Box`. | `layout/box` | memory |
 | G8 | A place behind a pointer whose value was taken gets its new value with `fill`. | `emit/operations/transfer` | memory |
@@ -177,8 +177,13 @@ a move or a later use of the loan. An absent bound can reflect a proof
 in the program.
 
 Keep the backing allocation stable through the last projected loan.
-Use the element base address for disjoint list elements. Project the active
+Use the element base address for disjoint list elements. Subslice and split operations derive the regions from the raw base and lengths. For map entries, project the selected occupied slot without borrowing neighbouring slots. Project the active
 enum payload through its address without borrowing the whole enum again.
+For an inline arm or common field, `place::project` uses `with_addr` on
+the base pointer. Debug builds check that the full part lies within the
+owner, allowing a zero-sized field at the end. Only a writable base gives
+a writable result. A recursive arm uses the raw address stored in its
+block instead, without forming a reference to the allocated value.
 A temporary that supplies an address needs storage enclosing every use.
 Moving a handle cannot move the storage that the address denotes.
 

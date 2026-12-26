@@ -9,7 +9,7 @@ import type { Slot } from "@core/storage/slot";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindUnion } from "@types/domains/domains";
-import { pointer } from "../../layout/loan.js";
+import { pointer, lends, lendsInput } from "../../layout/loan.js";
 import { Address, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -99,4 +99,22 @@ function addressOfConstant(tree: mut<Tree>, frame: Frame, program: Program, id: 
     const place = stable(tree, new Forms(program, frame.layout), id);
     if (place === null) return null;
     return tree.expressions.add(new Address(place, false, reference));
+}
+
+export function returnsInput(program: Program, code: Verified, call: Call, index: uint32): boolean {
+    const target = call.target;
+    if (is<Id<InstanceKey>>(target)) return lendsInput(program, program.rows.instances.at(target).signature, index);
+    if (is<ValueTarget>(target)) {
+        const callee = target.callee;
+        if (is<Id<Slot>>(callee)) return lends(program.types.resultBinding(code.body.rows.slots.at(callee).type), false, index);
+        const fn = program.rows.constants.at(callee);
+        return is<CallableConstant>(fn) && lends(program.types.resultBinding(fn.type), false, index);
+    }
+    if (is<SlotTarget>(target) && index !== 0) {
+        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, 0));
+        if (!is<Id<Slot>>(receiver)) return false;
+        const key = program.rows.requirementAt(code.body.rows.slots.at(receiver).type, target.position);
+        return lendsInput(program, program.rows.requirements.at(key).signature, index);
+    }
+    return false;
 }

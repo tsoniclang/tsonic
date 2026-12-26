@@ -1,3 +1,4 @@
+import { lendsInput } from "../../layout/loan.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -34,7 +35,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         const variable = tree.expressions.add(new Variable(name));
-        const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !origin(program, id, i)));
+        const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !lendsInput(program, signature, i)));
         if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);
     }
@@ -114,16 +115,4 @@ function resultConversion(result: string): string | null {
     if (rowCount(split) !== 1) return null;
     const element = rowAt(split, 0);
     return element === "string" ? "copy-string" : element;
-}
-
-function origin(program: Program, id: ExternalId, index: uint32): boolean {
-    const signature = program.rows.externals.at(id).signature;
-    const origins = program.types.binding(signature.origins);
-    const offset: uint32 = signature.receiver ? 1 : 0;
-    for (let j: uint32 = 0; j < origins.count(); j += 1) {
-        const parameter = origins.at(j).parameter;
-        const source: uint32 = parameter === null ? 0 : parameter + offset;
-        if (source === index) return true;
-    }
-    return false;
 }

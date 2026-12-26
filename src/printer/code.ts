@@ -253,18 +253,37 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
         out.text(")");
         return;
     }
-    if (!row.consume) out.text("(*");
+    if (!row.consume) return projected(out, tree, row);
     out.text("(match ");
-    if (!row.consume) out.text(row.write ? "&mut " : "&");
     expression(out, tree, row.value);
     out.text(" { ");
     pattern(out, row.tag, true);
     out.text(" => payload, _ => unreachable!() })");
-    if (row.boxed) {
-        if (row.consume) out.text(".into_inner()");
-        else out.text(row.write ? ".payload_mut()" : ".payload()");
+    if (row.boxed) out.text(".into_inner()");
+}
+
+function openProjection(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): void {
+    out.text(write ? "(*{ let base = &raw mut " : "(*{ let base = &raw const ");
+    expression(out, tree, owner);
+    out.text("; match &*base { ");
+}
+
+function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload): void {
+    if (is<Extract>(row)) {
+        openProjection(out, tree, row.value, row.write);
+        pattern(out, row.tag, true);
+        finishProjection(out, row.boxed, row.write);
+    } else {
+        openProjection(out, tree, row.owner, row.write);
+        out.text("Some(payload)");
+        finishProjection(out, row.boxed, row.write);
     }
-    if (!row.consume) out.text(")");
+}
+
+function finishProjection(out: mut<Writer>, boxed: boolean, write: boolean): void {
+    out.text(boxed ? " => payload.payload()" : " => tsonic_runtime::place::project(base, payload)");
+    if (write) out.text(".cast_mut()");
+    out.text(", _ => unreachable!() } })");
 }
 
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
@@ -371,27 +390,26 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
     else if (propagate) out.text("?");
 }
 
-// Bind just the selected field. A sibling of this field may be lent already.
 function common(out: mut<Writer>, tree: Tree, row: Common): void {
-    out.text("(*(match ");
-    expression(out, tree, row.owner);
-    out.text(" { ");
+    // A loan enum already holds pointers to the original payloads.
+    const lent = is<Lent>(tree.expressions.at(row.owner));
+    if (lent) {
+        out.text("(*(match ");
+        expression(out, tree, row.owner);
+        out.text(" { ");
+    } else openProjection(out, tree, row.owner, row.write);
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field = tree.projections.at(tree.projections.item(row.fields, i));
-        if (field.tag.optional) out.text("Some(");
-        out.text(field.tag.path);
-        out.text(row.write ? "(ref mut arm)" : "(ref arm)");
-        if (field.tag.optional) out.text(")");
-        out.text(row.write ? " => &mut " : " => &");
-        if (is<Lent>(tree.expressions.at(row.owner))) out.text("(*arm.as_ptr())");
-        else if (field.boxed) out.text(row.write ? "(*arm.payload_mut())" : "(*arm.payload())");
-        else out.text("arm");
-        out.text(".");
+        pattern(out, field.tag, true);
+        if (lent) out.text(" => &raw const (*payload.as_ptr()).");
+        else if (field.boxed) out.text(row.write ? " => &raw mut (*payload.payload().cast_mut())." : " => &raw const (*payload.payload()).");
+        else out.text(" => tsonic_runtime::place::project(base, &payload.");
         out.text(field.name);
+        if (!lent && !field.boxed) out.text(row.write ? ").cast_mut()" : ")");
         out.text(", ");
     }
     if (!row.exhaustive) out.text("_ => unreachable!()");
-    out.text(" }))");
+    out.text(lent ? " }))" : " } })");
 }
 
 function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean): void {
@@ -463,13 +481,7 @@ function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
             expression(out, tree, value);
             out.text(")");
         }
-    } else if (is<Payload>(row)) {
-        out.text("(*(");
-        expression(out, tree, row.owner);
-        out.text(row.write ? ").as_mut().unwrap()" : ").as_ref().unwrap()");
-        if (row.boxed) out.text(row.write ? ".payload_mut()" : ".payload()");
-        out.text(")");
-    }
+    } else if (is<Payload>(row)) projected(out, tree, row);
 }
 
 function template(out: mut<Writer>, tree: Tree, row: Template): void {

@@ -102,3 +102,23 @@ test("fixed array and slice projections never borrow the whole owner", () => {
         assert.match(text, /\.cast::<i32>\(\)\.add\(/);
     }
 });
+
+test("unboxed arm and optional writes keep the provenance of the owner", () => {
+    const { project, diagnostic } = emit(`
+class C { n: int32; constructor(n: int32) { this.n = n; } }
+type A = { a: int32, v: C };
+type B = { v: C, z: string };
+export function change(x: mut<A | B>): int32 {
+    const p: borrow<C> = x.v;
+    if (is<A>(x)) x.a = 0;
+    return p.n;
+}
+export function optional(x: mut<A | null>): void {
+    if (x !== null) x.a = 1;
+}`);
+    assert.equal(diagnostic, null);
+    const source = project.files.map(file => file.text).join("\n");
+    assert.match(source, /place::project\(base, &payload\./);
+    assert.match(source, /Some\(payload\) => tsonic_runtime::place::project\(base, payload\)\.cast_mut/);
+    assert.match(source, /::Arm\d+\(payload\) => tsonic_runtime::place::project\(base, payload\)\.cast_mut/);
+});

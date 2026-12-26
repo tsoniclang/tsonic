@@ -10,6 +10,7 @@ import { viewName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
+import { lendsInput } from "../../layout/loan.js";
 import { SliceView, Trait, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
@@ -23,7 +24,7 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     let inputs = new IdList<Type>();
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, i));
-        const type = contentType(tree, forms, input.type, input.content, true);
+        const type = contentType(tree, forms, input.type, input.content, !lendsInput(forms.program, signature, i));
         if (type === null) return null;
         inputs.append(tree.types.add(type));
     }

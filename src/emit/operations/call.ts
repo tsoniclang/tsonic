@@ -6,17 +6,17 @@ import type { Verified } from "@core/bodies/verified";
 import type { OperationRow, OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
-import { argument, Position } from "./argument.js";
+import { argument, Position, returnsInput } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
 import { sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtPop, builtGet, builtReplace, builtTake, builtUnknown } from "@types/builtins/operations";
+import { builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake, builtUnknown } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
-import { listFunction } from "./list.js";
+import { listFunction, sliceBase } from "./list.js";
 import { builtRegExp, builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
@@ -91,12 +91,14 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
             const slot: borrow<Slot> = code.body.rows.slots.at(input);
-            if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
+            if (i === 0 && is<BuiltInTarget>(target) && (target.operation.same(builtPart) || target.operation.same(builtPartToChange))) {
+                args.append(sliceBase(tree, program, slot, value));
+            } else if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.expressions.add(new Load(value));
-                args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
+                args.append(tree.expressions.add(new Address(place, slot.content.mutable(), !returnsInput(program, code, row, i))));
             } else args.append(value);
         } else {
-            const value = argument(tree, frame, program, code, new Position(row, i, input, waits));
+            const value = argument(tree, frame, program, code, new Position(row, i, input, waits || returnsInput(program, code, row, i)));
             if (value === null) return null;
             args.append(value);
         }
