@@ -37,7 +37,19 @@ function editor(result: mut<Created>, folder: string, target: string): void {
     }
     write(folder, path, `{
     "compilerOptions": {
-        "module": "nodenext",
+        "module": "esnext",
+        "target": "esnext",
+        "moduleResolution": "bundler",
+        "moduleDetection": "force",
+        "noLib": true,
+        "types": ["tsonic"],
+        "paths": {
+            "node:*": ["./node_modules/@tsonic/node-${target}/src/*"],
+            "js:*": ["./node_modules/@tsonic/globals-${target}/src/*"],
+            "gpu:*": ["./node_modules/@tsonic/gpu/src/*"],
+            "@tsonic/json/*": ["./node_modules/@tsonic/json/src/*"],
+            "*": ["./node_modules/*/src/index.ts"]
+        },
         "moduleSuffixes": [".${target}", ""],
         "allowImportingTsExtensions": true,
         "noEmit": true
