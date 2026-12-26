@@ -21,7 +21,7 @@ export function operand(program: Program, rows: BodyRows, value: Operand): Value
     const place = rows.places.at(value);
     const root = place.root;
     if (is<Id<ModuleConstantKey>>(root) && place.steps.count === 0) return constantOperand(program, program.rows.moduleConstants.at(root).value);
-    return placeValue(rows, value);
+    return placeValue(program, rows, value);
 }
 
 export function whole(program: Program, value: Taken): Value | null {

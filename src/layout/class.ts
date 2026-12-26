@@ -16,5 +16,5 @@ export function fieldAt(program: Program, type: TypeId, position: uint32): Field
 export function ownStruct(program: Program, type: TypeId): boolean {
     const layout = program.rows.classLayout(type);
     if (layout === null) return program.rows.recordLayout(type) !== null;
-    return layout.form.external === null && !layout.form.reference && !layout.form.device;
+    return layout.form.external === null && !layout.form.device;
 }

@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
@@ -5,7 +6,7 @@ export class Routine {
     readonly method: uint32;
     readonly result: Type;
     inputs: uint32[];
-    slots: Type[];
+    slots: Variable[];
     statements: Statement[];
 
     constructor(method: uint32, result: Type) {
@@ -15,4 +16,18 @@ export class Routine {
         this.slots = [];
         this.statements = [];
     }
+}
+
+export class Variable implements ImplicitlyCopyable {
+    readonly type: Type;
+    readonly mode: string;
+    readonly scope: uint32;
+
+    constructor(type: Type, mode: string, scope: uint32) {
+        this.type = type;
+        this.mode = mode;
+        this.scope = scope;
+    }
+
+    storage(scope: uint32): boolean { return this.scope === scope && this.mode === "" && this.type.indirect; }
 }

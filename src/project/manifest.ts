@@ -33,8 +33,16 @@ internal static class Messages
 export function usesFaults(tree: Tree): boolean {
     for (const method of tree.methods) {
         if (method.result.keyword === "Fault") return true;
-        for (const slot of method.slots) if (slot.keyword === "Fault") return true;
+        for (const slot of method.slots) if (slot.type.keyword === "Fault") return true;
         for (const item of method.statements) if (is<Try>(item) || is<Guard>(item)) return true;
+    }
+    return false;
+}
+
+export function usesObjects(tree: Tree): boolean {
+    for (const method of tree.methods) {
+        if (method.result.indirect) return true;
+        for (const slot of method.slots) if (slot.type.indirect) return true;
     }
     return false;
 }

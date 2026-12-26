@@ -1,5 +1,7 @@
 import type { BodyRows } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
+import { Pin, Unpin } from "@core/operations/transfer";
+import { openStorage, closeStorage } from "./releases/ending.js";
 import { Complete } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
@@ -21,7 +23,7 @@ import { operand } from "./slots/operand.js";
 function write(program: Program, code: Verified, id: OperationId, routine: mut<Routine>, guards: mut<Finalizers>): Refusal | null {
     const row = code.body.rows.operations.at(id);
     const operation = row.operation;
-    if (is<Complete>(operation)) return null;
+    if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
     const rows: borrow<BodyRows> = code.body.rows;
     const site = program.site(row.origin);
     const path = program.rows.modules.at(site.module).path;
@@ -30,7 +32,12 @@ function write(program: Program, code: Verified, id: OperationId, routine: mut<R
         return unsupported("CSHARP", "source location outside #line syntax", siteOf(program, row.origin));
     }
     routine.statements.add(new Line(path, line + 1));
-    if (is<Scope>(operation)) return writeStatements(program, code, operation.body, routine, guards);
+    if (is<Scope>(operation)) {
+        const storage = openStorage(routine, operation.mark.position);
+        const refused = writeStatements(program, code, operation.body, routine, guards);
+        if (storage) closeStorage(routine, operation.mark.position);
+        return refused;
+    }
     if (is<Choose>(operation)) {
         const test = operand(program, rows, operation.test);
         if (test === null) return unsupported("CSHARP", "branch operand", siteOf(program, row.origin));

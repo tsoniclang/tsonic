@@ -32,7 +32,10 @@ A loan for change names the real place even when the type is small. A
 loan for reading may use a by-value parameter only when Core asks for a
 copy or the physical representation is an equivalent view with no observable
 identity. Initially use direct `in` or `ref` for synchronous calls within
-C#'s lifetime rules. A stored loan is an address into stable native storage
+C#'s lifetime rules. A local that can be rebound to a stack variable uses
+`scoped ref` or `scoped ref readonly`. Its initial null reference occupies
+storage only. Verified writes precede all reads. An unscoped declaration
+initialized with Unsafe.NullRef would reject the later binding (CS8374). A stored loan is an address into stable native storage
 or a still-live synchronous stack location, plus the required width, tag
 or dispatch information. Use an unmanaged wrapper containing the typed
 address when a pointer cannot itself be a method argument. No escape

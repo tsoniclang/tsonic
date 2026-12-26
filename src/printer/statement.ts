@@ -1,10 +1,16 @@
 import { Binary, Cast, type Expression, type Reference } from "../tree/expression.js";
-import { Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
+import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
 function label(value: Label): string { return `L${value.number}_${value.part}`; }
 
-export function statement(value: Statement): string {
+export function statement(value: Statement, take: boolean): string {
+    if (is<Storage>(value)) return "try {";
+    if (is<StorageEnd>(value)) {
+        let result = "} finally {";
+        for (const slot of value.slots) result += ` v${slot}.End();`;
+        return result;
+    }
     if (is<Try>(value)) return "try {";
     if (is<Catch>(value)) return `} catch (Fault caught${value.slot}) { v${value.slot} = caught${value.slot};`;
     if (is<Raise>(value)) return `throw v${value.slot};`;
@@ -20,7 +26,9 @@ export function statement(value: Statement): string {
     if (is<Line>(value)) return `#line ${value.line} "${value.path}"`;
     if (is<Assign>(value)) {
         const target: borrow<Reference | null> = value.target;
-        const assign = (target === null ? "" : operand(target) + " = ") + expression(value.value) + ";";
+        if (value.install && target !== null) return `${operand(target)}.Set(${expression(value.value)});`;
+        if (value.install) return expression(value.value) + ".End();";
+        const assign = (target === null ? "" : operand(target) + (value.bind ? " = ref " : " = ")) + expression(value.value) + ";";
         const rhs: borrow<Expression> = value.value;
         if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow");
         if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow");
@@ -28,7 +36,8 @@ export function statement(value: Statement): string {
     }
     if (is<Return>(value)) {
         const slot = value.slot;
-        return slot === null ? "return;" : `return v${slot};`;
+        if (slot === null) return "return;";
+        return take ? `return v${slot}.Take();` : `return v${slot};`;
     }
     if (is<If>(value)) return `if (${operand(value.test)}) {`;
     if (is<Else>(value)) return "} else {";

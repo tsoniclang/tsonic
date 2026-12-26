@@ -2,7 +2,7 @@ import type { BodyRows } from "@core/bodies/body";
 import { Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
 import type { Operation } from "@core/operations/operation";
 import type { Program } from "@program/rows/program";
-import { relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
+import { compareIdentity, PlainSubject, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { Binary, Negated } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
@@ -10,6 +10,8 @@ import { operand } from "../slots/operand.js";
 
 function comparison(row: Compare): string | null {
     const relation = row.relation;
+    const subject = row.subject;
+    if (is<PlainSubject>(subject) && subject.same(compareIdentity)) return relation.same(relationEqual) ? "same" : "different";
     if (relation.same(relationEqual)) return "==";
     if (relation.same(relationNotEqual)) return "!=";
     if (relation.same(relationLess)) return "<";

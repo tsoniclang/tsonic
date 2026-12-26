@@ -85,7 +85,7 @@ this list against the checkout in both directions.
           parts.ts
           transfer.ts
         releases/
-          ending.ts (not written yet)
+          ending.ts
           flags.ts (not written yet)
           handler.ts (not written yet)
           release.ts (not written yet)
@@ -103,7 +103,7 @@ this list against the checkout in both directions.
           plan.ts (not written yet)
           space.ts (not written yet)
           store.ts (not written yet)
-          variable.ts (not written yet)
+          variable.ts
         types/
           arrow.ts (not written yet)
           environment.ts (not written yet)
@@ -150,7 +150,7 @@ this list against the checkout in both directions.
         statement.ts
         strength.ts (not written yet)
         struct.ts
-        types.ts (not written yet)
+        types.ts
         words.ts
         writer.ts (not written yet)
       project/
@@ -197,9 +197,9 @@ this list against the checkout in both directions.
           Shared.cs (not written yet)
           Uncaught.cs (not written yet)
         storage/
-          Allocation.cs (not written yet)
+          Allocation.cs
           Cell.cs (not written yet)
-          Object.cs (not written yet)
+          Object.cs
           Pending.cs (not written yet)
           Root.cs (not written yet)
           TextBlock.cs (not written yet)

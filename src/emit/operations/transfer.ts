@@ -1,26 +1,44 @@
 import type { BodyRows } from "@core/bodies/body";
-import { placeValue } from "../values/place.js";
+import { wholeSlot } from "@core/bodies/fillers";
 import { Begin } from "@core/operations/build";
-import { begin } from "./build.js";
 import type { Operation } from "@core/operations/operation";
-import { Copy, Move, Write } from "@core/operations/transfer";
+import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
+import { Reference } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { operand, whole } from "../slots/operand.js";
+import { placeValue } from "../values/place.js";
+import { begin } from "./build.js";
 import { compute } from "./compute.js";
 
 export function transfer(program: Program, rows: BodyRows, row: Operation): Assign | null {
-    if (is<Begin>(row)) return begin(row);
+    if (is<Begin>(row)) return begin(program, row);
     if (is<Write>(row)) {
-        const target = placeValue(rows, row.place);
-        const value = whole(program, row.value);
+        const target = placeValue(program, rows, row.place);
+        let value = whole(program, row.value);
         if (target === null || value === null) return null;
-        return new Assign(move(target), move(value));
+        const slot = wholeSlot(rows, row.place);
+        const bind = slot !== null && !rows.slots.at(slot).content.owned();
+        const install = !bind && program.rows.shared(rows.places.at(row.place).type);
+        if (bind && !is<Reference>(value)) return null;
+        if (install && is<Reference>(value)) value.take = true;
+        let assign = new Assign(move(target), move(value));
+        assign.bind = bind;
+        assign.install = install;
+        return move(assign);
     }
-    if (is<Copy>(row) || is<Move>(row)) {
-        const value = operand(program, rows, row.place);
+    if (is<Copy>(row) || is<Move>(row) || is<Borrow>(row)) {
+        let value = operand(program, rows, row.place);
         if (value === null) return null;
-        return new Assign(row.result.position, move(value));
+        const result = rows.slots.at(row.result);
+        const bind = !result.content.owned();
+        const install = !bind && program.rows.shared(result.type);
+        if (bind && !is<Reference>(value)) return null;
+        if (install && is<Reference>(value)) value.take = true;
+        let assign = new Assign(row.result.position, move(value));
+        assign.bind = bind;
+        assign.install = install;
+        return move(assign);
     }
     return compute(program, rows, row);
 }

@@ -5,7 +5,9 @@ import type { Type } from "./type.js";
 export class Reference {
     readonly slot: uint32;
     fields: uint32[];
-    constructor(slot: uint32) { this.slot = slot; this.fields = []; }
+    through: boolean;
+    take: boolean;
+    constructor(slot: uint32) { this.slot = slot; this.fields = []; this.through = false; this.take = false; }
 }
 
 export class Literal implements ImplicitlyCopyable {
@@ -46,9 +48,11 @@ export class Negated {
 export class Invoke {
     readonly method: uint32;
     arguments: Operand[];
+    modes: string[];
     constructor(method: uint32) {
         this.method = method;
         this.arguments = [];
+        this.modes = [];
     }
 }
 
@@ -56,7 +60,12 @@ export class DefaultValue implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Expression = Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export class Allocate implements ImplicitlyCopyable {
+    readonly type: Type;
+    constructor(type: Type) { this.type = type; }
+}
+
+export type Expression = Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;

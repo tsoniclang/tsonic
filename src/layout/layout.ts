@@ -1,3 +1,5 @@
+import { Id } from "@base/identity/id";
+import type { ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -15,7 +17,12 @@ export class Layout {
     structs: TypeId[];
 
     constructor(program: Program) {
-        this.releasing = new Releasing(program, new BodyList(program), zeros(program.types.count()));
+        let own = zeros(program.types.count());
+        for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
+            const row = program.rows.classes.at(new Id<ClassLayout>(i));
+            if (row.form.reference) own.replace(row.type.position, 1);
+        }
+        this.releasing = new Releasing(program, new BodyList(program), own);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.structs = [];
@@ -24,15 +31,21 @@ export class Layout {
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
-        if (!ownStruct(program, type) || this.releasing.has(type)) return null;
-        const name = new Type(`T${type.position}`);
+        if (!ownStruct(program, type)) return null;
+        const indirect = program.rows.shared(type);
+        const cleanup = program.rows.cleanup(type);
+        if (cleanup !== null && cleanup.hook !== null) return null;
+        if (!indirect && this.releasing.has(type)) return null;
+        let name = new Type(`T${type.position}`);
+        name.indirect = indirect;
         if (this.done.has(type.position)) return name;
         if (this.active.has(type.position)) return null;
         this.active.add(type.position);
         const fields = fieldRun(program, type);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
-            if (!field.content.owned() || this.select(program, field.type) === null) return null;
+            const part = this.select(program, field.type);
+            if (!field.content.owned() || part === null || part.indirect || part.keyword === "Fault") return null;
         }
         this.active.remove(type.position);
         this.done.add(type.position);

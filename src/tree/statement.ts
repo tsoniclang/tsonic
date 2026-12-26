@@ -13,9 +13,13 @@ export class Line implements ImplicitlyCopyable {
 export class Assign {
     readonly target: Reference | null;
     readonly value: Expression;
+    bind: boolean;
+    install: boolean;
     constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
         this.target = is<uint32>(slot) ? new Reference(slot) : move(slot);
         this.value = move(value);
+        this.bind = false;
+        this.install = false;
     }
 }
 
@@ -51,7 +55,7 @@ export class Jump implements ImplicitlyCopyable {
     constructor(target: Label) { this.target = target; }
 }
 
-export type Statement = Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
+export type Statement = Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
 
 export class Try implements ImplicitlyCopyable {
     constructor() {}
@@ -98,4 +102,13 @@ export class When implements ImplicitlyCopyable {
 
 export class Unreachable implements ImplicitlyCopyable {
     constructor() {}
+}
+
+export class Storage implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export class StorageEnd {
+    slots: uint32[];
+    constructor() { this.slots = []; }
 }

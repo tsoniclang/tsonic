@@ -1,3 +1,5 @@
+import { rootScope } from "@core/storage/marks";
+import { openStorage, closeStorage } from "./releases/ending.js";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
@@ -8,6 +10,7 @@ import type { Reach } from "@program/targets/reach";
 import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
+import { variable } from "./slots/variable.js";
 import { Finalizers } from "./control/finalizer.js";
 import { writeStatements } from "./body.js";
 
@@ -22,18 +25,20 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Ro
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const type = layout.select(program, slot.type);
-        if (type === null || type.keyword === "void" || !slot.content.owned()) {
+        if (type === null || type.keyword === "void") {
             const name = slot.name;
-            return unsupported("CSHARP", "non-scalar or borrowed slot", name === null ? at : siteOf(program, name.origin));
+            return unsupported("CSHARP", "slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
-        routine.slots.add(type);
+        routine.slots.add(variable(slot, type));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
     }
     let guards = new Finalizers();
+    const storage = openStorage(routine, rootScope().position);
     const refused = writeStatements(program, instance.code, body.root, routine, guards);
     if (refused !== null) return refused;
+    if (storage) closeStorage(routine, rootScope().position);
     return move(routine);
 }
 

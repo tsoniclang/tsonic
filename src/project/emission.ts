@@ -1,5 +1,5 @@
 import { runtimeFiles } from "../runtime/files.js";
-import { messages, usesFaults, usesNumbers } from "./manifest.js";
+import { messages, usesFaults, usesNumbers, usesObjects } from "./manifest.js";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -50,7 +50,7 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     const tree = emitModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
     const numbers = usesNumbers(tree);
-    let project = new CSharpProject(runtimeFiles(numbers, usesFaults(tree)));
+    let project = new CSharpProject(runtimeFiles(numbers, usesFaults(tree), usesObjects(tree)));
     if (numbers) project.files.add(messages());
     project.files.add(startModule(main.position));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));

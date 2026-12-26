@@ -71,3 +71,28 @@ export function main(): void {
     assert.ok(output.files.includes("runtime/numbers/Number.cs"));
     execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
 });
+
+test("a constructor, a local loan and a move preserve native identity and contents", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp owner "));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `@reference
+class Box {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+function change(x: mut<Box>): void { x.value += 1; }
+export function main(): void {
+    let a = new Box(13);
+    change(a);
+    const b = move(a);
+    while (b.value !== 14) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const base = join(cwd, "out/csharp");
+    const code = readFileSync(join(base, "generated/M0.cs"), "utf8");
+    assert.match(code, /\.Take\(\)/);
+    assert.match(code, /finally \{ .*\.End\(\)/);
+    execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
+});

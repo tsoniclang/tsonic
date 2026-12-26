@@ -1,8 +1,15 @@
+import { Type } from "../../tree/type.js";
+import type { Program } from "@program/rows/program";
 import type { Begin } from "@core/operations/build";
-import { DefaultValue } from "../../tree/expression.js";
+import { Allocate, DefaultValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 
 // Begin reserves the value. The following Write operations initialize fields in source order.
-export function begin(row: Begin): Assign {
+export function begin(program: Program, row: Begin): Assign {
+    if (program.rows.shared(row.type)) {
+        let assign = new Assign(row.result.position, new Allocate(new Type(`T${row.type.position}`)));
+        assign.install = true;
+        return move(assign);
+    }
     return new Assign(row.result.position, new DefaultValue());
 }
