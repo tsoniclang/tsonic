@@ -1,3 +1,4 @@
+import { projections } from "./projection.js";
 import { converted, returned } from "./native.js";
 import type { Transport } from "../tree/binding.js";
 import type { Publication } from "../tree/publication.js";
@@ -37,7 +38,7 @@ class Arguments {
             this.conversions.add(`            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException(nameof(a${i}));`);
         }
         const stable = waits && slot.mode !== "";
-        if (!stable && !slot.type.storage() && slot.armIndex === 0 && slot.type.keyword !== "BFloat") {
+        if (!stable && !slot.type.storage() && slot.armIndex === 0 && slot.type.keyword !== "BFloat" && !slot.conversion.startsWith("Projection")) {
             this.args.add(`${slot.mode}a${i}`);
             return;
         }
@@ -52,7 +53,7 @@ class Arguments {
         this.conversions.add(`            ${name} = ${source};`);
         if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
         if (mutable) this.writes.add(`            a${i} = ${converted(slot, name)};`);
-        if (slot.armIndex !== 0 && slot.mode === "in ") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
+        if (slot.type.union && slot.mode === "in ") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
         else if (slot.type.storage() && slot.mode === "") this.args.add(`${name}.Take()`);
         else this.args.add(`${slot.mode}${name}`);
     }
@@ -103,6 +104,7 @@ export function library(namespaceName: string, rows: Publication[], hosted: bool
         lines.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Generated.Host.Run(entry);`);
         lines.add("}");
     }
+    projections(lines, rows);
     let owners = new Set<string>();
     for (const row of rows) {
         if (!owners.add(row.owner)) continue;

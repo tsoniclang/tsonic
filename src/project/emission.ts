@@ -75,6 +75,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     used.include(tree, types);
     for (const row of selection.publications) {
         used.published(row.result);
+        for (const shape of row.shapes) for (const field of shape.fields) used.published(field);
         for (const input of row.inputs) used.published(input);
     }
     if (selection.main === null && used.text) used.boundary = true;

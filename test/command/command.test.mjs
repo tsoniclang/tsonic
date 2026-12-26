@@ -475,3 +475,27 @@ class Probe {
 }`);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 90000 });
 });
+
+test("managed records preserve nested lists and text after storage ends", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp records "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({
+        targets: { csharp: { exports: { "src/main.ts": ["pass"] } } }
+    }));
+    writeFileSync(join(cwd, "src/main.ts"), `type Row = { label: string; cells: int32[][] };
+export function pass(row: owned<Row>): Row { return move(row); }`);
+    invoke(cwd, "build", 0);
+    const owner = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"))).exports[0].type;
+    writeFileSync(join(cwd, "Probe.cs"), `using System;
+class Probe {
+    static void Main() {
+        int[][] data = [[1, 2], [], [3]];
+        var copy = ${owner}.pass(new() { label = "row", cells = data });
+        data[0][1] = 9;
+        if (copy.label != "row" || copy.cells[0][1] != 2 || copy.cells[1].Length != 0 || copy.cells[2][0] != 3)
+            throw new Exception();
+    }
+}`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 90000 });
+});

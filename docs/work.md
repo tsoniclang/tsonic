@@ -432,3 +432,8 @@ compiler owner. Of 61 waiting on providers, 33 use boundary and 28 use turn.
 The managed ref and index regression passed on the SDK. An out-of-range
 index leaves both arguments alone. A throw after writing both the
 integer and the text exposes both changes to the caller.
+
+The remaining twelve callable projections produced nine SDK passes,
+two nested list calls waiting on turn and a CSHARP_EXPORT refusal for a
+mutable list whose elements have a language cleanup hook. The managed
+record, mutable export and nullable task probes passed together (3/3).

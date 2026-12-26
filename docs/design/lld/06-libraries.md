@@ -450,3 +450,13 @@ uint with an exclusive upper bound checked before entry. A bfloat16
 uses Single with rounding on import. A list of never accepts only an
 empty byte array. Report CSHARP_EXPORT with the module, function and
 input position or result for a shape without a public representation.
+
+A selected value record or ordinary data class projects to a public
+struct with one property per owned field. A nested collection projects
+to a jagged array. Import and export copy the contents. Release partial
+imports on failure. A union whose arms have distinct managed types uses
+object with exact type tests and a null case only where admitted. Reject
+a wrong arm before calling the body. Reject recursive projections,
+reference identity, custom cleanup, loans inside records, fields without
+a legal property name, separate large storage and indistinguishable arms
+with CSHARP_EXPORT. Internal roots need none of these conversions.

@@ -2,6 +2,7 @@ import type { Adapter, Transport } from "../tree/binding.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
+    if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
     if (input.type.keyword === "BFloat") return `(float)(double)${name}`;
     if (input.conversion === "Descriptor") return name;
     const keyword = input.scalar.keyword;
@@ -19,6 +20,7 @@ export function converted(input: Transport, name: string): string {
 }
 
 export function returned(output: Transport, call: string, fails: boolean): string {
+    if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
     if (output.type.keyword === "BFloat") return `SmallFloat.ToBFloat((double)${call})`;
     if (output.conversion === "Descriptor") return call;
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;

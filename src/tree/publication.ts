@@ -8,6 +8,7 @@ export class Publication {
     readonly id: uint32;
     readonly result: Transport;
     inputs: Transport[];
+    shapes: Projection[];
     fails: boolean;
     waits: boolean;
 
@@ -19,7 +20,23 @@ export class Publication {
         this.id = id;
         this.result = result;
         this.inputs = [];
+        this.shapes = [];
         this.fails = false;
         this.waits = false;
+    }
+}
+
+export class Projection {
+    readonly slot: Transport;
+    fields: Transport[];
+    names: string[];
+    tags: uint32[];
+    absent: boolean;
+    constructor(slot: Transport) {
+        this.slot = slot;
+        this.fields = [];
+        this.names = [];
+        this.tags = [];
+        this.absent = false;
     }
 }

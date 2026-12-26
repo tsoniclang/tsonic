@@ -8,7 +8,8 @@ import { Type } from "../tree/type.js";
 import { managedType, aggregateType, sequenceType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { Publication } from "../tree/publication.js";
+import { Publication, Projection } from "../tree/publication.js";
+import { ownStruct, fieldAt, fieldRun } from "../layout/class.js";
 import { identifier } from "./names.js";
 import { transport } from "./arguments.js";
 
@@ -18,7 +19,7 @@ export function encoded(name: string): string {
     return parts.join("");
 }
 
-function published(program: Program, id: TypeId): Transport | null {
+function simple(program: Program, id: TypeId): Transport | null {
     const kind = program.types.kind(id);
     if (kind.same(kindIndex)) {
         const type = new Type("uint");
@@ -82,7 +83,8 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
         return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} has no public name or owned function result.`, at);
     }
     const waits = program.types.kind(sig.result).same(kindTask);
-    const result = published(program, waits ? program.types.argument(sig.result, 0) : sig.result);
+    let forms = new Forms();
+    const result = forms.select(program, waits ? program.types.argument(sig.result, 0) : sig.result);
     if (result === null) return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} result has no public value representation.`, at);
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
     if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
@@ -92,7 +94,7 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
-        let field = published(program, input.type);
+        let field = forms.select(program, input.type);
         if (field === null || field.native === "void") {
             return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} has no public value representation.`, at);
         }
@@ -103,6 +105,7 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
         if (input.content.read()) field.mode = "in ";
         row.inputs.add(field);
     }
+    row.shapes = replace(forms.rows, []);
     return move(row);
 }
 
@@ -114,4 +117,82 @@ export function publications(program: Program, entries: List<Entry>): Publicatio
         rows.add(move(row));
     }
     return move(rows);
+}
+
+// A projection is a value copy. Identity, hooks and loans cannot be
+// reconstructed by assigning fields of a generated CLR record.
+class Forms {
+    rows: Projection[];
+    active: Set<uint32>;
+    constructor() {
+        this.rows = [];
+        this.active = new Set<uint32>();
+    }
+
+    select(this: mut<Forms>, program: Program, id: TypeId): Transport | null {
+        const scalar = simple(program, id);
+        if (scalar !== null) return scalar;
+        const name = `Projection${id.position}`;
+        for (const row of this.rows) if (row.slot.conversion === name) return row.slot;
+        if (!this.active.add(id.position)) return null;
+        const kind = program.types.kind(id);
+        const array = kind.same(kindArray) || kind.same(kindList);
+        if (!array && !tagged(program, id) && !ownStruct(program, id)) return null;
+        const type = array ? sequenceType(program, id) : aggregateType(program, id);
+        if (type === null || type.indirect || type.separate) return null;
+        let slot = new Transport(type, type, 0, `Record${id.position}`);
+        slot.conversion = name;
+        if (array) {
+            const child = this.select(program, program.types.argument(id, 0));
+            if (child === null || child.native === "void") return null;
+            slot.native = child.native + "[]";
+            if (kind.same(kindArray)) {
+                slot.extent = program.types.size(program.types.extent(id));
+                if (slot.extent === null) return null;
+            }
+            let shape = new Projection(slot);
+            shape.fields.add(child);
+            this.rows.add(move(shape));
+        } else if (type.union) {
+            slot.native = "object?";
+            if (!this.variant(program, id, slot)) return null;
+        } else if (!this.record(program, id, slot)) return null;
+        this.active.remove(id.position);
+        return slot;
+    }
+
+    private variant(this: mut<Forms>, program: Program, id: TypeId, slot: Transport): boolean {
+        let shape = new Projection(slot);
+        let names = new Set<string>();
+        for (let i: uint32 = 0; i < program.types.memberCount(id); i += 1) {
+            const arm = program.types.member(id, i);
+            if (absence(program, arm)) {
+                shape.absent = true;
+                continue;
+            }
+            const field = this.select(program, arm);
+            if (field === null || field.native === "void" || field.native.endsWith("?") || !names.add(field.native)) return false;
+            shape.tags.add(armTag(program, arm));
+            shape.fields.add(field);
+        }
+        this.rows.add(move(shape));
+        return true;
+    }
+
+    private record(this: mut<Forms>, program: Program, id: TypeId, slot: Transport): boolean {
+        const cleanup = program.rows.cleanup(id);
+        if (cleanup !== null && cleanup.hook !== null) return false;
+        let shape = new Projection(slot);
+        const count = fieldRun(program, id).count;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const field = fieldAt(program, id, i);
+            if (!field.content.owned() || !identifier(field.name) || field.name === slot.native) return false;
+            const child = this.select(program, field.type);
+            if (child === null || child.native === "void") return false;
+            shape.names.add(field.name);
+            shape.fields.add(child);
+        }
+        this.rows.add(move(shape));
+        return true;
+    }
 }

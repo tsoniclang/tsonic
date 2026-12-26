@@ -14,6 +14,14 @@ internal static class Caller
         if (value.ValueKind == JsonValueKind.Null) return null;
         if (target.IsByRef) target = target.GetElementType()!;
         target = Nullable.GetUnderlyingType(target) ?? target;
+        if (target == typeof(object)) return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number when value.TryGetInt32(out int n) => n,
+            JsonValueKind.Number => value.GetDouble(),
+            JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
+            _ => value.Clone(),
+        };
         if (target.IsArray)
         {
             var type = target.GetElementType()!;
