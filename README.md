@@ -35,7 +35,7 @@ the JavaScript, Mojo, C# and Rust compilers and their libraries for both hosts.
 | --- | --- | --- | --- |
 | [JavaScript](docs/handbook/javascript/build.md) | `js` | `@tsonic/javascript` | Node |
 | [Mojo](docs/handbook/mojo/build.md) | `mojo` | `@tsonic/mojo` | Compile with Mojo |
-| [C#](docs/handbook/csharp/build.md) | `csharp` | `@tsonic/csharp` | Publish with the .NET SDK |
+| [C#](docs/handbook/csharp/build.md) | `csharp` | `@tsonic/csharp` | Build or publish with the .NET SDK |
 | [Rust](docs/handbook/rust/build.md) | `rust` | `@tsonic/rust` | Build with Cargo |
 
 For example, create a program for Node.
@@ -50,7 +50,7 @@ node out/js/start.mjs
 
 The [project settings](docs/handbook/modules/settings.md) select the targets and their order. Each backend reads [libraries for its platform](docs/handbook/modules/packages.md). For example, JavaScript programs can [import installed npm packages](docs/handbook/javascript/libraries.md). An imported declaration with no Tsonic form gives `LINK10`. A small native file can expose the part the program needs.
 
-See [GPU programming](docs/handbook/gpu/first.md) for device selection, kernels, buffers and queues.
+All four targets support unfilled storage and CPU vectors. Mojo, C# and Rust also support raw pointers and allocators. [GPU programs](docs/handbook/gpu/first.md) run on Mojo with compatible Linux hardware. JavaScript checks the kernels and reports no devices. C# and Rust reject GPU imports. See the [feature table](docs/handbook/reference/targets.md#which-features-can-i-use).
 
 ## Tasks and sequences
 
@@ -63,8 +63,8 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 | Repository | Contents |
 | --- | --- |
 | [`tsonic-js`](https://github.com/tsoniclang/tsonic-js), [`tsonic-mojo`](https://github.com/tsoniclang/tsonic-mojo), [`tsonic-csharp`](https://github.com/tsoniclang/tsonic-csharp) and [`tsonic-rust`](https://github.com/tsoniclang/tsonic-rust) | target compilers |
-| [`node-js`](https://github.com/tsoniclang/node-js) and [`node-mojo`](https://github.com/tsoniclang/node-mojo) | declared Node modules, including `node:fs` |
-| [`globals-js`](https://github.com/tsoniclang/globals-js) and [`globals-mojo`](https://github.com/tsoniclang/globals-mojo) | globals, Web APIs and internationalization |
+| [`node-js`](https://github.com/tsoniclang/node-js), [`node-mojo`](https://github.com/tsoniclang/node-mojo), [`node-csharp`](https://github.com/tsoniclang/node-csharp) and [`node-rust`](https://github.com/tsoniclang/node-rust) | declared Node modules, including `node:fs` |
+| [`globals-js`](https://github.com/tsoniclang/globals-js), [`globals-mojo`](https://github.com/tsoniclang/globals-mojo), [`globals-csharp`](https://github.com/tsoniclang/globals-csharp) and [`globals-rust`](https://github.com/tsoniclang/globals-rust) | globals, Web APIs and internationalization |
 | [`libs`](https://github.com/tsoniclang/libs) | Tsonic libraries, including typed JSON and GPU operations |
 | [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
@@ -94,7 +94,7 @@ npm test
 
 [Rebuilding](docs/guide/rebuild.md) explains the build without a network and the comparison of the generations.
 
-The handbook examples run as tests. With the targets built in sibling checkouts, put the matching libraries and `libs/json` alongside them. Run each command from this folder.
+To run the JavaScript and Mojo handbook examples as tests, build both targets in sibling checkouts. Put the matching libraries and `libs/json` alongside them. Run each command from this folder.
 
 ```sh
 TSONIC_JS=../tsonic-js/dist/start.mjs node scripts/handbook.mjs --target=js
