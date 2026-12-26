@@ -1,4 +1,5 @@
 import type { mut, uint32 } from "@platform/core";
+import { closeCall, openCall } from "./code.js";
 import { header, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
 import type { SliceView, Struct, Trait } from "../tree/item.js";
@@ -104,14 +105,17 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         out.text(";");
         return;
     }
-    out.text(item.fails ? " { " : " { Ok(");
+    out.text(" { ");
+    openCall(out, item.effect);
     out.text(path);
     out.text("(self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
     }
-    out.text(item.fails ? ") }" : ")) }");
+    out.text(")");
+    closeCall(out, item.effect);
+    out.text(" }");
 }
 
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {

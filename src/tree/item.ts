@@ -1,6 +1,6 @@
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
-import type { Expression } from "./expression.js";
+import type { Expression, TaskStart } from "./expression.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Type } from "./type.js";
@@ -246,14 +246,14 @@ export class TraitMethod implements ImplicitlyCopyable {
     readonly inputs: Run<Type>;
     readonly result: Type;
     readonly changes: boolean;
-    readonly fails: boolean;
+    readonly effect: boolean | TaskStart;
 
-    constructor(path: string | null, inputs: Run<Type>, result: Type, changes: boolean, fails: boolean) {
+    constructor(path: string | null, inputs: Run<Type>, result: Type, changes: boolean, effect: boolean | TaskStart) {
         this.path = path;
         this.inputs = inputs;
         this.result = result;
         this.changes = changes;
-        this.fails = fails;
+        this.effect = effect;
     }
 }
 

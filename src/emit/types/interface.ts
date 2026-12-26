@@ -1,3 +1,4 @@
+import { invocationEffect } from "../adapters/plain.js";
 import type { Releasing } from "@program/targets/releasing";
 import type { CallSignature } from "@core/storage/signature";
 import { requirement } from "../../selection/structs.js";
@@ -32,10 +33,9 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     const run = tree.types.run(inputs);
     if (id === null) return new TraitMethod(null, run, result, receiver.content.mutable(), false);
     const instance = forms.program.rows.instances.at(id);
-    if (instance.form.waits || instance.form.yields) return null;
     const home = concat("crate::", concat(moduleName(instance.module), "::"));
     const path = concat(home, functionName(id));
-    return new TraitMethod(path, run, result, receiver.content.mutable(), instance.code.facts.fails);
+    return new TraitMethod(path, run, result, receiver.content.mutable(), invocationEffect(forms, instance));
 }
 
 // The shared delivery fixes the order and the closed implementations. The

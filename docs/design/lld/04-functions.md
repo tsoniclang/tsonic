@@ -210,7 +210,7 @@ A reachable interface has a Rust trait in `tsonic_types`. A reachable
 `Delivery` supplies one implementation per concrete type. Its functions
 are in slot order. The first delivery gives the signatures. The adapters
 accept references for the duration of the call and wrap infallible
-results in `Ok`. The following example uses an infallible cleanup.
+results in `Ok`. The implementation selects the call convention for its slot, just as a function value does. An async implementation starts its task on the current loop with the release policy of its output. A generator hands back its sequence without stepping it. In either case the body can fail later, at the wait or step. A synchronous function returning the same task type already supplies the task and starts nothing in the adapter. The following example uses an infallible cleanup.
 
     pub trait View_1 {
         fn call_0(&self) -> Result<f64, Failure>;

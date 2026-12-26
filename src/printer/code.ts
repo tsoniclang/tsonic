@@ -269,8 +269,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
     }
     out.text("| ");
     const effect = row.effect;
-    if (is<TaskStart>(effect)) out.text("tsonic_runtime::task::begin(");
-    else if (!effect) out.text("Ok(");
+    openCall(out, effect);
     out.text(row.path);
     out.text("(");
     if (capture !== null) out.text("_env.cast()");
@@ -280,8 +279,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(decimal(i));
     }
     out.text(")");
-    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
-    else if (!effect) out.text(")");
+    closeCall(out, effect);
     out.text(", release: tsonic_runtime::function::");
     if (capture === null) out.text("nothing");
     else {
@@ -427,6 +425,17 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
         expression(out, tree, tree.expressions.item(row.parts, i));
     }
     out.text("))");
+}
+
+// Trait slots and function values both return Result at the indirect edge.
+export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    if (is<TaskStart>(effect)) out.text("tsonic_runtime::task::begin(");
+    else if (!effect) out.text("Ok(");
+}
+
+export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
+    else if (!effect) out.text(")");
 }
 
 function taskResult(out: mut<Writer>, release: uint32, place: string): void {

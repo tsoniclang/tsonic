@@ -360,3 +360,16 @@ export function main(): ${spelling}<void> { return work(); }`, true);
         assert.match(text, /start::run_task\(async \{ \w+::\w+\(\)\??\.wait\(\)\.await \}\)/);
     });
 }
+
+test("an async interface implementation starts its task at the slot call", () => {
+    const { project, diagnostic } = emit(`
+interface Work { read(): Task<int32>; }
+class Job implements Work {
+    async read(): Task<int32> { return 7; }
+}
+function apply(job: Work): Task<int32> { return job.read(); }
+export function run(): Task<int32> { return apply(new Job()); }`);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /fn call_0\(&self\).*task::begin\(crate::\w+::\w+\(self\)/);
+});

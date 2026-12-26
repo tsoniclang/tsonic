@@ -174,7 +174,6 @@ export function requirement(program: Program, layout: InterfaceLayout, position:
         if (!row.seen.same(layout.type)) continue;
         if (position >= row.functions.count) return null;
         const instance = program.rows.instances.at(program.rows.pool.at(row.functions, position));
-        if (instance.form.waits || instance.form.yields) return null;
         return instance.signature;
     }
     return null;
