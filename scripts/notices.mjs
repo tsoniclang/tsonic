@@ -1,4 +1,5 @@
 // Run with the Rust toolchain, Cargo.lock and cached crates of the native compiler build.
+import { parse } from "smol-toml";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -16,25 +17,6 @@ const caches = homes.flatMap(home => {
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const read = path => readFileSync(path, "utf8");
 const rustc = (...args) => execFileSync("rustc", args, { encoding: "utf8" }).trim();
-
-// Accept only the scalar package identities emitted by Cargo in lock format 4.
-function packages(text) {
-    const [header, ...entries] = text.split(/^\[\[package\]\]$/m);
-    if (!/^version = 4$/m.test(header)) throw Error("Expected Cargo.lock version 4");
-    return entries.map(entry => {
-        const row = {};
-        for (const line of entry.split("\n")) {
-            if (!/^(name|version|source|checksum)\b/.test(line)) continue;
-            const match = line.match(/^(\w+) = "([^"]+)"$/);
-            if (!match || match[1] in row) throw Error("Unexpected Cargo.lock line " + line);
-            row[match[1]] = match[2];
-        }
-        if (!/^[\w-]+$/.test(row.name ?? "") || !/^[\w.+-]+$/.test(row.version ?? "")) {
-            throw Error("Invalid Cargo.lock package identity");
-        }
-        return row;
-    });
-}
 
 function archive(id, checksum) {
     for (const path of caches) {
@@ -88,7 +70,12 @@ const notices = [
     "The inventory includes build dependencies and entries for other platforms.",
     ...standard(),
 ];
-for (const { name, version, source, checksum } of packages(locked)) {
+const parsed = parse(locked);
+if (parsed.version !== 4) throw Error("Expected Cargo.lock version 4");
+for (const { name, version, source, checksum } of parsed.package) {
+    if (!/^[\w-]+$/.test(name ?? "") || !/^[\w.+-]+$/.test(version ?? "")) {
+        throw Error("Invalid Cargo.lock package identity");
+    }
     const id = name + "-" + version;
     if (source === "registry+https://github.com/rust-lang/crates.io-index") {
         notices.push(...crate(id, checksum));
