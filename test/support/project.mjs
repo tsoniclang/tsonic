@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export function application(cwd) {
@@ -15,4 +15,13 @@ export function application(cwd) {
   </ItemGroup>
 </Project>
 `);
+}
+
+// Source methods and common helpers are partial declarations of M0.
+export function moduleSource(cwd) {
+    const out = join(cwd,"out/csharp");
+    const {files} = JSON.parse(readFileSync(join(out,"manifest.json"),"utf8"));
+    if (!files.includes("generated/M0.cs")) throw new Error("Missing common module");
+    return files.filter(path => /^generated\/(?:M0|M_[a-f0-9]+|Module\d+)(?:_\d+)?\.cs$/.test(path))
+        .map(path => readFileSync(join(out,path),"utf8")).join("\n");
 }

@@ -1,4 +1,4 @@
-import { application } from "../support/project.mjs";
+import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -198,7 +198,7 @@ export function main(): void {
     throw new Error("overwritten");
 }`);
     invoke(cwd, "build", 0);
-    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const code = moduleSource(cwd);
     assert.match(code, /Text\.Append\(.*, ref v\d+\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
@@ -255,7 +255,7 @@ export async function main(): Task<void> {
     throw new Error("missing failure");
 }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     assert.match(code,/private static int Ready\d+\([\s\S]*?v\d+ = Ready\d+\(/);
     assert.match(code,/await v\d+\.Wait\(this\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
@@ -303,7 +303,7 @@ export function main(): void {
     throw new Error("missing zero check");
 }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     assert.match(code,/\.MoveNext\(out var turn/);
     assert.doesNotMatch(code,/\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length,1);
@@ -329,7 +329,7 @@ export function main():void {
     if (offset(copy(items[uint32(i)])) !== 4) throw new Error("offset");
 }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     assert.match(code,/\.Element\(v\d+\)\.Data/);
     assert.match(code,/\.Element\(v\d+\)\.Copy\(\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
@@ -353,7 +353,7 @@ export function main(): void {
     if (!check(x) || explicit(x) !== 2) throw new Error("bad");
 }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     const reader = code.split("internal static bool ").find(body => body.split("\n    }")[0].includes(".Tag is"));
     assert.ok(reader);
     const method = reader.split("\n    }")[0];
@@ -379,7 +379,7 @@ export function main(): void {
     for (const item of filtered(3)) { if (item !== 1) throw new Error("first"); break; }
 }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     assert.match(code,/IEnumerator<int> Items\d+\(/);
     assert.match(code,/yield return v\d+;/);
     assert.doesNotMatch(code,/Owner\.Create<Slots>|Interrupted/);
@@ -412,7 +412,7 @@ export function main(): void {
     if (a.same(b)) throw new Error("bad");
 }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     const reader = code.split("internal static bool ").find(body => body.split("\n    }")[0].includes(".Tag is"));
     assert.ok(reader);
     const method = reader.split("\n    }")[0];
@@ -455,7 +455,7 @@ public static class point {
     }
     supply("public Number x = a;");
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"), /\.@holds/);
+    assert.doesNotMatch(moduleSource(cwd), /\.@holds/);
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
 });
 
@@ -561,7 +561,7 @@ export declare function call(x: Runs): int32;`);
         public static int call(System.Func<int> f) => f();
     }`);
     invoke(cwd,"build",0);
-    assert.doesNotMatch(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"), /new Callback[0-9]+/);
+    assert.doesNotMatch(moduleSource(cwd), /new Callback[0-9]+/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
 });
 
@@ -574,7 +574,7 @@ test("unquotable source paths keep escaped sites outside C# line directives", ()
     writeFileSync(join(cwd,name),`function check(n: int32): int32 { return n + 1; }
 export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     assert.match(code,/\/\/ source .*odd\\"file/);
     assert.doesNotMatch(code,/#line .*odd/);
 });

@@ -1,4 +1,4 @@
-import { application } from "../support/project.mjs";
+import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,7 +42,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.Program.csproj")), false);
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
     assert.ok(manifest.files.every(path => path.endsWith(".cs")));
-    const before = readFileSync(file, "utf8");
+    const before = moduleSource(cwd);
     assert.match(before, /internal static void F[0-9]+\(\)/);
     writeFileSync(source, "export function main(): void { missing(); }");
     const report = invoke(cwd, "check", 1);
@@ -50,7 +50,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     assert.doesNotMatch(report, /CSHARP_/);
     writeFileSync(source, "export async function main(): Promise<void> {}");
     invoke(cwd, "build", 0);
-    const asyncSource = readFileSync(file, "utf8");
+    const asyncSource = moduleSource(cwd);
     assert.notEqual(asyncSource, before);
     writeFileSync(source, 'export function main(): void { const r = new RegExp("x"); if (!r.test("x")) throw new Error("test"); }');
     if (process.env.TSONIC_CSHARP_RUNTIME) {
@@ -58,7 +58,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
         assert.ok(existsSync(join(cwd, "out/csharp/runtime/reader/Bridge.cs")));
     } else {
         assert.match(invoke(cwd, "build", 1), /CSHARP_PROJECT.*reader.*TSONIC_CSHARP_RUNTIME/);
-        assert.equal(readFileSync(file, "utf8"), asyncSource);
+        assert.equal(moduleSource(cwd), asyncSource);
     }
     writeFileSync(source, 'export function main(): void { if (!/x/.test("x")) throw new Error("test"); }');
     invoke(cwd, "build", 0);
@@ -80,7 +80,7 @@ export function main(): void {
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     invoke(cwd, "check", 0);
     invoke(cwd, "build", 0);
-    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const code = moduleSource(cwd);
     assert.match(code, /global::@System\.@IO\.@Directory\.@Exists\(/);
     assert.match(code, /global::@System\.@IO\.@File\.@Exists\(/);
 });
@@ -99,9 +99,8 @@ export function main(): void {
     while (update(a, b, 0) !== 2) {}
 }
 `);
-    const path = join(cwd, "out/csharp/generated/M0.cs");
     invoke(cwd, "build", 0);
-    const guards = () => readFileSync(path, "utf8").split("Bounds.Check(").length - 1;
+    const guards = () => moduleSource(cwd).split("Bounds.Check(").length - 1;
     assert.equal(guards(), 1);
     const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", "--test"], { cwd, encoding: "utf8" });
     assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -120,7 +119,7 @@ function twice(n: int32): int32 { return n + n; }
 export function main(): void { while (twice(1) !== 2) {} }
 `);
     invoke(cwd, "build", 0);
-    const output = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const output = moduleSource(cwd);
     assert.match(output, /MethodImplOptions\.AggressiveInlining/);
     assert.ok(output.includes('DescriptionAttribute("double")'));
     assert.doesNotMatch(output, /\battr\(/);
@@ -141,7 +140,7 @@ export function main(): void {
 }
 `);
     invoke(cwd, "build", 0);
-    const output = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const output = moduleSource(cwd);
     for (const message of ["old alias", "old field", "use the new input"]) {
         assert.ok(output.split("\n").some(line => line.includes("// deprecated ") && line.includes(message)));
     }
@@ -164,7 +163,7 @@ export function main(): void {
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK/);
     writeFileSync(join(cwd, "src/render.cs"), "public static class render { public static uint width(string value) => (uint)value.Length; }");
     invoke(cwd, "build", 0);
-    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const code = moduleSource(cwd);
     assert.equal(code.match(/global::render\.width\(/g)?.length, 1);
     assert.match(code, /Text\.Export/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
@@ -190,7 +189,7 @@ export declare class Right implements ImplicitlyCopyable { static read(): int32;
     public struct Right { public static int read() => 2; }
 }`);
     invoke(cwd,"build",0);
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     for (const name of ["Left","Right"]) assert.ok(code.includes("global::answer." + name + ".read()"));
     execFileSync("dotnet", ["run","--project","Example.csproj"], {cwd,timeout:30000});
 });
@@ -217,7 +216,7 @@ export function omitted(): boolean { return false; }
     const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
     assert.ok(source.includes("namespace " + manifest.host.slice(0, -5) + ";"));
     for (const row of manifest.exports) {
-        assert.ok(source.includes("class " + row.type.split(".").at(-1)));
+        assert.ok(source.includes("public static class @" + row.type.split(".").at(-1).replace(/^@/,"")));
         assert.ok(source.includes("@" + row.method + "("));
     }
     execFileSync("dotnet", ["build", "Example.csproj"], { cwd, timeout: 30000 });
@@ -291,13 +290,13 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
     const file = join(cwd,"src/main.ts");
     writeFileSync(file,'attr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }');
     invoke(cwd,"build",0);
-    const module = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const module = moduleSource(cwd);
     assert.match(module,/UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
     assert.match(module,/CallConvCdecl/);
     assert.match(module,/public static int Symbol\d+\(int v\d+\) => F\d+\(/);
     writeFileSync(file,'attr(cname("invert")); export function twice(n: boolean): boolean { return !n; }');
     invoke(cwd,"build",0);
-    assert.match(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"),
+    assert.match(moduleSource(cwd),
         /public static byte Symbol\d+\(byte v\d+\) => F\d+\(v\d+ != 0\) \? \(byte\)1 : \(byte\)0;/);
     writeFileSync(file,'attr(cname("twice_text")); export function twice(n: string): string { return n + n; }');
     assert.match(invoke(cwd,"build",1),/CSHARP_ATTRIBUTE.*cname.*scalar bridge/);
@@ -317,7 +316,7 @@ export function main(): void {
 `);
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     invoke(cwd, "build", 0);
-    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const code = moduleSource(cwd);
     assert.match(code, /global::@System\.@Array\.@Empty<int>\(\)/);
     assert.match(code, /\.@Append\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
@@ -353,7 +352,7 @@ function arithmetic(source, status = 0) {
     const report = invoke(cwd, "build", status);
     if (status !== 0) return report;
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
-    return readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    return moduleSource(cwd);
 }
 
 test("direct tuple precedes a hidden out projection", () => {

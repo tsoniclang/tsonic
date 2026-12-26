@@ -1,4 +1,4 @@
-import { application } from "../support/project.mjs";
+import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,7 +53,7 @@ export function main(): void {
     if (forward(x) !== x) throw new Error("wrong read");
 }`);
     invoke(cwd, "build", 0);
-    const adapter = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const adapter = moduleSource(cwd);
     const report = execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000,encoding:"utf8"});
     assert.doesNotMatch(report,/warning [A-Z]+[0-9]+/);
     assert.match(adapter, /static int N[0-9]+\(/);

@@ -1,4 +1,4 @@
-import { application } from "../support/project.mjs";
+import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ export function main(): void {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const output = join(cwd, "out/csharp");
-    const code = readFileSync(join(output, "generated/M0.cs"), "utf8");
+    const code = moduleSource(cwd);
     assert.match(code, /#line .*main\.ts/);
     assert.match(code, /if \(/);
     const publish = join(root, "publish");
@@ -96,7 +96,7 @@ export function main(): void {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    const code = readFileSync(join(base, "generated/M0.cs"), "utf8");
+    const code = moduleSource(cwd);
     assert.match(code, /\.Take\(\)/);
     assert.match(code, /finally \{ .*\.End\(\)/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj")], { cwd, timeout: 30000 });
@@ -431,7 +431,7 @@ export function main(): void {
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    const source = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const source = moduleSource(cwd);
     const body = source.split("#line default").find(part => part.includes("Bounds.Check("));
     assert.ok(body);
     assert.equal(body.match(/Bounds\.Check\(/g)?.length, 1);
@@ -539,7 +539,7 @@ test("fixed scalar storage uses the inclusive byte limit and a zero marker", () 
     if (empty.slice(0).count !== 0 || over[1024] !== 19) throw new Error("extent");
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd,timeout:30000});
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     for (const count of [0,4,1024]) assert.ok(code.includes(`Fixed<int, V${count}<int>>`));
     assert.match(code, /ListBlock<int, PlainItems<int>>/);
     assert.doesNotMatch(code, /V1025<int>/);
@@ -566,7 +566,7 @@ export function main(): void {
     if (value(6) !== 4 || value(1) !== 2) throw new Error("flow");
 }`);
     execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],{cwd,timeout:30000});
-    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const code = moduleSource(cwd);
     for (const [,label] of code.matchAll(/\b(L\d+_\w+|finish\d+): ;/g)) assert.ok(code.includes("goto " + label + ";"));
     execFileSync("dotnet",["build","Example.csproj","-warnaserror","-m:1"],{cwd,timeout:85000});
     execFileSync("dotnet",["bin/Debug/net11.0/Example.dll"],{cwd,timeout:10000});

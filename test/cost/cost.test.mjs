@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { application } from "../support/project.mjs";
+import { application, moduleSource } from "../support/project.mjs";
 import { groups, probes } from "./cases.mjs";
 
 const read = path => readFileSync(path, "utf8");
@@ -50,7 +50,7 @@ for (const group of Object.keys(groups)) test("cost relative to handwritten C# f
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, stdio: "inherit" });
     copyFileSync(join(dir, "Hand.cs"), join(cwd, "Hand.cs"));
     copyFileSync(join(import.meta.dirname, "Measure.cs"), join(cwd, "Measure.cs"));
-    writeFileSync(join(cwd, "Driver.cs"), driver(read(join(cwd, "out/csharp/generated/M0.cs")), rows));
+    writeFileSync(join(cwd, "Driver.cs"), driver(moduleSource(cwd), rows));
     execFileSync("dotnet", ["run", "--project", project, "-c", "Release"], {
         cwd, stdio: "inherit", env: { ...process.env, DOTNET_TieredCompilation: "0" },
     });
