@@ -4,6 +4,7 @@ import { typeName } from "./types.js";
 function converted(input: Transport, index: uint32): string {
     const name = `a${index}`;
     const kind = input.scalar.keyword;
+    if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
     if (input.type.block) return `${input.conversion}.Export(${name})`;
     if (kind === "Foreign" && input.tag === 0) return `${name}.As<${input.native}>()`;
     if (input.type.view) return `${name}.${input.conversion}()`;

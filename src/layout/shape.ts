@@ -1,6 +1,6 @@
 import { className } from "./platform.js";
 import { separate } from "./size.js";
-import { fieldAt, fieldRun, ownStruct, nativeHandle, platformOwner } from "./class.js";
+import { fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Kind, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
@@ -79,15 +79,19 @@ export function aggregateType(program: Program, type: TypeId): Type {
 // A policy releases one complete value. A nested container has its own
 // policy id, distinct from the one inside its closed CLR type.
 export function handleValue(program: Program, id: TypeId): Type | null {
-    if (!nativeHandle(program, id)) return null;
+    const count = inlineCount(program, id);
+    if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) return null;
     const row = program.rows.classLayout(id);
-    if (row === null || program.types.argumentCount(id) !== 1) return null;
+    if (row === null) return null;
     const arg = program.types.argument(id, 0);
     const item = plainType(program.types.kind(arg)) ?? (ownStruct(program, arg) ? aggregateType(program, arg) : null);
     if (item === null || item.storage() || item.view || item.keyword === "void" || program.rows.cleanup(arg) !== null) return null;
     const module = program.rows.modules.at(program.site(row.origin).module).name;
     const stem = module.slice(module.start, module.findLast(".ts") ?? module.end);
-    return new Type(`global::${className(stem)}.${className(row.name)}<${item.keyword}>`);
+    const storage = count === null ? "" : `, V${count}<${item.keyword}>`;
+    let result = new Type(`global::${className(stem)}.${className(row.name)}<${item.keyword}${storage}>`);
+    result.smallElement = item.small();
+    return result;
 }
 
 export function foreignType(): Type {

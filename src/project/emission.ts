@@ -83,7 +83,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const main = selection.main;
     if (main !== null) project.files.add(startModule(main, used.tasks, selection.waits));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
-    if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types)));
+    if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
     if (main === null) {
         const problem = publish(project, options, selection, used.tasks);
         if (problem !== null) return refused(problem);

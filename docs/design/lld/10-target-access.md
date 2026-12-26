@@ -94,6 +94,19 @@ be a public layout. For wider shapes compose fixed pieces or individual lanes
 if the shared operation admits an exact implementation. Special instructions
 require the corresponding provider and the specified feature contract.
 
+The staged provider in `providers/simd` stores each closed Packed value
+in a generated inline array of the scalar type. The CLR type parameter
+supplies the storage layout. The constructor and each instance call take
+the unsigned width as their final argument. Zero lanes have an empty
+marker and perform no accesses. The first implementation limits inline
+storage to 512 lanes, pending a separate wide representation. Refuse wider
+types during selection. This is a temporary implementation limit.
+Use Vector128 blocks with unaligned full loads and stores and scalar
+tails. Half without native support uses Half arithmetic. Bfloat16
+arithmetic stays in the common source, while comparison widens the
+payload exactly. The integer provider saturates after computing in Int128.
+Check the special lane conversions against the already converted argument.
+
 Evaluate arguments once. Preserve masks, signedness, NaNs, negative zero,
 rounding and the specified reduction order. Never fuse separate operations.
 A full-width load may touch exactly the verified range. Lower a tail without

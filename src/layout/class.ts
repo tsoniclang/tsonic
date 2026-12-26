@@ -1,3 +1,4 @@
+import { kindStaticValue, kindUInt32 } from "@types/domains/domains";
 import type { Field } from "@core/storage/layout";
 import type { Run } from "@core/storage/run";
 import type { Program } from "@program/rows/program";
@@ -25,6 +26,19 @@ export function nativeHandle(program: Program, type: TypeId): boolean {
     if (row === null || row.form.device || row.form.reference || row.fields.count !== 0) return false;
     const category = row.form.category;
     return category !== null && category.called("handle") && program.copies(type);
+}
+
+// Native value declarations with a type argument and a static width
+// use the supplier's generic struct over exact inline storage.
+export function inlineCount(program: Program, type: TypeId): uint32 | null {
+    const row = program.rows.classLayout(type);
+    if (row === null || row.form.reference || row.fields.count !== 0 || !program.copies(type)) return null;
+    const category = row.form.category;
+    if (category === null || !category.called("value") || program.types.argumentCount(type) !== 2) return null;
+    const width = program.types.argument(type, 1);
+    if (!program.types.kind(width).same(kindStaticValue)) return null;
+    const value = program.types.staticValue(width);
+    return value.kind.same(kindUInt32) ? value.bits.low : null;
 }
 
 export function ownStruct(program: Program, type: TypeId): boolean {

@@ -3,8 +3,15 @@ import type { Type } from "../tree/type.js";
 import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
 
-export function printTypes(declarations: Struct[]): string {
+export function printTypes(declarations: Struct[], widths: Set<uint32>): string {
     let lines: string[] = ["namespace Tsonic.Generated;"];
+    for (const width of widths) {
+        if (width === 0) lines.add("internal struct V0<T> where T : unmanaged {}");
+        else {
+            lines.add(`[global::System.Runtime.CompilerServices.InlineArray(${width})]`);
+            lines.add(`internal struct V${width}<T> where T : unmanaged { private T first; }`);
+        }
+    }
     for (const item of declarations) {
         const stored = item.type.retained && item.type.copyMethod();
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";

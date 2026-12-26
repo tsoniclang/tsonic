@@ -44,7 +44,8 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
 }
 
 export function range(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
-    if (!program.types.kind(id).same(kindSlice)) return null;
+    const kind = program.types.kind(id);
+    if (!kind.same(kindSlice) && !kind.same(kindArray)) return null;
     const item = unmanaged(program, layout, program.types.argument(id, 0));
     const type = layout.select(program, id);
     if (item === null || type === null) return null;

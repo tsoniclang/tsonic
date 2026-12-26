@@ -12,9 +12,12 @@ function client(name, source) {
     const provider = join(folder,"node_modules/@tsonic",name);
     const common = join(process.env.TSONIC_LIBRARIES ?? resolve("../libs"),name);
     mkdirSync(join(provider,"src"),{recursive:true});
-    for (const file of ["index.ts","index.rules.json"])
+    const shared = name === "simd" ? ["index.ts","vector.ts","vector.rules.json","whole.ts","whole.rules.json"] :
+        ["index.ts","index.rules.json"];
+    const native = name === "simd" ? ["src/vector.cs","src/whole.cs"] : ["src/index.cs"];
+    for (const file of shared)
         copyFileSync(join(common,"src",file),join(provider,"src",file));
-    for (const file of ["src/index.cs",name + ".csproj"])
+    for (const file of [...native,name + ".csproj"])
         copyFileSync(join("providers",name,file),join(provider,file));
     copyFileSync(join(common,"package.json"),join(provider,"package.json"));
     const key = "@tsonic/" + name;
@@ -68,5 +71,26 @@ export function main(): void {
     let box = unsafe(() => new AllocatedBox<int32, Heap<int32>>(8, heap));
     box.write(17);
     if (box.read() !== 17) throw new Error("box");
+}`);
+});
+
+test("fixed-width values preserve odd tails, source independence and failed store order", () => {
+    client("simd",`import { Vector, saturatingAdd } from "@tsonic/simd";
+export function main(): void {
+    let data: int32[] = [0,1,2,3,4,5,6];
+    const a = Vector.load<int32,5>(data.slice(0),1);
+    data[1] = 7;
+    const b = new Vector<int32,5>(2);
+    const c = a.multiplyAdd(b,b);
+    if (a.get(0) !== 1 || c.get(4) !== 12 || c.sum() !== 40) throw new Error("tail");
+    const top = new Vector<uint8,3>(250);
+    const sum = saturatingAdd<uint8,3>(top,top);
+    if (sum.get(2) !== 255) throw new Error("saturation");
+    try { c.store(data.slice(0),3); }
+    catch {
+        if (data[3] !== 3 || data[6] !== 6) throw new Error("partial store");
+        return;
+    }
+    throw new Error("range");
 }`);
 });

@@ -11,7 +11,7 @@ import { SharedOwners } from "@program/targets/shared-owners";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
-import { fieldAt, fieldRun, ownStruct, platformOwner } from "./class.js";
+import { fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
 import { handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
@@ -28,6 +28,7 @@ export class Layout {
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
+    widths: Set<uint32>;
 
     constructor(program: Program, test: boolean) {
         this.test = test;
@@ -52,6 +53,7 @@ export class Layout {
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];
+        this.widths = new Set<uint32>();
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
@@ -89,7 +91,13 @@ export class Layout {
         if (platformOwner(program, type)) return foreignType();
         const localHandle = handleValue(program, type);
         if (localHandle !== null) {
-            if (this.select(program, program.types.argument(type, 0)) === null) return null;
+            const scalar = this.select(program, program.types.argument(type, 0));
+            if (scalar === null) return null;
+            const width = inlineCount(program, type);
+            if (width !== null) {
+                if (width > 512 || plainType(program.types.kind(program.types.argument(type, 0))) === null) return null;
+                this.widths.add(width);
+            }
             return localHandle;
         }
         const union = tagged(program, type);

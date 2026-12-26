@@ -354,6 +354,11 @@ this list against the checkout in both directions.
         pointers.csproj
         src/
           index.cs
+      simd/
+        simd.csproj
+        src/
+          vector.cs
+          whole.cs
     scripts/
       binaries.mjs
       build.mjs
