@@ -91,6 +91,10 @@ export class KernelLaunch {
 
 // A host function and a device function never share an instance, even when both have the empty environment.
 export class Kernels {
+    // Positions counted from the first input, including a receiver.
+    inputs: PairIndex;
+    // Closed bodies that occur as a device function and have no ordinary use.
+    exclusive: PairIndex;
     functions: List<FixedFunction>;
     bindings: List<KernelBinding>;
     hosts: List<KernelInstance>;
@@ -98,12 +102,17 @@ export class Kernels {
     launches: List<KernelLaunch>;
 
     constructor() {
+        this.inputs = new PairIndex();
+        this.exclusive = new PairIndex();
         this.functions = createList<FixedFunction>();
         this.bindings = createList<KernelBinding>();
         this.hosts = createList<KernelInstance>();
         this.devices = createList<KernelInstance>();
         this.launches = createList<KernelLaunch>();
     }
+
+    kernelInput(body: uint32, position: uint32): boolean { return this.inputs.lookup(body, position) !== null; }
+    deviceOnly(body: uint32): boolean { return this.exclusive.lookup(body, 0) !== null; }
 
     fixed(environment: uint32, slot: SlotId): uint32 | null {
         for (let key = environment; key !== 0; ) {

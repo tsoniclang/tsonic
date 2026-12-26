@@ -292,7 +292,7 @@ export function factNamed(name: string, value: string): Fact | null {
     }
     if (name === "deviceRole") {
         if (value === "read" || value === "write" || value === "cells" || value === "shared" || value === "atomic" || value === "has"
-            || value === "barrier" || value === "fail") return new DeviceFact(name, value);
+            || value === "barrier" || value === "uniform" || value === "fail") return new DeviceFact(name, value);
         return null;
     }
     if (name === "deviceFeature") return validLabel(value) ? new DeviceFact(name, value) : null;
