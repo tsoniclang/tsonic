@@ -73,7 +73,9 @@ set `main` in a library.
     "name": "postage",
     "targets": {
         "rust": {
-            "exports": { "src/main.ts": ["charge", "quote", "weigh", "consume"] }
+            "exports": {
+                "src/main.ts": ["charge", "quote", "weigh", "consume"]
+            }
         }
     }
 }
