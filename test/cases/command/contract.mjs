@@ -187,7 +187,16 @@ function checks(command, folder) {
         assert.equal((await command(cwd, ["build"])).code, 0);
         const expected = await treeOf(cwd);
         const results = await Promise.all(Array.from({ length: 6 }, () => command(cwd, ["build"])));
-        for (const { code, errors: error } of results) assert.ok(code === 0 || /x\.new|x\.old/.test(error), error);
+        for (const { code, errors } of results) {
+            if (code === 0) continue;
+            if (code === 1) assert.match(errors, /^out\/x FILE04 /);
+            else {
+                // A competing build can move out/x between the check and the next filesystem call.
+                assert.equal(code, 3, errors);
+                assert.match(errors, /\b(?:ENOENT|EEXIST|ENOTEMPTY)\b/);
+                assert.match(errors, /\bout[/\\]x(?:\.(?:new|old))?(?=[/\\'"\s]|$)/);
+            }
+        }
         assert.deepEqual(await treeOf(cwd), expected);
     });
 }
