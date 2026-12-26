@@ -169,6 +169,8 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
 
 function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting, build: boolean): int32 {
     let output = new Output();
+    for (const folder of collecting.libraries.folders) output.uses(folder);
+    for (const path of collecting.files()) output.uses(path);
     target.emit(program, plan, output);
     const failure = output.failure;
     if (failure !== null) return defect(failure);
@@ -176,7 +178,8 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     const place = shown(plan.output);
     const name = target.name();
     const version = build ? target.program() : null;
-    const wrong = prepare(plan, output, name, inputsOf(program, plan, collecting, output), build);
+    includeFiles(program, plan, output);
+    const wrong = prepare(plan, output, name, build);
     if (wrong !== null) {
         let findings = new Findings();
         findings.add(place, "FILE04", wrong);
@@ -194,20 +197,15 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     return failed;
 }
 
-// The files that the build reads, and the folders of the installed packages.
-function inputsOf(program: Program, plan: Plan, collecting: Collecting, output: Output): string[] {
-    let inputs: string[] = [];
-    for (const folder of collecting.libraries.folders) inputs.add(folder);
-    for (const path of collecting.files()) inputs.add(path);
-    for (const path of output.used) inputs.add(path);
-    for (const entry of output.files) if (is<CopiedFile>(entry.value)) inputs.add(entry.value.from);
+// Copies and native modules can name files the target has already registered.
+function includeFiles(program: Program, plan: Plan, output: mut<Output>): void {
+    for (const entry of output.files) if (is<CopiedFile>(entry.value)) output.used.add(entry.value.from);
     const modules = programModules(program);
     for (let position: uint32 = 0; position < rowCount(modules); position += 1) {
         const module: borrow<ModuleRow> = rowAt(modules, position);
         const native = plan.native(module.instance, module.module);
-        if (native !== null && isFile(native)) inputs.add(native);
+        if (native !== null && isFile(native)) output.uses(native);
     }
-    return move(inputs);
 }
 
 // The findings of a target with the paths and places of the sources.

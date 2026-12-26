@@ -40,8 +40,8 @@ export class Output {
     refusals: Refusal[];
     // An internal failure of the target stops the build before any file is written.
     failure: string | null;
-    // The files that the target has read for itself.
-    used: string[];
+    // All inputs in first-use order. Distinct paths can lead to the same file.
+    used: Set<string>;
     // What to do after the build.
     lines: string[];
 
@@ -50,7 +50,7 @@ export class Output {
         this.folders = new Set<string>();
         this.refusals = [];
         this.failure = null;
-        this.used = [];
+        this.used = new Set<string>();
         this.lines = [];
     }
 
@@ -60,7 +60,7 @@ export class Output {
     copy(this: mut<Output>, path: string, from: string): void { this.add(path, new CopiedFile(from)); }
     // The native files of a package stay where they are, and the output refers to their folder. Nothing can be written below the link.
     link(this: mut<Output>, path: string, instance: string): void { this.add(path, new LinkedFolder(instance)); }
-    // A file that the target has read, so that the build does not remove it.
+    // An input of the build, so that replacing the output does not remove it.
     uses(this: mut<Output>, path: string): void { this.used.add(path); }
     fail(this: mut<Output>, message: string): void { this.failure = message; }
     refuse(this: mut<Output>, code: string, sentence: string): void { this.refusals.add(new Refusal("", null, 0, code, sentence)); }

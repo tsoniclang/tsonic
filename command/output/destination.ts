@@ -104,7 +104,7 @@ export function beforeBuild(plan: Plan): string | null {
 }
 
 // The first input that is in the output by its path or by its real path. It would be removed with the older output.
-function inputIn(plan: Plan, inputs: string[]): string | null {
+function inputIn(plan: Plan, inputs: Set<string>): string | null {
     if (!present(plan.output)) return null;
     const name = forward(plan.output);
     const place = forward(realpathSync(plan.output));
@@ -117,8 +117,8 @@ function inputIn(plan: Plan, inputs: string[]): string | null {
 }
 
 // Something that the build reads must not be in the folder that it replaces, and no link may lead back into it.
-function overlap(plan: Plan, output: Output, inputs: string[]): string | null {
-    const inside = inputIn(plan, inputs);
+function overlap(plan: Plan, output: Output): string | null {
+    const inside = inputIn(plan, output.used);
     if (inside !== null) return `${shown(inside)} is in this folder, and the build uses it.`;
     const place = forward(realFolder(plan.output));
     for (const entry of output.files) {
@@ -129,8 +129,8 @@ function overlap(plan: Plan, output: Output, inputs: string[]): string | null {
     return null;
 }
 
-// Why the output cannot be written, or `null`. `inputs` are the files and packages that the build uses.
-export function obstacle(plan: Plan, output: Output, target: string, inputs: string[]): string | null {
+// Why the output cannot be written, or `null`.
+export function obstacle(plan: Plan, output: Output, target: string): string | null {
     const there = present(plan.output);
     if (there) {
         const wrong = broken(plan.output);
@@ -139,5 +139,5 @@ export function obstacle(plan: Plan, output: Output, target: string, inputs: str
     const old = oldFolder(plan.output);
     if (present(old)) return `${shown(old)} is there. It can be the last complete output, which a build has left, or something else. Look at it and move it away.`;
     if (there && !ours(plan.output, target)) return `This folder is not the output of a build for ${target}, so it is not replaced.`;
-    return overlap(plan, output, inputs);
+    return overlap(plan, output);
 }

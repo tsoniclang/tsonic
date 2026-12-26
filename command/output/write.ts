@@ -85,10 +85,10 @@ function moveAway(plan: Plan, old: string, made: string, target: string): boolea
 }
 
 // Check only reads. A build reserves the destination until it either gives up or moves the new folder into place.
-export function prepare(plan: Plan, output: Output, target: string, inputs: string[], build: boolean): string | null {
+export function prepare(plan: Plan, output: Output, target: string, build: boolean): string | null {
     const wrong = beforeBuild(plan);
     if (wrong !== null) return wrong;
-    if (!build) return obstacle(plan, output, target, inputs);
+    if (!build) return obstacle(plan, output, target);
     const made = newFolder(plan.output);
     try {
         makeFolder(dirname(plan.output));
@@ -99,7 +99,7 @@ export function prepare(plan: Plan, output: Output, target: string, inputs: stri
     }
     let reason: string | null;
     try {
-        reason = obstacle(plan, output, target, inputs);
+        reason = obstacle(plan, output, target);
     } catch (error) {
         giveUp(made, `${error.message}. ${shown(plan.output)} is unchanged.`);
     }

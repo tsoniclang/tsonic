@@ -52,6 +52,29 @@ export async function checkContract(command, folder) {
 }
 
 function report(command, folder) {
+    test("an edited build resolves an input named by the target and the module once", async () => {
+        const at = join(folder, "one-input");
+        await write(at, {
+            ...sources,
+            "tsonic.json": sources["tsonic.json"].replace('"links": true', '"reads": "src/native.native"'),
+            "count.mjs": `import fs from "node:fs";
+                import { syncBuiltinESMExports } from "node:module";
+                const real = fs.realpathSync;
+                let count = 0;
+                fs.realpathSync = Object.assign((path, ...args) => {
+                    if (String(path).endsWith("/src/native.native")) count += 1;
+                    return real(path, ...args);
+                }, real);
+                syncBuiltinESMExports();
+                process.on("exit", () => console.log(count + " resolutions"));`,
+        });
+        const first = await command(at, ["build"]);
+        assert.equal(first.code, 0, first.errors);
+        await write(at, { "src/main.ts": sources["src/main.ts"].replace("3.0", "4.0") });
+        const next = await command(at, ["build"], { before: ["--import", pathToFileURL(join(at, "count.mjs")).href] });
+        assert.equal(next.code, 0, next.errors);
+        assert.match(next.output, /\n1 resolutions\n$/);
+    });
     test("a report reads a source once, also if the way to a limit names it hundreds of times", async () => {
         const at = join(folder, "reads");
         await write(at, {
