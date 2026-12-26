@@ -1,4 +1,4 @@
-import { selectedPack, framework, type Project } from "../libraries/packages/sdk";
+import { selectedPack, ProjectReference, targetFramework, framework, type Project } from "../libraries/packages/sdk";
 import { className } from "../src/layout/platform";
 import { holds, within } from "@command/settings/paths";
 import { jsonOf } from "@command/package/metadata";
@@ -17,7 +17,7 @@ export class Providers {
     roots: string[];
     compile: string[];
     evaluations: string[];
-    private pending: string[];
+    private pending: ProjectReference[];
     private paths: Map<string, string>;
     private packages: Map<string, string>;
     private projects: Set<string>;
@@ -40,12 +40,12 @@ export class Providers {
         this.identities = new Map<string, string>();
     }
 
-    private scope(this: mut<Providers>, project: string, result: Project, references: string[], files: string[]): void {
+    private scope(this: mut<Providers>, project: string, result: Project, references: ProjectReference[], files: string[]): void {
         let edges: string[] = [];
-        for (const path of references) {
-            const target = realpathSync(path);
-            this.pending.add(target);
-            edges.add(quoted(target));
+        for (const edge of references) {
+            const target = realpathSync(edge.path);
+            this.pending.add(new ProjectReference(target, edge.framework));
+            edges.add(quoted(edge.framework + ":" + target));
         }
         let inputs: string[] = [];
         for (const path of files) inputs.add(quoted(realpathSync(path)));
@@ -54,12 +54,14 @@ export class Providers {
 
     dependencies(this: mut<Providers>, output: mut<Output>): void {
         for (let i: uint32 = 0; i < this.pending.count; i += 1) {
-            const project = this.pending[i];
-            if (!this.projects.add(project)) continue;
+            const edge = this.pending[i];
+            const project = edge.path;
+            const key = edge.framework + ":" + project;
+            if (!this.projects.add(key)) continue;
             let parts: string[] = [];
-            let references: string[] = [];
-            const provider = selectedPack(project, parts, references);
-            this.scope(project, provider, references, parts);
+            let references: ProjectReference[] = [];
+            const provider = selectedPack(project, parts, references, edge.framework);
+            this.scope(key, provider, references, parts);
             for (const part of parts) this.compile.add(part);
             output.uses(project);
         }
@@ -68,13 +70,13 @@ export class Providers {
     select(this: mut<Providers>, project: string): string {
         const cached = this.sdk;
         if (cached !== null) return cached.root;
-        let references: string[] = [];
+        let references: ProjectReference[] = [];
         let parts: string[] = [];
-        const selected = selectedPack(project, parts, references);
+        const selected = selectedPack(project, parts, references, null);
         if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
         const path = realpathSync(project);
-        this.projects.add(path);
-        this.scope(path, selected, references, parts);
+        this.projects.add(targetFramework + ":" + path);
+        this.scope(targetFramework + ":" + path, selected, references, parts);
         for (const part of parts) this.compile.add(part);
         this.sdk = selected;
         return selected.root;
@@ -135,12 +137,12 @@ export class Providers {
         const manifest = join(folder, "package.json");
         const packageInfo = jsonOf(readFileSync(manifest, "utf8"));
         const name = packageInfo.text("name") + "@" + packageInfo.text("version");
-        if (this.projects.add(project)) {
+        if (this.projects.add(targetFramework + ":" + project)) {
             this.check(app, project, output);
             let parts: string[] = [];
-            let references: string[] = [];
-            const provider = selectedPack(project, parts, references);
-            this.scope(project, provider, references, parts);
+            let references: ProjectReference[] = [];
+            const provider = selectedPack(project, parts, references, null);
+            this.scope(targetFramework + ":" + project, provider, references, parts);
             for (const part of parts) {
                 this.compile.add(part);
                 this.remember(name + "/" + within(folder, part), part);

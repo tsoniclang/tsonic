@@ -543,7 +543,7 @@ with exactly one owner of disposal, including on early close.
 
 Bind providers from slots, signatures, arms and type arguments even without calls.
 Inspect Compile items except prior output. Parse linked files in every owning scope with its Using items (aliases and static imports), LangVersion and DefineConstants after AddImplicitDefineConstants.
-Bind ProjectReference dependencies first, respecting ReferenceOutputAssembly and DisableTransitiveProjectReferences. Owner arrays require the declared element type.
+Bind ProjectReference dependencies first, respecting ReferenceOutputAssembly and DisableTransitiveProjectReferences. Use PrepareProjectReferences to select each dependency’s nearest framework. Key scopes by project and framework. Only the app and suppliers require the exact SDK and pack. Owner arrays require the declared element type.
 Fieldless copyable values require public unmanaged non-ref structs. Keep explicit widths and reject positive arrays of unknown stride.
 Bind signatures to SDK symbols with Types0.cs and runtime carriers in scope. Report unresolved types or differing modules at the declaration (CSHARP_LINK).
 

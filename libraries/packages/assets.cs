@@ -29,15 +29,17 @@ public static class backend_libraries_packages_assets
         return Convert.ToHexStringLower(hash.AsSpan(0, 8));
     }
 
-    public static string[] evaluated(string project)
+    public static string[] evaluated(string project, string framework)
     {
         var start = new ProcessStartInfo("dotnet") {
             WorkingDirectory = Path.GetDirectoryName(project)!,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
                 "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences",
-                "-getItem:KnownFrameworkReference,Compile,Using,ProjectReference", "-target:AddImplicitDefineConstants" }
+                "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent",
+                "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants" }
         };
+        if (framework.Length != 0) start.ArgumentList.Add("-p:TargetFramework=" + framework);
         start.Environment["DOTNET_NOLOGO"] = "1";
         using var child = Process.Start(start) ?? throw new IOException("Cannot start dotnet msbuild");
         var output = child.StandardOutput.ReadToEndAsync();
@@ -64,10 +66,11 @@ public static class backend_libraries_packages_assets
         return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot"), Name(properties, "MSBuildToolsPath"),
             Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"), Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "node_modules"), text,
             ..data.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(row => Name(row, "FullPath")), "",
-            ..data.GetProperty("Items").GetProperty("ProjectReference").EnumerateArray()
+            ..data.GetProperty("Items").GetProperty("_MSBuildProjectReferenceExistent").EnumerateArray()
                 .Where(row => !row.TryGetProperty("ReferenceOutputAssembly", out var flag) ||
                     !string.Equals(flag.GetString(), "false", StringComparison.OrdinalIgnoreCase))
-                .Select(row => Name(row, "FullPath"))];
+                .SelectMany(row => new[] { Name(row, "FullPath"),
+                    row.TryGetProperty("NearestTargetFramework", out var nearest) ? nearest.GetString() ?? "" : "" })];
     }
 
     static string RunReader(string folder, IEnumerable<string> arguments, string? input)

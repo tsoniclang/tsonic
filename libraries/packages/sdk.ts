@@ -35,12 +35,22 @@ export class Project implements ImplicitlyCopyable {
     }
 }
 
+export class ProjectReference implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly framework: string;
+
+    constructor(path: string, framework: string) {
+        this.path = path;
+        this.framework = framework;
+    }
+}
+
 // Evaluate imports, conditions and global.json in the project's directory.
 // Metadata reading and provider validation reuse this selected pack.
-export function selectedPack(project: string, sources: mut<string[]>, references: mut<string[]>): Project {
-    const values = evaluated(project);
+export function selectedPack(project: string, sources: mut<string[]>, references: mut<ProjectReference[]>, nearest: string | null): Project {
+    const values = evaluated(project, nearest ?? "");
     if (values[0].isEmpty) throw new Error("Missing TargetFramework");
-    if (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion) {
+    if (nearest === null && (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion)) {
         throw new Error(`Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`);
     }
     let index: uint32 = 9;
@@ -48,7 +58,7 @@ export function selectedPack(project: string, sources: mut<string[]>, references
         sources.add(values[index]);
         index += 1;
     }
-    for (let i: uint32 = index + 1; i < values.count; i += 1) references.add(values[i]);
+    for (let i: uint32 = index + 1; i < values.count; i += 2) references.add(new ProjectReference(values[i], values[i + 1]));
     return new Project(values);
 }
 

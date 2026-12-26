@@ -382,3 +382,36 @@ export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], {cwd, timeout:90000});
 });
+
+test("the SDK chooses compatible targets for ordinary project references", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "frameworks "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const app = join(cwd, "Example.csproj");
+    const references = [];
+    for (const [name, targets] of [["older","net8.0"], ["standard","netstandard2.0"], ["both","net8.0;net11.0"]]) {
+        const folder = join(cwd, "node_modules", name);
+        mkdirSync(folder, {recursive:true});
+        const tag = targets.includes(";") ? "TargetFrameworks" : "TargetFramework";
+        writeFileSync(join(folder, name + ".csproj"), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+            <${tag}>${targets}</${tag}></PropertyGroup></Project>`);
+        references.push(`<ProjectReference Include="node_modules/${name}/${name}.csproj"/>`);
+        if (name === "both") writeFileSync(join(folder, "Stamp.cs"), `#if NET11_0
+public static class stamp { public struct Stamp { public int value; } }
+#endif`);
+    }
+    writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>", references.join("\n") + "</ItemGroup>"));
+    writeFileSync(join(cwd,"src/stamp.ts"), "export declare class Stamp implements ImplicitlyCopyable {}");
+    writeFileSync(join(cwd,"src/stamp.rules.json"), JSON.stringify({Stamp:{category:"value"}}));
+    writeFileSync(join(cwd,"src/stamp.cs"), "// stamp.Stamp comes from the referenced assembly.");
+    writeFileSync(join(cwd,"src/main.ts"), `import type { Stamp } from "./stamp";
+declare function fresh(): Stamp;
+export function main(): void { const value = fresh(); }`);
+    writeFileSync(join(cwd,"src/main.rules.json"), JSON.stringify({
+        fresh:{thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]}
+    }));
+    writeFileSync(join(cwd,"src/main.cs"), "public static class main { public static stamp.Stamp fresh() => default; }");
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["build",app,"-m:1"], {cwd,timeout:120000,encoding:"utf8"});
+    execFileSync("dotnet", ["run","--project",app,"--no-build"], {cwd,timeout:30000,encoding:"utf8"});
+});
