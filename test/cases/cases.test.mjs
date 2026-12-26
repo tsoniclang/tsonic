@@ -81,3 +81,18 @@ test("a reached kernel is refused before CLR signatures or suppliers", async () 
         assert.equal(diagnostic.message,"C# does not support GPU kernel launches. Use Mojo for GPU execution.");
     }
 });
+
+test("mutable lists with cleanup stay inside the original Tsonic call", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const { compareCalls } = await load("comparison/compare.mjs");
+    const { name, content } = (await calledCases()).find(row => row.name === "arrays/element-lifetimes:cleared-only-use");
+    const { program, project, differences } = found(compiler(api, emit),content);
+    assert.deepEqual(differences, []);
+    assert.equal(selected(program,[0],false).diagnostic.code,"CSHARP_EXPORT");
+    const [instance, module] = project.roots[0];
+    const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
+    const output = await emit(program,root,content.accepted,project,content.calls);
+    assert.equal(output.failed, undefined);
+    const [answers] = runAll([{name, calls:content.calls, output}]);
+    assert.deepEqual(compareCalls(content.calls,answers),[]);
+});

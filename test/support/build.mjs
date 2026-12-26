@@ -37,7 +37,7 @@ function stage(cwd,row,space) {
     const inputs = row.calls.map(call=>{
         const entries=out.exports.filter(e=>e.name===call.call);
         if(entries.length!==1) throw Error("Ambiguous entry "+row.name);
-        return {owner:owner(entries[0].owner),name:entries[0].method,args:call.with??[]};
+        return {owner:owner(entries[0].owner),name:entries[0].method,args:entries[0].emptyList ? [] : call.with??[]};
     });
     writeFileSync(join(folder,"calls.json"),JSON.stringify({host:out.host===null?null:owner(out.host),inputs}));
 }
