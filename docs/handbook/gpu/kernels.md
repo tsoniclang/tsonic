@@ -75,6 +75,8 @@ export function squares(
 
 `Plain` permits an element in device storage. Here `map` also reads an element for use by value. A silent copy needs `T extends Plain & ImplicitlyCopyable`. The two bounds answer separate questions. See [device values](values.md).
 
+When the compiler can prove a tile index is in range, for example from `at.thread.x % 8` for an eight-element row, it can omit the bounds check.
+
 ## Change the layout with a type constructor
 
 The same type can describe one body with three scalar fields or three buffers containing the fields of many bodies. Here `Value` leaves its argument unchanged. `Buffer` puts the argument in device memory. The [type constructor](../generics/type-constructors.md) is fixed before the run.
