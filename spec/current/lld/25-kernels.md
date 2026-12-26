@@ -35,7 +35,13 @@ Reject inconsistent facts with EXTERNAL02. An ordinary input keeps the rules
 of [part 14](14-descriptions.md).
 
 A native operation that can run on the device states `"device": true`.
-It cannot raise there. An optional `deviceRole` identifies a test of a feature
+It must explicitly state `"fails": false`. Missing or contradictory
+facts and a role with the wrong signature give EXTERNAL02 at the
+declaration. The roles `has` and `fail` take one string and give boolean
+and void respectively. A static allocation is a method with no value
+arguments and two parameters, the element type and a comptime uint32
+extent. A storage access has at least one data argument. An atomic method
+uses the first element type of its receiver. An optional `deviceRole` identifies a test of a feature
 (`has`), a literal error (`fail`), synchronization of the group (`barrier`),
 a separate static allocation at each source site (`shared`), an atomic operation on the selected element type (`atomic`), or access through the first data argument (`read`, `write`, `cells`).
 `devicePlace` requests the site of an operation that checks its inputs.

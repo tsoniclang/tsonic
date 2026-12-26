@@ -15,10 +15,10 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Item } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
-    kindCallable, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+    kindCallable, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { SourceText } from "../../platform/text.js";
 import { numberIn } from "../../types/domains/numbers.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -165,14 +165,14 @@ function signed(kind: Kind): boolean {
 
 // The operation whose contract is made.
 export class ExternalHead implements ImplicitlyCopyable {
-    readonly node: NodeId;
+    readonly declaration: DeclarationId;
     readonly signature: TypeId;
     // The class of a member.
     readonly owner: TypeId | null;
     readonly receiver: PassingMode | null;
 
-    constructor(node: NodeId, signature: TypeId, owner: TypeId | null, receiver: PassingMode | null) {
-        this.node = node;
+    constructor(declaration: DeclarationId, signature: TypeId, owner: TypeId | null, receiver: PassingMode | null) {
+        this.declaration = declaration;
         this.signature = signature;
         this.owner = owner;
         this.receiver = receiver;
@@ -304,10 +304,32 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
     return agrees(types, input, stated) ? rule(input, move(stated)) : null;
 }
 
+// Device roles tell the emitter which operands and type arguments it may use.
+function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint32): boolean {
+    const role = whole.role;
+    if (!whole.device) return role === null && whole.feature === null && !whole.place;
+    if (whole.fails) return false;
+    if (role === null) return true;
+    const count = types.parameterCount(head.signature);
+    if (role === "has" || role === "fail") {
+        if (count !== 1 || !types.kind(types.parameterType(head.signature, 0)).same(kindString)) return false;
+        const result = types.kind(types.resultType(head.signature));
+        return role === "has" ? result.same(kindBoolean) : result.same(kindVoid);
+    }
+    if (role === "shared") {
+        if (head.receiver === null || count !== 0 || arity !== 2 || types.bounds.binderDomain(head.declaration, 0) !== null) return false;
+        const size = types.bounds.binderDomain(head.declaration, 1);
+        return size !== null && types.kind(size).same(kindUInt32);
+    }
+    if (role === "atomic") return head.receiver !== null && head.owner !== null && types.argumentCount(head.owner) !== 0;
+    if (role === "read" || role === "write" || role === "cells") return count !== 0;
+    return true;
+}
+
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
-    const node = head.node;
+    const node = bindings.definition(head.declaration);
     const signature = head.signature;
     const position = syntax.items.placed(node.position);
     const site = syntax.span(node);
@@ -325,8 +347,9 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const independent = whole.independent;
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
-    if (!placed(item, count, typeParameterCount(syntax, node), head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
-        || (!whole.device && (whole.role !== null || whole.feature !== null || whole.place))
+    const arity = typeParameterCount(syntax, node);
+    if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
+        || !deviceRule(whole, head, types, arity)
         || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
         return null;
@@ -366,7 +389,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
 export function contractOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const rules = statedOf(bindings, head, types, reports);
     if (rules === null) return null;
-    const site = bindings.syntax().span(head.node);
+    const site = bindings.syntax().span(bindings.definition(head.declaration));
     const lender = rules.receiver === null || rules.receiver.plain ? null : head.receiver;
     const supplied = new Supply(head.signature, lender, site).complete(types, reports);
     if (supplied === null) return null;

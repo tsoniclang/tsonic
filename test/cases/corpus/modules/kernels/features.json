@@ -128,6 +128,247 @@
           "refused": [{"code": "KERNEL06", "at": "fail(i === 0 ? \"wide\" : \"other\")", "start": 81, "end": 113, "related": [{"at": "each(i => { fail(i === 0 ? \"wide\" : \"other\"); })", "start": 69, "end": 117}]}]
         }
       ]
+    },
+    {
+      "rule": "device implementation facts fit the declared role and cannot raise",
+      "noRuntime": "Each declaration must be refused before a kernel can select it.",
+      "cases": [
+        {
+          "name": "shared-without-parameters",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): uint32;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [],
+                    "deviceRole": "shared",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): uint32;",
+              "start": 0,
+              "end": 39
+            }
+          ]
+        },
+        {
+          "name": "implicit-device-exception",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): void;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": []
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): void;",
+              "start": 0,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "name": "explicit-device-exception",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): void;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [],
+                    "fails": true
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): void;",
+              "start": 0,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "name": "test-needs-a-string",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(n: uint32): boolean;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [
+                      {}
+                    ],
+                    "deviceRole": "has",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(n: uint32):…",
+              "start": 0,
+              "end": 49
+            }
+          ]
+        },
+        {
+          "name": "message-cannot-return-a-value",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(s: string): uint32;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [
+                      {}
+                    ],
+                    "deviceRole": "fail",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(s: string):…",
+              "start": 0,
+              "end": 48
+            }
+          ]
+        },
+        {
+          "name": "missing-storage-input",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": "export declare function tile(): void;",
+              "named": [
+                {
+                  "id": "test#tile",
+                  "name": "tile",
+                  "facts": {
+                    "thread": "any",
+                    "requires": "nothing",
+                    "device": true,
+                    "inputs": [],
+                    "deviceRole": "read",
+                    "fails": false
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function tile(): void;",
+              "start": 0,
+              "end": 37
+            }
+          ]
+        }
+      ]
     }
   ]
 }
