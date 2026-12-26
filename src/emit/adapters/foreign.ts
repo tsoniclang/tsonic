@@ -1,8 +1,8 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { createList, rowCount } from "@platform/list";
-import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
+import { createList, rowAt, rowCount } from "@platform/list";
+import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import { kindString } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
@@ -47,13 +47,16 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     if (result === null) return unsupported("RUST", "native result", site);
     const args = tree.expressions.run(argumentsList);
     const place = placeText(program, external.origin);
-    const target = foreignName(tree, forms, id, link.path);
+    const resultForm = links.conversion(link, signature.inputs.count);
+    const target = foreignName(tree, forms, id, link.path, resultForm);
     if (target === null) return unsupported("RUST", "native type argument", site);
     const raw = tree.expressions.add(new Foreign(target, args, link.error, place, link.waits));
     const inner = result.inner;
     const payload = link.waits && inner !== null ? tree.types.at(inner) : result;
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;
-    const converted = convert(tree, forms, raw, links.conversion(link, signature.inputs.count), new Side(idResult, payload, false));
+    const conversion = resultConversion(resultForm);
+    if (conversion === null) return new Refusal("RUST_LINK", "Malformed native field conversion", site);
+    const converted = convert(tree, forms, raw, conversion, new Side(idResult, payload, false));
     if (converted === null) return unsupported("RUST", "native result conversion", site);
     let call = converted;
     if (link.waits) {
@@ -83,7 +86,7 @@ function argument(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: st
 }
 
 // Use the closed arguments even when none of the data inputs names T.
-function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, path: string): ForeignName | null {
+function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, path: string, result: string): ForeignName | null {
     const actuals = forms.program.rows.externals.at(id).application.actuals;
     let types = new IdList<Type>();
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
@@ -93,5 +96,28 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, path: string
         if (type === null) return null;
         types.append(tree.types.add(type));
     }
-    return new ForeignName(path, tree.types.run(types));
+    const run = tree.types.run(types);
+    if (result === "constant") return new ForeignName(path, run, "constant");
+    const field = result === "field-write" || result === "field-ref" || startsField(result);
+    if (!field) return new ForeignName(path, run, "call");
+    const at = lastUnits(path, "::");
+    const member = at === null ? path : sliceUnits(path, at + 2, unitLength(path));
+    if (member === null || member === "" || member === "_" || member === "self" || member === "Self" || member === "super" || member === "crate") return null;
+    const read = result === "field-ref" || result === "field-copy(string)";
+    return new ForeignName(member, run, result === "field-write" ? "write" : read ? "borrow" : "copy");
+}
+
+function startsField(result: string): boolean {
+    const at = findUnits(result, "field-copy(", 0);
+    return at !== null && at === 0;
+}
+
+function resultConversion(result: string): string | null {
+    if (result === "field-ref") return "borrow";
+    if (result === "field-write" || result === "constant") return "direct";
+    if (!startsField(result)) return result;
+    const split = children(result, 11);
+    if (rowCount(split) !== 1) return null;
+    const element = rowAt(split, 0);
+    return element === "string" ? "copy-string" : element;
 }

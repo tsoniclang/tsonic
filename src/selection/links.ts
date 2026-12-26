@@ -139,6 +139,15 @@ function checked(program: Program, external: External, links: Links, position: u
     if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
     if (!functionPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
     if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
+    const form = links.conversion(link, external.signature.inputs.count);
+    const field = findUnits(form, "field-copy(", 0);
+    if (form === "constant" || form === "field-write" || form === "field-ref" || (field !== null && field === 0)) {
+        const count: uint32 = form === "constant" ? 0 : form === "field-write" ? 2 : 1;
+        if (link.count !== count + 1 || link.waits || link.error !== "none" || !validPath(link.path) ||
+            (count !== 0 && links.conversion(link, 0) !== (count === 2 ? "&mut" : "&"))) {
+            return new Refusal("RUST_LINK", "Invalid native member access", site);
+        }
+    }
     if (link.waits && !program.types.kind(external.signature.result).same(kindTask)) {
         return new Refusal("RUST_LINK", "A native future requires a Task result", site);
     }

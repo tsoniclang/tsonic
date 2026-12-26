@@ -153,8 +153,28 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     if (row.changes.count !== 0) out.text("; array }");
 }
 
+function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
+    const access = row.target.access;
+    if (access === "constant") {
+        out.text(row.target.path);
+        return;
+    }
+    out.text("tsonic_runtime::native(move || ");
+    if (access === "borrow") out.text("&");
+    out.text("(");
+    expression(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text(").r#");
+    out.text(row.target.path);
+    if (access === "write") {
+        out.text(" = ");
+        expression(out, tree, tree.expressions.item(row.inputs, 1));
+    }
+    out.text(")");
+}
+
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     if (is<Foreign>(row)) {
+        if (row.target.access !== "call") return nativeMember(out, tree, row);
         if (row.waits) out.text("tsonic_runtime::native_future(");
         out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
         out.text(row.target.path);

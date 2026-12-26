@@ -403,7 +403,10 @@ pass the selected features explicitly with defaults disabled. The
 selected feature list belongs to the cache identity in either case.
 
 A field accessor uses the Rust field name as its native path. Distinguish
-the setter by its item id. The receiver is a mutable loan for a write.
+the setter by its item id. The result recipe selects a projection
+(`field-ref`), a copy (`field-copy(C)` with conversion C), or an
+assignment (`field-write`). Evaluate the receiver once. A `constant`
+recipe names a value directly and accepts no arguments. The receiver is a mutable loan for a write.
 Borrow only a directly represented field. A converted field needs a
 fresh value on read. Preserve each lifetime parameter of a foreign
 owner as a private loan. Return an owner carrying a loan only where

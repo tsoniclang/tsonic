@@ -270,3 +270,18 @@ test("the same native declaration receives distinct explicit type arguments", ()
     assert.match(root, /native::size::<i32>\(\)/);
     assert.match(root, /native::size::<u8>\(\)/);
 });
+
+test("native field links project the receiver once per call", () => {
+    const root = nativeExample("export declare function left(x: { left: int32 }): int32;",
+        "export function run(x: { left: int32 }): int32 { return left(x); }",
+        "left", ["&", "field-copy(direct)"], false);
+    assert.match(root, /\)\.r#left/);
+    assert.doesNotMatch(root, /native::left\(/);
+});
+
+test("a native constant is a path expression", () => {
+    const root = nativeExample("export declare function answer(): int32;",
+        "export function run(): int32 { return answer(); }", "answer", ["constant"], false);
+    assert.match(root, /native::answer\b/);
+    assert.doesNotMatch(root, /native::answer\(/);
+});

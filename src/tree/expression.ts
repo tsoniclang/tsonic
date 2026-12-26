@@ -258,7 +258,10 @@ export class ForeignName implements ImplicitlyCopyable {
     readonly path: string;
     readonly actuals: Run<Type>;
 
-    constructor(path: string, actuals: Run<Type>) {
+    readonly access: string;
+
+    constructor(path: string, actuals: Run<Type>, access: string) {
+        this.access = access;
         this.path = path;
         this.actuals = actuals;
     }
