@@ -358,7 +358,9 @@ export function main(): void {
     assert.ok(reader);
     const method = reader.split("\n    }")[0];
     assert.match(method,/ = ref v0\.f1;/);
-    assert.match(method,/ = ref v0\.f0;/);
+    assert.equal(method.match(/\bv0\.f0\b/g)?.length, 1);
+    assert.match(method,/\bF\d+\(in v0\.f0\)/);
+    assert.doesNotMatch(method,/ = ref v0\.f0;/);
     assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
     assert.match(code,/v0\.f0\.Copy\(\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
