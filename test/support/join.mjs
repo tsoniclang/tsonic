@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, execute } from "./build.mjs";
-import { invocation } from "./emission.mjs";
+import { invocation, unionAnswers } from "./emission.mjs";
 
 const heap = fileURLToPath(new URL("./heap.rs", import.meta.url));
 const runtime = process.env.TSONIC_RUST_TEST_RUNTIME ?? fileURLToPath(new URL("../../runtime", import.meta.url));
@@ -81,7 +81,7 @@ function client(folder, row) {
                 .map(name => `    std::sync::LazyLock::force(&${name});`);
             if (row.output.support) warm.push("    boundary::prepare();");
             const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + "\n    });");
-            text += support + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n";
+            text += support + unionAnswers(row.output) + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n";
         }
         writeFileSync(path, text);
     }

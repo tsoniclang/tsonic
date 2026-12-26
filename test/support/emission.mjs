@@ -36,12 +36,61 @@ function literal(value, type) {
     throw new Error("No Rust test input for " + type);
 }
 
+const scalar = /^(?:[iu](?:8|16|32|64)|bool|f32|f64|tsonic_runtime::(?:B?F16|Text))$/;
+
+export function unionAnswers(project) {
+    const variants = project.files.flatMap(file => file.variants);
+    const implementations = [];
+    for (const [type, arms] of Map.groupBy(variants, row => row.owner)) {
+        if (!arms.every(arm => scalar.test(arm.payload))) continue;
+        const cases = arms.map(arm => "Self::" + arm.name + "(item) => item.json(),");
+        implementations.push("impl Answer for " + type + " { fn json(&self) -> String { match self { " + cases.join(" ") + " } } }");
+    }
+    return implementations.join("\n") + "\n";
+}
+
+function compatible(value, type) {
+    if (!scalar.test(type)) return false;
+    if (typeof value === "string") return type === "tsonic_runtime::Text";
+    if (typeof value === "boolean") return type === "bool";
+    return type !== "tsonic_runtime::Text" && type !== "bool";
+}
+
+function input(project, locals, value, type) {
+    const borrowed = type.match(/^tsonic_runtime::Borrowed<'_, (.+)>$/);
+    if (borrowed) {
+        const inner = input(project, locals, value, borrowed[1]);
+        return "unsafe { tsonic_runtime::Borrowed::bind(" + inner + ") }";
+    }
+    if (type.startsWith("Option<")) {
+        if (value === null) return "None";
+        return "Some(" + input(project, locals, value, type.slice(7, -1)) + ")";
+    }
+    const arms = project.files.flatMap(file => file.variants).filter(row => row.owner === type);
+    if (arms.length === 0) return literal(value, type);
+    const matches = arms.filter(row => compatible(value, row.payload.replace(/^core::ptr::NonNull<(.+)>$/, "$1")));
+    assert.equal(matches.length, 1, "Ambiguous or missing input arm in " + type);
+    const [arm] = matches;
+    const loan = arm.payload.match(/^core::ptr::NonNull<(.+)>$/);
+    let payload = literal(value, loan ? loan[1] : arm.payload);
+    if (loan) {
+        // The provider outlives both the invocation and the result observation.
+        const name = "provider_" + locals.length;
+        locals.push("let " + name + " = " + payload + ";");
+        payload = "core::ptr::NonNull::from(&" + name + ")";
+    }
+    return type + "::" + arm.name + "(" + payload + ")";
+}
+
 export function invocation(project, call) {
     const entry = signature(project, call.call);
     const values = call.with ?? [];
     assert.equal(values.length, entry.types.length);
-    const run = entry.symbol + "(" + values.map((v, i) => literal(v, entry.types[i])).join(", ") + ")";
-    if (entry.waits) return "    match tsonic_runtime::start::finish(" + run + ") { Ok(value) => answer(value), Err(error) => failed(error) }";
+    const locals = [];
+    const run = entry.symbol + "(" + values.map((v, i) => input(project, locals, v, entry.types[i])).join(", ") + ")";
     const result = entry.fails ? run : "Ok(" + run + ")";
-    return "    match tsonic_runtime::start::enter(|| " + result + ") { Ok(value) => answer(value), Err(error) => failed(error) }";
+    const entered = entry.waits ? "finish(" + run + ")" : "enter(|| " + result + ")";
+    const success = Object.hasOwn(call, "throws") ? 'panic!("expected an error")' : "answer(value)";
+    return locals.join("\n") + "\n    match tsonic_runtime::start::" + entered +
+        " { Ok(value) => " + success + ", Err(error) => failed(error) }";
 }

@@ -105,7 +105,7 @@ export class Writer {
                 const end = this.ending.write(tree, program, code, id, action);
                 if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
-                if ((is<Call>(op) || is<Choose>(op) || is<Bound>(op)) && !code.facts.operations.at(id).completes) {
+                if (!is<Leave>(op) && !code.facts.operations.at(id).completes) {
                     const stop = noSuccess(tree);
                     out.append(tree.addStatement(stop));
                 }
@@ -166,6 +166,10 @@ export class Writer {
             const value = exit.value;
             if (value === null) return new Return(null, this.frame.yields || this.frame.waits || code.facts.fails, false);
             const result = tree.expressions.add(new Variable(this.frame.name(value)));
+            if (this.frame.pending(code, value)) {
+                const held = tree.expressions.add(new Method(result, "take"));
+                return new Return(tree.expressions.add(new Method(held, "unwrap")), this.frame.yields || this.frame.waits || code.facts.fails, false);
+            }
             if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), this.frame.yields || this.frame.waits || code.facts.fails, false);
             return new Return(result, this.frame.yields || this.frame.waits || code.facts.fails, false);
         }

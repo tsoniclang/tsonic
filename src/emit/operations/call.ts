@@ -16,7 +16,7 @@ import { patternFunction } from "../values/pattern.js";
 import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction } from "./list.js";
-import { builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
+import { builtRegExp, builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { is, move, type mut, type uint32 } from "@platform/core";
@@ -144,6 +144,10 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
             const values = tree.expressions.run(args);
             const rewrite = new Rewrite(values, target.operation.same(builtRewriteAll), code.facts.operations.at(id).fails);
             return new Assign(frame.name(result), tree.expressions.add(rewrite));
+        }
+        if (target.operation.same(builtRegExp) && row.inputs.count === 1) {
+            const flags = tree.expressions.add(new TextValue("", true));
+            args.append(tree.expressions.add(new Address(flags, false, true)));
         }
         const pattern = patternFunction(target.operation, row.inputs.count);
         const text = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;

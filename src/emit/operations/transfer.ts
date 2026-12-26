@@ -8,7 +8,7 @@ import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { type Expression, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -25,12 +25,11 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     if (variable === null) return null;
     if (is<Write>(row)) {
         const root = path.root;
-        const input = row.value;
-        const loan = is<Id<Slot>>(root) && path.steps.count === 0 && code.body.rows.slots.at(root).content.read();
-        const value = loan && is<Id<Constant>>(input)
-            ? readConstant(tree, frame, program, new ConstantRead(path.type, input, false))
-            : taken(tree, frame, program, input);
+        const value = written(tree, frame, program, code, row);
         if (value === null) return null;
+        if (is<Id<Slot>>(root) && path.steps.count === 0 && frame.pending(code, root)) {
+            return new Store(variable, tree.expressions.add(new Optional(value)));
+        }
         const object = frame.object;
         if (object !== null && is<Id<Slot>>(root) && root.same(object) && path.steps.count === 1) return new Initialize(variable, value);
         if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) return new Initialize(variable, value);
@@ -75,4 +74,14 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, tree.expressions.add(new Method(address, "read")));
     }
     return new Assign(result, variable);
+}
+
+function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Write): Id<Expression> | null {
+    const path = code.body.rows.places.at(row.place);
+    const root = path.root;
+    const input = row.value;
+    if (is<Id<Slot>>(root) && path.steps.count === 0 && code.body.rows.slots.at(root).content.read() && is<Id<Constant>>(input)) {
+        return readConstant(tree, frame, program, new ConstantRead(path.type, input, false));
+    }
+    return taken(tree, frame, program, input);
 }

@@ -81,9 +81,18 @@ impl Reader {
             return n;
         }
         let high = self.hex(4);
+        // Only two adjacent fixed-width escapes can form a pair.
+        // A lone high surrogate never matches a scalar. Leave the next
+        // escape for its own atom when it is not a low surrogate.
         if (0xd800..=0xdbff).contains(&high) {
-            assert!(self.take('\\') && self.take('u'));
-            return 0x10000 + ((high - 0xd800) << 10) + (self.hex(4) - 0xdc00);
+            let start = self.at;
+            if self.take('\\') && self.take('u') && self.peek() != Some('{') {
+                let low = self.hex(4);
+                if (0xdc00..=0xdfff).contains(&low) {
+                    return 0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00);
+                }
+            }
+            self.at = start;
         }
         high
     }

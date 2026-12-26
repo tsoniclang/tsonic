@@ -1,3 +1,4 @@
+import { Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
 import { kindTask } from "@types/domains/domains";
 import type { Body } from "@core/bodies/body";
@@ -23,7 +24,7 @@ import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
 import { Effects, Routine } from "../tree/routine.js";
-import { Declare, Storage, type Statement } from "../tree/statement.js";
+import { Assign, Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { Suspension } from "./control/suspend.js";
@@ -95,7 +96,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const future = waits && !is<InputSlot>(slot.role) && program.types.kind(slot.type).same(kindTask);
         const type = future && manual.at(i) === 0 ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
-        const special = manual.at(i) !== 0;
+        const pending = frame.pending(instance.code, new Id<Slot>(i));
+        const special = !pending && manual.at(i) !== 0;
         const role = slot.role;
         if (is<CaptureSlot>(role)) {
             if (receiver === null) return unsupported("RUST", "missing capture environment", place);
@@ -104,9 +106,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         }
         const binding = tree.bindings.add(new Binding(null, special, null));
         if (frame.building(new Id<Slot>(i))) continue;
-        const variable = new Parameter(binding, type);
-        if (special) statements.append(tree.addStatement(new Storage(variable, is<InputSlot>(slot.role))));
-        else if (!is<InputSlot>(slot.role)) statements.append(tree.addStatement(new Declare(variable)));
+        declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.rows.pool.at(body.inputs, i);
@@ -127,4 +127,15 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const effects = new Effects(instance.code.facts.fails, waits, yields, attributes);
     tree.items.add(new Routine(instance.name, parameters, result, block, effects));
     return null;
+}
+
+function declareSlot(tree: mut<Tree>, statements: mut<IdList<Statement>>, variable: Parameter, pending: boolean, input: boolean): void {
+    if (pending) {
+        const held = new Type("Option", tree.types.add(variable.type), null, null);
+        statements.append(tree.addStatement(new Declare(new Parameter(variable.name, held))));
+        const empty = tree.expressions.add(new Optional(null));
+        statements.append(tree.addStatement(new Assign(variable.name, empty)));
+    } else if (tree.bindings.at(variable.name).manual) {
+        statements.append(tree.addStatement(new Storage(variable, input)));
+    } else if (!input) statements.append(tree.addStatement(new Declare(variable)));
 }

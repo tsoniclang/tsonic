@@ -1,5 +1,6 @@
+import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
-import type { SlotId } from "@core/storage/slot";
+import { isResult, type SlotId } from "@core/storage/slot";
 import type { Layout } from "../../layout/layout.js";
 import type { borrow, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "../../tree/binding.js";
@@ -26,6 +27,14 @@ export class Frame implements ImplicitlyCopyable {
     building(slot: SlotId): boolean {
         const object = this.object;
         return object !== null && object.same(slot);
+    }
+
+    // A finalizer can replace an ordinary result without a language
+    // release. Keep Rust ownership until the selected return takes it.
+    pending(code: Verified, slot: SlotId): boolean {
+        if (code.facts.continuations.count() === 0 || this.building(slot)) return false;
+        const row = code.body.rows.slots.at(slot);
+        return isResult(row) && !this.layout.releasing.has(row.type);
     }
 
     name(slot: SlotId): Id<Binding> { return new Id<Binding>(this.first + slot.position); }

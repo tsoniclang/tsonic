@@ -13,6 +13,11 @@ import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
+    // Diverging recursion is an explicit contract of a never result.
+    if (row.result.name === "core::convert::Infallible") {
+        out.text("#[allow(unconditional_recursion)]");
+        out.line();
+    }
     const c = attributes(out, tree, row.effects.attributes, null);
     if (c) out.text("pub extern \"C\" fn ");
     else out.text(row.effects.waits && !row.effects.yields ? "pub async fn " : "pub fn ");
