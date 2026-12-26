@@ -125,7 +125,7 @@ function selected(names: string[], name: string): boolean {
 export class Reader {
     assemblies: Assemblies;
     constructor(bytes: uint32, work: uint32) { this.assemblies = new Assemblies(bytes, work); }
-    marker(space: string, name: string, inputs: uint32): Marker {
+    marker(space: string, name: string, inputs: string[]): Marker {
         const path = space + "." + name + "Attribute";
         const index = locate(this.assemblies, path);
         if (index === null) { throw new Error("Missing attribute " + path); }
