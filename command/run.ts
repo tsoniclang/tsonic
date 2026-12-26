@@ -11,7 +11,7 @@ import { Request, requestOf, usage } from "./arguments";
 import { Created, newPackage, newTarget } from "./output/create";
 import { plainName } from "./output/line";
 import { FileText, Findings } from "./output/finding";
-import { CopiedFile, Output } from "./output/output";
+import { Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { prepare, writeOutput } from "./output/write";
 import { Package, checkInternal, modulesOf, nativePath } from "./package/files";
@@ -197,9 +197,8 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     return failed;
 }
 
-// Copies and native modules can name files the target has already registered.
+// Native modules can name files the target has already registered.
 function includeFiles(program: Program, plan: Plan, output: mut<Output>): void {
-    for (const entry of output.files) if (is<CopiedFile>(entry.value)) output.used.add(entry.value.from);
     const modules = programModules(program);
     for (let position: uint32 = 0; position < rowCount(modules); position += 1) {
         const module: borrow<ModuleRow> = rowAt(modules, position);

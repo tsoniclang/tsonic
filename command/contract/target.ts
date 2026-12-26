@@ -64,7 +64,7 @@ export class Invented<Backend extends Target> implements Target {
     installed(folder: string, application: boolean): Installed[] {
         let rows: Installed[] = [];
         const path = join(folder, "installed");
-        if (!existsSync(path)) return move(rows);
+        if (!existsSync(path)) return this.backend.installed(folder, application);
         for (const line of readFileSync(path, "utf8").split("\n")) {
             const words = line.split(" ");
             if (words.count === 2) rows.add(new Installed(words[0], join(folder, words[1])));

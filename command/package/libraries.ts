@@ -90,6 +90,7 @@ export class Libraries {
         const folder = this.packages[asks].folder;
         let found: uint32[] = [];
         for (const row of target.installed(folder, !this.packages[asks].installed)) {
+            for (const path of row.paths) this.folders.add(path);
             this.folders.add(row.folder);
             const known = this.places.get(row.instance);
             if (known !== null) {

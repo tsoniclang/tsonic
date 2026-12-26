@@ -48,6 +48,7 @@ export async function checkContract(command, folder) {
     report(command, folder);
     interruptions(command, folder);
     checks(command, folder);
+    reservations(command, folder);
     limits(command, folder);
 }
 
@@ -204,7 +205,9 @@ function checks(command, folder) {
         assert.deepEqual(await command(cwd, ["build"]), found);
         assert.deepEqual(await treeOf(cwd), before);
     });
+}
 
+function reservations(command, folder) {
     test("a build owns its new folder before inspecting the destination and releases it on error", async () => {
         const cwd = join(folder, "reserve");
         await write(cwd, sources);

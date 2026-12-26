@@ -57,7 +57,10 @@ export class Output {
     text(this: mut<Output>, path: string, content: string): void { this.add(path, content); }
     bytes(this: mut<Output>, path: string, content: owned<uint8[]>): void { this.add(path, move(content)); }
     // A file that belongs to the backend.
-    copy(this: mut<Output>, path: string, from: string): void { this.add(path, new CopiedFile(from)); }
+    copy(this: mut<Output>, path: string, from: string): void {
+        this.add(path, new CopiedFile(from));
+        this.uses(from);
+    }
     // The native files of a package stay where they are, and the output refers to their folder. Nothing can be written below the link.
     link(this: mut<Output>, path: string, instance: string): void { this.add(path, new LinkedFolder(instance)); }
     // An input of the build, so that replacing the output does not remove it.

@@ -131,7 +131,7 @@ For C# and Rust the driver uses the corresponding `TSONIC_CSHARP_COMMAND` or
 references from the packages of the example. Use local SDK and Cargo inputs.
 When the example puts the C# companion in a subfolder, place the shared
 source files and their rules beside it and use the printed entry path.
-A target with no GPU provider must reject each of the thirteen GPU examples at
+JavaScript checks kernels and discovers no devices. Mojo executes them on supported Linux hardware. C# and Rust must reject each of the thirteen GPU examples at
 the import. Check the diagnostic codes in order and the named GPU modules.
 The expected refusals belong to the example data in the runner.
 

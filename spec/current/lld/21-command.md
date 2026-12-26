@@ -228,7 +228,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | Function | Called | Gives |
 | --- | --- | --- |
 | `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
-| `installed` | once for each package that asks for a name | The target calls `package/npm` with the requesting folder and whether it is the project. Each `Installed` contains the real folder and its name and version followed by the project-relative path when nonempty. The command looks for `tsonic.json`. |
+| `installed` | once for each package that asks for a name | The target calls `package/npm` with the requesting folder and whether it is the project. Each `Installed` contains all paths encountered for the instance, its real folder, and its name and version followed by the project-relative real path when nonempty. The command looks for `tsonic.json`. |
 | `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
@@ -292,7 +292,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | The folder of a link and the output do not contain each other | by their real paths |
 | `<output>.new` and `<output>.old` are not there | Another build is running, or one has left them, or they have nothing to do with Tsonic. Wait for a running build. Inspect a leftover before moving it away. Only a known unfinished `<output>.new` can be discarded. `<output>.old` can be the last complete output. The command touches neither folder left by another build. |
 
-**The inputs.** One ordered set records the paths used in this emission. Keep the first occurrence of each original path. Distinct spellings stay distinct even when links lead to the same file. When replacing an output, `output/destination` compares each path as it was used and resolves its real path once for the second comparison. So a file in the output is found through a link too, and so is a link in the output that leads to a file elsewhere. A package whose sources are in its root (`"source": "."`) can be built as long as no input is in the output.
+**The inputs.** One ordered set records the paths used in this emission. Keep the first occurrence of each original path. Record each encountered npm installation path before resolving it. Use its real folder for package identity and record that folder too, even when several different installation paths identify the same package. Distinct spellings stay distinct even when links lead to the same file. When replacing an output, `output/destination` compares each path as it was used and resolves its real path once for the second comparison. So a file in the output is found through a link too, and so is a link in the output that leads to a file elsewhere. A package whose sources are in its root (`"source": "."`) can be built as long as no input is in the output.
 
 | Input | Known from |
 | --- | --- |

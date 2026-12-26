@@ -9,8 +9,6 @@ import { ListValue, ObjectValue, Span, TextValue, Value, Wrong, placeOf } from "
 export const settingsName = "tsonic.json";
 const outputPattern = "out/{target}";
 
-export function defaultOutput(target: string): string { return replaced(outputPattern, "{target}", target); }
-
 export class Settings {
     readonly file: FileText;
     // The logical path of the module `main`, with the place of the field.

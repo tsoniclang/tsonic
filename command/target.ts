@@ -32,9 +32,12 @@ export interface Target {
 export class Installed {
     readonly instance: string;
     readonly folder: string;
+    // Every installation link matters to the output check, including other names of this same package.
+    paths: string[];
 
     constructor(instance: string, folder: string) {
         this.instance = instance;
         this.folder = folder;
+        this.paths = [];
     }
 }

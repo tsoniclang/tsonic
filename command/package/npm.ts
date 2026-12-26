@@ -10,22 +10,30 @@ function installedAt(name: string, folder: string): string | null {
     let at = folder;
     while (true) {
         const path = join(at, "node_modules", name);
-        if (existsSync(path)) return realpathSync(path);
+        if (existsSync(path)) return path;
         const parent = dirname(at);
         if (parent === at) return null;
         at = parent;
     }
 }
 
-function dependencies(found: mut<Map<string, string>>, group: ObjectValue | null, folder: string, application: string): void {
+function dependencies(found: mut<Map<string, uint32>>, rows: mut<Installed[]>, group: ObjectValue | null, folder: string, application: string): void {
     if (group === null) return;
     for (const name of group.names()) {
         const path = installedAt(name, folder);
         if (path === null) continue;
-        const file = jsonOf(readFileSync(join(path, "package.json"), "utf8"));
-        const place = relative(application, path).replaceAll("\\", "/");
+        const real = realpathSync(path);
+        const file = jsonOf(readFileSync(join(real, "package.json"), "utf8"));
+        const place = relative(application, real).replaceAll("\\", "/");
         const key = file.text("name") + "@" + file.text("version");
-        found.set(place.isEmpty ? key : key + ":" + place, path);
+        const instance = place.isEmpty ? key : key + ":" + place;
+        const known = found.get(instance);
+        const position = known === null ? rows.count : known;
+        if (known === null) {
+            found.set(instance, position);
+            rows.add(new Installed(instance, real));
+        }
+        if (path !== real) rows[position].paths.add(path);
     }
 }
 
@@ -34,12 +42,11 @@ export function installed(folder: string, own: boolean): Installed[] {
     const path = join(folder, "package.json");
     if (!existsSync(path)) return [];
     const file = jsonOf(readFileSync(path, "utf8"));
-    let found = new Map<string, string>();
-    dependencies(found, file.object("dependencies"), folder, application);
-    dependencies(found, file.object("optionalDependencies"), folder, application);
-    dependencies(found, file.object("peerDependencies"), folder, application);
-    if (own) dependencies(found, file.object("devDependencies"), folder, application);
     let result: Installed[] = [];
-    for (const pair of found) result.add(new Installed(pair.key, pair.value));
+    let found = new Map<string, uint32>();
+    dependencies(found, result, file.object("dependencies"), folder, application);
+    dependencies(found, result, file.object("optionalDependencies"), folder, application);
+    dependencies(found, result, file.object("peerDependencies"), folder, application);
+    if (own) dependencies(found, result, file.object("devDependencies"), folder, application);
     return move(result);
 }

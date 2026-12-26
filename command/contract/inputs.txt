@@ -457,3 +457,31 @@ $ check
 ! tsonic.json X03 The platform x cannot describe this package.
 = 1
 - out/x
+
+== an installation link inside an older output is an input even with another name for the same workspace
+-- tsonic.json
+{ "main": "src/main.ts", "output": "node_modules/@demo", "targets": ["x"] }
+-- package.json
+{ "dependencies": { "other": "*", "@demo/math": "*" } }
+-- src/main.ts
+import { one } from "math";
+export function main(): void { one(); }
+-- workspace/math/package.json
+{ "name": "@demo/math", "version": "1.0.0" }
+-- workspace/math/tsonic.json
+{ "name": "math", "targets": ["x"] }
+-- workspace/math/src/index.ts
+export function one(): int32 { return 1; }
+~ node_modules/other ../workspace/math
+~ node_modules/@demo/math ../../workspace/math
+-- node_modules/@demo/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! node_modules/@demo FILE04 node_modules/@demo/math is in this folder, and the build uses it.
+= 1
+$ build
+! node_modules/@demo FILE04 node_modules/@demo/math is in this folder, and the build uses it.
+= 1
++ node_modules/@demo/math/src/index.ts
+export function one(): int32 { return 1; }
