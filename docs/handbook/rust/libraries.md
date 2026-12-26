@@ -26,6 +26,15 @@ The application and its crates must use the same runtime from
 `node_modules/@tsonic/rust/runtime`. Keep the [runtime dependency](build.md#3-connect-the-runtime)
 and `Cargo.lock` in sync when you change installed versions.
 
+## Import Rust standard library declarations
+
+For Tsonic imports from `core`, `alloc` or `std` (including submodules
+such as `std::fs`), run `rustup component add rust-src` with the project
+toolchain selected. A matching `rust-docs-json` installation also works
+when targeting the host. For a standalone toolchain, install matching
+sources under `lib/rustlib/src/rust/library` and set `RUSTDOC` to the
+absolute path of its `bin/rustdoc` with the same binary on `PATH`.
+
 ## Use globals and Node modules
 
 The `js:` and `node:` names stay the same in Tsonic source. Each
