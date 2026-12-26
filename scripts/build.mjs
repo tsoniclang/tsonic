@@ -11,6 +11,7 @@ const dependency = (name, folder) => resolve(siblings ? join(siblings, folder) :
 const host = dependency("host", "tsonic");
 const js = dependency("javascript", "tsonic-js");
 const { portable } = await import(pathToFileURL(join(host, "bootstrap/project.mjs")));
+const { targetSources } = await import(pathToFileURL(join(host, "bootstrap/target-sources.mjs")));
 const { files, spec } = await portable();
 const external = new Map(spec.modules.map(row => [row.source, row.rules]));
 await mkdir(".temp", { recursive: true });
@@ -29,17 +30,20 @@ async function add(path, bytes) {
         });
     await put("src/" + path, body);
 }
-for (const {path, bytes} of files) {
-    await add("frontend/" + path, bytes);
-    const rules = external.get(path);
-    if (!rules) continue;
-    const stem = "src/frontend/" + path.slice(0,-3);
+async function source(path, bytes, rules) {
+    await add(path, bytes);
+    if (!rules) return;
+    const stem = "src/" + path.slice(0,-3);
     await put(stem + ".rules.json", JSON.stringify(rules));
     const names = [...new Set(Object.keys(rules).map(key => key.split(".")[0]))];
     const module = posix.relative(dirname(join(root, stem)), join(js,"dist/compiler/platform.mjs"));
     await put(stem + ".mjs", 'export { ' + names.join(", ") + ' } from ' + JSON.stringify(module) + ';\n');
 }
-for (const folder of ["command","backend/src","backend/command","backend/libraries"]) {
+for (const {path, bytes} of files) await source("frontend/" + path, bytes, external.get(path));
+const target = [];
+await targetSources(resolve("."), (path, bytes, native) => target.push([path, bytes, native?.rules]), () => {});
+for (const [path, bytes, rules] of target) await source("backend/" + path, bytes, rules);
+for (const folder of ["command","backend/command","backend/libraries"]) {
     const base = folder === "command" ? join(host,folder) : folder.slice(8);
     for (const name of (await readdir(base,{recursive:true})).sort()) {
         const path = join(folder,name);
