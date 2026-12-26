@@ -36,6 +36,15 @@ pub unsafe fn list_mut<T>(items: *mut Vec<T>) -> *mut [T] {
     core::ptr::slice_from_raw_parts_mut(header.as_mut_ptr(), header.len())
 }
 
+// Empty<T> has no inline T and can be less aligned than T.
+#[inline]
+pub fn empty<T>(_: *const crate::Empty<T>) -> *const [T] {
+    core::ptr::slice_from_raw_parts(core::ptr::dangling::<T>(), 0)
+}
+
+#[inline]
+pub fn empty_mut<T>(items: *mut crate::Empty<T>) -> *mut [T] { empty(items).cast_mut() }
+
 #[inline]
 pub fn whole<T>(items: *const [T]) -> *const [T] { items }
 #[inline]

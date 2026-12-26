@@ -325,7 +325,7 @@ export function size(row: A | B): int32 { return row.count; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     for (const field of ["field0", "field1"]) {
-        assert.ok(code.includes("=> &(*arm.as_ptr())." + field));
+        assert.ok(code.includes("=> &raw const (*payload.as_ptr())." + field));
     }
 });
 

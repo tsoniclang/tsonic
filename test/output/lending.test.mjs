@@ -122,3 +122,16 @@ export function optional(x: mut<A | null>): void {
     assert.match(source, /Some\(payload\) => tsonic_runtime::place::project\(base, payload\)\.cast_mut/);
     assert.match(source, /::Arm\d+\(payload\) => tsonic_runtime::place::project\(base, payload\)\.cast_mut/);
 });
+
+test("empty array views use aligned empty slices for both access modes", () => {
+    const { project, diagnostic } = emit(`
+export function size(data: int32[0]): uint32 { return data.slice(0).count; }
+export function change(data: mut<int32[0]>): uint32 {
+    let part: mut<Slice<int32>> = data.slice(0);
+    return part.count;
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /slice::empty\(&raw const /);
+    assert.match(code, /slice::empty_mut\(&raw mut /);
+});

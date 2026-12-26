@@ -125,7 +125,9 @@ use tsonic_runtime::{TryRelease, function::{Code, Function, free, nothing}};
 type Action = Function<unsafe fn(*mut ()) -> Result<(), Failure>>;
 type Forward = Function<unsafe fn(*mut (), Action) -> Result<(), Failure>>;
 type Consumer = Function<unsafe fn(*mut (), i32, Action) -> Result<(), Failure>>;
-type Nested = Function<unsafe fn(*mut (), &Action) -> Result<Forward, Failure>>;
+// The fixture supplies an internal Code table directly. Its result can
+// carry a loan of the action, so the call slot receives the original pointer.
+type Nested = Function<unsafe fn(*mut (), *const Action) -> Result<Forward, Failure>>;
 type Later = Function<unsafe fn(*mut ()) -> Result<Text, Failure>>;
 
 pub fn invoke<T>(f: impl FnOnce() -> Result<i32, Failure>) -> Result<i32, Failure> { f() }
@@ -161,8 +163,9 @@ pub fn consumer() -> Consumer {
     unsafe { Function::plain(&Code { call: recorded, release: nothing }) }
 }
 pub fn generic_consumer<T>() -> Consumer { consumer() }
-fn first_call(_: *mut (), action: &Action) -> Result<Forward, Failure> {
-    run(action)?;
+unsafe fn first_call(_: *mut (), action: *const Action) -> Result<Forward, Failure> {
+    // The caller lends the action for this invocation. Forward keeps nothing.
+    run(unsafe { &*action })?;
     Ok(forward())
 }
 pub fn nested() -> Nested {

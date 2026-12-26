@@ -151,7 +151,12 @@ shown here.
 
 ## 5. Fixed arrays
 
-The extent is closed before emission. Every `T[0]` uses `tsonic_runtime::Empty<T>` in storage, arguments, results and constants. Rust requires a finite element layout even for `[T; 0]`. The language allows a class to have a field of its own type at zero extent, directly or through another class. One zero-sized marker `PhantomData<fn() -> T>` retains the element type without a layout dependency or allocation. Its `Deref` and `DerefMut` supply empty slices, and its `Copy` and `Clone` bounds match those of the native array. Construction and release visit no elements. The adapter converts at boundaries that require a native `[T; 0]`.
+The extent is closed before emission. Every `T[0]` uses `tsonic_runtime::Empty<T>` in storage, arguments, results and constants. Rust requires a finite element layout even for `[T; 0]`. The language allows a class to have a field of its own type at zero extent, directly or through another class. One zero-sized marker `PhantomData<fn() -> T>` retains the element type without a layout dependency or allocation. Its `Deref` and `DerefMut` supply empty slices, and its `Copy` and `Clone` bounds match those of the native array. Construction and release visit no elements.
+
+For raw slice inputs, `emit/operations/list.sliceBase` selects the base once.
+A positive extent uses Rust array-to-slice pointer coercion. An empty marker
+has no element alignment guarantee, so `slice::empty` and `empty_mut` form
+a length-zero slice with a dangling pointer aligned for the element. The adapter converts at boundaries that require a native `[T; 0]`.
 
 For positive N, `T[N]` is `[T; N]` in place. A very large array in a local variable can exhaust the stack. The form does not change for that, because the language promises the place, and the handbook says that a list is the form for large data.
 

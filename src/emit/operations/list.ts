@@ -94,10 +94,15 @@ export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, variable: Id<Expression>): Id<Expression> {
     const whole = tree.expressions.add(new Load(variable));
     const address = tree.expressions.add(new Address(whole, source.content.mutable(), false));
-    if (!program.types.kind(source.type).same(kindList)) return address;
+    const kind = program.types.kind(source.type);
+    const extent = kind.same(kindArray) ? program.types.size(program.types.extent(source.type)) : null;
+    const empty = extent !== null && extent === 0;
+    if (!empty && !kind.same(kindList)) return address;
     let inputs = new IdList<Expression>();
     inputs.append(address);
     const run = tree.expressions.run(inputs);
-    const name = source.content.mutable() ? "tsonic_runtime::slice::list_mut" : "tsonic_runtime::slice::list";
+    const name = empty
+        ? (source.content.mutable() ? "tsonic_runtime::slice::empty_mut" : "tsonic_runtime::slice::empty")
+        : (source.content.mutable() ? "tsonic_runtime::slice::list_mut" : "tsonic_runtime::slice::list");
     return tree.expressions.add(new Builtin(name, run, false));
 }
