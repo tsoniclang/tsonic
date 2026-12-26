@@ -3,7 +3,39 @@
 The backend of Tsonic for Rust. It emits Rust modules for a Cargo project you create. Your `Cargo.toml`
 names the generated entry. Run `cargo build` separately to build the crate.
 
-This repository contains the Rust design. Implementation is in progress.
+Use Rust 1.98.1 or later and edition 2024. The private npm package in this repository stages the compiler sources. Host packages distribute the command binary. Rust is one of the [four targets in Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use).
+It supports unfilled storage, CPU vectors and pointers. It rejects GPU imports.
+
+## Build an application
+
+Follow the [host and toolchain setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/build.md).
+Start with a Cargo binary project and a `package.json` in the same
+folder. Move the sample `src/main.rs` out of `src`. In `Cargo.toml`, set
+the binary entry to the generated file.
+
+```toml
+[[bin]]
+name = "app"
+path = "out/rust/main.rs"
+```
+
+Install the command and add the runtime crate from the installed backend.
+
+```sh
+npm install --save-dev tsonic @tsonic/rust
+npx tsonic new rust
+cargo add --path node_modules/@tsonic/rust/runtime
+cargo fetch
+npx tsonic check rust
+npx tsonic build rust
+cargo run --release --bin app
+```
+
+The default Cargo panic strategy works. Imported crates require Cargo
+and `rustdoc`. For standard library imports install `rust-src` or matching
+`rust-docs-json` for your toolchain. See [native dependencies](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md).
+
+## Reference
 
 - [Design](docs/design/HLD.md)
 - [Command, settings and installation](docs/design/lld/07-command.md)
