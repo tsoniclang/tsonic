@@ -16,11 +16,13 @@ import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/heade
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
 import { QuotedArguments } from "../../types/formation/quotations.js";
-import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../../types/rows/type-rows.js";
+import { declaredField } from "../../types/domains/steps.js";
+import { ClassType, ConstructorType, InterfaceType, Signature, type TypeRow } from "../../types/rows/type-rows.js";
 import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
-import { application, library, type Roots } from "../applications/entries.js";
+import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { application, library, publishAliases, type Roots } from "../applications/entries.js";
 import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
@@ -121,6 +123,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         const entries = library(bindings, headers, roots, demand, reports);
         if (entries === null) return null;
         rows.entries = move(entries);
+        publishAliases(bindings, headers, roots, rows.aliases);
     }
     if (reports.stopped() || reports.hasErrors()) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
@@ -135,7 +138,8 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
     const syntax = bindings.syntax();
-    rows.addName(id, spelling(syntax, bindings.nameNode(id)));
+    const node = bindings.nameNode(id);
+    rows.addName(id, spelling(syntax, node), new Origin(node, roleWritten));
 }
 
 // Closed types, class constants and external members can name a class without a layout.
@@ -147,6 +151,15 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
         if (is<ClassType>(shape)) name(bindings, shape.declaration, rows);
         if (is<InterfaceType>(shape)) name(bindings, shape.declaration, rows);
         if (is<ConstructorType>(shape)) name(bindings, shape.declaration, rows);
+        if (is<Signature>(shape)) {
+            const binding = types.binding(shape.binding);
+            for (let i: uint32 = 0; i < binding.count(); i += 1) {
+                for (let j: uint32 = 0; j < binding.at(i).fieldCount(); j += 1) {
+                    const field = declaredField(binding.field(i, j));
+                    if (field !== null) name(bindings, field, rows);
+                }
+            }
+        }
     }
     for (let position: uint32 = 0; position < rows.externals.count(); position += 1) {
         const owner = rows.externals.at(new Id<ExternalKey>(position)).declaringClass;

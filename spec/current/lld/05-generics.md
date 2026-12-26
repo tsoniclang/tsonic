@@ -578,3 +578,13 @@ A header input may call a constrained function before all declarations can be pu
 At a completed call, project each bound of the callable in the receiver and callable environments. Match it against the supplied type's exact claims. If a claim is missing, report BOUND01 on the written type argument or the expression that inferred it and relate the head of the bound. A partial call still waiting for evidence cannot decide a bound that mentions the missing arguments.
 
 ## [9. Bounds of numeric types](details/05-numeric-bounds.md#9-bounds-of-numeric-types)
+
+### Closed aliases of a library
+
+After the headers are complete, publish an exported type alias of a library
+root when its target is a closed type. Use the resolved export, including
+a renamed or forwarded export. Keep the root, exported spelling, closed
+type and written origin. A type parameter still awaiting substitution gives
+no closed alias. An alias neither creates a new type nor causes an instance
+to be reached. The same closed type can have several names. Selection and
+native spelling follow [part 24](24-native-targets.md#15-public-type-names).

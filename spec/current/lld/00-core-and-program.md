@@ -38,7 +38,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/bodies/function | `Instance`, `Application`, `Closure`, `BodyForm` | templates |
 | core/storage/layout | `ClassLayout`, `ClassForm`, `RecordLayout`, `InterfaceLayout`, `Requirement`, `Field`, `Cleanup` and its parts | sizes and representation |
 | core/storage/delivery | `Delivery` | choosing a function for a slot |
-| program/rows/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
+| program/rows/boundary | `External`, `ModuleConstant`, `Entry`, `ExportedAlias`, `Module`, `Site` | loading an implementation |
 | program/reads/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
 | program/reads/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, which are lent for change, and which operations compute what nobody uses | |
 | program/reads/read-rule | `ReadRule`: what `program/reads/nesting` asks about the moment at which a target reads | |

@@ -1,6 +1,6 @@
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
-import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../../diagnostics/codes.js";
 import { chargeSelection } from "../../diagnostics/dimensions.js";
@@ -8,19 +8,21 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Family } from "../../names/declarations/symbol.js";
+import { DeclaredType, Family } from "../../names/declarations/symbol.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { declaredText } from "../../signatures/relations/declared-text.js";
-import { CallableHeader } from "../../signatures/types/publication.js";
+import { AliasHeader, CallableHeader } from "../../signatures/types/publication.js";
 import type { ModuleKey } from "../../source/project.js";
 import { Span } from "../../source/span.js";
-import { Routine } from "../../syntax/nodes/declaration.js";
+import { Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
 import { kindTask, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
-import { Entry } from "../rows/boundary.js";
+import { OrderedPositions } from "../../base/order/order.js";
+import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { Entry, ExportedAlias } from "../rows/boundary.js";
 import type { Demand } from "./demand.js";
 
 export class Roots {
@@ -104,6 +106,36 @@ function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): 
     const header = headers.at(id);
     if (!is<CallableHeader>(header) || !headers.hasBody(bindings, id) || bindings.template(bindings.definition(id))) return false;
     return !headers.leadsToAst(bindings, header.signature);
+}
+
+// Word ids follow first mention, which can precede the export. Sort by the actual export site.
+export function publishAliases(bindings: Bindings, headers: Headers, roots: Roots, aliases: mut<Arena<ExportedAlias>>): void {
+    const syntax = bindings.syntax();
+    for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
+        const file = syntax.file(roots.positions.at(i));
+        const root = new Id<ModuleKey>(file.position);
+        let items = new Arena<ExportedAlias>();
+        let positions = new Uint32Vector(file.parsed.rows.words.count());
+        for (let j: uint32 = 0; j < file.parsed.rows.words.count(); j += 1) {
+            const name = new Id<string>(file.nameBase + j);
+            const target = bindings.exportedType(name);
+            if (!is<DeclaredType>(target)) continue;
+            const data = syntax.production(bindings.definition(target.owner));
+            if (!is<TypeAlias>(data) || data.parameters !== null) continue;
+            const header = headers.at(target.owner);
+            if (!is<AliasHeader>(header) || headers.types().open(header.target)) continue;
+            const site = bindings.exportSite(name) ?? target.site;
+            const origin = new Origin(bindings.nameNode(target.owner), roleWritten);
+            items.add(new ExportedAlias(root, file.parsed.rows.words.key(j), header.target, origin));
+            positions.append(syntax.span(site).start());
+        }
+        const order = new OrderedPositions(items.count(), (a, b) => {
+            const first = positions.at(a);
+            const second = positions.at(b);
+            return first === second ? 0 : first < second ? -1 : 1;
+        });
+        for (let j: uint32 = 0; j < items.count(); j += 1) aliases.add(items.at(new Id<ExportedAlias>(order.at(j))));
+    }
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.

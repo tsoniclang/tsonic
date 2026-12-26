@@ -65,6 +65,21 @@ export class ModuleConstant implements ImplicitlyCopyable {
     }
 }
 
+// A public type spelling belongs to a root. The origin is the written alias declaration.
+export class ExportedAlias implements ImplicitlyCopyable {
+    readonly root: ModuleId;
+    readonly name: string;
+    readonly type: TypeId;
+    readonly origin: Origin;
+
+    constructor(root: ModuleId, name: string, type: TypeId, origin: Origin) {
+        this.root = root;
+        this.name = name;
+        this.type = type;
+        this.origin = origin;
+    }
+}
+
 // A function that a root module exports.
 export class Entry implements ImplicitlyCopyable {
     readonly root: ModuleId;

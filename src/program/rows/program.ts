@@ -24,7 +24,7 @@ import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import { explicitCopy, offersCopy } from "../../types/relations/relations.js";
-import { type Entry, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
+import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
 export class ProgramRows {
@@ -47,6 +47,7 @@ export class ProgramRows {
     parts: Arena<CleanupPart>;
     inputs: Arena<Input>;
     entries: Arena<Entry>;
+    aliases: Arena<ExportedAlias>;
     pool: Pool;
     descriptions: Descriptions;
     // What the `ast` parameters of its instances stand for.
@@ -61,6 +62,7 @@ export class ProgramRows {
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
     private names: List<string>;
+    private declarations: List<Origin>;
 
     constructor() {
         this.absent = null;
@@ -81,6 +83,7 @@ export class ProgramRows {
         this.parts = new Arena<CleanupPart>();
         this.inputs = new Arena<Input>();
         this.entries = new Arena<Entry>();
+        this.aliases = new Arena<ExportedAlias>();
         this.pool = new Pool();
         this.descriptions = new Descriptions();
         this.classOf = new PairIndex();
@@ -91,6 +94,7 @@ export class ProgramRows {
         this.nativeBounds = new PairIndex();
         this.nameOf = new PairIndex();
         this.names = createList<string>();
+        this.declarations = createList<Origin>();
     }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
@@ -135,8 +139,16 @@ export class ProgramRows {
         return answer === null ? null : answer === 1;
     }
 
-    addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string): void {
-        if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) === null) appendRow(this.names, name);
+    addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin): void {
+        if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) !== null) return;
+        appendRow(this.names, name);
+        appendRow(this.declarations, origin);
+    }
+
+    declarationOrigin(declaration: DeclarationId): Origin {
+        const position = this.nameOf.lookup(declaration.position, 0);
+        if (position === null) throw new Error("A type without a declaration");
+        return rowAt(this.declarations, position);
     }
 
     nameOfDeclaration(declaration: DeclarationId): borrow<string, this> {

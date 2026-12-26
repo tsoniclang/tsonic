@@ -21,6 +21,7 @@ import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Reach } from "../../../src/program/targets/reach.js";
+import { TypeNames } from "../../../src/program/targets/type-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { ModuleKey } from "../../../src/source/project.js";
@@ -236,4 +237,23 @@ export function fieldFlags(program: Program, owner: uint32, position: uint32): s
     if (fields === null) throw new Error("Missing fields");
     const field = program.rows.fields.at(program.rows.pool.at(fields, position));
     return field.restricted ? (field.frozen ? "private readonly" : "private") : (field.frozen ? "readonly" : "public");
+}
+
+// Observe the same root selection a native emitter makes, without reconstructing alias syntax.
+export function publicResults(program: Program): List<string> {
+    let entries = createList<Entry>();
+    for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+        appendRow(entries, program.rows.entries.at(new Id<Entry>(i)));
+    }
+    const names = new TypeNames(program, entries);
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+        const entry = program.rows.entries.at(new Id<Entry>(i));
+        const type = program.rows.instances.at(entry.instance).signature.result;
+        const alias = names.alias(type);
+        appendRow(result, entry.name);
+        appendRow(result, alias === null ? "" : alias.name);
+        appendRow(result, names.code(type));
+    }
+    return move(result);
 }

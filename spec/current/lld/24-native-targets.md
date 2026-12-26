@@ -12,6 +12,7 @@ For calls, dependencies, exits and frame requirements, walk `Verified.nextReache
 
 | File | Owns | Does not |
 | --- | --- | --- |
+| program/targets/type-names | selected public aliases and stable codes of closed types | native spellings and manifest serialization |
 | program/targets/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
 | program/targets/callers | which bodies, calls and releases reach something | what a target does with the answer |
 | program/targets/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
@@ -311,3 +312,43 @@ All of this is tested without a native backend, in `test/program/entry/native.te
 - **JavaScript.** The backend consumes `Releasing`, `Releases`, `Exits`, `Regions`, `Cases` and `Supply`. With the same program and options, the shared cases must give byte-identical output.
 
 **Only a running backend can prove** that a program without the additional input, with a plain count or with an environment in place runs correctly: the backend for Mojo with the address checker and the thread checker, on the shared cases.
+
+## 15. Public type names
+
+A native caller can name every generated type of a selected library signature.
+Adding an unrelated function or type must preserve those names. The shared
+program owns identity and selection. A backend owns native syntax, placement,
+escaping and which types actually require a generated definition.
+
+* `ProgramRows.aliases` is an arena of `ExportedAlias(root, name, type, origin)`.
+  Follow the checked type exports of each library root in source order
+  ([part 5](05-generics.md#closed-aliases-of-a-library)). An application has none.
+* Construct `TypeNames(program, entries)` with the selected entries.
+  `selected(root)` identifies their roots. `alias(type)` returns the first
+  selected alias in root then source order, or null. A second spelling
+  denotes the same declaration. Emit companion aliases where supported.
+* A class or interface keeps its declaration name. Qualify collisions
+  by the source module path. Distinguish closed applications of the same
+  declaration with their structural code. Never number public types by reach.
+* A structural record, union, callable, tuple or sequence uses the selected
+  alias when available. Otherwise use `Record_`, `Union_`, `Function_`,
+  `Tuple_` or `Sequence_` followed by `code(type)`. Compute codes from the
+  closed rows, independently of aliases, allocation numbers and traversal
+  order. Include the classification, module and declaration for nominal
+  identities, arguments, static value bits, ordered record names and types,
+  callable inputs, passing modes, result and origins. Order union members
+  by structural identity because their internal positions vary between builds.
+* Use eight lower-case hexadecimal digits. Mix unsigned words using the
+  shared pair operation. Encode text by Unicode scalar values with a terminator.
+  Use a second independent word to extend both codes on a collision.
+  `collided(type)` reports an extension. Report a public extension in the
+  manifest. Never silently merge definitions with different identities.
+* List the generated public types under `types` in the manifest alongside
+  the function exports. Include the name, kind, constituent parts, origin
+  when declared, other aliases, and enough information to find the native
+  name. Follow public parts transitively. A private implementation detail
+  alone never makes a type public.
+
+Exercise two selections with an unrelated earlier export, a re-exported
+alias, two aliases of one record, anonymous aggregates, instantiations and
+module collisions. Check the generated names with a native caller.

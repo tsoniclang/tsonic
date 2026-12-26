@@ -437,3 +437,30 @@ export function read(input: Fields): int32 { return input.open; }
     assert.deepEqual(range(4).map(i => api.fieldFlags(program, type, i)),
         ["private", "readonly", "private readonly", "public"]);
 });
+
+test("public type codes and selected aliases are independent of the other entries", () => {
+    const source = [
+        "export type Row = { grams: uint32 };",
+        "export type Other = Row;",
+        "export function weigh(): Row { return { grams: 3 }; }",
+        "export function pair(): { grams: uint32, cost: uint32 } { return { grams: 3, cost: 4 }; }",
+        "export function maybe(): Row | null { return null; }",
+        "export function tell(): string { return \"ok\"; }",
+    ].join("\n");
+    const names = text => {
+        const rows = api.publicResults(compile({ "entry.ts": text }));
+        const output = {};
+        for (let i = 0; i < rows.length; i += 3) {
+            assert.match(rows[i + 2], /^[0-9a-f]{8}$/);
+            output[rows[i]] = [rows[i + 1], rows[i + 2]];
+        }
+        return output;
+    };
+    const before = names(source);
+    const after = names("export function extra(): { x: boolean } { return { x: true }; }\n" + source.replace("Row | null", "null | Row"));
+    assert.deepEqual(Object.keys(before).sort(), ["maybe", "pair", "tell", "weigh"]);
+    for (const name of Object.keys(before)) assert.deepEqual(after[name], before[name]);
+    assert.equal(before.weigh[0], "Row");
+    assert.equal(before.pair[0], "");
+    assert.equal(new Set(Object.values(before).map(row => row[1])).size, 4);
+});

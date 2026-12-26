@@ -59,7 +59,7 @@ export const portable = [
     "program/assembly/arguments.ts", "program/assembly/attributes.ts", "program/assembly/subjects.ts",
     "program/assembly/functions.ts", "program/assembly/kernels.ts",
     "program/assembly/rounds.ts", "program/search/search.ts", "program/targets/shared-owners.ts", "program/applications/sites.ts", "program/reads/slot-access.ts",
-    "program/templates/sources.ts", "program/targets/stays.ts", "program/targets/supply.ts", "program/applications/targets.ts", "program/templates/templates.ts", "program/applications/translation.ts",
+    "program/templates/sources.ts", "program/targets/stays.ts", "program/targets/supply.ts", "program/targets/type-names.ts", "program/applications/targets.ts", "program/templates/templates.ts", "program/applications/translation.ts",
     "program/types/type-contents.ts", "program/types/type-text.ts", "program/evaluation/values.ts", "program/search/waiting.ts", "program/search/walk.ts",
     "project/check.ts", "project/collection.ts", "project/descriptions.ts", "project/input-data.ts", "project/input.ts", "project/places.ts",
     "project/project.ts", "project/wanted.ts",
