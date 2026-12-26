@@ -188,16 +188,27 @@ $ check
 $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
-> Wrote x.project
+> Wrote tsconfig.json
+> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
 = 0
 + tsonic.json
 {
     "main": "src/main.ts",
     "targets": ["x"]
 }
-+ x.project
-application
-out/x
++ tsconfig.json
+{
+    "compilerOptions": {
+        "module": "nodenext",
+        "moduleSuffixes": [".x", ""],
+        "allowImportingTsExtensions": true,
+        "noEmit": true
+    },
+    "include": ["src"]
+}
+- package.json
+- pixi.toml
+- Cargo.toml
 $ build
 > Wrote out/x
 > Start it with x.
@@ -207,16 +218,27 @@ $ build
 $ new --library node:
 > Wrote tsonic.json
 > Wrote src/index.ts
-> Wrote x.project
+> Wrote tsconfig.json
+> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
 = 0
 + tsonic.json
 {
     "name": "node:",
     "targets": ["x"]
 }
-+ x.project
-library
-out/x
++ tsconfig.json
+{
+    "compilerOptions": {
+        "module": "nodenext",
+        "moduleSuffixes": [".x", ""],
+        "allowImportingTsExtensions": true,
+        "noEmit": true
+    },
+    "include": ["src"]
+}
+- package.json
+- pixi.toml
+- Cargo.toml
 $ check
 > Checked 1 modules
 = 0
@@ -228,43 +250,57 @@ $ new
 ! Nothing was written, because this exists: src/main.ts
 = 2
 - tsonic.json
-- x.project
+- tsconfig.json
 + src/main.ts
 mine
 
-== new leaves the files of the target that are there
--- x.project
+== new keeps existing editor settings
+-- tsconfig.json
 mine
 $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
-> Left x.project as it is
+> Left tsconfig.json as it is
+> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
 = 0
-+ x.project
++ tsconfig.json
 mine
 
-== new adds the files of a target that are missing
+== new adds missing editor settings
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["y", "x"] }
 $ new
-> Wrote x.project
+> Wrote tsconfig.json
+> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
 = 0
 $ new
-> Left x.project as it is
+> Left tsconfig.json as it is
+> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
 = 0
 $ new --library a
 ! There is a tsonic.json in this folder already.
 = 2
 
-== new uses the configured output of the target
+== new leaves platform setup to the author even with a configured output
 -- tsonic.json
 { "main": "src/main.ts", "targets": { "x": { "output": "here/{target}" } }, "output": "there" }
 $ new
-> Wrote x.project
+> Wrote tsconfig.json
+> Set up the platform project yourself. See https://tsonic.org/handbook/example/build/
 = 0
-+ x.project
-application
-here/x
++ tsconfig.json
+{
+    "compilerOptions": {
+        "module": "nodenext",
+        "moduleSuffixes": [".x", ""],
+        "allowImportingTsExtensions": true,
+        "noEmit": true
+    },
+    "include": ["src"]
+}
+- package.json
+- pixi.toml
+- Cargo.toml
 
 == new for a target that the package does not name
 -- tsonic.json
@@ -272,7 +308,7 @@ here/x
 $ new
 ! tsonic.json:1:26 FILE01 The package is not made for x. Add it to targets.
 = 1
-- x.project
+- tsconfig.json
 
 == the output of another target stays
 -- tsonic.json

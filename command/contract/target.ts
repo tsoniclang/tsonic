@@ -12,7 +12,7 @@ import { Plan } from "../project/plan";
 import { Question } from "../project/question";
 import { readExports } from "../settings/exports";
 import { Fields } from "../settings/fields";
-import { Installed, NewFile, Target } from "../target";
+import { Installed, Target } from "../target";
 
 const library = "lib@1";
 
@@ -122,12 +122,7 @@ export class Invented<Backend extends Target> implements Target {
         output.next("Start it with x.");
     }
 
-    created(folder: string, library: boolean, output: string): NewFile[] {
-        let files: NewFile[] = [];
-        const kind = library ? "library" : "application";
-        files.add(new NewFile("x.project", `${kind}\n${output}\n`));
-        return move(files);
-    }
+    handbook(): string { return "example"; }
 }
 
 function operation(answer: mut<Answer>, id: string): void {

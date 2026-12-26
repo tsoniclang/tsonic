@@ -17,7 +17,7 @@ The folder in which the command runs is the package. No other folder can be name
 
 | Command | Does | Writes |
 | --- | --- | --- |
-| `new` | makes a project, or adds the files of this target to one (section 8) | files that do not exist yet |
+| `new` | creates the Tsonic files, or adds missing editor settings (section 8) | files that do not exist yet |
 | `check` | checks the same program as `build`. For a library without an entry, checks its modules. | only inspection products under B1 |
 | `build` | checks the program and writes the output | the folder `output` |
 
@@ -139,7 +139,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `output/write` | writing the output, replacing the older one, and what remains after an error | what is in it |
 | `output/json` | `quoted` for a JSON string, `texts` for a list of strings and `listed` for a list of written objects | fields and order of the manifest |
 | `output/line` | names that need no quoting and the shell command following a build | selecting a tool or its arguments |
-| `output/create` | the files of `new` | the files of the platform, which the target gives |
+| `output/create` | the files of `new` | files of the platform |
 
 **The next command.** An application build prints the executable line
 without an introductory phrase. Each target supplies the program and
@@ -206,7 +206,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
         installed(folder: string, application: boolean): Installed[];
         describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
         emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
-        created(folder: string, library: boolean, output: string): NewFile[];
+        handbook(): string;                                            // "javascript"
     }
 
     export function run<T extends Target>(target: mut<T>, words: Slice<string>): int32;      // the exit code
@@ -217,7 +217,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `installed` | once for each package that asks for a name | The target calls `package/npm` with the requesting folder and whether it is the project. Each `Installed` contains the real folder and its name and version followed by the project-relative path when nonempty. The command looks for `tsonic.json`. |
 | `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
-| `created` | in `new` | the files of the platform |
+| `handbook` | in `new` | the folder of the target in the handbook |
 
 If a prerequisite for the entire question is missing, `describe` calls `answer.refuse(code, sentence)` once and returns. This works even when there are no imports. The command reports that one finding at `tsonic.json`, ends collection and returns 1. No individual replies are required and no missing names are reported. A missing module on a working platform still gets its own `missing` reply.
 
@@ -309,8 +309,8 @@ Each of these ends with exit code 3, also the last. After a step that failed, th
 
 | Folder | Result |
 | --- | --- |
-| no `tsonic.json` | writes `tsonic.json`, `src/main.ts` or for a library `src/index.ts`, and the files of the target that do not exist. It names those that it leaves alone: `npm install` has made a `package.json` before the command is there. If the source exists, nothing is written. |
-| a `tsonic.json` with this target | writes the files of the target that do not exist, and names those that it leaves alone |
+| no `tsonic.json` | write `tsonic.json`, `src/main.ts` or for a library `src/index.ts`, and `tsconfig.json`. If the source already exists, write nothing. |
+| a `tsonic.json` with this target | add only a missing `tsconfig.json`. Keep an existing one unchanged and report that it was kept. |
 | a `tsonic.json` without this target | FILE01 at `targets`. The author adds the target there first. |
 
     { "main": "src/main.ts", "targets": ["js"] }
@@ -318,9 +318,17 @@ Each of these ends with exit code 3, also the last. After a step that failed, th
     export function main(): void {
     }
 
-`Target.created` gets the output folder relative to the package. Use the output for this target from the settings just read. For a new package use the same default as for a package with no output setting. The target can use this path for a task in the project file.
+The shared command writes all three files. The editor chooses files with
+the target suffix before unsuffixed ones, e.g. `"moduleSuffixes": [".js", ""]`.
+The suffix is a dot followed by `Target.name()`. Never replace existing
+editor settings. The author sets up the platform project separately.
+`new` invokes no platform tool and neither writes nor updates package
+manifests, platform settings or tasks.
 
-The files of the target are the project file of the platform and the settings for an editor (part 13, section 4). They belong to the project from then on, and no command changes them.
+After listing the files, print one final line. The folder of the build
+page comes from `Target.handbook()`.
+
+    Set up the platform project yourself. See https://tsonic.org/handbook/javascript/build/
 
 ## 9. How it is built
 
@@ -353,7 +361,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
-The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `check` and `build` with the actual command on packages for the backend. The backend supplies the files of its platform, its invocation, and the way to run a built application.
+The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `check` and `build` with the actual command on packages for the backend. The backend test prepares its platform files before the first command and supplies the invocation and how to run the application.
 
 - Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
 - Compare the folder before and after `check` outside the permitted native build products and inspection cache. Check these separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.

@@ -153,7 +153,7 @@ There is no fifth case, and no list of replacements in a configuration file.
 | Mojo | `src` as a folder for imports |
 | Rust | the output in `out/rust` refers to native files of the package with `#[path]`. Native files of a dependency are modules of its own crate |
 
-`tsonic-<target> new` writes these files once, and they belong to the project after that. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. Such a server uses the stage of section 7.
+`tsonic new` writes the Tsonic settings, the initial source and the editor file as in [part 21](21-command.md#8-new). The author creates the platform project separately. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. Such a server uses the stage of section 7.
 
 ## 5. Imports
 

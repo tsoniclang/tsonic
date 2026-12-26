@@ -22,8 +22,8 @@ export interface Target {
     installed(folder: string, application: boolean): Installed[];
     describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
     emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
-    // The files of the platform. The output folder is relative to the package.
-    created(folder: string, library: boolean, output: string): NewFile[];
+    // The handbook folder with the instructions for setting up this platform.
+    handbook(): string;
 }
 
 // An installed package. `instance` identifies the copy, and `folder` is its place.
@@ -34,15 +34,5 @@ export class Installed {
     constructor(instance: string, folder: string) {
         this.instance = instance;
         this.folder = folder;
-    }
-}
-
-export class NewFile {
-    readonly path: string;
-    readonly text: string;
-
-    constructor(path: string, text: string) {
-        this.path = path;
-        this.text = text;
     }
 }

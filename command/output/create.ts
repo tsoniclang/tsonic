@@ -1,8 +1,7 @@
 // The files of a new package.
 import { MakeDirectoryOptions, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { NewFile, Target } from "../target";
-import { defaultOutput, settingsName } from "../settings/package";
+import { settingsName } from "../settings/package";
 
 const mainText = "export function main(): void {\n}\n";
 
@@ -30,38 +29,43 @@ function settingsText(target: string, library: string | null): string {
     return `{\n    ${first},\n    "targets": ["${target}"]\n}\n`;
 }
 
-// A new package. If its source exists, nothing is written. The files of the target stay as they are, because a package
-// manager has made one before it could install the command.
-export function newPackage<T extends Target>(folder: string, target: T, library: string | null): Created {
+function editor(result: mut<Created>, folder: string, target: string): void {
+    const path = "tsconfig.json";
+    if (existsSync(join(folder, path))) {
+        result.kept.add(path);
+        return;
+    }
+    write(folder, path, `{
+    "compilerOptions": {
+        "module": "nodenext",
+        "moduleSuffixes": [".${target}", ""],
+        "allowImportingTsExtensions": true,
+        "noEmit": true
+    },
+    "include": ["src"]
+}
+`);
+    result.written.add(path);
+}
+
+// A new package. If the source exists, write nothing.
+export function newPackage(folder: string, target: string, library: string | null): Created {
     let result = new Created();
-    const files = target.created(folder, library !== null, defaultOutput(target.name()));
     const source = library === null ? "src/main.ts" : "src/index.ts";
     if (existsSync(join(folder, source))) {
         result.kept.add(source);
         return move(result);
     }
-    write(folder, settingsName, settingsText(target.name(), library));
+    write(folder, settingsName, settingsText(target, library));
     write(folder, source, library === null ? mainText : "");
     result.written.add(settingsName);
     result.written.add(source);
-    writeAll(result, folder, files);
+    editor(result, folder, target);
     return move(result);
 }
 
-// The files of a target for a package that exists. Those that are there stay as they are.
-export function newTarget<T extends Target>(folder: string, target: T, library: boolean, output: string): Created {
+export function newTarget(folder: string, target: string): Created {
     let result = new Created();
-    writeAll(result, folder, target.created(folder, library, output));
+    editor(result, folder, target);
     return move(result);
-}
-
-function writeAll(result: mut<Created>, folder: string, files: NewFile[]): void {
-    for (const file of files) {
-        if (existsSync(join(folder, file.path))) {
-            result.kept.add(file.path);
-            continue;
-        }
-        write(folder, file.path, file.text);
-        result.written.add(file.path);
-    }
 }

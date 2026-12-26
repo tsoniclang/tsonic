@@ -66,9 +66,10 @@ export function run<T extends Target>(target: mut<T>, words: Slice<string>): int
     }
 }
 
-function listCreated(created: Created): void {
+function listCreated(created: Created, handbook: string): void {
     for (const path of created.written) say(`Wrote ${path}`);
     for (const path of created.kept) say(`Left ${path} as it is`);
+    say(`Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/`);
 }
 
 function create<T extends Target>(target: mut<T>, request: Request): int32 {
@@ -79,12 +80,12 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
             complain("The name of a library has letters, digits and - _ . : / @.");
             return misused;
         }
-        const created = newPackage(folder, target, library);
+        const created = newPackage(folder, target.name(), library);
         if (created.written.count === 0) {
             complain(`Nothing was written, because this exists: ${created.kept.join(", ")}`);
             return misused;
         }
-        listCreated(created);
+        listCreated(created, target.handbook());
         return done;
     }
     if (request.library !== null) {
@@ -95,7 +96,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    listCreated(newTarget(folder, target, settings.main === null, settings.layout.output));
+    listCreated(newTarget(folder, target.name()), target.handbook());
     return done;
 }
 

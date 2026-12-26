@@ -21,7 +21,7 @@ export function checkPackages(folder, target) {
     });
 }
 
-const scenarios = ({ name, version, platform, next, created = "", files = "" }) => `== the name of the program
+const scenarios = ({ name, version, handbook, next }) => `== the name of the program
 $ --version
 > tsonic-${name} ${version}
 = 0
@@ -30,10 +30,10 @@ $ --version
 $ new
 > Wrote tsonic.json
 > Wrote src/main.ts
-> Wrote ${platform}
 > Wrote tsconfig.json
+> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
 = 0
-${created}+ tsonic.json
++ tsonic.json
 {
     "main": "src/main.ts",
     "targets": ["${name}"]
@@ -48,8 +48,8 @@ $ build
 $ @run
 = 0
 $ new
-> Left ${platform} as it is
 > Left tsconfig.json as it is
+> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
 = 0
 
 == new and build with an output set for this target
@@ -58,8 +58,8 @@ $ new
 -- src/main.ts
 export function main(): void {}
 $ new
-> Wrote ${platform}
 > Wrote tsconfig.json
+> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
 = 0
 $ build
 > Wrote built/${name}
@@ -70,8 +70,8 @@ $ build
 $ new --library acme
 > Wrote tsonic.json
 > Wrote src/index.ts
-> Wrote ${platform}
 > Wrote tsconfig.json
+> Set up the platform project yourself. See https://tsonic.org/handbook/${handbook}/build/
 = 0
 $ check
 > Checked 1 modules
@@ -81,7 +81,7 @@ $ build
 = 2
 
 == an error that nobody handles ends the program
-${files}-- tsonic.json
+-- tsonic.json
 { "main": "src/main.ts", "targets": ["${name}"] }
 -- src/main.ts
 export function main(): void { throw new Error("no"); }
