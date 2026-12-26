@@ -16,7 +16,7 @@ export class Fact {
 
 export class Link {
     path: string;
-    fields: { source: string, native: string }[];
+    fields: { source: string, native: string, type: string }[];
     conversions: string[];
     proven: Set<string>;
     cloneOn: uint32[];
@@ -57,7 +57,7 @@ export class Link {
 
     copy(): Link {
         let link = new Link(this.path);
-        for (const field of this.fields) link.fields.add({ source: field.source, native: field.native });
+        for (const field of this.fields) link.fields.add({ source: field.source, native: field.native, type: field.type });
         for (const value of this.conversions) { link.conversions.add(value); }
         for (const fact of this.proven) link.proven.add(fact);
         for (const index of this.cloneOn) link.cloneOn.add(index);

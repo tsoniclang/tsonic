@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import { dependency, feature } from "../libraries/tool";
 import { Output } from "@command/output/output";
 import { quoted } from "@command/output/json";
@@ -16,7 +17,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules, installedModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
-import { closeLink, compareAt, CallbackShape, Declaration, Match } from "../libraries/native";
+import { closeLink, compareAt, compareClass, CallbackShape, Declaration, Match } from "../libraries/native";
 import { onlyArm } from "../src/layout/union";
 import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
@@ -48,7 +49,7 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
         const marker = reader.marker(row.marker);
         if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
     }
-    files.types(plan, reader, options, output);
+    files.types(program, plan, reader, options, output);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const key = reach.externals.at(i);
         const row = program.rows.externals.at(key);
@@ -161,7 +162,7 @@ class NativeFiles {
     private libraries: Library[];
     private names: TakenNames;
     private packages: { path: string, source: string, instance: string, start: uint32 }[];
-    private classes: ExternalType[];
+    private classes: { site: ExternalType, uses: TypeId[] }[];
     lines: string[];
 
     constructor() {
@@ -206,14 +207,21 @@ class NativeFiles {
             this.include(plan, site.instance, site.source, site.start, output);
         }
         const selected = new OutputStructs(program, reach);
-        let types = new Set<string>();
+        let types = new Map<string, uint32>();
         for (let i: uint32 = 0; i < selected.types.count(); i += 1) {
-            const layout = program.rows.classLayout(selected.types.at(i));
+            const type = selected.types.at(i);
+            const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
             if (layout === null) continue;
             const id = layout.form.external;
-            if (id === null || !types.add(id)) continue;
+            if (id === null) continue;
+            const known = types.get(id);
+            if (known !== null) {
+                this.classes[known].uses.add(type);
+                continue;
+            }
+            types.set(id, this.classes.count);
             const site = new ExternalType(program, id, layout);
-            this.classes.add(site);
+            this.classes.add({ site: site, uses: [type] });
             this.include(plan, site.instance, site.source, site.start, output);
         }
         if (output.refusals.count === 0 && this.modules.count > 0) {
@@ -274,7 +282,7 @@ class NativeFiles {
             for (const field of lib.items) {
                 if (field.owner !== item.id || field.field.isEmpty || field.link.receiver) continue;
                 const parts = field.path.split("::");
-                link.fields.add({ source: field.name, native: parts[parts.count - 1] });
+                link.fields.add({ source: field.name, native: parts[parts.count - 1], type: field.field });
             }
             return move(link);
         }
@@ -283,12 +291,20 @@ class NativeFiles {
         return null;
     }
 
-    types(plan: Plan, reader: Reader, options: mut<RustOptions>, output: mut<Output>): void {
-        for (const site of this.classes) {
+    types(program: Program, plan: Plan, reader: Reader, options: mut<RustOptions>, output: mut<Output>): void {
+        for (const entry of this.classes) {
+            const site = entry.site;
             let selected = reader.find(site.id);
             if (selected === null) selected = this.classLink(plan, site, output);
             const link: borrow<Link | null> = selected;
             if (link === null) continue;
+            for (const type of entry.uses) {
+                const problem = classFields(program, type, link);
+                if (!problem.isEmpty) {
+                    output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", problem);
+                    return;
+                }
+            }
             linkClass(options, site.id, link.path);
             for (const index of link.cloneOn) linkCloneOn(options, site.id, index);
             for (const trait of link.traits) linkTrait(options, site.id, trait);
@@ -344,4 +360,19 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
     if (link.requiresLoop) linkLoop(options, key.position);
     for (const value of link.conversions) linkValue(options, value);
     linkNeeds(options, link.immediate, link.waits ? link.error : null);
+}
+
+function classFields(program: Program, type: TypeId, link: Link): string {
+    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    if (layout === null || layout.fields.count === 0) return "";
+    let args: string[] = [];
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        args.add(textOfType(program, program.types.argument(type, i)));
+    }
+    let fields: { name: string, type: string }[] = [];
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        const field = program.rows.fields.at(program.rows.pool.at(layout.fields, i));
+        fields.add({ name: field.name, type: textOfType(program, field.type) });
+    }
+    return compareClass(link, args, fields);
 }

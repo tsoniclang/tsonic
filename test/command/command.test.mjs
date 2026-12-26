@@ -366,3 +366,17 @@ test("fresh Rustdoc output shares Cargo intermediates only within the same graph
     assert.ok(inspect().includes("changed"));
     assert.equal(readdirSync(build).length, 2);
 });
+
+test("a mismatched native field fails at the declaration before output", async () => {
+    const app = mkdtempSync(join(tmpdir(), "rust native field "));
+    const cli = await executable();
+    const write = project(app);
+    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i64 }");
+    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n.into() } }");
+    for (const mode of ["check", "build"]) {
+        const run = spawnSync(process.execPath, [cli, mode], { cwd: app, encoding: "utf8" });
+        assert.notEqual(run.status, 0, run.stdout);
+        assert.match(run.stderr, /data\.ts:.*RUST_LINK.*left.*int32.*int64/);
+        assert.throws(() => readFileSync(join(app, "out/rust/main.rs")), { code: "ENOENT" });
+    }
+});

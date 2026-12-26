@@ -283,21 +283,21 @@ function compareTypes(template: Link, declaration: Declaration, actuals: string[
     return move(matched);
 }
 
-export function compareClass(lib: Library, path: string, identity: boolean, fields: string[]): string {
-    if (!lib.error.isEmpty) { return lib.error; }
-    let known = false;
-    let matched = new Set<string>();
-    for (const item of lib.items) {
-        if (item.path === path && item.type) {
-            known = true;
-            if (identity && !item.equality) { return path + " needs PartialEq for identity"; }
-        }
-        if (item.owner !== lib.instance + "::" + path || item.field.isEmpty) { continue; }
-        matched.add(item.name + ": " + item.field);
-    }
-    if (!known) { return "No public struct " + path; }
+// Only actual Rust value fields have a mapping. Private containment
+// fields in a foreign description have no corresponding Rust member.
+export function compareClass(link: Link, actuals: string[], fields: { name: string, type: string }[]): string {
+    if (fields.count === 0 || link.fields.count === 0) return "";
+    if (link.parameters.count !== actuals.count) return link.path + ": wrong type argument count";
+    let closed = link.copy();
+    for (const actual of actuals) closed.arguments.add(actual);
     for (const field of fields) {
-        if (!matched.has(field)) { return path + " lacks field " + field; }
+        for (const member of link.fields) {
+            if (member.source !== field.name) continue;
+            const found = instantiate(member.type, closed, link.names, true);
+            if (field.type !== found) {
+                return link.path + " field " + field.name + " expects " + field.type + ", found " + found;
+            }
+        }
     }
     return "";
 }
