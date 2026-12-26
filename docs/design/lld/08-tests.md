@@ -208,3 +208,15 @@ existing host installation. The initial native input adapter consists of
 `libraries/bytes.ts`, `bytes.rules.json` and `bytes.mjs`. Its byte list
 is already the representation of InputBytes on this host. This bootstrap
 does not establish a C# self-build.
+
+### Running the shared bridge
+
+The cases test compiles the checked frontend and target together with the
+pinned bootstrap in a fresh temporary directory. Each selected project
+uses an isolated SDK assembly because generated runtime types share a
+namespace. Caller.cs reads only method names and inputs, resolves parameter
+types on the published class, runs under the public Host when present and
+writes answers separately from console output. The runner alone sees the
+expected answers. There is no assumed pending set. Missing fixture links
+and unsupported cases fail this test until addressed or individually
+recorded. These tests require the full build budget.

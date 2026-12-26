@@ -376,7 +376,7 @@ this list against the checkout in both directions.
         rules.ts
         structure.test.mjs
       cases/
-        cases.test.mjs (not written yet)
+        cases.test.mjs
       command/
         command.test.mjs
         installation.test.mjs
@@ -418,7 +418,8 @@ this list against the checkout in both directions.
         self.test.mjs (not written yet)
       support/
         project.mjs
-        adapter.mjs (not written yet)
+        adapter.mjs
+        Caller.cs
         boundary/
           boundary.csharp.ts (not written yet)
           callbacks.cs (not written yet)
