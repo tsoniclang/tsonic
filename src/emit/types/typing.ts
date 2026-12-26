@@ -5,12 +5,17 @@ import { kindArray, kindList } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
-import { onlyArm } from "../../layout/union.js";
+import { nullable, onlyArm, tagged, unionPath } from "../../layout/union.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
-function valueType(tree: mut<Tree>, program: Program, id: TypeId): Type | null {
+export function valueType(tree: mut<Tree>, program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);
+    if (tagged(program, id)) {
+        const choice = new Type(unionPath(id), null, null);
+        if (!nullable(program, id)) return choice;
+        return new Type("Option", tree.types.add(choice), null);
+    }
     const arm = onlyArm(program, id);
     if (arm !== null) {
         const payload = valueType(tree, program, arm);

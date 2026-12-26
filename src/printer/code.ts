@@ -1,7 +1,8 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import { Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { pattern } from "./enum.js";
+import { Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -15,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Optional>(row)) {
+    if (is<Extract>(row) || is<Matches>(row)) selection(out, tree, row);
+    else if (is<Optional>(row)) {
         const value = row.value;
         if (value === null) out.text("None");
         else {
@@ -167,4 +169,26 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     out.text(")");
     if (is<Foreign>(row)) out.text(")");
     else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
+}
+
+function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
+    if (is<Matches>(row)) {
+        out.text("matches!(");
+        expression(out, tree, row.value);
+        out.text(", ");
+        for (let i: uint32 = 0; i < row.tags.count; i += 1) {
+            if (i !== 0) out.text(" | ");
+            pattern(out, tree.tags.at(tree.tags.item(row.tags, i)), false);
+        }
+        out.text(")");
+        return;
+    }
+    if (!row.consume) out.text("(*");
+    out.text("(match ");
+    if (!row.consume) out.text(row.write ? "&mut " : "&");
+    expression(out, tree, row.value);
+    out.text(" { ");
+    pattern(out, row.tag, true);
+    out.text(" => payload, _ => unreachable!() })");
+    if (!row.consume) out.text(")");
 }

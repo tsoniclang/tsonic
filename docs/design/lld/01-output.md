@@ -27,7 +27,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         type.ts               types of Rust
       printer/                the only place that produces text
         code.ts               expressions and functions
-        enum.ts               enums, their loans and the functions for their arms (not written yet)
+        enum.ts               enums, their loans and the functions for their arms
         module.ts             the use lines and the order of the items
         names.ts              the final name of each binding
         numbers.ts            numeric literals
@@ -124,9 +124,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           interface.ts          the trait of an interface and its impl for each class (not written yet)
           struct.ts             the struct of a class or a record with its release
           typing.ts             the type of Rust for a value, a loan, an input and a function value
-          variant.ts            the enum of a union, its loan, and the ways between two unions (not written yet)
+          variant.ts            the enum of a union, its loan, and the ways between two unions
         values/               operations on values and places
-          arm.ts                an owned value as an arm of a union (not written yet)
+          arm.ts                an owned value as an arm of a union
           array.ts              arrays and lists from their elements
           constant.ts           constants in place and of a module
           number.ts             arithmetic, comparison, conversion and their checks

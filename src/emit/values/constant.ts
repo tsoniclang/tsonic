@@ -3,9 +3,10 @@ import type { Id } from "@base/identity/id";
 import { AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindBoolean } from "@types/domains/domains";
+import { kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { onlyArm } from "../../layout/union.js";
+import { pack } from "./arm.js";
+import { nullable } from "../../layout/union.js";
 import { structPath } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
 import { type Expression, Filled, Initializer, ObjectValue, Optional, TextValue, Vector } from "../../tree/expression.js";
@@ -24,26 +25,36 @@ export function constant(tree: mut<Tree>, program: Program, id: ConstantId): Id<
 }
 
 function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): Id<Expression> | null {
-    if (onlyArm(program, row.type) !== null) {
+    if (program.types.kind(row.type).same(kindUnion)) {
         const part = program.rows.pool.at(row.components, 0);
         if (is<AbsentConstant>(program.rows.constants.at(part))) return tree.expressions.add(new Optional(null));
         const value = constant(tree, program, part);
         if (value === null) return null;
-        return tree.expressions.add(new Optional(value));
+        const item = program.rows.constants.at(part);
+        if (is<ScalarConstant>(item) || is<AggregateConstant>(item) || is<FilledConstant>(item)) {
+            return pack(tree, program, row.type, item.type, value);
+        }
+        if (!is<TextConstant>(item)) return null;
+        for (let i: uint32 = 0; i < program.types.memberCount(row.type); i += 1) {
+            const arm = program.types.member(row.type, i);
+            if (program.types.kind(arm).same(kindString)) return pack(tree, program, row.type, arm, value);
+        }
+        return null;
     }
     const fixed = program.types.kind(row.type).same(kindArray);
-    if (!fixed && program.rows.fieldsOf(row.type) === null) return null;
+    const sequence = fixed || program.types.kind(row.type).same(kindList);
+    if (!sequence && program.rows.fieldsOf(row.type) === null) return null;
     let values = new IdList<Expression>();
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < row.components.count; i += 1) {
         const value = constant(tree, program, program.rows.pool.at(row.components, i));
         if (value === null) return null;
-        if (fixed) values.append(value);
+        if (sequence) values.append(value);
         else fields.append(tree.initializers.add(new Initializer(i, value)));
     }
-    if (fixed) {
+    if (sequence) {
         const items = tree.expressions.run(values);
-        return tree.expressions.add(new Vector(items, true));
+        return tree.expressions.add(new Vector(items, fixed));
     }
     const parts = tree.initializers.run(fields);
     return tree.expressions.add(new ObjectValue(structPath(row.type), parts));
@@ -51,7 +62,7 @@ function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): I
 
 // Keep the sparse representation. A very large extent does not grow the source.
 export function zeros(tree: mut<Tree>, program: Program, type: TypeId, row: FilledConstant | null): Id<Expression> | null {
-    if (onlyArm(program, type) !== null) return tree.expressions.add(new Optional(null));
+    if (program.types.kind(type).same(kindUnion) && nullable(program, type)) return tree.expressions.add(new Optional(null));
     const kind = program.types.kind(type);
     if (!kind.same(kindArray)) {
         if (!kind.numeric() && !kind.same(kindBoolean)) return null;

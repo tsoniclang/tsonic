@@ -250,6 +250,28 @@ Use W3C WebGPU and WGSL specifications for the device contract. Exclude
 Modular material, including Mojo sources, libraries, documentation and
 generated output, from implementation inputs.
 
+Use our own Tsonic backend sources, including the TypeScript in
+tsonic-mojo, for structure, pass order, names and test drivers.
+The original line estimates below were counted at a2e74e9.
+They measure scope only. Write the native runtime from the specification,
+the JavaScript runtime and Rust sources. Exclude .mojo runtime files.
+
+| Part | Reference lines | Similar structure | Adapted | Platform specific | Rust estimate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `src/tree` | 853 | 64 | 789 | | 900 |
+| `src/printer` | 901 | 246 | 655 | | 1,050 |
+| `src/layout` | 961 | 369 | 592 | | 1,000 |
+| `src/selection` | 1,555 | 395 | 904 | 256 | 1,250 |
+| `src/emit` | 10,874 | 1,402 | 7,779 | 1,693 | 9,100 |
+| `src/project`, `src/index` | 359 | 12 | 347 | | 340 |
+| `src/runtime`, TypeScript | 326 | | 326 | | 330 |
+| `runtime`, native | 5,780 | | 5,780 | | 5,750 |
+| `libraries` | 1,595 | | 700 | 895 | 3,800 |
+| `command` | 466 | 210 | 256 | | 480 |
+| `platform` | 720 | 280 | 440 | | 660 |
+| `scripts` | 658 | 200 | 293 | 165 | 600 |
+| **Together** | **25,048** | **3,178** | **18,861** | **3,009** | **25,260** |
+
 The initial estimates in section 2 cover product code. Recount the Rust
 files at the end of each slice. Track case coverage independently. Some
 of the original Rust-specific estimates follow.

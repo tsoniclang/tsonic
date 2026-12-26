@@ -6,7 +6,7 @@ import type { Slot } from "@core/storage/slot";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
-import { onlyArm } from "../layout/union.js";
+import { onlyArm, tagged } from "../layout/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
@@ -27,7 +27,14 @@ export class OutputStructs {
             }
         }
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
-            const fields = program.rows.fieldsOf(this.types.at(i));
+            const type = this.types.at(i);
+            if (tagged(program, type)) {
+                for (let m: uint32 = 0; m < program.types.memberCount(type); m += 1) {
+                    this.add(program, program.types.member(type, m));
+                }
+                continue;
+            }
+            const fields = program.rows.fieldsOf(type);
             if (fields === null) continue;
             for (let j: uint32 = 0; j < fields.count; j += 1) {
                 this.add(program, program.rows.fields.at(program.rows.pool.at(fields, j)).type);
@@ -45,6 +52,6 @@ export class OutputStructs {
         }
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
-        if (program.rows.fieldsOf(id) !== null) this.types.append(id);
+        if (tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
     }
 }

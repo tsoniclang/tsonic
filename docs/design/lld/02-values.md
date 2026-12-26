@@ -109,7 +109,12 @@ permits each kind of copy. Neither Rust traits nor the library policy
 
 **Absence.** `Option<T>` keeps absence inside of the value where the type has unused bits: `Text`, `Vec`, pointers, `bool`, enums. So `string | null` has 24 bytes like `string`. `int32 | null` has 8 bytes. `null` inside of `null` cannot exist in Tsonic. `Unknown | null` is an `Option` of the enum for `Unknown`, so the two empty states stay apart.
 
-**Other unions.**
+**Other unions.** During slice 3 internal spellings use `Union_<type id>`
+and `Arm<member id>`. A nullable union wraps its enum in Option. A
+projection of a known arm borrows its payload for access or consumes
+the whole enum on a move. Tagged cleanup and recursive payloads require
+the release and storage plans below. The public spelling at completion is
+shown here.
 
     type Item = Circle | string | int32;
 

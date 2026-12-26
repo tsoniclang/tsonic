@@ -52,4 +52,26 @@ export class Struct implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Struct | Module | Routine | Start | Export;
+export type Item = Enumeration | Struct | Module | Routine | Start | Export;
+
+export class Variant implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly type: Type;
+
+    constructor(name: string, type: Type) {
+        this.name = name;
+        this.type = type;
+    }
+}
+
+export class Enumeration implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly arms: Run<Variant>;
+    readonly copies: boolean;
+
+    constructor(name: string, arms: Run<Variant>, copies: boolean) {
+        this.name = name;
+        this.arms = arms;
+        this.copies = copies;
+    }
+}

@@ -7,8 +7,8 @@ import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/co
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { onlyArm } from "../../layout/union.js";
-import { Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
+import { Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -39,8 +39,13 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
         } else if (is<ArmStep>(step)) {
             const arm = onlyArm(program, type);
-            if (arm === null || !arm.same(step.type)) return null;
-            value = tree.expressions.add(new Payload(value, access.write));
+            if (tagged(program, type)) {
+                const tag = new Tag(armPath(type, step.type), nullable(program, type));
+                value = tree.expressions.add(new Extract(value, tag, access.write, false));
+            } else {
+                if (arm === null || !arm.same(step.type)) return null;
+                value = tree.expressions.add(new Payload(value, access.write));
+            }
         } else if (is<FieldStep>(step)) {
             const fields = program.rows.fieldsOf(type);
             if (fields === null) return null;

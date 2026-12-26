@@ -189,7 +189,7 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Foreign implements ImplicitlyCopyable {
     readonly path: string;
@@ -212,5 +212,39 @@ export class Payload implements ImplicitlyCopyable {
     constructor(owner: Id<Expression>, write: boolean) {
         this.owner = owner;
         this.write = write;
+    }
+}
+
+export class Tag implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly optional: boolean;
+
+    constructor(path: string, optional: boolean) {
+        this.path = path;
+        this.optional = optional;
+    }
+}
+
+export class Matches implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly tags: Run<Tag>;
+
+    constructor(value: Id<Expression>, tags: Run<Tag>) {
+        this.value = value;
+        this.tags = tags;
+    }
+}
+
+export class Extract implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly tag: Tag;
+    readonly write: boolean;
+    readonly consume: boolean;
+
+    constructor(value: Id<Expression>, tag: Tag, write: boolean, consume: boolean) {
+        this.value = value;
+        this.tag = tag;
+        this.write = write;
+        this.consume = consume;
     }
 }

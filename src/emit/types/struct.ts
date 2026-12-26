@@ -17,6 +17,8 @@ import { OutputStructs } from "../../selection/structs.js";
 import { Struct } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
+import { tagged } from "../../layout/union.js";
+import { variant } from "./variant.js";
 import { contentType } from "./typing.js";
 
 export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree | Refusal {
@@ -24,6 +26,11 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
     let tree = new Tree();
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
+        if (tagged(program, type)) {
+            if (forms.releasing.has(type)) return unsupported("RUST", "tagged release", null);
+            if (!variant(tree, program, type)) return unsupported("RUST", "union payload", null);
+            continue;
+        }
         const layout = program.rows.classLayout(type);
         const site = layout === null ? null : siteOf(program, layout.origin);
         if (layout !== null && layout.form.external !== null) return unsupported("RUST", "external class", site);

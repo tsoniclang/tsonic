@@ -1,5 +1,6 @@
 import { is, type mut, type uint32 } from "@platform/core";
-import { Export, Module, Start, Struct } from "../tree/item.js";
+import { enumeration } from "./enum.js";
+import { Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure } from "./struct.js";
@@ -36,7 +37,8 @@ export function printModule(tree: Tree, root: boolean): string {
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<Struct>(item)) structure(out, tree, item);
+        if (is<Enumeration>(item)) enumeration(out, tree, item);
+        else if (is<Struct>(item)) structure(out, tree, item);
         else if (is<Module>(item)) {
             out.text("#[path = \"");
             out.text(item.path);
