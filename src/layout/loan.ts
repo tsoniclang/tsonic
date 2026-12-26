@@ -20,6 +20,7 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean): Typ
 
 // The saved value of a read loan already contains the address.
 export function lend(rows: BodyRows, value: Reference): boolean {
+    if (value.descriptor) return false;
     if (value.constant || value.fields.count !== 0) return true;
     return !rows.slots.at(new Id<Slot>(value.slot)).content.read();
 }

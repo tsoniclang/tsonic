@@ -36,7 +36,6 @@ A refusal is temporary. A successful source check does not close a row.
 | 2 | Large inline layouts | 3 |
 | 3 | Throwing recursive cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 3 | Widening involving indirect or borrowed aggregate fields and mixed user cleanup | 3 |
-| 3 | Loans and element views inside aggregates that also own native storage | 3 |
 | 4 | Unpack of hooked elements, mixed aggregates and failing element release | 4 |
 | 4 | Composite lookups and failing replacement | 4 |
 | 5 | External function values, managed captures and throwing environments | 5 |

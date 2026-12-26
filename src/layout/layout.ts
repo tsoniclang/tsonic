@@ -94,7 +94,7 @@ export class Layout {
                 const part = this.select(program, arm);
                 if (part === null || part.view || (name.retained && part.indirect) || part.keyword === "Fault") return null;
             }
-        } else if (!name.retained && !this.fields(program, type)) return null;
+        } else if (!this.fields(program, type, name.retained)) return null;
         this.active.remove(type.position);
         this.done.add(type.position);
         this.structs.add(type);
@@ -110,12 +110,13 @@ export class Layout {
         return true;
     }
 
-    private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {
+    private fields(this: mut<Layout>, program: Program, type: TypeId, retained: boolean): boolean {
         const fields = fieldRun(program, type);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
-            if (part === null || part.view || part.keyword === "Fault") return false;
+            if (part === null || part.keyword === "Fault") return false;
+            if (!field.content.owned() || retained) continue;
             const recursive = this.releasing.group(field.type) !== null;
             if (part.storage() && !part.indirect && !part.block && !part.table && !recursive && part.keyword !== "Binding") return false;
         }

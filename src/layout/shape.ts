@@ -33,18 +33,17 @@ export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || 
 
 export function nativeBlock(kind: Kind): boolean { return kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
-// An inline data record can use a static element policy if it has no hook
-// and each of its fields has an independent value representation.
+// Storage copy and cleanup operate on owned fields only. A record with
+// its own hook also needs a semantic action from the shared release plan.
 export function dataRecord(program: Program, type: TypeId): Type | null {
     if (!ownStruct(program, type) || program.rows.shared(type)) return null;
-    const cleanup = program.rows.cleanup(type);
-    if (cleanup !== null && cleanup.hook !== null) return null;
     let result = new Type(`T${type.position}`);
     const fields = fieldRun(program, type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = fieldAt(program, type, i);
         const item = plainType(program.types.kind(field.type));
-        if (!field.content.owned() || item === null || item.keyword === "Binding" || item.keyword === "Fault" || item.keyword === "void") return null;
+        if (!field.content.owned() || program.types.kind(field.type).same(kindSlice)) continue;
+        if (item === null || item.keyword === "Binding" || item.keyword === "Fault" || item.keyword === "void") return null;
         if (item.storage()) result.retained = true;
     }
     return result;
@@ -54,7 +53,13 @@ export function dataRecord(program: Program, type: TypeId): Type | null {
 // policy. Its representation is still the one used for ordinary calls.
 function elementRecord(program: Program, type: TypeId): Type | null {
     const data = dataRecord(program, type);
-    if (data !== null) return data;
+    if (data !== null) {
+        const cleanup = program.rows.cleanup(type);
+        if (cleanup === null || cleanup.hook === null) return data;
+        let custom = data;
+        custom.policy = type.position;
+        return custom;
+    }
     if (!ownStruct(program, type)) return null;
     let result = new Type(program.rows.shared(type) ? "Owner" : `T${type.position}`);
     result.indirect = program.rows.shared(type);

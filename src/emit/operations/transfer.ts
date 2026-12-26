@@ -1,7 +1,6 @@
 import type { Constant } from "@core/storage/constant";
 import { loan, lend } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
-import type { Slot } from "@core/storage/slot";
 import { kindCallable, kindInterface, kindSlice } from "@types/domains/domains";
 import { movableOnly, storage } from "../../layout/shape.js";
 import type { BodyRows } from "@core/bodies/body";
@@ -33,7 +32,7 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         let value = stable ? new Reference(given.position) : whole(program, given);
         if (target === null || value === null) return null;
         if (stable && is<Reference>(value)) value.constant = true;
-        if (slot !== null && loan(program, rows.slots.at(slot).type, rows.slots.at(slot).content.read())) {
+        if (target.descriptor) {
             if (!is<Reference>(value)) return null;
             value.lend = lend(rows, value);
             return new Assign(move(target), move(value));
@@ -66,8 +65,7 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
             value.retain = is<Copy>(row);
             value.take = !value.retain;
         }
-        if (is<Copy>(row) && is<Reference>(value) && !value.constant && value.fields.count === 0 &&
-            loan(program, result.type, rows.slots.at(new Id<Slot>(value.slot)).content.read())) {
+        if (is<Copy>(row) && is<Reference>(value) && value.descriptor) {
             value.retain = false;
             value.materialize = result.type.position;
         }

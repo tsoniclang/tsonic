@@ -2,7 +2,7 @@ import { kindCallable, kindInterface } from "@types/domains/domains";
 import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { retainedVariant, nativeBlock, storage } from "../../layout/shape.js";
+import { nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -47,7 +47,7 @@ export function stepRelease(program: Program, releasing: Releasing, type: TypeId
 // can put a child on the current work stack.
 export function expand(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>): void {
     const group = releasing.group(type);
-    if (nativeBlock(program.types.kind(type)) || (group === null && retainedVariant(program, type))) {
+    if (nativeBlock(program.types.kind(type))) {
         routine.statements.add(new ReleaseValue(location(place), null, true));
         return;
     }

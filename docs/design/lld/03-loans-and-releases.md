@@ -24,7 +24,11 @@ no explicit check. `EntryStep` uses an entry obtained by `Find`. `ArmStep`
 selects the live payload. `TargetStep` follows a loan. `PayloadStep` follows
 a shared value or guard, with the checked access. For `SharedStep`, use the common
 offset directly where possible. Otherwise switch once on the active arm
-and use its closed field position. A resulting loan holds that location.
+and use its closed field position. A resulting loan holds that location. For loan fields store the same
+descriptor as a loan slot for a read union or a slice. All other loan
+fields hold a typed address. Physical record copy and destruction never
+retain or end the referenced owner's storage. A user hook still follows
+the semantic plan, even in a variant that also has a storage destructor.
 Null, absent and zero-sized storage must
 not create an invalid pointer arithmetic operation.
 

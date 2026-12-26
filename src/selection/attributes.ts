@@ -1,7 +1,7 @@
 import { needsAddress } from "./properties.js";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
-import type { Attribute as Request } from "@program/rows/attributes";
+import { type Attribute as Request, attrField, attrClass, attrRecord, attrParameter, attrConstructor, attrAlign, attrInline, attrDeprecated } from "@program/rows/attributes";
 import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
@@ -34,17 +34,21 @@ function qualified(name: string): string | null {
 }
 
 function build(program: Program, options: CSharpOptions, row: Request, index: uint32 | null): Attribute | null {
+    const core = row.core;
     let name = row.marker;
-    if (row.library) {
+    if (core === null) {
         const owner = options.markers.get(row.marker);
         if (owner === null) return null;
         const target = qualified(owner);
         if (target === null) return null;
         name = target;
-        if (row.place === "constructor") return null;
-        if (row.place === "class" && (options.sites[row.marker] & 8) === 0) return null;
-    } else if (name !== "inline" && name !== "deprecated") return null;
-    if (name === "deprecated" && row.place === "parameter") return null;
+        if (row.place.same(attrConstructor)) return null;
+        if (row.place.same(attrClass) && (options.sites[row.marker] & 8) === 0) return null;
+    } else {
+        if (!core.same(attrInline) && !core.same(attrDeprecated)) return null;
+        name = core.name;
+    }
+    if (name === "deprecated" && row.place.same(attrParameter)) return null;
     let result = new Attribute(index, name);
     for (let i: uint32 = 0; i < row.count; i += 1) {
         const argument = program.attributes.argument(row, i);
@@ -81,7 +85,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, la
         const source = program.rows.classLayout(type);
         if (source === null) continue;
         let index: uint32 | null = null;
-        if (row.place === "field") {
+        if (row.place.same(attrField)) {
             const fields = fieldRun(program, type);
             for (let f: uint32 = 0; f < fields.count; f += 1) {
                 const origin = fieldAt(program, type, f).origin;
@@ -110,14 +114,15 @@ function declarations(program: Program, options: CSharpOptions, row: Request, la
 export function applyAttributes(program: Program, options: CSharpOptions, layout: Layout, tree: mut<Tree>, types: mut<Struct[]>): Refusal | null {
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
-        if (!row.library && row.marker === "align" && row.alignment() === 1) continue;
-        if (row.place === "field" && !row.member.isEmpty) {
+        const core = row.core;
+        if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;
+        if (row.place.same(attrField) && !row.member.isEmpty) {
             return unsupported("CSHARP", "attribute on a structural record member", siteOf(program, row.site));
         }
-        const shape = row.place === "class" || row.place === "field";
+        const shape = row.place.same(attrClass) || row.place.same(attrField);
         const ok = shape ? declarations(program, options, row, layout, tree, types) :
-            row.place !== "record" && methods(program, options, row, tree);
-        if (!ok) return unsupported("CSHARP", "attribute " + row.marker + " on " + row.place, siteOf(program, row.site));
+            !row.place.same(attrRecord) && methods(program, options, row, tree);
+        if (!ok) return unsupported("CSHARP", "attribute " + row.marker + " on " + row.place.name, siteOf(program, row.site));
     }
     return null;
 }

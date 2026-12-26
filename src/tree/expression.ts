@@ -16,6 +16,7 @@ export class Member implements ImplicitlyCopyable {
 }
 
 export class Reference {
+    descriptor: boolean;
     lend: boolean;
     arm: uint32 | null;
     materialize: uint32 | null;
@@ -25,7 +26,7 @@ export class Reference {
     address: boolean;
     take: boolean;
     retain: boolean;
-    constructor(slot: uint32) { this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
+    constructor(slot: uint32) { this.descriptor = false; this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
 }
 
 export class Literal implements ImplicitlyCopyable {

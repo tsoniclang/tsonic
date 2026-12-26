@@ -20,7 +20,9 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             const field = fieldAt(program, id, i);
             const type = field.type;
             let value = armType(program, type);
-            value.address = !field.content.owned();
+            const descriptor = field.content.read() && tagged(program, type);
+            if (descriptor) value = new Type("UnionLoan");
+            value.address = !descriptor && !value.view && !field.content.owned();
             value.erased = value.handle !== "" && layout.releasing.group(type) !== null;
             declaration.fields.add(value);
         }

@@ -149,3 +149,20 @@ export function main(): void {
 }
 `);
 });
+
+test("a record may keep a loan and independently own a text", () => {
+    run(`class View {
+    value: borrow<int32, input>;
+    label: string;
+    constructor(input: int32) { this.value = input; this.label = "ab" + "cd"; }
+    @drop end(this: mut<View>): void {
+        while (this.label !== "abcd" || this.value !== 9) {}
+    }
+}
+export function main(): void {
+    const number: int32 = 9;
+    const record = new View(number);
+    while (record.value !== 9 || record.label !== "abcd") {}
+}
+`);
+});

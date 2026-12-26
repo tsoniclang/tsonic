@@ -1,7 +1,7 @@
 import type { BodyRows } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import { Type } from "../../tree/type.js";
-import { sequenceType, storage } from "../../layout/shape.js";
+import { sequenceType } from "../../layout/shape.js";
 import { armTag } from "../../layout/union.js";
 import type { UnpackList, Unpack } from "@core/operations/parts";
 import { OptionalElement, CollectionCall, Literal, Member, Reference } from "../../tree/expression.js";
@@ -15,9 +15,10 @@ export function unpack(program: Program, rows: BodyRows, operation: Unpack, rout
         const owner = rows.slots.at(operation.value).type;
         if (program.rows.shared(owner)) value.fields.add(new Member("object", owner.position));
         value.fields.add(new Member("f", i));
-        const loan = !rows.slots.at(slot).content.owned();
+        const output = routine.slots[slot.position];
+        const loan = output.mode !== "";
         if (loan) value.fields.add(new Member("Value", null));
-        const install = !loan && storage(program, rows.slots.at(slot).type);
+        const install = !loan && output.type.storage();
         value.take = install;
         let assign = new Assign(slot.position, move(value));
         assign.install = install;

@@ -1,3 +1,4 @@
+import { kindSlice } from "@types/domains/domains";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
@@ -64,9 +65,12 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
         if (!is<FieldStep>(step)) return null;
         if (program.rows.shared(type)) value.fields.add(new Member("object", type.position));
         value.fields.add(new Member("f", step.position));
-        value.address = !fieldAt(program, type, step.position).content.owned();
+        const content = fieldAt(program, type, step.position).content;
+        lent = loan(program, step.type, content.read());
+        value.address = !lent && !content.owned() && !program.types.kind(step.type).same(kindSlice);
         type = step.type;
     }
+    value.descriptor = lent;
     return move(value);
 }
 
