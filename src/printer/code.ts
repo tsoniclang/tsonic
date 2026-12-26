@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -262,7 +262,9 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(decimal(i));
     }
     out.text("| ");
-    if (!row.fails) out.text("Ok(");
+    const effect = row.effect;
+    if (is<TaskStart>(effect)) out.text("tsonic_runtime::task::begin(");
+    else if (!effect) out.text("Ok(");
     out.text(row.path);
     out.text("(");
     if (capture !== null) out.text("_env.cast()");
@@ -271,7 +273,9 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text("a");
         out.text(decimal(i));
     }
-    out.text(row.fails ? ")" : "))");
+    out.text(")");
+    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
+    else if (!effect) out.text(")");
     out.text(", release: tsonic_runtime::function::");
     if (capture === null) out.text("nothing");
     else {
@@ -376,11 +380,12 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch | Wait, propagate: boo
     if (is<Launch>(row)) {
         if (!row.background) out.text("tsonic_runtime::task::begin(");
         expression(out, tree, row.value);
-        if (row.background) out.text(".background(");
-        else if (row.release === 2) out.text(", tsonic_runtime::TryRelease::try_release, ");
-        else out.text(row.release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
-        quote(out, row.place);
-        out.text(").expect(\"application task loop\")");
+        if (row.background) {
+            out.text(".background(");
+            quote(out, row.place);
+            out.text(")");
+        } else taskResult(out, row.release, row.place);
+        out.text(".expect(\"application task loop\")");
     } else if (is<Wait>(row)) {
         if (row.boxed) out.text("Box::pin(");
         expression(out, tree, row.task);
@@ -416,4 +421,11 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
         expression(out, tree, tree.expressions.item(row.parts, i));
     }
     out.text("))");
+}
+
+function taskResult(out: mut<Writer>, release: uint32, place: string): void {
+    if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release, ");
+    else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
+    quote(out, place);
+    out.text(")");
 }

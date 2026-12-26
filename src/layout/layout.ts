@@ -8,7 +8,7 @@ import { Callers, type Reached } from "@program/targets/callers";
 import { Frames } from "@program/targets/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
 import { kindTask, steps, kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
-import type { TypeRow } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -21,6 +21,7 @@ export class Layout {
     readonly boxes: Boxes;
     readonly test: boolean;
     readonly starts: Reached;
+    readonly bodies: BodyList;
     readonly frames: Frames;
     readonly owners: SharedOwners;
     readonly releasing: Releasing;
@@ -42,5 +43,11 @@ export class Layout {
             if (contents.group(new Id<TypeRow>(i)) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         this.releasing = new Releasing(program, bodies, native);
+        this.bodies = move(bodies);
+    }
+
+    // The result stays in the task until claimed or released on close.
+    taskRelease(output: TypeId): uint32 {
+        return this.releasing.throws(output) ? 2 : this.releasing.has(output) ? 1 : 0;
     }
 }

@@ -83,7 +83,22 @@ The future that Rust makes of a body is its **frame**.
 - **What is in it.** Rust decides the state layout. Use `Facts.live` and the loan origins to keep the backing owner, key, cursor and index alive through the last use, including a finalizer reached on close. Preserve a pending exit and its result or error across a suspending finalizer. Keep the frame pinned before creating self-references. Never infer liveness from a raw pointer alone.
 - **Inputs.** A frame outlives the call that makes it, so an input is a value or a raw pointer, never a reference. A reference would need a lifetime in the type of the frame.
 - **An environment** of an arrow is an input like every other, a pointer that only the part before the first wait uses.
-- A function value of an async type gives a task that has been started, because its type has to have one size: `Function<unsafe fn(*mut (), …) -> Task<T>>`. If the function is known, it is called directly and its frame stands in that of the caller.
+- **An async arrow** has an ordinary function value. Its code takes the
+  erased environment and arguments and returns `Result<Task<T>, Failure>`.
+  The adapter casts the environment to the capture struct pointer and
+  passes it to the same `async fn` body form as a named function. It calls
+  `task::begin` on that future with the release of an unclaimed `T`.
+  Registration polls once before returning. A failure of the body is a
+  result of the task, including a failure before the first wait.
+- Each call owns a separate pinned frame. Neither the environment nor its
+  release moves into that frame. The verified capture places are whole
+  at suspension and no continuation, including close, reads them. Only
+  values copied or moved into the body under these rules can survive
+  suspension. Closing a task uses the ordinary close route. Releasing the
+  arrow releases its environment once, independently of its tasks.
+- A direct call immediately followed by a wait can keep its future in the
+  caller's frame when the shared frame analysis allows it. The body
+  number of an arrow follows the instance bodies in `BodyList`.
 
 ## 3. Tasks
 
