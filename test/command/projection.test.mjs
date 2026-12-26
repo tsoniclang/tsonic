@@ -70,3 +70,28 @@ export function pair(x: Pair): borrow<Pair, x> { return x; }`);
     }
 }`);
 });
+
+test("maps and sets copy through the read-only CLR interfaces in enumeration order", () => {
+    const cwd = library(["entries","keys","order"], `
+export function entries(input: owned<Map<string,string>>): Map<string,string> { return move(input); }
+export function keys(input: owned<Set<int32>>): Set<int32> { return move(input); }
+export function order(input: Map<string,int32>): int32 {
+    let n: int32 = 0;
+    for (const entry of input) n = n * 10 + entry.value;
+    return n;
+}`);
+    run(cwd,`using System.Collections.Generic;
+class Probe {
+    static void Main() {
+        IReadOnlyDictionary<string,string> source = new Dictionary<string,string>{{"a","one"},{"b","two"}};
+        Dictionary<string,string> result = Api.entries(source);
+        result["a"] = "new";
+        if (source["a"] != "one" || result["b"] != "two") throw new Exception("aliases");
+        IReadOnlySet<int> keys = new SortedSet<int> { 9, 3 };
+        HashSet<int> copy = Api.keys(keys);
+        if (!copy.Remove(3) || !keys.Contains(3) || copy.Count != 1) throw new Exception("set");
+        var sorted = new SortedDictionary<string,int> { ["b"] = 2, ["a"] = 1 };
+        if (Api.order(sorted) != 12) throw new Exception("input order");
+    }
+}`);
+});

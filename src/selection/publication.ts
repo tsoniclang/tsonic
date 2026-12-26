@@ -11,10 +11,10 @@ import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
-import { kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
+import { kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
-import { managedType, aggregateType, sequenceStorage, sequenceType } from "../layout/shape.js";
+import { managedType, aggregateType, sequenceStorage, sequenceType, tableType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection } from "../tree/publication.js";
@@ -135,6 +135,7 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
             return forms.error(program, input.type, "Pass an owned value with a public CLR representation.");
         }
         if (slice) { row.inputs.add(field); continue; }
+        if (field.type.table && !input.content.mutable()) field.native = field.spelling;
         if (input.content.mutable()) {
             if (waits) {
                 if (!instance.form.waits || !completesInline(instance.code)) {
@@ -226,6 +227,11 @@ class Forms {
         for (const row of this.rows) if (row.slot.conversion === name) return row.slot;
         if (!this.active.add(id.position)) return null;
         const kind = program.types.kind(id);
+        if (kind.same(kindMap) || kind.same(kindSet)) {
+            const value = this.table(shapes, id, name);
+            this.active.remove(id.position);
+            return value;
+        }
         const array = kind.same(kindArray) || kind.same(kindList);
         if (!array && !tagged(program, id) && !ownStruct(program, id)) return null;
         const type = array ? sequenceType(shapes, id) : aggregateType(shapes, id);
@@ -253,6 +259,28 @@ class Forms {
             slot = this.rows[this.rows.count - 1].slot;
         }
         this.active.remove(id.position);
+        return slot;
+    }
+
+    private table(this: mut<Forms>, shapes: Shapes, id: TypeId, name: string): Transport | null {
+        const program: borrow<Program> = shapes.program;
+        const type = tableType(shapes, id);
+        if (type === null) return null;
+        const key = this.select(shapes, program.types.argument(id, 0));
+        if (key === null || key.native === "void" || key.native.endsWith("?")) return null;
+        const set = program.types.kind(id).same(kindSet);
+        const value = set ? null : this.select(shapes, program.types.argument(id, 1));
+        if (!set && (value === null || value.native === "void")) return null;
+        const args = "<" + key.native + (value === null ? "" : ", " + value.native) + ">";
+        const ns = "global::System.Collections.Generic.";
+        let slot = new Transport(type, type, 0, ns + (set ? "HashSet" : "Dictionary") + args);
+        slot.spelling = ns + (set ? "IReadOnlySet" : "IReadOnlyDictionary") + args;
+        slot.exportOnly = key.exportOnly || (value !== null && value.exportOnly);
+        slot.conversion = name;
+        let shape = new Projection(slot);
+        shape.fields.add(key);
+        if (value !== null) shape.fields.add(value);
+        this.rows.add(move(shape));
         return slot;
     }
 

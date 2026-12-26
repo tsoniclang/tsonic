@@ -159,7 +159,7 @@ this list against the checkout in both directions.
         async.ts
         attribute.ts
         code.ts
-        line.ts (not written yet)
+        collections.ts
         module.ts
         names.ts (not written yet)
         native.ts
