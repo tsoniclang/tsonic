@@ -308,7 +308,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `modules/forms` | `classes.json`, `constant-forms.json`, `declarations.json`, `declared.json`, `imports.json`, `signatures.json`, `target-declarations.json`, `types.json`, `values.json` |
 | `modules/names` | `aliases.json`, `all-names.json`, `binding.json`, `block-scopes.json`, `double-names.json`, `forwarded-exports.json`, `language-names.json`, `locals.json`, `missing-names.json`, `namespaces.json`, `resolution.json` |
 | `modules/projects` | `bindings.json`, `entries.json`, `files.json`, `inputs.json`, `modules.json`, `packages.json`, `partial.json`, `reader.json`, `settings.json`, `structure.json` |
-| `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `destination-interval.json`, `domains.json`, `floats.json` |
+| `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `destination-interval.json`, `domains.json`, `floats.json`, `small-floats.json` |
 | `numbers/expressions` | `arithmetic.json`, `core.json`, `literals.json`, `peers.json`, `power.json`, `steps.json`, `updates.json` |
 | `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
 | `numbers/integers` | `bit-operands.json`, `operators.json`, `oracle.json`, `ranges.json`, `unsigned-shift.json` |
