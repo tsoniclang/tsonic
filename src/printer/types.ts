@@ -15,6 +15,12 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         out.text("]");
         return;
     }
+    if (type.name === "slice" && inner !== null) {
+        out.text("[");
+        printType(out, tree, tree.types.at(inner));
+        out.text("]");
+        return;
+    }
     out.text(type.name);
     if (inner === null) return;
     const generic = type.name === "Vec" || type.name === "Option";

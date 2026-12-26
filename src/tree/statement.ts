@@ -160,7 +160,7 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export type Statement = Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.
@@ -203,5 +203,18 @@ export class Finalized implements ImplicitlyCopyable {
         this.finalizer = finalizer;
         this.routes = routes;
         this.completes = completes;
+    }
+}
+
+// Destructuring assignment evaluates the call once before filling either place.
+export class Pair implements ImplicitlyCopyable {
+    readonly first: Id<Binding>;
+    readonly second: Id<Binding>;
+    readonly value: Id<Expression>;
+
+    constructor(first: Id<Binding>, second: Id<Binding>, value: Id<Expression>) {
+        this.first = first;
+        this.second = second;
+        this.value = value;
     }
 }

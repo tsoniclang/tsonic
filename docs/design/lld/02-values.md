@@ -160,8 +160,8 @@ A list is `Vec<T>`. A slice is always a loan in the checked program, and has the
 | `add` | `list::add` checks growth before `push` |
 | `reserve(n)` | For `n > capacity` call `reserve(n - len)` once. The request is total room and the count does not change. |
 | `insert(i, x)` | `insert`. Core has the check `i <= count` before it. |
-| append of a `Slice<T>` | `append_copies` of the runtime: `extend_from_slice` |
-| append of an owned list or array | `append_all` of the runtime: moves the block of elements at once |
+| append of a `Slice<T>` | `spread_slice` of the runtime: `extend_from_slice` |
+| append of an owned list or array | `spread_list` and `spread_array` of the runtime: moves the block of elements at once |
 | a literal with `...`, such as `[a, ...b, c]` | a list with room for all parts whose count is known, then the operations above in the written order |
 | `pop` | `pop()` |
 | `remove(i)` | the check, then `remove(i)`, which moves the later elements down |

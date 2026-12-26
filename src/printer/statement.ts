@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -56,6 +56,9 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Store>(row)) {
         expression(out, tree, row.place);
         out.text(" = ");
+        expression(out, tree, row.value);
+    } else if (is<Pair>(row)) {
+        pair(out, tree, row);
         expression(out, tree, row.value);
     } else if (is<Assign>(row)) {
         out.text(binding(tree, row.target));
@@ -138,7 +141,8 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     if (id !== null) {
         const action = tree.statementAt(id);
         if (row.failed.count === 0 && (!row.fallible || out.handler === "")) statement(out, tree, action);
-        else if (is<Assign>(action) || is<Evaluate>(action)) {
+        else if (is<Assign>(action) || is<Pair>(action) || is<Evaluate>(action)) {
+            if (is<Pair>(action)) pair(out, tree, action);
             if (is<Assign>(action)) {
                 out.text(binding(tree, action.target));
                 out.text(tree.bindings.at(action.target).manual ? ".write(" : " = ");
@@ -337,4 +341,12 @@ function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
+    out.text("(");
+    out.text(binding(tree, row.first));
+    out.text(", ");
+    out.text(binding(tree, row.second));
+    out.text(") = ");
 }

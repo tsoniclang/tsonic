@@ -243,3 +243,31 @@ test("widening a nullable union maps every source payload once", () => {
     assert.match(code, /Some\(payload\) => Some\(crate::tsonic_types::Union_\d+::Arm\d+\(payload\)\)/);
     assert.match(code, /None => None/);
 });
+
+test("remove and exchange pass their call sites and propagate errors", () => {
+    const { project, diagnostic } = emit(`
+        export function change(n: uint32): int32 {
+            let items: int32[] = [1, 2, 3];
+            items.insert(0, 0);
+            items.exchange(0, n);
+            return items.remove(n);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /list::insert\(/);
+    assert.match(code, /list::exchange\(.*"main.ts:\d+:\d+"\)\?/);
+    assert.match(code, /list::remove\(.*"main.ts:\d+:\d+"\)\?/);
+});
+
+test("one split supplies two slice variables", () => {
+    const { project, diagnostic } = emit(`
+        export function lengths(at: uint32): uint32 {
+            const pages: int32[] = [1, 2, 3];
+            const [first, last] = pages.split(at);
+            return first.count + last.count;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/slice::split\(/g)?.length, 1);
+    assert.match(code, /\*const \[i32\]/);
+});

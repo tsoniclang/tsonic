@@ -47,10 +47,12 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         return new Assign(frame.name(slot), made);
     }
     if (is<BuiltInTarget>(target)) {
-        const name = listFunction(target.operation);
+        const name = listFunction(program, code, row, target);
         if (name === null) return null;
+        const fails = target.operation.fails(row.inputs.count);
+        if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
         const values = tree.expressions.run(args);
-        const call = tree.expressions.add(new Builtin(name, values, false));
+        const call = tree.expressions.add(new Builtin(name, values, fails));
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
         return new Assign(frame.name(slot), call);

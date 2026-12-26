@@ -8,6 +8,7 @@ import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
+import { Split } from "@core/operations/split";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
 import { is, move, type owned, type mut, type uint32 } from "@platform/core";
@@ -23,7 +24,7 @@ import type { Ending } from "./releases/ending.js";
 import { call } from "./operations/call.js";
 import { compute } from "./operations/compute.js";
 import { transfer } from "./operations/transfer.js";
-import { bound } from "./operations/list.js";
+import { bound, split } from "./operations/list.js";
 import { array } from "./values/array.js";
 import { test, widen } from "./values/union.js";
 import { join } from "./values/text.js";
@@ -94,6 +95,7 @@ export class Writer {
             if (fields === null) return null;
             return new Construction(this.frame.name(op.result), structPath(op.type), fields.count === 0);
         }
+        if (is<Split>(op)) return split(tree, this.frame, program, code, id);
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);
         if (is<ArrayBuild>(op) || is<ArrayFill>(op)) return array(tree, this.frame, program, code, op);
         if (is<Test>(op)) return test(tree, this.frame, program, code, op);

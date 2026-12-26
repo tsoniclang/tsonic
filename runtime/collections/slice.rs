@@ -36,3 +36,55 @@ mod tests {
         assert!(part(&[1], 0, 2, "p").is_err());
     }
 }
+
+pub fn length<T>(items: &[T]) -> u32 { list::count(items.len()) }
+pub fn whole<T>(items: &[T]) -> *const [T] { items }
+pub fn whole_mut<T>(items: &mut [T]) -> *mut [T] { items }
+
+pub fn from<'a, T>(items: &'a [T], start: u32, place: &'static str) -> Result<&'a [T], Failure> {
+    part(items, start, length(items), place)
+}
+
+pub fn from_mut<'a, T>(items: &'a mut [T], start: u32, place: &'static str) -> Result<&'a mut [T], Failure> {
+    let end = length(items);
+    part_mut(items, start, end, place)
+}
+
+pub fn split<T>(items: &[T], at: u32, place: &'static str) -> Result<(*const [T], *const [T]), Failure> {
+    split_check(at, length(items), place)?;
+    Ok(halves(items, at))
+}
+
+pub fn split_mut<T>(items: &mut [T], at: u32, place: &'static str) -> Result<(*mut [T], *mut [T]), Failure> {
+    split_check(at, length(items), place)?;
+    Ok(halves_mut(items, at))
+}
+
+pub fn halves<T>(items: &[T], at: u32) -> (*const [T], *const [T]) {
+    let (left, right) = items.split_at(at as usize);
+    (left, right)
+}
+
+pub fn halves_mut<T>(items: &mut [T], at: u32) -> (*mut [T], *mut [T]) {
+    let (left, right) = items.split_at_mut(at as usize);
+    (left, right)
+}
+
+#[cfg(test)]
+mod views {
+    use super::*;
+
+    #[test]
+    fn split_retains_two_disjoint_mutable_regions() {
+        let mut source = [1, 2, 3];
+        let (a, b) = split_mut(&mut source, 1, "p").unwrap();
+        // SAFETY: neither region overlaps the other and the array remains in place.
+        unsafe {
+            (&mut *a)[0] = 4;
+            (&mut *b)[1] = 6;
+        }
+        assert_eq!(source, [4, 2, 6]);
+        assert!(split(&source, 3, "p").is_ok());
+        assert!(split(&source, 4, "p").is_err());
+    }
+}

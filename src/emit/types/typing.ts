@@ -1,7 +1,7 @@
 import type { mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindList } from "@types/domains/domains";
+import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
@@ -23,9 +23,10 @@ export function valueType(tree: mut<Tree>, program: Program, id: TypeId): Type |
         return new Type("Option", tree.types.add(payload), null);
     }
     if (program.rows.fieldsOf(id) !== null) return new Type(structPath(id), null, null);
-    if (!kind.same(kindList) && !kind.same(kindArray)) return scalarType(kind);
+    if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return scalarType(kind);
     const item = valueType(tree, program, program.types.argument(id, 0));
     if (item === null) return null;
+    if (kind.same(kindSlice)) return new Type("slice", tree.types.add(item), null);
     if (kind.same(kindArray)) {
         const size = program.types.size(program.types.extent(id));
         if (size === null) return null;

@@ -19,7 +19,7 @@ import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
 import { Exits } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
-import { Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
+import { Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { keptStorage } from "../slots/space.js";
 import { Frame } from "../frame/frame.js";
@@ -116,7 +116,7 @@ export class Ending {
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
         const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
-        const fallible = code.facts.operations.at(id).fails && (is<Assign>(statement) || is<Evaluate>(statement));
+        const fallible = code.facts.operations.at(id).fails && (is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
         if (previous === 0 && !this.needed(id) && !fallible && !leaves) return statement;
         let before = new IdList<Statement>();
         if (!this.list(tree, program, code, previous, before)) return null;
@@ -128,7 +128,7 @@ export class Ending {
         if (failed === null) return null;
         const handler = failure.to;
         if (fallible && handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));
-        if (failed.count() !== 0 && !is<Assign>(statement) && !is<Evaluate>(statement)) return null;
+        if (failed.count() !== 0 && !is<Assign>(statement) && !is<Pair>(statement) && !is<Evaluate>(statement)) return null;
         if (leaves) for (let i: uint32 = 0; i < ends.count(); i += 1) before.append(ends.at(i));
         const first = tree.block(before);
         const last = leaves ? null : tree.block(ends);
