@@ -285,3 +285,19 @@ test("a native constant is a path expression", () => {
     assert.match(root, /native::answer\b/);
     assert.doesNotMatch(root, /native::answer\(/);
 });
+
+test("a closed record of integers meets a native static bound", () => {
+    const edge = input("edge", "export declare function size<T>(): int32;");
+    const facts = { fails: false, thread: "any", requires: "nothing", types: [{ takes: "plain" }], inputs: [] };
+    edge.named = [{ name: "size", id: "edge#size", facts }];
+    const entry = input("entry", 'import { size } from "./edge"; export function bytes(): int32 { return size<{ n: int32 }>(); }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkInstance(options, 0, "native::size");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "none", false);
+    api.linkActual(options, 0, 0, "'static");
+    assert.equal(api.emitRust(checked.program, options).diagnostic, null);
+});

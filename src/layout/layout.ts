@@ -25,6 +25,9 @@ export class Layout {
     private readonly loans: Uint32Vector;
     carriesLoan(type: TypeId): boolean { return this.loans.at(type.position) !== 0; }
 
+    private readonly local: Uint32Vector;
+    independent(type: TypeId): boolean { return this.local.at(type.position) === 0; }
+
     private readonly slices: Uint32Vector;
     sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
 
@@ -54,6 +57,7 @@ export class Layout {
         this.frames = new Frames(program, bodies);
         this.owners = new SharedOwners(program, bodies);
         const contents = new TypeContents(program);
+        let local = zeros(program.types.count());
         let loans = zeros(program.types.count());
         let native = zeros(program.types.count());
         // Unlock and make a last-owner transition at the exact planned edge,
@@ -62,8 +66,16 @@ export class Layout {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
             if (contents.reads(type) || contents.changes(type)) loans.replace(i, 1);
-            if (contents.group(new Id<TypeRow>(i)) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
+            // A native lifetime bound needs a proof even for an erased
+            // pointer. An external type can supply its own explicit marker.
+            const row = program.rows.classLayout(type);
+            if (loans.at(i) !== 0 || contents.functions(type) || contents.interfaces(type) ||
+                (row !== null && row.form.external !== null) || kind.same(kindSlice) ||
+                kind.same(kindTask) || steps(kind)) local.replace(i, 1);
+            if (contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
+        contents.named().spread(local);
+        this.local = move(local);
         this.loans = move(loans);
         this.releasing = new Releasing(program, bodies, native);
         this.bodies = move(bodies);

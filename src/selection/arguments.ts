@@ -92,8 +92,9 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         }
         return program.copies(type);
     }
+    if (trait === "'static") return layout.independent(type);
     const primitive = kind.numeric() || kind.same(kindBoolean);
-    if (trait === "core::marker::Send" || trait === "core::marker::Sync" || trait === "'static") {
+    if (trait === "core::marker::Send" || trait === "core::marker::Sync") {
         return primitive || kind.same(kindString);
     }
     return false;

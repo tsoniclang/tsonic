@@ -529,3 +529,10 @@ At a closed call replace it with the conversion for that argument. A
 temporary Rust String can satisfy a shared reference during the call.
 Refuse a returned loan into that temporary, a mutable reference to it
 or a slice requiring storage conversion.
+
+For a Rust `'static` argument check the closed value and its named
+components using the shared TypeContents graph. An ordinary owned
+record of numbers qualifies. Loans, slices, opaque callbacks, interface
+values, suspended frames and unproven native storage block this proof.
+An explicit native marker can establish the bound on the external type.
+Check Send and Sync independently of the lifetime.
