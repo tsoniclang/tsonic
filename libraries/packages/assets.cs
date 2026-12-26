@@ -65,7 +65,8 @@ public static class backend_libraries_packages_assets
             Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"), Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "node_modules"), text,
             ..data.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(row => Name(row, "FullPath")), "",
             ..data.GetProperty("Items").GetProperty("ProjectReference").EnumerateArray()
-                .Where(row => !Name(row, "ReferenceOutputAssembly").Equals("false", StringComparison.OrdinalIgnoreCase))
+                .Where(row => !row.TryGetProperty("ReferenceOutputAssembly", out var flag) ||
+                    !string.Equals(flag.GetString(), "false", StringComparison.OrdinalIgnoreCase))
                 .Select(row => Name(row, "FullPath"))];
     }
 
