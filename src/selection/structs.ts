@@ -1,7 +1,8 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { InstanceKey, ClosureKey } from "@core/storage/key";
+import { InterfaceBuild } from "@core/operations/build";
+import type { DeliveryKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import type { BodyRows } from "@core/bodies/body";
 import { BodyList } from "@program/rows/body-list";
 import { Operands } from "@program/rows/operands";
@@ -12,15 +13,18 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { onlyArm, tagged } from "../layout/union.js";
-import { kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindInterface, kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Collect types only for emitted routines. A queue permits mutually recursive layouts.
 export class OutputStructs {
     types: IdList<TypeRow>;
+    deliveries: IdList<DeliveryKey>;
     private known: Uint32Vector;
 
     constructor(program: Program, reach: Reach) {
+        this.deliveries = new IdList<DeliveryKey>();
+        let seen = zeros(program.rows.deliveries.count());
         this.types = new IdList<TypeRow>();
         this.known = zeros(program.types.count());
         const bodies = new BodyList(program);
@@ -37,7 +41,13 @@ export class OutputStructs {
             for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {
                 const id = new Id<OperationRow>(j);
                 if (!code.facts.operations.at(id).reached) continue;
-                operands.read(rows, rows.operations.at(id).operation);
+                const op = rows.operations.at(id).operation;
+                if (is<InterfaceBuild>(op) && seen.at(op.delivery.position) === 0) {
+                    this.deliveries.append(op.delivery);
+                    seen.replace(op.delivery.position, 1);
+                    this.add(program, program.rows.deliveries.at(op.delivery).concrete);
+                }
+                operands.read(rows, op);
                 for (let k: uint32 = 0; k < operands.values.count(); k += 1) {
                     const value = program.rows.constants.at(operands.values.at(k));
                     if (is<CallableConstant>(value)) this.add(program, value.type);
@@ -83,6 +93,6 @@ export class OutputStructs {
         }
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
-        if (program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
+        if (program.types.kind(id).same(kindInterface) || program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
     }
 }

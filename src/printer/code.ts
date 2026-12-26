@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Captured>(row)) functionValue(out, tree, row.entry, row);
+    if (is<Dispatch>(row)) dispatch(out, tree, row, propagate);
+    else if (is<Captured>(row)) functionValue(out, tree, row.entry, row);
     else if (is<FunctionValue>(row)) functionValue(out, tree, row, null);
     else if (is<Indirect>(row)) indirect(out, tree, row, propagate);
     else if (is<Remap>(row)) remap(out, tree, row);
@@ -259,6 +260,21 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(") }");
+    if (!row.fails) out.text(".expect(\"verified infallible call\")");
+    else if (propagate) out.text("?");
+}
+
+function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
+    out.text("(");
+    expression(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text(").call_");
+    out.text(decimal(row.position));
+    out.text("(");
+    for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
+        if (i !== 1) out.text(", ");
+        expression(out, tree, tree.expressions.item(row.inputs, i));
+    }
+    out.text(")");
     if (!row.fails) out.text(".expect(\"verified infallible call\")");
     else if (propagate) out.text("?");
 }

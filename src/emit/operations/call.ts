@@ -10,13 +10,13 @@ import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction } from "./list.js";
 import { builtError } from "@types/builtins/operations";
-import { ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
+import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { externalName, functionName } from "../../selection/names.js";
-import { Indirect, Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Dispatch, Indirect, Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -29,19 +29,8 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
-    let args = new IdList<Expression>();
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        const input = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, i));
-        const value = taken(tree, frame, program, input);
-        if (value === null) return null;
-        if (is<Id<Slot>>(input)) {
-            const slot = code.body.rows.slots.at(input);
-            if (pointer(program, slot.type, slot.content)) {
-                const place = tree.expressions.add(new Load(value));
-                args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
-            } else args.append(value);
-        } else args.append(value);
-    }
+    let args = argumentsOf(tree, ending, program, code, row);
+    if (args === null) return null;
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
         const slot = row.result;
         if (slot === null) return null;
@@ -64,6 +53,13 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
         return new Assign(frame.name(slot), call);
+    }
+    if (is<SlotTarget>(target)) {
+        if (row.inputs.count === 0) return null;
+        const run = tree.expressions.run(args);
+        const result = tree.expressions.add(new Dispatch(target.position, run, code.facts.operations.at(id).fails));
+        const slot = row.result;
+        return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
     if (is<ValueTarget>(target)) {
         const callee = target.callee;
@@ -102,4 +98,22 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     const result = row.result;
     if (result === null) return new Evaluate(invocation);
     return new Assign(frame.name(result), invocation);
+}
+
+function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, row: Call): IdList<Expression> | null {
+    const frame = ending.frame;
+    let args = new IdList<Expression>();
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, i));
+        const value = taken(tree, frame, program, input);
+        if (value === null) return null;
+        if (is<Id<Slot>>(input)) {
+            const slot = code.body.rows.slots.at(input);
+            if (pointer(program, slot.type, slot.content)) {
+                const place = tree.expressions.add(new Load(value));
+                args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
+            } else args.append(value);
+        } else args.append(value);
+    }
+    return move(args);
 }

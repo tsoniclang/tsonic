@@ -1,6 +1,6 @@
 import type { mut, uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import type { Struct } from "../tree/item.js";
+import type { Struct, Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { block } from "./statement.js";
 import { printType } from "./types.js";
@@ -38,5 +38,60 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(" { fn release(mut self) ");
         block(out, tree, release);
         out.text(" }");
+    }
+}
+
+function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32): void {
+    const item = tree.methods.at(tree.methods.item(row.methods, i));
+    out.line();
+    out.text("fn call_");
+    out.text(decimal(i));
+    out.text(item.changes ? "(&mut self" : "(&self");
+    for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
+        out.text(", a");
+        out.text(decimal(n));
+        out.text(": ");
+        printType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
+    }
+    out.text(") -> Result<");
+    printType(out, tree, item.result);
+    out.text(", tsonic_runtime::Failure>");
+    if (row.concrete === null) {
+        out.text(";");
+        return;
+    }
+    out.text(item.fails ? " { " : " { Ok(");
+    out.text(item.path);
+    out.text("(self");
+    for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
+        out.text(", a");
+        out.text(decimal(n));
+    }
+    out.text(item.fails ? ") }" : ")) }");
+}
+
+export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
+    const type = row.concrete;
+    out.text(type === null ? "pub trait " : "impl ");
+    out.text(row.name);
+    if (type !== null) {
+        out.text(" for ");
+        printType(out, tree, type);
+    }
+    out.text(" {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i);
+    out.line();
+    out.text("fn end(self: Box<Self>)");
+    if (type === null) out.text(";");
+    else out.text(row.releases ? " { tsonic_runtime::Release::release(*self) }" : " {}");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+    if (type === null) {
+        out.line();
+        out.text("impl tsonic_runtime::Release for Box<dyn ");
+        out.text(row.name);
+        out.text("> { fn release(self) { self.end() } }");
     }
 }

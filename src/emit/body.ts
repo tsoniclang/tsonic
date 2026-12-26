@@ -4,7 +4,8 @@ import { passage } from "./control/finalizer.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { Closures } from "./operations/closure.js";
-import { ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
+import { view } from "./values/view.js";
+import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
@@ -109,6 +110,7 @@ export class Writer {
             if (fields === null) return null;
             return new Construction(this.frame.name(op.result), structPath(op.type), fields.count === 0);
         }
+        if (is<InterfaceBuild>(op)) return view(tree, this.frame, program, code, op);
         if (is<ClosureBuild>(op)) return this.closures.make(tree, program, code, id);
         if (is<Split>(op)) return split(tree, this.frame, program, code, id);
         if (is<Find>(op)) return find(tree, this.frame, program, code, id);

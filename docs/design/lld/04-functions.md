@@ -196,25 +196,33 @@ Each function type of the output has a name in `tsonic_types.rs`:
 
 ## 7. Interface values
 
-Each interface that is used as a type has a trait in its module, and each class that is seen through it an impl:
+A reachable interface has a Rust trait in `tsonic_types`. A reachable
+`Delivery` supplies one implementation per concrete type. Its functions
+are in slot order. The first delivery gives the signatures. The adapters
+accept references for the duration of the call and wrap infallible
+results in `Ok`. The following example uses an infallible cleanup.
 
-    pub trait Shape {
-        unsafe fn area(&self) -> Result<f64, Failure>;
-        unsafe fn grow(&mut self, by: f64) -> Result<(), Failure>;
-        unsafe fn end(&mut self) -> Result<(), Failure>;
+    pub trait View_1 {
+        fn call_0(&self) -> Result<f64, Failure>;
+        fn call_1(&mut self, by: f64) -> Result<(), Failure>;
+        fn end(self: Box<Self>);
     }
-    impl Shape for Circle {
-        unsafe fn area(&self) -> Result<f64, Failure> { Ok(Circle::area(self)) }
-        unsafe fn grow(&mut self, by: f64) -> Result<(), Failure> { Circle::grow(self, by) }
-        unsafe fn end(&mut self) -> Result<(), Failure> { Circle::release(take(&raw mut *self)) }
+    impl View_1 for Circle {
+        fn call_0(&self) -> Result<f64, Failure> { Ok(area(self)) }
+        fn call_1(&mut self, by: f64) -> Result<(), Failure> { grow(self, by) }
+        fn end(self: Box<Self>) { tsonic_runtime::Release::release(*self) }
     }
 
-- **A value** is `*mut dyn Shape`, and a loan for reading `*const dyn Shape`. As an input it is `&dyn Shape`. Here the receiver is a reference for the time of one call, which is what rule G2 of part 3 allows, so the native form fits.
-- **A call** is `(&*x).area()?`. A function that the program calls directly on a class does not go through the trait.
-- **The names** of the functions are those of the interface, with a number if the class has another function with this name. `delivery` of `Program` gives the pairs. The trait has only functions that the interface asks for, `end`, and `step` if the interface is part of a group.
-- **An owned value** has its object in a block. `end_object` of the runtime reads the size from the value, calls `end` and gives the block back, also if `end` fails.
-- **A loan for reading** can be made from a place of a class without a block: `&raw const circle as *const dyn Shape`. It can leave the function, also as an arm of a union.
-- `mut<Shape>` is a pointer to the variable with the owned value, because another class can be stored there.
+- An owned interface uses `Box<dyn View_1>`. The consuming `end` method
+  lets Rust free the correct allocation even when the object is zero
+  sized. No code must recover the layout from an erased pointer.
+- A read loan uses `*const dyn View_1` in storage and a reference during
+  a call. A concrete read loan coerces without allocation. The static
+  bound on the erased concrete type does not extend the loan.
+- A mutable loan refers to the variable containing the box, so it can
+  replace the implementation. A direct class call bypasses the trait.
+- A fallible end needs the error route of part 3. Until then return
+  `RUST_UNSUPPORTED` for such a delivery.
 - **From a slice.** A slice as `Indexed<T>` has no object of a fixed size, and `dyn` needs one. If `delivery` has a slice for an interface type, the type is an enum with two arms, `Object(*const dyn …)` and `Slice(*const [T])`, and a call is a `match`. Only the interface types with such a delivery have this form.
 - **An interface without a class** has no value. The trait exists without an impl, and Rust accepts calls through it.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.

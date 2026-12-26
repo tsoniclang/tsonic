@@ -285,3 +285,34 @@ test("positions are retained and text slicing passes the source location", () =>
     assert.match(code, /position::find\(/);
     assert.match(code, /position::tail\(.*"main.ts:\d+:\d+"\)\?/);
 });
+
+test("a borrowed interface dispatches through its delivery without boxing the receiver", () => {
+    const { project, diagnostic } = emit(`
+interface Read { number(): int32; }
+class Value implements Read {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    number(): int32 { return this.n; }
+}
+function use(value: Read): int32 { return value.number(); }
+export function next(n: int32): int32 { return use(new Value(n)); }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /pub trait View_\d+/);
+    assert.match(code, /impl View_\d+ for /);
+    assert.match(code, /\.call_0\(\)/);
+    assert.doesNotMatch(code, /Box::new\(/);
+});
+
+test("a nonescaping arrow passes its captured value through frame storage", () => {
+    const { project, diagnostic } = emit(`
+function apply(f: (x: int32) => int32, x: int32): int32 { return f(x); }
+export function add(n: int32, x: int32): int32 {
+    const f = (i: int32): int32 => n + i;
+    return apply(f, x);
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /Space::<Captures_/);
+    assert.match(code, /function::end::<Captures_/);
+});

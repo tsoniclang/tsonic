@@ -54,7 +54,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         step.ts               which types are released by steps (not written yet)
         thread.ts             how the owners of a Shared are counted (not written yet)
         union.ts              when a union is an Option, and the arms of its enum
-        view.ts               the classes behind each interface (not written yet)
+        view.ts               the classes behind each interface
       selection/              what is emitted, into which file, under which name
         arguments.ts          native class arguments, release plans and bounds at the use (not written yet)
         closures.ts           the names of the arrows and of their environments (not written yet)
@@ -121,7 +121,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         types/                native types, function values and interfaces
           arrow.ts              the code of an arrow
           environment.ts        the struct of what an arrow has captured, and its two ends
-          interface.ts          the trait of an interface and its impl for each class (not written yet)
+          interface.ts          the trait of an interface and its impl for each class
           struct.ts             the struct of a class or a record with its release
           typing.ts             the type of Rust for a value, a loan, an input and a function value
           variant.ts            the enum of a union, its loan, and the ways between two unions
@@ -136,7 +136,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           text.ts               texts from parts, operations on texts
           union.ts              tests of an arm, a value in a wider union
           unknown.ts            operations of Unknown (not written yet)
-          view.ts               interface values (not written yet)
+          view.ts               interface values
       project/                from modules to files
         emission.ts           the order of the steps, and the result
         files.ts              a generated file

@@ -4,7 +4,7 @@ import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
 import type { Expression, Initializer, Tag } from "./expression.js";
-import type { Item, Variant } from "./item.js";
+import type { Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import type { Statement } from "./statement.js";
@@ -19,6 +19,7 @@ export class Tree {
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
+    methods: Rows<TraitMethod>;
     variants: Rows<Variant>;
     tags: Rows<Tag>;
 
@@ -30,6 +31,7 @@ export class Tree {
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
+        this.methods = new Rows<TraitMethod>();
         this.variants = new Rows<Variant>();
         this.tags = new Rows<Tag>();
     }

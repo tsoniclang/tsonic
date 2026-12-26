@@ -3,7 +3,9 @@ import type { borrow, mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
-import { kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { concat } from "../../platform/format.js";
+import { viewPath } from "../../layout/view.js";
+import { kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
@@ -35,6 +37,7 @@ function resource(forms: Forms, id: TypeId): string | null {
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const kind = program.types.kind(id);
+    if (kind.same(kindInterface)) return new Type(concat("Box<dyn ", concat(viewPath(id), ">")), null, null, null);
     if (kind.same(kindCallable)) return new Type(arrowPath(id), null, null, null);
     if (tagged(program, id)) {
         const choice = new Type(unionPath(id), null, null, null);
@@ -76,6 +79,11 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
 }
 
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
+    if (mode.read() && forms.program.types.kind(id).same(kindInterface)) {
+        const name = viewPath(id);
+        const spelling = input ? concat("&(dyn ", concat(name, " + 'static)")) : concat("*const dyn ", name);
+        return new Type(spelling, null, null, null);
+    }
     const type = valueType(tree, forms, id);
     if (type === null || !pointer(forms.program, id, mode)) return type;
     if (input) return new Type(mode.mutable() ? "&mut" : "&", tree.types.add(type), null, null);

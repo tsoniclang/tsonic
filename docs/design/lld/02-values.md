@@ -38,7 +38,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `T \| null` | `Option<T>` | the same |
 | other unions | a generated `enum` | the same |
 | function | `Function<F>` of the runtime: two pointers, environment and code | `Box<dyn FnMut>`, `&mut dyn FnMut` |
-| interface | `*mut dyn Shape` with a generated trait | `Box<dyn Shape>`, `&dyn Shape` |
+| interface | `Box<dyn Shape>` with a generated trait | `Box<dyn Shape>`, `&dyn Shape` |
 | `null` alone | `()`. A slot of this type has no variable. | the same |
 | `void` as a result | no result | the same |
 | `never` | `Infallible` inside of another type. A function that gives it has the result `!`, or `Result<Infallible, Failure>` if it can fail. A read of such a place is `match *p {}`, behind which Rust knows that nothing follows. | the same |

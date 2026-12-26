@@ -17,7 +17,8 @@ import { Struct } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
-import { kindCallable, kindMap } from "@types/domains/domains";
+import { trait } from "./interface.js";
+import { kindInterface, kindCallable, kindMap } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, contentType } from "./typing.js";
@@ -28,6 +29,10 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
     let tree = new Tree();
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
+        if (program.types.kind(type).same(kindInterface)) {
+            if (!trait(tree, typesOf, type, structs.deliveries)) return unsupported("RUST", "interface delivery", null);
+            continue;
+        }
         if (program.types.kind(type).same(kindCallable)) {
             if (!arrow(tree, typesOf, type)) return unsupported("RUST", "function signature", null);
             continue;
