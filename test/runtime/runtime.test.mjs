@@ -51,6 +51,10 @@ class Probe
         list.End();
         list.Reserve(2);
         if (!list.HasStorage || list.Count() != 0) throw new Exception();
+        list.End();
+        if (list.HasStorage || list.Count() != 0) throw new Exception();
+        list.End();
+        list.Reserve(2);
         list.Add(3);
         list.Insert(0, 4);
         list.Reserve(1024);

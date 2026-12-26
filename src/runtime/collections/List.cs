@@ -97,7 +97,11 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
 
     internal void End()
     {
-        if (!HasStorage) return;
+        if (HasStorage) EndStorage();
+    }
+
+    private void EndStorage()
+    {
         try { Clear(); }
         finally
         {

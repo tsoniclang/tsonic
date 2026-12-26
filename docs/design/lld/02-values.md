@@ -266,8 +266,10 @@ the view directly. No view owns or frees its backing block.
   elements without copying ownership or running hooks. Reallocation
   invalidates old addresses. Initialize reserved slots before increasing
   the live count. Keep initial counted construction zeroed for cleanup
-  of a partially filled result. `clear` retains
-  capacity. `resize` shrinks from the end or gives each new place an
+  of a partially filled result. `clear` retains capacity. Test for a
+  backing allocation before entering list cleanup. A moved list has none.
+  A reserved empty list still releases its allocation in the same finally
+  block as a populated list. `resize` shrinks from the end or gives each new place an
   independent copy. `add`, `insert` and `append` consume inputs in Core order.
   Use the count given by lowering for spread. A borrowed spread copies only
   the selected implicitly copyable elements. An owned spread takes elements
