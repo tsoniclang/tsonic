@@ -70,21 +70,24 @@ A marker cannot stand for a value, call, safety proof or language annotation.
 ## Described markers
 
 Use [the declaration interface](11-interface.md) to describe an imported
-marker. The item is a single exported external function with no inputs,
-type parameters or result value. Its id identifies the marker across
-imports and aliases. For each fact use `stateFact` with subject `whole`
+marker. Give one exported external function returning void per supported
+constructor, with its positional input types and no type parameters.
+Overloads of the same name have different signatures. Their item ids
+identify the respective constructors across imports and aliases. For each fact use `stateFact` with subject `whole`
 and position zero. These facts constitute the whole description.
 
 | Fact | Value |
 | --- | --- |
 | `markerSite` | One of `function`, `class`, `record`, `constructor`, `method`, `field`, `parameter`. Give one fact per permitted place. |
 | `markerRepeatable` | `yes` or `no`, default `no`. |
-| `markerInput` | A positional argument kind. The order is the order of these facts. |
 | `markerNamed` | A writable named argument as `name:kind`. Names are distinct. |
 
 A kind is `string`, `boolean` or a numeric type. A marker with named
 arguments takes the supplied names in a final object in its own call.
-Each positional argument is required. Names may be omitted. The reader
+Each positional argument is required. Names may be omitted. Match the arity
+and constant types against every constructor. Prefer the default numeric
+domain of a literal when several fit. Report ATTR03 for an ambiguous match
+or no match, listing the available forms. The reader
 retains the target identity at that id, such as the assembly, declaring
 type and constructor row for C# or a path for Rust. No native name alone
 establishes a marker. Ordinary module and import checks apply.
@@ -96,7 +99,9 @@ establishes a marker. Ordinary module and import checks apply.
 A row carries `declaration`, `subject` (the origin of the function, class
 or field), `site` (the marker origin), `place`, `member` (the field name of
 a record or a parameter name), `parameter` (its written index or null),
-`marker` (core name or item id), `library` and constant arguments.
+`marker` (core name or item id), `library` and `count` constant arguments.
+`Program.attributes.argument(row, index)` gives the argument name (empty
+for positional arguments), text or scalar value, and origin.
 `text()` gives the text of a core request and `alignment()` its byte count.
 The same source identity covers all closed instances. Structural records
 do not grant their alias's requests to every equal layout. A target unable
