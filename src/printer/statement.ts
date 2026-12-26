@@ -74,20 +74,7 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         block(out, tree, row.no);
         return;
     } else if (is<Repeat>(row)) {
-        out.text("'outer");
-        out.text(decimal(row.label));
-        out.text(": loop {");
-        out.depth += 1;
-        out.line();
-        out.text("'step");
-        out.text(decimal(row.label));
-        out.text(": ");
-        block(out, tree, row.body);
-        out.line();
-        block(out, tree, row.step);
-        out.depth -= 1;
-        out.line();
-        out.text("}");
+        repeat(out, tree, row);
         return;
     } else if (is<Jump>(row)) {
         out.text(row.next ? "break 'step" : "break 'outer");
@@ -119,6 +106,12 @@ function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
+    if (row.native) {
+        out.text("core::mem::drop(");
+        expression(out, tree, row.value);
+        out.text(")");
+        return;
+    }
     for (let i: uint32 = 0; i < row.depth; i += 1) {
         out.text("for item in ");
         if (i === 0) expression(out, tree, row.value);
@@ -189,4 +182,21 @@ function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     out.text(" = space");
     out.text(name);
     out.text(".at()");
+}
+
+function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
+    out.text("'outer");
+    out.text(decimal(row.label));
+    out.text(": loop {");
+    out.depth += 1;
+    out.line();
+    out.text("'step");
+    out.text(decimal(row.label));
+    out.text(": ");
+    block(out, tree, row.body);
+    out.line();
+    block(out, tree, row.step);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

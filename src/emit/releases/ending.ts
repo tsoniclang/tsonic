@@ -2,19 +2,26 @@ import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { Address, Method } from "../../tree/expression.js";
+import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { Write } from "@core/operations/transfer";
+import { ElementStep, TargetStep, type PlaceId } from "@core/storage/place";
+import type { ReleaseStep } from "@core/bodies/release";
+import { Outline } from "@program/rows/outline";
+import type { Layout } from "../../layout/layout.js";
 import { Flags } from "./flags.js";
 import { type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Leave } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { is, move, type owned, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Exits } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
-import { Assign, Branch, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
+import { Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Frame } from "../frame/frame.js";
+import { keptStorage } from "../slots/space.js";
+import { Frame } from "../frame/frame.js";
 import { Access, place } from "../values/place.js";
 import { release } from "./release.js";
 
@@ -24,12 +31,21 @@ export class Ending {
     readonly exits: Exits;
 
     readonly flags: Flags;
+    readonly native: Uint32Vector;
 
-    constructor(tree: mut<Tree>, code: Verified, frame: Frame, lists: owned<Releases>, exits: owned<Exits>) {
+    constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, layout: Layout) {
         this.frame = frame;
+        const kept = keptStorage(code, frame, tree);
+        const lists = new Releases(code, layout.releasing, kept);
         this.flags = new Flags(code, lists, tree);
+        this.exits = new Exits(code, program.types, layout.releasing, lists, new Outline(code.body));
         this.lists = move(lists);
-        this.exits = move(exits);
+        let native = zeros(code.facts.releases.count());
+        for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
+            const step = code.facts.releases.at(new Id<ReleaseStep>(i));
+            if (is<Release>(step) && !layout.releasing.has(step.type)) native.replace(i, 1);
+        }
+        this.native = move(native);
     }
 
     private list(tree: mut<Tree>, program: Program, code: Verified, first: uint32, out: mut<IdList<Statement>>): boolean {
@@ -42,11 +58,13 @@ export class Ending {
                 if (value === null) return false;
                 const root = code.body.rows.places.at(step.place).root;
                 let owner = value;
-                if (is<Id<Slot>>(root) && tree.bindings.at(this.frame.name(root)).manual) {
+                if (is<Id<Slot>>(root) && (this.frame.building(root) || tree.bindings.at(this.frame.name(root)).manual || projected(code, step.place))) {
                     const address = tree.expressions.add(new Address(value, false, false));
                     owner = tree.expressions.add(new Method(address, "read"));
                 }
-                const action = tree.addStatement(release(program, step.type, owner));
+                const destruction = step.plain || this.native.at(id.position) !== 0
+                    ? new Destroy(owner, 0, true) : release(program, step.type, owner);
+                const action = tree.addStatement(destruction);
                 const when = step.when;
                 if (!is<ByFlag>(when)) out.append(action);
                 else {
@@ -105,7 +123,30 @@ export class Ending {
         const first = tree.block(before);
         const last = leaves ? null : tree.block(ends);
         const error = tree.block(failed);
-        const action = statement === null ? null : tree.addStatement(statement);
+        const action = this.action(tree, code, id, previous, statement);
         return new Guarded(first, action, last, error);
     }
+
+    private action(tree: mut<Tree>, code: Verified, id: OperationId, previous: uint32, statement: Statement | null): Id<Statement> | null {
+        if (statement === null) return null;
+        if (previous !== 0 && is<Store>(statement)) {
+            const op = code.body.rows.operations.at(id).operation;
+            if (is<Write>(op)) {
+                const root = code.body.rows.places.at(op.place).root;
+                if (projected(code, op.place) || (is<Id<Slot>>(root) && tree.bindings.at(this.frame.name(root)).manual)) {
+                    return tree.addStatement(new Initialize(statement.place, statement.value));
+                }
+            }
+        }
+        return tree.addStatement(statement);
+    }
+}
+
+function projected(code: Verified, place: PlaceId): boolean {
+    const steps = code.body.rows.places.at(place).steps;
+    for (let i: uint32 = 0; i < steps.count; i += 1) {
+        const step = code.body.rows.steps.at(code.body.rows.pool.at(steps, i));
+        if (is<TargetStep>(step) || is<ElementStep>(step)) return true;
+    }
+    return false;
 }

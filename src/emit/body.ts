@@ -1,12 +1,12 @@
 import { wayCompleted, wayYes, wayNo } from "@core/bodies/edge";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import { ArrayBuild, Begin, Join } from "@core/operations/build";
+import { ArrayBuild, Begin, Complete, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Compare, Convert, Not, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
 import { is, move, type owned, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -43,7 +43,13 @@ export class Writer {
             if (!code.reached(id)) break;
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
-            if (is<Bound>(op) && !op.fails) continue;
+            if (is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.fails)) {
+                if (!this.ending.needed(id)) continue;
+                const end = this.ending.write(tree, program, code, id, null);
+                if (end === null) return unsupported("RUST", "cleanup after a marker", siteOf(program, row.origin));
+                out.append(tree.addStatement(end));
+                continue;
+            }
             if (is<Begin>(op) && !this.frame.building(op.result)) {
                 const object = literal(tree, this.frame, program, code, new Block(block.first + i, block.count - i));
                 if (object === null) return unsupported("RUST", "non-contiguous literal", siteOf(program, row.origin));

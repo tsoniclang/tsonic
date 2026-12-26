@@ -113,7 +113,10 @@ export class Destroy implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly depth: uint32;
 
-    constructor(value: Id<Expression>, depth: uint32) {
+    readonly native: boolean;
+
+    constructor(value: Id<Expression>, depth: uint32, native: boolean) {
+        this.native = native;
         this.value = value;
         this.depth = depth;
     }

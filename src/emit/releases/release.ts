@@ -14,5 +14,5 @@ export function release(program: Program, type: TypeId, value: Id<Expression>): 
         item = program.types.argument(item, 0);
         depth += 1;
     }
-    return new Destroy(value, depth);
+    return new Destroy(value, depth, false);
 }

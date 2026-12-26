@@ -9,11 +9,7 @@ import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { contentType } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { rootScope } from "@core/storage/marks";
-import { zeros } from "@base/identity/uint32-vector";
-import { Releases } from "@program/targets/releases";
 import { manualSlots } from "./slots/space.js";
-import { Outline } from "@program/rows/outline";
-import { Exits } from "@program/targets/exits";
 import { Ending } from "./releases/ending.js";
 import { constructed } from "../selection/constructors.js";
 import { functionName } from "../selection/names.js";
@@ -33,10 +29,7 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
     if (result === null || !instance.signature.content.owned()) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
     const frame = new Frame(tree.bindings.count(), constructed(body));
-    if (frame.object !== null && instance.code.facts.fails) return unsupported("RUST", "failure during construction", place);
-    const kept = zeros(instance.code.facts.releases.count());
-    const lists = new Releases(instance.code, layout.releasing, kept);
-    const manual = manualSlots(instance.code, lists);
+    const manual = manualSlots(instance.code, layout.releasing);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
@@ -57,8 +50,7 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
         if (type === null) return unsupported("RUST", "input representation", place);
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
-    const exits = new Exits(instance.code, program.types, layout.releasing, lists, new Outline(body));
-    const ending = new Ending(tree, instance.code, frame, move(lists), move(exits));
+    const ending = new Ending(tree, instance.code, frame, program, layout);
     const writer = new Writer(frame, move(ending));
     writer.ending.flags.declare(tree, instance.code, rootScope(), statements);
     const refused = writer.write(tree, program, instance.code, body.root, statements);

@@ -18,6 +18,7 @@ test("application root and generated modules have one path each", () => {
     assert.equal(diagnostic, null);
     assert.deepEqual(project.manifest.files, project.files.map(file => file.path));
     assert.equal(new Set(project.manifest.files).size, project.files.length);
+    for (const file of project.files) assert.match(file.path, /\.rs$/);
     const root = project.files.find(file => file.path === "main.rs");
     assert.match(root.text, /tsonic_runtime::start::plain/);
     for (const file of project.files) if (file !== root) assert.ok(root.text.includes(JSON.stringify(file.path)));
@@ -116,4 +117,25 @@ test("a conditional move leaves only one owner to release", () => {
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /if \w*live\w* \{[\s\S]*?\.read\(\)[\s\S]*?\.release\(\)/);
     assert.match(code, /\.write\(/);
+});
+
+test("failed construction releases only initialized fields", () => {
+    const { project, diagnostic } = emit(`
+        class Pair {
+            name: string;
+            value: int32;
+            constructor(name: string, divisor: int32) {
+                this.name = name;
+                this.value = 10 / divisor;
+            }
+        }
+        export function read(divisor: int32): int32 {
+            const pair = new Pair("ten", divisor);
+            return pair.value;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    const branch = code.match(/Err\(error\) => \{([^}]+)\}/)?.[1];
+    assert.match(branch, /core::mem::drop\(.*field0.*read\(\)/);
+    assert.doesNotMatch(branch, /field1/);
 });
