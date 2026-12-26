@@ -30,6 +30,9 @@ wrapper around values that carry loans or require cleanup.
 Find a selected function under the library crate and its generated
 types under `library::types`. A Rust keyword can require a raw identifier
 such as `r#type`. Use the path in the manifest when names collide.
+Rust joins names that differ only in Unicode normalization. If your name
+would change, its Rust symbol begins with `ts0_` and spells the characters
+as numbers. The manifest gives your spelling beside that symbol.
 Keep `tsonic_types` and numbered implementation modules private.
 
 The first exported alias in the selected modules gives a structural
