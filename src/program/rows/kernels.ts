@@ -1,3 +1,4 @@
+import { KernelChecks, KernelPlan } from "./kernel-checks.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -42,11 +43,13 @@ export class KernelInstance {
     readonly bindings: uint32;
     // Operation and zero to the selected instance, in the same table as this one.
     calls: PairIndex;
+    checks: KernelChecks;
 
     constructor(body: uint32, bindings: uint32) {
         this.body = body;
         this.bindings = bindings;
         this.calls = new PairIndex();
+        this.checks = new KernelChecks();
     }
 }
 
@@ -75,6 +78,7 @@ export class KernelLaunch {
     readonly kernel: uint32;
     readonly entry: uint32;
     captures: List<KernelCapture>;
+    plan: KernelPlan;
     // Positions in the device table, the entry first.
     devices: Uint32Vector;
 
@@ -85,6 +89,7 @@ export class KernelLaunch {
         this.kernel = kernel;
         this.entry = entry;
         this.captures = createList<KernelCapture>();
+        this.plan = new KernelPlan();
         this.devices = new Uint32Vector(0xffff_ffff);
     }
 }

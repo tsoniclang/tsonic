@@ -152,7 +152,7 @@ Who can state facts: the target from the platform's data, and the author of a na
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
 | `device` of a class or function, `encoded` of a class, `devicePlace` of a function | boolean, see [kernels](25-kernels.md) | `stateFact` |
-| `deviceRole`, `deviceFeature` of a function | operation and feature in [part 25](25-kernels.md) | `stateFact` |
+| `deviceRole` of a function or `uniform` on a readonly device field, `deviceFeature` of a function or class | operation and feature in [part 25](25-kernels.md) | `stateFact` |
 | `accepts` of an input | `"no"`, `"native"`, `"passes"`, `"kernel"` | `stateFact` |
 | `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
 | `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. An empty list says that it is never called. | `stateCalls`, once for each word, or once with `"never"` |

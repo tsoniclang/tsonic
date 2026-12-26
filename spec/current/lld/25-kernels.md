@@ -12,10 +12,15 @@ can build the host program. It cannot start the kernel.
 | `bootstrap/sources.mjs` (module list), `bootstrap/statements.mjs`, `command/project/rules.ts` | reading the same fields from a native description | checking the signature |
 | `src/signatures/headers/applied.ts`, `src/core/storage/layout.ts`, `src/program/types/layouts.ts` | preserve the checked device facts on applications and class layouts | inferring facts from a native name |
 | `src/signatures/inputs/external.ts`, `types/categories.ts` | application of the facts to operations and types | use of the function at a call |
+| `src/core/bodies/fillers.ts` | whether an input or capture stays unchanged at a use | selecting the static function |
 | `src/program/rows/kernels.ts`, `program.ts` | closed device instances and launches | choice of an output language |
 | `src/program/assembly/kernels.ts` | preparation after verification and before publication | parsing or lowering a second body |
 | `src/program/assembly/functions.ts` | binding a function and its captures at a call | target dispatch |
 | `src/program/assembly/device.ts` | admissible forms, access and required features at a use | the capabilities of the installed hardware |
+| `src/program/rows/kernel-checks.ts` | checked device literals and choices, launch guards, required features and uses of captured storage | checking the source |
+| `src/program/assembly/features.ts` | type and operation requirements and the guards under which a device needs them | runtime availability |
+| `src/program/assembly/storage.ts` | the captured source of a device access through parameters and field projections | checking two runtime handles for aliasing |
+| `src/program/assembly/uniformity.ts` | value and control dependencies of barriers through calls and loops | runtime synchronization |
 | `src/program/targets/reach.ts` | roots needed by host output | discovering device calls again |
 | `src/diagnostics/codes.ts`, `command/output/messages.ts` | numbers and explanations | deciding which uses are allowed |
 
@@ -121,6 +126,55 @@ KERNEL05 rejects an ordinary read together with a write or cell access to the
 same captured storage. Multiple cell accesses are ordered by the operations
 the program uses. The launch checks aliases of distinct names. KERNEL06
 requires a constant for a feature test or a literal error.
+
+## Checking the closed instances
+
+The check runs after static calls are selected. It traverses reached operations
+of the verified bodies. The same body, with different function inputs, can
+have different callees. Use the instance's call table at every such edge.
+Charge the work to publication. Report a bad capture at its use and an
+operation at its origin with the calls that reached it.
+
+An operation with `deviceRole` of `uniform` promises equal results on all
+threads in a group when its inputs are equal. On a readonly field of a device
+type that role promises equality of the field within the group. This covers
+the group position, grid dimensions and wave size. A thread position, lane,
+load from device storage or unclassified native result may vary. The
+`barrier` role includes group operations. A direct `unsafe` acknowledgement
+of a barrier permits that one synchronization in divergent control. It does
+not waive other checks or change the requirements on a called body.
+
+A constant text for `has` or `fail` is part of the checked operation.
+A test and its negation keep their meaning across a transfer of the value.
+A launch records the distinct tests. A requirement carries the conjunction
+of enclosing test outcomes, including those around calls. The empty guard
+always applies. An inconsistent guard contributes nothing. An operation
+on a device type requires the feature of that type. Atomic floating-point
+and 64-bit integer operations additionally require their own feature.
+
+Trace a storage input back through whole transfers, parameters, captures
+and field selection. A use records the capture, the field path, the mode,
+the site and its feature guard. An ordinary read conflicts with any write
+or access through cells on the same path under compatible guards. Two paths
+whose handles may coincide need a launch check.
+
+## Barriers
+
+Track which inputs of a device function can affect a result or a decision
+to synchronize. A primitive expression depends on its operands. A transfer
+from a place depends on its base and on every selected element index. A
+write under a varying choice can vary even when it writes a constant. A
+choice affects both arms. Control rejoins after the choice unless a path
+can leave it early. A return can exclude later operations of that invocation.
+A continue can exclude the rest of that loop body. A break or return can
+also change the number of visits to a barrier inside the loop.
+
+Follow the taken values at a call to the inputs of the selected instance.
+A helper containing a barrier also requires the call to be reached by the
+whole group. Propagate the effects of loops and calls until no additional
+dependency follows. Keep the barrier and the condition that excludes a
+thread for KERNEL04. A varying argument that does not affect control is
+permitted, as in a reduction.
 
 ## Tests
 

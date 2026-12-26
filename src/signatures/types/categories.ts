@@ -12,6 +12,7 @@ import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Identity, ofClass, Released, subjectType } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
+import { Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -166,7 +167,19 @@ function used(types: Types, field: TypeId, owner: DeclarationId, found: mut<Pair
     }
 }
 
-// Nothing is stated about a field, and a copy of a value is made field by field, so each field has to be one that the platform can
+// A readonly device field may promise equality across a group. A native type cannot mark a writable field this way.
+export function uniformField(syntax: Syntax, node: NodeId): boolean {
+    const field = syntax.production(node);
+    if (!is<Field>(field) || !field.frozen) return false;
+    const place = itemOf(syntax, node);
+    if (place === null) return false;
+    const item = syntax.items.at(place);
+    if (item.count() !== 1) return false;
+    const fact = item.at(0).fact;
+    return is<DeviceFact>(fact) && fact.name === "deviceRole" && fact.value === "uniform";
+}
+
+// A copy of a value is made field by field, so each field has to be one that the platform can
 // copy too. Each type that an owner is given stands in one of its fields.
 function checkFields(bindings: Bindings, types: Types, annotations: Annotations, owner: DeclarationId,
     reports: mut<Reports>): boolean {
@@ -183,7 +196,9 @@ function checkFields(bindings: Bindings, types: Types, annotations: Annotations,
         const place = itemOf(syntax, node);
         const said: uint32 = place === null ? 0 : syntax.items.at(place).count();
         const variable = types.kind(type).same(kindVariable) && types.variable(type).declaration.same(owner);
-        if (said === 0 && (!rule.copied() || variable || plain(bindings, types, type))) continue;
+        if (said === 0 || (rule.device && uniformField(syntax, node))) {
+            if (!rule.copied() || variable || plain(bindings, types, type)) continue;
+        }
         if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) return false;
     }
     if (rule.copied()) return true;
