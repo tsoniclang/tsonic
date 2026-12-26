@@ -55,7 +55,7 @@ The future that Rust makes of a body is its **frame**.
 
 - **Every function that waits gives a `Result`**, also if no operation in it can fail, because it can be closed.
 - **A frame never moves** after its first step. So a pointer to a local stays right while the body waits, and no loan is made again. Rust keeps a local whose address was taken in the frame, and Miri finds nothing undefined in it (R7).
-- **What is in it** Rust decides: what lives across a wait, and what has an address that is still used. `Facts.live` of the shared compiler is not needed.
+- **What is in it.** Rust decides the state layout. Use `Facts.live` and the loan origins to keep the backing owner, key, cursor and index alive through the last use, including a finalizer reached on close. Preserve a pending exit and its result or error across a suspending finalizer. Keep the frame pinned before creating self-references. Never infer liveness from a raw pointer alone.
 - **Inputs.** A frame outlives the call that makes it, so an input is a value or a raw pointer, never a reference. A reference would need a lifetime in the type of the frame.
 - **An environment** of an arrow is an input like every other, a pointer that only the part before the first wait uses.
 - A function value of an async type gives a task that has been started, because its type has to have one size: `Function<unsafe fn(*mut (), …) -> Task<T>>`. If the function is known, it is called directly and its frame stands in that of the caller.
@@ -92,7 +92,7 @@ A task goes on without being awaited, so what it waits for knows the task and no
 - **`wake`** compares the loop of its thread with that of the head. On the same thread the head goes into the queue of ready tasks, if it is not there. On another one the address goes into the inbox. A `wake` after the end of the task does nothing.
 - So every future of a crate can be awaited that needs only a `Waker`. One that needs the runtime of its own crate, such as `tokio`, cannot run here ([section 9](#9-results-from-outside)).
 
-**Background.** `background(task, place)` gives the task to the loop. The loop keeps it in a list until it ends. Then it releases the result and the block, and offers a failure to the hook for uncaught errors ([section 11](#11-an-entry-that-waits)), with the handler of the statement out of reach. A task that has ended already is delivered in the next turn. A background task does not go through a name: `emit/control/suspend` writes `background(begin(save()), "main.ts:4:5")`.
+**Background.** The shared verifier requires a task independent of borrowed locals. `background(task, place)` gives that task to the loop. The loop keeps it in a list until it ends. Then it releases the result and the block, and offers a failure to the hook for uncaught errors ([section 11](#11-an-entry-that-waits)), with the handler of the statement out of reach. A task that has ended already is delivered in the next turn. A background task does not go through a name: `emit/control/suspend` writes `background(begin(save()), "main.ts:4:5")`.
 
 ## 4. Await
 
@@ -130,7 +130,7 @@ Each thread that runs tasks has one `Loop`. Its address is in a variable of the 
                    handlers:    timers and registrations with a function to call
 
 - **One turn** steps one ready task or handles one answer from outside.
-- **Sleeping.** If nothing is ready, the thread sleeps in `epoll_wait` until the earliest time. A descriptor is registered at its first wait. An `eventfd` lets another thread wake the loop, which writes to it after its entry is in the inbox. Without a wait for something outside the program opens nothing. macOS needs `kqueue` in the same place.
+- **Sleeping.** If nothing is ready, the thread sleeps in `epoll_wait` until the earliest time. A descriptor is registered at its first wait. An `eventfd` lets another thread wake the loop, which writes to it after its entry is in the inbox. Without a wait for something outside the program opens nothing. On macOS use `kqueue`, a nonblocking wake pipe and the same ordering of registrations, generations and timeouts. Coalesce wake signals without losing an inbox entry.
 - **When nothing can come.** The loop knows its descriptors, times, senders and the number of `Waker`s that crates have. If the entry waits, no task is ready and all of these are zero, nothing can bring a result, and the loop reports this as an error of the program. When the last `Waker` goes away on another thread, it wakes the loop, so that the loop looks again.
 - **Idle time** is counted from the first call of `measure_idle()`. `idle_time()` gives the nanoseconds of waits that had a time or none, without delivery and without tasks.
 - The order in which two ready tasks go on is not specified, and a program must not rely on it.
@@ -142,7 +142,7 @@ Each thread that runs tasks has one `Loop`. Its address is in a variable of the 
 | Who | What happens on such a thread |
 | --- | --- |
 | a native file that calls `readable`, `sleep`, `work`, `Signal::new` or `timer` | The call gives this failure, before anything is registered. It goes on as an error of the native function. |
-| a function of the program that a library calls on its own thread | It cannot start a task: the shared compiler refuses this (LINK10). |
+| a function of the program that a library calls on its own thread | The shared compiler refuses a cross-thread callback at use (LINK10), even when it would start no task. |
 | an exported function called from Rust, if a task can be started in it (`Callers`) | The function in front of it asks first and gives the failure before anything of the body runs. |
 | a `wake` | It needs no loop. The head goes into the inbox of its own. |
 
@@ -152,9 +152,9 @@ Rust code makes a loop for its thread with `tsonic_runtime::start::enter(|| …)
 
 A task, a sequence and an async sequence are planned values: their release closes them.
 
-1. `close` sets the mark in the head and steps the frame once more.
+1. `close` sets the mark in the head and steps the frame once more. The suspension can be `Start` before the first generator step, `Await`, `Yield` or a waiting `Advance`.
 2. The innermost wait sees the mark. It gives up what it waits for and gives `Err` with a failure that is `closing` and has no text.
-3. This failure leaves the bodies like every error, from the innermost to the outermost. The releases of the list `closed` stand on this way.
+3. This failure leaves the bodies like every error, from the innermost to the outermost. Follow `closed` after `take` in the state of `failed`. Run all the releases even after a failure, preserving the closing mark through each replacement of the pending error.
 4. The task has ended. Its result or what is left of the failure goes to the one who closes.
 
 A close is not a second way through the output. So the code of a body has nothing for it except at two places:
@@ -279,12 +279,12 @@ A sender never has a pointer to a frame.
 The language starts no thread. A native file or a crate does. `Shared`, `Atomic` and `Mutex` work between threads.
 
 - **A task stays on its thread**, from its first statement to its release, and so do both kinds of sequence. So a frame needs no lock, and no future of the program has to be `Send`.
-- **What may go to another thread** is decided by the shared compiler (`Sendable`, `Shareable`). Rust asks for `Send` again where a function of a crate has this bound, and it answers no for a struct with a raw pointer. The value is then wrapped at this call in `Sent<T>` of the runtime, which says `Send`. The proof is that of the shared compiler ([part 6](06-libraries.md#7-links-and-calls)). The generated structs do not say `Send` by themselves.
+- **What may go to another thread** is decided by the shared compiler (`Sendable`, `Shareable`). Rust asks for `Send` again where a function of a crate has this bound, and it answers no for a struct with a raw pointer. For a free native parameter use a private `Sent<T>` only at a proved transfer. The generated implementation covers that closed representation after the checks in [part 6](06-libraries.md#7-links-and-calls). There is no blanket `Send` for raw pointers or user types.
 - To do work on another thread, a program sends the inputs and starts the task there.
 
 ## 11. An entry that waits
 
-The signature of the entry says whether it gives a task, not the form of its body.
+The signature of the entry determines whether it gives a task. In ordinary functions an await consumes exactly one task. A nested task remains a task, and an object with a method named `then` remains an ordinary object.
 
 | `main` | `main.rs` |
 | --- | --- |
@@ -294,7 +294,7 @@ The signature of the entry says whether it gives a task, not the form of its bod
 A program in which no task can be started, no handler registered and no hook installed has `start::plain`, which makes no loop.
 
 1. The loop of the first thread is made. The entry runs. A task that it gives is waited for.
-2. **After a normal return** the loop goes on while a background task is left. These can start others. A timer, a descriptor or a listener alone does not keep the program running.
+2. **After a normal return** the loop goes on while a background task is left. These can start others. Apply the same rule when a worker or thread loop returns normally. A timer, a descriptor or a listener alone does not keep the program running.
 3. **After an error** the background tasks are closed.
 4. The end of the loop: handlers end, the functions of `at_end` run, and the block of the loop is given back. A failure of one does not stop the others, and the last one counts.
 5. **An error that nobody caught** is written as `Error: <text>` with its place to the error output, and the exit code is 1.

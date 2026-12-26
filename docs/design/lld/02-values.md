@@ -25,6 +25,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | Tsonic | Rust | By hand |
 | --- | --- | --- |
 | `int8` … `uint64`, `float32`, `float64` | `i8` … `u64`, `f32`, `f64` | the same |
+| `float16`, `bfloat16` | distinct transparent `F16`, `BF16` over `u16`, including in arrays and constants | format types or hardware intrinsics |
 | `boolean` | `bool` | the same |
 | `Index<N>` | `u32`, also for a constant index | `usize` |
 | `string` | `Text`: UTF-8, 24 bytes in place, texts shared with an atomic count | `String`, `Arc<str>` |
@@ -52,15 +53,36 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `RegExp`, `Match` | structs of the runtime ([part 4](04-functions.md#13-regular-expressions)) | |
 | `Error` | `Failure`: text, place in the source | `Box<dyn Error>` |
 | `Unknown` | an enum of the runtime | `Box<dyn Any>` |
-| a type of a crate | that type, with `'static` for each lifetime ([part 6](06-libraries.md#5-forms)) | the same |
+| a type of a crate | that type with the lifetimes of its origins ([part 6](06-libraries.md#5-forms)) | the same |
 
 There is one struct or function for each closed instance, and no type parameters in the output. Rust makes one copy for each instance too.
+
+**Small numbers.** `numbers/small.rs` owns both encodings. Use the
+rounded bits in `Program` for a constant. Convert a runtime value from
+the exact integer or from the sign, significand and exponent of its
+source format directly. A single nearest-even rounding selects the
+result, including at a subnormal boundary or carry into infinity. This
+also applies to decimal input. Preserve both zeros, subnormals, infinity
+and NaN. An arithmetic operation rounds at its own width. Use a hardware
+instruction where its rounding and exceptional cases agree. Otherwise
+use integer significands with guard and sticky bits (quotient and
+remainder for division). [Part 4](04-functions.md#12-numbers) owns
+operator selection. [Part 9](09-kernels.md) covers device storage.
+
+**Plain.** Use the shared capability check. Numbers, records of plain
+fields and fixed arrays of plain elements qualify, even for a length of
+zero where the element check still applies. A value class must explicitly
+implement `Plain` and satisfy the field and parameter checks. A native
+class also needs a conversion-free device representation. Booleans,
+`Index<N>`, unions, loans, values with identity and values with cleanup
+do not qualify. A separate `Copyable` or `ImplicitlyCopyable` bound
+permits each kind of copy. Neither Rust traits nor the library policy
+`takes: "plain"` establish this capability.
 
 ## 3. Classes and records
 
     @reference class Point { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
 
-    #[derive(Clone)]
     pub struct Point { pub x: i32, pub y: i32 }
     impl Point { pub unsafe fn new(x: i32, y: i32) -> Self { Point { x, y } } }
 
@@ -130,7 +152,8 @@ A list is `Vec<T>`. A slice is always a loan in the checked program, and has the
 | Operation | Output |
 | --- | --- |
 | `count` | `list.len() as u32` |
-| `add`, `reserve` | `push`, `reserve` |
+| `add` | `push` |
+| `reserve(n)` | For `n > capacity` call `reserve(n - len)` once. The request is total room and the count does not change. |
 | `insert(i, x)` | `insert`. Core has the check `i <= count` before it. |
 | append of a `Slice<T>` | `append_copies` of the runtime: `extend_from_slice` |
 | append of an owned list or array | `append_all` of the runtime: moves the block of elements at once |
@@ -140,15 +163,15 @@ A list is `Vec<T>`. A slice is always a loan in the checked program, and has the
 | `exchange(i, j)` | both checks, then `ptr::swap` of the two addresses, which may be equal |
 | `replace` of a place | `exchange` of the runtime: takes the value and writes the new one |
 | `clear`, smaller `resize` | elements without a planned release: `clear`, `truncate`. Else the runtime, from the last element to the first. If a release fails, the others still run. |
-| larger `resize` | `resize` with copies of the third input |
+| larger `resize` | borrow the fill value once, copy it once per new element, leave the old prefix in place |
 | `part`, `partToChange` | `part` of the runtime: the check of the two limits, then the slice from its address and count |
 | an array or a list as a slice | `as_slice` through the address of the place |
 | `at[i]` | `check(i, count, place)?`, then `*at(&raw const list, i)` without a second check |
 
 - `at` reads the address of the elements from the `Vec` and adds the index. No reference to all elements is made while a loan of one of them lives, because for one model of Rust that ends the loan (R2, rule 3).
 - **The checks are ours**, because the language gives an error for a wrong index and Rust gives a panic. An index that is proved costs nothing, and one with our check about 10 percent (R11).
-- **Extending a list in its place.** `xs = [...xs, x]` becomes `push` under the conditions that `emit/slots/append` checks: the first part is a copy of the whole place that is written afterwards, nobody else uses this copy, and nothing between them can reach the place. They are those of [part 2 of the Mojo design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/02-values.md#6-lists-and-slices), and the file has the same decisions. `Vec` grows by doubling.
-- A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. The specification names no error for a list with more elements, and no check is made for it.
+- **Extending a list in its place.** `xs = [...xs, x]` becomes `push` under the conditions that `emit/slots/append` checks: the first part is a copy of the whole place that is written afterwards, nobody else uses this copy, and nothing between them can reach the place. They are those of [part 2 of the Mojo design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/02-values.md#6-lists-and-slices), and the file has the same decisions. Rust controls the growth factor.
+- A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. Keep the count representable before a growth, including append, and at native entry. Never truncate it. The common outcome for exhausting that range needs a specification decision before implementing growth.
 
 ## 7. Text and positions
 
@@ -172,11 +195,25 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 
 **`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16` and `at16` are functions of `runtime/text/position`.
 
-**Numbers as text.** Integers are written by Rust. For a float Rust finds the shortest digits that give the same number again. `number_text` takes them from its form with an exponent and writes the notation of [part 18 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/18-text-and-maps.md) itself: `1e+21`, `100000000000000000000`, `1e-7`, `100`.
+**Numbers as text.** Write integers exactly. For each floating format
+`number_text` finds the decimal intervals that round to the source at
+its own width. Compare scaled integers with the midpoints to both
+neighbours, including an endpoint only on an even significand. Try
+increasing numbers of significant digits and choose the nearest in
+the first nonempty interval, ties to the even last digit. Use the same
+algorithm for a narrow format as for `f64` with its own exponent limits.
+The midpoint discrepancy measured in R26 rules out relying on Rust's
+formatter alone. Emit `-0`, `NaN`, `Infinity` and `-Infinity` explicitly.
+Use fixed notation for zero and magnitudes in [10⁻⁶, 10²¹) in the chosen
+digits. Otherwise write one leading digit and a signed exponent, as in
+`1e+21`. Omit an empty fraction.
 
-If two shortest texts are equally near, the specification takes the one with an even last digit, and Rust sometimes the other. So when there are at least 15 digits and the last one is odd, `number_text` asks for 40 digits. If those after the shortest are a 5 and only zeros, it takes the even neighbour, provided that it gives the same number again (R26).
-
-**`parse`** checks the text first: a sign, digits, a fraction, an exponent, in the form of part 18. Only then does it call `str::parse`, which would also accept `inf`, `nan`, `.5` and `5.`.
+**`parse`** consumes the whole decimal grammar of shared part 18. Require
+digits, no whitespace, no names of exceptional values, and a fraction or
+exponent only for a float. Use checked integer accumulation or round the
+decimal directly at the destination width. Malformed or out-of-range
+text gives `null`. The same conversions serve templates and `Unknown`
+where their respective contracts call for them.
 
 ## 8. Maps and sets
 
@@ -184,7 +221,7 @@ If two shortest texts are equally near, the specification takes the one with an 
 
 - `Find` is one search and gives the position of the entry or none. The step to the value uses the position, so there is no second search.
 - A key that is removed leaves a gap. The gaps are closed when more than half of the entries are gaps, at the next change and never in a loop.
-- `replace`, and `remove` of a map, give the old value by a move, or `None`. `add` and `remove` of a set say whether the key is new or was there. `reserve` asks for room in the list and in the table.
+- `replace`, and `remove` of a map, give the old value by a move, or `None`. `add` and `remove` of a set say whether the key is new or was there. `reserve(n)` asks for `n` live entries in all, allowing for holes in the list and the load limit of the table.
 - `clear` releases from the last to the first, in each entry the value before the key, and keeps the memory.
 - Keys are texts, whole numbers and truth values, as part 18 says. The hash function multiplies and folds words of 8 bytes and begins with a random number of the process, so that nobody outside can choose keys that all fall into one place.
 
@@ -196,7 +233,7 @@ If two shortest texts are equally near, the specification takes the one with an 
 
 `Rc` and `Arc` are not used, because their last owner releases the value with `Drop`, which cannot fail and has another order. The counts are atomic unless `SharedOwners` of `Program` proves for the whole program that no owner of this block leaves its thread. That a type is not `Sendable` is no such proof. The type is `Shared<T, Plain>` or `Shared<T, Atomic>`.
 
-**`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, `fetch_add` and the others. A truth value is an `AtomicBool`. A float is kept as its bits in an `AtomicU64` or `AtomicU32`. A loan for reading is enough for a change, as in the language.
+**`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, `fetch_add` and the others. A truth value is an `AtomicBool`. Only integers and booleans are admitted. Device atomics are separate operations in part 9. A loan for reading is enough for a change, as in the language.
 
 **`Mutex`.** The lock is that of `std` and is beside the value, with the number of the thread that has it. `std` marks a lock as poisoned only when a panic leaves the function that has it. No panic leaves a function of the program, so the mark is never set and is not asked for. A second attempt of the same thread finds its own number and gives the failure of the language. A guard is a planned value with a pointer to the mutex.
 
@@ -211,7 +248,7 @@ If two shortest texts are equally near, the specification takes the one with an 
 | lists, maps | `clone()`, which copies each element |
 | other classes, records and unions | `clone()`, which Rust derives from those of the fields |
 
-A struct for which `copies` says yes derives `Clone`. A struct with a planned release never has it. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
+Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. Emit the specified native copy call for a copyable external owner. A raw move or a count increment cannot replace that call. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
 
 A slot with a number is read as `x`, and a slot with an owner as `x`, which moves it. The tree says which one it is, and the printer writes both alike.
 
@@ -241,6 +278,8 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 
 | Proof | Group |
 | --- | --- |
+| both 16-bit formats at every bit pattern, parse/format round trip except NaN payloads, signed zero and subnormal edges at every width | runtime |
+| `float16(1.0004882812500002)` gives `1.0009765625`, `bfloat16(1.0039062500000002)` gives `1.0078125`, `float16(int32(65520))` gives infinity. Compare constants and calls with runtime inputs. | cases |
 | each file of the runtime at its limits, also in Miri | runtime |
 | each row of section 2; classes that contain each other; copies of a union after an arm was excluded, and copies of a class with a loan | cases |
 | two loans for change inside of one arm, used in turns; the same in an `Option`, an array and a list | memory |

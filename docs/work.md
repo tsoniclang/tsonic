@@ -7,14 +7,14 @@ No code exists. It begins when the design is approved.
 ## 1. How the work goes on
 
 1. Take the next slice of [section 2](#2-slices). Its files are those of the list in [part 1](design/lld/01-output.md#1-directory-structure).
-2. If the design needs a change, change it first.
+2. Obtain design approval for changes. Update the HLD, LLD and handbook before dependent code.
 3. Write the whole slice. Test after a large piece of work, not after each change.
 4. Collect all failures of a run and correct them by their cause.
 5. Take the names of the cases that work now out of the list `pending`, and commit this with the code.
 
 `src`, `libraries` and `command` are written in the language that the released compiler knows. The JavaScript target compiles them for Node until the command builds itself.
 
-**Progress is a count.** The shared runner compares the results of 5,728 calls in 3,813 cases. While the target is being built, a case that needs a missing part ends with RUST_UNSUPPORTED, and its name is in `pending`. The runner compares the list with what happens, in both directions. So the number of finished cases is 3,813 minus the length of the list, and a case that has worked cannot fail without being seen.
+**Progress.** The initial estimate used 5,728 calls in 3,813 cases. Read the actual corpus from the shared runner at each slice, including new groups. The table below records this original estimate. While the target is being built, a case that needs a missing part ends with RUST_UNSUPPORTED, and its name is in `pending`. The runner compares the list with what happens, in both directions. Track finished cases against the current total. There is one shared expectation per case. The temporary pending list must be empty at release.
 
 ## 2. Slices
 
@@ -29,7 +29,8 @@ No code exists. It begins when the design is approved.
 | 7 | patterns | 1,480 | 38 | 3,769 | 4 |
 | 8 | the reader of crates, native files, `Unknown` | 4,500 | 44 | 3,813 | 6 |
 | 9 | the compiler builds itself | 910 | | | 1 to 5, 7, 8 |
-| 10 | release check of the crates, and the libraries | in their repositories | | | 8, 9 |
+| 10 | distribution and libraries | in their repositories | | | 8, 9 |
+| 11 | GPU program selection, storage and shader, native provider, hardware proof | estimate after provider decision | | | 1–6, 8, GPU package |
 
 - **The lines** are estimates from the Mojo backend ([section 4](#4-what-can-be-taken-from-the-mojo-backend)), without tests.
 - **The cases** were counted by looking for the words of each part in the sources of the cases, and each case counts for the last slice that it needs. The exact lists come from the run at the end of a slice. A slice ends when nothing waits that belongs to it, not at a number.
@@ -70,16 +71,16 @@ No code exists. It begins when the design is approved.
 | | |
 | --- | --- |
 | Language | numbers, truth values, texts with `+`, templates and comparison, functions, branches, `while` and `for (;;)`, modules, classes with a hook and constructors, loans as inputs, in variables and in fields of a class, lists with a literal, `add`, `count` and an index, `throw` and errors through calls |
-| `src/tree`, `src/printer` | everything except `enum` |
-| `src/runtime` | `Cargo.toml`, `lib.rs`, `catalog`, `fault`, `storage/place`, `storage/space`, `text/text`, `numbers/number`, `collections/list`, `collections/slice` with the check, `async/start` with `plain` |
+| `src/tree`, `src/printer` | everything except `enum` and `shader` |
+| `src/runtime` | `Cargo.toml`, `lib.rs`, `catalog`, `fault`, `storage/place`, `storage/space`, `text/text`, `numbers/{number,small}`, `collections/list`, `collections/slice` with the check, `async/start` with `plain` |
 | `src/layout` | `layout`, `class`, `shape`, `loan`, `raising`, `release` |
-| `src/selection` | everything except `links`, `native`, `closures`, `arguments`. An external function is refused with RUST_UNSUPPORTED. |
+| `src/selection` | everything except `links`, `native`, `closures`, `arguments` and `kernels`. An external function is refused with RUST_UNSUPPORTED. |
 | `src/emit` | `body`, `module`, `routine`; `frame`; `slots`; `control/{control,handler,leave,part,scope}`; `operations/{build,call,compute,list,transfer}`; `releases/{ending,flags,release}`; `types/{struct,typing}`; `values/{array,constant,number,place,text}` |
 | `src/project`, `command` | everything. `installed` gives an empty list, and `describe` checks only the versions. |
 | `scripts` | `build`, `target`, `target-sources` |
 | Tests | the groups structure, output, runtime, cases, programs, memory and command, with their `support` |
 
-It ends with this program, written with `npx tsonic new rust` and built by the two printed commands:
+It ends with this program, written with `npx tsonic new rust` and built with `npx tsonic build` followed by the printed Cargo command:
 
     class Entry {
       id: int32;
@@ -121,6 +122,14 @@ It ends with this program, written with `npx tsonic new rust` and built by the t
 It has a loan in a field and a loan of this loan, two planned releases with an order that the program checks itself, a list, and an error that goes through two calls while both owners are alive. The JavaScript target accepts it. The expected result is `Error: 14 is more than 10`, the place `src/main.ts:19:26`, and the exit code 1.
 
 **Proof:** `cargo build` in both profiles without a warning, the same result from both, Miri with both models without a finding and without a lost block, and the cases of the first column.
+
+Include both small formats, all conversions, checked shifts and minimum
+division and remainder. Use the shared typed constants. Verify direct
+rounding from large integers, halfway cases and subnormals. In slice 4
+add parse and shortest formatting at each width, with independent
+constant outputs. In slice 5 keep `Plain`, explicit copying and implicit
+copying independent. Exercise computed extents, functions fixed at a
+call and type constructor bounds through the ordinary instantiation tests.
 
 ### Slice 2: records, loans, finalizers, external functions
 
@@ -165,10 +174,10 @@ The links come from the test support, as the shared adapter gives them. The read
 
 | | |
 | --- | --- |
-| Files | `runtime/text/{pattern,pattern_create,pattern_matches,pattern_search,pattern_steps}`; `emit/values/pattern`; `scripts/pattern-reader` |
+| Files | `runtime/text/{pattern,pattern/create,pattern/matches,pattern/search,pattern/steps}`; `emit/values/pattern`; `scripts/pattern-reader` |
 | Proof | the list of patterns, texts and results of Node that the Mojo engine passes; the proofs of [part 4](design/lld/04-functions.md#14-tests) for patterns |
 
-`pattern_reader.rs` is the first part of the shared compiler that this backend compiles. Until this slice the first pattern of a program is refused with its place.
+`pattern/reader.rs` is the first part of the shared compiler that this backend compiles. Until this slice the first pattern of a program is refused with its place.
 
 ### Slice 8: crates and native files
 
@@ -179,7 +188,7 @@ The links come from the test support, as the shared adapter gives them. The read
 
 It is the largest part that has no model in the Mojo backend. It is written in this order, and each step has a proof of its own:
 
-1. `cargo`, `tool`: offline metadata and read-only inputs. Verify separate preparation of signatures with `scripts/signatures.mjs` once its interface is agreed.
+1. `cargo`, `tool`: locked offline metadata and the cache of signatures. Verify the no-tool path and invalidation of stale answers.
 2. `document`, `homes`: the public items of `core`, `alloc`, `std`, `regex` and `indexmap` with their public paths, compared with the paths that the documentation has.
 3. `types`, `forms`, `lifetimes`, `bounds`: each row of the tables in [part 6](design/lld/06-libraries.md#5-forms), with a small crate.
 4. `functions`, `shapes`, `describe`: the answer to the shared compiler. A count of what is left out of `std`, with the reasons, shows which form is worth adding.
@@ -192,9 +201,32 @@ It is the largest part that has no model in the Mojo backend. It is written in t
 | Files | `platform`; `scripts/{command-package,native-command}` |
 | Proof | the output of the native command is that of the command on Node, byte for byte, over two generations; the last two rows of [part 7](design/lld/07-command.md#7-tests); nesting of 128 on the stack of an ordinary process |
 
-### Slice 10: release and libraries
+### Slice 10: packaging and libraries
 
 `scripts/binaries` with the packed launcher and native binaries, `scripts/crates` with the check of the packed crates, the handbook with `--target=rust`, and [the libraries](libraries.md). The first modules of the libraries can begin after slice 6 with native files whose links the tests give.
+
+Add the pure JSON package after slices 4 and 8. Verify parse, stringify,
+generated code and errors with its contract programs. Verify both first
+hosts from installed packages including an offline second check. Retain
+Linux ARM64 as a later addition to the shared table.
+
+### Slice 11: GPU
+
+The [device design](design/lld/09-kernels.md) belongs to this design
+round. Implementation needs the reviewed provider decision. Keep all
+files in the inventory of parts 1 and 9.
+
+1. Consume kernel instances, call sites and capture plans. Test shared
+   findings, closed function parameters, host and device uses of a body,
+   declaration links and refusal of unsupported device operations.
+2. Emit shader types, packing, structured operations, source positions
+   and fault notes. Prove byte layout including subranges, no crossing
+   of adjacent values on writes and uniform progress after an error.
+3. Link the common package. Exercise discovery with and without a device,
+   feature and alias checks, transfers, queues, replay and CPU math.
+4. On actual adapters check the algorithms and compare with an independent
+   result. Require evidence for each claimed extension, including fault
+   recovery. A machine without an adapter cannot close this slice.
 
 ## 3. Building the compiler for distribution
 
@@ -261,7 +293,7 @@ The product is as large as that of Mojo: about 1,950 lines disappear from `src`,
 | `layout/size`, `project/root` | 180 |
 | `scripts/crates` | 120 |
 
-**The native runtime** is written new in Rust, with the decisions of the Mojo files. `pattern_steps`, `pattern_search`, `map`, `position`, `inbox`, `poller` and `pool` keep their structure line by line. `text`, `list`, `block`, `function` and `task` have another form.
+**The native runtime** is written new in Rust, with the decisions of the Mojo files. `pattern/steps`, `pattern/search`, `map`, `position`, `inbox`, `poller` and `pool` keep their structure line by line. `text`, `list`, `block`, `function` and `task` have another form.
 
 **Tests.** The Mojo backend has 19,700 lines of tests. Its drivers and support (about 4,000) are changed as `src` is. The programs, the packages of the command and the additional cases (about 7,100) are taken, except for native files. The programs by hand for the cost are written in Rust, and the tests of the runtime are written in the files of the runtime. That is about 7,000 lines to be written.
 
@@ -287,27 +319,95 @@ The product is as large as that of Mojo: about 1,950 lines disappear from `src`,
 
 | Risk | What limits it |
 | --- | --- |
-| The format of `rustdoc` changes with versions of Rust, and the option is not stable. | `document` knows certain numbers. A program that imports no crate does not need it. |
+| The format of `rustdoc` changes with versions of Rust, and the option is not stable. | `document` knows certain numbers. A program with no Rust imports and no native files does not need it. |
 | The model of references in Rust is not finished. Miri has two, and they differ. | References are only inputs of a call. Every test in Miri runs with both models. |
 | Miri sees only ways that a test takes. | the generated sets run in Miri completely with `TSONIC_FULL=1`; the rules G1 to G8 each have one owner in the code and are checked by reading |
 | The compiler needs more memory than the generated program of R25. | [section 3](#3-building-the-compiler-for-distribution), measured after slice 5 |
 | Futures inside of futures become large, or their types make `rustc` slow. | `layout/size`; the time for one module with 3,000 async functions is known (R17); the frames are compared with those by hand in slice 6 |
-| Importing `std` costs 24 s once for each version of Rust. | It is only needed by a program that imports it, and the answer stays in the cache folder of the user. |
+| Importing `std` costs 24 s once for each version of Rust. | It is only needed by a program that imports it, and the answer stays in `target/tsonic/read` for that toolchain and project. |
 | Crates that need the loop of `tokio` | They do not work on our loop. The libraries choose others ([libraries](libraries.md)). A program can start such a loop on a thread of its own in a native file. |
 | ARM and macOS were not tried. | `libc` has the types of each system. Gate distribution on both Linux x64 and macOS ARM64. Add Linux ARM64 later. |
 
 ## 7. Shared specification
 
 Check each slice against its shared contracts before implementation. Changes
-to the shared specification are reviewed in the shared repository. In
-particular, signature preparation in [part 6](design/lld/06-libraries.md#3-reading)
-must keep the command read-only and needs agreement before implementation.
+to the shared specification are reviewed in the shared repository. The Rust inspection rule of [part 6](design/lld/06-libraries.md#3-reading)
+keeps the command from compiling its generated output.
 
 ## 8. Points that involve the libraries
 
 | Point | Where it is written |
 | --- | --- |
-| A library names `src/native.rs` as its crate, with one line for each native file. | [part 6, section 8](design/lld/06-libraries.md#8-native-files) |
-| `node-rust` and `globals-rust` have 71 files in common. They belong to `globals-rust`, and `node-rust` has a copy that a test compares, as on Mojo. | [libraries](libraries.md#1-what-exists) |
+| A native library names `src/native.rs` as its crate. A pure multi-target library has an empty Cargo root outside its sources. | [part 6, section 8](design/lld/06-libraries.md#8-native-files) |
+| The native reference packages had 71 shared files at the count. They belong to `globals-rust`, and `node-rust` has a copy that a test compares, as on Mojo. | [libraries](libraries.md#1-what-exists) |
 | Dependencies such as OpenSSL are features of the crate of a library. | [libraries](libraries.md#2-the-crate-of-a-library) |
 | The work of a crate that blocks goes to a thread of the pool with `work`. | [part 5, section 9](design/lld/05-tasks-and-threads.md#9-results-from-outside) |
+
+## 9. Assignments for library and test work
+
+An easy assignment has an existing declaration, a direct platform
+operation or portable body, a finished example and existing expected
+results. Hard assignments require design, observable error rules,
+lifetimes, mutable state, memory, timing, networking, or new evidence.
+The classification covers both the module and its contract test group
+unless stated separately. These are future assignments. No Rust module
+has been implemented yet.
+
+### Easy modules and cases
+
+Use G for `globals-mojo/src` with cases under `globals-js/contract/cases`,
+and N for `node-mojo/src` with `node-js/contract/cases`. Paths in the
+first column point to the complete declarations, including overloads.
+Use the named finished portable file for a model. Wait for the first
+reviewed Rust native module before assigning further native wrappers.
+Take the forms, rules and fixtures from the same pinned revisions as the
+rest of the library. A portable body uses its original Tsonic operations.
+
+| Easy declaration | Platform operation or existing body | Cases under the indicated root | Finished model |
+| --- | --- | --- | --- |
+| G `clone.ts`, `structuredClone<T extends Copyable>(value: T): T` | `copy(value)` | G `clone/` | G `clone.ts` |
+| G `base64.ts`, `atob(data: string): string`, `btoa(data: string): string` | G `text/base64.ts`, `encodeBytes` and `decodeText`. Keep invalid character failures. | G `base64/` | G `base64.ts` |
+| G `uri.ts` and `uri/component.ts`, URI, component and legacy conversions on strings | G `text/{hex,utf8,utf16}.ts`, percent escapes and scalar iteration | G `uri/` | G `uri.ts` |
+| G `globals.ts`, named re-exports | forward each declaration after its owner is ready, no wrapper | G `globals/` and `core/` | G `globals.ts` |
+| N `assert.ts`, `assert(value: boolean): void` and overloads | ordinary condition and Tsonic error | N `assert/` | N `assert.ts` |
+| N `path.ts`, `join(...parts: Slice<string>): string` and other lexical functions | N `path/{parts,lexical,glob}.ts`, use reviewed `workingFolder` for relative resolution | N `path/` | N `path.ts` |
+| N `querystring.ts`, `parse(text: string): QueryString` and overloads | existing component functions, option parsing and query entries | N `querystring/` | N `querystring.ts` |
+| N `tty.ts`, `isatty(fd: int32): boolean` and re-exports | delegate to `process/native.ts`’s reviewed `isTerminal` backed by `libc::isatty`. Streams stay in process. | N `tty/` | N `tty.ts` |
+| G `number.ts`, only `nativeIsFinite(value: float64): boolean` and `nativeIsNaN(value: float64): boolean` | `f64::is_finite`, `f64::is_nan` | G `number/` predicate cases | G `number.mojo`, then the first reviewed Rust wrapper |
+| G `math.ts`, only `nativeAbs`, `nativeFloor`, `nativeCeil`, `nativeTrunc` and `nativeSqrt`, each `(x: float64): float64` | `f64::{abs,floor,ceil,trunc,sqrt}` | G `math/` matching cases | G `math.mojo`, then the reviewed Rust predicates |
+
+Each assignment returns the declaration comparison, public module and
+client cases, exact changed files and uncovered operations. Do not edit
+expected results to fit Rust. A new conversion, cleanup, ownership or
+failure decision goes back to the reviewer.
+
+### Hard modules and cases
+
+| Package or groups | Hard modules and test ownership |
+| --- | --- |
+| `globals-rust` | `abort`, `events`, `subscriptions`, `timers`, `performance` and `console` need signals, handler release, clocks or streams. |
+| `globals-rust` | `math` and `number` beyond the easy rows, `date`, `text`, `url` and `intl` need special-value, parsing, encoding, calendar or ICU decisions. |
+| `globals-rust` | `system`, `streams`, `network`, `fetch`, `websocket` and `crypto` need native state, lifetime, compression or protocol handling. Include `programs/`. |
+| `node-rust` | `system`, `process`, `os`, `fs` including `fs/promises`, `child_process`, `worker_threads`, `readline` and `stream` own descriptors, partial operations, terminal state and waits. Include `fs-promises/`, `child/` and `threads/`. |
+| `node-rust` | `events`, `timers`, `perf_hooks`, `performance`, `console`, `url`, `text`, `intl`, `streams`, `buffer`, `string_decoder` and `util` share state, bytes or timing. Include `perf/`. |
+| `node-rust` | `network`, `net`, `dgram`, `dns`, `crypto`, `tls`, `https`, `http`, `http2` and `zlib` need protocol, cancellation, compression, memory and TLS review. Include `programs/`. |
+| Both providers | All native support, including the implementation behind `tty` and `path`, signature comparisons, common source checks and multigroup native clients. Internal files follow their owning subject. |
+| `@tsonic/json` | `index`, `generate`, `path`, `reader`, `writer`, support, cases and refusals. Generated expressions and diagnostics must agree. |
+| `@tsonic/gpu` | `core`, `buffer`, `device`, `memory`, `shape`, `native`, `transfer`, `vector`, `math`, `algorithms` and each part 9 native file and group. Includes feature selection, device errors and synchronization. |
+
+### Backend test groups
+
+The group owner reviews the whole suite. Even when individual examples
+look repetitive the following groups each establish a separate guarantee.
+
+| Groups of part 8 | Class and reason |
+| --- | --- |
+| `structure` | Hard. Reads dependency edges and enforces the file plan and budgets. |
+| `selection`, `output` | Hard. Closed links, evaluation order, representation, refusal codes and source locations. |
+| `runtime`, `programs`, `memory` | Hard. Native code, safety proofs, traces, shutdown and both Miri models. |
+| `cases` | Hard. One adapter for all corpus groups in §2, also `limits`, generated sets and new shared groups. Never specialize expectations by target. |
+| `libraries`, `contract`, `command` | Hard. Crate identity, lifetimes, offline inspection, installation and write boundaries. |
+| `self`, `cost`, `kernels` | Hard. Reproducibility, measurements and actual adapter evidence. |
+
+The backend’s `libraries/` reader and every module of the native runtime
+are hard. The easy work above is on library surfaces with settled cases.

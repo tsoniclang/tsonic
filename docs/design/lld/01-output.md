@@ -4,9 +4,9 @@ From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`,
 
 ## 1. Directory structure
 
-Each folder holds at most 20 immediate entries, counting files and subfolders, and 15 are preferred. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
+Each folder holds at most 20 units directly, preferably 15. A source, native implementation, rules and expectations with the same stem form one unit. Subfolders do not count. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
 
-This is the complete list. `test/structure.test.mjs` compares it with the disk in both directions. No file exists yet. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. The test folders follow part 8. Generated output and package contents have their own inventories below.
+This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. No file exists yet. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
       index.ts                what a caller of the backend can use
@@ -22,6 +22,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         routine.ts            inputs, result, error, body, whether it is async
         rows.ts               rows of one type with lists of them
         run.ts                a list in the pool of one row type
+        shader.ts             typed shader rows and bindings
         statement.ts          statements
         tree.ts               one output module
         type.ts               types of Rust
@@ -32,6 +33,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         names.ts              the final name of each binding
         numbers.ts            numeric literals
         statement.ts          statements, with the labels of blocks and loops
+        shader.ts             WGSL source and positions
         strength.ts           where parentheses are needed
         struct.ts             structs, traits and their impl blocks
         types.ts              types
@@ -60,6 +62,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         numbers/              numbers and conversions
           number.rs             conversions, checked arithmetic, powers
           number_text.rs        numbers as text, and back
+          small.rs              binary16 and bfloat16 bit operations, rounding and conversions
         sharing/              shared ownership and locking
           block.rs              a block with one owner
           count.rs              the two counts of a block with several owners
@@ -73,11 +76,12 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           space.rs              a variable that Rust does not follow
           unknown.rs            values of a library without a type
         text/                 text and patterns
-          pattern.rs            RegExp, Match and their operations
-          pattern_create.rs     new RegExp
-          pattern_matches.rs    the sequence of findAll
-          pattern_search.rs     the search of a pattern in a text
-          pattern_steps.rs      from the text of a pattern to its steps
+          pattern/
+            pattern.rs          RegExp, Match and their operations
+            create.rs           new RegExp
+            matches.rs          the sequence of findAll
+            search.rs           the search of a pattern in a text
+            steps.rs            from the text of a pattern to its steps
           position.rs           places in a text
           split.rs              split, join, replaceAll
           text.rs               the form of a text, copies, comparison, extension in place
@@ -87,6 +91,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         block.ts              types that contain themselves, and which arm of a union is in a block
         class.ts              the struct of a class or a record: fields, what is derived
         constant.ts           where a constant is
+        device.ts             storage sizes and offsets of device values
         environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               the form of each loan, and which types contain one
@@ -103,6 +108,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         closures.ts           the names of the arrows and of their environments
         constructors.ts       which functions are constructors, and of which struct
         exports.ts            the functions that a caller of the output can use
+        kernels.ts            selections of host and device instances and native limits
         links.ts              external operations and what implements them
         modules.ts            which module becomes which file, and its name in the crate
         names.ts              the name of each function and constant in its module or class
@@ -116,8 +122,9 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
           apply.ts              calls of functions of the runtime
-          callback.ts           a function value as an FnMut for a native call
+          callback.ts           ordinary native callback, with the selected Fn bound
           foreign.ts            the call of a function of a library, with its conversions
+          kernel.ts             submissions and the values of captures
           plain.ts              a declared function or a native one as a function value
         control/              control flow and suspension
           control.ts            branches and loops
@@ -127,6 +134,11 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           part.ts               a complete block with the value that it ends with
           scope.ts              which releases belong to each way out
           suspend.ts            waits, items, and requests of a sequence
+        device/               shader emission
+          body.ts               statements and control, entry and calls
+          value.ts              operations on operands
+          place.ts              checked places and fault recording
+          link.ts               native and static links
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree
           frame.ts              the state of one body: names, open expressions, statements
@@ -199,7 +211,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
       links.ts                the function behind each id, and what a call needs
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
-      tool.ts                 what the reader needs from the computer: offline metadata and files
+      tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
       tool.mjs                the same functions on Node, only for building
       tool.rs                 the same functions in the finished command
       tool.rules.json         the statements about them
@@ -235,8 +247,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project
       native-command.mjs      the finished command as a crate
-      signatures.mjs          separate Cargo preparation of rustdoc input, proposed in part 6
-      pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
+      pattern-reader.mjs      pattern/reader.rs from src/patterns of the shared compiler
       target-sources.mjs      the modules of src, and the functions on text that have no body
       target.mjs              what the build of the shared compiler has to know about this package
       unicode.mjs             writes unicode.rs from the tables of the shared compiler
@@ -250,29 +261,38 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
       settings.ts             the fields of rust in tsonic.json
       target.ts               the class that implements Target
     test/                     part 8, section 1
-      structure.test.mjs      this list, the imports of section 2, the length of files
       architecture/
-      output.test.mjs
+        structure.test.mjs    this list, the imports of section 2, the length of files
+        rules.ts              import order, module inventories and structure constraints
       output/
-      selection.test.mjs
-      runtime.test.mjs
+        output.test.mjs
+      selection/
+        selection.test.mjs
       runtime/
-      cases.test.mjs
+        runtime.test.mjs
       cases/
-      programs.test.mjs
+        cases.test.mjs
       programs/
-      memory.test.mjs
-      libraries.test.mjs
+        programs.test.mjs
+        memory.test.mjs
       libraries/
-      command.test.mjs
+        libraries.test.mjs
       command/
-      contract.test.mjs
-      self.test.mjs
-      cost.test.mjs
+        command.test.mjs
+        contract.test.mjs
+      self/
+        self.test.mjs
       cost/
+        cost.test.mjs
+      kernels/
+        kernels.test.mjs
       support/
         adapter.mjs           entries and links of the shared tests
-        boundary/             native operations of the shared cases, in Rust
+        boundary/             native operations of the shared cases
+          boundary.rust.ts    links for the shared driver
+          callbacks.rs        test callbacks
+          operations.rs       native test operations
+          unknown.rs          opaque test values
         build.mjs             cargo and rustc with limits
         client.mjs            clients of installed libraries
         command.mjs           the command, built once
@@ -300,12 +320,13 @@ The folders have one order: tree, runtime, printer, layout, selection, emit, pro
 
 `src` and `libraries` do not know each other. `command` knows both.
 
-Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says what each module needs. Nothing outside of `async` needs the loop, except the sequence of `text/pattern_matches`.
+Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says what each module needs. Nothing outside of `async` needs the loop, except the sequence of `text/pattern/matches`.
 
 ## 3. What is read from Program
 
 | Question | Answer in Program | Read by |
 | --- | --- | --- |
+| device-only bodies, static inputs, launch edges, guarded requirements, capture paths | `kernels`, `KernelPlan`, `KernelChecks` | `selection/kernels`, `emit/device`, `emit/adapters/kernel` |
 | functions, closures, their inputs, results, slots | `instances`, `closure`, signatures | `emit/body`, `emit/frame/source` |
 | operations and blocks, in their order | core, `written`, `Outline` | `emit` |
 | whether an operation can be reached | `reached` | `emit/frame/source` |
@@ -331,7 +352,17 @@ Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says w
 
 `Callers`, `Releasing`, `Stays`, `Frames` and `SharedOwners` are described in part 24 of the specification.
 
-**Not read:** `Callers`, because no function has a hidden input. `live`, because Rust itself finds what lives across a wait. `lateNesting`, because Rust reads an operand at its place ([part 4](04-functions.md#4-order-of-reading)).
+Use `Callers` for the loop check on exported functions. The loop lives
+on its thread. No extra loop argument is passed. Rust builds its own
+frame. Preserve the backing places from `live` as in part 5. Rust reads
+an operand at its place, so `lateNesting` adds nothing to `nesting`
+([part 4](04-functions.md#4-order-of-reading)).
+
+Use `Supply` for one link per used external id. All its applications
+share the link. Check native forms for each concrete application. Unused
+rows need no link. Read `Releases` and `Exits` with the representation
+of part 3. Rust writes exit lists directly and needs no `Regions` or
+`Cases` table for a synthetic handler.
 
 ## 4. Tree
 
@@ -385,16 +416,17 @@ One `Tree` for each output module: rows that refer to each other by position, li
 | `guard` | `native`: a call into a crate, whose panic ends the program; `Sent`: a value whose way to another thread is proved; `Fixed`: a constant that Rust would not take as `static` | |
 | `unknown` | `Unknown` and its questions | `text` |
 | `number` | conversions with a check, checked arithmetic, powers, shifts | `fault` |
+| `small` | scalar formats with 16 bits | |
 | `number_text` | floats as text, `parse` | `text` |
 | `unicode` | tables of Unicode 17.0: white space, case, properties | |
 | `text` | `Text`: copy, compare, extend in place, find | |
 | `words` | trim, upper and lower, counts, bytes, characters | `text`, `unicode` |
 | `split` | split, join, also with numbers as parts, replaceAll with a text | `text`, `number_text`, `fault` |
 | `position` | `Position` and its functions | `text`, `fault` |
-| `pattern`, `pattern_steps`, `pattern_search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
-| `pattern_matches` | the sequence of `findAll` | `pattern`, `sequence` |
-| `pattern_create` | `new RegExp` | `pattern`, `pattern_reader` |
-| `pattern_reader` | the reader of patterns of the shared compiler, compiled by this backend. `scripts/pattern-reader.mjs` writes it into the crate that is built, and it is no file of `src`. | the crate itself |
+| `pattern`, `pattern/steps`, `pattern/search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
+| `pattern/matches` | the sequence of `findAll` | `pattern`, `sequence` |
+| `pattern/create` | `new RegExp` | `pattern`, `pattern/reader` |
+| `pattern/reader` | the reader of patterns of the shared compiler, compiled by this backend. `scripts/pattern-reader.mjs` writes it into the crate that is built, and it is no file of `src`. | the crate itself |
 | `block` | `Block`: a block with one owner that a loan can point into | |
 | `releases` | what is still to be released of types that contain themselves | `block`, `fault` |
 | `count` | the strong and the weak count at the beginning of a block, plain or atomic | |
@@ -427,6 +459,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 | --- | --- | --- |
 | `options` | what the caller selects: an application or a library, exports, links | whether it is valid |
 | `exports` | the functions that a caller of the output can use and refusals with `RUST_EXPORT` | |
+| `kernels` | checked launches, provider links and shader refusals | computing device reach |
 | `links` | exactly one link for each external operation that is reached, with the same package, content and form, and refusals with `RUST_LINK` | calling it |
 | `native` | the module of each native file in the output | its contents |
 | `modules` | the path of each output module, its name in the crate, and what is defined in it | names inside |
@@ -434,11 +467,11 @@ One `Tree` for each output module: rows that refer to each other by position, li
 
 - **What is emitted** is what `Reach` finds from the exports. A function that nobody needs has no link and no text. A type has a struct if a function names it, also only as its result.
 - **An application** exports only `main`. Everything about its start is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
-- **A library as output** is a crate with `lib.rs`. For each exported function it has a function without `unsafe`, under the same name, whose inputs are `&T`, `&mut T` or `T`. A result that is a loan becomes `&'a T` with the lifetime of the input that `origins` names. A result with a planned release comes as `Owned<T>` of the runtime, which has `release()` and otherwise releases when it is dropped. `Drop` cannot give an error, so an error of this release goes to `unhandled` and ends the program if no hook accepts it. An async function gives a future for the loop of the runtime, and a function from which a task can be started gives a `Result` with the failure of a thread without a loop ([part 5](05-tasks-and-threads.md#5-the-loop-of-a-thread)).
+- **A library as output** is a crate with `lib.rs`. For each exported function it has a safe wrapper in its module, under the same name, whose inputs are `&T`, `&mut T` or `T`. A result that is a loan becomes `&'a T` with the lifetime of the input that `origins` names. For several possible origins limit the result to their common lifetime. Express nested borrowed parts on the safe boundary with the corresponding lifetime parameters, including on returned futures and owners. Keep storage fields private to the crate. For a representation that stores a raw address internally, expose a private-field wrapper carrying its borrow with `PhantomData`. Its safe methods must preserve exclusivity and the lifetime of the origin. A raw address alone provides no lifetime evidence. A result with a planned release comes as `Owned<T>` of the runtime, which has `release()` and otherwise releases when it is dropped. `Drop` cannot give an error, so an error of this release goes to `unhandled` and ends the program if no hook accepts it. An async function gives a future for the loop of the runtime, and a function from which a task can be started gives a `Result` with the failure of a thread without a loop ([part 5](05-tasks-and-threads.md#5-the-loop-of-a-thread)).
 - **Files for a target** (`name.rust.ts`), private modules (`internal`), ambient modules and installed Tsonic packages are finished in the shared compiler and its command. `Program` has only the module that is in force. The key of a module says which file it came from, and `site` gives that file for a message. The path of the output has the logical name, without `.rust`.
 - **A link** has the path of the function in its crate, a conversion for each input and the result, and what the call needs ([part 6](06-libraries.md#7-links-and-calls)).
 
-The codes are in [section 5 of the HLD](../HLD.md#5-limits-and-refusals).
+A launch adds the device links selected in [part 9](09-kernels.md). Device-only code has no host body. The codes are in [section 5 of the HLD](../HLD.md#5-limits-and-refusals).
 
 ## 9. Files of a build
 
@@ -452,6 +485,7 @@ Every step before `emit` is finished for the whole program first. If one of them
       .tsonic                         the marker of the shared command
       main.rs or lib.rs               the attributes of the crate, its modules, the start or exports
       manifest.json                   versions, files, exports and package identities
+      kernels/<launch>/<part>.wgsl    selected device code only, part 9
       tsonic_types.rs                 records, unions and function types, only if there are any
       tsonic_program/<package>/<path>.rs     one file for each module of the program
 
@@ -477,7 +511,7 @@ The dependency on a source library such as `node-rust` is added by its
 user. Resolve `path` relative to the root, including a custom output folder.
 For a library intended for callers in Rust the crate root is `lib.rs` in
 that folder, with no application entry. A source library has a different
-root, `src/native.rs`, and no generated output.
+root, `src/native.rs`, and no generated output. Pure multi-target source packages use a Cargo-only empty `lib.rs` outside their Tsonic source folder, as in part 6.
 
 `edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The line `panic` makes the program smaller. Nothing depends on it, because the output ends the program itself at a panic of a crate ([part 6](06-libraries.md#7-links-and-calls)).
 

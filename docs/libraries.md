@@ -1,18 +1,30 @@
 # Libraries
 
-A first plan for `node-rust` and `globals-rust`, which give `node:` and `js:` on this target. Their designs will stand in their own repositories, which have only a license and a README today. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
+Rust supplies the Cargo packages `node-rust` and `globals-rust` for `node:` and `js:`. Section 8 covers the common JSON and GPU packages. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
 
 The crates below are candidates. Versions, licenses, features and functions were read from the crates on 2026-12-26. None was tried with our loop yet.
 
 ## 1. What exists
+
+The following numbers are planning measurements of the Mojo sources.
+Refresh the inventory from a pinned revision before each port. The
+scope, exported signatures and common clients determine completeness.
+`js:globals` re-exports the operations of their owning subjects. There
+is no `globals:` prefix. Ambient modules use the shared name resolver.
+Keep the exclusions of each reference scope, including engine-specific
+APIs and internals. A missing provider gives LINK07. A missing export
+has the ordinary import diagnostic. Record each real platform restriction
+in the provider scope with a reason. Missing implementation is unfinished
+work. Neither omission nor a new target-specific overload can close it.
+
 
 | Package for Mojo | Tsonic | Files with external functions | Native |
 | --- | ---: | ---: | ---: |
 | `node-mojo` | 216 files, 25,882 lines | 45 | 111 files, 12,909 lines |
 | `globals-mojo` | 124 files, 13,475 lines | 42 | 70 files, 6,948 lines |
 
-- **The Tsonic part is the start for Rust, not that of JavaScript.** On JavaScript many modules pass on to Node. In the packages for Mojo HTTP/1, WebSocket, streams, URL, `fetch`, the events and the options are written in Tsonic, and only the system and the C libraries are native.
-- **253 files have no external function** and nothing of Mojo in them. They are taken by commit and checked byte for byte with `take-form.mjs`, as today between the other packages.
+- **Use the portable Tsonic sources of the native target.** On JavaScript many modules pass on to Node. In the packages for Mojo HTTP/1, WebSocket, streams, URL, `fetch`, the events and the options are written in Tsonic, and only the system and the C libraries are native.
+- **253 files in the baseline have no external function** and nothing of Mojo in them. They are taken by commit and checked byte for byte with `take-form.mjs`, as today between the other packages.
 - **87 files** declare functions that a native file implements. These declarations and their rules are the boundary. If the functions in Rust keep it, the files are taken as well. A file is changed only where the declaration has the form of Mojo.
 - **71 files are the same in both packages for Mojo**, 32 in Tsonic, 30 native ones and 9 with rules: network, URL, clocks, encodings, output, ICU. They belong to `globals-mojo`. Rust has the same rule: they belong to `globals-rust`, and `node-rust` has a copy that a test compares. A dependency between the crates would not replace this, because a native file belongs to the module that declares it.
 - **The tests** are common: the signatures, 120 clients for `js:`, the clients for `node:`, and the comparison with Node.
@@ -27,16 +39,52 @@ So the work is the native part. For Mojo it has 16,118 lines if the shared files
       src/native.rs     one line for each native file
       src/fs.ts, src/fs.rs, …
 
+Keep `[package].include` separate from `[lib].path` in Cargo. Ship the
+license too. Use the same tree in `globals-rust` with `"name": "js:"`.
+An application lists the packages it needs directly. Each package
+resolves its own dependencies. The command and backend have no list of
+their names.
+
+**File plan.** Use the module list in sections 5 and 6 and the relative
+`src/**/*.ts` paths of the corresponding native reference package.
+Preserve forms and internal paths, including submodules such as
+`fs/promises.ts`. For every `p.ts` declaring native operations place
+`p.rules.json` and `p.rs` beside it. Only declarations need rules. The
+implementation may use private Rust modules. Keep one public Rust entry
+per declaration at the path in [part 6](design/lld/06-libraries.md).
+Reuse Tsonic files from an identified revision. Compare shared source
+and rule copies in `scripts/take-form.mjs`. No copied native code has a
+second authority.
+
+| Files in each package | Purpose |
+| --- | --- |
+| `src/native.rs` | Public modules of the crate, conditional only on whole-file features. |
+| `src/system/{error,clock,output,icu}.rs` | Error conversion, monotonic clock, locked writes and ICU symbol lookup. |
+| `src/network/{socket,resolve,secure}.rs` | Nonblocking descriptors, host lookup and TLS, shared where declarations agree. |
+| `src/system/{watch,child,terminal}.rs` in `node-rust` | File events, process completion and terminal state, each with host-specific sections. |
+| `scripts/{take-form,check-scope}.mjs` | Source provenance and reference exports against the package. |
+| `test/{contract,clients,native}/run.test.mjs` | Signatures, common cases and native-only tests, respectively. |
+| `docs/{scope,design}.md` | Platform restrictions and links to module contracts. |
+
+Split a long module into files by responsibility under its own subject,
+preserving its public entry and imports. Apply the limits of part 1 to
+every authored file and folder. Shared part 13 requires 28
+distinct public root files for the present `node:` scope alone. This conflicts with the
+unit limit. Settle the public file layout with the shared owner before
+the port. Do not change public names or teach this backend to search
+directories.
+
 **Groups of dependencies are features of Cargo.** A program that only needs `node:path` should not have to build OpenSSL:
 
 | Feature | Modules | Brings |
 | --- | --- | --- |
-| `tls` | `crypto`, `tls`, `https`, `http2`, `js:crypto`, `js:fetch` for `https:` | `openssl`, `libnghttp2-sys` |
+| `tls` | `crypto`, `tls`, `https`, `http2`, `js:crypto`, `js:fetch` for `https:` | `openssl` |
+| `http2` | `node:http2` | `tls`, `libnghttp2-sys` |
 | `compression` | `zlib`, `js:streams` for compression, `content-encoding` | `libz-sys`, `brotli`, `zstd-safe` |
 | `dns` | `resolve` and the other queries of `node:dns` | `c-ares` |
 | none | everything else | `tsonic_runtime`, `libc`, `socket2` |
 
-All are in `default`. A user writes `default-features = false` and the features that are wanted. A line in `src/native.rs` has `#[cfg(feature = "tls")]`. A program that reaches a function of a feature that is off gets RUST_LINK with the name of the feature ([part 6](design/lld/06-libraries.md#8-native-files)).
+Separate the HTTP/2 dependency behind `http2`, which enables `tls` as well. All features are in `default`. A user writes `default-features = false` and the features that are wanted. A line in `src/native.rs` has `#[cfg(feature = "tls")]`. A program that reaches a function of a feature that is off gets RUST_LINK with the name of the feature ([part 6](design/lld/06-libraries.md#8-native-files)).
 
 ## 3. The loop
 
@@ -66,6 +114,16 @@ Our loop runs the tasks of a thread and waits for descriptors, times and signals
 | time | libc | `std::time`; libc for `localtime_r` and the clocks by number | |
 | threads | separate processes | the same | A `Worker` is started with an executable. That is the common contract for native targets. |
 | random bytes | `getrandom` | libc | one function |
+
+**Hosts.** The Linux entries use inotify, pidfds, eventfd and procfs
+where available. On Apple silicon use `kqueue` for vnode changes and
+child exit, re-scan a watched directory to identify changes, and use
+`waitpid` for status. Handle a child that exits during registration.
+Use `sysctl` and native process counters for system information, a
+nonblocking wake pipe for inbox signals and the host random byte API.
+Use buffered copying where a file-range operation is unavailable. Keep
+per-descriptor generation checks across close and reuse on both hosts.
+No exported name may silently require Linux.
 
 **The larger libraries**
 
@@ -98,7 +156,7 @@ Our loop runs the tasks of a thread and waits for descriptors, times and signals
 | `abort`, `uri`, `base64`, `clone`, `globals` | 478 | 0 | | as it is | |
 | `events`, `subscriptions` | 361 | 2 | 41 | as it is | the way of an error to `unhandled` |
 | `timers`, `performance` | 382 | 2 | 362 | as it is | `sleep`, `interrupt` of the runtime; `Instant` |
-| `math`, `number` | 139 | 2 | 198 | as it is | methods of `f64` and `f32` |
+| `math`, `number` | 139 | 2 | 198 | as it is | methods of `f64` and `f32`, public parsing and tie rules of §8 |
 | `date` | 535 | 1 | 107 | as it is | libc: `localtime_r`; ICU for names of zones |
 | `console` | 130 | 1 | 182 | as it is | `std::io`, one lock for each stream |
 | `text` | 389 | 2 | 233 | as it is | bytes and texts of the runtime, base64, the calendar |
@@ -144,3 +202,55 @@ Rust needs less text than Mojo for files, processes, handles and lists of bytes,
 | 4 | `network`, `net`, `dgram`, `dns`, `tls`, `fetch`, `websocket`, `http`, `https`, `http2` | the four trials of section 4 |
 
 A module is finished when its signatures are those of the reference, every common client for it builds and gives the expected output, and its native files run in Miri where they make no system call. A public declaration without a client counts as open.
+
+## 8. Common library contracts
+
+**Numeric and text operations.** Direct Rust calls keep their native
+semantics. In `js:math` and `node:` implement each public contract. For
+example `Math.round` gives 3 for 2.5 and −2 for −2.5, with negative zero
+on the negative side of zero. Rust's ordinary `round` has a different
+tie rule. Keep library numeric prefix parsing separate from full-input
+language parsing. Use native powers and transcendental functions, with
+the documented variation in their final digits. Keep strict language
+UTF-8 separate from a decoder that calls for replacement characters.
+No JavaScript value representation is needed.
+
+**JSON.** Package the same `@tsonic/json` sources from `libs/json` for
+Rust. Set `name` to `@tsonic/json` in the installed Tsonic manifest and
+include `rust` in its targets. The Cargo crate includes the five files,
+the manifest, the license and an empty Cargo root `lib.rs` outside `src`. It needs no
+native declarations, JSON intrinsic or Rust serialization dependency.
+
+| File | Work |
+| --- | --- |
+| `src/index.ts` | `parse<T>(source: string): T` and `stringify<T>(value: T): string` with an overload taking `indent: uint32`. |
+| `src/reader.ts`, `src/writer.ts` | Scan a document and write the requested representation. |
+| `src/path.ts`, `src/generate.ts` | Paths, quoting and typed code selected at compile time. Keep these and reader and writer internal. |
+
+The shared evaluator and generated code checker see the same type
+arguments as on other targets. Emit their ordinary closed bodies.
+Compare the library's `test/cases` and `test/refused`, including malformed
+input, missing fields, nested records, escaping and invalid type arguments.
+The compiler's private readers for settings and Rustdoc data are unrelated.
+
+**GPU.** Use the single `@tsonic/gpu` source package from `libs/gpu`,
+with the import prefix `gpu:`. Cargo delivers the common modules,
+`*.rules.json`, native declarations and shader sources together. List the
+native files of [part 9](design/lld/09-kernels.md#7-native-package) in
+the package. Keep the provider dependency in this crate. A CPU program
+without that dependency uses no adapter, shader compiler or GPU runtime.
+
+| Common file | Public surface or internal role |
+| --- | --- |
+| `src/core.ts` | `gpu:core`, discovery, queues and launches. |
+| `src/buffer.ts`, `src/memory.ts`, `src/transfer.ts` | Buffer, room and staging operations, waits, ownership and queue dependencies. |
+| `src/native.ts`, `src/shape.ts`, `src/device.ts` | Kernel inputs, grids, position, storage, cells, groups and waves. |
+| Planned `src/vector.ts` and `src/math.ts` | CPU vector and math implementations plus declared device operations. Keep `Float8` and `Int4x2` as library conversion types. |
+| Planned `src/algorithms.ts` | Re-export the shared kernels of `src/algorithms/{map,reduce,scan,filter,sort,matrix}.ts`. Include zip with map, sum/min/max with reduce and multiply/transpose with matrix. |
+
+The common package owns these public names. Follow its final file split
+when taking the sources. Keep algorithms in Tsonic. A generic algorithm
+that implicitly copies an element requires `Plain & ImplicitlyCopyable`.
+A hardware matrix extension is outside this wave. Keep ordinary matrix
+operations available without it. Test CPU math without a device and
+verify GPU results on real hardware before claiming support.

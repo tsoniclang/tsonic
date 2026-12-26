@@ -131,7 +131,7 @@ The shared compiler has proved that the loans of a program are right. Rust check
 | | Rule | Owner | Shown by |
 | --- | --- | --- | --- |
 | G1 | A loan is made only by a `Borrow` of core or by an operation that lends, with the access that it states: `&raw const place`, `&raw mut place`, or a function of the runtime for an element and for what is inside of an `Option` or an enum. No other code of the output casts a pointer. | `emit/values/place`; `emit/types/environment` and `emit/types/interface` for the type behind a function value and an interface value. No name for a cast stands in another file. | structure |
-| G2 | A reference is written only as an input at a call. It is never the value of a variable, a field or a result. | `emit/operations/call`, `emit/adapters` | the type of the row in `tree`, structure |
+| G2 | An internal body creates a Rust reference for a call input only. Persistent internal loans use their selected storage. The safe Rust export and native adapters bind the actual lifetimes at the boundary. | `emit/operations/call`, `emit/adapters` | the type of the row in `tree`, structure |
 | G3 | The order of core stays. An operation runs later than in core only as an operand of another one, and only if `nesting` allows it. A release stands at the edge that `Program` names, and in its order. | `emit/frame/source` asks `nesting`, `emit/slots/plan` and `emit/frame/frame` write what it says | cases |
 | G4 | The loans of one call stay loans of this one call. The proof that they do not overlap holds for the call. So an operation that changes something is never written inside of the inputs of another one that has a loan of it. | `nesting` | cases |
 | G5 | If two inputs of a call are places in one variable and one of them is for change, each is made from its own address: `swap(&mut *at_mut(&raw mut row, i), &mut *at_mut(&raw mut row, j))`. Two fields need this only if Rust cannot see that they are apart. | `emit/operations/call`; Rust refuses the call without it | every build |
@@ -143,17 +143,24 @@ The shared compiler has proved that the loans of a program are right. Rust check
 
 | Property | Check and owner | Evidence |
 | --- | --- | --- |
-| Two inputs cannot overlap when one changes the other | `verify/loans` of the shared compiler checks access to the reached regions at the call. G4 and G5 preserve the call boundary and the order of access. | `loans/exclusive-access`, `loans/argument-order`, `lists/exchange` |
+| Two inputs cannot overlap when one changes the other | `verify/checks/loans` of the shared compiler checks access to the reached regions at the call. G4 and G5 preserve the call boundary and the order of access. | `loans/exclusive-access`, `loans/argument-order`, `lists/exchange` |
 | A move cannot invalidate a live loan | The same verifier checks moves, writes and releases against loans with later uses. G3 preserves the order. | `loans/exclusive-access`, programs: `holes` |
-| A loan cannot outlive its place | `verify/retention` rejects an origin that cannot be handed over. `LoanFlow` carries origins through widening. G6 gives each owner a block that is long enough. | `loans/constant-choices`, programs: `lent` |
-| A value cannot be used after its end | `verify/ownership` and `verify/release`; for a variable also Rust | programs: `holes`, `closing`, `fault` |
+| A loan cannot outlive its place | `verify/releases/retention` rejects an origin that cannot be handed over. `LoanFlow` carries origins through widening. G6 gives each owner a block that is long enough. | `loans/constant-choices`, programs: `lent` |
+| A value cannot be used after its end | `verify/checks/ownership` and `verify/releases/release`; for a variable also Rust | programs: `holes`, `closing`, `fault` |
 | A slot in a `Space` has a value on every read | the same checked transfers; `emit/slots/store` selects the storage | runtime: `space`, programs: `holes` |
 | An environment lives through the last call | `Stays.inside`, and G6 for the `Space` with the environment | cases: `closures` |
-| A passed function cannot leave a dangling capture | `verify/retention`; an owned environment follows the release plan | programs: `foreign` |
+| A passed function cannot leave a dangling capture | `verify/releases/retention`; an owned environment follows the release plan | programs: `foreign` |
 
 Every one of these programs runs in Miri with both models, which reports a use of memory that has ended, a wrong promise of a reference, a read of a place without a value, and a block that nobody has given back.
 
 The bounds of these guarantees matter. Neither compiler can validate the `unsafe` parts of a native file or of the runtime. The runtime has tests of its own in Miri. A native file has the contract of its declaration.
+
+A checked element projection carries its closed `Bound` operation in
+`ElementStep(index, bound)`. The host failure edge exits before any
+address computation. Keep the link when forming the place even across
+a move or a later use of the loan. An absent bound can reflect a proof
+in the program. A device continues on failure and therefore keeps the
+outcome as well, as described in [part 9](09-kernels.md#6-device-execution-and-failure).
 
 ## 6. Moves, stores and exchange
 
@@ -185,9 +192,18 @@ A planned value behind a pointer is taken by its release, so the store after it 
 
 For the planned group the moment and the order are part of the language, and `Drop` of Rust has another order for fields, elements and captures, and for a variable that is filled late (R4). It also cannot give an error. For the automatic group nobody can see the moment. Rust frees at the end of the block, as in a program by hand. A value that is replaced is freed at once.
 
+Use the shared `Releases` with `kept` set where Rust does not supply
+a required plain release, including manual storage and recursive groups.
+Ask `Exits` which edges occur and which have work after filtering. Keep
+the obligation for watched values even if the Rust type implements
+`Drop`. Consume the result for this step from `Releases.fails`, which
+can be narrower than the type effect for a known closure. Use the
+published replacement, shortening and end effects at the operation.
+No second scan of captures or replacement expressions decides failure.
+
 **A type is planned as a whole.** If one closure of a function type owns something, every value of this type has a release. If the shared compiler knows the function of a value, its environment is ended directly.
 
-**The release function of a type** follows `Cleanup`: the hook with a loan of the whole value, then the parts in their order. It takes the value:
+**The release function of a type** follows `Cleanup`: the hook with a loan of the whole value, then remaining fields in reverse declaration order, elements in descending order, the active union arm and owned captures in reverse acquisition order as applicable. A partially built value has no whole-value hook. A hook never propagates an ordinary body error. Its own cleanup can fail. It takes the value:
 
     class Tx { id: int32; log: Log; name: string; @drop close(this: mut<this>): void { … } }
 
@@ -235,7 +251,7 @@ For the planned group the moment and the order are part of the language, and `Dr
 - **Owners in inputs.** Until every input has succeeded, the earlier owners remain where the release list for a failed input names them. Only then does the operation take them ([part 4](04-functions.md#4-order-of-reading)).
 - **A way through a finalizer of the program.** A list ends at the next finalizer around the operation. The rest of it is written behind the finalizer ([part 4](04-functions.md#11-errors)).
 - A list belongs to an edge of an operation: `completed`, `failed`, `closed`, `left`, `released`, and `yes`, `no`, `ended` for those that branch. `emit/releases/release` takes it from the edge and never works it out.
-- **`closed` and `failed`.** A task that is closed goes on with a failure that has the mark ([part 5](05-tasks-and-threads.md#6-closing)). So both edges take the same way through the output, and handlers of the program let the marked one pass. The list of `closed` is the lists of `failed` at each handler on this way, one after the other. `emit/control/scope` compares them and stops with an internal error if they differ.
+- **`closed` and `failed`.** A task that is closed goes on with a failure that has the mark ([part 5](05-tasks-and-threads.md#6-closing)). Use the list of the actual edge. The closing edge bypasses handlers and enters surrounding finalizers. Share a generated suffix only where both release lists, flags and continuations agree. A handler reachable only through `released` still needs its own code and error route.
 - **A result that nobody gets.** If a release fails on the way of a `return`, the caller gets the error, and the result that is already stored has to be released. The exit `(return, released)` has a list of its own for this, written in the handler around the releases of the scopes that are left.
 
 **Flags.** An owner that is there only on some ways is kept in a `Space` beside a `bool`. The facts `flags` say when the `bool` changes, and a release reads it. For automatic values none is needed: Rust has flags of its own for variables.
@@ -250,14 +266,19 @@ For the planned group the moment and the order are part of the language, and `Dr
 
 **One run of releases.** `emit/releases/ending` writes the steps for a scope, several scopes on the same exit, fields or captures in the order of the plan. Each step occurs once. A step that cannot fail is a plain call. If only the last step can fail, its error goes on directly. Otherwise each step that can fail keeps its error, and the last one wins:
 
-    let mut pending = failure;                       // the error of the body, or None without one
+    let mut pending = failure;                       // on an already failing edge
     if let Err(next) = Tx::release(b) { pending = next; }
     close(&mut a);                                   // cannot fail
     return Err(pending);
 
 If the failure of the body has the mark of a close, the new error takes it: `pending = next.after(&pending)`. The function is written only in async functions and generators ([part 5](05-tasks-and-threads.md#6-closing)).
 
-The loops of the runtime over elements keep the last failure in the same way.
+On a successful edge start with `None` and store each new error as
+`Some(next)`. Continue the original transfer only if it stays `None`.
+Otherwise take `released` with the last error. A catch observes the
+replacement installed, a cleared collection empty, and a shortened list
+at its new count. The loops over elements keep the last failure in the
+same way. Map entries end in reverse insertion order, value before key.
 
 ## 9. Deep structures
 

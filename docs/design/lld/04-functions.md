@@ -25,7 +25,7 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | `emit/control/handler`, `emit/control/finalizer` | the blocks around what can fail; the ways through a finalizer | the lists of releases |
 | `emit/operations/parts` | `Unpack`, `UnpackList`, `Split` | |
 | `layout/raising` | which operations and bodies can end with an error | |
-| `emit/values/pattern`, `runtime/text/pattern*` | patterns | the grammar of a pattern |
+| `emit/values/pattern`, `runtime/text/pattern/pattern` | patterns | the grammar of a pattern |
 | `emit/module`, `emit/frame/link` | what a module contains and uses | names, which the printer chooses |
 
 `build`, `array`, `constant`, `union`, `variant`, `list`, `map`, `text`, `shared`, `unknown` and `struct` are in [part 2](02-values.md#1-files), `transfer`, `place`, `release` and `flags` in [part 3](03-loans-and-releases.md#1-files), `suspend` in [part 5](05-tasks-and-threads.md#1-files), `foreign` and `callback` in [part 6](06-libraries.md#1-files).
@@ -90,9 +90,12 @@ An operation that `spares` names has no output, and neither has one that is not 
 | higher kinds, `F<_>` | nothing. `F<int32>` is closed in each instance, and is the struct of that type. |
 | static arguments, computed extents | nothing. The instance has the number. |
 | several constructors, methods or static functions with one name | a number behind the name |
-| `ast`, `code` | functions like others |
+| `ast<F>` parameters | erased by the shared compiler. The other arguments retain their places and order. |
+| `code` | the checked generated instance with its source origin |
+| `Plain`, `typefn<[Plain]>` | a checked capability with no implicit loan, release duty or copy permission |
+| fixed kernel functions | use the host and device tables in [part 9](09-kernels.md) |
 
-Generics of Rust are not used in the output. The shared compiler has made the instances, and Rust would make the same ones again.
+The shared compiler closes Tsonic generics. The Rust runtime, native library calls and lifetime parameters at exported boundaries still use Rust generics.
 
 ## 4. Order of reading
 
@@ -140,7 +143,7 @@ Three places need care:
 - **A copy that nobody can see.** `Verified.spare` proves that the loan of an implicit copy for a call could have used the original place instead. Then the call gets the place.
 - The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
 - **The result** is `T`, or `Result<T, Failure>` if the function can fail. A result that is a loan has the form of part 3. No input or result has a written lifetime: the references are only inputs, and the results are pointers.
-- **A function that can fail** is called with `?` if nothing has to be released, otherwise with the way to its handler ([part 3](03-loans-and-releases.md#7-releases)). A result that is not used is `let _ = …;` for an automatic value, which frees it at once.
+- **A function that can fail** uses `?` only when a direct return performs its entire failure edge. Otherwise follow the planned releases, handler and finalizers ([part 3](03-loans-and-releases.md#7-releases)). A result that is not used is `let _ = …;` for an automatic value, which frees it at once.
 - Rust decides about inlining. No attribute is written.
 - **A known target.** If `ValueTarget.known` names the function behind a value, the call is written directly with the environment as its first input.
 
@@ -317,24 +320,31 @@ In an async function and a generator the handler begins with `if failure.closing
 | Operation | Output |
 | --- | --- |
 | `+ - *`, unary minus of integers | `a.wrapping_add(b)` and the others. The operators would end the program on overflow if the profile of the user asks for it. |
-| `+ - * /`, unary minus of floats | the operator |
+| `+ - * /`, unary minus of floats | native operator for `f32` and `f64`, [small formats](02-values.md#2-the-form-of-each-type) at their own width |
 | bits | the operator, `!a` for `~` |
-| `/`, `%` of signed integers | the check for zero if it can be zero, then `wrapping_div`, `wrapping_rem`; `/` and `%` if the divisor is a constant other than −1 |
+| `/`, `%` of signed integers | the check for zero if it can be zero, then `wrapping_div`, `wrapping_rem`. For minimum and −1 checked division faults, checked remainder still gives zero. Never use Rust’s overflowing division or `checked_rem` for this pair |
 | `/`, `%` of unsigned integers | the check for zero, then the operator |
-| `%` of floats | the operator, which has the sign of the first operand (R11) |
-| shifts | the check of the count, then `wrapping_shl`, `wrapping_shr`, which need no second check |
+| `%` of floats | truncated quotient semantics. Use native `%` where available, including the sign of the dividend on zero (R11) |
+| shifts | require `count < width` before any masking, then `wrapping_shl`, `wrapping_shr`, which need no second check |
 | `>>>` of a signed integer | the same through the unsigned type: `(a as u32).wrapping_shr(n) as i32` |
 | `**` of integers | `wrapping_pow`; with `checked` `checked_pow` |
-| `**` of floats | `powf` |
-| `checked(…)` | `checked_add` and the others, with the failure of the language for `None`. For `<<` a function of the runtime. |
+| `**` of floats | platform power, round the result at the selected width. No constant evaluation in the backend |
+| `checked(…)` | `checked_add` and the others, with the failure of the language for `None`. For `<<` test that shifting the result back by the valid count restores the input, using its signedness. Respect the lexical checked flag on each operation. |
 | comparison | the operator. Two loans of objects compare their addresses with `ptr::eq`. |
 | integer to integer | `as`; `try_from` with `checked` |
-| integer to float, float to float | `as`, which rounds once |
-| float to integer | the check that the value lies between the two limits, which NaN fails, then `as` |
+| integer to float, float to float | one direct rounding from the actual source. Use `as` only for exact or correctly rounded native conversions |
+| float to integer | require finite, truncate toward zero, then require the integer in [min, max + 1) before `as`. Use exact powers of two for the bounds. This includes `uint32(-0.5)` giving zero |
 
-**Checks** are in place, and only the failure is a call: `if b == 0 { return Err(fault_division("main.ts:3:9")); }`. If `Program` says that an operation cannot fail, no check is written.
+**Checks** stay at the operation, with its source location. The failure
+takes its planned edge, including releases, handlers and finalizers. A
+direct `return Err(…)` or `?` requires that exact exit. Omit a check only
+when proved unnecessary. A textual minus on a minimum signed literal
+does not introduce an extra negation of the already typed constant.
 
-**Rounding.** Rust does not round a product and a sum together. `mul_add` is not written.
+**Rounding.** Keep operand order. Use target defaults for contraction of
+a product and a following addition or subtraction. Never request fast
+math, reassociation or flushing subnormals. Rust output writes the
+operators separately and does not force `mul_add`.
 
 A check, an addition and their failure cost 0.22 ns with `checked`, and an ordinary addition 0.034 (R11).
 
@@ -344,10 +354,10 @@ A check, an addition and their failure cost 0.22 ns with `checked`, and an ordin
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `runtime/text/pattern_steps` | from the text of a pattern and its flags to its table | whether the pattern is right |
-| `runtime/text/pattern_search` | one search from a place in a text | what is done with the match |
-| `runtime/text/pattern` | `RegExp`, `Match`, and the operations of part 19 | |
-| `runtime/text/pattern_matches` | the sequence of `findAll` | |
+| `runtime/text/pattern/steps` | from the text of a pattern and its flags to its table | whether the pattern is right |
+| `runtime/text/pattern/search` | one search from a place in a text | what is done with the match |
+| `runtime/text/pattern/pattern` | `RegExp`, `Match`, and the operations of part 19 | |
+| `runtime/text/pattern/matches` | the sequence of `findAll` | |
 | `runtime/text/unicode` | the characters of each property, and the simple case folding, of Unicode 17.0 | |
 | `emit/values/pattern` | the calls, and the constants of the literals | |
 
@@ -355,7 +365,7 @@ A check, an addition and their failure cost 0.22 ns with `checked`, and an ordin
 - **The search** tries the ways in the order of the edition and goes back to the last fork when one fails. The open forks and the earlier values of the registers are in one list, so neither a long text nor 256 nested groups need a deep native stack. If the pattern begins with a character, the search looks for its first byte.
 - **`RegExp`** is an `Arc` of the table. It can go to another thread and be copied.
 - **A literal** is `static PATTERN_1: LazyLock<RegExp>`, one for each text with its flags in the program. The table is made at the first use, once for the process. That is how a pattern is kept in Rust by hand. **Not chosen:** a table that is computed while the program is built. Rust computes no list with an unknown length then, and a second translation of patterns in the compiler would be a second owner of the same rule.
-- **`new RegExp(text, flags)`** asks the reader of the compiler first, `src/patterns`, which this backend has compiled into `pattern_reader.rs`, and gives its reason as the error.
+- **`new RegExp(text, flags)`** asks the reader of the compiler first, `src/patterns`, which this backend has compiled into `pattern/reader.rs`, and gives its reason as the error.
 
 **`Match`** has the text that was searched, start and end in bytes, a list with the ranges of the groups, and the `RegExp` for the names. The text of a group is made when it is asked for.
 

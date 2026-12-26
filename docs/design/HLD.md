@@ -4,7 +4,7 @@
 
 The backend turns a checked `Program` of the shared compiler into modules of Rust, which `cargo build` makes into a native program. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in Rust and how each operation is written. It never decides whether a program is right, when something is released, or whether something is copied, moved or lent.
 
-The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. The target sees closed values. It never evaluates a size expression or fits its integer type.
+The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. A required constant accepts any computable expression under the shared rules, with no extra `comptime` annotation. A size can come from any integer type if it fits. A call in ordinary execution stays there. The target sees closed values. It never evaluates a size expression or fits its integer type. A literal in a conditional has the destination or peer type selected by the frontend.
 
 **Rust as the lower level.** The output uses Rust with raw pointers, `Result` and written releases. The checks of ownership are done by the shared compiler. The Rust compiler gives types, layout, calls, async functions, code generation and the libraries. It checks again what it can follow: types, moves of variables and variables without a value.
 
@@ -23,11 +23,26 @@ For Rust, native first means:
 | errors | `Result` |
 | calls | functions of Rust with references as inputs |
 
-**Native callbacks.** A native function declares an ordinary `FnMut`. Only the argument at a native call is wrapped in a closure of Rust. The function representation and the release plan are independent of native use. [Part 4](lld/04-functions.md#6-function-values) defines the values and [part 6](lld/06-libraries.md#8-native-files) the link.
+**Device code.** [Part 9](lld/09-kernels.md) uses the shared kernel graph.
+Only selected native providers supply devices. Rust produces host code and
+a shader for each selected device form. The proposed provider uses wgpu.
+A launch snapshots values and retains resources through completion.
+A checked device fault is reported at a wait. A host-only program pays
+nothing for device support. Cross-group fences and precise floating arithmetic remain
+open provider requirements. The shader path needs no language syntax of its own.
+
+**Capabilities and numbers.** Plain storage is independent of copying.
+Use the verified copy or move even for a type whose Rust bits can be
+copied. Preserve every numeric type including `float16` and `bfloat16`.
+Arithmetic uses native operations at the selected width. The shared
+specification fixes conversions and number text. Portable rounding APIs
+belong to their libraries.
+
+**Native callbacks.** Use the actual `Fn`, `FnMut` or `FnOnce` bound for a callback the shared contract permits. Only the argument at a native call is wrapped in a closure of Rust. An input accepting a kernel takes the concrete launch value instead. The function representation and the release plan are independent of native use. [Part 4](lld/04-functions.md#6-function-values) defines the values and [part 6](lld/06-libraries.md#8-native-files) the link.
 
 **Installation.** [Part 7](lld/07-command.md#distribution) describes the planned `tsonic` launcher and separate `@tsonic/rust` backend on npm. The launcher runs the native command for `targets: ["rust"]`. Node 26.13.1 on Linux x64 builds the initial compiler. The finished native binary and its output run without Node. Cargo builds the output from the project manifest and supplies the runtime and libraries.
 
-**Version.** Rust 1.98.1, edition 2024. Rust promises that a later stable compiler accepts the same source, so the output is built with this version or a later one. The tests run with the pinned version. The reader of crates depends on the number of a format that changes ([part 6](lld/06-libraries.md#3-reading)), so it accepts only the versions that it knows. The output uses no unstable feature. It is a part of the crate of the user and so has the edition of their manifest. Another edition than 2024 is refused with RUST_VERSION before anything is written: the editions differ in when a temporary value ends, and the output has one form. Only separate preparation of signature data needs an unstable option.
+**Version.** Rust 1.98.1, edition 2024. Rust promises that a later stable compiler accepts the same source, so the output is built with this version or a later one. The tests run with the pinned version. The reader of crates depends on the number of a format that changes ([part 6](lld/06-libraries.md#3-reading)), so it accepts only the versions that it knows. The output uses no unstable feature. It is a part of the crate of the user and so has the edition of their manifest. Another edition than 2024 is refused with RUST_VERSION before anything is written: the editions differ in when a temporary value ends, and the output has one form. Only signature inspection needs an unstable option. On a cache miss Rustdoc can run build scripts and procedural macros even during `check`. The backend starts no tool in a program without Rust imports or native files.
 
 The language is described in the [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/README.md) of the shared compiler. "Part 14 of the specification" is its low-level design with this number, and "part 4" alone is a part of this design. Ids such as R9 are rows of the [measurements](measurements.md).
 
@@ -47,7 +62,7 @@ The language is described in the [specification](https://github.com/tsoniclang/t
 | reading crates | `libraries` | descriptions and links | [6](lld/06-libraries.md) |
 | the command line | `command` | | [7](lld/07-command.md) |
 
-The [tests](lld/08-tests.md) are part 8.
+The [tests](lld/08-tests.md) are part 8. [Part 9](lld/09-kernels.md) extends the same selection, layout, emission and printer layers for device output.
 
     export function half(a: mut<int32>): int32 {        pub unsafe fn half(a: &mut i32) -> i32 {
         a = a / 2;                                           *a = *a / 2;
@@ -135,13 +150,14 @@ Native code must uphold the contract of its declaration.
 
 ## 5. Limits and refusals
 
-A refusal has a code, a reason, a remedy and, where a source caused it, a site. The shared command owns SET01–03 and FILE01–04. A platform declaration without a Tsonic form retains LINK10 at its use. A missing or contradictory declaration rule keeps EXTERNAL01 or EXTERNAL02. These never become Rust link failures. The command resolves a site to a file, line and column. A version finding belongs to the settings of the package. An internal error is a defect of the compiler and never the answer to a correct program.
+A refusal has a code, a reason, a remedy and, where a source caused it, a site. Return the first target refusal, with a related site when useful, and write no output. The shared command owns SET01–03 and FILE01–04. A platform declaration without a Tsonic form retains LINK10 at its use. A missing or contradictory declaration rule keeps EXTERNAL01 or EXTERNAL02. These never become Rust link failures. The command resolves a site to a file, line and column. A version finding belongs to the settings of the package. An internal error is a defect of the compiler and never the answer to a correct program.
 
 | Code | When | Owner |
 | --- | --- | --- |
-| RUST_LINK | an external operation has no link or two, a crate or required signature input is missing or stale, a native file does not have the declared function or belongs to a feature that is off, or a type lacks a trait that a parameter of a library needs | `libraries/native`, `selection/links` |
-| RUST_EXPORT | the selected functions are none, or two have one name in one module | `selection/exports` |
-| RUST_VERSION | there is no Rust, it is older than the pinned one, Cargo is unavailable, its format of signatures is not known, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
+| RUST_LINK | an external operation has no link or two, a crate was not fetched or its signatures cannot be read, a native file does not have the declared function or belongs to a feature that is off, or a type lacks a trait that a parameter of a library needs | `libraries/native`, `selection/links` |
+| RUST_EXPORT | the selection has no function or two functions have one name in one module | `selection/exports` |
+| RUST_VERSION | a required Rust tool is missing or too old, a declared version is incompatible, a signature format is unknown, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
+| RUST_KERNEL | a selected device operation has no faithful shader form, such as a recursive call or a cross-group fence on WGSL. Name the native limitation and the offending call. | `selection/kernels` |
 | RUST_UNSUPPORTED | something that this target does not have yet. No finished version uses it. | `Refusal` of the shared compiler |
 
 **Limits of the platform**
@@ -158,4 +174,4 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 
 ## 6. State
 
-The design is written. No code exists. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:` and `js:`.
+The design is written. No code exists. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON and device libraries. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.

@@ -6,8 +6,7 @@ The tests run after a piece of work is written, not after each change.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `<group>.test.mjs` | one group of section 2 | |
-| a folder with the name of the group | its programs, expected results, packages | |
+| `<subject>/<group>.test.mjs` | the group in section 2 in its subject folder in part 1, with its programs, expected results and packages | |
 | `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
@@ -19,7 +18,7 @@ The tests run after a piece of work is written, not after each change.
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
 | `support/miri.mjs` | runs a program in Miri with one of its models | |
-| `support/patterns.mjs` | patterns, texts and what Node finds, for `runtime/pattern.rs` | |
+| `support/patterns.mjs` | patterns, texts and what Node finds, for `runtime/text/pattern/pattern.rs` | |
 | `support/program.mjs` | compiles the sources of a folder and writes the output | `cargo build` |
 
 ## 2. Groups
@@ -37,6 +36,7 @@ The tests run after a piece of work is written, not after each change.
 | contract | the shared cases of the command with the invented target, and with the real one | the command on Node |
 | command | what the command writes and says | runs it in packages |
 | self | the compiler that Rust built compiles itself, and its output is that of the compiler on Node, byte for byte | only with `TSONIC_SELF=1` |
+| kernels | shared legality, submissions, WGSL, fault and wait behaviour, capability matrix | [part 9](09-kernels.md#8-refusals-and-proof) |
 | cost | time and blocks against Rust written by hand | section 6 |
 
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
@@ -51,10 +51,41 @@ The tests run after a piece of work is written, not after each change.
 - **No list of exceptions.** A failure of the build, a warning and a wrong result always fail. While the target is being built, a case can wait: the shared runner has the list `pending` with the names of the cases that end with RUST_UNSUPPORTED. The run compares the whole list, so a case that works and is still in it fails too, and the list only gets shorter. The finished target has none ([work](../../work.md)).
 - **The boundary module** has a native file in Rust. Its functions with types that only the program can name are in `boundary.rust.ts`.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
-- **An ended task** goes on at once ([part 5](05-tasks-and-threads.md#4-await)), as on Mojo. The exact results of closing are those of the shared cases for targets with immediate close.
+- **An ended task** goes on at once ([part 5](05-tasks-and-threads.md#4-await)), as on Mojo. Exact traces for immediate close go in Rust programs. A shared case always has one expected result on every target.
 - **No lost block.** `support/heap.rs` counts after each call.
-- **Generated sets.** The generators of the shared compiler for closures, nested releases, chains, generic functions and combinations run with the same seeds as on Mojo. The complete ordinary run stays below 25 minutes on the reference machine. `TSONIC_FULL=1` takes all seeds.
+- **Generated sets.** The generators of the shared compiler for closures, nested releases, chains, generic functions and combinations run with the same seeds as on Mojo. The goal for the ordinary run is below 25 minutes on the reference machine. `TSONIC_FULL=1` takes all seeds.
 - **Quirks of this target** are not in the shared cases. They have tests in `test/programs`: exact texts of errors of `std`, digits of `powf`, the order of two ready tasks.
+
+**Cases added with the new contracts.** Compare both widths of small
+floats at a halfway point on either side of zero, the largest finite
+value, conversions from exact integers, and ties in shortest text.
+Cover negative fractional to unsigned conversion, minimum remainder by
+−1 under `checked`, reserve on a nonempty list and zero-length arrays
+with non-plain elements. Exercise static functions forwarded through
+two calls, native field renaming and more than one function input in a
+device call. Use part 9 for target-specific device failures.
+
+**Device acceptance.** Follow the common testing plan G01–G06. G01
+covers snapshots, handles and ordinary calls of the same helper. G02
+checks forwarding, query arms and constant requirements. G03 separates
+storage from copying. G04 checks faults and alias checks. G05 covers
+uniformity and the scope of a direct acknowledgement, without executing
+an invalid barrier. G06 includes `numbers/conversions/small-floats.json`,
+literal fitting, exact integer sources and text round trips. Prove
+shared legality on every host. Record hardware observations separately.
+Read `modules/kernels/{captures,calls,features,storage,barriers}.json`
+from the shared corpus, including conflicting paths through calls and
+the site of a native callback invoking a barrier. Compare the origin and
+related sites on rejections as well as the codes.
+
+**Release traces.** In a partial constructor, a failed later argument,
+a replacement, a shrink and a return across a finalizer, log exactly
+which owners end and in what order. Make two releases fail on the same
+exit. Assert the last error and inspect the replacement from a catch
+reachable only through cleanup. Cover waiting generators closed before
+their first step and while a loan is used only by a finalizer in the
+Rust programs group. Also cover a worker whose last background task
+starts another. Check the absence of an active loop at a Rust export.
 
 **Evidence for the backend.** Every shared rule and form has to be exercised by a program that runs, as [part 12](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target) says. Line coverage of the emitter comes from Node, and that of the runtime from `-C instrument-coverage`. Each gap needs a program, the removal of the code, or a reason why only a defect of the compiler can reach it.
 
@@ -87,8 +118,8 @@ The tests run after a piece of work is written, not after each change.
 
 - The list of part 1 and the disk agree in both directions.
 - `src` reads operations only through `nextReached` and `reached`, or names a loop over all of them `allOperations`. The inspector of the shared compiler in `test/architecture/rules.ts` checks this.
-- A folder imports only from earlier ones, no file imports in a circle, and nothing is declared without a use. These rules, and the limits for functions (60 lines, five inputs, eight for `src/index.ts`), are those of the shared compiler.
-- No authored file has more than 600 lines, also in `test`, and no folder more than 20 units.
+- A folder imports only from earlier ones, no file imports in a circle, and nothing is declared without a use. These rules, and the limits for functions (60 lines, five inputs), are those of the shared compiler.
+- No authored file has more than 600 lines, also in `test`, and no folder more than 20 units as counted in part 1. Keep tests in subject folders. Group three repeated first words under their subject. Compare the permitted module imports as well as layer order.
 - Only the owners of rule G1 in [part 3](03-loans-and-releases.md#5-rules-for-loans) use the rows of the tree for an address and a cast. The type of the row for a reference allows it only as an input.
 - Every link between the pages of `docs` leads to a page and a section that exist.
 
