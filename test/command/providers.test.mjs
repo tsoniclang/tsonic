@@ -202,3 +202,37 @@ export function main(): void {
     assert.match(code, /Text\.Concat\(\[.*\], ref v\d+\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
+
+test("nested native values preserve field order for owned and borrowed inputs and results", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "native nested "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { make, read, consume } from "./pairs";
+export function main(): void {
+    const pair = make();
+    if (pair.a.x !== 1 || pair.a.y !== 2 || pair.b.x !== 3 || pair.b.y !== 4) throw new Error("result");
+    if (read(pair) !== 1234 || consume(pair) !== 4321) throw new Error("argument");
+}`);
+    writeFileSync(join(cwd, "src/pairs.ts"), `export declare class Point implements ImplicitlyCopyable {
+    readonly x: int32;
+    readonly y: int32;
+}
+export declare class Pair implements ImplicitlyCopyable {
+    readonly a: Point;
+    readonly b: Point;
+}
+export declare function make(): Pair;
+export declare function read(pair: Pair): int32;
+export declare function consume(pair: owned<Pair>): int32;`);
+    const op = { thread: "any", requires: "nothing" };
+    writeFileSync(join(cwd,"src/pairs.rules.json"), JSON.stringify({
+        Point: {category:"value"}, Pair: {category:"value"}, make:op, read:op, consume:op
+    }));
+    writeFileSync(join(cwd,"src/pairs.cs"), `public static class pairs {
+    public static ((int,int),(int,int)) make() => ((1,2),(3,4));
+    public static int read(((int x,int y) a,(int x,int y) b) p) => 1000*p.a.x+100*p.a.y+10*p.b.x+p.b.y;
+    public static int consume(((int x,int y) a,(int x,int y) b) p) => p.a.x+10*p.a.y+100*p.b.x+1000*p.b.y;
+}`);
+    invoke(cwd,"build",0);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});

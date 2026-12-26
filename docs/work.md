@@ -555,3 +555,9 @@ No build speedup is inferred from these two samples. Ada separately measured
 the frozen build 40 compiler project at 318.73 and 66.27 seconds for clean
 managed Release builds before and after disabling the three ILLink Roslyn
 analyzers. Those measurements exclude native publication.
+
+Build 44 grouped value locals by type. The same duplex sample compiled
+with 20,349 lines / 828,879 bytes in 11.76 seconds under load. The timing
+does not establish a speed improvement. Build 45 passed the nested Pair
+of Points result and input test and the existing mutable receiver test.
+The plain input form reads a Pair and owned<Pair> passes a value.

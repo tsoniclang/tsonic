@@ -96,6 +96,12 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
                 field = receiver;
             }
         }
+        if (!input.content.mutable() && (!method || i !== 0) && valueResult(program, layout, input.type) !== null) {
+            let product = tupleField(program, layout, input.type, adapter, true);
+            if (product === null) return false;
+            if (input.content.read()) product.mode = "in ";
+            field = product;
+        }
         if (field === null && !method && input.content.mutable()) field = mutableFields(program, layout, input.type);
         if (field === null && !method && i < row.rules.parameterCount()) {
             const rule = row.rules.parameter(i);
@@ -131,6 +137,25 @@ function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transpo
     return new Transport(type, type, 0, "tuple");
 }
 
+// The index addresses a closed product within this adapter. Build children
+// before their parent so no mutable view of the table spans a recursive call.
+function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: mut<Adapter>, input: boolean): Transport | null {
+    let tuple = valueResult(program, layout, id);
+    const row = program.rows.classLayout(id);
+    if (tuple === null || row === null) return null;
+    let fields: Transport[] = [];
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = fieldAt(program, id, i);
+        if (!field.content.owned()) return null;
+        const child = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, input);
+        if (child === null || (input && child.scalar.keyword === "Foreign")) return null;
+        fields.add(child);
+    }
+    tuple.product = adapter.products.count;
+    adapter.products.add(move(fields));
+    return tuple;
+}
+
 function valueFields(program: Program, layout: mut<Layout>, row: External, adapter: mut<Adapter>): boolean {
     const id = row.signature.result;
     const value = program.rows.classLayout(id);
@@ -138,7 +163,7 @@ function valueFields(program: Program, layout: mut<Layout>, row: External, adapt
     for (let i: uint32 = 0; i < value.fields.count; i += 1) {
         const field = fieldAt(program, id, i);
         if (!field.content.owned()) return false;
-        const part = passage(program, layout, field.type, field.content);
+        const part = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, false);
         if (part === null) return false;
         adapter.outputs.add(new OutputSlot(part, i + 1, i, true));
     }

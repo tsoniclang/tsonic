@@ -525,8 +525,12 @@ Reject transfer of a borrowed, detached or executing target. A one-field
 callback product without a user release hook uses ValueTuple of that
 delegate. A borrowed single-method interface uses its closed delivery
 and the same thread and lifetime checks as a borrowed function.
-A native value result with two through seven fields uses a tuple in
-field order, applying each field's own import conversion.
+A native value result or ordinary read or owned input with two through
+seven fields uses a tuple in field order. Apply the same mapping recursively
+at every nested value and the ordinary conversion at each leaf. Populate
+the protected result directly so partial imports unwind in reverse order.
+A nested disposable owner needs a transfer contract before export.
+Mutable receivers retain the named, writable field contract below.
 
 An IDisposable receiver owns the stable native Text cells for its
 immutable borrowed string results. Reuse equal snapshots by ordinal

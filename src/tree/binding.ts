@@ -5,6 +5,7 @@ import type { Type } from "./type.js";
 export class Transport implements ImplicitlyCopyable {
     readonly type: Type;
     readonly scalar: Type;
+    product: uint32 | null;
     taskPart: Type | null;
     readonly armIndex: uint32;
     mode: string;
@@ -18,6 +19,7 @@ export class Transport implements ImplicitlyCopyable {
     constructor(type: Type, scalar: Type, armIndex: uint32, native: string) {
         this.type = type;
         this.scalar = scalar;
+        this.product = null;
         this.taskPart = null;
         this.armIndex = armIndex;
         this.native = native;
@@ -59,6 +61,7 @@ export class DelegateCall {
 }
 
 export class Adapter {
+    products: Transport[][];
     delegates: DelegateCall[];
     outputs: OutputSlot[];
     readonly id: uint32;
@@ -79,6 +82,7 @@ export class Adapter {
         this.exclusive = false;
         this.elementPolicy = "";
         this.outputs = [];
+        this.products = [];
         this.delegates = [];
         this.inputs = [];
         this.values = [];

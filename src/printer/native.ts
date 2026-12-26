@@ -88,6 +88,29 @@ function transfer(input: Transport): boolean {
     return input.scalar.keyword === "Foreign" && input.mode === "" && input.type.keyword !== "UnionLoan";
 }
 
+function argument(row: Adapter, input: Transport, name: string): string {
+    const product = input.product;
+    if (product === null) return converted(input, name);
+    let parts: string[] = [];
+    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
+        parts.add(argument(row, row.products[product][i], `${name}.f${i}`));
+    }
+    return "(" + parts.join(", ") + ")";
+}
+
+// Import directly into the protected destination. A failing leaf must
+// leave every earlier imported owner visible to the outer finally.
+function importField(row: Adapter, field: Transport, from: string, to: string, before: mut<string[]>): void {
+    const product = field.product;
+    if (product === null) {
+        before.add(`${to} = ${returned(field, from)};`);
+        return;
+    }
+    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
+        importField(row, row.products[product][i], `${from}.Item${i + 1}`, `${to}.f${i}`, before);
+    }
+}
+
 function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): void {
     let any = false;
     for (const input of row.inputs) if (transfer(input)) any = true;
@@ -117,7 +140,7 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
             inputs.add(`new ${input.native}(cb${i}.Invoke)`);
             continue;
         }
-        const expression = converted(input, `a${i}`);
+        const expression = argument(row, input, `a${i}`);
         if (!any || input.conversion === "ref ") inputs.add(expression);
         else {
             before.add(`var v${i} = ${expression};`);
@@ -165,8 +188,7 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
         const member = slot.member;
         if (member === null) throw new Error("Missing output record field");
         const source = row.result.conversion === "ConstructFields" ? "returned.@" + row.result.spelling.split(",")[i] : !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
-        const imported = returned(slot.transport, source);
-        before.add(`record.f${member} = ${imported};`);
+        importField(row, slot.transport, source, `record.f${member}`, before);
     }
     if (!product.storage()) return "record";
     before.add("return record.Take();");
