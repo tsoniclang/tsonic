@@ -1,0 +1,56 @@
+import { Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import type { Struct } from "../tree/item.js";
+import { Assign, Guard, Try } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
+import type { Type } from "../tree/type.js";
+
+export class Runtime {
+    numbers: boolean;
+    faults: boolean;
+    objects: boolean;
+    small: boolean;
+
+    constructor() {
+        this.numbers = false;
+        this.faults = false;
+        this.objects = false;
+        this.small = false;
+    }
+
+    private type(this: mut<Runtime>, type: Type): void {
+        if (type.indirect) this.objects = true;
+        if (type.small()) this.small = true;
+        if (type.keyword === "Fault") this.faults = true;
+    }
+
+    private operand(this: mut<Runtime>, item: Operand): void {
+        if (is<Literal>(item)) this.type(item.type);
+    }
+
+    private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<Literal>(value)) this.type(value.type);
+        if (is<NumericCall>(value) && value.method.name !== "Pow") this.numbers = true;
+        if (is<Binary>(value)) {
+            if (value.exact) this.numbers = true;
+            this.operand(value.left);
+            this.operand(value.right);
+        }
+        if (is<Cast>(value)) {
+            if (value.exact) this.numbers = true;
+            this.operand(value.value);
+        }
+        if (is<Invoke>(value)) for (const input of value.arguments) this.operand(input);
+    }
+
+    include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
+        for (const type of types) for (const field of type.fields) this.type(field);
+        for (const method of tree.methods) {
+            this.type(method.result);
+            for (const slot of method.slots) this.type(slot.type);
+            for (const item of method.statements) {
+                if (is<Try>(item) || is<Guard>(item)) this.faults = true;
+                if (is<Assign>(item)) this.expression(item.value);
+            }
+        }
+    }
+}

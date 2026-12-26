@@ -114,7 +114,7 @@ this list against the checkout in both directions.
         values/
           arm.ts (not written yet)
           array.ts (not written yet)
-          constant.ts (not written yet)
+          constant.ts
           number.ts
           pattern.ts (not written yet)
           place.ts
@@ -176,7 +176,7 @@ this list against the checkout in both directions.
           Sequence.cs (not written yet)
           Task.cs (not written yet)
           Wait.cs (not written yet)
-        catalog.ts (not written yet)
+        catalog.ts
         collections/
           Entries.cs (not written yet)
           List.cs (not written yet)
@@ -187,7 +187,7 @@ this list against the checkout in both directions.
         numbers/
           Number.cs
           NumberText.cs (not written yet)
-          SmallFloat.cs (not written yet)
+          SmallFloat.cs
         sharing/
           Atomic.cs (not written yet)
           Block.cs (not written yet)
@@ -349,7 +349,7 @@ this list against the checkout in both directions.
         memory.test.mjs (not written yet)
         programs.test.mjs
       runtime/
-        runtime.test.mjs (not written yet)
+        runtime.test.mjs
       selection/
         selection.test.mjs (not written yet)
       self/

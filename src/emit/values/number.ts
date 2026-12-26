@@ -1,3 +1,5 @@
+import { domainBFloat16, domainFloat16 } from "@names/declarations/standard";
+import { signedInteger } from "@types/domains/numbers";
 import type { BodyRows } from "@core/bodies/body";
 import { Arithmetic, Convert, Unary } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
@@ -70,5 +72,8 @@ export function conversion(program: Program, rows: BodyRows, row: Convert): Assi
     if (type === null || value === null) return null;
     const truncate = row.rule.same(convertTruncateOrFault);
     const exact = truncate || row.policy.same(modeChecked);
-    return new Assign(row.result.position, new Cast(type, "", move(value), exact, truncate));
+    let cast = new Cast(type, "", move(value), exact, truncate);
+    if (type.small()) cast.via = floating(row.from) ? "double" : signedInteger(row.from) ? "long" : "ulong";
+    else if (row.from.same(domainBFloat16) || row.from.same(domainFloat16)) cast.via = "double";
+    return new Assign(row.result.position, move(cast));
 }

@@ -1,5 +1,6 @@
 import { runtimeFiles } from "../runtime/files.js";
-import { messages, usesFaults, usesNumbers, usesObjects } from "./manifest.js";
+import { Runtime } from "../runtime/catalog.js";
+import { messages } from "./manifest.js";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -49,12 +50,14 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     let layout = new Layout(program);
     const tree = emitModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
-    const numbers = usesNumbers(tree);
-    let project = new CSharpProject(runtimeFiles(numbers, usesFaults(tree), usesObjects(tree)));
-    if (numbers) project.files.add(messages());
+    const types = emitTypes(program, layout);
+    let used = new Runtime();
+    used.include(tree, types);
+    let project = new CSharpProject(runtimeFiles(used));
+    if (used.numbers) project.files.add(messages());
     project.files.add(startModule(main.position));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
-    if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(emitTypes(program, layout))));
+    if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types)));
     const sdk = sdkProject(project.files, project.runtime);
     project.files.add(sdk);
     return new CSharpEmission(move(project), null);

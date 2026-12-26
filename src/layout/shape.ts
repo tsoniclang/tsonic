@@ -1,5 +1,5 @@
 import { type Kind, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
-    kindInt64, kindUInt64, kindFloat32, kindFloat64 } from "@types/domains/domains";
+    kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
@@ -14,6 +14,8 @@ export function plainType(kind: Kind): Type | null {
     if (kind.same(kindUInt32)) return new Type("uint");
     if (kind.same(kindInt64)) return new Type("long");
     if (kind.same(kindUInt64)) return new Type("ulong");
+    if (kind.same(kindFloat16)) return new Type("global::System.Half");
+    if (kind.same(kindBFloat16)) return new Type("BFloat");
     if (kind.same(kindFloat32)) return new Type("float");
     if (kind.same(kindFloat64)) return new Type("double");
     return null;

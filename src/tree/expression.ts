@@ -22,7 +22,7 @@ export class Literal implements ImplicitlyCopyable {
     }
 }
 
-export type Operand = Reference | Literal;
+export type Operand = Reference | Literal | Aggregate;
 
 export class Binary {
     readonly left: Operand;
@@ -87,6 +87,7 @@ export class Cast {
     readonly value: Operand;
     readonly exact: boolean;
     readonly truncating: boolean;
+    via: string;
 
     constructor(type: Type, symbol: string, value: owned<Operand>, exact: boolean, truncating: boolean) {
         this.type = type;
@@ -94,10 +95,20 @@ export class Cast {
         this.value = move(value);
         this.exact = exact;
         this.truncating = truncating;
+        this.via = "";
     }
 }
 
 export class Failure implements ImplicitlyCopyable {
     readonly message: string;
     constructor(message: string) { this.message = message; }
+}
+
+export class Aggregate {
+    readonly type: Type;
+    items: Operand[];
+    constructor(type: Type) {
+        this.type = type;
+        this.items = [];
+    }
 }
