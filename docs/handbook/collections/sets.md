@@ -107,7 +107,7 @@ export function remaining(): uint32 {
 
 A set has [one owner](../ownership/values.md). It cannot be copied or compared as a whole. Here a single set records the names already included. The function keeps the spelling of the first occurrence and compares later ones after converting them to lower case.
 
-The call to `reserve` requests room for the total number of keys expected. It does not add keys. On JavaScript the platform controls the storage.
+The call to `reserve` requests room for the total number of keys expected. It does not add keys.
 
 ```ts {file="names.ts" call="names()" gives='"Ina, Ravi, Jin"'}
 function firstNames(lines: Slice<string>): string[] {

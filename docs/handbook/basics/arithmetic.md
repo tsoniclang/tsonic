@@ -29,7 +29,7 @@ export function packing(items: int32): string {
 }
 ```
 
-Unlike JavaScript division, integer division by zero [throws an error](../errors/throwing.md). The same applies to an integer remainder with zero as the second number.
+Integer division by zero [throws an error](../errors/throwing.md). The same applies to an integer remainder with zero as the second number.
 
 ```ts {file="shares.ts" call="share(0)" throws="Division by zero"}
 export function share(people: int32): int32 {
@@ -91,7 +91,7 @@ export function side(area: float64): float64 {
 }
 ```
 
-For example, `81.0 ** 0.5` gives `9` on JavaScript and `9.000000000000002` on Mojo. For the correctly rounded square root on both targets, use [`Math.sqrt`](../libraries/globals.md#import-a-global-name).
+The last digits of `81.0 ** 0.5` can vary by target. For a square root use [`Math.sqrt`](../libraries/globals.md#import-a-global-name).
 
 ## Recognise overflow
 

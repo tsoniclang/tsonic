@@ -16,7 +16,7 @@ export function prices(line: string): string {
 }
 ```
 
-A dollar sign has no special meaning in the replacement. The JavaScript spelling for inserting a captured group gives two literal characters here.
+A dollar sign has no special meaning in the replacement. For example, `$1` gives two literal characters.
 
 ```ts {file="bill.ts" call='discount("tea 7")' gives='"tea $1"'}
 export function discount(label: string): string {

@@ -56,7 +56,7 @@ A local declared directly in a function body cannot reuse the name of a paramete
 
 ## Give a variable its first value later
 
-Write a type if there is no initial value from which to infer it. A `let` without an initial value has no default. In particular, reading it does not give the JavaScript value `undefined`.
+Write a type if there is no initial value from which to infer it. A `let` without an initial value has no default. Assign it a value before reading it.
 
 ```ts {file="delivery.ts" refused="LOCAL01"}
 export function delivery(express: boolean): int32 {

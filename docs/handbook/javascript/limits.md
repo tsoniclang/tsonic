@@ -22,6 +22,14 @@ export function next(number: uint64): uint64 {
 }
 ```
 
+For `81.0 ** 0.5`, JavaScript gives `9` and Mojo gives `9.000000000000002`. Use `Math.sqrt` for a square root.
+
+A declaration using `unknown` or `any` gives a Tsonic [`Unknown`](../modules/unknown.md). Numeric tests handle both `number` and `bigint`.
+
+## Reserve storage
+
+JavaScript manages the storage for ordinary lists, maps and sets. Calling `reserve` evaluates the inputs but does not set the capacity of these collections. A byte list can reserve storage.
+
 ## Pass bytes and writable inputs
 
 JavaScript supplies a `Uint8Array` for a byte array. For a writable number, pass the object and the key of the place to change. The [library manifest](../javascript/embedding.md) lists the inputs and results for each selected function.
@@ -67,6 +75,27 @@ An await of a settled promise continues in a later microtask. The target rejects
 Breaking out of an async loop waits for the iterator's return. If both the loop body and the return fail, the body error wins. Returning an async generator before it starts runs no cleanup in the body.
 
 A promise adopts the outcome of another promise or a value with a callable `then`. This also happens when a foreign declaration hides that property. Check the actual values returned from a library.
+
+A function field or interface entry called `then` becomes a property. The check also applies after generic substitution. A class method becomes a separate function.
+
+A pending request can delay the return of an async iterator indefinitely. If an error prevents the first request, cleanup in the generator body can be lost. Consume sequences whose inputs need cleanup. Avoid yielding a task or an object with a callable `then`.
+
+At the closing brace of `main`, the program still owns `pending`. The compiler refuses this exit.
+
+```ts {file="backup.ts" target="js" entry="main" refused="JS_ASYNC01"}
+import { schedulerWait } from "node:timers/promises";
+
+export function main(): void {
+    const pending = schedulerWait(100);
+}
+```
+
+```errors
+}
+^ JS_ASYNC01 Await this task, hand it on, or call it as a statement to run it in the background.
+```
+
+A timer or open socket can keep Node running after `main` returns. A pending promise alone cannot. Node reports an uncaught error and a stack trace on standard error and exits with status 1.
 
 On this backend [GPU discovery](../gpu/first.md) gives no device. The compiler still checks the kernel. Choose a host calculation explicitly when no device is present.
 

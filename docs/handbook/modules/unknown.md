@@ -6,7 +6,7 @@ spec: ["lld/15-iteration-and-async.md", "lld/14-descriptions.md"]
 
 ## Ask for a string or a boolean
 
-A JavaScript package may describe a result as `unknown` or `any`. Tsonic uses `Unknown` for both. Ask what the value contains before you use it. Here `Unknown.from` supplies sample values without an outside library.
+A platform library may supply a value whose type is known only at runtime. Use `Unknown` to represent it. Ask what the value contains before you use it. Here `Unknown.from` supplies sample values without an outside library.
 
 ```ts {file="title.ts" call="title()" gives='"Lunch"'}
 function readTitle(value: Unknown): string {
@@ -46,7 +46,7 @@ export function counts(): string {
 }
 ```
 
-A negative zero, infinity or `NaN` fits only a floating point type. On JavaScript the test handles both `number` and `bigint`.
+A negative zero, infinity or `NaN` fits only a floating point type.
 
 ## Tell absence from a type mismatch
 

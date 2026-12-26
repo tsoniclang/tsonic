@@ -27,7 +27,7 @@ Both `listen` and `close` give [tasks](../concurrency/async.md). Here the `try` 
 
 ## Serve requests until stopped
 
-Save this as `src/main.ts` in a [program](../modules/programs.md). The server listens on port 8080, so choose a machine where that port is free. On JavaScript an open server keeps Node running after `main` returns. On Mojo the program ends with `main`. On both targets, `await server.closed()` keeps `main` waiting until the server closes. If the server is not listening, the wait ends immediately.
+Save this as `src/main.ts` in a [program](../modules/programs.md). The server listens on port 8080, so choose a machine where that port is free. On the [targets in this example](../reference/targets.md#tasks-and-async-sequences), `await server.closed()` keeps `main` waiting until the server closes. If the server is not listening, the wait ends immediately.
 
 ```ts {file="main.ts" entry="main" result="compiles"}
 import { createServer, IncomingMessage, ServerResponse } from "node:http";

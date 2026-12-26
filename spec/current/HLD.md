@@ -4,7 +4,7 @@ This is the design that the compiler is built to. Code that differs from it is a
 
 The language is described in the other chapters of this folder. The design does not change it.
 
-The [index of the low-level design](lld/README.md) records what is built. JavaScript and Mojo use the same checked program, including the on-demand answers of [part 24](lld/24-native-targets.md). Each target describes the libraries it can read. [Part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs) gives the limits on thread requirements and callbacks. Coverage of the separate platform packages is in [part 16](lld/16-our-libraries.md).
+The [index of the low-level design](lld/README.md) records what is built. The JavaScript, Mojo, C# and Rust backends use the same checked program, including the on-demand answers of [part 24](lld/24-native-targets.md). Each target describes the libraries it can read. [Part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs) gives the limits on thread requirements and callbacks. Coverage of the separate platform packages is in [part 16](lld/16-our-libraries.md).
 
 ## First condition: native first
 

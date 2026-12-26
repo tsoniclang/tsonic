@@ -89,7 +89,7 @@ For the `js:` modules, install `@tsonic/globals-js` for JavaScript or `globals-m
 
 ## Call a function to read a property
 
-Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. Where a missing variable in Node gives `undefined`, the Tsonic library returns `null`.
+Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. A missing variable gives `null`.
 
 ```ts {file="link.ts" prints="https://example.org/shop\n"}
 import { env, environment, stdout } from "node:process";
@@ -105,7 +105,7 @@ export function main(): void {
 
 ## Set options on a class
 
-Create the options object, then change the fields you need. The following program removes only its own new folder. A call that gives a promise in Node gives a [task](../concurrency/async.md) here.
+Create the options object, then change the fields you need. The following program removes only its own new folder. The asynchronous operation returns a [task](../concurrency/async.md).
 
 ```ts {file="folder.ts" prints="Removed\n"}
 import { RmOptions } from "node:fs";

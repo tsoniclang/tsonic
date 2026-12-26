@@ -71,7 +71,7 @@ export function last(): int32 {
 
 ## Pass on another sequence
 
-Use `yield*` to pass on every item of another sequence with the same item type. An ordinary `yield` adds one item. The JavaScript caller here collects an exported sequence into an array.
+Use `yield*` to pass on every item of another sequence with the same item type. An ordinary `yield` adds one item. The caller here collects an exported sequence into an array.
 
 ```ts {file="route.ts" call="[...route()]" gives='["Depot", "Mill", "Lake", "Depot"]'}
 function* stops(): Sequence<string> {

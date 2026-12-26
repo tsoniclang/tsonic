@@ -29,7 +29,7 @@ export function total(): int32 {
 
 ## Keep large integers exact
 
-An integer field needs a whole number in the range of its type. The library reads digits directly, so a 64-bit identifier can survive a trip through text even when it would be rounded as a JavaScript number.
+An integer field needs a whole number in the range of its type. The library reads digits directly, so a 64-bit identifier can survive a trip through text without losing precision.
 
 ```ts {file="identifier.ts" call="ticket()" gives='"9007199254740993"'}
 import { parse, stringify } from "@tsonic/json";

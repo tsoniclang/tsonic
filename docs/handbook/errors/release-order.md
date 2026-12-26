@@ -80,7 +80,7 @@ Releasing recursive data does not need a deeper native stack for each link. Clos
 
 ## Catch an error from closing a task
 
-The next examples use Mojo's immediate close. JavaScript refuses a known ordinary release of an unconsumed task. On an error path JavaScript can release the result later, after the other owners in this block. To order that cleanup explicitly, await the task. A [call as a statement](../concurrency/tasks.md#run-work-in-the-background) transfers ownership to the background.
+The next examples use [immediate close](../mojo/limits.md#wait-for-work-and-handle-errors). With [deferred cleanup](../javascript/limits.md#work-with-promises-and-async-generators), an error path can release the result later, after the other owners in this block. To order that cleanup explicitly, await the task. A [call as a statement](../concurrency/tasks.md#run-work-in-the-background) transfers ownership to the background.
 
 A [task](../concurrency/async.md) can be waiting when its owner goes away. Closing it runs its `finally`. If that throws, the remaining releases still happen. The last error replaces any earlier error on the way to the handler. Here [`schedulerWait`](../libraries/globals.md#wait-between-attempts) keeps each task pending until a later turn.
 

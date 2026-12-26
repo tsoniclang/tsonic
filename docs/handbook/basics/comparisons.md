@@ -83,7 +83,7 @@ export function enough(seats: int32, people: int32): boolean {
 
 ## Ask a yes or no question
 
-JavaScript accepts a number as a condition. Tsonic needs a boolean. A bare count leaves it unclear whether negative values belong.
+A condition must be a boolean. A bare count leaves it unclear whether negative values belong.
 
 ```ts {file="places.ts" refused="BODY03"}
 export function ticket(count: int32): string {

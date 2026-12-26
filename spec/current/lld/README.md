@@ -1,6 +1,6 @@
 # Low-level design
 
-The [high-level design](../HLD.md) says what the compiler consists of. These files say how each part is built. A file is written before the code of its part.
+The [high-level design](../HLD.md) says what the compiler consists of. These files describe the shared compiler. The JavaScript, Mojo, C# and Rust backends each have a separate design in their target repository. A file is written before the code of its part.
 
 | Part | Contents | File | State |
 | ---: | --- | --- | --- |

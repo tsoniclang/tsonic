@@ -142,7 +142,7 @@ export function perBox(bottles: int32, boxes: int32): int32 {
 
 A handler can catch [ordinary operation failures](fallible.md). It cannot guarantee recovery if the process runs out of memory or stack space.
 
-If an error reaches the end of `main` with no handler, the program stops. For example, on Node, an uncaught `new Error("Missing recipient")` prints `Error: Missing recipient` and a stack trace on standard error. Node exits with status 1.
+If an error reaches the end of `main` with no handler, the program stops. The [target](../reference/targets.md) controls how it reports the error.
 
 ## Keep processing the other orders
 

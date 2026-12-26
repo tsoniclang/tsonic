@@ -84,13 +84,13 @@ export async function main(): Task<void> {
 
 ## Keep the program alive for the right work
 
-When `main` returns normally, [background calls](tasks.md#run-work-in-the-background) can finish. Mojo keeps the loop running for them. Timers, sockets and listeners alone do not keep it running. On Node an open server or timer can keep the process alive. A pending promise alone cannot. A failed entry closes outstanding background tasks on Mojo. An explicit process exit ends the program immediately.
+Keep `main` waiting for each operation that must finish. Whether a timer, an open server or a [background call](tasks.md#run-work-in-the-background) keeps the program alive [depends on the target](../reference/targets.md#tasks-and-async-sequences). An explicit process exit ends the program immediately.
 
 There is no built-in timeout for `main`. A timer or an outside request can still deliver a result even when no task is ready. A target that establishes there is no possible source of the awaited result reports the stalled program.
 
 ## Report a failed delivery
 
-An error that escapes `main` before or after a wait ends the program. Node prints the [uncaught error](../errors/throwing.md) and exits with status 1. Here the program handles a refused delivery, then tries the next address.
+An [uncaught error](../errors/throwing.md) that escapes `main` before or after a wait ends the program. Here the program handles a refused delivery, then tries the next address.
 
 ```ts {file="main.ts" prints="Office sent\nMissing address\nWarehouse sent\n"}
 import { console } from "js:globals";

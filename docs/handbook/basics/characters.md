@@ -22,7 +22,7 @@ export function same(): boolean {
 }
 ```
 
-JavaScript counts units of UTF-16 in a string's length. Other platforms store different units. Tsonic provides neither a numeric index nor a `length` property on a string.
+A character can take several bytes in UTF-8 or two units in UTF-16. Tsonic provides neither a numeric index nor a `length` property on a string.
 
 ```ts {file="first.ts" refused="INDEX02"}
 export function first(text: string): string {
@@ -91,7 +91,7 @@ export function suffix(label: string, other: string): string {
 }
 ```
 
-## Exchange positions with a JavaScript editor
+## Exchange positions with an editor using UTF-16
 
 Editors often count UTF-16 units from zero. Use `at16` to read such an offset and `offset16` to send one back. Offsets inside a two-unit character or beyond the end give `null`.
 

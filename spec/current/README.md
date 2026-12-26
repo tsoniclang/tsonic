@@ -1,6 +1,6 @@
 # Tsonic: current design
 
-Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The JavaScript backend is in the repository `tsonic-js`.
+Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The target repositories are `tsonic-js` for JavaScript, `tsonic-mojo` for Mojo, `tsonic-csharp` for C# and `tsonic-rust` for Rust.
 
 ## One place for each statement
 
