@@ -13,18 +13,24 @@ export class External {
     readonly origin: Origin;
     readonly module: ModuleId;
     readonly name: string;
+    // A static member belongs to a class even when no value has its type.
+    readonly declaringClass: DeclarationId | null;
     readonly application: Application;
     readonly signature: CallSignature;
     readonly rules: ExternalRules;
 
-    constructor(definition: Definition, application: Application, signature: CallSignature, rules: owned<ExternalRules>) {
+    constructor(definition: Definition, declaringClass: DeclarationId | null, application: Application,
+        signature: CallSignature, rules: owned<ExternalRules>) {
         this.origin = definition.origin;
         this.module = definition.module;
         this.name = definition.name;
+        this.declaringClass = declaringClass;
         this.application = application;
         this.signature = signature;
         this.rules = move(rules);
     }
+
+    constructs(): boolean { return this.application.owner !== null && !this.signature.receiver; }
 }
 
 export class ModuleConstant implements ImplicitlyCopyable {

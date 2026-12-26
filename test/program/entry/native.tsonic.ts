@@ -184,3 +184,18 @@ export function requirement(program: Program, position: uint32, slot: uint32): s
     const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(position));
     return program.rows.requirements.at(program.rows.pool.at<Requirement>(layout.requirements, slot)).external;
 }
+
+export function externalClass(program: Program, position: uint32): string | null {
+    const owner = program.rows.externals.at(new Id<ExternalKey>(position)).declaringClass;
+    return owner === null ? null : program.rows.nameOfDeclaration(owner);
+}
+
+export function externalConstructs(program: Program, position: uint32): boolean {
+    return program.rows.externals.at(new Id<ExternalKey>(position)).constructs();
+}
+
+export function externalResult(program: Program, position: uint32): string {
+    return textOfType(program, program.rows.externals.at(new Id<ExternalKey>(position)).signature.result);
+}
+
+export function classLayouts(program: Program): uint32 { return program.rows.classes.count(); }

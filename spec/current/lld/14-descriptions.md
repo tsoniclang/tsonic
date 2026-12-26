@@ -326,7 +326,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the id, the native name and the code of the finding.
 3. `signatures/inputs/external` matches facts with declarations, adds the careful values, refuses a contradiction or a missing statement, and makes one contract for each operation.
 4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
-5. `Program` has for each use: id, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
+5. `Program` gives each use its id, declaring class if any, contract, closed receiver, type and static arguments. The id selects the link. It has no grammar from which a target may recover the class or the kind of call. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
 
 **Inside**
 

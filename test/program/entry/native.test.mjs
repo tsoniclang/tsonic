@@ -399,3 +399,36 @@ test("the answers for every program of the corpus are those of a second calculat
     assert.deepEqual(wrong.slice(0, 20), []);
     assert.ok(programs > 1000, String(programs));
 });
+
+test("static native members retain their declaring classes without any class layout", () => {
+    const native = `export declare class First<T> { private data: T[]; static size(): int32; }
+export declare class Second { static size(): int32; }
+export declare function size(): int32;`;
+    const owner = { category: "owner", release: "platform" }, operation = { ...free, reenters: false, inputs: [] };
+    const named = Object.entries({ First: owner, Second: owner, "First.size": operation, "Second.size": operation, size: operation })
+        .map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
+    const program = compile(`import { First, Second, size } from "./native.js";
+export function f(): int32 { return First.size() + Second.size() + size(); }`, { native, named, library: true });
+    assert.equal(api.classLayouts(program), 0);
+    assert.deepEqual(range(3).map(i => api.externalClass(program, i)), ["First", "Second", null]);
+    assert.deepEqual(range(3).map(i => api.externalConstructs(program, i)), [false, false, false]);
+});
+
+test("a static factory keeps its own result even when that result contains its class", () => {
+    const native = `export declare class File {
+    constructor();
+    static open(): File;
+    static openTask(): Task<File>;
+    size(): int32;
+}`;
+    const operation = { ...free, reenters: false, inputs: [] };
+    const named = Object.entries({ File: { category: "owner", release: "platform" }, "File.constructor": operation,
+        "File.open": operation, "File.openTask": operation, "File.size": { ...operation, receiver: { escapes: "no" } } })
+        .map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
+    const program = compile(`import { File } from "./native.js";
+export function f(): Task<File> { const a = new File(); const b = File.open(); a.size(); return File.openTask(); }`,
+        { native, named, library: true });
+    assert.deepEqual(range(4).map(i => api.externalClass(program, i)), ["File", "File", "File", "File"]);
+    assert.deepEqual(range(4).map(i => api.externalConstructs(program, i)), [true, false, false, false]);
+    assert.deepEqual(range(4).map(i => api.externalResult(program, i)), ["File", "File", "int32", "Task<File>"]);
+});
