@@ -1,3 +1,4 @@
+import { IdList } from "../../base/identity/list.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -13,7 +14,7 @@ import { ArrayLiteral, RecordLiteral, Arrow, Binary, Call, Conditional, Construc
     Unary } from "../../syntax/nodes/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression,
     unaryLogicalNot } from "../../syntax/tokens/operation-roles.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32, kindMap } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -31,7 +32,7 @@ import { fail, go } from "../branches/exits.js";
 import { bound } from "../calls/effects.js";
 import { performed } from "../calls/externals.js";
 import { guardName } from "../branches/guards.js";
-import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
+import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, StaticRead, type Meaning,
     OpenCalculation, Projection, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
 import { required } from "./computed.js";
 import { faulty, term } from "../places/findings.js";
@@ -340,8 +341,7 @@ class Spine {
         if (is<SelectField>(task)) {
             const field = task.select(context, rows, value, reports);
             if (field === null) return faulty(context, rows, task.node);
-            const refined = refine(context, rows, field, reports);
-            return noteFunction(context, rows, refined);
+            return selectedField(context, rows, task.node, field, reports);
         }
         if (is<Prefix>(task)) return task.request.unary(context, rows, task.unary, value, reports);
         if (is<Joined>(task)) {
@@ -496,9 +496,56 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         if (id === null || rows.faulty()) return;
         const type = rows.expressions.at(id).type;
         const meaning = rows.expressions.at(id).meaning;
+        if (is<StaticRead>(meaning)) {
+            context.extents.insert(node.position, 0, meaning.term.position);
+            continue;
+        }
         const site = inputSite(context, rows, node, id);
         if (!is<Required>(meaning)) rows.expression(node, type, new Required(first, id, false));
         const term = context.headers.editTypes().computation(context.declaration, site, type);
         context.extents.insert(node.position, 0, term.position);
     }
+}
+
+// The initializer is the root of the path, so the same field checks apply as on an ordinary value.
+export function selectPath(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, root: ExpressionId,
+    reports: mut<Reports>): ExpressionId | null {
+    let selected = root;
+    const syntax = context.bindings.syntax();
+    let sites = new IdList<Node>();
+    let site = node;
+    while (!context.bindings.pointed(site)) {
+        const part = syntax.production(site);
+        if (!is<Member>(part)) return null;
+        sites.append(site);
+        site = part.receiver.of(site);
+    }
+    for (let i = sites.count(); i > 0; i -= 1) {
+        const field = sites.at(i - 1);
+        const next = new SelectField(field, context.bindings.syntax().child(field, 1)).select(context, rows, selected, reports);
+        if (next === null) return null;
+        selected = next;
+    }
+    return selected;
+}
+
+function selectedField(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, field: ExpressionId, reports: mut<Reports>): ExpressionId {
+    const site = context.bindings.memberSite(node);
+    if (site !== null) {
+        const member = context.bindings.memberAt(site);
+        const owner = member === null ? null : context.bindings.associated(member);
+        const type = rows.expressions.at(field).type;
+        if (owner !== null) {
+            if (context.application !== null) {
+                const term = context.headers.calculated(site.position, null, context.application.domain);
+                if (term === null) return faulty(context, rows, node);
+                return rows.expression(node, type, context.headers.types().staticValue(term));
+            }
+            context.headers.editTypes().calculations.member(site.position);
+            const term = context.headers.editTypes().computation(owner, site.position, type);
+            return rows.expression(node, type, new StaticRead(term, site));
+        }
+    }
+    const refined = refine(context, rows, field, reports);
+    return noteFunction(context, rows, refined);
 }

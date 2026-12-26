@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { issueCONST01, issueCONST02, issueKIND03 } from "../../diagnostics/codes.js";
+import { issueKIND03 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports, TrialFindings } from "../../diagnostics/reports.js";
@@ -16,20 +16,18 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { ConstantAnswer, Failed, Finished, type HeaderId, type HeaderTask, NeedConstant, NeedHeader,
     PrerequisiteAnswer } from "../../signatures/inputs/inputs.js";
-import { circularResult } from "../../signatures/types/results.js";
 import type { Span } from "../../source/span.js";
-import { ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
-import { Local } from "../../syntax/nodes/statement.js";
+import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { Unresolved } from "../../typing/rows/returned.js";
 import type { Bodies } from "../search/bodies.js";
-import { Entry, Found, Helper, Marks, Named, NeedMember, NeedResult, NeedType, origin, Path, Question, Reach, signatureNeeded, siteOf, type Step, Useful } from "../templates/dependencies.js";
+import { Entry, Found, Helper, Marks, Named, NeedMember, NeedResult, NeedType, origin, Path, Reach, signatureNeeded, siteOf, type Step, Useful } from "../templates/dependencies.js";
 import { Early } from "./fragments.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { Intact } from "../rows/intact.js";
 import { decides, Needs, outlook, running } from "../templates/needs.js";
 import type { Evaluations } from "./outcomes.js";
 import { Asked, OnlyCalls, Reached, requestsIn } from "./private.js";
-import { ask, check, generic, request } from "../applications/translation.js";
+import { ask, check, generic, Question, request } from "../applications/translation.js";
 import type { Waiting } from "../search/waiting.js";
 import { followMember, headersOf, unread, Walk } from "../search/walk.js";
 
@@ -103,36 +101,7 @@ export class Order {
         return true;
     }
 
-    private done(this: mut<Order>): boolean {
-        popRow(this.work);
-        return true;
-    }
-
-    private cycle(bindings: Bindings, id: DeclarationId, first: uint32, calls: List<Span>, reports: mut<Reports>): boolean {
-        const syntax = bindings.syntax();
-        const site = syntax.span(bindings.nameNode(id));
-        if (!reports.admitWork(chargeDependency, this.path.count() - first + rowCount(calls), site)) return false;
-        let sites = createList<Span>();
-        for (let i = first; i < this.path.count(); i += 1) {
-            const use = siteOf(this.path.at(i).step);
-            if (use !== null) appendRow(sites, syntax.span(use));
-        }
-        for (let i: uint32 = 0; i < rowCount(calls); i += 1) appendRow(sites, rowAt(calls, i));
-        const result = rowCount(calls) === 0 ? this.path.result(first) : null;
-        if (result !== null) {
-            circularResult(bindings, is<Routine>(syntax.production(bindings.definition(id))) ? id : result, sites, reports);
-            return false;
-        }
-        const code = rowCount(calls) === 0 && this.path.inferred(first) ? issueCONST01 : issueCONST02;
-        if (rowCount(sites) === 0) {
-            reports.report(Finding.plain(code, site, null));
-            return false;
-        }
-        let rest = createList<Span>();
-        for (let i: uint32 = 1; i < rowCount(sites); i += 1) appendRow(rest, rowAt(sites, i));
-        reports.report(Finding.traced(code, site, rowAt(sites, 0), move(rest)));
-        return false;
-    }
+    private done(this: mut<Order>): boolean { popRow(this.work); return true; }
 
     // The step needs something that waits for the step.
     private blocked(this: mut<Order>, bindings: Bindings, id: DeclarationId, first: uint32, reports: mut<Reports>): boolean {
@@ -146,16 +115,16 @@ export class Order {
             const entry = this.path.at(spare);
             return this.giveUp(entry);
         }
-        return this.cycle(bindings, id, first, createList<Span>(), reports);
+        return this.path.cycle(bindings, id, first, createList<Span>(), reports);
     }
 
     // Execution came to a constant that waits for this value.
     private unreached(bindings: Bindings, id: DeclarationId, calls: List<Span>, reports: mut<Reports>): boolean {
         const first = this.path.after(id) ?? this.active.lookup(id.position, typing) ?? this.path.count();
-        return this.cycle(bindings, id, first, calls, reports);
+        return this.path.cycle(bindings, id, first, calls, reports);
     }
 
-    private needs(this: mut<Order>, bindings: Bindings, tasks: HeaderTasks, id: DeclarationId, reports: mut<Reports>): boolean {
+    private needs(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const node = bindings.definition(id);
         const data = syntax.production(node);
@@ -245,7 +214,14 @@ export class Order {
         if (is<Unresolved>(source)) return this.wait(tasks, source);
         if (source === null) return false;
         const type = source.result();
-        this.inputs.keep(id, move(source));
+        const owner = bindings.associated(id);
+        if (owner === null) this.inputs.keep(id, move(source));
+        else {
+            const site = bindings.definition(id);
+            headers.editTypes().calculations.member(site.position);
+            const term = headers.editTypes().computation(owner, site.position, type);
+            headers.answer(id, term);
+        }
         if (bindings.isPattern(id)) tasks.inferParts(bindings, id, type);
         else if (!tasks.resolved(bindings.syntax(), id)) tasks.inferConstant(bindings.syntax(), id, type);
         this.active.pop();
@@ -313,10 +289,7 @@ export class Order {
         return this.reached(bindings, tasks, marks, move(rows));
     }
 
-    private begin(this: mut<Order>): void {
-        this.serial += 2;
-        this.walks.append(this.serial);
-    }
+    private begin(this: mut<Order>): void { this.serial += 2; this.walks.append(this.serial); }
 
     private constant(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, step: NeedConstant | Useful,
         entering: boolean, reports: mut<Reports>): boolean {
@@ -361,45 +334,48 @@ export class Order {
         const entry = this.path.top();
         if (!this.members(bindings, tasks, reports)) return false;
         let headers = tasks.view();
-        const source = ask(bindings, headers, step.owner, step.node, reports);
+        const source = ask(bindings, headers, step, reports);
         if (is<Unresolved>(source)) return this.wait(tasks, source);
         if (reports.stopped()) return false;
         if (source === null) {
-            this.answered.insert(step.node.position, 0, 0);
+            this.answered.insert(step.node.position, step.key(), 0);
             return this.giveUp(entry);
         }
         const known = source.scalar();
         if (known !== null) {
             const term = headers.editTypes().constant(known);
-            headers.learn(step.node, term);
-            this.answered.insert(step.node.position, 0, 0);
+            step.record(headers, term);
+            this.answered.insert(step.node.position, step.key(), 0);
             return this.giveUp(entry);
         }
         let code = new Walk(bindings, headers, this.inputs);
         if (!code.follow(source.body, this.work, reports)) return false;
-        appendRow(this.questions, new Asked(step.owner, step.node, move(source)));
+        appendRow(this.questions, new Asked(step.owner, step.node, move(source), step.size === null ? null : step.size.use));
         return true;
     }
 
     private question(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, step: Question, entering: boolean,
         reports: mut<Reports>): boolean {
         const node = step.node;
-        if (this.answered.lookup(node.position, 0) !== null) return this.done();
+        if (step.size !== null && tasks.types().calculations.calculated(node.position, null, step.size.actuals.domain) !== null) return this.done();
+        if (this.answered.lookup(node.position, step.key()) !== null) return this.done();
         const entry = this.path.top();
         if (entering) {
             const syntax = bindings.syntax();
-            const end = syntax.subtreeEnd(node);
-            if (!reports.admitWork(chargeDependency, end - node.position, syntax.span(node))) return false;
-            if (outlook(bindings, tasks, node, step.needed) === running) {
-                this.answered.insert(node.position, 0, 0);
+            const subject = step.size === null ? node : bindings.definition(step.owner);
+            const end = syntax.subtreeEnd(subject);
+            if (!reports.admitWork(chargeDependency, end - subject.position, syntax.span(node))) return false;
+            if (step.size === null && outlook(bindings, tasks, node, step.needed) === running) {
+                this.answered.insert(node.position, step.key(), 0);
                 return this.done();
             }
             this.begin();
-            const data = syntax.production(node);
-            const first = is<Local>(data) ? data.value.of(node).position : node.position;
+            if (step.size !== null) {
+                const cycle = this.active.insert(step.owner.position, asking, this.path.count());
+                if (cycle !== null) return this.blocked(bindings, step.owner, cycle, reports);
+            }
             let needs = new Needs(step.owner);
-            needs.scan(bindings, tasks, first, end);
-            needs.locals(bindings, first, end, step.needed);
+            needs.question(bindings, tasks, step, subject, end);
             needs.push(this.work);
             return true;
         }
@@ -413,14 +389,14 @@ export class Order {
         const term = early.value(headers, this.bodies, this.inputs, this.evaluations, reports);
         if (quiet !== null) reports.discardTrial(quiet);
         if (reports.stopped() || (step.needed && !early.sound)) return false;
-        this.answered.insert(node.position, 0, 0);
+        this.answered.insert(node.position, step.key(), 0);
         const missing = early.missing;
         if (term === null && step.needed) {
             if (missing !== null) return this.unreached(bindings, missing, early.sites, reports);
             for (let i: uint32 = 0; i < early.failed.count(); i += 1) this.inputs.fail(early.failed.at(i));
             if (reports.hasErrors()) return false;
         }
-        if (term !== null) tasks.learn(node, term);
+        if (term !== null) step.record(headers, term);
         return this.giveUp(entry);
     }
 
@@ -433,14 +409,13 @@ export class Order {
         if (is<NeedHeader>(need)) {
             if (is<Finished>(tasks.state(need.header))) answer = need.header;
         } else {
-            const field = bindings.computedExtent(need.site);
-            const term = field ? tasks.view().learned(need.site) : tasks.term(need.constant);
-            if (field && term === null) {
+            const term = tasks.constantInput(bindings, need);
+            if (bindings.computedExtent(need.site) && term === null) {
                 if (this.answered.lookup(need.site.position, 0) !== null) {
                     reports.report(Finding.plain(issueKIND03, bindings.syntax().span(need.site), null));
                     return false;
                 }
-                appendRow<Step>(this.work, new Question(need.site, bindings.ownerOf(need.site) ?? need.constant, true));
+                appendRow<Step>(this.work, new Question(need.site, bindings.ownerOf(need.site) ?? need.constant, true, null));
                 return true;
             }
             if (term !== null) answer = new ConstantAnswer(need.constant, term);
@@ -463,8 +438,18 @@ export class Order {
         if (is<Named>(next)) return this.named(bindings, tasks, next, entering, reports);
         if (is<NeedMember>(next)) return followMember(bindings, tasks, next, this.work, reports);
         if (is<NeedConstant | Useful>(next)) return this.constant(bindings, tasks, next, entering, reports);
-        if (this.inputs.has(next.id)) return this.done();
+        if (this.inputs.has(next.id) || (bindings.associated(next.id) !== null && tasks.term(next.id) !== null)) return this.done();
         return this.initializer(bindings, tasks, next.id, entering, reports);
+    }
+
+    sizes(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+        while (true) {
+            const size = tasks.editTypes().calculations.next();
+            if (size === null) return true;
+            const step = Question.required(bindings, size);
+            if (!this.run(bindings, tasks, new NeedType(step.node, step.owner), reports)) return false;
+            if (!this.run(bindings, tasks, step, reports) || reports.hasErrors()) return false;
+        }
     }
 
     private run(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, root: Step, reports: mut<Reports>): boolean {
@@ -477,7 +462,17 @@ export class Order {
             if (!reports.admitWork(chargeDependency, 1, charged)) return false;
             const marks = this.marks();
             const entering = this.path.enter(new Entry(depth, next, marks));
-            if (!this.step(bindings, tasks, next, entering, reports) && !this.recovered(tasks, reports)) return false;
+            const done = this.step(bindings, tasks, next, entering, reports);
+            const size = tasks.types().calculations.pending;
+            if (size !== null) {
+                tasks.editTypes().calculations.pending = null;
+                reports.resume();
+                const question = Question.required(bindings, size);
+                appendRow<Step>(this.work, question);
+                appendRow<Step>(this.work, new NeedType(question.node, question.owner));
+                continue;
+            }
+            if (!done && !this.recovered(tasks, reports)) return false;
             while (this.path.count() !== 0 && this.path.top().depth > rowCount(this.work)) this.path.leave();
         }
         return true;
@@ -509,7 +504,7 @@ export class Order {
             if (!this.run(bindings, tasks, need, reports)) return false;
             if (consumer !== null) this.active.pop();
         }
-        return count === 0 || tasks.validate(bindings, reports);
+        return this.sizes(bindings, tasks, reports) && (count === 0 || tasks.validate(bindings, reports));
     }
 
     // The headers from this task on, all or those of a group of texts of `code`.
@@ -528,6 +523,11 @@ export class Order {
     types(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, intact: Intact | null, reports: mut<Reports>): boolean {
         this.abandon(tasks);
         this.joining = false;
+        for (let i: uint32 = 0; bindings.hasAssociated() && i < bindings.count(); i += 1) {
+            const id = bindings.declarationAt(i);
+            if (bindings.associated(id) === null || tasks.term(id) !== null) continue;
+            if (!this.run(bindings, tasks, new NeedType(null, id), reports)) return false;
+        }
         for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
             const id = this.inputs.at(i);
             if (intact !== null && !intact.whole(id)) this.inputs.fail(id);
@@ -581,9 +581,9 @@ export class Order {
         const headers = tasks.view();
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (headers.hasBody(bindings, id) && generic(bindings, headers, id)) roots.append(id);
+            if (headers.hasBody(bindings, id) && (bindings.hasAssociated() || generic(bindings, headers, id))) roots.append(id);
         }
-        return this.follow(bindings, tasks, roots, reports);
+        return this.follow(bindings, tasks, roots, reports) && this.sizes(bindings, tasks, reports);
     }
 
     // Checks these functions, with everything that they need before. A refused one does not stop the others.

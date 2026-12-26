@@ -120,6 +120,10 @@ export class Request implements ImplicitlyCopyable {
             if (term === null) throw new Error("Missing static binder");
             const domain = types.staticDomain(term);
             if (domain === null) throw new Error("Missing static domain");
+            if (context.application !== null) {
+                const argument = types.argument(context.application, types.variable(term).position);
+                return rows.expression(this.node, domain, types.staticValue(argument));
+            }
             return rows.expression(this.node, domain, new StaticRead(term, value.site));
         }
         if (is<ClassValue>(value)) {
@@ -149,11 +153,19 @@ export class Request implements ImplicitlyCopyable {
 
     // A constant of a module.
     private constant(context: Context, rows: mut<TypedRows>, value: ConstantValue): ExpressionId {
-        const term = context.headers.term(value.owner);
-        const position = context.headers.module(value.owner);
-        if (position === null) throw new Error("Constant without a number");
+        const selection = context.bindings.memberSite(this.node) === null;
+        const term = selection ? context.headers.term(value.owner) : context.constant(value.owner);
         const header = context.headers.at(value.owner);
         if (!is<ConstantHeader>(header)) return faulty(context, rows, this.node);
+        if (context.bindings.associated(value.owner) !== null) {
+            if (term === null) return faulty(context, rows, this.node);
+            if (selection || context.application === null) {
+                return rows.expression(this.node, header.type, new StaticRead(term, context.bindings.definition(value.owner)));
+            }
+            return rows.expression(this.node, header.type, context.headers.types().staticValue(term));
+        }
+        const position = context.headers.module(value.owner);
+        if (position === null) throw new Error("Constant without a number");
         const known = term === null ? null : context.headers.types().staticValue(term);
         if (term === null && decisive(context.headers.types(), header.type)) rows.awaiting = true;
         const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);

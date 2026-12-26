@@ -140,7 +140,7 @@ export function staticGrades(context: Context, list: NodeId, actuals: TypeRange,
         const site = syntax.child(list, i);
         const source = context.bindings.inputSource(site);
         const fact = is<LocalValue>(source) ? context.flow.staticFact(source.site) : null;
-        const original = is<ConstantValue>(source) ? context.headers.term(source.owner) : fact === null ? null : fact.term;
+        const original = is<ConstantValue>(source) ? context.constant(source.owner) : fact === null ? null : fact.term;
         const domain = original === null ? null : types.staticDomain(original);
         const target = i < actuals.count ? types.staticDomain(types.argument(actuals, i)) : null;
         grades.append(domain !== null && target !== null && !domain.same(target) ? 1 : 0);
@@ -158,7 +158,7 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
     }
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {
-        const answer = context.headers.term(source.owner);
+        const answer = context.constant(source.owner);
         // Without an answer its request has a finding.
         return answer;
     }

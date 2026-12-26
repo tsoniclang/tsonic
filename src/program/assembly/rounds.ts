@@ -61,6 +61,11 @@ export class Rounds {
             const roots = new Roots(this.bindings, this.constants.requests, ready, empty);
             const waiting = this.bodies.waiting(roots, headers, progress, reports);
             if (reports.stopped()) return false;
+            if (headers.types().calculations.waiting()) {
+                let order = new Order(this.constants.evaluations, this.bodies, this.constants.requests);
+                if (!order.sizes(this.bindings, this.tasks, reports)) return false;
+                if (rowCount(waiting) === 0) continue;
+            }
             if (rowCount(waiting) === 0) return true;
             if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
             if (!this.round(waiting, progress, reports) || reports.hasErrors()) return false;

@@ -1,7 +1,14 @@
+import { issueCONST01, issueCONST02 } from "../../diagnostics/codes.js";
+import { chargeDependency } from "../../diagnostics/dimensions.js";
+import { Finding } from "../../diagnostics/finding.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { circularResult } from "../../signatures/types/results.js";
+import { ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
+import { Question } from "../applications/translation.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, move, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { Finished, NeedConstant, NeedHeader, type Prerequisite } from "../../signatures/inputs/inputs.js";
@@ -51,19 +58,6 @@ export class Useful implements ImplicitlyCopyable {
     constructor(site: NodeId, id: DeclarationId) {
         this.site = site;
         this.id = id;
-    }
-}
-
-// The value of an immutable local or of a request, inside a function. A static argument needs it, a test can do without.
-export class Question implements ImplicitlyCopyable {
-    readonly node: NodeId;
-    readonly owner: DeclarationId;
-    readonly needed: boolean;
-
-    constructor(node: NodeId, owner: DeclarationId, needed: boolean) {
-        this.node = node;
-        this.owner = owner;
-        this.needed = needed;
     }
 }
 
@@ -234,9 +228,40 @@ export class Path {
         return null;
     }
 
+    cycle(bindings: Bindings, id: DeclarationId, first: uint32, calls: List<Span>, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const site = syntax.span(bindings.nameNode(id));
+        if (!reports.admitWork(chargeDependency, this.count() - first + rowCount(calls), site)) return false;
+        let sites = createList<Span>();
+        for (let i = first; i < this.count(); i += 1) {
+            const use = siteOf(this.at(i).step);
+            if (use !== null) appendRow(sites, syntax.span(use));
+        }
+        for (let i: uint32 = 0; i < rowCount(calls); i += 1) appendRow(sites, rowAt(calls, i));
+        const result = rowCount(calls) === 0 ? this.result(first) : null;
+        if (result !== null) {
+            circularResult(bindings, is<Routine>(syntax.production(bindings.definition(id))) ? id : result, sites, reports);
+            return false;
+        }
+        const code = rowCount(calls) === 0 && this.inferred(bindings, first) ? issueCONST01 : issueCONST02;
+        if (rowCount(sites) === 0) {
+            reports.report(Finding.plain(code, site, null));
+            return false;
+        }
+        let rest = createList<Span>();
+        for (let i: uint32 = 1; i < rowCount(sites); i += 1) appendRow(rest, rowAt(sites, i));
+        reports.report(Finding.traced(code, site, rowAt(sites, 0), move(rest)));
+        return false;
+    }
+
     // A cycle of types alone, or one that needs a value.
-    inferred(first: uint32): boolean {
-        for (let i = first; i < this.count(); i += 1) if (!is<NeedType>(this.at(i).step)) return false;
+    inferred(bindings: Bindings, first: uint32): boolean {
+        for (let i = first; i < this.count(); i += 1) {
+            const step = this.at(i).step;
+            if (!is<NeedType>(step)) return false;
+            const data = bindings.syntax().production(bindings.definition(step.id));
+            if (is<ModuleConstant>(data) && data.annotation !== null) return false;
+        }
         return true;
     }
 

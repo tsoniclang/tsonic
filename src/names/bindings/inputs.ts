@@ -8,7 +8,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Siblings } from "../../syntax/nodes/children.js";
-import { ComputedFunction, Constructor, Contract, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
+import { ComputedFunction, Constructor, Contract, ModuleConstant, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { restParameter } from "../../syntax/tokens/declaration-roles.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
@@ -139,9 +139,11 @@ export class Inputs {
         const parent = syntax.containingDeclaration(owner.position);
         if (parent === null) return null;
         const member = syntax.production(syntax.definition(owner.position));
-        if (beside(member)) return null;
         const outer = this.variables.lookup(parent, name.position);
-        return outer === null ? null : rowAt(this.binders, outer);
+        if (outer === null) return null;
+        const binder = rowAt(this.binders, outer);
+        if (!beside(member)) return binder;
+        return is<ModuleConstant>(member) && this.staticBound(syntax, binder.declaration.site) !== null ? binder : null;
     }
 
     staticBound(syntax: Syntax, binder: NodeId): NodeId | null {

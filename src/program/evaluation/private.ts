@@ -1,3 +1,4 @@
+import type { Span } from "../../source/span.js";
 import { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -25,7 +26,10 @@ export class Asked {
     readonly node: NodeId;
     readonly source: Source;
 
-    constructor(owner: DeclarationId, node: NodeId, source: owned<Source>) {
+    readonly use: Span | null;
+
+    constructor(owner: DeclarationId, node: NodeId, source: owned<Source>, use: Span | null) {
+        this.use = use;
         this.owner = owner;
         this.node = node;
         this.source = move(source);
@@ -105,6 +109,11 @@ export class PrivateGroup {
 
     application(position: uint32): Applied | null {
         return position < this.operands.end() || position === this.end() ? null : this.applied.at(position).application;
+    }
+
+    use(position: uint32): Span | null {
+        const asked: borrow<Asked | null> = this.asked;
+        return position === this.end() && asked !== null ? asked.use : null;
     }
 
     at(position: uint32): DeclarationId {

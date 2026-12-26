@@ -13,7 +13,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { TypeBounds } from "./bounds.js";
 import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
     kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry, kindUnion } from "../domains/domains.js";
-import { Environments, type Environment } from "../rows/environments.js";
+import { Calculations, Environments, type Environment } from "../rows/environments.js";
 import { NumberSet } from "../builtins/open-numbers.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
 import { type FieldNames, type RecordFields, Records } from "../rows/records.js";
@@ -47,9 +47,7 @@ export class Types {
     private applications: PairIndex;
     private bitPatterns: PairIndex;
     private constants: PairIndex;
-    private computations: PairIndex;
-    private conversions: PairIndex;
-    private bySite: PairIndex;
+    calculations: Calculations;
     private signatures: PairIndex;
     private results: PairIndex;
     private classes: PairIndex;
@@ -79,9 +77,7 @@ export class Types {
         this.applications = new PairIndex();
         this.bitPatterns = new PairIndex();
         this.constants = new PairIndex();
-        this.computations = new PairIndex();
-        this.conversions = new PairIndex();
-        this.bySite = new PairIndex();
+        this.calculations = new Calculations();
         this.signatures = new PairIndex();
         this.results = new PairIndex();
         this.classes = new PairIndex();
@@ -131,7 +127,6 @@ export class Types {
         if (!is<SelfType>(shape)) throw new Error("Expected interface self");
         return shape.owner;
     }
-
     private signature(id: TypeId): Signature {
         const shape = this.at(id).shape;
         if (!is<Signature>(shape)) throw new Error("Expected callable type");
@@ -175,7 +170,6 @@ export class Types {
         if (id === null) throw new Error("Primitive not prepared before publication");
         return id;
     }
-
     private family(this: mut<Types>, kind: Library): uint32 {
         const count = rowCount(this.families);
         for (let position: uint32 = 0; position < count; position += 1) {
@@ -197,29 +191,35 @@ export class Types {
 
     // Each calculation belongs to one source site. Only the application supplies its value.
     computation(this: mut<Types>, owner: DeclarationId, site: uint32, domain: TypeId): TypeId {
-        const known = this.bySite.lookup(site, domain.position);
+        const known = this.calculations.bySite.lookup(site, domain.position);
         if (known !== null) return new Id<TypeRow>(known);
         let slot: uint32 = 0;
-        while (this.computations.lookup(owner.position, slot) !== null) slot += 1;
+        while (this.calculations.computations.lookup(owner.position, slot) !== null) slot += 1;
         const term = this.rows.add(new TypeRow(new StaticCalculation(owner, site, domain, slot, null), true, false));
-        this.bySite.insert(site, domain.position, term.position);
-        this.computations.insert(owner.position, slot, term.position);
+        this.calculations.bySite.insert(site, domain.position, term.position);
+        this.calculations.computations.insert(owner.position, slot, term.position);
         return term;
+    }
+
+    projected(this: mut<Types>, shape: StaticCalculation, receiver: TypeId): TypeId {
+        const term = this.computation(shape.declaration, shape.site, shape.domain);
+        const next = this.count();
+        return this.calculations.project(term, receiver, next) ?? this.rows.add(new TypeRow(shape, true, false));
     }
 
     converted(this: mut<Types>, source: TypeId, parameter: Variable, domain: TypeId): TypeId {
-        const known = this.conversions.lookup(source.position, domain.position);
+        const known = this.calculations.conversions.lookup(source.position, domain.position);
         if (known !== null) return new Id<TypeRow>(known);
         const shape = new StaticCalculation(parameter.declaration, source.position, domain, parameter.position, parameter);
         const term = this.rows.add(new TypeRow(shape, true, false));
-        this.conversions.insert(source.position, domain.position, term.position);
+        this.calculations.conversions.insert(source.position, domain.position, term.position);
         return term;
     }
 
-    computes(): boolean { return this.computations.count() !== 0; }
+    computes(): boolean { return this.calculations.computations.count() !== 0; }
 
     calculation(owner: DeclarationId, slot: uint32): StaticCalculation | null {
-        const index = this.computations.lookup(owner.position, slot);
+        const index = this.calculations.computations.lookup(owner.position, slot);
         if (index === null) return null;
         const shape = this.at(new Id<TypeRow>(index)).shape;
         if (!is<StaticCalculation>(shape)) throw new Error("Expected a static calculation");
@@ -417,7 +417,6 @@ export class Types {
         if (is<ConstructorType>(shape)) return true;
         return is<StaticValue>(shape) && this.kind(shape.domain).same(kindUInt32) && shape.bits.low === 0;
     }
-
     private specialized(range: TypeRange): boolean {
         if (range.patterned) return false;
         for (let slot: uint32 = 0; slot < range.count; slot += 1) {
@@ -554,7 +553,6 @@ export class Types {
 
     fieldName(record: TypeId, position: uint32): string { return this.records.name(this.recordNames(record), position); }
     fieldPosition(record: TypeId, name: string): uint32 | null { return this.records.position(this.recordNames(record), name); }
-
     private alternatives(id: TypeId): TypeRange {
         const shape = this.at(id).shape;
         if (!is<UnionType>(shape)) throw new Error("Expected a union");

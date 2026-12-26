@@ -84,11 +84,11 @@ export class Headers {
     }
 
     calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
-        return this.declarations.calculated(site, owner, domain);
+        return this.table.calculations.calculated(site, owner, domain);
     }
 
     supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
-        this.declarations.supply(site, owner, domain, term);
+        this.table.calculations.supply(site, owner, domain, term);
     }
 
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void { this.declarations.learn(node, term); }

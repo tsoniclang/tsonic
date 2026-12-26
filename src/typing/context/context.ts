@@ -15,7 +15,7 @@ import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
 import type { Trials } from "./trials.js";
-import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 
 // Literal defaults and conversion targets need not occur in a written signature.
 export function preparePrimitives(types: mut<Types>): void {
@@ -77,6 +77,8 @@ export class Context {
     tried: boolean;
     // For a question by itself, which reads the locals of its function as answers.
     asked: boolean;
+    application: TypeRange | null;
+    selection: NodeId | null;
     // The call that can be a split, because names stand opposite to it.
     halves: NodeId | null;
 
@@ -95,6 +97,15 @@ export class Context {
         this.extents = new PairIndex();
         this.tried = false;
         this.asked = false;
+        this.application = null;
+        this.selection = null;
         this.halves = null;
+    }
+
+    constant(id: DeclarationId): TypeId | null {
+        if (this.application !== null && this.bindings.associated(id) !== null) {
+            return this.headers.calculated(this.bindings.definition(id).position, null, this.application.domain);
+        }
+        return this.headers.term(id);
     }
 }

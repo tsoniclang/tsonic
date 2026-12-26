@@ -306,6 +306,8 @@ export class Execution {
                     caller = this.bindings.inputCaller(caller);
                 }
                 if (application !== null) appendRow(requests, application.site);
+                const use = this.requests.use(position);
+                if (use !== null) appendRow(requests, use);
                 reports.report(failure(syntax, site, done.machine.trail(result.trail), result, requests));
             } else {
                 const blocked = is<Prohibited>(result) ? memberFailure(this.bindings, headers, site, done.machine, result)

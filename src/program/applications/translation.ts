@@ -8,7 +8,7 @@ import { withoutIdleNames } from "../../instances/tidy.js";
 import { arrowsOf, lower } from "../../lowering/statements/lower.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount, swapRows } from "../../platform/list.js";
 import type { InstanceKey } from "../../core/storage/key.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
@@ -16,7 +16,9 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { inferred, type ReturnSource } from "../../signatures/types/results.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { kindVoid } from "../../types/domains/domains.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import { Id } from "../../base/identity/id.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { RequiredSize } from "../../types/rows/environments.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Return, Sequence } from "../../typing/rows/statements.js";
 import { initializer, question } from "../../typing/bodies/fragment.js";
@@ -153,20 +155,60 @@ export function request(bindings: Bindings, headers: mut<Headers>, id: Declarati
         traces.drop(headers, reports);
         return body;
     }
+    if (headers.types().calculations.pending !== null) {
+        traces.drop(headers, reports);
+        return null;
+    }
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));
 }
 
+// The value of an immutable local or of a request, inside a function. A static argument needs it, a test can do without.
+export class Question implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly owner: DeclarationId;
+    readonly needed: boolean;
+
+    readonly size: RequiredSize | null;
+
+    static required(bindings: Bindings, size: RequiredSize): Question {
+        const node = new Id<Node>(size.site);
+        const id = bindings.memberAt(node);
+        if (id === null) throw new Error("Expected an associated constant");
+        return new Question(node, id, true, size);
+    }
+
+    key(): uint32 { return this.size === null ? 0 : this.size.actuals.domain + 1; }
+
+    record(headers: mut<Headers>, term: TypeId): void {
+        if (this.size === null) headers.learn(this.node, term);
+        else headers.editTypes().calculations.supply(this.node.position, null, this.size.actuals.domain, term);
+    }
+
+    constructor(node: NodeId, owner: DeclarationId, needed: boolean, size: RequiredSize | null) {
+        this.size = size;
+        this.node = node;
+        this.owner = owner;
+        this.needed = needed;
+    }
+}
+
 // Checks a local or a request by itself. The body around it reports what is wrong there.
-export function ask(bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, node: NodeId,
-    reports: mut<Reports>): Source | Unresolved | null {
+export function ask(bindings: Bindings, headers: mut<Headers>, step: Question, reports: mut<Reports>): Source | Unresolved | null {
+    const node = step.size === null ? step.node : bindings.definition(step.owner);
+    const owner = step.owner;
     const traces = new Traces(headers, reports);
     const unit = new Unit(owner, null, headers.types().existingPrimitive(kindVoid));
     const bodies = new ArrowBodies();
     let trials = new Trials();
     let context = new Context(bindings, headers, bodies, trials, unit);
     context.asked = true;
-    const body = question(context, node, reports);
+    const data = bindings.syntax().production(node);
+    if (step.size !== null) {
+        context.application = step.size.actuals;
+        if (!step.node.same(node)) context.selection = step.node;
+    }
+    const body = is<ModuleConstant>(data) ? initializer(context, node, data, reports) : question(context, node, reports);
     traces.drop(headers, reports);
     if (is<Unresolved>(body)) return body;
     return body === null || reports.stopped() ? null : new Source(owner, move(body));
@@ -191,6 +233,10 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     if (is<Unresolved>(body)) {
         traces.drop(headers, reports);
         return body;
+    }
+    if (headers.types().calculations.pending !== null) {
+        traces.drop(headers, reports);
+        return null;
     }
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));

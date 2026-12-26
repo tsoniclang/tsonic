@@ -326,6 +326,19 @@ export class HeaderTasks {
         return this.inputs.fail(request, cause);
     }
 
+    // The input has an identity before its initializer has been checked.
+    constantInput(this: mut<HeaderTasks>, bindings: Bindings, need: NeedConstant): TypeId | null {
+        const owner = bindings.associated(need.constant);
+        if (owner === null) return bindings.computedExtent(need.site) ? this.rows.learned(need.site) : this.term(need.constant);
+        const input = bindings.staticInput(need.site);
+        if (input === null) throw new Error("Missing static input");
+        const domain = this.inputDomain(input);
+        const site = bindings.memberSite(need.site) ?? bindings.definition(need.constant);
+        this.table.calculations.member(site.position);
+        this.table.calculations.demand(owner, site.position);
+        return domain === null ? null : this.table.computation(owner, site.position, domain);
+    }
+
     private acceptConstant(this: mut<HeaderTasks>, bindings: Bindings, need: NeedConstant,
         answer: ConstantAnswer, reports: mut<Reports>): boolean {
         const input = bindings.staticInput(need.site);

@@ -23,7 +23,7 @@ import { held } from "../inference/interfaces.js";
 import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
-import { checkExpression } from "../expressions/spine.js";
+import { checkExpression, selectPath } from "../expressions/spine.js";
 import { resolve } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
@@ -83,7 +83,10 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
     }
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || rows.faulty()) return null;
-    const type = expected ?? rows.expressions.at(id).type;
+    const path = context.selection;
+    const selected = path === null ? id : selectPath(context, rows, path, id, reports);
+    if (selected === null) return null;
+    const type = context.selection === null && expected !== null ? expected : rows.expressions.at(selected).type;
     if (context.headers.types().kind(type).same(kindVoid)) {
         const syntax = context.bindings.syntax();
         const site = context.bindings.nameNode(context.declaration);
@@ -91,7 +94,7 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
         return null;
     }
     const output = new BodyResult(type, ownedPassing, false);
-    const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
+    const result = new Result(output, annotation ?? node).take(context, rows, source, selected, reports);
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const exit = rows.statement(source, result);
     const root = expressionBody(rows, source, exit);

@@ -136,7 +136,6 @@ export class Declarations {
     private modules: PairIndex;
     // The value of a local by its declaration, and of a request by its call.
     private answers: PairIndex;
-    private applications: PairIndex;
     hooks: PairIndex;
 
     constructor(count: uint32) {
@@ -154,7 +153,6 @@ export class Declarations {
         this.terms = new PairIndex();
         this.modules = new PairIndex();
         this.answers = new PairIndex();
-        this.applications = new PairIndex();
         this.hooks = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
     }
@@ -274,20 +272,6 @@ export class Declarations {
 
     answer(this: mut<Declarations>, id: DeclarationId, term: TypeId): void {
         if (this.terms.insert(id.position, 0, term.position) !== null) throw new Error("Repeated initializer");
-    }
-
-    // An answer is local to the site, the applied receiver and the ordered arguments.
-    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
-        const application = this.applications.lookup(owner === null ? 0 : owner.position + 1, domain);
-        if (application === null) return null;
-        const known = this.answers.lookup(site, application + 2);
-        return known === null ? null : new Id<TypeRow>(known);
-    }
-
-    supply(this: mut<Declarations>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
-        const next = this.applications.count();
-        const prior = this.applications.insert(owner === null ? 0 : owner.position + 1, domain, next);
-        this.answers.insert(site, (prior ?? next) + 2, term.position);
     }
 
     learn(this: mut<Declarations>, node: NodeId, term: TypeId): void { this.answers.insert(node.position, 0, term.position); }

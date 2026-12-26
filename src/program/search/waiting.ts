@@ -163,6 +163,15 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
             break;
         }
         const application = new Applied(search.demand.key(position), search.demand.requested(position));
+        const owner = application.key.owner;
+        if (owner !== null && bindings.hasAssociated()) {
+            const actuals = headers.types().actuals(owner);
+            headers.editTypes().calculations.require(application.key.declaration, actuals, application.site);
+            if (headers.types().calculations.waiting()) {
+                appendRow(resume, position);
+                continue;
+            }
+        }
         const site = missing(headers, application.key);
         if (site !== null) {
             found.add(new Waiting(site, application.key.declaration, application, false), position + 1);
@@ -187,6 +196,10 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) continue;
         found.direct(id, templates.sources.at(id).rows());
     }
+    return ordered(found);
+}
+
+function ordered(found: Found): List<Waiting> {
     const count = rowCount(found.rows);
     const order = new OrderedPositions(count, (left, right) => {
         const before = rowAt(found.rows, left).place.position;
