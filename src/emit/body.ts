@@ -1,3 +1,4 @@
+import { update } from "./slots/entry.js";
 import { wayClosed, wayCompleted, wayLeft, wayReleased, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
 import { failure } from "@program/targets/exits";
 import { passage } from "./control/finalizer.js";
@@ -59,6 +60,14 @@ export class Writer {
             if (!code.reached(id)) return pruned(tree, out, i);
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
+            if (is<Borrow>(op) && op.access.mutable() && block.count - i >= 9) {
+                const action = update(tree, this.ending, program, code, new Block(block.first + i, 9));
+                if (action !== null) {
+                    out.append(tree.addStatement(action));
+                    i += 8;
+                    continue;
+                }
+            }
             if (is<Copy>(op) || is<ArrayBuild>(op) || is<Call>(op)) {
                 const append = extension(tree, this.ending, program, code, new Block(block.first + i, block.count - i));
                 if (append !== null) {

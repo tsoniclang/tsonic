@@ -35,7 +35,7 @@ export class Extension {
     }
 }
 
-function once(ending: Ending, code: Verified, id: Id<Slot>): boolean {
+export function once(ending: Ending, code: Verified, id: Id<Slot>): boolean {
     return ending.uses.at(id.position) === 1 && isTemporary(code.body.rows.slots.at(id));
 }
 
@@ -62,7 +62,7 @@ function copies(tree: mut<Tree>, ending: Ending, program: Program, code: Verifie
     return move(out);
 }
 
-function clear(ending: Ending, code: Verified, block: Block, count: uint32): boolean {
+export function clear(ending: Ending, code: Verified, block: Block, count: uint32): boolean {
     for (let i: uint32 = 0; i < count; i += 1) {
         const id = code.body.rows.operation(block, i);
         if (!code.reached(id) || ending.needed(id) || ending.lists.of(code.facts.operations.at(id).previous) !== 0) return false;
@@ -213,7 +213,7 @@ function suffix(tree: mut<Tree>, ending: Ending, program: Program, code: Verifie
     return assignment === null ? null : assignment.value;
 }
 
-function uses(code: Verified, call: Call, op: BuiltIn, index: uint32, slot: Id<Slot>): boolean {
+export function uses(code: Verified, call: Call, op: BuiltIn, index: uint32, slot: Id<Slot>): boolean {
     const target = call.target;
     if (!is<BuiltInTarget>(target) || !target.operation.same(op) || index >= call.inputs.count) return false;
     const input = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, index));

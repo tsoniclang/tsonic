@@ -116,6 +116,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
           append.ts             which joins and spreads extend their first place at its write
+          entry.ts              single-probe wrapping updates of integer map entries
           incoming.ts           the inputs of a function and their names (not written yet)
           level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
           lending.ts            stable reads of record fields and union arms
@@ -280,6 +281,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structure.test.mjs    this list, the imports of section 2, the length of files
         rules.ts              import order, module inventories and structure constraints
       output/
+        entry.test.mjs        restrictions on single-probe map updates
         generators.test.mjs   cursor placement, retry and close across an async advance
         lending.test.mjs      direct projection and explicit copy boundaries
         output.test.mjs

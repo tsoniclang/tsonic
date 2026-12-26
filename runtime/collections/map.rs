@@ -381,3 +381,13 @@ unsafe impl<K, V: crate::Step> crate::Step for Map<K, V> {
         Ok(())
     }
 }
+
+// The emitter supplies only constant operands and a wrapping integer operation.
+#[inline]
+pub fn add_copy<K: Eq + Hash + Clone, V: Copy>(map: &mut Map<K, V>, key: &K, missing: V, delta: V)
+where
+    std::num::Wrapping<V>: std::ops::Add<Output = std::num::Wrapping<V>>,
+{
+    use std::num::Wrapping;
+    update_copy(map, key, |old| (Wrapping(old.unwrap_or(missing)) + Wrapping(delta)).0);
+}

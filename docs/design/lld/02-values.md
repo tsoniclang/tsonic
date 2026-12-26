@@ -463,3 +463,14 @@ inside Result. A native diverging expression coerces to it. If the
 verified call has no normal successor, finish the success path with
 `unreachable!()` after emitting its failure and release edges. A violated
 native non-return promise must never lead to unchecked execution.
+
+### Single lookup for map updates
+
+For an adjacent read and replacement on the same map and stable key,
+the emitter may pass the old optional integer directly to a wrapping
+addition. Both the missing value and the increment must be constants.
+Keep the existing key on a hit and clone a borrowed text key only on
+insertion. Match the verified optional test, both branch writes and
+the exact inputs. Never remove an explicit copy, release, flag change,
+fallible operation or observable evaluation. A vacant slot can change
+during growth or compaction. Probe again only in that case.
