@@ -39,6 +39,14 @@ CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
 
 ## 2. Owners and managed roots
 
+A taken aggregate constant constructs fresh objects for each component.
+A lent constant can supply a result that outlives the call. Collect its id
+from the lowered references after method emission, deduplicate with module
+constants and give it one permanent native cell. Handle a closed union by
+the actual arm, including filled array arms. A mutable reference-class object
+or an object with a hook is excluded from evaluator constants by shared
+part 7. Do not apply that exclusion to ordinary value-class fields.
+
 * Keep small ordinary records, classes and fields in place. A reference
   class has a unique stable native allocation. Moving it preserves its identity.
   Use a pointer-sized `Owner` with typed `Create<T>` and `Data<T>` access.

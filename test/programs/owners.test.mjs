@@ -166,3 +166,19 @@ export function main(): void {
 }
 `);
 });
+
+test("borrow a constant value object with an owned aggregate field", () => {
+    run(`class Pair {
+    values: int32[2];
+    constructor() { this.values = [6, 9]; }
+}
+const pair = new Pair();
+function right(input: Pair): borrow<int32, input> { return input.values[1]; }
+function identity(input: string): borrow<string, input> { return input; }
+export function main(): void {
+    const nine: borrow<int32> = right(pair);
+    const word: borrow<string> = identity("stable");
+    while (nine !== 9 || word !== "stable") {}
+}
+`);
+});

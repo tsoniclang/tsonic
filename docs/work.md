@@ -32,7 +32,6 @@ A refusal is temporary. A successful source check does not close a row.
 
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
-| 2 | Constants containing owned object fields and loans of anonymous aggregate literals | 2 |
 | 2 | Large inline layouts | 3 |
 | 3 | Throwing recursive cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 3 | Widening involving indirect or borrowed aggregate fields and mixed user cleanup | 3 |

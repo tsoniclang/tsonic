@@ -5,10 +5,10 @@ import type { Program } from "@program/rows/program";
 import { armTag, includes, tagged } from "../../layout/union.js";
 import { armType, storage, retainedVariant } from "../../layout/shape.js";
 import { projection } from "./place.js";
-import { Reference, Aggregate, ArmTest, Literal, Widening } from "../../tree/expression.js";
+import { Member, Reference, Aggregate, ArmTest, Literal, Widening } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
-import { operand, whole } from "../slots/operand.js";
+import { operand, argumentValue } from "../slots/operand.js";
 
 export function test(program: Program, rows: BodyRows, operation: Test): Assign | null {
     const place = rows.places.at(operation.place);
@@ -26,18 +26,22 @@ export function test(program: Program, rows: BodyRows, operation: Test): Assign 
 }
 
 export function widenValue(program: Program, rows: BodyRows, operation: Widen): Assign | null {
-    let source = whole(program, operation.value);
-    if (source === null) return null;
     const access = rows.slots.at(operation.result).content;
+    let source = argumentValue(program, operation.value, access.read());
+    if (source === null) return null;
     if (access.read()) {
         if (!is<Reference>(source)) return null;
         if (tagged(program, operation.to)) {
             if (!tagged(program, operation.from)) source.arm = armTag(program, operation.from);
+            else if (source.constant) source.lend = true;
             return new Assign(operation.result.position, move(source));
         }
         if (!tagged(program, operation.from)) return null;
         const arm = armType(program, operation.to);
-        source.fields.add(projection(arm));
+        if (source.constant) {
+            source.fields.add(new Member("Data", null));
+            source.fields.add(new Member("a", armTag(program, operation.to)));
+        } else source.fields.add(projection(arm));
         let narrow = new Assign(operation.result.position, move(source));
         narrow.bind = true;
         return move(narrow);

@@ -1,6 +1,4 @@
-import type { Constant } from "@core/storage/constant";
 import { loan, lend } from "../../layout/loan.js";
-import { Id } from "@base/identity/id";
 import { kindCallable, kindInterface, kindSlice } from "@types/domains/domains";
 import { movableOnly, storage } from "../../layout/shape.js";
 import type { BodyRows } from "@core/bodies/body";
@@ -14,7 +12,7 @@ import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
 import { Reference } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
-import { operand, whole } from "../slots/operand.js";
+import { operand, argumentValue } from "../slots/operand.js";
 import { placeValue } from "../values/place.js";
 import { begin } from "./build.js";
 import { compute } from "./compute.js";
@@ -27,11 +25,10 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
     if (is<Write>(row)) {
         const target = placeValue(program, rows, row.place);
         const slot = wholeSlot(rows, row.place);
-        const given = row.value;
-        const stable = slot !== null && rows.slots.at(slot).content.read() && is<Id<Constant>>(given);
-        let value = stable ? new Reference(given.position) : whole(program, given);
-        if (target === null || value === null) return null;
-        if (stable && is<Reference>(value)) value.constant = true;
+        if (target === null) return null;
+        const stable = target.address || target.descriptor || (slot !== null && rows.slots.at(slot).content.read());
+        let value = argumentValue(program, row.value, stable);
+        if (value === null) return null;
         if (target.descriptor) {
             if (!is<Reference>(value)) return null;
             value.lend = lend(rows, value);

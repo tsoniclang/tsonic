@@ -19,7 +19,7 @@ import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
 import { Reference, Invoke } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
-import { whole } from "../slots/operand.js";
+import { argumentValue } from "../slots/operand.js";
 
 export function call(program: Program, rows: BodyRows, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
     const target = operation.target;
@@ -58,9 +58,9 @@ function invokeCall(program: Program, rows: BodyRows, operation: Call, signature
     invoke.address = !signature.content.owned() && !loan(program, signature.result, signature.content.read()) && !program.types.kind(signature.result).same(kindSlice);
     for (let i: uint32 = invoke.slot === null ? 0 : 1; i < operation.inputs.count; i += 1) {
         const argument = rows.taken.at(rows.pool.at(operation.inputs, i));
-        let value = whole(program, argument);
-        if (value === null) return null;
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        let value = argumentValue(program, argument, input.content.read());
+        if (value === null) return null;
         if (is<Reference>(value) && input.content.owned() && storage(program, input.type)) value.take = true;
         const descriptor = loan(program, input.type, input.content.read());
         if (descriptor) {

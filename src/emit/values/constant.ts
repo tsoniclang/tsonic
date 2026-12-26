@@ -1,7 +1,5 @@
-import { wholeSlot } from "@core/bodies/fillers";
-import { Write } from "@core/operations/transfer";
-import { BodyList } from "@program/rows/body-list";
-import type { Verified } from "@core/bodies/verified";
+import { Assign } from "../../tree/statement.js";
+import { type Expression, Invoke, Reference } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import { type Constant, CallableConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
@@ -32,32 +30,40 @@ export function constants(program: Program, reach: Reach, layout: mut<Layout>, t
         }
         tree.constants.add(new Data(row.value.position, type, move(value)));
     }
-    const bodies = new BodyList(program);
-    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
-        const code: borrow<Verified> = bodies.code(program, reach.bodies.at(i));
-        for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
-            const operation = code.body.rows.operations.at(point);
-            const write = operation.operation;
-            if (!is<Write>(write)) continue;
-            const id = write.value;
-            if (!is<Id<Constant>>(id) || emitted.has(id.position)) continue;
-            const slot = wholeSlot(code.body.rows, write.place);
-            if (slot === null || !code.body.rows.slots.at(slot).content.read()) continue;
-            const type = layout.select(program, code.body.rows.slots.at(slot).type);
-            const value = constantOperand(program, id);
-            if (type === null || type.keyword === "Fault" || value === null) {
-                return unsupported("CSHARP", "lent constant", siteOf(program, operation.origin));
+    let wanted = new Set<uint32>();
+    for (const method of tree.methods) {
+        for (const row of method.statements) {
+            if (!is<Assign>(row)) continue;
+            const value: borrow<Expression> = row.value;
+            if (is<Reference>(value) && value.constant) wanted.add(value.slot);
+            if (!is<Invoke>(value)) continue;
+            for (const input of value.arguments) {
+                if (is<Reference>(input) && input.constant) wanted.add(input.slot);
             }
-            emitted.add(id.position);
-            tree.constants.add(new Data(id.position, type, move(value)));
         }
     }
+    for (const position of wanted) {
+        if (emitted.has(position)) continue;
+        const id = new Id<Constant>(position);
+        const type = constantType(program, layout, id);
+        const value = constantOperand(program, id);
+        if (type === null || value === null) return unsupported("CSHARP", "lent constant storage", null);
+        tree.constants.add(new Data(position, type, move(value)));
+    }
+    return null;
+}
+
+function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Type | null {
+    const row = program.rows.constants.at(id);
+    if (is<TextConstant>(row)) return new Type("Text");
+    if (is<ScalarConstant>(row) || is<AggregateConstant>(row) || is<AbsentConstant>(row) ||
+        is<CallableConstant>(row) || is<FilledConstant>(row)) return layout.select(program, row.type);
     return null;
 }
 
 function active(program: Program, type: TypeId, id: ConstantId): TypeId | null {
     const value = program.rows.constants.at(id);
-    if (is<ScalarConstant>(value) || is<AggregateConstant>(value) || is<AbsentConstant>(value)) return value.type;
+    if (is<ScalarConstant>(value) || is<AggregateConstant>(value) || is<FilledConstant>(value) || is<AbsentConstant>(value)) return value.type;
     if (is<TextConstant>(value)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
             const arm = program.types.member(type, i);

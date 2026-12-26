@@ -16,3 +16,14 @@ export function whole(program: Program, value: Taken): Value | null {
     if (is<Id<Constant>>(value)) return constantOperand(program, value);
     return new Reference(value.position);
 }
+
+// A read argument can be the supplier of a returned loan. Only a taken
+// constant constructs fresh storage at the call.
+export function argumentValue(program: Program, value: Taken, read: boolean): Value | null {
+    if (read && is<Id<Constant>>(value)) {
+        let result = new Reference(value.position);
+        result.constant = true;
+        return move(result);
+    }
+    return whole(program, value);
+}

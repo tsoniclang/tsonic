@@ -10,7 +10,7 @@ import { kindSlice } from "@types/domains/domains";
 import { storage } from "../../layout/shape.js";
 import { Invoke, Reference } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
-import { whole } from "../slots/operand.js";
+import { argumentValue, whole } from "../slots/operand.js";
 import { mode } from "../slots/variable.js";
 
 export function valueCall(program: Program, rows: BodyRows, operation: Call, target: ValueTarget): Assign | null {
@@ -31,9 +31,9 @@ export function valueCall(program: Program, rows: BodyRows, operation: Call, tar
         invoke.callee = move(value);
     }
     for (let i: uint32 = 0; i < operation.inputs.count; i += 1) {
-        let value = whole(program, rows.taken.at(rows.pool.at(operation.inputs, i)));
-        if (value === null) return null;
         const input = program.types.input(type, i);
+        let value = argumentValue(program, rows.taken.at(rows.pool.at(operation.inputs, i)), input.access.read());
+        if (value === null) return null;
         if (is<Reference>(value) && input.access.owned() && storage(program, input.type)) value.take = true;
         const descriptor = loan(program, input.type, input.access.read());
         if (descriptor) {
