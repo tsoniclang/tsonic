@@ -94,6 +94,7 @@ mod failures {
     use crate::{Text, list, map};
     use std::cell::RefCell;
 
+    #[derive(Clone)]
     struct Item<'a>(&'a RefCell<Vec<&'static str>>, &'static str);
 
     impl TryRelease for Item<'_> {
@@ -115,6 +116,21 @@ mod failures {
         assert!(items.is_empty());
         assert_eq!(failure.place(), Some("new"));
         assert_eq!(*trace.borrow(), ["old", "second", "new"]);
+    }
+
+    #[test]
+    fn shrinking_keeps_the_prefix_and_reports_the_last_failure() {
+        let trace = RefCell::new(vec![]);
+        let mut items = vec![Item(&trace, "keep"), Item(&trace, "b"), Item(&trace, "c")];
+        let fill = Item(&trace, "fill");
+        let failure = list::resize_try(&mut items, 1, &fill).unwrap_err();
+        assert_eq!(failure.place(), Some("b"));
+        assert_eq!(*trace.borrow(), ["c", "b"]);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].1, "keep");
+        list::resize_try(&mut items, 2, &fill).unwrap();
+        assert_eq!(items[1].1, "fill");
+        assert_eq!(*trace.borrow(), ["c", "b"]);
     }
 
     #[test]

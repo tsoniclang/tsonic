@@ -337,10 +337,13 @@ the trait in cleanup order and enums select the active payload.
 `Option`, fixed arrays, lists and maps implement it once in the runtime.
 A collection mutation uses the same implementation when the shared
 `releasedElement` and `Releasing` say it releases an owner. For a map
-replacement, install the new value first. During clear, pop from the end,
+replacement, release the displaced value before installing the new one.
+Keep the original key and position. Install the replacement even after
+failure and only then propagate the error. During clear, pop from the end,
 release the value before the key, and retain the buffers. Rust storage
 destruction never invokes this trait implicitly. Fallible releases need
-the error path of section 8 and remain refused until it is emitted.
+the error path of section 8. A shrinking resize drains the suffix in
+reverse order and keeps the last failure after finishing every release.
 
 ## 11. Tests
 
