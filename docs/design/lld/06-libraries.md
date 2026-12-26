@@ -91,7 +91,10 @@ id as `render.ts`.
 
 1. Locate the selected .NET 11 SDK and the matching `net11.0` reference
    pack. The tested baseline for the trials is SDK 11.0.100. Bind to one
-   validated SDK/pack combination for a release. Read the selected project's
+   validated SDK/pack combination for a release. Query MSBuild once for
+   TargetFramework, NETCoreSdkVersion, NetCoreTargetingPackRoot and
+   KnownFrameworkReference. Only assembly imports and provider references
+   require the selected project's
    restored `obj/project.assets.json`, with package folders, target graph,
    compile and runtime assets, framework references and project identity.
    A custom project must supply the same resolved inputs. Do not interpret

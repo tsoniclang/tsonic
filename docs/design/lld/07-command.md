@@ -129,7 +129,9 @@ restored evidence where available and leave final validation to the SDK.
 
 1. Resolve installed npm dependencies and check the user's references for
    reached native providers. Never add or modify a reference.
-2. `describe` reads the SDK, pack and assets once and answers platform
+2. Evaluate the SDK and target framework once per check or build, including
+   projects without imports. The MSBuild property query needs no restore.
+   For assembly imports `describe` reads the pack and assets and answers platform
    names from installed metadata. No compiler invocation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.
    Preserve asset-read failures with their originating project for this diagnosis.
@@ -165,7 +167,7 @@ Report only the first target refusal in deterministic selection order.
 | CSHARP_METADATA | Malformed or unreadable metadata structure, unresolved type forward or incompatible assembly graph. Name the assembly and the offending reference or row. Restore or rebuild the provider. |
 | CSHARP_LINK | Missing native file, ambiguous supplier, incompatible closed boundary type or callback. Name the required signature, supplier and disagreement. Correct the native declaration or supply a bridge. |
 | CSHARP_EXPORT | Selected entry has no public C# form, requires an unrepresentable lifetime or collides with another public name. Name the selection and first offending path. Export a function with a representable signature. |
-| CSHARP_LAYOUT | A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
+| CSHARP_LAYOUT | Reserved until proven necessary. A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
 | CSHARP_UNSUPPORTED | Development only. Use shared `unsupported` for the first unfinished feature. No complete release permits this code. |
 
 An unsupported request in an otherwise readable namespace gives a reason
@@ -221,8 +223,9 @@ are release prerequisites.
 Follow [command part 21, section 8](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md).
 The `tsonic` launcher ships `types/index.d.ts`. The shared command selects
 `types: ["tsonic"]`, no ambient standard library, no emit, bundler resolution
-and `moduleSuffixes: [".csharp", ""]`. Add missing settings to an existing
-project on `new` without replacing the user's file. Map `node:*`, `js:*`
+and `moduleSuffixes: [".csharp", ""]`. Keep an existing
+tsconfig.json unchanged on `new`. Add the preceding types, noLib,
+noEmit, moduleResolution and moduleSuffixes settings manually if absent. Map `node:*`, `js:*`
 and package subpaths to installed declarations and the specified
 source fallbacks. No ambient catch-all.
 

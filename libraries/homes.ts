@@ -1,3 +1,4 @@
+import { targetFramework } from "./packages/sdk";
 import { base, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Fact, Item, Link } from "./links";
@@ -23,10 +24,10 @@ export function head(source: Assembly, path: string): Item {
 }
 
 export function arrayHead(): Item {
-    let item = new Item(new Link("net11.0", "System.Array", "", 0));
+    let item = new Item(new Link(targetFramework, "System.Array", "", 0));
     item.type = true;
     item.name = "ClrArray";
-    item.id = "net11.0::System.Array::ClrArray";
+    item.id = targetFramework + "::System.Array::ClrArray";
     item.text = "export declare class ClrArray<T> implements ImplicitlyCopyable";
     item.whole("category", "handle");
     item.whole("identity", "yes");
@@ -34,8 +35,8 @@ export function arrayHead(): Item {
 }
 
 export function arrayMember(name: string, text: string): Item {
-    let item = new Item(new Link("net11.0", "System.Array", name, 0));
-    item.owner = "net11.0::System.Array::ClrArray";
+    let item = new Item(new Link(targetFramework, "System.Array", name, 0));
+    item.owner = targetFramework + "::System.Array::ClrArray";
     item.link.instance = true;
     item.link.result = "array:" + name;
     item.text = text;

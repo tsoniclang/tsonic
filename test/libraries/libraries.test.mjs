@@ -111,7 +111,7 @@ export function main(): void {
 `;
 
 test("read reference images without starting an SDK process", () => {
-    const paths = pack("");
+    const paths = pack(join(process.env.DOTNET_ROOT || join(process.env.HOME,".dotnet"),"packs"), "11.0.0", "net11.0");
     const {folder, file} = project();
     writeFileSync(file, "MZ");
     const source = join(folder, "src");

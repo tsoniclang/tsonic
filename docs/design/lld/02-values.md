@@ -20,7 +20,7 @@ Layout determines size, shape, boxing, unions and views. The modules in src/emit
 | Folder | Files |
 | --- | --- |
 | `src/runtime/storage/` | `Allocation.cs` owns aligned allocation, `Root.cs` retains managed objects, `Cell.cs` owns stable storage, `TextBlock.cs` retains immutable characters. |
-| `src/runtime/collections/` | `List.cs`, `Slice.cs`, `Entries.cs`, `Map.cs`, `Set.cs` own the corresponding storage and operations. `Entries` is shared by map and set. |
+| `src/runtime/collections/` | `List.cs`, `Slice.cs`, `Entries.cs` and `Map.cs` own storage and operations. A set uses the map entries with a byte value. |
 | `src/runtime/text/` | `Text.cs` owns scalar access and construction, `Position.cs` checked offsets, `Encoding.cs` strict UTF-8 and UTF-16, `Search.cs` search and replacement, `Case.cs` default mappings, `Format.cs` interpolation and `Parse.cs` number grammar. |
 | src/runtime/numbers/ | Number.cs implements edge cases and conversions, SmallFloat.cs handles half formats and NumberText.cs produces shortest round trips. |
 
@@ -44,7 +44,7 @@ storage, copying allocates independent backing, a move clears the old
 handle, and physical release frees after the children. A field-only marker selects a typed storage cell at the same offset,
 as specified in part 10. Explicit alignment above eight bytes also
 selects native backing and its matching aligned release. Measure the budget with the large cases.
-CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
+CSHARP_LAYOUT is reserved. Emitting it requires a demonstrated limit after legal placement choices.
 
 Classify an aggregate by following its owned inline fields and union
 arms. Visit each type once in that walk. A pointer-bearing representation

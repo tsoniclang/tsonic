@@ -25,7 +25,7 @@ export class References {
             return;
         }
         try {
-            const inputs = new Inputs("", projects[0], "net11.0");
+            const inputs = new Inputs(this.providers.select(projects[0]), projects[0]);
             this.assets = inputs.manifest;
             this.read(inputs, question, answer);
             this.providers.record(move(inputs));

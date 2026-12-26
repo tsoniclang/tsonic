@@ -567,3 +567,21 @@ and three runtime checks. Build 47 passed the adjacent direct chain,
 delayed observation of a failed task, managed task arrays and a native task
 whose eventual delivery fails. Calls whose suspension cannot be excluded
 retain the dispatcher. The seven structure checks passed.
+
+## Deferred checks after the Rust and C# hold
+
+* Rebuild the command and run structure, command, provider, metadata,
+  runtime and program regressions. Check both bootstrap languages and the
+  first-generation compiler for the MSBuild selection and source maps.
+* Repeat the full Linux shared and client inventories and selected native
+  publications. Include all 288 Node clients and current globals and JSON.
+* Check the 8,192-line continuation boundary with a large source module.
+  Compare manifests and compiler output bytes across generations.
+* Repeat the agreed performance controls after the remaining changes.
+  Keep managed Release results distinct from native publications and
+  schedule the Darwin checks with the coordinator.
+
+The focused build 49 probe verified check and build against a framework
+selected through Directory.Build.props without restore. Both rejected
+net8.0 and accepted net11.0. The native assets helper independently read
+SDK 11.0.100 and reference pack 11.0.0 with 176 reference files on Linux.

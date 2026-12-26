@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -28,14 +29,45 @@ public static class backend_libraries_packages_assets
         return Convert.ToHexStringLower(hash.AsSpan(0, 8));
     }
 
-    public static string[] pack(string home)
+    public static string[] evaluated(string project)
     {
-        if (home.Length == 0) home = Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? "";
-        if (home.Length == 0) home = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet");
-        var sdk = Path.Join(home, "sdk", "11.0.100");
-        var folder = Path.Join(home, "packs", "Microsoft.NETCore.App.Ref", "11.0.0", "ref", "net11.0");
-        if (!Directory.Exists(sdk) || !Directory.Exists(folder))
-            throw new DirectoryNotFoundException("Expected SDK 11.0.100 and reference pack 11.0.0");
+        var start = new ProcessStartInfo("dotnet") {
+            WorkingDirectory = Path.GetDirectoryName(project)!,
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
+                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot",
+                "-getItem:KnownFrameworkReference" }
+        };
+        start.Environment["DOTNET_NOLOGO"] = "1";
+        using var child = Process.Start(start) ?? throw new IOException("Cannot start dotnet msbuild");
+        var output = child.StandardOutput.ReadToEndAsync();
+        var error = child.StandardError.ReadToEndAsync();
+        if (!child.WaitForExit(30000))
+        {
+            child.Kill(entireProcessTree: true);
+            throw new IOException("MSBuild project evaluation timed out");
+        }
+        var text = output.GetAwaiter().GetResult();
+        if (child.ExitCode != 0) throw new IOException(error.GetAwaiter().GetResult() + text);
+        using var document = JsonDocument.Parse(text);
+        var data = document.RootElement;
+        var properties = data.GetProperty("Properties");
+        string target = Name(properties, "TargetFramework");
+        string version = "";
+        foreach (var row in data.GetProperty("Items").GetProperty("KnownFrameworkReference").EnumerateArray())
+        {
+            if (Name(row, "Identity") != "Microsoft.NETCore.App" || Name(row, "TargetFramework") != target ||
+                Name(row, "TargetingPackName") != "Microsoft.NETCore.App.Ref") continue;
+            version = Name(row, "TargetingPackVersion");
+            break;
+        }
+        return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot")];
+    }
+
+    public static string[] pack(string root, string version, string target)
+    {
+        var folder = Path.Join(root, "Microsoft.NETCore.App.Ref", version, "ref", target);
+        if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("Expected SDK reference pack at " + folder);
         return Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal).ToArray();
     }
 

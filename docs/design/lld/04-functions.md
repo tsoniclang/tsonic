@@ -114,7 +114,7 @@ elements that will be released. Empty tails and absent slots are different.
 
 A loop over a collection uses the supplied indexing, lookups or loan
 projections. A call through `Indexed` can target a hidden language module.
-Use `tsonic-language.ts` at line one for its synthetic source location.
+Hide its synthetic source location with `#line hidden` as specified in part 1.
 Generate a release action for each owned list or array delivery even
 when no struct declaration has that id. A slice delivery always carries
 the address and count, including when an interface takes the descriptor.

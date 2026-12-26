@@ -1,6 +1,6 @@
 import {readFileSync, realpathSync, readdirSync, statSync, existsSync} from "node:fs";
 import {resolve, join, dirname, relative, isAbsolute} from "node:path";
-import {homedir} from "node:os";
+import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 
 export function image(path, limit) {
@@ -14,11 +14,23 @@ export function digest(bytes) {
     return createHash("sha256").update(Uint8Array.from(bytes)).digest("hex");
 }
 
-export function pack(home) {
-    const base = home || process.env.DOTNET_ROOT || join(homedir(), ".dotnet");
-    const sdk = join(base, "sdk", "11.0.100");
-    const ref = join(base, "packs", "Microsoft.NETCore.App.Ref", "11.0.0", "ref", "net11.0");
-    if (!existsSync(sdk) || !existsSync(ref)) throw Error("Expected SDK 11.0.100 and reference pack 11.0.0");
+export function evaluated(project) {
+    const text = execFileSync("dotnet", ["msbuild", resolve(project), "-nologo", "-m:1",
+        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot",
+        "-getItem:KnownFrameworkReference"], {
+        cwd:dirname(project), timeout:30000, encoding:"utf8", maxBuffer:4194304,
+        stdio:["ignore","pipe","pipe"], env:{...process.env, DOTNET_NOLOGO:"1"}
+    });
+    const {Properties:p, Items} = JSON.parse(text);
+    const item = Items.KnownFrameworkReference.find(row => row.Identity === "Microsoft.NETCore.App"
+        && row.TargetFramework === p.TargetFramework && row.TargetingPackName === "Microsoft.NETCore.App.Ref");
+    const version = item?.TargetingPackVersion ?? "";
+    return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot];
+}
+
+export function pack(root, version, target) {
+    const ref = join(root, "Microsoft.NETCore.App.Ref", version, "ref", target);
+    if (!existsSync(ref)) throw Error("Expected SDK reference pack at " + ref);
     return readdirSync(ref).filter(name => name.endsWith(".dll")).sort().map(name => join(ref,name));
 }
 

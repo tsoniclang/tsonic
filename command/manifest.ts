@@ -1,3 +1,4 @@
+import { targetFramework, referenceVersion, sdkVersion } from "../libraries/packages/sdk";
 import { assemblyInstance } from "../src/layout/platform";
 import type { References } from "./describe";
 import { content } from "../libraries/packages/digest";
@@ -25,11 +26,11 @@ export function manifestText(project: CSharpProject, refs: References, program: 
     return `{
   "target": "csharp",
   "program": ${quoted(program)},
-  "profile": "net11.0",
+  "profile": ${quoted(targetFramework)},
   "start": ${entries.count === 0 ? quoted("generated/Start.cs") : "null"},
   "host": ${host === null ? "null" : quoted(host)},
   "exports": ${listed(entries)},
-  "framework": { "target": "net11.0" },
+  "framework": { "target": ${quoted(targetFramework)}, "sdk": ${quoted(sdkVersion)}, "referencePack": ${quoted(referenceVersion)} },
   "files": ${listed(paths)},
   "packages": ${listed(packages)}
 }

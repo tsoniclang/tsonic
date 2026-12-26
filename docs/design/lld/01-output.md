@@ -511,14 +511,17 @@ Under the selected output folder, normally `out/csharp/`, the design writes
         Start.cs                 application only
         Exports.cs               library only
         Messages.cs              shared numeric fault texts when needed
-        M<ordinal>.cs            one or more method units
+        M0.cs                    single unit or shared declarations
+        M_<digest>.cs            module methods, _1, _2 etc. for continuations
+        Module<source>.cs        in-memory fallback without a digest
         Types<ordinal>.cs        closed layouts and dispatch tables
         Data<ordinal>.cs         constants and source locations
     runtime/                     selected C# runtime sources in their subfolders
 
 
 The shared command owns `.tsonic` and replacement. The manifest names
-`target`, `program` with version, `profile` (net11.0), `framework` with SDK and reference pack,
+`target`, `program` with version, `profile` (net11.0), `framework` with evaluated `target`, `sdk` and `referencePack`,
+`host` (qualified host type or null),
 `start` (null for a library), generated
 `files`, `exports` with module, source
 name, CLR type, method, waiting and failure flags, `packages` with checked

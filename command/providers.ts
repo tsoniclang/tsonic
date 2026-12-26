@@ -1,3 +1,4 @@
+import { selectedPack, framework } from "../libraries/packages/sdk";
 import { className } from "../src/layout/platform";
 import { holds, within } from "@command/settings/paths";
 import { jsonOf } from "@command/package/metadata";
@@ -16,6 +17,7 @@ export class Providers {
     private paths: Map<string, string>;
     private packages: Map<string, string>;
     private projects: Set<string>;
+    private packRoot: string;
     private restored: Inputs | null;
     sources: Native;
     identities: Map<string, string>;
@@ -25,9 +27,22 @@ export class Providers {
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
         this.projects = new Set<string>();
+        this.packRoot = "";
         this.restored = null;
         this.sources = new Native();
         this.identities = new Map<string, string>();
+    }
+
+    select(this: mut<Providers>, project: string): string {
+        if (this.packRoot.isEmpty) this.packRoot = selectedPack(project);
+        return this.packRoot;
+    }
+
+    validate(this: mut<Providers>, project: string): void {
+        if (!this.packRoot.isEmpty) return;
+        const root = this.select(project);
+        const files = framework(root);
+        if (files.count === 0) throw new Error("Expected SDK reference assemblies in " + root);
     }
 
     record(this: mut<Providers>, inputs: owned<Inputs>): void {
@@ -47,7 +62,7 @@ export class Providers {
         if (this.restored === null) {
             const found = projectsAt(app);
             if (found.count !== 1) throw new Error("Expected one SDK project in " + app);
-            this.restored = new Inputs("", found[0], "net11.0");
+            this.restored = new Inputs(this.packRoot, found[0]);
         }
         const inputs: borrow<Inputs | null> = this.restored;
         if (inputs === null) throw new Error("Missing assets");

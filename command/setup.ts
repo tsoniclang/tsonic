@@ -1,3 +1,5 @@
+import { targetFramework } from "../libraries/packages/sdk";
+import type { Providers } from "./providers";
 import { isFile } from "@command/package/sources";
 import { Output } from "@command/output/output";
 import { readFileSync, readdirSync } from "node:fs";
@@ -11,7 +13,7 @@ const exclude = '<Compile Remove="node_modules/**/*.cs" />';
 function create(library: boolean): string {
     const template = library ? "classlib" : "console";
     const source = library ? "Class1.cs" : "Program.cs";
-    return `dotnet new ${template} -n app -o . -f net11.0\nRemove the template ${source}.`;
+    return `dotnet new ${template} -n app -o . -f ${targetFramework}\nRemove the template ${source}.`;
 }
 
 function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean, fresh: boolean): string {
@@ -65,7 +67,7 @@ export function projectsAt(folder: string): string[] {
     return move(projects);
 }
 
-export function projectReady(folder: string, library: boolean, output: mut<Output>): boolean {
+export function projectReady(folder: string, library: boolean, providers: mut<Providers>, output: mut<Output>): boolean {
     const projects = projectsAt(folder);
     if (projects.count === 0) {
         output.refuse("CSHARP_PROJECT", "Set up the .NET project.\n" + setup(library) + "\n" + handbook);
@@ -77,14 +79,21 @@ export function projectReady(folder: string, library: boolean, output: mut<Outpu
     }
     const path = projects[0];
     output.uses(path);
-    if (isFile(join(folder, "Directory.Build.props")) || isFile(join(folder, "Directory.Build.targets"))) return true;
     const text = string.fromBytes(readFileSync(path));
     if (text === null) {
         output.refuse("CSHARP_PROJECT", "Save " + projects[0] + " as UTF-8. " + handbook);
         return false;
     }
-    const lines = missing(text);
-    if (lines.isEmpty) return true;
-    output.refuse("CSHARP_PROJECT", "Add before </Project> in " + projects[0] + ":\n" + lines + "\n" + handbook);
-    return false;
+    const custom = isFile(join(folder, "Directory.Build.props")) || isFile(join(folder, "Directory.Build.targets"));
+    const lines = custom ? "" : missing(text);
+    if (!lines.isEmpty) {
+        output.refuse("CSHARP_PROJECT", "Add before </Project> in " + path + ":\n" + lines + "\n" + handbook);
+        return false;
+    }
+    try { providers.validate(path); }
+    catch (error) {
+        output.refuse(error.message.contains("Expected SDK") ? "CSHARP_VERSION" : "CSHARP_PROJECT", error.message);
+        return false;
+    }
+    return true;
 }

@@ -260,3 +260,26 @@ export async function main(): Task<void> {
     assert.match(code,/await v\d+\.Wait\(this\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
+
+test("evaluated framework and pack identity without imports or restore", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "evaluated property "));
+    invoke(cwd,"new",0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"),"export function main(): void {}");
+    const path = join(cwd,"Example.csproj");
+    const project = readFileSync(path,"utf8");
+    writeFileSync(path,project.replace("net11.0","$(TestTarget)"));
+    const target = value => writeFileSync(join(cwd,"Directory.Build.props"),
+        `<Project><PropertyGroup><TestTarget>${value}</TestTarget></PropertyGroup></Project>`);
+    target("net8.0");
+    for (const action of ["check","build"]) {
+        const failure = invoke(cwd, action, 1);
+        assert.match(failure,/CSHARP_VERSION/);
+        assert.match(failure,/net8\.0/);
+    }
+    target("net11.0");
+    invoke(cwd,"check",0);
+    invoke(cwd,"build",0);
+    const manifest = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json")));
+    assert.deepEqual(manifest.framework,{target:"net11.0",sdk:"11.0.100",referencePack:"11.0.0"});
+});

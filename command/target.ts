@@ -40,7 +40,7 @@ export class CSharp implements Target {
     describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { this.references.describe(question, answer); }
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (!projectReady(plan.folder, plan.entries.count !== 0, output)) return;
+        if (!projectReady(plan.folder, plan.entries.count !== 0, this.references.providers, output)) return;
         if (!this.references.assets.isEmpty) output.uses(this.references.assets);
         for (const module of this.references.modules) {
             for (const file of module.files) output.uses(file);
