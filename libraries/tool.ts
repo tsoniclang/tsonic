@@ -6,4 +6,5 @@ export declare function roots(folder: string): string[];
 export declare function documentation(folder: string, alias: string): string[];
 export declare function dependency(folder: string, packageFolder: string): string[];
 export declare function application(folder: string, modules: string[]): string[];
-export declare function feature(folder: string, alias: string, modules: string[]): string;
+// Diagnostic and the first gated module that requires a missing feature.
+export declare function feature(folder: string, alias: string, modules: string[]): string[];

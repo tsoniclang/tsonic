@@ -261,8 +261,17 @@ class NativeFiles {
             for (const file of this.packages) {
                 if (packageFolder(file.path) === folder && !names[file.path].isEmpty) selected.add(names[file.path]);
             }
-            const reason = alias.isEmpty || selected.count === 0 ? resolved[0] : feature(plan.folder, alias, selected);
-            if (!reason.isEmpty) output.refuseAt(item.instance, item.source, item.start, "RUST_LINK", reason);
+            if (alias.isEmpty || selected.count === 0) {
+                if (!resolved[0].isEmpty) output.refuseAt(item.instance, item.source, item.start, "RUST_LINK", resolved[0]);
+                continue;
+            }
+            const result = feature(plan.folder, alias, selected);
+            if (result[0].isEmpty) continue;
+            for (const file of this.packages) {
+                if (packageFolder(file.path) !== folder || (!result[1].isEmpty && names[file.path] !== result[1])) continue;
+                output.refuseAt(file.instance, file.source, file.start, "RUST_LINK", result[0]);
+                break;
+            }
         }
         if (output.refusals.count > 0) return;
         for (const pair of aliases) {

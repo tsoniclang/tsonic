@@ -414,10 +414,14 @@ export function feature(folder, alias, modules) {
         const lines = /#\[\s*cfg\s*\(\s*feature\s*=\s*"([^"]+)"\s*\)\s*\]\s*#\[\s*path\s*=\s*"[^"]+"\s*\]\s*pub\s+mod\s+(\w+)\s*;/g;
         const selected = new Set(Array.isArray(modules) ? modules : [modules]);
         const missing = new Set();
+        const gated = new Set();
         for (const [, name, module] of root.matchAll(lines)) {
-            if (selected.has(module) && !features.includes(name)) missing.add(name);
+            if (selected.has(module) && !features.includes(name)) {
+                gated.add(module);
+                missing.add(name);
+            }
         }
-        if (!missing.size) return "";
+        if (!missing.size) return ["", ""];
         const requested = [...missing].sort();
         const quote = word => /^[a-zA-Z0-9_.,+/-]+$/.test(word) ? word : "'" + word.replaceAll("'", "'\\''") + "'";
         const args = ["cargo", "add"];
@@ -425,7 +429,7 @@ export function feature(folder, alias, modules) {
         else args.push(pkg.name);
         if (alias !== pkg.name.replaceAll("-", "_")) args.push("--rename", alias);
         args.push("--features", requested.join(","));
-        return "Missing " + (requested.length === 1 ? "feature " : "features ") + requested.join(", ") +
-            " of " + pkg.name + ". Run " + args.map(quote).join(" ");
-    } catch (error) { return error.message; }
+        return ["Missing " + (requested.length === 1 ? "feature " : "features ") + requested.join(", ") +
+            " of " + pkg.name + ". Run " + args.map(quote).join(" "), [...selected].find(name => gated.has(name))];
+    } catch (error) { return [error.message, ""]; }
 }

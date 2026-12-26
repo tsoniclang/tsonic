@@ -336,9 +336,16 @@ The adapter invokes the native function under the panic guard while its input lo
   `FnMut() -> Result<bool, Failure> + 'static`. True keeps the watch.
   False or an error removes it. Dropping a handle leaves the watch
   active. Call `watch.cancel()` before closing or replacing the fd.
-  Each direction owns a close-on-exec duplicate so each can deregister
-  independently. The kernel and the interrupt queue carry generation
-  numbers. Stale notifications cannot call a replacement handler.
+  A wait borrows the descriptor. On Linux one epoll entry per descriptor
+  combines both directions. Use one-shot interests, rearm by modifying
+  the entry and add it when absent. A completed last waiter leaves the
+  entry disarmed until reuse or close. The loop wakeup stays persistent.
+  Modify the mask and generation when a second
+  direction joins or leaves. Queue a second ready generation if both fire.
+  On macOS use separate kqueue filters on the original descriptor.
+  Before closing, cancel the watches or call `interrupt(fd)` to detach both
+  directions and queue their handlers. The kernel and queue carry generation
+  numbers. Stale notifications cannot call or detach a replacement handler.
   Readiness futures use this same table and cancel when dropped.
   A descriptor does not extend a completed main without background work.
 - **A descriptor** has at most one wait for reading and one for writing. A second one is an error. The future takes its registration back when it is dropped.

@@ -295,7 +295,7 @@ An application can.
 
       #[cfg(feature = "tls")] #[path = "tls/peer.rs"] pub mod tls_peer;
 
-  A feature always belongs to a whole native file, and this is the only form of the condition. `native` reads these lines, and `cargo metadata` gives the features that are on for the crate. Collect every reached file before reading signatures. For each dependency, report all missing features together in one RUST_LINK at the first reached declaration, with one Cargo command. Keep the path and rename of a local dependency. Only the user runs this command. The compiler neither changes the manifest nor adds features to the graph:
+  A feature always belongs to a whole native file, and this is the only form of the condition. `native` reads these lines, and `cargo metadata` gives the features that are on for the crate. Collect every reached file before reading signatures. For each dependency, report all missing features together in one RUST_LINK at the first reached declaration whose module needs a missing feature, with one Cargo command. Keep the path and rename of a local dependency. Only the user runs this command. The compiler neither changes the manifest nor adds features to the graph:
 
       Missing features http2, tls of node-rust. Run cargo add --path 'node_modules/@tsonic/node-rust' --features http2,tls
 

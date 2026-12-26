@@ -24,6 +24,11 @@ pub(crate) struct Kernel {
 }
 
 #[cfg(target_os = "linux")]
+fn interest(write: bool) -> i32 {
+    if write { libc::EPOLLOUT } else { libc::EPOLLIN }
+}
+
+#[cfg(target_os = "linux")]
 impl Kernel {
     pub fn new() -> io::Result<Self> {
         // Creation takes scalar flags and returns fresh descriptors. Both control
@@ -32,25 +37,55 @@ impl Kernel {
         let queue = owned(unsafe { libc::epoll_create1(libc::EPOLL_CLOEXEC) })?;
         let wake = owned(unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) })?;
         let kernel = Self { queue, wake };
-        kernel.change(kernel.wake.as_raw_fd(), false, 0, true)?;
+        kernel.change(kernel.wake.as_raw_fd(), false, 0, true, None)?;
         Ok(kernel)
     }
 
-    fn change(&self, fd: RawFd, write: bool, id: usize, add: bool) -> io::Result<()> {
-        let op = if add { libc::EPOLL_CTL_ADD } else { libc::EPOLL_CTL_DEL };
-        let mask = if write { libc::EPOLLOUT } else { libc::EPOLLIN };
-        let mut event = libc::epoll_event { events: mask as u32, u64: id as u64 };
-        let n = unsafe { libc::epoll_ctl(self.queue.as_raw_fd(), op, fd, &mut event) };
-        if n < 0 { return Err(io::Error::last_os_error()); }
-        Ok(())
+    fn change(&self, fd: RawFd, write: bool, id: usize, add: bool, other: Option<usize>) -> io::Result<()> {
+        let (op, mask, token) = match (add, other) {
+            (true, None) => (libc::EPOLL_CTL_ADD, interest(write), id),
+            (true, Some(_)) => (libc::EPOLL_CTL_MOD, libc::EPOLLIN | libc::EPOLLOUT, id),
+            (false, Some(next)) => (libc::EPOLL_CTL_MOD, interest(!write), next),
+            (false, None) => (libc::EPOLL_CTL_DEL, 0, 0),
+        };
+        let mask = if token == 0 { mask } else { mask | libc::EPOLLONESHOT };
+        let mut event = libc::epoll_event { events: mask as u32, u64: token as u64 };
+        let mut control = |operation| {
+            // The kernel copies a complete event containing only a generation token.
+            let n = unsafe { libc::epoll_ctl(self.queue.as_raw_fd(), operation, fd, &mut event) };
+            if n < 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
+        };
+        if op == libc::EPOLL_CTL_ADD && id != 0 {
+            // A completed wait remains disarmed. The kernel discards it at
+            // final close, so ENOENT also covers reuse of the descriptor number.
+            match control(libc::EPOLL_CTL_MOD) {
+                Err(e) if e.raw_os_error() == Some(libc::ENOENT) => (),
+                result => return result,
+            }
+        }
+        control(op)
     }
 
-    fn receive(&self, delay: Option<Duration>) -> io::Result<Option<usize>> {
+    fn receive(&self, poller: &Poller, delay: Option<Duration>) -> io::Result<Option<usize>> {
         let ms = delay.map_or(-1, |d| d.as_nanos().div_ceil(1_000_000).min(i32::MAX as u128) as i32);
         let mut event = libc::epoll_event { events: 0, u64: 0 };
         let n = unsafe { libc::epoll_wait(self.queue.as_raw_fd(), &mut event, 1, ms) };
         if n < 0 { return Err(io::Error::last_os_error()); }
-        Ok((n > 0).then_some(event.u64 as usize))
+        if n == 0 { return Ok(None); }
+        let id = event.u64 as usize;
+        if id == 0 { return Ok(Some(0)); }
+        let entries = poller.entries.borrow();
+        let Some(entry) = entries.get(&id) else { return Ok(None) };
+        let (fd, write) = entry.key;
+        let flags = event.events as i32;
+        let ready = |w| flags & (interest(w) | libc::EPOLLERR | libc::EPOLLHUP) != 0;
+        if ready(!write) {
+            if let Some(other) = poller.keys.borrow().get(&(fd, !write)) {
+                if !ready(write) { return Ok(Some(*other)); }
+                poller.pending.borrow_mut().push_back(*other);
+            }
+        }
+        Ok(Some(id))
     }
 
     fn output(&self) -> RawFd { self.wake.as_raw_fd() }
@@ -77,11 +112,11 @@ impl Kernel {
             }
         }
         let kernel = Self { queue, wake, writer };
-        kernel.change(ends[0], false, 0, true)?;
+        kernel.change(ends[0], false, 0, true, None)?;
         Ok(kernel)
     }
 
-    fn change(&self, fd: RawFd, write: bool, id: usize, add: bool) -> io::Result<()> {
+    fn change(&self, fd: RawFd, write: bool, id: usize, add: bool, _other: Option<usize>) -> io::Result<()> {
         let event = libc::kevent {
             ident: fd as usize,
             filter: if write { libc::EVFILT_WRITE } else { libc::EVFILT_READ },
@@ -96,7 +131,7 @@ impl Kernel {
         Ok(())
     }
 
-    fn receive(&self, delay: Option<Duration>) -> io::Result<Option<usize>> {
+    fn receive(&self, _poller: &Poller, delay: Option<Duration>) -> io::Result<Option<usize>> {
         let timeout = delay.map(|d| libc::timespec {
             tv_sec: d.as_secs().min(i32::MAX as u64) as _, tv_nsec: d.subsec_nanos() as _,
         });
@@ -129,8 +164,8 @@ impl Kernel {
         }
     }
 
-    pub fn wait(&self, delay: Option<Duration>) -> io::Result<Option<usize>> {
-        match self.receive(delay) {
+    pub fn wait(&self, poller: &Poller, delay: Option<Duration>) -> io::Result<Option<usize>> {
+        match self.receive(poller, delay) {
             Ok(Some(0)) => {
                 let mut bytes = [0u8; 512];
                 // The descriptor is borrowed and bytes is writable for its full length.
@@ -145,9 +180,6 @@ impl Kernel {
 
 struct Entry {
     key: (RawFd, bool),
-    // Independent read/write registrations even on epoll. Cancellation
-    // removes the kernel interest before releasing this descriptor.
-    fd: OwnedFd,
     handler: Rc<RefCell<Handler>>,
 }
 
@@ -157,7 +189,7 @@ pub(crate) struct Poller {
     next: Cell<usize>,
     entries: RefCell<HashMap<usize, Entry>>,
     keys: RefCell<HashMap<(RawFd, bool), usize>>,
-    interrupted: RefCell<VecDeque<usize>>,
+    pending: RefCell<VecDeque<usize>>,
 }
 
 #[derive(Clone)]
@@ -168,7 +200,7 @@ pub struct Watch {
 
 impl Watch {
     pub fn cancel(&self) {
-        if let Some(owner) = self.owner.upgrade() { owner.poller.remove(&owner, self.id); }
+        if let Some(owner) = self.owner.upgrade() { owner.poller.remove(&owner, self.id, false); }
     }
 }
 
@@ -184,16 +216,19 @@ impl Poller {
 
     pub fn active(&self) -> bool { !self.entries.borrow().is_empty() }
 
-    pub fn interrupted(&self) -> Option<usize> { self.interrupted.borrow_mut().pop_front() }
+    pub fn next_pending(&self) -> Option<usize> { self.pending.borrow_mut().pop_front() }
 
-    fn remove(&self, owner: &Loop, id: usize) {
+    fn remove(&self, owner: &Loop, id: usize, fired: bool) {
         let Some(entry) = self.entries.borrow_mut().remove(&id) else { return };
-        {
-            let mut keys = self.keys.borrow_mut();
-            if keys.get(&entry.key) == Some(&id) { keys.remove(&entry.key); }
-        }
+        let mut keys = self.keys.borrow_mut();
+        if keys.get(&entry.key) != Some(&id) { return; }
+        keys.remove(&entry.key);
+        let (fd, write) = entry.key;
+        let other = keys.get(&(fd, !write)).copied();
+        drop(keys);
+        if cfg!(target_os = "linux") && fired && other.is_none() { return; }
         let kernel = owner.inbox.kernel().expect("registered descriptor");
-        if let Err(error) = kernel.change(entry.fd.as_raw_fd(), entry.key.1, id, false) {
+        if let Err(error) = kernel.change(fd, write, id, false, other) {
             owner.unhandled(failure(error));
         }
     }
@@ -202,7 +237,7 @@ impl Poller {
         loop {
             let id = self.entries.borrow().keys().next().copied();
             let Some(id) = id else { break };
-            self.remove(owner, id);
+            self.remove(owner, id, false);
         }
     }
 
@@ -211,7 +246,12 @@ impl Poller {
         let Some((key, handler)) = current else { return Ok(()) };
         let result = crate::native(|| handler.borrow_mut()());
         let registered = self.keys.borrow().get(&key) == Some(&id);
-        if !registered || !matches!(result, Ok(true)) { self.remove(owner, id); }
+        if !registered || !matches!(result, Ok(true)) {
+            self.remove(owner, id, true);
+        } else if cfg!(target_os = "linux") {
+            let other = self.keys.borrow().get(&(key.0, !key.1)).copied();
+            owner.inbox.kernel().map_err(failure)?.change(key.0, key.1, id, true, other).map_err(failure)?;
+        }
         result.map(drop)
     }
 }
@@ -225,14 +265,12 @@ pub fn watch(
     if poller.keys.borrow().contains_key(&key) {
         return Err(Failure::new(Text::literal("Descriptor already has a waiter"), "watch"));
     }
-    // F_DUPFD_CLOEXEC takes an integer minimum. Only a successful result
-    // transfers ownership of a new descriptor, never of the supplied fd.
-    let copy = owned(unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) }).map_err(failure)?;
+    let other = poller.keys.borrow().get(&(fd, !writable)).copied();
     let id = poller.next.get().checked_add(1).unwrap_or_else(|| std::process::abort());
     poller.next.set(id);
     let kernel = owner.inbox.kernel().map_err(failure)?;
-    kernel.change(copy.as_raw_fd(), writable, id, true).map_err(failure)?;
-    let entry = Entry { key, fd: copy, handler: Rc::new(RefCell::new(Box::new(handler))) };
+    kernel.change(fd, writable, id, true, other).map_err(failure)?;
+    let entry = Entry { key, handler: Rc::new(RefCell::new(Box::new(handler))) };
     poller.keys.borrow_mut().insert(key, id);
     poller.entries.borrow_mut().insert(id, entry);
     Ok(Watch { owner: Rc::downgrade(&owner), id })
@@ -241,8 +279,11 @@ pub fn watch(
 pub fn interrupt(fd: RawFd) -> Result<(), Failure> {
     let owner = Loop::current("interrupt")?;
     for write in [false, true] {
-        if let Some(id) = owner.poller.keys.borrow_mut().remove(&(fd, write)) {
-            owner.poller.interrupted.borrow_mut().push_back(id);
+        let mut keys = owner.poller.keys.borrow_mut();
+        if let Some(id) = keys.remove(&(fd, write)) {
+            let other = keys.get(&(fd, !write)).copied();
+            owner.poller.pending.borrow_mut().push_back(id);
+            owner.inbox.kernel().map_err(failure)?.change(fd, write, id, false, other).map_err(failure)?;
         }
     }
     Ok(())
@@ -304,6 +345,57 @@ mod tests {
             next.await?;
             next_write.await
         }).unwrap();
+    }
+
+    #[test]
+    fn ready_both_directions_survive_either_registration_order() {
+        for writing in [true, false] {
+            let (stream, mut peer) = UnixStream::pair().unwrap();
+            let fd = stream.as_raw_fd();
+            wait::finish(async {
+                peer.write_all(b"x").unwrap();
+                let first = if writing { wait::writable(fd)? } else { wait::readable(fd)? };
+                let second = if writing { wait::readable(fd)? } else { wait::writable(fd)? };
+                first.await?;
+                second.await
+            }).unwrap();
+        }
+    }
+
+    #[test]
+    fn interrupt_before_close_and_immediate_descriptor_reuse() {
+        let (old, _peer) = UnixStream::pair().unwrap();
+        let (new, mut writer) = UnixStream::pair().unwrap();
+        let fd = old.as_raw_fd();
+        wait::finish(async {
+            let read = wait::readable(fd)?;
+            let write = wait::writable(fd)?;
+            interrupt(fd)?;
+            // Both descriptors are live and distinct. dup2 closes the old
+            // socket and atomically replaces it, still owned by old.
+            assert_eq!(unsafe { libc::dup2(new.as_raw_fd(), fd) }, fd);
+            let replacement = wait::readable(fd)?;
+            read.await?;
+            write.await?;
+            assert!(wait::readable(fd).is_err());
+            writer.write_all(b"x").unwrap();
+            replacement.await
+        }).unwrap();
+    }
+
+    #[test]
+    fn persistent_handler_rearms_until_it_reports_an_error() {
+        let (stream, _peer) = UnixStream::pair().unwrap();
+        let fd = stream.as_raw_fd();
+        let error = wait::finish(async {
+            let mut first = true;
+            watch(fd, true, move || {
+                if first { first = false; return Ok(true); }
+                Err(Failure::new(Text::literal("rearmed"), "second"))
+            })?;
+            wait::readable(fd)?.await
+        }).unwrap_err();
+        assert_eq!(error.place(), Some("second"));
     }
 
     #[test]

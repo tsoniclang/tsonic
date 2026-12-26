@@ -160,25 +160,29 @@ pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
     read().unwrap_or_else(problem)
 }
 
-pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Text {
-    let read = || -> Checked<String> {
+pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Rows {
+    let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
         let graph = metadata(&root, &target(&run(&root, "rustdoc", &["-vV"], false)?)?)?;
         let (pkg, lib, enabled) = selected(&graph, &root, alias)?;
         let source = fs::read_to_string(string(&lib["src_path"])?)?;
         let mut missing = BTreeSet::new();
+        let mut site = modules.len();
         // The installed package root names each cfg-gated module with its file.
         for declaration in source.split(';') {
             let Some((attrs, module)) = declaration.rsplit_once("pub mod ") else { continue; };
-            if !modules.iter().any(|s| s.as_str() == module.trim()) { continue; }
+            let Some(index) = modules.iter().position(|s| s.as_str() == module.trim()) else { continue; };
             let Some((_, cfg)) = attrs.rsplit_once("#[cfg(") else { continue; };
             let Some((condition, _)) = cfg.split_once(")]") else { continue; };
             let Some((key, value)) = condition.split_once('=') else { continue; };
             if key.trim() != "feature" { continue; }
             let flag = value.trim().trim_matches('"');
-            if !enabled.contains(&flag) { missing.insert(flag); }
+            if !enabled.contains(&flag) {
+                site = site.min(index);
+                missing.insert(flag);
+            }
         }
-        if missing.is_empty() { return Ok(String::new()); }
+        if missing.is_empty() { return Ok(vec![text(""), text("")]); }
         let name = string(&pkg["name"])?;
         let mut add = String::from("cargo add ");
         if pkg["source"].is_null() {
@@ -188,9 +192,9 @@ pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Text {
         if name.replace('-', "_") != alias { add += &format!(" --rename {}", quote(alias)); }
         let flags: Vec<_> = missing.into_iter().collect();
         let subject = if flags.len() == 1 { "feature" } else { "features" };
-        Ok(format!("Missing {subject} {} of {name}. Run {add} --features {}", flags.join(", "), quote(&flags.join(","))))
+        Ok(vec![text(format!("Missing {subject} {} of {name}. Run {add} --features {}", flags.join(", "), quote(&flags.join(",")))), modules[site].clone()])
     };
-    text(read().unwrap_or_else(|e| e.to_string()))
+    read().unwrap_or_else(|e| vec![text(e.to_string()), text("")])
 }
 
 fn flatten(rows: &mut Rows, key: &str, value: &Json, base: usize) {

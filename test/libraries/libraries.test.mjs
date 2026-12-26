@@ -109,10 +109,10 @@ extra=[]
 test("select a renamed dependency by package path and preserve the selected feature", () => {
     const folder = fixture();
     assert.deepEqual(dependency(folder, join(folder, "math")), ["", "calc"]);
-    assert.match(feature(folder, "calc", "extra"), /feature extra/);
+    assert.match(feature(folder, "calc", "extra")[0], /feature extra/);
     assert.match(documentation(folder, "reader_math")[0], /direct dependency/);
     const enabled = fixture(true);
-    assert.equal(feature(enabled, "calc", "extra"), "");
+    assert.deepEqual(feature(enabled, "calc", "extra"), ["", ""]);
     const rows = documentation(enabled, "calc");
     assert.equal(rows[0], "");
     assert.ok(rows.includes("available"));
@@ -333,7 +333,8 @@ test("one Cargo command covers the missing features of the reached modules", () 
 #[cfg(feature = "network")] #[path = "net.rs"] pub mod net;
 #[cfg(feature = "unused")] #[path = "unused.rs"] pub mod unused;
 `);
-    const reason = feature(folder, "calc", ["net", "extra", "net"]);
+    const [reason, site] = feature(folder, "calc", ["child", "net", "extra", "net"]);
+    assert.equal(site, "net");
     assert.equal(reason, "Missing features extra, network of reader-math. Run cargo add --path math --rename calc --features extra,network");
 });
 
@@ -347,7 +348,7 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
     assert.equal(linked[0], "");
     assert.equal(linked[1], direct[1]);
     assert.deepEqual(dependency(link, join(folder, "math")), ["", "calc"]);
-    assert.equal(feature(link, "calc", "extra"),
+    assert.equal(feature(link, "calc", "extra")[0],
         "Missing feature extra of reader-math. Run cargo add --path math --rename calc --features extra");
     mkdirSync(join(folder, "other"));
     writeFileSync(join(folder, "other/Cargo.toml"), '[package]\nname="other"\nversion="1.0.0"\n');

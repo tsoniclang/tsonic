@@ -97,8 +97,8 @@ impl Inbox {
                         return Ok(Some(Ready::Timer));
                     },
                     _ => if let Some(port) = kernel {
-                        if let Some(id) = poller.interrupted() { return Ok(Some(Ready::Watch(id))); }
-                        if let Some(id) = port.wait(Some(std::time::Duration::ZERO))? {
+                        if let Some(id) = poller.next_pending() { return Ok(Some(Ready::Watch(id))); }
+                        if let Some(id) = port.wait(poller, Some(std::time::Duration::ZERO))? {
                             return Ok(Some(Ready::Watch(id)));
                         }
                     },
@@ -108,7 +108,7 @@ impl Inbox {
             if let Some(port) = kernel {
                 // The nonblocking probe may have drained a concurrent wake.
                 if !self.ready.lock().unwrap().order.is_empty() { continue; }
-                if let Some(id) = poller.block(|| port.wait(delay))? { return Ok(Some(Ready::Watch(id))); }
+                if let Some(id) = poller.block(|| port.wait(poller, delay))? { return Ok(Some(Ready::Watch(id))); }
             } else if let Some(duration) = delay {
                 poller.block(|| thread::park_timeout(duration));
             } else if self.live.load(Ordering::Acquire) == 0 {
