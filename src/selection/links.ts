@@ -6,7 +6,7 @@ import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { TextIndex } from "@base/text/text-index";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import { scalarAt, unitLength } from "@platform/strings";
+import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 
 // Paths are Rust names supplied by the caller. No expressions or item text.
 export function validPath(text: string): boolean {
@@ -24,6 +24,22 @@ export function validPath(text: string): boolean {
         else if (first || c < 48 || c > 57) return false;
     }
     return !first;
+}
+
+// Only functions can use a fully qualified trait member. Parse exactly
+// the form supplied by the reader, leaving class and marker paths strict.
+function functionPath(text: string): boolean {
+    const start = scalarAt(text, 0);
+    if (start === null || start !== 60) return validPath(text);
+    const split = findUnits(text, " as ", 1);
+    if (split === null) return false;
+    const end = findUnits(text, ">::", split + 4);
+    if (end === null) return false;
+    const owner = sliceUnits(text, 1, split);
+    const trait = sliceUnits(text, split + 4, end);
+    const member = sliceUnits(text, end + 3, unitLength(text));
+    if (owner === null || trait === null || member === null || findUnits(member, ":", 0) !== null) return false;
+    return validPath(owner) && validPath(trait) && validPath(member);
 }
 
 export class Link implements ImplicitlyCopyable {
@@ -107,7 +123,7 @@ function checked(program: Program, external: External, links: Links): Link | Ref
     const site = siteOf(program, external.origin);
     const link = links.find(external.rules.id);
     if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
-    if (!validPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
+    if (!functionPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
     if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
     if (link.waits && !program.types.kind(external.signature.result).same(kindTask)) {
         return new Refusal("RUST_LINK", "A native future requires a Task result", site);

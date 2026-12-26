@@ -203,3 +203,18 @@ test("a native callback converts an owned vector on both sides of the call", () 
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(root, /into_iter\(\)\.map.*Text::from.*\?\)\.into_iter\(\)\.map.*to_owned/);
 });
+
+test("qualified trait paths allow exactly one member and no expression", () => {
+    const path = "<clock::Clock as clock::Source>::tick";
+    for (const name of [path, path + "()", path + "::other", "< as Source>::tick", "<Clock as >::tick", "<Clock as Source>::"]) {
+        const { program, options } = example();
+        api.linkFunction(options, "edge#tick", name);
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", false);
+        const { project, diagnostic } = api.emitRust(program, options);
+        if (name === path) {
+            assert.equal(diagnostic, null);
+            assert.ok(project.files.some(row => row.text.includes(path + "()")));
+        } else assert.equal(diagnostic.code, "RUST_LINK");
+    }
+});
