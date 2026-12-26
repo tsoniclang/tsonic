@@ -1,3 +1,4 @@
+import { attributes } from "./attribute.js";
 import { work, policy } from "./work.js";
 import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
@@ -16,9 +17,10 @@ function method(lines: mut<string[]>, row: Routine): void {
     }
     for (const id of row.inputs) {
         inputs.add(id);
-        args.add(`${row.slots[id].mode}${typeName(row.slots[id].type)} v${id}`);
+        const position: uint32 = row.captures.count === 0 ? args.count : args.count - 1;
+        args.add(`${attributes(row.attributes, position)}${row.slots[id].mode}${typeName(row.slots[id].type)} v${id}`);
     }
-    lines.add(`    internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
+    lines.add(`    ${attributes(row.attributes, null)}internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
     lines.add("    {");
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         if (!row.omitted.has(slot) && !row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));

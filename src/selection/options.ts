@@ -2,8 +2,15 @@ import { IdList } from "@base/identity/list";
 import type { Entry } from "@program/rows/boundary";
 
 export class CSharpOptions {
+    markers: Map<string, string>;
+    sites: Map<string, uint32>;
     test: boolean;
     entries: IdList<Entry>;
 
-    constructor() { this.test = false; this.entries = new IdList<Entry>(); }
+    constructor() {
+        this.markers = new Map<string, string>();
+        this.sites = new Map<string, uint32>();
+        this.test = false;
+        this.entries = new IdList<Entry>();
+    }
 }

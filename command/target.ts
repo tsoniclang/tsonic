@@ -45,6 +45,13 @@ export class CSharp implements Target {
         }
         let options = createOptions();
         options.test = plan.test;
+        for (const module of this.references.modules) {
+            for (const row of module.items) {
+                if (row.link.sites === 0) continue;
+                options.markers.set(row.id, row.link.owner);
+                options.sites.set(row.id, row.link.sites);
+            }
+        }
         const emission = emitCSharp(program, options);
         const refused = emission.diagnostic;
         if (refused !== null) {

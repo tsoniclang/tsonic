@@ -43,7 +43,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 5 | Throwing interface payloads, returned interface loans, slice deliveries and implicit iteration | 5 |
 | 5 | Mixed payloads and failing destruction | 5 |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
-| 2 | `attr` output and library attribute metadata from the reader | 2 with reader integration before the first round |
+| 2 | `attr` on structural aliases and CLR constructors, stronger alignment, native symbols and class-only destinations | 2 with reader integration before the first round |
 | 3 | Unfilled storage, pointers and allocator pairing | 3 |
 
 After recursive lists and maps in slice 4, handle erased

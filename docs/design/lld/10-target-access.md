@@ -67,6 +67,12 @@ and declaring type, constructor signature, attribute destinations, multiplicity,
 writable named arguments and their types. Resolve through provider references.
 Use the shared typed constant arguments and emit fully qualified C# metadata,
 escaping literals and disambiguating overloads with their declared types.
+If the CLR mask permits a field, retain the field. For a property-only
+attribute use an auto property of the same type when its uses require
+only whole-value reads and writes. A property returns a value and cannot
+preserve the location of a ref or a write through a subfield. Diagnose such
+a use at the marker. Storage that itself requires by-reference cleanup
+also needs a field. Preserve all applicable attributes on the same member.
 Never instantiate an attribute during translation, load user code or match a
 short name. Preserve demand through trimming for the explicitly exposed
 declaration. Check type and field attributes in assembly metadata, conflicting

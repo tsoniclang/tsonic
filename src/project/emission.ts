@@ -1,3 +1,4 @@
+import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles } from "../runtime/files.js";
 import { Runtime } from "../runtime/catalog.js";
 import { textData } from "../printer/words.js";
@@ -48,9 +49,11 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
         return refused(unsupported("CSHARP", "native call", siteOf(program, rowAt(reach.origins, 0))));
     }
     let layout = new Layout(program, options.test);
-    const tree = emitModule(program, reach, layout);
+    let tree = emitModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
-    const types = emitTypes(program, layout);
+    let types = emitTypes(program, layout);
+    const issue = applyAttributes(program, options, layout, tree, types);
+    if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
     let project = new CSharpProject(runtimeFiles(used));

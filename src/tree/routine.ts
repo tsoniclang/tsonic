@@ -1,4 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { Attribute } from "./attribute.js";
 import type { Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
@@ -6,6 +7,7 @@ export class Routine {
     element: uint32 | null;
     readonly method: uint32;
     readonly result: Type;
+    attributes: Attribute[];
     flags: uint32[];
     selectors: uint32[];
     collecting: boolean;
@@ -23,6 +25,7 @@ export class Routine {
         this.element = null;
         this.method = method;
         this.result = result;
+        this.attributes = [];
         this.flags = [];
         this.selectors = [];
         this.inputs = [];

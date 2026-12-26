@@ -143,6 +143,7 @@ this list against the checkout in both directions.
         union.ts
         view.ts
       printer/
+        attribute.ts
         code.ts
         line.ts (not written yet)
         module.ts
@@ -221,6 +222,8 @@ this list against the checkout in both directions.
           TextItems.cs
           Unicode.cs
       selection/
+        attributes.ts
+        properties.ts
         arguments.ts (not written yet)
         closures.ts (not written yet)
         constructors.ts (not written yet)
@@ -235,6 +238,7 @@ this list against the checkout in both directions.
         structs.ts (not written yet)
         taken.ts (not written yet)
       tree/
+        attribute.ts
         binding.ts (not written yet)
         block.ts (not written yet)
         expression.ts

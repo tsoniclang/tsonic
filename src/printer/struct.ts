@@ -1,3 +1,4 @@
+import { attributes } from "./attribute.js";
 import type { Type } from "../tree/type.js";
 import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
@@ -7,11 +8,13 @@ export function printTypes(declarations: Struct[]): string {
     for (const item of declarations) {
         const stored = item.type.retained && item.tags.count === 0;
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
-        lines.add(`internal struct ${item.type.keyword}${policy}`);
+        lines.add(`${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}`);
         lines.add("{");
         if (item.tags.count !== 0) variant(lines, item);
         else for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-            field(lines, item.fields[i], `f${i}`, "    ", "");
+            const prefix = "    " + attributes(item.attributes, i);
+            if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} f${i} { get; set; }`);
+            else field(lines, item.fields[i], `f${i}`, prefix, "");
         }
         if (stored) recordStorage(lines, item);
         lines.add("}");

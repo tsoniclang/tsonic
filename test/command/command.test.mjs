@@ -91,3 +91,21 @@ export function main(): void {
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(guards(), 3);
 });
+
+test("the selected CLR attribute overload and inline request have no runtime call", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp attr "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    writeFileSync(join(cwd, "src/main.ts"), `import { Description } from "System.ComponentModel";
+attr(inline);
+attr(Description("double"));
+function twice(n: int32): int32 { return n + n; }
+export function main(): void { while (twice(1) !== 2) {} }
+`);
+    invoke(cwd, "build", 0);
+    const output = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    assert.match(output, /MethodImplOptions\.AggressiveInlining/);
+    assert.ok(output.includes('DescriptionAttribute("double")'));
+    assert.doesNotMatch(output, /\battr\(/);
+});
