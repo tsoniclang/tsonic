@@ -35,6 +35,7 @@ internal struct Position
     }
 }
 
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     internal static Position Start(Text value) => new(value, 0);

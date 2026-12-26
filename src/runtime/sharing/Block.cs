@@ -1,5 +1,7 @@
 namespace Tsonic.Generated;
 
+// Native storage never moves. One implicit weak claim covers all strong
+// owners and payload cleanup. Only the last weak release frees the block.
 internal unsafe struct Block<T> where T : unmanaged
 {
     internal Count Strong;

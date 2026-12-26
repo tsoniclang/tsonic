@@ -22,6 +22,8 @@ internal readonly struct ReleaseMutex<T, Policy> : ReleaseItem<Protected<T>>
     }
 }
 
+// The shared owner keeps the native cell at a fixed address. Lock returns
+// its address only after exclusive access and the reentry check succeed.
 internal unsafe struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
     public static Mutex<T, Policy> Duplicate(Mutex<T, Policy> value) => value.Copy();
@@ -65,7 +67,8 @@ internal unsafe struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T 
     internal void End() => handle.End();
 }
 
-// The verified loan keeps the mutex alive until the guard is released.
+// The verified loan keeps the mutex alive through End, including Gate.Exit.
+// Take transfers that obligation and clears the source. Data cannot outlive it.
 internal unsafe struct Guard<T> where T : unmanaged
 {
     private Protected<T>* state;

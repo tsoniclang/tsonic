@@ -36,9 +36,9 @@ internal static class Number
         return result;
     }
 
-    private static unsafe int Count<T>(uint count) where T : unmanaged
+    private static int Count<T>(uint count) where T : unmanaged
     {
-        if (count >= sizeof(T) * 8) throw new Fault(Messages.ShiftRange);
+        if (count >= System.Runtime.CompilerServices.Unsafe.SizeOf<T>() * 8) throw new Fault(Messages.ShiftRange);
         return (int)count;
     }
 

@@ -9,6 +9,7 @@ internal readonly struct TextKey : KeyPolicy<Text>
     public static void End(ref Text key) => key.End();
 }
 
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     internal static uint KeyHash(Text key)

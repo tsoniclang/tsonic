@@ -3,6 +3,11 @@ using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
 
+// A live value reads initialized UTF-16 units [first, first + units)
+// within Capacity. A null block denotes empty text. A literal, counted
+// claim or loan from a live owner protects every read. Writers use fresh
+// storage or an exclusive destination and initialize all units before
+// publishing the new range. Never retain Data across growth or End.
 internal unsafe partial struct Text
 {
     private TextBlock* block;

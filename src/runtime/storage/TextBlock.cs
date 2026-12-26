@@ -23,6 +23,9 @@ internal unsafe struct TextBlock
         return block;
     }
 
+    // Reserve consumes a unique, unsliced prefix. No outstanding loan or
+    // suffix aliases it. Realloc invalidates the old header and interior
+    // pointers, so rebuild Data and return the sole usable block address.
     internal static TextBlock* Resize(TextBlock* block, uint capacity)
     {
         nuint bytes = (nuint)sizeof(TextBlock) + (nuint)capacity * sizeof(char);

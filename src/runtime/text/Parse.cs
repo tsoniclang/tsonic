@@ -3,6 +3,7 @@ using System.Numerics;
 
 namespace Tsonic.Generated;
 
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     internal static T? ParseInteger<T>(Text source) where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>

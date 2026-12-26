@@ -99,6 +99,7 @@ internal struct Hit
     internal readonly Position? Last(Text name) => At(data.Value.Group(name), true);
 }
 
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     internal static Text Section(Text text, Extent range) => Portion(text, range.First, range.Last);

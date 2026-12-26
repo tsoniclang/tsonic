@@ -2,6 +2,7 @@
   "name": "@tsonic/csharp",
   "version": "0.3.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": { "node": ">=26.13.1" },
   "files": ["dist", "scripts", "src", "command", "libraries"],

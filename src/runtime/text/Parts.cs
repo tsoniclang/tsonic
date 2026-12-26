@@ -2,6 +2,7 @@ using System;
 
 namespace Tsonic.Generated;
 
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     internal static ListBlock<Text, TextItems> Split(Text source, Text separator)

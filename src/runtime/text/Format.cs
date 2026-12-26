@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
 
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     [InlineArray(32)]

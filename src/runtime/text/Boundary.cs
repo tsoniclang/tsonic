@@ -4,6 +4,7 @@ using System.Text;
 
 namespace Tsonic.Generated;
 
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     internal readonly ref struct Input(Text source)

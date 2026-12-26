@@ -5,6 +5,7 @@ using System.Text;
 namespace Tsonic.Generated;
 
 // Give Rune one scalar at a time. The native input can be longer than an SDK span.
+// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal unsafe partial struct Text
 {
     internal static Text? FromBytes(Slice<byte> source)

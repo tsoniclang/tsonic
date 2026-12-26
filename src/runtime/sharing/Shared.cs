@@ -1,5 +1,7 @@
 namespace Tsonic.Generated;
 
+// Each live handle holds a strong claim. A Data loan ends before the
+// handle is released. LastValue is reserved for the final cleanup path.
 internal unsafe struct Shared<T, Policy> : StoredValue<Shared<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
     public static Shared<T, Policy> Duplicate(Shared<T, Policy> value) => value.Copy();
@@ -65,6 +67,8 @@ internal unsafe struct Shared<T, Policy> : StoredValue<Shared<T, Policy>> where 
     }
 }
 
+// A weak claim protects the header only. Upgrade must acquire a strong
+// claim before any read of Value and cannot revive a zero count.
 internal unsafe struct Weak<T, Policy> : StoredValue<Weak<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
     public static Weak<T, Policy> Duplicate(Weak<T, Policy> value) => value.Copy();
