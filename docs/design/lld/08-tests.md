@@ -172,7 +172,9 @@ machine or approve a storage policy from one run.
 
 Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
-inputs, checks, failure behavior and observed result. Apply the [shared cost rule](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target).
+inputs, checks, failure behavior and observed result. The comparison control
+orders Unicode scalars even when the fixture happens to use only ASCII.
+Apply the [shared cost rule](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target).
 Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
 1.50 only with its reason beside the limit. A result above the applicable
 limit is a defect. Preserve correctness, specification conformance and

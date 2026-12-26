@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
 
@@ -19,6 +20,7 @@ internal unsafe partial struct Text
         return value;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly Text Copy()
     {
         TextBlock.Keep(block);
@@ -32,6 +34,7 @@ internal unsafe partial struct Text
         return result;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void End()
     {
         TextBlock.Release(block);

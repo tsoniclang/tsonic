@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
 
@@ -32,18 +33,33 @@ internal unsafe struct TextBlock
         return block;
     }
 
+    // A null block is empty and an immortal literal has a negative count.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool Counted(TextBlock* block) => block != null && Volatile.Read(ref block->references) >= 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Keep(TextBlock* block)
     {
-        if (block == null || Volatile.Read(ref block->references) < 0) return;
+        if (Counted(block)) Increment(block);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Increment(TextBlock* block)
+    {
         if (Interlocked.Increment(ref block->references) < 0) Environment.FailFast("Tsonic storage exhausted");
     }
 
     internal static bool Unique(TextBlock* block) => block != null && Volatile.Read(ref block->references) == 1;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Release(TextBlock* block)
     {
-        if (block == null || Volatile.Read(ref block->references) < 0) return;
-        if (Interlocked.Decrement(ref block->references) != 0) return;
-        Allocation.Free(block);
+        if (Counted(block)) Decrement(block);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Decrement(TextBlock* block)
+    {
+        if (Interlocked.Decrement(ref block->references) == 0) Allocation.Free(block);
     }
 }

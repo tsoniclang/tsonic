@@ -122,6 +122,21 @@ internal unsafe partial struct Text
         }
     }
 
+    internal static uint SliceByteCount(Text source, Position start) =>
+        SliceByteCount(source, Offset16(source, start), source.units);
+
+    internal static uint SliceByteCount(Text source, Position start, Position end) =>
+        SliceByteCount(source, Offset16(source, start), Offset16(source, end));
+
+    private static uint SliceByteCount(Text source, uint first, uint last)
+    {
+        if (last < first) throw new Fault(Messages.Order);
+        source.first += first;
+        source.units = last - first;
+        if (source.units > int.MaxValue / 3) return ByteCount(source);
+        return (uint)System.Text.Encoding.UTF8.GetByteCount(new ReadOnlySpan<char>(source.Data, (int)source.units));
+    }
+
     internal static Text Slice(Text source, Position start) =>
         Portion(source, Offset16(source, start), source.units);
 

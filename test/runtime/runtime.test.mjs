@@ -75,6 +75,13 @@ class Probe
 {
     static void Main()
     {
+        Text empty = default;
+        empty.Copy().End();
+        Text constant = Text.Literal("abc");
+        var alias = constant.Copy();
+        constant.End();
+        if (Text.CodeAt(alias, 2) != 'c') throw new Exception();
+        alias.End();
         var source = Text.Concat([Text.Part.Of(Text.Literal("β")), Text.Part.Of(Text.Literal("𐀀"))]);
         var at = Text.At16(source, 1).Value;
         if (Text.At16(source, 2).HasValue) throw new Exception();

@@ -58,12 +58,20 @@ internal static partial class Hand
         return bytes;
     }
 
+    private static int CompareScalars(string left, string right)
+    {
+        if (ReferenceEquals(left, right)) return 0;
+        int at = left.AsSpan().CommonPrefixLength(right.AsSpan());
+        if (at == left.Length || at == right.Length) return left.Length.CompareTo(right.Length);
+        if (char.IsLowSurrogate(left[at])) --at;
+        return char.ConvertToUtf32(left, at).CompareTo(char.ConvertToUtf32(right, at));
+    }
+
     internal static int Compared(uint count, string name)
     {
-        // The comparison fixture uses ASCII, for which ordinal and scalar order coincide.
         string[] lines = [name, name + ".", "a name of great length", "after"];
         int sum = 0;
-        for (uint i = 0; i < count; ++i) sum += Math.Sign(string.CompareOrdinal(lines[i & 3], name));
+        for (uint i = 0; i < count; ++i) sum += CompareScalars(lines[i & 3], name);
         return sum;
     }
 

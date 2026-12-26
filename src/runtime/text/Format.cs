@@ -15,6 +15,8 @@ internal unsafe partial struct Text
         internal Text Source;
         internal uint Size;
         private Characters formatted;
+        private bool integer, negative;
+        private ulong bits;
 
         internal static Part Of(Text text) => new() { Source = text, Size = text.units };
 
@@ -30,9 +32,10 @@ internal unsafe partial struct Text
         internal static Part Of<T>(T value) where T : IBinaryInteger<T>
         {
             Part part = default;
-            if (!value.TryFormat(part.formatted, out int size, default, CultureInfo.InvariantCulture))
-                throw new System.Diagnostics.UnreachableException();
-            part.Size = (uint)size;
+            part.integer = true;
+            part.negative = T.IsNegative(value);
+            part.bits = ulong.CreateTruncating(value);
+            part.Size = Width(value);
             return part;
         }
 
@@ -50,6 +53,12 @@ internal unsafe partial struct Text
 
         internal readonly void Write(char* address)
         {
+            if (integer)
+            {
+                if (negative) WriteInteger(address, unchecked((long)bits), Size);
+                else WriteInteger(address, bits, Size);
+                return;
+            }
             if (Source.block == null)
             {
                 for (int i = 0; i < Size; ++i) address[i] = formatted[i];
@@ -61,19 +70,33 @@ internal unsafe partial struct Text
         }
     }
 
-    internal static Text Integer(ReadOnlySpan<Text> before, int value, ReadOnlySpan<Text> after)
+    private static uint Width<T>(T value) where T : IBinaryInteger<T>
     {
-        uint magnitude = value < 0 ? (uint)-(long)value : (uint)value;
-        int digits = value < 0 ? 2 : 1;
+        bool negative = T.IsNegative(value);
+        ulong bits = ulong.CreateTruncating(value);
+        ulong magnitude = negative ? unchecked(0UL - bits) : bits;
+        uint digits = negative ? 2U : 1U;
         for (; magnitude >= 10; magnitude /= 10) ++digits;
+        return digits;
+    }
+
+    private static void WriteInteger<T>(char* next, T value, uint digits) where T : IBinaryInteger<T>
+    {
+        if (!value.TryFormat(new Span<char>(next, (int)digits), out int written, default, CultureInfo.InvariantCulture)
+            || written != digits) throw new System.Diagnostics.UnreachableException();
+    }
+
+    internal static Text Integer<T>(ReadOnlySpan<Text> before, T value, ReadOnlySpan<Text> after)
+        where T : IBinaryInteger<T>
+    {
+        uint digits = Width(value);
         ulong units = (uint)digits;
         foreach (ref readonly Text item in before) units += item.units;
         foreach (ref readonly Text item in after) units += item.units;
         if (units > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         var result = new Text { block = TextBlock.Create((uint)units, false), units = (uint)units };
         char* next = WriteTexts(result.Data, before);
-        if (!value.TryFormat(new Span<char>(next, digits), out int written, default, CultureInfo.InvariantCulture)
-            || written != digits) throw new System.Diagnostics.UnreachableException();
+        WriteInteger(next, value, digits);
         WriteTexts(next + digits, after);
         return result;
     }

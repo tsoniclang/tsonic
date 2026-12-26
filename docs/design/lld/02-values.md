@@ -284,6 +284,10 @@ prefixes in bounded spans and step back to the high surrogate when the
 first difference lies in a pair. Hash the same UTF-16 units for keys.
 Use span search when the lengths fit a CLR span and retain the full
 unsigned range for longer inputs.
+When a temporary slice and its loan serve only an immediate byte count,
+validate the positions and order at the original slice operation. Count
+the borrowed range directly, without retaining the source for a slice.
+Use a span if the worst-case UTF-8 count fits a signed CLR length.
 Data0.cs holds static read-only values for reached literals. Literal
 storage lives for the process. Dynamic blocks use atomic counts. Transfer
 clears the old owner, copying keeps the block, and a last release frees it.
@@ -390,7 +394,10 @@ preceding copies supply the destination and a plain text slot, borrow the
 suffix and transfer the destination directly. Double available storage on
 growth. Reallocate only when the suffix uses a different block. Otherwise
 copy into fresh storage before releasing the old claim.
-For one int32 among text inputs compute the signed decimal width and
+For all signed and unsigned integers through 64 bits, count decimal digits
+including any sign and write directly to the final span with invariant
+TryFormat. Mixed joins carry integer bits and sign until that write.
+For one integer among text inputs compute the decimal width and
 total length once. Write the digits between the text ranges in the final
 allocation, consuming each claim in input order. Other single parts use
 Text.Single. General joins retain the ordered part list.

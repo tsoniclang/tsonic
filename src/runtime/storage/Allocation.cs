@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Tsonic.Generated;
@@ -46,5 +47,7 @@ internal static unsafe class Allocation
     }
 
     internal static void FreeObject(void* data) => NativeMemory.AlignedFree(data);
+    // Only the final claim needs the native call frame.
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal static void Free(void* data) => NativeMemory.Free(data);
 }

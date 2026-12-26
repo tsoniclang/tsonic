@@ -7,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import { plainType, storage } from "../../layout/shape.js";
 import { tagged } from "../../layout/union.js";
 import { Type } from "../../tree/type.js";
-import { kindBFloat16, kindInt32, kindString } from "@types/domains/domains";
+import { kindBFloat16, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64, kindString } from "@types/domains/domains";
 import { type BuiltIn, builtJoin, builtSplit, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16,
     builtNext, builtPrevious, builtCode, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
     builtStartsWith, builtEndsWith, builtCodeAt, builtUnits, builtWidth } from "@types/builtins/operations";
@@ -88,7 +88,14 @@ export function joinText(program: Program, rows: BodyRows, row: Join): Assign | 
             if (!is<Id<Slot>>(part)) return null;
             const kind = program.types.kind(rows.slots.at(part).type);
             value.take = kind.same(kindString);
-            if (kind.same(kindInt32) && call.integerAt === null) call.integerAt = i;
+            if ((kind.same(kindInt8) ||
+                kind.same(kindUInt8) ||
+                kind.same(kindInt16) ||
+                kind.same(kindUInt16) ||
+                kind.same(kindInt32) ||
+                kind.same(kindUInt32) ||
+                kind.same(kindInt64) ||
+                kind.same(kindUInt64)) && call.integerAt === null) call.integerAt = i;
             else if (!value.take) direct = false;
             call.brain.add(kind.same(kindBFloat16));
         } else if (is<Literal>(value)) {

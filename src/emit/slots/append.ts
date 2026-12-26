@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { Nesting } from "@program/reads/nesting";
 import { Binary, DefaultValue, Cast, MemberCall, TextCall, Negated, Reference, type Expression } from "../../tree/expression.js";
-import { Assign, Else, End, If, Line, type Statement } from "../../tree/statement.js";
+import { Assign, Cleanup, EndCondition, SelectCase, Else, End, If, Line, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
 // Limit folding to the adjacent read. A named intervening input stays in order.
@@ -144,10 +144,41 @@ function setLookup(row: mut<Statement>, index: uint32): void {
     if (is<Assign>(row) && is<MemberCall>(row.value)) row.value.lookup = index;
 }
 
+// Keep validation at Slice, inside its own failure boundary.
+function countedSlice(nesting: Nesting, rows: mut<Statement[]>, next: Assign): boolean {
+    if (!is<TextCall>(next.value) || next.value.method !== "ByteCount") return false;
+    const result: borrow<Reference | null> = next.target;
+    if (result === null || next.install || next.bind || result.fields.count !== 0) return false;
+    const arg: borrow<Expression> = next.value.arguments[0];
+    const end = before(rows, rows.count);
+    if (end === 0 || !is<Reference>(arg) || arg.constant || arg.fields.count !== 0) return false;
+    const loan: borrow<Statement> = rows[end - 1];
+    if (!is<Assign>(loan) || !loan.bind || !is<Reference>(loan.value)) return false;
+    const target: borrow<Reference | null> = loan.target;
+    if (target === null || target.slot !== arg.slot || loan.value.fields.count !== 0 || loan.value.constant) return false;
+    let at = before(rows, end - 1);
+    if (at >= 4 && is<End>(rows[at - 1]) && is<EndCondition>(rows[at - 2]) &&
+        is<SelectCase>(rows[at - 3]) && is<Cleanup>(rows[at - 4])) at -= 4;
+    if (at === 0) return false;
+    const slice: borrow<Statement> = rows[at - 1];
+    if (!is<Assign>(slice) || !is<TextCall>(slice.value) || slice.value.method !== "Slice") return false;
+    const output: borrow<Reference | null> = slice.target;
+    if (output === null || output.slot !== loan.value.slot || output.fields.count !== 0) return false;
+    if (!nesting.nests(new Id<Slot>(arg.slot)) || !nesting.nests(new Id<Slot>(output.slot))) return false;
+    let call = new TextCall("SliceByteCount");
+    for (const input of slice.value.arguments) {
+        if (!is<Reference>(input) || input.constant || input.fields.count !== 0) return false;
+        call.arguments.add(new Reference(input.slot));
+    }
+    rows[at - 1] = new Assign(result.slot, move(call));
+    return true;
+}
+
 export function append(nesting: Nesting, routine: mut<Routine>, item: owned<Assign | If>): void {
     if (routine.outcome === null && is<Assign>(item) && is<MemberCall>(item.value) && item.value.method === "Put") {
         lookup(routine.statements, item.value);
     }
+    if (routine.outcome === null && is<Assign>(item) && countedSlice(nesting, routine.statements, item)) return;
     let count = routine.statements.count;
     while (count !== 0 && is<Line>(routine.statements[count - 1])) count -= 1;
     if (count !== 0) {
