@@ -11,19 +11,31 @@ export { attrFunction, attrClass, attrRecord, attrMethod, attrField, attrConstru
 
 import type { Scalar } from "../../types/domains/value.js";
 
+export class AttributeMember implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly parameter: uint32 | null;
+
+    constructor(name: string, parameter: uint32 | null) {
+        this.name = name;
+        this.parameter = parameter;
+    }
+}
+
 export class AttributeSubject implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly origin: Origin;
     readonly place: AttributePlace;
+    readonly label: string;
     readonly member: string;
     readonly parameter: uint32 | null;
 
-    constructor(declaration: DeclarationId, origin: Origin, place: AttributePlace, member: string, parameter: uint32 | null) {
+    constructor(declaration: DeclarationId, origin: Origin, place: AttributePlace, label: string, member: AttributeMember | null) {
         this.declaration = declaration;
         this.origin = origin;
         this.place = place;
-        this.member = member;
-        this.parameter = parameter;
+        this.label = label;
+        this.member = member === null ? "" : member.name;
+        this.parameter = member === null ? null : member.parameter;
     }
 }
 
@@ -43,6 +55,7 @@ export class Attribute implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly subject: Origin;
     readonly place: AttributePlace;
+    readonly label: string;
     readonly member: string;
     readonly parameter: uint32 | null;
     readonly site: Origin;
@@ -56,6 +69,7 @@ export class Attribute implements ImplicitlyCopyable {
         this.declaration = target.declaration;
         this.subject = target.origin;
         this.place = target.place;
+        this.label = target.label;
         this.member = target.member;
         this.parameter = target.parameter;
         this.site = site;

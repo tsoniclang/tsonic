@@ -4,7 +4,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { ScalarConstant, TextConstant } from "../../core/storage/constant.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { issueATTR03 } from "../../diagnostics/codes.js";
+import { issueATTR02, issueATTR03 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -97,6 +97,16 @@ export class Match {
     }
 }
 
+class Constructors {
+    available: boolean;
+    forms: TextPieces;
+
+    constructor() {
+        this.available = false;
+        this.forms = createText();
+    }
+}
+
 export class Arguments {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly rows: borrow<ProgramRows, rows>;
@@ -138,7 +148,7 @@ export class Arguments {
         for (let i: uint32 = 0; i < data.fields.count; i += 1) {
             const at = syntax.child(node, data.fields.first + i);
             const field = syntax.production(at);
-            if (!is<FieldValue>(field)) return false;
+            if (!is<FieldValue>(field) || !is<Identifier>(syntax.production(field.name.of(at)))) return false;
             const name = spelling(syntax, field.name.of(at));
             const kind = fieldKind(item, name);
             if (kind === null) return false;
@@ -172,14 +182,13 @@ export class Arguments {
         return move(answer);
     }
 
-    private candidate(use: NodeId, place: AttributePlace, id: DeclarationId, forms: mut<TextPieces>): Match | null {
+    private candidate(use: NodeId, place: AttributePlace, id: DeclarationId, choices: mut<Constructors>): Match | null {
         const syntax = this.bindings.syntax();
         const definition = this.bindings.definition(id);
         const position = syntax.items.placed(definition.position);
         if (position === null) return null;
         const item = syntax.items.at(position);
         if (!item.marker()) return null;
-        describe(syntax, definition, forms);
         let repeatable = false;
         let allowed = false;
         for (let i: uint32 = 0; i < item.count(); i += 1) {
@@ -188,7 +197,11 @@ export class Arguments {
             if (fact.place !== null && fact.place.same(place)) allowed = true;
             if (fact.key === "markerRepeatable") repeatable = fact.value === "yes";
         }
-        return allowed ? this.one(item, use, definition, repeatable) : null;
+        if (!allowed) return null;
+        if (!choices.available) appendText(choices.forms, "Available attribute forms");
+        choices.available = true;
+        describe(syntax, definition, choices.forms);
+        return this.one(item, use, definition, repeatable);
     }
 
     choose(use: NodeId, place: AttributePlace, family: Family, reports: mut<Reports>): Match | null {
@@ -196,12 +209,11 @@ export class Arguments {
         const site = syntax.span(use);
         let best: Match | null = null;
         let tie = false;
-        let forms = createText();
-        appendText(forms, "Available attribute forms");
+        let choices = new Constructors();
         for (let i: uint32 = 0; i < family.count(); i += 1) {
             const id = this.bindings.overload(family, i);
             if (!reports.admitWork(chargePublication, 1 + syntax.childCount(use), site)) return null;
-            const match = this.candidate(use, place, id, forms);
+            const match = this.candidate(use, place, id, choices);
             if (match === null) continue;
             if (best === null || match.cost < best.cost) {
                 best = move(match);
@@ -209,7 +221,12 @@ export class Arguments {
             } else if (best.cost === match.cost) tie = true;
         }
         if (best !== null && !tie) return move(best);
-        reports.report(Finding.hinted(issueATTR03, site, null, finishText(forms)));
+        if (!choices.available) {
+            appendText(choices.forms, spelling(syntax, this.bindings.nameNode(family.first)));
+            appendText(choices.forms, " is not an attribute for a ");
+            appendText(choices.forms, place.name);
+        }
+        reports.report(Finding.hinted(choices.available ? issueATTR03 : issueATTR02, site, null, finishText(choices.forms)));
         return null;
     }
 }

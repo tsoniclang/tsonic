@@ -17,7 +17,7 @@ import { Scalar } from "../../types/domains/value.js";
 import { Attribute, Attributes, type AttributeSubject } from "../rows/attributes.js";
 import type { ProgramRows } from "../rows/program.js";
 import { Arguments, Match } from "./arguments.js";
-import { namedSubject, subjectOf } from "./subjects.js";
+import { namedSubject, phrase, subjectOf } from "./subjects.js";
 
 function symbol(text: string): boolean {
     const size = unitLength(text);
@@ -46,6 +46,12 @@ function permits(bindings: Bindings, target: AttributeSubject, core: CoreMarker)
     return family !== null && family.count() === 1;
 }
 
+function permittedPlaces(core: CoreMarker): string {
+    if (core.same(attrInline)) return "inline can stand before a function or method";
+    if (core.same(attrAlign)) return "align can stand before a class or record";
+    return "cname needs a single function without type parameters";
+}
+
 function samePlace(earlier: Attribute, subject: AttributeSubject): boolean {
     return earlier.declaration.same(subject.declaration) && earlier.place.same(subject.place) && earlier.member === subject.member;
 }
@@ -63,9 +69,9 @@ class Directives {
         this.attributes = attributes;
     }
 
-    private refuse(this: mut<Directives>, node: NodeId, related: NodeId | null): boolean {
+    private refuse(this: mut<Directives>, node: NodeId, related: NodeId | null, reason: string): boolean {
         const syntax = this.bindings.syntax();
-        this.reports.report(Finding.plain(issueATTR02, syntax.span(node), related === null ? null : syntax.span(related)));
+        this.reports.report(Finding.hinted(issueATTR02, syntax.span(node), related === null ? null : syntax.span(related), reason));
         return false;
     }
 
@@ -79,7 +85,9 @@ class Directives {
         for (let i: uint32 = 0; i < count; i += 1) {
             const prior = this.attributes.at(i);
             if (prior.library !== request.library || prior.marker !== request.marker) continue;
-            if (!match.repeatable && samePlace(prior, target)) return this.refuse(node, prior.site.node);
+            if (!match.repeatable && samePlace(prior, target)) {
+                return this.refuse(node, prior.site.node, phrase(request.marker, " is given twice on ", target.label));
+            }
             if (core !== null && core.same(attrCname) && this.attributes.text(prior) === this.attributes.text(request)) {
                 this.reports.report(Finding.plain(issueATTR03, syntax.span(node), syntax.span(prior.site.node)));
                 return false;
@@ -92,10 +100,10 @@ class Directives {
     private coreRequest(this: mut<Directives>, target: AttributeSubject, node: NodeId, core: CoreMarker): boolean {
         const syntax = this.bindings.syntax();
         const call = syntax.production(node);
-        if (!permits(this.bindings, target, core)) return this.refuse(node, null);
+        if (!permits(this.bindings, target, core)) return this.refuse(node, null, permittedPlaces(core));
         let match = new Match(core.name, false);
         if (core.same(attrInline)) {
-            if (is<Call>(call)) return this.refuse(node, null);
+            if (is<Call>(call)) return this.refuse(node, null, "Write inline without parentheses");
             return this.publish(target, node, core, match);
         }
         if (!is<Call>(call) || call.inputs.count !== 1) {
@@ -114,14 +122,14 @@ class Directives {
 
     private request(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
         const data = this.bindings.syntax().production(node);
-        if (is<Call>(data) && data.typeArguments !== null) return this.refuse(node, null);
+        if (is<Call>(data) && data.typeArguments !== null) return this.refuse(node, null, "A marker has no type arguments");
         const name = is<Call>(data) ? data.callee.of(node) : node;
         const value = this.bindings.attributeValue(name);
         if (is<CoreDeclaration>(value)) {
             const core = value.marker();
-            return core !== null ? this.coreRequest(subject, node, core) : this.refuse(node, null);
+            return core !== null ? this.coreRequest(subject, node, core) : this.refuse(node, null, "This name does not describe an attribute");
         }
-        if (!is<Family>(value)) return this.refuse(node, null);
+        if (!is<Family>(value)) return this.refuse(node, null, "Use a language marker or an imported attribute");
         const match = this.values.choose(node, subject.place, value, this.reports);
         return match !== null && this.publish(subject, node, null, match);
     }
@@ -131,7 +139,7 @@ class Directives {
         const data = syntax.production(node);
         if (!is<ArrayLiteral>(data)) return this.request(subject, node);
         const list = data.elements;
-        if (list.count === 0) return this.refuse(node, null);
+        if (list.count === 0) return this.refuse(node, null, "Supply at least one marker for this name");
         for (let i: uint32 = 0; i < list.count; i += 1) {
             const element = this.bindings.syntax().child(node, list.first + i);
             if (!this.request(subject, element)) return false;
@@ -141,18 +149,21 @@ class Directives {
 
     private members(this: mut<Directives>, subject: AttributeSubject, node: NodeId, object: RecordLiteral): boolean {
         const fields = object.fields;
-        if (fields.count === 0) return this.refuse(node, null);
+        if (fields.count === 0) return this.refuse(node, null, "Give at least one member or parameter");
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const syntax = this.bindings.syntax();
             const site = syntax.child(node, fields.first + i);
             const field = syntax.production(site);
-            if (!is<FieldValue>(field)) return this.refuse(site, null);
+            if (!is<FieldValue>(field)) return this.refuse(site, null, "List the members individually without a spread");
             const name = field.name.of(site);
-            if (!is<Identifier>(syntax.production(name))) return this.refuse(name, null);
+            if (!is<Identifier>(syntax.production(name))) return this.refuse(name, null, "Use a written name for the member or parameter");
             for (let j: uint32 = 0; j < i; j += 1) {
                 const earlier = syntax.child(node, fields.first + j);
                 const prior = syntax.child(earlier, 0);
-                if (spelling(syntax, prior) === spelling(syntax, name)) return this.refuse(name, prior);
+                if (spelling(syntax, prior) === spelling(syntax, name)) {
+                    const reason = phrase(spelling(syntax, name), " is given twice on ", subject.label);
+                    return this.refuse(name, prior, reason);
+                }
             }
             const target = namedSubject(this.bindings, subject, name, this.reports);
             if (target === null || !this.member(target, field.value.of(site))) return false;
@@ -163,9 +174,9 @@ class Directives {
     private read(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
         const syntax = this.bindings.syntax();
         const data = syntax.production(node);
-        if (!is<Call>(data) || data.typeArguments !== null || data.inputs.count === 0) return this.refuse(node, null);
+        if (!is<Call>(data) || data.typeArguments !== null || data.inputs.count === 0) return this.refuse(node, null, "Supply at least one attribute to attr");
         const head = this.bindings.attributeValue(data.callee.of(node));
-        if (!is<CoreDeclaration>(head) || !head.isDirective()) return this.refuse(node, null);
+        if (!is<CoreDeclaration>(head) || !head.isDirective()) return this.refuse(node, null, "This name does not refer to the language directive attr");
         for (let i: uint32 = 0; i < data.inputs.count; i += 1) {
             const argument = this.bindings.syntax().child(node, data.inputs.first + i);
             const marker = this.bindings.syntax().production(argument);
