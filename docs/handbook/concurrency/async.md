@@ -8,6 +8,8 @@ spec: ["lld/09-concurrency.md", "lld/15-iteration-and-async.md", "RESOURCES.md"]
 
 A normal function can return a price as an `int32`. An `async` function returns a task, a value that represents work that might still be running. Write `Task<int32>` for a task that delivers a price.
 
+`Promise<T>` is another name for `Task<T>` on every target. Both names have the same ownership rules. The alias is a type only. It adds no constructor, `Promise.all` or `then` method.
+
 ```ts {file="price.ts" call="await invoice()" gives="240"}
 async function price(): Task<int32> {
     return 80;

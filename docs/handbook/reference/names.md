@@ -138,7 +138,7 @@ export function ticket(line: string): string {
 
 | Name | Example | Meaning |
 | --- | --- | --- |
-| `Task` | `Task<string>` | [Work with one result](../concurrency/async.md) |
+| `Task`, `Promise` | `Task<string>` and `Promise<string>` name the same type | [Work with one result](../concurrency/async.md) |
 | `Sequence` | `Sequence<string>` | [Items produced on request](../concurrency/sequences.md) |
 | `AsyncSequence` | `AsyncSequence<string>` | [Items that can take time](../concurrency/async-sequences.md) |
 | `Shared` | `new Shared<string>("open")` | [Another owner](../concurrency/shared.md) can keep the same value alive |
