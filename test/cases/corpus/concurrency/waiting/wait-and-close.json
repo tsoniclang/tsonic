@@ -293,6 +293,85 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The names of locals and parameters never change the identity of the value that survives a suspension",
+      "cases": [
+        {
+          "name": "an-owned-self-survives-the-transfer-to-its-frame",
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record, notes } from \"./boundary\";",
+            "class Item {",
+            "    a: int64; b: int64; c: int64;",
+            "    constructor() { this.a = 1; this.b = 2; this.c = 3; }",
+            "    @drop end(this: mut<Item>): void { record(int32(this.c)); }",
+            "    async read(): Task<uint8[] | null> {",
+            "        let self = new Item(); self.b = this.b;",
+            "        await later();",
+            "        return [uint8(self.b)];",
+            "    }",
+            "}",
+            "export async function run(): Task<int32[]> {",
+            "    {",
+            "        const item = new Item();",
+            "        const result = await item.read();",
+            "        if (result !== null) record(int32(result[0]));",
+            "    }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [3, 2, 3] }]
+        },
+        {
+          "name": "a-parameter-named-self-holds-an-owner-until-the-task-ends",
+          "turn": true,
+          "boundary": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record, notes } from \"./boundary\";",
+            "class Mark {",
+            "    n: int32; constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void { record(this.n); }",
+            "}",
+            "async function take(self: owned<Mark>): Task<int32> { await later(); return self.n + 1; }",
+            "export async function run(): Task<int32[]> {",
+            "    const done = await take(new Mark(4));",
+            "    record(done);",
+            "    { const stopped = take(new Mark(7)); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [4, 5, 7] }]
+        },
+        {
+          "name": "a-local-named-self-and-its-neighbours-remain-distinct",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function read(): Task<uint8[] | null> {",
+            "    const self: uint8[] = [2, 3];",
+            "    const self_1: uint8[] = [5];",
+            "    await later();",
+            "    return [self[0], self_1[0], self[1]];",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    const row = await read();",
+            "    if (row === null) return 0;",
+            "    return int32(row[0]) * 100 + int32(row[1]) * 10 + int32(row[2]);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 253 }]
+        }
+      ]
     }
   ]
 }
