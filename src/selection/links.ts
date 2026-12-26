@@ -3,7 +3,7 @@ import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { Supply } from "@program/targets/supply";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
-import type { OutputNames } from "./names.js";
+import type { OutputNames, Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
 import { plainAdapter } from "./native.js";
@@ -22,7 +22,7 @@ export function selectLinks(program: Program, reach: Reach, layout: mut<Layout>,
         const at = siteOf(program, rowAt(reach.origins, i));
         if (found === null) return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}.`, at);
         if (supply.repeated(i)) return new Refusal("CSHARP_LINK", `Multiple suppliers for ${external.rules.id}.`, at);
-        const link = names.suppliers[found];
+        const link: borrow<Supplier> = names.suppliers[found];
         const adapter = plainAdapter(program, layout, external, key.position, link);
         if (adapter === null) return unsupported("CSHARP", `native adapter ${external.name} in ${link.source}`, at);
         result.add(move(adapter));

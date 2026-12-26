@@ -385,3 +385,10 @@ elements. This preserves the indexing guarantee used for static results
 such as the four words of a file status. A synchronous never-returning
 provider uses a void CLR signature. Its no-return guarantee is part of
 the supplier contract.
+
+The reader's output names and conversion positions restore hidden byrefs
+in declaration order. Match each with its record field by name, then
+supply a typed output local in its original argument position. A direct
+return occupies the field named returned. Only a successful invocation
+starts conversion. If a later import fails, close the partial record.
+Transfer the full record before its cleanup on success.

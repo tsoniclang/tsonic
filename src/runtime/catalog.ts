@@ -199,6 +199,10 @@ export class Runtime {
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
         for (const row of tree.adapters) {
+            for (const item of row.outputs) {
+                this.type(item.transport.scalar);
+                if (item.transport.scalar.keyword === "Text") this.boundary = true;
+            }
             if (row.result.type.runner !== "") {
                 this.imports = true;
                 this.boundary = true;

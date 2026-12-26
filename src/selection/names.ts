@@ -1,6 +1,8 @@
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
-export class Supplier implements ImplicitlyCopyable {
+export class Supplier {
+    outputs: string[];
+    positions: uint32[];
     readonly id: string;
     readonly name: string;
     readonly source: string;
@@ -12,6 +14,8 @@ export class Supplier implements ImplicitlyCopyable {
     owner: string;
     omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
+        this.outputs = [];
+        this.positions = [];
         this.id = id;
         this.name = name;
         this.source = source;

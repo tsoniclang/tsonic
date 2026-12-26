@@ -1,11 +1,12 @@
+import { fieldAt, fieldRun } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { TypeId, PassingMode } from "@types/rows/type-rows";
+import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
 import { kindUnknown } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
 import { clrHandle, managedType } from "../layout/shape.js";
 import { tagged, absence, armTag } from "../layout/union.js";
-import { Adapter, Transport } from "../tree/binding.js";
+import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 import { type Supplier, qualified } from "./names.js";
 import { metadata, transport, outcome } from "./arguments.js";
@@ -125,7 +126,54 @@ function visible(signature: string, omitted: uint32): string {
     return signature.slice(signature.start, start) + "(" + inputs.slice(0, inputs.count - omitted).join(",") + signature.slice(end);
 }
 
-function matches(link: Supplier, args: Name[], owners: Name[], types: string[], result: Transport): boolean {
+function output(program: Program, layout: mut<Layout>, result: TypeId, name: string, position: uint32): OutputSlot | null {
+    const fields = fieldRun(program, result);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const member = fieldAt(program, result, i);
+        if (member.name !== name) continue;
+        const value = field(program, layout, member.type, ownedPassing);
+        if (value === null || value.type.block || value.type.runner !== "" || value.scalar.keyword === "Foreign") return null;
+        return new OutputSlot(value, position, i, name === "returned");
+    }
+    return null;
+}
+
+function outputs(program: Program, layout: mut<Layout>, result: TypeId, link: Supplier, adapter: mut<Adapter>): boolean {
+    const signature = link.signature;
+    if (signature === null || link.positions.count !== link.outputs.count) return false;
+    const returned = !signature.endsWith("):System.Void");
+    const shift: uint32 = link.instance ? 1 : 0;
+    if (!returned && link.outputs.count === 1) {
+        adapter.outputs.add(new OutputSlot(adapter.result, link.positions[0] + shift, null, false));
+        return true;
+    }
+    if (program.rows.recordLayout(result) === null) return false;
+    for (let i: uint32 = 0; i < link.outputs.count; i += 1) {
+        const slot = output(program, layout, result, link.outputs[i], link.positions[i] + shift);
+        if (slot === null) return false;
+        adapter.outputs.add(slot);
+    }
+    if (returned) {
+        const slot = output(program, layout, result, "returned", 0);
+        if (slot === null) return false;
+        adapter.outputs.add(slot);
+    }
+    return adapter.outputs.count === fieldRun(program, result).count;
+}
+
+function outputType(link: Supplier, adapter: Adapter, types: mut<string[]>): string {
+    if (adapter.outputs.count === 0) return adapter.result.native;
+    const shift: uint32 = link.instance ? 1 : 0;
+    for (const slot of adapter.outputs) {
+        if (slot.returned) return slot.transport.native;
+        types.insert(slot.position - shift, "&" + slot.transport.native);
+    }
+    return "System.Void";
+}
+
+function matches(link: Supplier, args: Name[], owners: Name[], types: mut<string[]>, adapter: Adapter): boolean {
+    const result = adapter.result;
+    const expected = outputType(link, adapter, types);
     const signature = link.signature;
     if (signature === null) return false;
     if (link.access.startsWith("array:")) return link.instance && result.type.runner === "";
@@ -134,7 +182,7 @@ function matches(link: Supplier, args: Name[], owners: Name[], types: string[], 
     const convention: int32 = (link.instance || ctor ? 32 : 0) + (args.count === 0 ? 0 : 16);
     const prefix = `${convention}/${args.count}(${types.join(",")}):`;
     const closed = close(visible(signature, link.omitted), args, owners);
-    if (closed === prefix + (ctor ? "System.Void" : result.native)) return true;
+    if (closed === prefix + (ctor ? "System.Void" : expected)) return true;
     if (result.type.runner === "") return false;
     return closed === prefix + "System.Threading.Tasks.ValueTask" + result.native.split("System.Threading.Tasks.Task")[1];
 }
@@ -151,7 +199,12 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         names.add(name.spelling);
         args.add(name);
     }
-    const result = field(program, layout, sig.result, sig.content);
+    let result = field(program, layout, sig.result, sig.content);
+    if (link.outputs.count !== 0 && program.rows.recordLayout(sig.result) !== null) {
+        const product = layout.select(program, sig.result);
+        if (product === null) return null;
+        result = new Transport(product, product, 0, product.keyword);
+    }
     if (result === null || result.scalar.keyword === "Foreign" || result.extent !== null) return null;
     const owners = containing(program, layout, row.application.owner);
     if (owners === null) return null;
@@ -174,6 +227,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         adapter.inputs.add(value);
     }
     if (link.exclusive && (adapter.inputs.count === 0 || adapter.inputs[0].mode !== "ref ")) return null;
-    if (!matches(link, args, owners, types, result)) return null;
+    if (link.outputs.count !== 0 && !outputs(program, layout, sig.result, link, adapter)) return null;
+    if (!matches(link, args, owners, types, adapter)) return null;
     return move(adapter);
 }

@@ -23,14 +23,18 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
     const create = link.name === ".ctor";
     const member = property ? row.name : link.name;
     const name = create ? "" : qualified(member);
-    const supported = name !== null && (array || link.method !== 0 || link.field !== 0) && link.outputs.count === 0;
+    const supported = name !== null && (array || link.method !== 0 || link.field !== 0);
     let supplier = new Supplier(row.id, name ?? "", link.assembly, link.signature, supported);
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
     supplier.owner = link.owner;
     supplier.omitted = link.defaults;
     supplier.access = array ? link.result : create ? "constructor" : link.access;
-    names.suppliers.add(supplier);
+    for (const output of link.outputs) supplier.outputs.add(output);
+    for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
+        if (link.conversions[i].startsWith("out:")) supplier.positions.add(i);
+    }
+    names.suppliers.add(move(supplier));
 }
 
 export function metadata(modules: Library[], names: mut<OutputNames>): void {

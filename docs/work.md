@@ -236,7 +236,7 @@ observes a value task once. An isolated probe transferred a delayed
 ValueTask result through the host. Assembly and generated client tests
 remain deferred. Counted reference handles, direct receiver calls, constructors and closed
 method arguments have adapters. Constructed owners, optional suffixes and exclusive struct receivers are
-written. Callbacks and out records remain open.
+written. Hidden out parameters map to the sole output or named record. Callbacks remain open.
 
 ### Native providers in slice 8
 

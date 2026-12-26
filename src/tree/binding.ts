@@ -24,7 +24,21 @@ export class Transport implements ImplicitlyCopyable {
     }
 }
 
+export class OutputSlot implements ImplicitlyCopyable {
+    readonly transport: Transport;
+    readonly position: uint32;
+    readonly member: uint32 | null;
+    readonly returned: boolean;
+    constructor(transport: Transport, position: uint32, member: uint32 | null, returned: boolean) {
+        this.transport = transport;
+        this.position = position;
+        this.member = member;
+        this.returned = returned;
+    }
+}
+
 export class Adapter {
+    outputs: OutputSlot[];
     readonly id: uint32;
     readonly name: string;
     readonly result: Transport;
@@ -40,6 +54,7 @@ export class Adapter {
         this.fails = fails;
         this.access = "method";
         this.exclusive = false;
+        this.outputs = [];
         this.inputs = [];
         this.values = [];
     }

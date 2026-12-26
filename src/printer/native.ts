@@ -88,6 +88,33 @@ function instance(row: Adapter, inputs: string[]): string {
     return `${inputs[0]}.${name}(${args.join(", ")})`;
 }
 
+function outType(value: Transport): string {
+    const name = value.scalar.keyword;
+    const spelled = name === "Text" ? "string" : name === "Managed" ? value.spelling : name;
+    return value.tag === 0 ? spelled : spelled + "?";
+}
+
+function collect(row: Adapter, call: string, before: mut<string[]>): string {
+    const last = row.outputs[row.outputs.count - 1];
+    before.add((last.returned ? "var returned = " : "") + call + ";");
+    if (last.member === null) return returned(last.transport, "out0", row.fails);
+    const product = row.result.type;
+    before.add(`var record = new ${product.keyword}();`);
+    if (product.storage()) before.add("try {");
+    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
+        const slot = row.outputs[i];
+        const member = slot.member;
+        if (member === null) throw new Error("Missing output record field");
+        const source = slot.returned ? "returned" : `out${i}`;
+        const imported = returned(slot.transport, source, row.fails);
+        before.add(`record.f${member} = ${imported};`);
+    }
+    if (!product.storage()) return "record";
+    before.add("return record.Take();");
+    before.add("} finally { record.End(); }");
+    return "";
+}
+
 export function adapter(lines: mut<string[]>, row: Adapter): void {
     let signature: string[] = [];
     let inputs: string[] = [];
@@ -100,6 +127,10 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         inputs[0] = "receiver";
         cleanup.add("if (loaded) a0.Set(Managed.Wrap(receiver));");
     }
+    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
+        const slot = row.outputs[i];
+        if (!slot.returned) inputs.insert(slot.position, `out ${outType(slot.transport)} out${i}`);
+    }
     for (const number of row.values) inputs.add(`${number}U`);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
@@ -111,7 +142,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     const call = row.access.startsWith("instance") ? instance(row, inputs) :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
-    const expression = returned(row.result, call, row.fails);
+    const expression = row.outputs.count === 0 ? returned(row.result, call, row.fails) : collect(row, call, before);
     const statement = result === "void" ? expression : "return " + expression;
     lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
@@ -122,7 +153,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     if (cleanup.count !== 0 || row.fails) {
         lines.add("        try {");
         for (const action of before) lines.add("            " + action);
-        lines.add(`            ${statement};`);
+        if (!expression.isEmpty) lines.add(`            ${statement};`);
         lines.add("        }");
         if (row.fails) {
             lines.add("        catch (global::System.Exception e) when (e is not global::System.OutOfMemoryException)");
@@ -133,6 +164,9 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
             for (let i = cleanup.count; i !== 0; i -= 1) lines.add("            " + cleanup[i - 1]);
             lines.add("        }");
         }
-    } else lines.add(`        ${statement};`);
+    } else {
+        for (const action of before) lines.add(`        ${action}`);
+        if (!expression.isEmpty) lines.add(`        ${statement};`);
+    }
     lines.add("    }");
 }

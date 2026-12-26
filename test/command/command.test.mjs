@@ -310,3 +310,22 @@ export function main(): void {
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
 });
+
+test("a hidden CLR out slot and the method result become one named record", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp out "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { Math } from "System";
+export function main(): void {
+    const n: int32 = 17;
+    const d: int32 = 5;
+    const pair = unsafe(() => Math.DivRem(n, d));
+    if (pair.returned !== 3 || pair.result !== 2) throw new Error("quotient and remainder");
+}
+`);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    invoke(cwd, "build", 0);
+    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    assert.match(code, /@DivRem\([^;]+out int out0\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
+});
