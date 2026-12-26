@@ -50,6 +50,11 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 The `TextDecoder` from `node:util` uses the host ICU library for legacy encodings on Mojo. Constructing a decoder for `iso-8859-16` or `x-user-defined` gives `ERR_ENCODING_NOT_SUPPORTED` there. Node 26 accepts both labels.
 
+Mojo formats the full signed 64-bit range of `js:intl` duration fields.
+It accepts any nonnegative `int64` as the output limit for `node:zlib`.
+An actual result must fit in a list. For `node:crypto`, OpenSSL limits
+depend on the operation. JavaScript uses the host limits for all three.
+
 With `node:readline`, call `pause()` to stop reading on JavaScript. On Mojo, dropping the iterator also pauses the reader.
 
 For `node:util` on Mojo, `%d`, `%i` and `%f` parse trimmed text with `float64.parse`, give NaN on failure and discard the fraction for `%i`.
