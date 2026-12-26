@@ -48,7 +48,7 @@ The tests run after a piece of work is written, not after each change.
 - **The cases with calls** are compiled, and their results compared. All run three times: in the dev profile, which has the checks of Rust for overflow and for wrong pointers, in the release profile, and in Miri. The first two run all calls. For Miri see section 4.
 - **Joined.** Many cases are one crate, each with a module of its own, because starting `rustc` and the linker costs more than a case. The driver has a function for each call and prints one line for each result. Records and unions of each case are in a module of that case.
 - **A case that Rust refuses** is taken out with its first error, and the others are built again. So one run shows every failure. The messages of `rustc --error-format json` name the module.
-- **No list of exceptions.** A refusal, a failure of the build, a warning and a wrong result always fail.
+- **No list of exceptions.** A failure of the build, a warning and a wrong result always fail. While the target is being built, a case can wait: the shared runner has the list `pending` with the names of the cases that end with RUST_UNSUPPORTED. The run compares the whole list, so a case that works and is still in it fails too, and the list only gets shorter. The finished target has none ([work](../../work.md)).
 - **The boundary module** has a native file in Rust. Its functions with types that only the program can name are in `boundary.rust.ts`.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
 - **An ended task** goes on at once ([part 5](05-tasks-and-threads.md#4-await)), as on Mojo. The exact results of closing are those of the shared cases for targets with immediate close.
@@ -86,6 +86,7 @@ The tests run after a piece of work is written, not after each change.
 ## 5. Structure
 
 - The list of part 1 and the disk agree in both directions.
+- `src` reads operations only through `nextReached` and `reached`, or names a loop over all of them `allOperations`. The inspector of the shared compiler in `test/architecture/rules.ts` checks this.
 - A folder imports only from earlier ones, no file imports in a circle, and nothing is declared without a use. These rules, and the limits for functions (60 lines, five inputs, eight for `src/index.ts`), are those of the shared compiler.
 - No authored file has more than 600 lines, also in `test`, and no folder more than 20 units.
 - Only the owners of rule G1 in [part 3](03-loans-and-releases.md#5-rules-for-loans) use the rows of the tree for an address and a cast. The type of the row for a reference allows it only as an input.

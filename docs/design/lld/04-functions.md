@@ -68,7 +68,7 @@ Every operation of core that can be reached has a row. An operation without a ru
 | `Protect` | labelled blocks, and the finalizer behind them | body, handler, finalizer | 11 |
 | `Leave` | `return`, `break`, `continue`, or the way to a handler | leave, scope | 8 |
 
-An operation that `spares` names has no output, and neither has one that is not reached.
+An operation that `spares` names has no output, and neither has one that is not reached. `emit/body` walks a block with `nextReached`. Where a block has operations that are not reached, it stops at the first of them and drops the open expressions, which nobody uses any more.
 
 ## 3. Instances
 
@@ -308,6 +308,8 @@ In an async function and a generator the handler begins with `if failure.closing
 - Behind the finalizer each way goes on as if it began there: to the next finalizer around it, or to its target.
 - If the finalizer never ends, nothing is written behind it. What waited is released by the lists of the ways out of the finalizer.
 - A way out of a finalizer while a body is closed is in [part 5](05-tasks-and-threads.md#6-closing).
+- **Results of a `return` that waits.** Core can have several slots for them, one for each `return`, also with different types when a later one makes the value wider. Each is a variable of its own, and `way` says which one counts. The value goes to the caller only on the edge that really leaves.
+- **An error that waits is dropped** when the finalizer leaves by itself. `pending` is an automatic variable, and Rust frees it with its block.
 - **Slots.** Rust does not know which value goes with which way. A slot that is declared outside of such a `try` and gets a value or gives it away inside is a `Space` with a flag if its release is planned, and else an `Option`.
 
 ## 12. Numbers

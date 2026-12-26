@@ -93,7 +93,7 @@ When a file changes its owner, one representative operation is followed through 
 | async functions | `async fn` of Rust | native. A call that is awaited at once needs no block. 22 ns for a wait through 12 levels (R8). | [5](lld/05-tasks-and-threads.md) |
 | generators | an async block that is asked for the next item | `gen` blocks of Rust are not stable. The optimizer removes the block completely in a loop (R10). | [5](lld/05-tasks-and-threads.md#7-sequences) |
 | constants of numbers and texts, also in classes, arrays and unions | `const` and `static` | native | [2](lld/02-values.md#11-constants) |
-| constants with lists or maps | `LazyLock` | native | [2](lld/02-values.md#11-constants) |
+| constants with lists | `LazyLock` | native | [2](lld/02-values.md#11-constants) |
 | interface values | `dyn Trait` | native | [4](lld/04-functions.md#7-interface-values) |
 | the runtime | a crate, `tsonic_runtime` | native. Cargo builds it once and gives one version to the program and to every library. | [1](lld/01-output.md#7-runtime) |
 

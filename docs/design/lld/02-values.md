@@ -40,7 +40,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | interface | `*mut dyn Shape` with a generated trait | `Box<dyn Shape>`, `&dyn Shape` |
 | `null` alone | `()`. A slot of this type has no variable. | the same |
 | `void` as a result | no result | the same |
-| `never` | `Infallible` inside of another type. A function that gives it has the result `!`, or `Result<Infallible, Failure>` if it can fail. | the same |
+| `never` | `Infallible` inside of another type. A function that gives it has the result `!`, or `Result<Infallible, Failure>` if it can fail. A read of such a place is `match *p {}`, behind which Rust knows that nothing follows. | the same |
 | loan for reading of a number, a truth value, or a union of only these | the value | the same |
 | loan for reading of another union | the union of the loans of its arms ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | a reference |
 | any other loan as an input | a reference | the same |
@@ -120,6 +120,7 @@ There is one struct or function for each closed instance, and no type parameters
 
 - `ArrayBuild` is `[a, b, c]`. `ArrayFill` is `[0; N]` for numbers and truth values, `[const { None }; N]` for `Option`, and the same with an inner array for arrays of arrays.
 - An index of the type `Index<N>` needs no check. A number that is known is written as `a[2]`, and Rust checks it while it builds. Every other element is reached through its address: `*at(&raw const a, i)`.
+- `Index.from<N>(i)` is `if i < N { Some(i) } else { None }`.
 - `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
 
 ## 6. Lists and slices
@@ -173,6 +174,10 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 
 **Numbers as text.** Integers are written by Rust. For a float Rust finds the shortest digits that give the same number again. `number_text` takes them from its form with an exponent and writes the notation of [part 18 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/18-text-and-maps.md) itself: `1e+21`, `100000000000000000000`, `1e-7`, `100`.
 
+If two shortest texts are equally near, the specification takes the one with an even last digit, and Rust sometimes the other. So when there are at least 15 digits and the last one is odd, `number_text` asks for 40 digits. If those after the shortest are a 5 and only zeros, it takes the even neighbour, provided that it gives the same number again (R26).
+
+**`parse`** checks the text first: a sign, digits, a fraction, an exponent, in the form of part 18. Only then does it call `str::parse`, which would also accept `inf`, `nan`, `.5` and `5.`.
+
 ## 8. Maps and sets
 
 `Map<K, V>` is a list of entries in the order of their keys and a table of positions. A set has entries without a value.
@@ -193,7 +198,7 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 
 **`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, `fetch_add` and the others. A truth value is an `AtomicBool`. A float is kept as its bits in an `AtomicU64` or `AtomicU32`. A loan for reading is enough for a change, as in the language.
 
-**`Mutex`.** The lock is that of `std` and is beside the value, with the number of the thread that has it. A second attempt of the same thread finds its own number and gives the failure of the language. A guard is a planned value with a pointer to the mutex.
+**`Mutex`.** The lock is that of `std` and is beside the value, with the number of the thread that has it. `std` marks a lock as poisoned only when a panic leaves the function that has it. No panic leaves a function of the program, so the mark is never set and is not asked for. A second attempt of the same thread finds its own number and gives the failure of the language. A guard is a planned value with a pointer to the mutex.
 
 ## 10. Copies
 
@@ -216,14 +221,14 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 | --- | --- | --- |
 | number, truth value, `null` | written in place; `pub const LIMIT: i32 = 10;` if it has a name | the value |
 | text, array, class, record or union of numbers and texts | `pub static NAMES: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&raw const NAMES` |
-| one with a list, a map or a set inside | `pub static WORDS: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&raw const *WORDS` |
+| one with a list inside. A map or a set cannot be a constant. | `pub static WORDS: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&raw const *WORDS` |
 | function | a function value with the code and no environment | the value |
 | pattern | `static` with its steps in static memory ([part 4](04-functions.md#13-regular-expressions)) | its address |
 
 - A static value lives as long as the program, so a loan of it can go anywhere, also to another thread. Nothing in a constant can change: `Shared`, `Atomic`, `Mutex` and guards cannot be built while the compiler evaluates.
 - If the constant is taken and not lent, a new value is made in place. A text costs nothing. Of a list a `clone()` is made.
 - A constant without a name in the source, such as `comptime(names())` as an input, gets a `static` with a name of its own in the module that lends it.
-- Rust wants every type in a `static` to be usable from several threads. The types of the runtime and the generated ones say this only if it is true. A constant that holds a raw pointer does not exist.
+- Rust wants every type in a `static` to be `Sync`. `Text`, `Block` and the other types of the runtime say so if their content is. The two pointers of a function value are not, and neither is a class with such a field. A constant with one stands in `Fixed<T>` of the runtime, which says `Sync`: nothing in a constant can change, and its functions have no environment.
 - A constant is not released at the end of the program. Nobody can see this, because an object with a hook cannot be a constant (part 7 of the specification).
 - A large array whose elements are mostly equal is written as `{ let mut a = [0; 1000]; a[3] = 7; a }`, which Rust computes while it builds.
 

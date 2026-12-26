@@ -37,7 +37,7 @@ How the target reads crates and describes them to the shared compiler, and how g
 
     RUSTC_BOOTSTRAP=1 cargo rustdoc --lib --package <id> --locked --offline --target-dir target/tsonic/read -- -Z unstable-options --output-format json
 
-- `rustdoc` gives every public item with full types, lifetimes, bounds, `unsafe` and its documentation (R18). It compiles the crate, which can run its build script and its macros, as `cargo build` does.
+- `rustdoc` gives every public item with full types, lifetimes, bounds, `unsafe` and its documentation (R18). It checks the types of the crate. For that Cargo runs the build scripts and macros of the crate and of everything that it needs, with the rights of the user, as `cargo build` and `cargo check` do. So importing a crate runs code of it already with `tsonic-rust check`. The help of the command and the handbook say this.
 - **The option is not stable.** `RUSTC_BOOTSTRAP=1` makes the pinned stable compiler accept it. It is set only for this reading and for no build. The number of the format stands in the file. `document` knows the numbers that it can read, and another one is refused with RUST_VERSION.
 - **Macros** have no signature and are left out.
 - **The library of Rust** is read from the component `rust-src` in the same way, with a target folder in the cache folder of the user that has the version of Rust in its name. That takes about 24 s, once for each version of Rust, and only if a program imports it. `std` passes on many items of `core` and `alloc`, whose files are read when an item leads there.
@@ -192,6 +192,7 @@ A link has the path of the function, one conversion for each input and the resul
 - **Types of the program.** A native file cannot name a class, a record or a union of the program, because it has no type in the output that is stable. Such a declaration is RUST_LINK. A type argument can be passed through.
 - **Panics.** A native file is a part of what `native` surrounds. A failure that a program can handle is an `Err`.
 - **`unsafe`** in a native file is the duty of its author.
+- **Nothing runs before `main`.** Rust has no code that runs when a module is loaded. A static constructor, as the crate `ctor` or `#[link_section]` can make one, breaks the contract of a native file, which part 14 states. The reader cannot see it.
 
 **Files for a target.** `name.rust.ts` is the form of the module `name` for this target. The shared command chooses it.
 

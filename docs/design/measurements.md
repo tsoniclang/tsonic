@@ -230,6 +230,12 @@ One look at the variable with the test for a thread without a loop takes 1.20 to
 
 `wrapping_add`, `wrapping_div`, `wrapping_rem`, shifts, `as` from integer to float and `%` of floats give the results that the specification fixes, each tried at its limits. `as` from float to integer saturates and gives 0 for NaN, so our check stands before it. Rust writes `0.0000001` and `1000000000000000000000` for `1e-7` and `1e21`, which is not the notation of the specification. `trim` and `to_lowercase` give the specified results for U+00A0 and for a sigma at the end of a word. The Unicode version is 17.
 
+### R26. Digits of a float
+
+299,948 numbers: 200,000 between 2^45 and 2^53 with random bits, where numbers equally far from two short texts are frequent, and about 100,000 random patterns of 64 bits. The digits of `{:e}` were compared with those that Node gives, which follow the rule of the specification: the shortest digits, of these the nearest, and of two equally near ones the even one. 11,774 numbers differ, all of them because two are equally near. With the correction of [part 2](lld/02-values.md#7-text-and-positions) none does.
+
+`str::parse::<f64>` accepts `inf`, `nan`, `infinity`, `.5` and `5.`, which the language does not.
+
 ### R12. Texts
 
 | ns | 8 bytes | 100 bytes |
@@ -305,6 +311,25 @@ Generated in the form of the output: 119 modules, 476 structs, 476 unions, 5,714
 | one function changed, `opt-level = 3`, incremental | 2.5 | 1.0 |
 
 The largest process took 0.9 GB with one crate and 0.22 GB with eight. The program has 4.6 MB, 24.6 MB with line tables and 10.7 MB without optimization.
+
+### R25. A program of the size of the compiler
+
+The same generator as in R16, with 267,073 lines. 4 processors, release profile.
+
+| | Seconds | Largest process | All processes together | Program |
+| --- | ---: | ---: | ---: | ---: |
+| 98,000 lines, for comparison | 14.8 | 0.89 GB | 0.78 GB | 4.5 MB |
+| one crate, defaults of Cargo: `opt-level = 3`, 16 units | 45.3 | 2.25 GB | 2.13 GB | 11.7 MB |
+| one unit | 97.7 | 2.31 GB | 2.20 GB | 11.2 MB |
+| 64 units | 48.5 | 2.12 GB | 2.00 GB | 11.8 MB |
+| `opt-level = 1` | 41.8 | 2.05 GB | 1.93 GB | 12.8 MB |
+| with line tables | 56.6 | 2.48 GB | 2.35 GB | 58.6 MB |
+| dev profile | 20.1 | 2.10 GB | 2.00 GB | 28.0 MB |
+| eight crates | 33.8 | 0.41 GB | 0.62 GB | 11.8 MB |
+
+- Time and memory grow with the number of lines. Without optimization the memory is nearly the same, so most of it is what Rust knows about the crate and not the work of the optimizer. Fewer units or a lower level do not help. Only smaller crates do.
+- The process has pages of files in its memory that the group does not count, so the third column can be smaller than the second.
+- The functions are generated and all alike. Those of the compiler are longer and have more calls, so this number is no replacement for the measurement with the compiler itself.
 
 ### R17. Async functions
 

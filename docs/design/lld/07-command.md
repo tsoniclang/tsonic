@@ -50,7 +50,7 @@ The crates, their versions and features, the profiles and the options for the li
 | `configure` | the fields of section 2 |
 | `installed` | the direct dependencies of the package that asks, with their versions and folders, from one run of `cargo metadata`. It gives this for the package of the command and for each installed crate. |
 | `describe` | compares the versions, then runs `cargo rustdoc` once for each crate that is imported and has no answer in `target/tsonic/read` |
-| `emit` | reads the native files that the program reaches, compares them with their declarations, and gives the links, the backend, the files of the output |
+| `emit` | reads the native files that the program reaches, compares them with their declarations, and gives the links, the backend, the files of the output. `output.uses` names what was read: `Cargo.toml`, `Cargo.lock` and each native file. |
 | `created` | the files of section 3 |
 
 - **Versions.** `describe` checks four things and ends the question with `Answer.refuse` and RUST_VERSION at `tsonic.json` if one is wrong: `rustc -V` is at least the pinned version, the package has the edition 2024, `tsonic_runtime` has the version of the command, and, only if a crate is read, the format of `rustdoc` is a known one. The sentence says what is there, what is needed and the command that changes it, such as `cargo update -p tsonic_runtime --precise 1.0.0`. `--version` of the command needs no Rust.
@@ -95,7 +95,7 @@ The crates, their versions and features, the profiles and the options for the li
 | `backend/format` | | numbers for source literals, with the function of the runtime for text |
 
 - **Offsets.** Inside of the finished command an offset counts bytes, and on Node units of UTF-16. The shared compiler converts what it gives to a caller, so both write the same lines and columns.
-- **Size.** The compiler, as the Mojo target emits it, has 277,000 lines. A program with 98,889 lines was built by Rust in 17.9 s and with up to 2.8 GB (R16).
+- **Size.** The compiler, as the Mojo target emits it, has 277,000 lines. A generated program of 267,000 lines was built as one crate with `opt-level = 3` in 45 s, with 2.3 GB for the largest process (R25). This is below the limit of 4 GB that we set for `cargo install`, so the command is one crate, and its `Cargo.toml` leaves the units and debug information at the defaults of Cargo. [Work](../../work.md) says when this is measured again with the real compiler, and what follows if it needs more.
 
 **Crates.** Three things are published at crates.io, each from its own repository:
 
@@ -119,5 +119,6 @@ A finished program needs only the C library of the system.
 | no `Cargo.lock`, a crate that is not fetched, a crate that does not build | command |
 | every finding of `build` comes from `check` too, such as a function that is missing in a native file | command |
 | a second `check` reads no crate again; a change of a feature does | command |
+| a source nested 128 deep is accepted by the finished command on the stack of an ordinary process, and 129 is refused at its place, in the dev profile too. If the stack is too small, the command does its work in a thread with a larger one. | self |
 | the finished command checks and builds a package in a folder in which `node` and `npm` cannot be found | self |
 | the compiler that Rust built gives the same output as the one on Node, and the compiler built from that result gives the same output again | self |

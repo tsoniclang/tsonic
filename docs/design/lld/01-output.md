@@ -322,11 +322,12 @@ Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says w
 | whether an owner of a `Shared` can reach another thread | `SharedOwners` | `layout/thread` |
 | external operations | `externals` with ids | `selection/links` |
 | what an export needs | `Reach` | `selection/modules` |
+| in which exported functions a task can be started | `Callers` | `selection/exports` |
 | the function that starts the program, the functions for callers outside | `main`, `entries` | `selection/exports`, `project/root` |
 | constants of a module and their names, every constant value | `moduleConstants`, `constants` | `selection/names`, `emit/values/constant` |
 | places in the source | `site`, `position` | `selection/links`, `selection/native`, `emit/frame/link` |
 
-`Releasing`, `Stays`, `Frames` and `SharedOwners` are described in part 24 of the specification.
+`Callers`, `Releasing`, `Stays`, `Frames` and `SharedOwners` are described in part 24 of the specification.
 
 **Not read:** `Callers`, because no function has a hidden input. `live`, because Rust itself finds what lives across a wait. `lateNesting`, because Rust reads an operand at its place ([part 4](04-functions.md#4-order-of-reading)).
 
@@ -364,7 +365,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 - **Between modules.** `selection/names` gives every function and constant of a module its name before any module is written. The printer gives the definition exactly this name and moves everything else out of its way.
 - **A function without a name in the source**, such as one made by `code`, gets the name of the function that contains it, with a number.
 - **Records, unions and function types** have no name in the source. They are in `tsonic_types.rs` ([section 9](#9-files-of-a-build)): `Record_1`, `Union_1`, `Union_1_Loan`, `Function_1`, numbered in the order of `types()`. A comment above each has its type as the source writes it.
-- **Modules** stand side by side in the crate. The name of one is that of its package and its path with `_` between them: `src/text/shared.ts` of the package `app` is `app_text_shared`. **Reason:** Rust has one name for a file `text.rs` and a folder `text`, whose names could then collide with those of the classes. The files keep their folders.
+- **Modules** stand side by side in the crate. The name of one is that of its package and its path with `_` between them: `src/text/shared.ts` of the package `app` is `app_text_shared`. **Reason:** Rust has one name for a file `text.rs` and a folder `text`, whose names could then collide with those of the classes. The files keep their folders. If two modules get the same name, because the packages are called `a_b` and `a` or because two versions of one package are in the program, the later one gets a number, and so does its folder.
 - **The module of the language**, which has `Indexed` and has an empty path in `Program`, is `tsonic_language`.
 
 ## 7. Runtime
@@ -379,7 +380,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 | `place` | `inside` for an `Option`; `at` and `at_mut` for an element that is checked already; `take`, `fill` and `exchange` for a place that Rust does not follow | |
 | `space` | `Space`: storage of a variable that is empty on some ways | |
 | `function` | `Function`, `Code`: a function value; `Held`: one that a crate owns | `fault` |
-| `guard` | `native`: a call into a crate, whose panic ends the program; `Sent`: a value whose way to another thread is proved | |
+| `guard` | `native`: a call into a crate, whose panic ends the program; `Sent`: a value whose way to another thread is proved; `Fixed`: a constant that Rust would not take as `static` | |
 | `unknown` | `Unknown` and its questions | `text` |
 | `number` | conversions with a check, checked arithmetic, powers, shifts | `fault` |
 | `number_text` | floats as text, `parse` | `text` |
