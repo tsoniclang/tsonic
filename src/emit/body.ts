@@ -56,7 +56,7 @@ export class Writer {
     write(tree: mut<Tree>, program: Program, code: Verified, block: Block, out: mut<IdList<Statement>>): Refusal | null {
         for (let i: uint32 = 0; i < block.count; i += 1) {
             const id = code.body.rows.operation(block, i);
-            if (!code.reached(id)) break;
+            if (!code.reached(id)) return pruned(tree, out, i);
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
             if (is<Copy>(op) || is<ArrayBuild>(op)) {
@@ -284,6 +284,15 @@ export class Writer {
         }
         return move(rows);
     }
+}
+
+// A pruned arm cannot join with uninitialized result slots.
+function pruned(tree: mut<Tree>, out: mut<IdList<Statement>>, index: uint32): Refusal | null {
+    if (index === 0) {
+        const stop = noSuccess(tree);
+        out.append(tree.addStatement(stop));
+    }
+    return null;
 }
 
 function noSuccess(tree: mut<Tree>): Evaluate {

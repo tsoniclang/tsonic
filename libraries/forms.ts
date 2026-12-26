@@ -9,6 +9,7 @@ export class Form {
     text: string;
     conversion: string;
     error: string;
+    immediate: string;
     failure: string;
     origin: string;
     payload: string;
@@ -20,6 +21,7 @@ export class Form {
         this.text = text;
         this.conversion = conversion;
         this.error = "";
+        this.immediate = "none";
         this.failure = "none";
         this.origin = "";
         this.payload = "";
@@ -49,7 +51,7 @@ function primitive(name: string, side: string): Form {
     if (name === "usize") { return new Form("uint64", "usize"); }
     if (name === "isize") { return new Form("int64", "isize"); }
     if (side === "result" && name === "char") { return new Form("uint32", "char"); }
-    if (side === "result" && name === "never") { return new Form("void", "never"); }
+    if (side === "result" && name === "never") { return new Form("never", "never"); }
     return missing("no " + side + " form for " + name);
 }
 
@@ -216,16 +218,18 @@ export class Forms {
         }
         if (side === "result" && (name === "core::io::error::Result" || name === "std::io::error::Result") && args.count === 1) {
             let io = this.read(args[0], "result");
-            if (io.waits || io.failure !== "none") return missing("outer Result around a future or Result");
-            io.failure = "display";
+            if (io.immediate !== "none" || (!io.waits && io.failure !== "none")) return missing("nested Result");
+            if (io.waits) io.immediate = "display";
+            else io.failure = "display";
             return move(io);
         }
         if (side === "result" && name === "core::result::Result" && args.count === 2) {
             let value = this.read(args[0], "result");
-            if (value.waits) return missing("outer Result around a future");
-            if (value.failure !== "none") { return missing("nested Result"); }
+            if (value.immediate !== "none" || (!value.waits && value.failure !== "none")) { return missing("nested Result"); }
             const err = nativePath(this.doc, j.get(args[1], "resolved_path"));
-            value.failure = (err === "tsonic_runtime::Failure" || err === "tsonic_runtime::fault::Failure") ? "failure" : this.errorMode(args[1]);
+            const mode = (err === "tsonic_runtime::Failure" || err === "tsonic_runtime::fault::Failure") ? "failure" : this.errorMode(args[1]);
+            if (value.waits) value.immediate = mode;
+            else value.failure = mode;
             return move(value);
         }
         if (side === "result" && args.count === 1) {

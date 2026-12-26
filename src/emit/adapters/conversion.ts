@@ -31,6 +31,15 @@ function incoming(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
         const inner = form === "ref-copy(copy)" ? incoming(tree, value, "&", type) : incoming(tree, value, "str", type);
         return inner === null ? null : tree.expressions.add(new Address(inner, false, true));
     }
+    if (form === "&" && type.name === "Option" && target !== null) {
+        const payload = tree.types.at(target);
+        const item = payload.inner;
+        if (payload.name === "core::ptr::NonNull") {
+            if (item === null || tree.types.at(item).name !== "tsonic_runtime::Text") return null;
+            const text = tree.expressions.add(new Adapt(value, "optional-text"));
+            return tree.expressions.add(new Address(text, false, true));
+        }
+    }
     if (form === "&") {
         if (type.name === "&" || type.name === "&mut") return value;
         return tree.expressions.add(new Address(value, false, true));

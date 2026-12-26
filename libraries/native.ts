@@ -188,7 +188,7 @@ export function closeLink(link: Link, actuals: string[]): Match {
 function difference(declaration: Declaration, link: Link, checkBounds: boolean): string {
     if (link.receiver !== declaration.receiver) { return "receiver mode"; }
     if (link.inputs.count !== declaration.inputs.count || declaration.names.count !== link.names.count) { return "input count"; }
-    if (!link.waits && link.error !== "none" && !declaration.fails) { return "undeclared failure"; }
+    if (link.immediate !== "none" && !declaration.fails) { return "undeclared failure"; }
     if (link.waits !== declaration.waits) { return "waiting for the result"; }
     if (link.unsafe && declaration.requires.isEmpty) { return "missing safety condition"; }
     for (let i: uint32 = 0; i < link.inputs.count; i += 1) {

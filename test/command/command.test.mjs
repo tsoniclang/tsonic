@@ -169,6 +169,16 @@ export async function main(): Task<void> { await left("one"); await right("two")
     assert.equal(accepted.status, 0, accepted.stderr);
     const text = readFileSync(join(app, "out/rust/main.rs"), "utf8");
     for (const side of ["left", "right"]) assert.ok(text.includes("calc::" + side + "::" + side + "("));
+    // Immediate failure and completion failure must be checked on opposite sides of task creation.
+    write(root + "src/right.rs", "pub fn right(_: &str) -> std::io::Result<impl std::future::Future<Output=std::io::Result<()>> + use<>> { Ok(std::future::ready(Ok(()))) }");
+    const missing = build();
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /undeclared failure/);
+    write(root + "src/right.rules.json", JSON.stringify({ right: { fails: true, thread: "program", requires: "nothing", reenters: false, inputs: [{}] } }));
+    const both = build();
+    assert.equal(both.status, 0, both.stderr);
+    const emitted = readFileSync(join(app, "out/rust/main.rs"), "utf8");
+    assert.match(emitted, /calc::right::right\([^;]+map_err[^;]+\?;[^;]+native_future[^;]+await\?\.map_err/);
     write(root + "src/left.rs", "pub fn left(text: &str) -> impl std::future::Future<Output=()> + '_ { async move { let _ = text.len(); } }");
     const refused = build();
     assert.equal(refused.status, 1);

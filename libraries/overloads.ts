@@ -7,7 +7,7 @@ function effects(item: mut<Item>, input: Form, position: uint32, receiver: boole
     const subject = receiver ? "receiver" : "input";
     const conversion = input.conversion;
     if (conversion === "&mut") {
-        item.facts.add(new Fact(subject, position, "writes", "replace", item.link.error === "none" ? "none" : "replace"));
+        item.facts.add(new Fact(subject, position, "writes", "replace", item.link.immediate === "none" ? "none" : "replace"));
     }
     if (conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
@@ -83,6 +83,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
         result.waits = true;
         result.text = "Task<" + result.text + ">";
     }
+    item.link.immediate = result.waits ? result.immediate : result.failure;
     item.link.error = result.failure;
     item.link.waits = result.waits;
     for (const line of j.field(row, "docs").split("\n")) {
@@ -97,7 +98,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
         item.link.parameters.add(forms.bounds.names[i]);
         item.facts.add(new Fact("type", i, "takes", "any", ""));
     }
-    item.operation(!result.waits && result.failure !== "none");
+    item.operation(item.link.immediate !== "none");
     if (result.conversion === "never") { item.whole("ends", "no"); result.text = "never"; }
     const generic = forms.bounds.declaration;
     const member = !item.owner.isEmpty;

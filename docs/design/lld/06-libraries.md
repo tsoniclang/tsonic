@@ -348,8 +348,9 @@ An empty type name denotes an unavailable conversion.
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
 | `linkDevice(options, id, implementation)` | attach the provider link of part 9, including its validated shader source, device symbol and layout contract. Use that same id for host and device views. |
-| `linkNeeds(options, error, waits)` | how the error is written, or that it cannot fail; whether the result is a future |
+| `linkNeeds(options, error, completion)` | The immediate error conversion precedes task creation. A null completion denotes a synchronous result. Otherwise apply the completion conversion after the wait. Each conversion can be `none`. |
 | `linkField(options, id, source, native)` | a public field of an external value class, with both its source and Rust names |
+| `linkCloneOn(options, id, position)` | Each listed type argument must provide Clone for a conditional Clone implementation. Check the closed application. A specialized impl proves nothing about other applications. |
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
 | `emitRust(program, options)` | a project with the generated files and a manifest, or a diagnostic with a code of the [HLD](../HLD.md#5-limits-and-refusals) |
 

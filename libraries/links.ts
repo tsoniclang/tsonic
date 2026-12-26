@@ -18,6 +18,7 @@ export class Link {
     path: string;
     fields: { source: string, native: string }[];
     conversions: string[];
+    cloneOn: uint32[];
     traits: string[];
     bounds: string[];
     inputs: string[];
@@ -25,6 +26,7 @@ export class Link {
     parameters: string[];
     arguments: string[];
     result: string;
+    immediate: string;
     error: string;
     requiresLoop: boolean;
     waits: boolean;
@@ -35,6 +37,7 @@ export class Link {
         this.path = path;
         this.fields = [];
         this.conversions = [];
+        this.cloneOn = [];
         this.traits = [];
         this.bounds = [];
         this.inputs = [];
@@ -42,6 +45,7 @@ export class Link {
         this.parameters = [];
         this.arguments = [];
         this.result = "";
+        this.immediate = "none";
         this.error = "none";
         this.requiresLoop = false;
         this.waits = false;
@@ -53,6 +57,7 @@ export class Link {
         let link = new Link(this.path);
         for (const field of this.fields) link.fields.add({ source: field.source, native: field.native });
         for (const value of this.conversions) { link.conversions.add(value); }
+        for (const index of this.cloneOn) link.cloneOn.add(index);
         for (const trait of this.traits) link.traits.add(trait);
         for (const value of this.bounds) { link.bounds.add(value); }
         for (const value of this.inputs) { link.inputs.add(value); }
@@ -60,6 +65,7 @@ export class Link {
         for (const value of this.parameters) { link.parameters.add(value); }
         for (const value of this.arguments) { link.arguments.add(value); }
         link.result = this.result;
+        link.immediate = this.immediate;
         link.error = this.error;
         link.requiresLoop = this.requiresLoop;
         link.waits = this.waits;

@@ -31,11 +31,13 @@ export class TypeBound {
 }
 
 export class Bounds {
+    cloneOn: List<TypeBound>;
     required: List<TypeBound>;
     private owners: List<string>;
     private traits: List<string>;
 
     constructor() {
+        this.cloneOn = createList<TypeBound>();
         this.required = createList<TypeBound>();
         this.owners = createList<string>();
         this.traits = createList<string>();
@@ -77,6 +79,21 @@ function argument(program: Program, row: External, bound: TypeBound): TypeId | n
 // The language checker owns copy permission. Rust Copy additionally
 // requires an actual bitwise representation. Passing a value to a generic
 // Rust owner cannot transfer a Tsonic release schedule to its destructor.
+function cloneable(program: Program, layout: Layout, type: TypeId, id: string, bounds: Bounds): boolean {
+    if (bounds.conforms(id, "core::clone::Clone") || bounds.conforms(id, "core::marker::Copy")) return true;
+    let conditional = false;
+    for (let i: uint32 = 0; i < rowCount(bounds.cloneOn); i += 1) {
+        const bound: borrow<TypeBound> = rowAt(bounds.cloneOn, i);
+        const owner = bound.id;
+        if (!is<string>(owner) || owner !== id) continue;
+        if (bound.position >= program.types.argumentCount(type)) return false;
+        const part = program.types.argument(type, bound.position);
+        if (!satisfies(program, layout, part, bound.trait, bounds)) return false;
+        conditional = true;
+    }
+    return conditional;
+}
+
 function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindStaticValue)) return false;
@@ -84,7 +101,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     const id = row === null ? null : row.form.external;
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
         const allowed = program.rows.layoutCopies(type);
-        return allowed !== null && allowed && bounds.conforms(id, trait);
+        return allowed !== null && allowed && (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait));
     }
     if (id !== null && bounds.conforms(id, trait)) return true;
     if (trait === "core::marker::Sized") return !kind.same(kindSlice);
@@ -125,8 +142,7 @@ export function checkArguments(program: Program, layout: Layout, reach: Reach, s
         }
         // An explicit native declaration supplies the semantics of the
         // copy. The representation must also implement the operation.
-        if (program.copies(type) && !bounds.conforms(external, "core::clone::Clone") &&
-            !bounds.conforms(external, "core::marker::Copy")) {
+        if (program.copies(type) && !cloneable(program, layout, type, external, bounds)) {
             return new Refusal("RUST_LINK", concat(row.name, " requires Rust Clone for its copy contract"), siteOf(program, row.origin));
         }
         const count = program.types.argumentCount(type);

@@ -102,7 +102,7 @@ export async function patternReader(api, stagedRuntime) {
         }
         api.linkFunction(options, site.id, "crate::pattern_native::" + name);
         for (let i = 0; i <= site.inputs.length; i++) api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", false);
+        api.linkNeeds(options, "none", null);
     }
     const { project, diagnostic } = api.emitRust(program, options);
     if (diagnostic) throw new Error(JSON.stringify(diagnostic));

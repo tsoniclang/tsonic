@@ -43,18 +43,24 @@ function functionPath(text: string): boolean {
     return validPath(owner) && validPath(trait) && validPath(member);
 }
 
+function errorMode(mode: string): boolean {
+    return mode === "none" || mode === "failure" || mode === "debug" || mode === "name" || mode === "display";
+}
+
 export class Link implements ImplicitlyCopyable {
     readonly path: string;
     readonly count: uint32;
     readonly error: string;
+    readonly completion: string | null;
     readonly waits: boolean;
     readonly start: uint32;
 
-    constructor(path: string, count: uint32, error: string, waits: boolean, start: uint32) {
+    constructor(path: string, count: uint32, error: string, completion: string | null, start: uint32) {
         this.path = path;
         this.count = count;
         this.error = error;
-        this.waits = waits;
+        this.completion = completion;
+        this.waits = completion !== null;
         this.start = start;
     }
 }
@@ -80,7 +86,7 @@ export class Links {
     }
 
     begin(this: mut<Links>, id: string, path: string): void {
-        if (this.ids.count() !== rowCount(this.rows)) this.finish("", false);
+        if (this.ids.count() !== rowCount(this.rows)) this.finish("", null);
         const index = this.ids.intern(id);
         this.duplicate = index === null || index !== rowCount(this.rows);
         if (this.duplicate) this.duplicates.intern(id);
@@ -114,10 +120,10 @@ export class Links {
         this.value(bound);
     }
 
-    finish(this: mut<Links>, error: string, waits: boolean): void {
+    finish(this: mut<Links>, error: string, completion: string | null): void {
         if (this.duplicate) return;
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
-        appendRow(this.rows, new Link(this.path, this.count, error, waits, rowCount(this.values) - this.count));
+        appendRow(this.rows, new Link(this.path, this.count, error, completion, rowCount(this.values) - this.count));
     }
 
     conversion(link: Link, index: uint32): string {
@@ -151,8 +157,9 @@ function checked(program: Program, external: External, links: Links, position: u
     if (link.waits && !program.types.kind(external.signature.result).same(kindTask)) {
         return new Refusal("RUST_LINK", "A native future requires a Task result", site);
     }
-    if (link.error !== "none" && link.error !== "failure" && link.error !== "debug" && link.error !== "name" && link.error !== "display") return new Refusal("RUST_LINK", "Invalid native error conversion", site);
-    if (link.error !== "none" && !link.waits && !external.rules.effects.mayFail) {
+    const completion = link.completion;
+    if (!errorMode(link.error) || (completion !== null && !errorMode(completion))) return new Refusal("RUST_LINK", "Invalid native error conversion", site);
+    if (link.error !== "none" && !external.rules.effects.mayFail) {
         return new Refusal("RUST_LINK", "A fallible native call needs a failure edge", site);
     }
     return link;

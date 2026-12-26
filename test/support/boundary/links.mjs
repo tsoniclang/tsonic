@@ -34,7 +34,7 @@ export function boundary(program, options) {
         if (site.id === "turn#later") {
             api.linkInstance(options, index, "crate::boundary::later");
             api.linkValue(options, "direct");
-            api.linkNeeds(options, "failure", true);
+            api.linkNeeds(options, "none", "failure");
             used.add(site.id);
             continue;
         }
@@ -50,7 +50,7 @@ export function boundary(program, options) {
         for (const input of site.inputs) api.linkValue(options, conversion(target, input));
         api.linkValue(options, target === "same" ? conversion(target, site.result) : "direct");
         const fails = ["apply", "invoke", "map", "next", "call_kept", "stop", "fail_close"];
-        api.linkNeeds(options, fails.includes(target) ? "failure" : "none", false);
+        api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null);
         used.add(site.id);
     }
     const names = new Map([["boundary#B", "B"], ["S", "Cell"], ["boundary#Cell", "Cell"], ["Deque", "Deque"],

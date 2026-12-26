@@ -33,7 +33,7 @@ export function linkField(options: mut<RustOptions>, id: string, source: string,
 
 export function linkClass(options: mut<RustOptions>, id: string, path: string): void {
     options.classes.begin(id, path);
-    options.classes.finish("none", false);
+    options.classes.finish("none", null);
 }
 
 export function linkFunction(options: mut<RustOptions>, id: string, path: string): void {
@@ -49,8 +49,8 @@ export function linkCallback(options: mut<RustOptions>, input: uint32, bound: st
     options.links.callback(input, bound);
 }
 
-export function linkNeeds(options: mut<RustOptions>, error: string, waits: boolean): void {
-    options.links.finish(error, waits);
+export function linkNeeds(options: mut<RustOptions>, error: string, completion: string | null): void {
+    options.links.finish(error, completion);
 }
 
 export function linkMarker(options: mut<RustOptions>, id: string, path: string, derive: boolean): void {
@@ -65,6 +65,11 @@ export function linkInstance(options: mut<RustOptions>, site: uint32, path: stri
 
 export function linkTrait(options: mut<RustOptions>, id: string, trait: string): void {
     options.bounds.trait(id, trait);
+}
+
+export function linkCloneOn(options: mut<RustOptions>, id: string, position: uint32): void {
+    if (!isUint32(position)) invalidRange("Invalid clone parameter");
+    appendRow(options.bounds.cloneOn, new TypeBound(id, position, "core::clone::Clone", createList<uint32>(), false));
 }
 
 export function linkBound(options: mut<RustOptions>, id: string, position: uint32, trait: string): void {

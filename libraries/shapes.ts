@@ -1,4 +1,4 @@
-import { family } from "./bounds";
+import { family, traitOf } from "./bounds";
 import { Document } from "./document";
 import { Forms, Form, inputText, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
@@ -163,6 +163,46 @@ function variants(lib: mut<Library>, doc: Document, home: Home, type: string): v
     }
 }
 
+// Only infer conditions from an impl over the full, unspecialized owner.
+// An impl for a particular lane or length cannot prove a generic copy.
+function cloneConditions(doc: Document, row: uint32, owner: uint32): uint32[] {
+    const j: borrow<Json> = doc.json;
+    const path = j.get(j.get(row, "for"), "resolved_path");
+    if (doc.item(j.field(path, "id")) !== owner) return [];
+    const generics = j.get(row, "generics");
+    if (j.first(j.get(generics, "where_predicates")) !== 0) return [];
+    const args = j.get(j.get(path, "args"), "angle_bracketed");
+    const list = j.get(args, "args");
+    let arg = j.first(list);
+    let required: uint32[] = [];
+    let index: uint32 = 0;
+    for (const param of j.children(j.get(generics, "params"))) {
+        const kind = j.first(j.get(param, "kind"));
+        const name = j.field(param, "name");
+        if (j.key(kind) === "type") {
+            if (j.field(j.get(arg, "type"), "generic") !== name) return [];
+            for (const bound of j.children(j.get(kind, "bounds"))) {
+                if (nativePath(doc, traitOf(j, bound)) !== "core::clone::Clone") return [];
+                required.add(index);
+            }
+        } else if (j.key(kind) !== "const" || j.field(j.get(arg, "const"), "expr") !== name) return [];
+        index += 1;
+        arg = j.next(list, arg);
+    }
+    if (arg !== 0) return [];
+    return move(required);
+}
+
+function conditionalClone(doc: Document, owner: uint32): uint32[] {
+    const j: borrow<Json> = doc.json;
+    for (const id of j.children(j.get(doc.inner(owner), "impls"))) {
+        const row = doc.inner(doc.item(j.text(id)));
+        if (j.field(row, "is_negative") === "true" || j.kind(j.get(row, "blanket_impl")) !== "null") continue;
+        if (nativePath(doc, j.get(row, "trait")) === "core::clone::Clone") return cloneConditions(doc, row, owner);
+    }
+    return [];
+}
+
 function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home): void {
     const inner = doc.inner(home.item);
     const name = spelling(home.name);
@@ -181,6 +221,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     if (item.equality) item.link.traits.add("core::cmp::PartialEq");
     if (copy) item.link.traits.add("core::marker::Copy");
     if (copy || implementsTrait(doc, inner, "core::clone::Clone") === "yes") item.link.traits.add("core::clone::Clone");
+    else item.link.cloneOn = conditionalClone(doc, home.item);
     if (send === "yes") item.link.traits.add("core::marker::Send");
     if (sync === "yes") item.link.traits.add("core::marker::Sync");
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }

@@ -23,7 +23,7 @@ import { pendingKernel } from "../src/selection/links";
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
-import { linkClass, linkField, linkTrait, linkMarker, linkLoop, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
+import { linkClass, linkField, linkTrait, linkCloneOn, linkMarker, linkLoop, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
 
 export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
     const entries = selectExports(program, options);
@@ -279,6 +279,7 @@ class NativeFiles {
             const link: borrow<Link | null> = selected;
             if (link === null) continue;
             linkClass(options, site.id, link.path);
+            for (const index of link.cloneOn) linkCloneOn(options, site.id, index);
             for (const trait of link.traits) linkTrait(options, site.id, trait);
             for (const field of link.fields) linkField(options, site.id, field.source, field.native);
             for (const bound of link.bounds) {
@@ -331,5 +332,5 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
     linkInstance(options, key.position, link.path);
     if (link.requiresLoop) linkLoop(options, key.position);
     for (const value of link.conversions) linkValue(options, value);
-    linkNeeds(options, link.error, link.waits);
+    linkNeeds(options, link.immediate, link.waits ? link.error : null);
 }

@@ -79,28 +79,7 @@ export class Bounds {
         }
         let parameters: string[] = [];
         const predicates = j.get(generics, "where_predicates");
-        for (const predicate of j.children(predicates)) {
-            const row = j.get(predicate, "bound_predicate");
-            if (j.get(j.get(row, "type"), "generic") === 0 || j.first(j.get(row, "generic_params")) !== 0) {
-                this.error = "unsupported lifetime or associated where clause";
-            }
-            const left = j.field(j.get(row, "type"), "generic");
-            for (const bound of j.children(j.get(row, "bounds"))) {
-                const path = traitOf(j, bound);
-                const args = argumentsOf(j, path);
-                if (args.count !== 1) { continue; }
-                const right = j.field(args[0], "generic");
-                if (right.isEmpty || left.isEmpty) { continue; }
-                const full = nativePath(doc, path);
-                if (full === "core::borrow::Borrow" || full === "equivalent::Equivalent") {
-                    const query = full === "core::borrow::Borrow" ? right : left;
-                    const key = full === "core::borrow::Borrow" ? left : right;
-                    if ((this.keys.get(query) ?? key) !== key) { this.error = "conflicting key constraints"; }
-                    this.keys.set(query, key);
-                    this.native.add(left + ":" + full + "<" + right + ">");
-                }
-            }
-        }
+        this.predicates(doc, predicates);
         const implicit = defaults(doc, generics);
         for (const param of j.children(j.get(generics, "params"))) {
             const kind = j.first(j.get(param, "kind"));
@@ -126,6 +105,32 @@ export class Bounds {
             if (!text.isEmpty) { parameters.add(text); this.names.add(spelling(name)); }
         }
         this.declaration = parameters.count === 0 ? "" : "<" + parameters.join(", ") + ">";
+    }
+
+    private predicates(this: mut<Bounds>, doc: Document, predicates: uint32): void {
+        const j: borrow<Json> = doc.json;
+        for (const predicate of j.children(predicates)) {
+            const row = j.get(predicate, "bound_predicate");
+            if (j.get(j.get(row, "type"), "generic") === 0 || j.first(j.get(row, "generic_params")) !== 0) {
+                this.error = "unsupported lifetime or associated where clause";
+            }
+            const left = j.field(j.get(row, "type"), "generic");
+            for (const bound of j.children(j.get(row, "bounds"))) {
+                const path = traitOf(j, bound);
+                const args = argumentsOf(j, path);
+                if (args.count !== 1) { continue; }
+                const right = j.field(args[0], "generic");
+                if (right.isEmpty || left.isEmpty) { continue; }
+                const full = nativePath(doc, path);
+                if (full === "core::borrow::Borrow" || full === "equivalent::Equivalent") {
+                    const query = full === "core::borrow::Borrow" ? right : left;
+                    const key = full === "core::borrow::Borrow" ? left : right;
+                    if ((this.keys.get(query) ?? key) !== key) { this.error = "conflicting key constraints"; }
+                    this.keys.set(query, key);
+                    this.native.add(left + ":" + full + "<" + right + ">");
+                }
+            }
+        }
     }
 
     private parameter(this: mut<Bounds>, doc: Document, homes: Homes, name: string, bounds: uint32[]): string {

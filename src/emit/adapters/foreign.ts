@@ -45,7 +45,8 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const target = foreignName(tree, forms, id, link.path, resultForm);
     if (target === null) return unsupported("RUST", "native type argument", site);
     let rows = new IdList<Statement>();
-    let value = tree.expressions.add(new Foreign(target, args));
+    const native = tree.expressions.add(new Foreign(target, args));
+    let value = tree.expressions.add(new NativeResult(native, link.error, place, false));
     // Finish the call and end input loans before moving the future into the task.
     if (link.waits) {
         const slot = tree.bindings.add(new Binding(0, null, false, null));
@@ -54,7 +55,8 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         rows.append(tree.addStatement(new Assign(slot, value)));
         value = tree.expressions.add(new Variable(slot));
     }
-    const raw = tree.expressions.add(new NativeResult(value, link.error, place, link.waits));
+    const completion = link.completion;
+    const raw = completion === null ? value : tree.expressions.add(new NativeResult(value, completion, place, true));
     const inner = result.inner;
     const payload = link.waits && inner !== null ? tree.types.at(inner) : result;
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;
