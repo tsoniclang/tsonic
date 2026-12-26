@@ -173,6 +173,17 @@ The initial rows give `@tsonic/rust-linux-x64` (Linux x64, glibc) and
 Linux ARM64 is planned. Add its package and tests when the shared row
 is enabled. Do not advertise it before then.
 
+Use the same Rust toolchain and command project as the native build.
+Run `node scripts/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
+The script reads the standard library notices from the installed Rust
+documentation and the crate archives from the local Cargo caches. It
+verifies each archive against its lock checksum before reading license
+and attribution files with tar. The full lock includes dependencies for
+other platforms. Supply extra cache roots if needed. Missing source texts,
+unknown packages or unexpected lock entries stop collection for review.
+The script writes LICENSE and NOTICE-rust.txt into INSTALL.
+The packer adds NOTICE-frontend.md from the shared compiler's license.
+
 `scripts/binaries.mjs` stages each native build and notices with the
 matching `os`, `cpu` and, for Linux, `libc` filters. Export the executable
 as `./compiler`, retain execute permission and include the toolchain and

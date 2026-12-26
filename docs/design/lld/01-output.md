@@ -259,6 +259,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project (not written yet)
       native-command.mjs      the finished command as a crate
+      notices.mjs             collect terms for the standard library and the command's locked crates
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
