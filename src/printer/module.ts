@@ -3,7 +3,8 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
-import { Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { expression } from "./code.js";
+import { StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure, trait } from "./struct.js";
@@ -50,7 +51,8 @@ export function printModule(tree: Tree, root: boolean): string {
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<Notice>(item)) {
+        if (is<StaticValue>(item)) storage(out, tree, item);
+        else if (is<Notice>(item)) {
             out.text("// deprecated ");
             quote(out, item.subject);
             out.text(" ");
@@ -133,4 +135,17 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     out.text(row.fails ? ")?; Ok(" : "); ");
     out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
     out.text(row.fails ? ") }" : " }");
+}
+
+function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
+    out.text("pub(crate) static VALUE_");
+    out.text(decimal(row.index));
+    out.text(": ");
+    if (row.lazy) out.text("std::sync::LazyLock<");
+    out.text("tsonic_runtime::Fixed<");
+    printType(out, tree, row.type);
+    out.text(row.lazy ? ">> = std::sync::LazyLock::new(|| " : "> = ");
+    out.text("unsafe { tsonic_runtime::Fixed::new(");
+    expression(out, tree, row.value);
+    out.text(row.lazy ? ") });" : ") };");
 }

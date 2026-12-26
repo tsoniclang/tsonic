@@ -231,7 +231,12 @@ export class Rewrite implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class Global implements ImplicitlyCopyable {
+    readonly index: uint32;
+    constructor(index: uint32) { this.index = index; }
+}
+
+export type Expression = Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

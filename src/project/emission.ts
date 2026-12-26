@@ -81,6 +81,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     }
     const types = emitTypes(program, reach, layout);
     if (is<Refusal>(types)) return refused(types);
+    patterns(root, types, program);
     if (types.items.count() !== 0) {
         root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
         appendRow(paths, "tsonic_types.rs");

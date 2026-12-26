@@ -19,6 +19,7 @@ import { Struct } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
+import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
 import { kindInterface, kindCallable, kindMap } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
@@ -64,6 +65,8 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
         tree.items.add(new Struct(structName(type), run, program.copies(type), method, attributes));
     }
+    const reason = globals(tree, typesOf, reach);
+    if (reason !== null) return reason;
     return move(tree);
 }
 

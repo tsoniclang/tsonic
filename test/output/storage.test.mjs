@@ -35,3 +35,14 @@ export function use(x: Read): int32 { return x.number(); }`);
     assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
     assert.match(diagnostic.message, /interface delivery/);
 });
+
+test("two runtime reads borrow the same module list", () => {
+    const { project, diagnostic } = emit(`
+const row: int32[] = [4, 6, 8];
+export function pair(i: uint32, j: uint32): int32 { return row[i] + row[j]; }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/static VALUE_\d+: std::sync::LazyLock/g)?.length, 1);
+    assert.equal(text.match(/vec!\[/g)?.length, 1);
+    assert.match(text, /crate::tsonic_types::VALUE_\d+\.get\(\)/);
+});

@@ -1,4 +1,6 @@
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { Expression } from "./expression.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Type } from "./type.js";
@@ -114,7 +116,21 @@ export class Notice implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export class StaticValue implements ImplicitlyCopyable {
+    readonly index: uint32;
+    readonly type: Type;
+    readonly value: Id<Expression>;
+    readonly lazy: boolean;
+
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean) {
+        this.index = index;
+        this.type = type;
+        this.value = value;
+        this.lazy = lazy;
+    }
+}
+
+export type Item = StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;

@@ -280,6 +280,13 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 
 ## 11. Constants
 
+For a reachable module place the crate stores one `VALUE_n` in
+`tsonic_types`. The following table shows the payloads. The static wraps
+the payload in transparent `Fixed<T>` and reads it through `get()`. Its
+unsafe constructor is reserved for verified immutable constants. A nested
+list, function adapter or pattern requires first-use initialization of
+the containing value. A write to a constant place cannot be emitted.
+
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
 | number, truth value, `null` | written in place; `pub const LIMIT: i32 = 10;` if it has a name | the value |

@@ -1,5 +1,11 @@
 import { IdList } from "@base/identity/list";
-import type { Id } from "@base/identity/id";
+import type { ModuleConstantKey } from "@core/storage/key";
+import type { Reach } from "@program/targets/reach";
+import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
+import { StaticValue } from "../../tree/item.js";
+import { PatternValue, FunctionValue } from "../../tree/expression.js";
+import { type Forms, valueType } from "../types/typing.js";
+import { Id } from "@base/identity/id";
 import { plain } from "../adapters/plain.js";
 import { literalPattern } from "./pattern.js";
 import { PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
@@ -90,4 +96,22 @@ export function zeros(tree: mut<Tree>, program: Program, type: TypeId, row: Fill
     }
     const run = tree.initializers.run(changes);
     return tree.expressions.add(new Filled(initial, count, run));
+}
+
+export function globals(tree: mut<Tree>, forms: Forms, reach: Reach): Refusal | null {
+    for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
+        if (reach.constants.at(i) === 0) continue;
+        const row = forms.program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
+        const type = valueType(tree, forms, row.type);
+        const start = tree.expressions.count();
+        const value = constant(tree, forms.program, row.value);
+        if (value === null || type === null) return unsupported("RUST", "module constant", siteOf(forms.program, row.origin));
+        let lazy = false;
+        for (let j = start; j < tree.expressions.count(); j += 1) {
+            const expression = tree.expressions.row(j);
+            if (is<PatternValue | FunctionValue>(expression) || (is<Vector>(expression) && !expression.fixed)) lazy = true;
+        }
+        tree.items.add(new StaticValue(i, type, value, lazy));
+    }
+    return null;
 }

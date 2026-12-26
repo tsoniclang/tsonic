@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { InterfaceBuild } from "@core/operations/build";
-import type { DeliveryKey, InstanceKey, ClosureKey } from "@core/storage/key";
+import type { ModuleConstantKey, DeliveryKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import type { InterfaceLayout } from "@core/storage/layout";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyRows } from "@core/bodies/body";
@@ -55,6 +55,9 @@ export class OutputStructs {
                     if (is<CallableConstant>(value)) this.add(program, value.type);
                 }
             }
+        }
+        for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
+            if (reach.constants.at(i) !== 0) this.add(program, program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i)).type);
         }
         this.expand(program);
     }

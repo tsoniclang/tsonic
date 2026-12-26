@@ -11,7 +11,8 @@ import { pointer } from "../../layout/loan.js";
 import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
 import { Forms } from "../types/typing.js";
 import { projections } from "./arm.js";
-import { Common, Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
+import { Global, Common, Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -33,13 +34,21 @@ export class Access implements ImplicitlyCopyable {
 export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, access: Access): Id<Expression> | null {
     const path = code.body.rows.places.at(access.id);
     const root = path.root;
-    if (!is<Id<Slot>>(root)) return null;
-    const slot = code.body.rows.slots.at(root);
-    let value = tree.expressions.add(new Variable(frame.name(root)));
-    if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
+    let value: Id<Expression>;
+    let type: TypeId;
+    let content: PassingMode = ownedPassing;
+    if (is<Id<Slot>>(root)) {
+        const slot = code.body.rows.slots.at(root);
+        value = tree.expressions.add(new Variable(frame.name(root)));
+        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
+        type = slot.type;
+        content = slot.content;
+    } else {
+        if (access.write) return null;
+        type = program.rows.moduleConstants.at(root).type;
+        value = tree.expressions.add(new Global(root.position));
+    }
     let erased = false;
-    let type = slot.type;
-    let content = slot.content;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
         if (is<TargetStep>(step)) {
@@ -67,15 +76,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
             value = tree.expressions.add(new Field(value, step.position));
         } else if (is<EntryStep>(step)) {
-            if (step.key && access.write) return null;
-            let args = new IdList<Expression>();
-            args.append(tree.expressions.add(new Address(value, access.write, true)));
-            args.append(tree.expressions.add(new Variable(frame.name(step.entry))));
-            const item = access.write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
-            const name = step.key ? "tsonic_runtime::map::key" : item;
-            const run = tree.expressions.run(args);
-            const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
-            value = tree.expressions.add(new Load(pointerToEntry));
+            const selected = entry(tree, frame, step, value, access.write);
+            if (selected === null) return null;
+            value = selected;
         } else if (is<ElementStep>(step) && (program.types.kind(type).same(kindList) || program.types.kind(type).same(kindArray) || program.types.kind(type).same(kindSlice))) {
             const index = step.index;
             const at = is<Id<Constant>>(index) ? constant(tree, program, index) : tree.expressions.add(new Variable(frame.name(index)));
@@ -87,4 +90,16 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     // A read loan targets the object. Owners and mutable loans store a box.
     if (access.view && !erased) return tree.expressions.add(new Load(value));
     return value;
+}
+
+function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Expression>, write: boolean): Id<Expression> | null {
+    if (step.key && write) return null;
+    let args = new IdList<Expression>();
+    args.append(tree.expressions.add(new Address(value, write, true)));
+    args.append(tree.expressions.add(new Variable(frame.name(step.entry))));
+    const item = write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
+    const name = step.key ? "tsonic_runtime::map::key" : item;
+    const run = tree.expressions.run(args);
+    const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
+    return tree.expressions.add(new Load(pointerToEntry));
 }
