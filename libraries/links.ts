@@ -19,6 +19,7 @@ export class Link {
     readonly name: string;
     readonly method: uint32;
     field: uint32;
+    sites: uint32;
     references: string[];
     signature: string;
     conversions: string[];
@@ -33,6 +34,7 @@ export class Link {
         this.name = name;
         this.method = method;
         this.field = 0;
+        this.sites = 0;
         this.references = [];
         this.signature = "";
         this.conversions = [];
