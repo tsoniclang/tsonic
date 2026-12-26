@@ -62,7 +62,7 @@ export class Ending {
             const id = this.lists.first(list);
             const step = code.facts.releases.at(id);
             if (is<Release>(step)) {
-                const value = place(tree, this.frame, program, code, new Access(step.place, false));
+                const value = place(tree, this.frame, program, code, new Access(step.place, false, false));
                 if (value === null) return false;
                 const root = code.body.rows.places.at(step.place).root;
                 let owner = value;

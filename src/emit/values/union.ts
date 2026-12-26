@@ -42,7 +42,7 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     if (row.shape !== null) return null;
     const type = code.body.rows.places.at(row.place).type;
     if (!program.types.kind(type).same(kindUnion)) return null;
-    const value = place(tree, frame, program, code, new Access(row.place, false));
+    const value = place(tree, frame, program, code, new Access(row.place, false, false));
     if (value === null) return null;
     const result = frame.name(row.result);
     if (row.arms.count === 0 || row.arms.count === program.types.memberCount(type)) {

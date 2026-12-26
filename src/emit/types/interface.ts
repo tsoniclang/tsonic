@@ -57,5 +57,11 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
         declared = true;
         tree.items.add(new Trait(viewName(id), type, run, forms.layout.releasing.has(row.concrete), forms.layout.releasing.throws(row.concrete)));
     }
+    if (!declared && layout.requirements.count === 0) {
+        const empty = new IdList<TraitMethod>();
+        const run = tree.methods.run(empty);
+        tree.items.add(new Trait(viewName(id), null, run, false, forms.layout.releasing.throws(id)));
+        return true;
+    }
     return declared;
 }

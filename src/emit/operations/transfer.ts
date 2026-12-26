@@ -1,6 +1,5 @@
 import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
-import { TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
@@ -16,12 +15,13 @@ import { Access, place } from "../values/place.js";
 
 export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Store | null {
     const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
-    const variable = place(tree, frame, program, code, new Access(row.place, write));
+    const path = code.body.rows.places.at(row.place);
+    const view = is<Borrow>(row) && row.access.read() && program.types.kind(path.type).same(kindInterface);
+    const variable = place(tree, frame, program, code, new Access(row.place, write, view));
     if (variable === null) return null;
     if (is<Write>(row)) {
         const value = taken(tree, frame, program, row.value);
         if (value === null) return null;
-        const path = code.body.rows.places.at(row.place);
         const object = frame.object;
         const root = path.root;
         if (object !== null && is<Id<Slot>>(root) && root.same(object) && path.steps.count === 1) return new Initialize(variable, value);
@@ -29,17 +29,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Store(variable, value);
     }
     const result = frame.name(row.result);
-    const path = code.body.rows.places.at(row.place);
     if (is<Borrow>(row)) {
-        if (row.access.read() && program.types.kind(path.type).same(kindInterface)) {
-            const root = path.root;
-            if (!is<Id<Slot>>(root)) return null;
-            if (path.steps.count > 1) return null;
-            if (path.steps.count === 1 && !is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0)))) return null;
-            const source = code.body.rows.slots.at(root);
-            const object = source.content.read() ? variable : tree.expressions.add(new Load(variable));
-            return new Assign(result, tree.expressions.add(new Address(object, false, false)));
-        }
         if (!pointer(program, path.type, row.access)) return new Assign(result, variable);
         return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }

@@ -21,7 +21,10 @@ export class Access implements ImplicitlyCopyable {
     readonly id: PlaceId;
     readonly write: boolean;
 
-    constructor(id: PlaceId, write: boolean) {
+    readonly view: boolean;
+
+    constructor(id: PlaceId, write: boolean, view: boolean) {
+        this.view = view;
         this.id = id;
         this.write = write;
     }
@@ -34,11 +37,13 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     const slot = code.body.rows.slots.at(root);
     let value = tree.expressions.add(new Variable(frame.name(root)));
     if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
+    let erased = false;
     let type = slot.type;
     let content = slot.content;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
         if (is<TargetStep>(step)) {
+            erased = access.view && i + 1 === path.steps.count && content.read();
             if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
@@ -79,5 +84,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         } else return null;
         type = step.type;
     }
+    // A read loan targets the object. Owners and mutable loans store a box.
+    if (access.view && !erased) return tree.expressions.add(new Load(value));
     return value;
 }

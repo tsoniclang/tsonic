@@ -105,7 +105,7 @@ export function extension(tree: mut<Tree>, ending: Ending, program: Program, cod
         : is<TextConstant>(program.rows.constants.at(right)));
     const rest = direct ? taken(tree, ending.frame, program, right) : suffix(tree, ending, program, code, new Join(op.result, parts));
     if (rest === null) return null;
-    const target = place(tree, ending.frame, program, code, new Access(write.place, true));
+    const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
     if (target === null) return null;
     return new Extension(apply(tree, "tsonic_runtime::words::extend", prefix, rest, target), i + 2);
 }
@@ -160,7 +160,7 @@ function list(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
     if (prefix === null) return null;
     const item = code.body.rows.taken.at(code.body.rows.pool.at(add.inputs, 1));
     const value = taken(tree, ending.frame, program, item);
-    const target = place(tree, ending.frame, program, code, new Access(write.place, true));
+    const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
     if (value === null || target === null) return null;
     return new Extension(apply(tree, "tsonic_runtime::list::extend_one", prefix, value, target), i + 3);
 }

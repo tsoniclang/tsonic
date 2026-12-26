@@ -20,5 +20,5 @@ export function taken(tree: mut<Tree>, frame: Frame, program: Program, value: Ta
 
 export function operand(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, value: Operand): Id<Expression> | null {
     if (is<Id<Constant>>(value)) return constant(tree, program, value);
-    return place(tree, frame, program, code, new Access(value, false));
+    return place(tree, frame, program, code, new Access(value, false, false));
 }

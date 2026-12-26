@@ -205,12 +205,15 @@ results in `Ok`. The following example uses an infallible cleanup.
     pub trait View_1 {
         fn call_0(&self) -> Result<f64, Failure>;
         fn call_1(&mut self, by: f64) -> Result<(), Failure>;
-        fn end(self: Box<Self>);
+        fn end(self: Box<Self>) -> Result<(), Failure>;
     }
     impl View_1 for Circle {
         fn call_0(&self) -> Result<f64, Failure> { Ok(area(self)) }
         fn call_1(&mut self, by: f64) -> Result<(), Failure> { grow(self, by) }
-        fn end(self: Box<Self>) { tsonic_runtime::Release::release(*self) }
+        fn end(self: Box<Self>) -> Result<(), Failure> {
+            tsonic_runtime::Release::release(*self);
+            Ok(())
+        }
     }
 
 - An owned interface uses `Box<dyn View_1>`. The consuming `end` method
@@ -218,13 +221,18 @@ results in `Ok`. The following example uses an infallible cleanup.
   sized. No code must recover the layout from an erased pointer.
 - A read loan uses `*const dyn View_1` in storage and a reference during
   a call. A concrete read loan coerces without allocation. The static
-  bound on the erased concrete type does not extend the loan.
+  bound on the erased concrete type does not extend the loan. At a projected
+  place, the final read TargetStep already names the object. Otherwise
+  dereference the box once before taking the address.
 - A mutable loan refers to the variable containing the box, so it can
   replace the implementation. A direct class call bypasses the trait.
-- A fallible end needs the error route of part 3. Until then return
-  `RUST_UNSUPPORTED` for such a delivery.
+- A fallible end returns the concrete TryRelease result through the
+  error route of part 3.
 - **From a slice.** A slice as `Indexed<T>` has no object of a fixed size, and `dyn` needs one. If `delivery` has a slice for an interface type, the type is an enum with two arms, `Object(*const dyn …)` and `Slice(*const [T])`, and a call is a `match`. Only the interface types with such a delivery have this form.
-- **An interface without a class** has no value. The trait exists without an impl, and Rust accepts calls through it.
+- **An interface without a class** has no value. Emit the trait without an impl. With no methods this needs only end.
+  With methods, use the closed requirements of the shared layout. Until the
+  shared program exposes those signatures, refuse with `RUST_UNSUPPORTED` when
+  no delivery supplies them.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 
 ## 8. Control flow

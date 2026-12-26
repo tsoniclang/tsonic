@@ -79,10 +79,9 @@ round waits for this list to empty and for permission to use the machine.
 | 2 | Borrowed public results and nested field loans, remaining adapter conversions, audit fallible release routes through nested handlers and partially constructed owners. |
 | 3 | Check recursive storage and release across erased owners. Finish nested constant and loan projections. |
 | 4 | Check multi-part text and list extension at a write against the measured shapes. Check fallible resize and map replacement with slice 2. Compare shortest formatting with R26. |
-| 5 | Moves out of captures and conditional capture storage, interface deliveries without a class, through slices or through projected loans, independent copy policies, recursive payload releases. |
+| 5 | Moves out of captures and conditional capture storage, method signatures without a delivery (shared metadata needed), slice implementations, independent copy policies, recursive payload releases. |
 | 6 | Finish protected generator close, library task boundaries, external waits and event delivery. |
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
-| 1 and 4 | Audit the emitted Bound.check(test) paths for list, slice and array writes and reads. Device lowering belongs to part 9. |
 | 1 and 8 | Check record alias identity and duplicate exported symbols across closed declarations. |
 | 1 and 4 | Link staged CPU vectors and compare lane semantics, native blocks and costs on both hosts. |
 | 2 and 4 | Link the staged memory and pointer adapters and check selected allocators with partial release and Miri coverage. |

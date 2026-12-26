@@ -558,3 +558,34 @@ test("unknown number width and a present absent value", () => {
     assert.match(code, /Unknown::number::<f64>/);
     assert.match(code, /Unknown::absent\(\)/);
 });
+
+test("a read of an interface field borrows the object inside its box", () => {
+    const { project, diagnostic } = emit(`
+interface Read { number(): int32; }
+class Value implements Read { number(): int32 { return 7; } }
+class Holder {
+    value: Read;
+    constructor(value: Read) { this.value = value; }
+}
+function use(x: Holder): int32 { return x.value.number(); }
+export function run(): int32 { return use(new Holder(new Value())); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /&raw const \(\*[^;]*\.field0\)/);
+    assert.match(text, /\.call_0\(/);
+});
+
+test("acknowledged writes to lists, arrays and slices keep their address and restore checks under --test", () => {
+    for (const type of ["int32[]", "int32[4]", "Slice<int32>"]) {
+        const source = `export function set(a: mut<${type}>, i: uint32): void {
+            unsafe(() => (a[i] = 3));
+        }`;
+        for (const mode of [false, true]) {
+            const { project, diagnostic } = emit(source, false, mode);
+            assert.equal(diagnostic, null);
+            const text = project.files.map(file => file.text).join("\n");
+            assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
+            assert.equal(text.match(/\.as_mut_ptr\(\)\.add\(/g)?.length, 1);
+        }
+    }
+});

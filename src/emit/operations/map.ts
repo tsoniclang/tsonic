@@ -43,7 +43,7 @@ export function find(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     const operation = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (!is<Find>(row)) return null;
-    const map = place(tree, frame, program, code, new Access(row.map, false));
+    const map = place(tree, frame, program, code, new Access(row.map, false, false));
     if (map === null) return null;
     const key = operand(tree, frame, program, code, row.key);
     if (key === null) return null;
