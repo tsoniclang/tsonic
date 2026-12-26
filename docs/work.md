@@ -235,8 +235,8 @@ can return Task or ValueTask of a scalar, text or void. The dispatcher
 observes a value task once. An isolated probe transferred a delayed
 ValueTask result through the host. Assembly and generated client tests
 remain deferred. Counted reference handles, direct receiver calls, constructors and closed
-method arguments have adapters. Constructed owners, default arguments,
-callbacks, out records and exclusive value receivers remain open.
+method arguments have adapters. Constructed owners, optional suffixes and exclusive struct receivers are
+written. Callbacks and out records remain open.
 
 ### Native providers in slice 8
 

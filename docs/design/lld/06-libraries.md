@@ -372,8 +372,12 @@ and compare convention, arity, input list and result before emission.
 Constructors return void in metadata and deliver an object to the caller.
 Use a counted Managed root for reference identity, including ClrArray,
 and project the exact CLR type at each use. Keep an outer nullable tag
-separate. Refuse unhandled constructed owners, exclusive value receivers,
-omitted defaults and hidden outputs until their distinct conversions land.
+separate. Close T parameters from the declaring type separately from M parameters
+of the selected method. Unbox a writable struct receiver into a private
+local and replace its root in finally on both exits. A copy retains the
+old box. For an omitted optional suffix compare just the selected prefix
+and let the C# call use the declared defaults. Keep the complete signature
+and omitted count in the supplier identity.
 
 A fixed array returned by a local declaration uses the same copy as a
 list. Check the declared extent before allocating or importing any

@@ -30,6 +30,7 @@ export class Adapter {
     readonly result: Transport;
     readonly fails: boolean;
     access: string;
+    exclusive: boolean;
     inputs: Transport[];
     values: uint32[];
     constructor(id: uint32, name: string, result: Transport, fails: boolean) {
@@ -38,6 +39,7 @@ export class Adapter {
         this.result = result;
         this.fails = fails;
         this.access = "method";
+        this.exclusive = false;
         this.inputs = [];
         this.values = [];
     }

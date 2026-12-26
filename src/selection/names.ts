@@ -8,6 +8,9 @@ export class Supplier implements ImplicitlyCopyable {
     readonly supported: boolean;
     access: string;
     instance: boolean;
+    exclusive: boolean;
+    owner: string;
+    omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
         this.id = id;
         this.name = name;
@@ -16,6 +19,9 @@ export class Supplier implements ImplicitlyCopyable {
         this.supported = supported;
         this.access = "method";
         this.instance = false;
+        this.exclusive = false;
+        this.owner = "";
+        this.omitted = 0;
     }
 }
 

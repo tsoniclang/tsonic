@@ -94,6 +94,12 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     let cleanup: string[] = [];
     let before: string[] = [];
     prepare(row, inputs, before);
+    if (row.exclusive) {
+        before.add(`receiver = ${inputs[0]};`);
+        before.add("loaded = true;");
+        inputs[0] = "receiver";
+        cleanup.add("if (loaded) a0.Set(Managed.Wrap(receiver));");
+    }
     for (const number of row.values) inputs.add(`${number}U`);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
@@ -109,6 +115,10 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     const statement = result === "void" ? expression : "return " + expression;
     lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
+    if (row.exclusive) {
+        lines.add(`        ${row.inputs[0].spelling} receiver = default;`);
+        lines.add("        bool loaded = false;");
+    }
     if (cleanup.count !== 0 || row.fails) {
         lines.add("        try {");
         for (const action of before) lines.add("            " + action);

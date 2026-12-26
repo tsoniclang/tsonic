@@ -289,3 +289,24 @@ export function main(): void {
     assert.match(code, /\.@Append\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
 });
+
+test("assembly adapters close declaring type arguments and write changed value receivers back", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp receiver "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { List } from "System.Collections.Generic";
+import { SpinWait } from "System.Threading";
+export function main(): void {
+    const values = new List<int32>();
+    values.Add(42);
+    if (values.Count !== 1) throw new Error("constructed receiver");
+    let state = new SpinWait();
+    const previous = state;
+    state.SpinOnce();
+    if (previous.Count !== 0 || state.Count !== 1) throw new Error("value writeback");
+}
+`);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
+});

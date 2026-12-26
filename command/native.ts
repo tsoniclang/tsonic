@@ -22,12 +22,13 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
     const array = link.result.startsWith("array:");
     const create = link.name === ".ctor";
     const member = property ? row.name : link.name;
-    const name = qualified(create ? link.owner : link.instance ? member : link.owner + "." + member);
-    const supported = name !== null && !link.exclusive && (array || link.method !== 0 || link.field !== 0) &&
-        link.defaults === 0 && link.outputs.count === 0;
-    const prefix = create ? "new global::" : link.instance ? "" : "global::";
-    let supplier = new Supplier(row.id, prefix + (name ?? ""), link.assembly, link.signature, supported);
+    const name = create ? "" : qualified(member);
+    const supported = name !== null && (array || link.method !== 0 || link.field !== 0) && link.outputs.count === 0;
+    let supplier = new Supplier(row.id, name ?? "", link.assembly, link.signature, supported);
     supplier.instance = link.instance;
+    supplier.exclusive = link.exclusive;
+    supplier.owner = link.owner;
+    supplier.omitted = link.defaults;
     supplier.access = array ? link.result : create ? "constructor" : link.access;
     names.suppliers.add(supplier);
 }
