@@ -2,7 +2,6 @@
 // tree never contains a second copy of the shared grammar.
 import { readFile, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { commandSources } from "./command-package.mjs";
 
 const instance = "tsonic";
 const start = "frontend/patterns/start.ts";
@@ -22,6 +21,7 @@ export function patternMistake(text: string, flags: string): string | null {
 const read = file => readFile(new URL("../platform/" + file, import.meta.url), "utf8");
 
 async function sourcesOfReader() {
+    const { commandSources } = await import("./command-package.mjs");
     const files = await commandSources();
     for (const name of ["choice", "core", "input", "list", "names", "strings", "unicode", "utf8", "words"]) {
         const path = "frontend/platform/" + name + ".ts";
@@ -122,7 +122,12 @@ export async function stageRuntime(api, output) {
     });
     await patternReader(api, output);
     const root = await readFile(new URL("lib.rs", original), "utf8");
-    await writeFile(join(output, "lib.rs"), root + `
+    await writeFile(join(output, "lib.rs"), stagedRoot(root));
+}
+
+// The archive checker uses the same root without loading the compiler.
+export function stagedRoot(root) {
+    return root + `
 #[cfg(not(test))]
 #[path = "text/pattern_create.rs"]
 mod pattern_create;
@@ -132,5 +137,5 @@ include!("pattern_reader.rs");
 pub fn create_pattern(text: &Text, flags: &Text, site: &'static str) -> Result<pattern::RegExp, Failure> {
     pattern_create::checked(text, flags, site, pattern_mistake)
 }
-`);
+`;
 }

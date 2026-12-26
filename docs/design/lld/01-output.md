@@ -481,7 +481,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `pattern`, `pattern_steps`, `pattern_search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
 | `pattern_matches` | the sequence of `findAll` | `pattern`, `sequence` |
 | `pattern_create` | `new RegExp` | `pattern`, `pattern_reader` |
-| `pattern_reader` | the reader of patterns of the shared compiler, compiled by this backend. `scripts/pattern-reader.mjs` writes it into the crate that is built, and it is no file of `src`. | the crate itself |
+| `pattern_reader` | This backend compiles the shared pattern reader into the only added file, `pattern_reader.rs`. The build and archive checker use the same pure function `stagedRoot` in `scripts/pattern-reader.mjs` to derive the exact staged `lib.rs` from its source. All other Rust sources and `Cargo.toml` stay byte-identical. | the crate itself |
 | `block` | `Block`: a block with one owner that a loan can point into | |
 | `releases` | planned release trait, recursive steps | `block`, `fault` |
 | `atomic` | native integer and boolean atomics, sequentially consistent load and store | |
