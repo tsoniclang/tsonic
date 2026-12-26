@@ -16,7 +16,7 @@ export function fieldAt(program: Program, type: TypeId, position: uint32): Field
 
 export function platformOwner(program: Program, type: TypeId): boolean {
     const row = program.rows.classLayout(type);
-    if (row === null || row.form.device || row.form.reference || row.fields.count !== 0) return false;
+    if (row === null || row.form.device || row.form.reference) return false;
     const category = row.form.category;
     return category !== null && category.called("owner") && !program.copies(type);
 }

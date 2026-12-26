@@ -1,10 +1,11 @@
 import type { Program } from "@program/rows/program";
-import { kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
+import { kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { nativeHandle, platformOwner } from "../layout/class.js";
+import { direct } from "./generic.js";
 import { identifier } from "./names.js";
-import { plainType, foreignType } from "../layout/shape.js";
+import { armType, managedType, clrHandle, plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag, absence } from "../layout/union.js";
 import { Type } from "../tree/type.js";
@@ -29,7 +30,15 @@ function ownerName(program: Program, layout: Layout, id: TypeId): string | null 
     const row = program.rows.classLayout(id);
     if (row === null || !identifier(row.name)) return null;
     const owner = layout.nativeModules.get(program.site(row.origin).module.position);
-    return owner === null ? null : `global::${owner}.@${row.name}`;
+    if (owner === null) return null;
+    const name = `${owner}.@${row.name}`;
+    let types: string[] = [];
+    for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
+        const item = armType(program, program.types.argument(id, i));
+        if (item.storage() || item.view || item.keyword === "void") return null;
+        types.add(item.keyword);
+    }
+    return types.count === 0 ? name : `${name}<${types.join(", ")}>`;
 }
 
 function array(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
@@ -56,20 +65,27 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         if (owner === null || type === null) return null;
         return new Transport(access.read() ? new Type("UnionLoan") : type, foreignType(), armTag(program, actual), owner);
     }
-    const scalar = transport(program, actual);
+    const plain = transport(program, actual);
+    const other = plain === null ? direct(program, layout, actual, access) : null;
+    const scalar = other === null ? plain : other.type;
     if (scalar === null || scalar.keyword === "void") return null;
     const type = layout.select(program, id);
     if (type === null) return null;
-    const name = scalar.keyword === "Text" ? "System.String" : "System.Nullable\u00601<" + metadata(scalar) + ">";
+    const name = scalar.keyword === "Text" ? "System.String" : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
     return new Transport(access.read() ? new Type("UnionLoan") : type, scalar, armTag(program, actual), name);
 }
 
 function span(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (access.owned()) return null;
     const scalar = transport(program, program.types.argument(id, 0));
-    if (scalar === null || scalar.keyword === "Text" || scalar.keyword === "void") return null;
+    if (scalar === null || (scalar.keyword === "Text" && access.mutable()) || scalar.keyword === "void") return null;
     const type = layout.select(program, id);
     if (type === null) return null;
+    if (scalar.keyword === "Text") {
+        let texts = new Transport(type, scalar, 0, "System.String[]");
+        texts.conversion = "TextArrays";
+        return texts;
+    }
     const name = access.mutable() ? "Span" : "ReadOnlySpan";
     let part = new Transport(type, scalar, 0, "System." + name + "\u00601<" + metadata(scalar) + ">");
     part.conversion = name;
@@ -78,6 +94,13 @@ function span(program: Program, layout: mut<Layout>, id: TypeId, access: Passing
 
 export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (program.types.kind(id).same(kindList)) return array(program, layout, id, access);
+    if (program.types.kind(id).same(kindUnknown) || clrHandle(program, id)) {
+        const name = program.types.kind(id).same(kindUnknown) ? "object?" : ownerName(program, layout, id);
+        if (name === null) return null;
+        let field = new Transport(managedType(), managedType(), 0, name);
+        field.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
+        return field;
+    }
     if (nativeHandle(program, id)) {
         const value = layout.select(program, id);
         if (value === null) return null;

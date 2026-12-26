@@ -256,7 +256,7 @@ export function handleType(program: Program, type: TypeId): Type | null {
 export function clrHandle(program: Program, id: TypeId): boolean {
     const row = program.rows.classLayout(id);
     if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
-    return program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
+    return program.types.argumentCount(id) === 0 || program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
 }
 
 export function managedType(): Type {

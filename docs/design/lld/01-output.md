@@ -142,6 +142,7 @@ this list against the checkout in both directions.
         union.ts
         view.ts
       printer/
+        callback.ts
         projection.ts
         publication.ts
         async.ts

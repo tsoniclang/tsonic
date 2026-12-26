@@ -65,8 +65,8 @@ export function qualified(name: string): string | null {
 }
 
 
-export function supply(names: mut<OutputNames>, row: External, owner: string, path: string, absolute: boolean): void {
+export function supply(names: mut<OutputNames>, row: External, owner: string, path: string, member: string): void {
     names.owners.set(row.module.position, owner);
-    const target = (absolute ? "global::" : "") + owner + "." + className(row.name);
-    names.suppliers.add(new Supplier(row.rules.id, target, path, null, identifier(row.name)));
+    const target = owner + "." + className(member);
+    names.suppliers.add(new Supplier(row.rules.id, target, path, null, identifier(member)));
 }

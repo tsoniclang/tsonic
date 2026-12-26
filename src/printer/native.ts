@@ -10,6 +10,7 @@ export function converted(input: Transport, name: string): string {
     if (input.type.block) return `${input.conversion}.Export(${name})`;
     if (keyword === "Managed" && input.armIndex === 0) return `((${input.spelling})${name}.Value!)`;
     if (keyword === "Foreign" && input.armIndex === 0) return `${name}.As<${input.native}>()`;
+    if (input.type.view && input.conversion === "TextArrays") return `TextArrays.Export(${name})`;
     if (input.type.view) return `${name}.${input.conversion}()`;
     if (input.armIndex === 0) return keyword === "Text" ? `Text.Export(${name})` : input.conversion + name;
     const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
@@ -63,6 +64,15 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
     for (const input of row.inputs) if (transfer(input)) any = true;
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
+        const callback = input.callback;
+        if (callback !== null) {
+            const own = input.retained;
+            const binding = own ? `a${i}.Take()` : `a${i}`;
+            const prefix = own ? "" : "using ";
+            before.add(`${prefix}var cb${i} = new Callback${callback}(${binding}, ${own});`);
+            inputs.add(`new ${input.native}(cb${i}.Invoke)`);
+            continue;
+        }
         const expression = converted(input, `a${i}`);
         if (!any || input.conversion === "ref ") inputs.add(expression);
         else {

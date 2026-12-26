@@ -1,5 +1,5 @@
 import type { ExternalKey } from "@core/storage/key";
-import { supply, qualified } from "./selection/names.js";
+import { supply, qualified, identifier } from "./selection/names.js";
 import { Id } from "@base/identity/id";
 import { invalidRange, isUint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
@@ -22,16 +22,26 @@ export function emitCSharp(program: Program, options: CSharpOptions): CSharpEmis
     return emitProject(program, options, selected);
 }
 
-// Bind one independently supplied module for an API consumer. A relative
-// owner lives beside the generated module. The command uses global owners.
-export function supplySource(program: Program, options: mut<CSharpOptions>, module: uint32, owner: string, source: string): void {
-    if (!isUint32(module) || module >= program.rows.modules.count()) invalidRange("Invalid module");
-    const path = qualified(owner);
-    if (path === null) invalidRange("Invalid owner");
+// External IDs, including those of described libraries, are independent
+// of the spelling used by the source author.
+export function externalIds(program: Program): string[] {
+    let result: string[] = [];
     let seen = new Set<string>();
     for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
         const row = program.rows.externals.at(new Id<ExternalKey>(i));
-        if (row.module.position !== module || row.rules.described || !seen.add(row.rules.id)) continue;
-        supply(options.names, row, path, source, false);
+        if (seen.add(row.rules.id)) result.add(row.rules.id);
     }
+    return move(result);
+}
+
+export function supplySource(program: Program, options: mut<CSharpOptions>, key: string, owner: string, member: string): void {
+    const path = qualified(owner);
+    if (path === null || !identifier(member)) invalidRange("Invalid source binding");
+    for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
+        const row = program.rows.externals.at(new Id<ExternalKey>(i));
+        if (row.rules.id !== key) continue;
+        supply(options.names, row, path, owner + ".cs", member);
+        return;
+    }
+    invalidRange("Unknown external ID");
 }

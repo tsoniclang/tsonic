@@ -11,6 +11,8 @@ export class Transport implements ImplicitlyCopyable {
     spelling: string;
     conversion: string;
     extent: uint32 | null;
+    callback: uint32 | null;
+    retained: boolean;
 
     constructor(type: Type, scalar: Type, armIndex: uint32, native: string) {
         this.type = type;
@@ -21,6 +23,8 @@ export class Transport implements ImplicitlyCopyable {
         this.mode = "";
         this.conversion = "";
         this.extent = null;
+        this.callback = null;
+        this.retained = false;
     }
 }
 

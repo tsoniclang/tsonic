@@ -4,7 +4,9 @@ namespace Tsonic.Generated;
 
 internal static class TextArrays
 {
-    internal static string[] Export(ListBlock<Text, TextItems> source)
+    internal static string[] Export(ListBlock<Text, TextItems> source) => Export(source.Part());
+
+    internal static string[] Export(Slice<Text> source)
     {
         var result = new string[checked((int)source.Count())];
         for (uint i = 0; i < result.Length; i++) result[i] = Text.Export(source.At(i));

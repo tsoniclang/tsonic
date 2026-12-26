@@ -111,3 +111,36 @@ internal readonly unsafe partial struct UnionLoan
         }
     }
 }
+
+// A provider can unregister inside the callback. Detach at once but
+// keep the environment until the active invocation has returned.
+internal abstract class CallbackOwner(Binding value, bool owns) : System.IDisposable
+{
+    private readonly int thread = System.Environment.CurrentManagedThreadId;
+    protected Binding binding = value;
+    private int active;
+    private bool detached;
+
+    private void CheckThread()
+    {
+        if (thread != System.Environment.CurrentManagedThreadId)
+            throw new System.InvalidOperationException("Callback requires the program thread");
+    }
+    protected void Enter()
+    {
+        CheckThread();
+        if (detached) throw new System.ObjectDisposedException("Callback");
+        checked { active++; }
+    }
+    protected void Leave()
+    {
+        if (--active == 0 && detached && owns) binding.End();
+    }
+    public void Dispose()
+    {
+        CheckThread();
+        if (detached) return;
+        detached = true;
+        if (active == 0 && owns) binding.End();
+    }
+}

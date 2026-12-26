@@ -34,6 +34,7 @@ internal static class CaseProvider
     internal static int abs(int value) => Math.Abs(value);
     internal static bool abs(bool value) => value;
     internal static int size(string path) => path.Length;
+    internal static string join(string[] items) => string.Join("/", items);
     internal static int mode(string name) => name switch {
         "r" => 1, "w" => 2, _ => throw new Exception("unknown mode")
     };
@@ -42,4 +43,72 @@ internal static class CaseProvider
     internal static T first<T,U>(T value, U other) => value;
     internal static void writeUnknown(string key, object? value) => values[key] = value;
     internal static object? readUnknown(string key) => values.GetValueOrDefault(key);
+
+    internal sealed class B(int n = 3)
+    {
+        internal int value() => n;
+    }
+    internal sealed class A {}
+    internal static int add(A left, B right) => 2 + right.value();
+    internal sealed class Port(long address = 0)
+    {
+        internal long raw(int offset) => address + offset;
+    }
+    internal sealed class Stats(string path) : IDisposable
+    {
+        internal double size() => path.Length;
+        internal double time(string zone) => zone.Length;
+        public void Dispose() {}
+    }
+    internal sealed class S(int n)
+    {
+        internal int get() => n;
+        internal T get<T>() => (T)(object)n;
+    }
+    internal sealed class Cell
+    {
+        internal T get<T>(T input) => input;
+    }
+    internal sealed class Deque<T> : IDisposable where T : unmanaged
+    {
+        private readonly Stack<T> items = new();
+        internal uint count() => (uint)items.Count;
+        internal void push(T item) => items.Push(item);
+        internal T? pop() => items.TryPop(out var item) ? item : null;
+        public void Dispose() => items.Clear();
+    }
+    internal sealed class Conn : IDisposable
+    {
+        private bool active = true;
+        internal void go()
+        {
+            if (!active) throw new Exception("closed");
+            record(1);
+        }
+        internal void close()
+        {
+            if (!active) throw new Exception("closed twice");
+            active = false;
+            record(10);
+        }
+        public void Dispose() => active = false;
+    }
+
+    private static Func<int>? saved;
+    internal static int apply(Func<int> call) => call();
+    internal static void twice(Action call) { call(); call(); }
+    internal static string[] map(string[] items, Func<string,string> callback) => Array.ConvertAll(items, x => callback(x));
+    internal static void keep(Func<int> call)
+    {
+        var previous = saved;
+        saved = call;
+        (previous?.Target as IDisposable)?.Dispose();
+    }
+    internal static int callKept()
+    {
+        var call = saved ?? throw new InvalidOperationException();
+        saved = null;
+        try { return call(); }
+        finally { (call.Target as IDisposable)?.Dispose(); }
+    }
 }

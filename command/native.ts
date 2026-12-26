@@ -86,7 +86,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
             return false;
         }
-        supply(names, row, owner, path, true);
+        supply(names, row, "global::" + owner, path, row.name);
         output.uses(path);
     }
     return true;

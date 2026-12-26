@@ -477,3 +477,18 @@ Func<long> reports cumulative idle nanoseconds of this dispatcher.
 Accumulate monotonic ticks around Monitor.Wait alone and convert the
 total using the clock frequency. Queue processing and handler execution
 do not count as idle.
+
+The API exposes the program's distinct external IDs. Bind one by ID to
+a validated provider and member, even when a described declaration gives
+the operation a different local name. A file handle with no type arguments
+uses a managed root. A noncopyable platform owner can have private
+representation fields. They are owned by its IDisposable provider.
+A borrowed text slice crosses as an independent array of strings.
+
+For supported synchronous file callbacks, generate a delegate target
+whose method enters the same dispatch table as a source invocation.
+Check the calling thread. An immediate target borrows the environment
+and detaches as the adapter exits. A delayed target takes the owned
+environment. Its provider detaches it through IDisposable. Release the
+environment only after the final active invocation returns. No assembly
+callback gains permission from a file provider's contract.

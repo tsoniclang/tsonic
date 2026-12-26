@@ -1,3 +1,4 @@
+import { callbacks } from "./callback.js";
 import { activation } from "./async.js";
 import { quoted } from "./words.js";
 import { attributes } from "./attribute.js";
@@ -100,6 +101,7 @@ export function printModule(tree: Tree): string {
     for (const end of tree.environments) work(lines, end, true);
     for (const end of tree.steps) work(lines, end, false);
     for (const row of tree.adapters) adapter(lines, row);
+    callbacks(lines, tree);
     for (const row of tree.dispatches) dispatch(lines, row);
     for (const row of tree.methods) method(lines, row);
     lines.add("}");

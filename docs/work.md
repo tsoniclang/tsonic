@@ -447,3 +447,8 @@ provider state. The first boundary group passed 43 of 44 calls, 41 of
 handles, controlled callbacks or sequence transport.
 
 C# has no GPU support. No device provider or hardware test slice is planned.
+
+After binding by external ID, 75/90 boundary calls passed on the SDK.
+45/47 additional boundary sources compiled. The shared timer cases also
+passed after rebinding. The remaining 15 calls require more complete
+native callback, record, interface and sequence adapters.

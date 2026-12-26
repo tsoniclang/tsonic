@@ -29,10 +29,11 @@ export function adapter(api) {
         options.identity = "case";
         options.internalOnly = internalOnly;
         if (existsSync(reader)) options.reader = readFileSync(reader, "utf8").split(/\r?\n/).filter(Boolean);
-        api.programModules(program).forEach(({ module }, position) => {
-            if (["boundary","turn","files","g","lib","native","native.ts","entry"].includes(module))
-                api.supplySource(program, options, position, "CaseProvider", "CaseProvider.cs");
-        });
+        for (const id of api.externalIds(program)) {
+            if (!id.startsWith("boundary#") && id !== "turn#later") continue;
+            const name = id.split("#")[1].split("(")[0].split(".").at(-1);
+            api.supplySource(program, options, id, "CaseProvider", name);
+        }
         for (const position of positions) api.selectEntry(options, position);
         return api.emitCSharp(program, options);
     }
