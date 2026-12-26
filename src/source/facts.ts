@@ -2,7 +2,7 @@
 import { numberEnd } from "../base/text/digits.js";
 import { SourceText } from "../platform/text.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
-import { validLabel } from "../platform/strings.js";
+import { findUnits, sliceUnits, unitLength, validLabel } from "../platform/strings.js";
 
 // Replacing a location also invalidates facts about its contents.
 class Write implements ImplicitlyCopyable {
@@ -247,7 +247,61 @@ export class DeviceFact implements ImplicitlyCopyable {
     forOperation(): boolean { return this.name !== "encoded"; }
 }
 
-export type Fact = DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+class AttributePlace implements ImplicitlyCopyable {
+    readonly name: string;
+
+    constructor(name: string) { this.name = name; }
+    same(other: AttributePlace): boolean { return this.name === other.name; }
+}
+
+export type { AttributePlace };
+export const attrFunction = new AttributePlace("function");
+export const attrClass = new AttributePlace("class");
+export const attrRecord = new AttributePlace("record");
+export const attrMethod = new AttributePlace("method");
+export const attrField = new AttributePlace("field");
+export const attrConstructor = new AttributePlace("constructor");
+export const attrParameter = new AttributePlace("parameter");
+
+function destination(value: string): AttributePlace | null {
+    if (value === attrFunction.name) return attrFunction;
+    if (value === attrClass.name) return attrClass;
+    if (value === attrRecord.name) return attrRecord;
+    if (value === attrMethod.name) return attrMethod;
+    if (value === attrField.name) return attrField;
+    if (value === attrConstructor.name) return attrConstructor;
+    return value === attrParameter.name ? attrParameter : null;
+}
+
+export class MarkerFact implements ImplicitlyCopyable {
+    readonly key: string;
+    readonly value: string;
+    readonly field: string;
+    readonly place: AttributePlace | null;
+
+    constructor(key: string, value: string, field: string) {
+        this.key = key;
+        this.value = value;
+        this.field = field;
+        this.place = key === "markerSite" ? destination(value) : null;
+    }
+}
+
+function markerFact(name: string, value: string): MarkerFact | null {
+    if (name === "markerRepeatable") return truthNamed(value) === null ? null : new MarkerFact(name, value, "");
+    if (name === "markerSite") return destination(value) === null ? null : new MarkerFact(name, value, "");
+    const colon = findUnits(value, ":", 0);
+    if (colon === null || colon === 0) return null;
+    const field = sliceUnits(value, 0, colon);
+    const kind = sliceUnits(value, colon + 1, unitLength(value));
+    if (field === null || kind === null || !validLabel(field)) return null;
+    if (kind === "string" || kind === "boolean" || kind === "int8" || kind === "int16" || kind === "int32" || kind === "int64"
+        || kind === "uint8" || kind === "uint16" || kind === "uint32" || kind === "uint64" || kind === "float16" || kind === "bfloat16"
+        || kind === "float32" || kind === "float64") return new MarkerFact(name, kind, field);
+    return null;
+}
+
+export type Fact = MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -274,7 +328,7 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
-    if (is<DeviceFact>(fact)) return subject.same(subjectWhole);
+    if (is<DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
     if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
@@ -287,6 +341,7 @@ export function fits(subject: Subject, fact: Fact): boolean {
 
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
+    if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") return markerFact(name, value);
     if (name === "device" || name === "encoded" || name === "devicePlace") {
         return truthNamed(value) === null ? null : new DeviceFact(name, value);
     }
@@ -340,6 +395,10 @@ export function threadNamed(place: string, position: uint32): ThreadFact | null 
 
 // Two rows of one kind about one subject contradict each other or repeat themselves. Only values, conditions and the times of calls can be several.
 export function sameKind(first: Fact, second: Fact): boolean {
+    if (is<MarkerFact>(first)) {
+        if (!is<MarkerFact>(second) || first.key !== second.key) return false;
+        return first.key === "markerSite" ? first.value === second.value : first.field === second.field;
+    }
     if (is<DeviceFact>(first)) return is<DeviceFact>(second) && first.name === second.name;
     if (is<Fails>(first)) return is<Fails>(second);
     if (is<Ends>(first)) return is<Ends>(second);

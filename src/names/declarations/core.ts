@@ -15,6 +15,25 @@ class Operation implements ImplicitlyCopyable {
     same(other: Operation): boolean { return this.name === other.name; }
 }
 
+const directive = new Operation("attr");
+class CoreMarker implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly index: uint32;
+
+    constructor(name: string, index: uint32) {
+        this.name = name;
+        this.index = index;
+    }
+
+    same(other: CoreMarker): boolean { return this.index === other.index; }
+}
+
+export type { CoreMarker };
+export const attrInline = new CoreMarker("inline", 0);
+export const attrAlign = new CoreMarker("align", 1);
+export const attrCname = new CoreMarker("cname", 2);
+export const attrDeprecated = new CoreMarker("deprecated", 3);
+
 const comptimeOperation = new Operation("comptime");
 const codeOperation = new Operation("code");
 const overflowScope = new Operation("checked");
@@ -53,7 +72,7 @@ const referenceDecorator = new Decoration("reference");
 const dropDecorator = new Decoration("drop");
 const finishDecorator = new Decoration("finish");
 
-type Meaning = NumericDomain | Library | TransferCapability | PlainCapability | ThreadCapability | Operation | Qualifier | Decoration;
+type Meaning = NumericDomain | Library | TransferCapability | PlainCapability | ThreadCapability | Operation | Qualifier | Decoration | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
 
 export class CoreDeclaration implements ImplicitlyCopyable {
@@ -99,6 +118,13 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return is<Operation>(meaning) && meaning.same(expected);
     }
 
+    isDirective(): boolean { return this.operation(directive); }
+
+    marker(): CoreMarker | null {
+        const meaning = this.meaning;
+        return is<CoreMarker>(meaning) ? meaning : null;
+    }
+
     isComptimeOperation(): boolean { return this.operation(comptimeOperation); }
     // `code`, which makes a function from a text.
     isCodeOperation(): boolean { return this.operation(codeOperation); }
@@ -138,7 +164,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
 export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
-    if (is<Decoration>(meaning)) return null;
+    if (is<Decoration | CoreMarker>(meaning)) return null;
     if (is<Operation>(meaning) && !meaning.same(comptimeOperation)) return null;
     return binding;
 }
@@ -154,6 +180,7 @@ function spelling(meaning: Meaning): string {
     if (is<NumericDomain>(meaning)) return meaning.name;
     if (is<Library>(meaning)) return meaning.name;
     if (is<Operation>(meaning)) return meaning.name;
+    if (is<CoreMarker>(meaning)) return meaning.name;
     if (is<Qualifier>(meaning)) return meaning.name;
     if (is<Decoration>(meaning)) return meaning.name;
     if (is<TransferCapability>(meaning)) return meaning.name;
@@ -226,6 +253,15 @@ export class CoreCatalog {
         this.declare(textMembers);
         this.declare(sendable);
         this.declare(shareable);
+        this.markers();
+    }
+
+    private markers(this: mut<CoreCatalog>): void {
+        this.declare(directive);
+        this.declare(attrInline);
+        this.declare(attrAlign);
+        this.declare(attrCname);
+        this.declare(attrDeprecated);
     }
 
     private declare(this: mut<CoreCatalog>, meaning: Meaning): void {
