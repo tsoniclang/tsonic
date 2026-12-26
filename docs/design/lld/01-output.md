@@ -81,8 +81,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         adapters/             calling the runtime and native code
           apply.ts              calls of functions of the runtime (not written yet)
           callback.ts           ordinary native callback, with the selected Fn bound
+          conversion.ts         shared native element, tuple and range conversions
           entry.ts              bind the lifetimes of public results
-          foreign.ts            native calls and nested element, tuple and range conversions
+          foreign.ts            native calls and callback selection
           kernel.ts             submissions and the values of captures (not written yet)
           plain.ts              a declared function or a native one as a function value
         control/              control flow and suspension

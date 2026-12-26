@@ -177,3 +177,29 @@ test("a native callback with a propagation contract returns its failure unchange
     assert.match(root, /function\.environment\(\)\) \}\?/);
     assert.doesNotMatch(root, /map_err/);
 });
+
+test("a copied double reference is confined to the native call", () => {
+    const root = nativeExample("export declare function copied(n: int32): int32;",
+        "export function run(n: int32): int32 { return copied(n); }", "copied", ["ref-copy(copy)", "direct"], false);
+    assert.match(root, /native::copied\(&&/);
+});
+
+test("a native callback converts an owned vector on both sides of the call", () => {
+    const edge = input("edge", "export declare function apply(f: (v: owned<string[]>) => string[]): int32;");
+    const facts = { fails: true, reenters: true, thread: "program", requires: "nothing",
+        inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }] };
+    edge.named = [{ name: "apply", id: "edge#apply", facts }];
+    const entry = input("entry", 'import { apply } from "./edge"; export function run(): int32 { return apply((v: owned<string[]>): string[] => move(v)); }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkFunction(options, "edge#apply", "native::apply");
+    api.linkValue(options, "FnOnce(vec(string),vec(string))");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "failure", false);
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(root, /into_iter\(\)\.map.*Text::from.*\?\)\.into_iter\(\)\.map.*to_owned/);
+});
