@@ -75,3 +75,36 @@ test("rejected Rust crates keep their names and later cases still run", () => {
     assert.deepEqual(seen.at(-1), ["row-32", "row-33"]);
     assert.throws(() => groups(rows, () => { throw new Error("driver"); }), /driver/);
 });
+
+// The normal call runner selects only the entry points it invokes.
+// Select the other public entries too and compile them alongside their callers.
+test("public projections are emitted even when the client calls only their wrappers", async () => {
+    const { found } = await shared("comparison/judge.mjs");
+    const { compareCalls } = await shared("comparison/compare.mjs");
+    const publicCompiler = engine();
+    const remaining = new Set([
+        "public-scalar-origin-in-returned-view",
+        "owned-receiver-through-interface",
+        "public-function-input",
+        "public-text-borrow",
+        "public-unicode-field",
+        "public-async-change-before-wait",
+    ]);
+    const rows = [];
+    for (const { name, content } of await calledCases()) {
+        if (!remaining.has(content.name)) continue;
+        remaining.delete(content.name);
+        const { project, program, differences } = found(publicCompiler, content);
+        assert.deepEqual(differences, [], name);
+        const requested = content.accepted.map(call => ({ call }));
+        const output = await publicCompiler.emit(project, requested, program);
+        assert.equal(output.failed, undefined, name + " " + output.failed);
+        const entries = output.manifest.exports;
+        assert.deepEqual(entries.map(e => e.name).sort(), [...content.accepted].sort(), name);
+        rows.push({ name, calls: content.calls, output });
+    }
+    assert.deepEqual([...remaining], []);
+    const answers = runAll(rows);
+    assert.equal(answers.length, rows.length);
+    rows.forEach((row, i) => assert.deepEqual(compareCalls(row.calls, answers[i]), [], row.name));
+});

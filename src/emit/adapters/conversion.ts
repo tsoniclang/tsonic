@@ -178,7 +178,8 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
     let args = new IdList<Expression>();
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < rows.count; i += 1) {
-        const entry = rowAt(parts.items, parts.range ? 0 : i);
+        const position: uint32 = parts.range ? 0 : i;
+        const entry = rowAt(parts.items, position);
         const split = parts.range ? null : findUnits(entry, "=", 0);
         if (!parts.range && split === null) return null;
         const name = split === null ? (i === 0 ? "start" : "end") : sliceUnits(entry, 0, split);
