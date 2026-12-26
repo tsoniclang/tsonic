@@ -49,8 +49,10 @@ markers or nonempty arrays of markers. A name denotes an explicit class
 member, including `constructor`, a record field or a written function
 parameter. Reject an inherited or ambiguous member, a computed or repeated
 key, a spread, an empty directive or a marker that cannot apply. For an
-unknown name include the nearest spelling. Report ATTR02 at the bad name or
-marker and relate the first occurrence for a duplicate.
+unknown name include the nearest spelling if its edit distance is at most
+one third of the longer name. Otherwise give up to three available names.
+Report ATTR02 at the bad name or marker. Name the subject and the problem
+in the hint and relate the first occurrence for a duplicate.
 
 ## Markers
 
@@ -99,7 +101,8 @@ establishes a marker. Ordinary module and import checks apply.
 `AttributePlace` identifies the permitted destinations.
 `parameter(subject, position, marker)` indexes a core attribute by its
 written parameter number, starting at zero and excluding the receiver.
-A row carries `declaration`, `subject` (the origin of the function, class
+A row carries `label` (the written subject name, qualified for a member),
+`declaration`, `subject` (the origin of the function, class
 or field), `site` (the marker origin), `place`, `member` (the field name of
 a record or a parameter name), `parameter` (its written index or null),
 `marker` (core name or item id), `library` and `count` constant arguments.
