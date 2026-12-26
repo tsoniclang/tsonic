@@ -6,6 +6,8 @@ spec: ["GPU.md", "BOUNDARIES.md"]
 
 ## Prepare the project
 
+GPU execution is unavailable on macOS, including Apple silicon. Use a supported Linux host with a compatible GPU to run the examples.
+
 | 1. Platform | 2. Tsonic |
 | --- | --- |
 | Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |

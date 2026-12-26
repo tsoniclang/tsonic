@@ -17,7 +17,11 @@ Use the linked setup for your platform. Run `npm init -y` before installing Tson
 
 ### 1. Platform
 
-Use Linux x64 with glibc. Create a JavaScript project with [npm init](https://docs.npmjs.com/cli/v11/commands/npm-init/). Start in an empty folder with Node and npm installed. Skip the first command if you already have a package manifest.
+Use Linux x64 with glibc or an Apple silicon Mac. On the Mac use macOS 13.5 or later for the command because it runs under Node 26.13.1. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
+
+A compiled [Mojo program](../mojo/build.md) can run on macOS 11 or later if its linked libraries support that version. A JavaScript program running under Node still needs the system required by Node. See the [Mac differences for Node modules](../libraries/modules.md#apple-silicon). GPU execution is unavailable on macOS.
+
+Create a JavaScript project with [npm init](https://docs.npmjs.com/cli/v11/commands/npm-init/). Start in an empty folder with Node and npm installed. Skip the first command if you already have a package manifest.
 
 ```sh
 npm init -y

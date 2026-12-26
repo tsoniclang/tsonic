@@ -8,7 +8,11 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 
 Install [Mojo](https://mojolang.org/install/) in your development environment. The backend checks the installed version of Mojo. Use the version required by that backend in the environment where you run both compilers.
 
-Use Linux x64 with glibc. Check [Modular’s system requirements](https://mojolang.org/docs/requirements/) for the processor, operating system and developer tools.
+Use Linux x64 with glibc or [macOS on Apple silicon](../start/install.md). On the Mac install the Xcode Command Line Tools with `xcode-select --install` if missing. Use native arm64 Pixi and include `osx-arm64` in the workspace platforms. Resolve the environment on that platform and run the commands below there. For Tsonic 0.3.0 use Mojo 1.3.0. Keep the [native dependencies](libraries.md) of the imported libraries in that environment. The npm backend does not include the Mojo compiler.
+
+The native deployment minimum is macOS 11. A later SDK or dependency can raise the minimum for your executable. See [Node module differences](../libraries/modules.md#apple-silicon). GPU execution is unavailable on macOS.
+
+Check [Modular’s system requirements](https://mojolang.org/docs/requirements/) for the processor, operating system and developer tools.
 
 ### 1. Platform
 
@@ -16,7 +20,7 @@ Use [pixi init](https://pixi.sh/latest/reference/cli/pixi/init/) in an empty fol
 
 ```sh
 pixi init -c https://conda.modular.com/max/ -c conda-forge
-pixi add mojo
+pixi add "mojo==1.3.0"
 pixi run mojo --version
 ```
 

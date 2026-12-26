@@ -177,7 +177,7 @@ export function lastByte(): uint8 {
 
 ## Run a second program
 
-`execFile` takes the executable and a list of arguments. Here a child process runs the Linux program `/usr/bin/printf` and writes the amount followed by a line feed. The parent reads its output after it ends. A nonzero exit status is a result the parent needs to check.
+`execFile` takes the executable and a list of arguments. Here a child process runs the program `/usr/bin/printf` and writes the amount followed by a line feed. The parent reads its output after it ends. A nonzero exit status is a result the parent needs to check.
 
 ```ts {file="child.ts" prints="250\n"}
 import { execFile } from "node:child_process";
@@ -191,3 +191,13 @@ export async function main(): Task<void> {
     stdout().write(child.stdout);
 }
 ```
+
+## Apple silicon
+
+For [Mojo on macOS](../mojo/build.md), the same `node:` imports use the following host services. JavaScript uses the installed Node runtime.
+
+| Module | What changes on the Mac |
+| --- | --- |
+| `node:os` | Platform and architecture are `darwin` and `arm64`. Use the signal and error constants by name. CPU speed is zero when unavailable. |
+| `node:process` | There are no Linux cgroup limits. Constrained memory returns zero and available memory comes from the host. A mask query temporarily changes the process mask, so avoid it during concurrent file creation. |
+| `node:fs` | Folder watches use FSEvents and can combine changes. File watches use kqueue. After a watcher overflow, rescan and start a new watch. |
