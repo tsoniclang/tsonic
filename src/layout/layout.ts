@@ -13,7 +13,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
-import { blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -87,6 +87,11 @@ export class Layout {
             return sequence;
         }
         if (platformOwner(program, type)) return foreignType();
+        const localHandle = handleValue(program, type);
+        if (localHandle !== null) {
+            if (this.select(program, program.types.argument(type, 0)) === null) return null;
+            return localHandle;
+        }
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const name = aggregateType(program, type);

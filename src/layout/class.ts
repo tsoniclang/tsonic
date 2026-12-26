@@ -20,8 +20,15 @@ export function platformOwner(program: Program, type: TypeId): boolean {
     return category !== null && category.called("owner") && !program.copies(type);
 }
 
+export function nativeHandle(program: Program, type: TypeId): boolean {
+    const row = program.rows.classLayout(type);
+    if (row === null || row.form.device || row.form.reference || row.fields.count !== 0) return false;
+    const category = row.form.category;
+    return category !== null && category.called("handle") && program.copies(type);
+}
+
 export function ownStruct(program: Program, type: TypeId): boolean {
     const layout = program.rows.classLayout(type);
     if (layout === null) return program.rows.recordLayout(type) !== null;
-    return layout.form.external === null && !layout.form.device;
+    return layout.form.external === null && layout.form.category === null && !layout.form.device;
 }

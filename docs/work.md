@@ -36,7 +36,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, stronger alignment, native symbols and class-only destinations | 2 with reader integration before the first round |
-| 3 | Unfilled composite storage, pointers and allocator pairing | 3 |
+| 3 | Composite plain layouts requiring separate backing and provider integration | 3 |
 
 After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.
@@ -264,7 +264,7 @@ selection still excludes writable lists. Noncopyable platform owners with
 no declared fields use Foreign, including nullable returns. Borrowed inputs
 expect a class implementing IDisposable in the local native supplier.
 The adapter converts every input before detaching consumed provider handles.
-Member calls and owners defined only by another module still need adapters. The private platform type-check covers signatures only.
+Local receiver calls use the selected instance. Owners defined only by another module still need adapters. The private platform type-check covers signatures only.
 
 ### Command preparation in slices 9 and 10
 
@@ -277,3 +277,13 @@ TSONIC_CSHARP_INSTALL to the native install root for the installation case.
 For the JS bootstrap, TSONIC_CSHARP_RUNTIME points to the prepared runtime
 including its reader. With no override the bootstrap uses source runtime
 files and refuses dynamic patterns until prepared.
+
+### Memory and pointers
+
+The staged provider files live under providers. The installed-client fixtures
+combine them with the common sources named by TSONIC_LIBRARIES. Both
+packages still require common registration and validation. The current
+global class convention collides for two unrelated index modules linked
+without assembly aliases. Test them separately and together once alias
+support lands. Element layouts requiring separate backing still need a
+flat provider representation.

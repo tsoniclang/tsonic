@@ -15,6 +15,7 @@ function converted(input: Transport, index: uint32): string {
 }
 
 function returned(output: Transport, call: string, fails: boolean): string {
+    if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
     if (output.type.runner !== "") {
         const type = output.scalar.keyword;
         const convert = type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
@@ -62,6 +63,12 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
     }
 }
 
+function instance(name: string, inputs: string[]): string {
+    let args: string[] = [];
+    for (let i: uint32 = 1; i < inputs.count; i += 1) args.add(inputs[i]);
+    return `${inputs[0]}.${name}(${args.join(", ")})`;
+}
+
 export function adapter(lines: mut<string[]>, row: Adapter): void {
     let signature: string[] = [];
     let inputs: string[] = [];
@@ -76,7 +83,8 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         if (input.type.storage() && input.mode === "") cleanup.add(`a${i}.End();`);
     }
     const result = typeName(row.result.type);
-    const call = row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
+    const call = row.access === "instance" ? instance(row.name, inputs) :
+        row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
     const expression = returned(row.result, call, row.fails);
     const statement = result === "void" ? expression : "return " + expression;

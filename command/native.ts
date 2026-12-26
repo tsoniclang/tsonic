@@ -7,7 +7,7 @@ import { siteOf } from "@program/targets/refusal";
 import { rowAt } from "@platform/list";
 import type { Library } from "../libraries/describe";
 import type { Item, Link } from "../libraries/links";
-import { className } from "../libraries/native";
+import { className } from "../src/layout/platform";
 import { qualified, Supplier, type OutputNames } from "../src/selection/names";
 import type { Selection } from "../src/selection/modules";
 

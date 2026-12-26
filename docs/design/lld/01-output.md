@@ -133,6 +133,7 @@ this list against the checkout in both directions.
         environment.ts (not written yet)
         layout.ts
         loan.ts
+        platform.ts
         raising.ts (not written yet)
         release.ts (not written yet)
         shape.ts
@@ -347,6 +348,10 @@ this list against the checkout in both directions.
     providers/
       memory/
         memory.csproj
+        src/
+          index.cs
+      pointers/
+        pointers.csproj
         src/
           index.cs
     scripts/

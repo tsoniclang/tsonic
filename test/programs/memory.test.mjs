@@ -49,3 +49,24 @@ export function main(): void {
     throw new Error("failure");
 }`);
 });
+
+test("pointer offsets and allocator growth retain the initialized prefix", () => {
+    client("pointers",`import { pointer, Heap, AllocatedList, AllocatedBox } from "@tsonic/pointers";
+export function main(): void {
+    let values: int32[] = [3,4,5];
+    const p = unsafe(() => pointer<int32>(values.slice(0)));
+    const last = unsafe(() => p.offset(2));
+    unsafe(() => last.write(8));
+    const n = unsafe(() => last.offset(-1).read());
+    if (values[2] !== 8 || n !== 4) throw new Error("offset");
+    const heap = new Heap<int32>();
+    let items = unsafe(() => new AllocatedList<int32, Heap<int32>>(heap));
+    items.add(3);
+    items.add(7);
+    items.reserve(17);
+    if (items.slice()[1] !== 7 || items.pop() !== 7) throw new Error("growth");
+    let box = unsafe(() => new AllocatedBox<int32, Heap<int32>>(8, heap));
+    box.write(17);
+    if (box.read() !== 17) throw new Error("box");
+}`);
+});

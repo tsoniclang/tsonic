@@ -2,7 +2,7 @@ import type { Program } from "@program/rows/program";
 import { kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
-import { platformOwner } from "../layout/class.js";
+import { nativeHandle, platformOwner } from "../layout/class.js";
 import { identifier } from "./names.js";
 import { plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
@@ -78,6 +78,13 @@ function span(program: Program, layout: mut<Layout>, id: TypeId, access: Passing
 
 export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (program.types.kind(id).same(kindList)) return array(program, layout, id, access);
+    if (nativeHandle(program, id)) {
+        const value = layout.select(program, id);
+        if (value === null) return null;
+        let field = new Transport(value, value, 0, value.keyword);
+        field.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
+        return field;
+    }
     if (platformOwner(program, id)) {
         const owner = ownerName(program, layout, id);
         if (owner === null) return null;

@@ -125,6 +125,18 @@ with NativeMemory.Free on every exit. No package or function name selects
 the adapter. Reject layouts with managed or separate storage until they
 have a suitable plain boundary layout.
 
+Stage `providers/pointers/src/index.cs` with the shared declaration and
+rules. Its copyable handle is the supplier's closed nested value type.
+Pass the receiver first to the adapter and call the instance directly.
+Generic slice parameters and results carry `(nint, uint)` by value.
+A range carries only the loan. The generated adapter obtains the original
+native address and length without a copy, pin or signed narrowing.
+Offsets use the pointed-to element stride. The ordinary shared Heap,
+AllocatedList and AllocatedBox bodies own allocator identity and call order.
+The native heap allocates and frees through NativeMemory. Copy only the
+initialized prefix on growth. Never read or check raw pointer contents on
+behalf of the caller.
+
 Use typed unmanaged access where the layout permits it. Preserve the base,
 stride and required alignment of a pointer. Carry the allocating provider and
 context with the backing through transfer and growth. Release with the same

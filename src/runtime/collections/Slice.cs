@@ -25,6 +25,8 @@ internal readonly unsafe struct Slice<T> where T : unmanaged
 
     internal nint Start => (nint)data;
     internal static Slice<T> Restore(nint start, uint size) => new((T*)start, size);
+    internal (nint, uint) Range() => (Start, count);
+    internal static Slice<T> Restore((nint Address, uint Count) range) => Restore(range.Address, range.Count);
     internal uint Count() => count;
 
     // The Core Bound has run, or the index is statically valid.
