@@ -49,6 +49,9 @@ impl Answer for tsonic_runtime::Text {
         result
     }
 }
+impl<T: Answer> Answer for Option<T> {
+    fn json(&self) -> String { self.as_ref().map_or_else(|| String::from("null"), Answer::json) }
+}
 impl<T: Answer, const N: usize> Answer for [T; N] {
     fn json(&self) -> String { format!("[{}]", self.iter().map(Answer::json).collect::<Vec<_>>().join(",")) }
 }

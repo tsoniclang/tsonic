@@ -6,6 +6,7 @@ import type { Slot } from "@core/storage/slot";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
+import { onlyArm } from "../layout/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
@@ -36,7 +37,12 @@ export class OutputStructs {
 
     private add(this: mut<OutputStructs>, program: Program, type: TypeId): void {
         let id = type;
-        while (program.types.kind(id).same(kindList) || program.types.kind(id).same(kindArray)) id = program.types.argument(id, 0);
+        for (;;) {
+            const arm = onlyArm(program, id);
+            if (arm !== null) id = arm;
+            else if (program.types.kind(id).same(kindList) || program.types.kind(id).same(kindArray)) id = program.types.argument(id, 0);
+            else break;
+        }
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
         if (program.rows.fieldsOf(id) !== null) this.types.append(id);

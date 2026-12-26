@@ -1,13 +1,14 @@
 import { IdList } from "@base/identity/list";
 import type { Id } from "@base/identity/id";
-import { AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import { AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindBoolean } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
+import { onlyArm } from "../../layout/union.js";
 import { structPath } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
-import { type Expression, Filled, Initializer, ObjectValue, TextValue, Vector } from "../../tree/expression.js";
+import { type Expression, Filled, Initializer, ObjectValue, Optional, TextValue, Vector } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -23,6 +24,13 @@ export function constant(tree: mut<Tree>, program: Program, id: ConstantId): Id<
 }
 
 function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): Id<Expression> | null {
+    if (onlyArm(program, row.type) !== null) {
+        const part = program.rows.pool.at(row.components, 0);
+        if (is<AbsentConstant>(program.rows.constants.at(part))) return tree.expressions.add(new Optional(null));
+        const value = constant(tree, program, part);
+        if (value === null) return null;
+        return tree.expressions.add(new Optional(value));
+    }
     const fixed = program.types.kind(row.type).same(kindArray);
     if (!fixed && program.rows.fieldsOf(row.type) === null) return null;
     let values = new IdList<Expression>();
@@ -43,6 +51,7 @@ function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): I
 
 // Keep the sparse representation. A very large extent does not grow the source.
 export function zeros(tree: mut<Tree>, program: Program, type: TypeId, row: FilledConstant | null): Id<Expression> | null {
+    if (onlyArm(program, type) !== null) return tree.expressions.add(new Optional(null));
     const kind = program.types.kind(type);
     if (!kind.same(kindArray)) {
         if (!kind.numeric() && !kind.same(kindBoolean)) return null;

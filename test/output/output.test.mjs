@@ -201,3 +201,19 @@ test("fixed literals and zero fill preserve the extent without a Vec", () => {
     assert.match(code, /\[\(0u64 as i32\); 1024\]/);
     assert.doesNotMatch(code, /Vec<|vec!\[/);
 });
+
+test("nullable scalars use Option and test the discriminant before projection", () => {
+    const { project, diagnostic } = emit(`
+        function read(x: int32 | null): int32 {
+            if (x === null) return -1;
+            return x;
+        }
+        export function sum(n: int32): int32 {
+            return read(n) + read(null);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Option<i32>/);
+    assert.match(code, /\.is_(none|some)\(\)/);
+    assert.match(code, /\.as_ref\(\)\.unwrap\(\)/);
+});

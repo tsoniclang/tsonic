@@ -1,7 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import { Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -15,7 +15,19 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Filled>(row)) filled(out, tree, row);
+    if (is<Optional>(row)) {
+        const value = row.value;
+        if (value === null) out.text("None");
+        else {
+            out.text("Some(");
+            expression(out, tree, value);
+            out.text(")");
+        }
+    } else if (is<Payload>(row)) {
+        out.text("(*(");
+        expression(out, tree, row.owner);
+        out.text(row.write ? ").as_mut().unwrap())" : ").as_ref().unwrap())");
+    } else if (is<Filled>(row)) filled(out, tree, row);
     else if (is<Receiver>(row)) out.text("self");
     else if (is<Literal>(row)) out.text(numberText(row));
     else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
@@ -51,24 +63,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         expression(out, tree, row.right);
         out.text(")");
     } else {
-        if (is<Foreign>(row)) {
-            out.text("tsonic_runtime::native(|| ");
-            out.text(row.path);
-        } else if (is<Builtin>(row)) out.text(row.path);
-        else {
-            out.text("crate::");
-            out.text(row.module);
-            out.text("::");
-            out.text(row.name);
-        }
-        out.text("(");
-        for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-            if (i !== 0) out.text(", ");
-            expression(out, tree, tree.expressions.item(row.inputs, i));
-        }
-        out.text(")");
-        if (is<Foreign>(row)) out.text(")");
-        else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
+        invocation(out, tree, row, propagate);
     }
 }
 
@@ -136,7 +131,10 @@ function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
 function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     if (row.changes.count !== 0) out.text("{ let mut array = ");
     out.text("[");
+    const base = tree.expressions.at(row.value);
+    if (is<Optional>(base) || is<Filled>(base)) out.text("const { ");
     expression(out, tree, row.value);
+    if (is<Optional>(base) || is<Filled>(base)) out.text(" }");
     out.text("; ");
     out.text(decimal(row.count));
     out.text("]");
@@ -148,4 +146,25 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
         expression(out, tree, change.value);
     }
     if (row.changes.count !== 0) out.text("; array }");
+}
+
+function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
+    if (is<Foreign>(row)) {
+        out.text("tsonic_runtime::native(|| ");
+        out.text(row.path);
+    } else if (is<Builtin>(row)) out.text(row.path);
+    else {
+        out.text("crate::");
+        out.text(row.module);
+        out.text("::");
+        out.text(row.name);
+    }
+    out.text("(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        expression(out, tree, tree.expressions.item(row.inputs, i));
+    }
+    out.text(")");
+    if (is<Foreign>(row)) out.text(")");
+    else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
 }

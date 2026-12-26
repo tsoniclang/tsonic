@@ -53,7 +53,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         size.ts               which inputs of an async function go down as an address (not written yet)
         step.ts               which types are released by steps (not written yet)
         thread.ts             how the owners of a Shared are counted (not written yet)
-        union.ts              when a union is an Option, and the arms of its enum (not written yet)
+        union.ts              when a union is an Option, and the arms of its enum
         view.ts               the classes behind each interface (not written yet)
       selection/              what is emitted, into which file, under which name
         arguments.ts          native class arguments, release plans and bounds at the use (not written yet)
@@ -134,7 +134,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           place.ts              a place as an expression of Rust
           shared.ts             Shared, Weak, Atomic, Mutex (not written yet)
           text.ts               texts from parts, operations on texts
-          union.ts              tests of an arm, a value in a wider union (not written yet)
+          union.ts              tests of an arm, a value in a wider union
           unknown.ts            operations of Unknown (not written yet)
           view.ts               interface values (not written yet)
       project/                from modules to files

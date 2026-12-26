@@ -4,9 +4,9 @@ import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindError, kindList, kindString } from "@types/domains/domains";
+import { kindUnion, kindArray, kindError, kindList, kindString } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { Address, Method, Cloned } from "../../tree/expression.js";
+import { Address, Method, Cloned, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -18,7 +18,6 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const variable = place(tree, frame, program, code, new Access(row.place, write));
     if (variable === null) return null;
     if (is<Write>(row)) {
-        if (row.view !== null) return null;
         const value = taken(tree, frame, program, row.value);
         if (value === null) return null;
         const path = code.body.rows.places.at(row.place);
@@ -35,10 +34,19 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }
     const kind = program.types.kind(path.type);
-    if (is<Copy>(row) && (kind.same(kindString) || kind.same(kindError) || kind.same(kindList) || kind.same(kindArray) || program.rows.fieldsOf(path.type) !== null)) {
+    if (is<Copy>(row) && (kind.same(kindString) || kind.same(kindError) || kind.same(kindList) || kind.same(kindArray) || kind.same(kindUnion) || program.rows.fieldsOf(path.type) !== null)) {
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     const root = path.root;
+    const selected = tree.expressions.at(variable);
+    if (is<Move>(row) && is<Payload>(selected)) {
+        let owner = selected.owner;
+        if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
+            const pointer = tree.expressions.add(new Address(owner, false, false));
+            owner = tree.expressions.add(new Method(pointer, "read"));
+        }
+        return new Assign(result, tree.expressions.add(new Method(owner, "unwrap")));
+    }
     if (is<Move>(row) && is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
         const address = tree.expressions.add(new Address(variable, false, false));
         return new Assign(result, tree.expressions.add(new Method(address, "read")));

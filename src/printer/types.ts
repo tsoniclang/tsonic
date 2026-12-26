@@ -17,7 +17,7 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     }
     out.text(type.name);
     if (inner === null) return;
-    const generic = type.name === "Vec";
+    const generic = type.name === "Vec" || type.name === "Option";
     out.text(generic ? "<" : " ");
     printType(out, tree, tree.types.at(inner));
     if (generic) out.text(">");

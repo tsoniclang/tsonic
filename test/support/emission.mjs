@@ -25,6 +25,7 @@ function literal(value, type) {
     if (loan) return loan[1] + literal(value, loan[2]);
     if (type === "tsonic_runtime::Text") return "tsonic_runtime::Text::literal(" + string(value) + ")";
     if (type === "bool") return String(value);
+    if (type.startsWith("Option<")) return value === null ? "None" : "Some(" + literal(value, type.slice(7, -1)) + ")";
     const fixed = type.match(/^\[(.+); (\d+)\]$/);
     if (fixed) {
         assert.equal(value.length, Number(fixed[2]));
