@@ -1,25 +1,27 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { resultOf } from "../../core/bodies/inputs.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { Fillers } from "../../core/bodies/fillers.js";
-import { ClosureBuild } from "../../core/operations/build.js";
+import { Leave, ReturnExit } from "../../core/operations/control.js";
+import { Begin, ClosureBuild } from "../../core/operations/build.js";
 import { Call, externalOfTarget } from "../../core/operations/call.js";
-import type { OperationId } from "../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { FieldStep, TargetStep, type Taken } from "../../core/storage/place.js";
-import { CaptureSlot, InputSlot, Slot } from "../../core/storage/slot.js";
-import type { DiagnosticCode } from "../../diagnostics/detail.js";
-import { issueKERNEL05 } from "../../diagnostics/codes.js";
+import { FieldStep, type PlaceId, TargetStep, type Taken } from "../../core/storage/place.js";
+import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
+import { Advice, type DiagnosticCode } from "../../diagnostics/detail.js";
+import { chargePublication } from "../../diagnostics/dimensions.js";
+import { issueKERNEL02, issueKERNEL05 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { Call as CallNode } from "../../syntax/nodes/expression.js";
 import type { Span } from "../../source/span.js";
 import { BodyList } from "../rows/body-list.js";
-import { CaptureField, KernelAccess, type KernelPlan } from "../rows/kernel-checks.js";
+import { CaptureField, type FeatureGuard, KernelAccess, type KernelPlan } from "../rows/kernel-checks.js";
 import type { Program } from "../rows/program.js";
 import { transferred } from "./features.js";
 import { argument } from "./functions.js";
@@ -63,7 +65,7 @@ function coincide(plan: KernelPlan, left: uint32, right: uint32): boolean {
     return true;
 }
 
-export function recordAccess(plan: mut<KernelPlan>, use: KernelAccess, bindings: Bindings, reports: mut<Reports>): boolean {
+function recordAccess(plan: mut<KernelPlan>, use: KernelAccess, bindings: Bindings, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     for (let i: uint32 = 0; i < rowCount(plan.accesses); i += 1) {
         const prior = rowAt(plan.accesses, i);
@@ -75,45 +77,6 @@ export function recordAccess(plan: mut<KernelPlan>, use: KernelAccess, bindings:
     }
     appendRow(plan.accesses, use);
     return true;
-}
-
-// A value passed by a caller or an environment. Field selections are gathered from leaf to root.
-function through(rows: BodyRows, fillers: Fillers, taken: Taken, path: mut<Uint32Vector>): InputSlot | CaptureSlot | null {
-    let value = taken;
-    for (let step: uint32 = 0; step <= rows.slots.count(); step += 1) {
-        if (!is<Id<Slot>>(value)) return null;
-        if (fillers.original(value)) {
-            const role = rows.slots.at(value).role;
-            return is<InputSlot | CaptureSlot>(role) ? role : null;
-        }
-        const op = fillers.only(value);
-        if (is<Write>(op)) {
-            value = op.value;
-            continue;
-        }
-        const place = transferred(op);
-        if (place === null) return null;
-        const item = rows.places.at(place);
-        for (let i = item.steps.count; i > 0; i -= 1) {
-            const part = rows.steps.at(rows.pool.at(item.steps, i - 1));
-            if (is<FieldStep>(part)) path.append(part.position);
-            else if (!is<TargetStep>(part)) return null;
-        }
-        const root = item.root;
-        if (!is<Id<Slot>>(root)) return null;
-        value = root;
-    }
-    return null;
-}
-
-export class StoragePath implements ImplicitlyCopyable {
-    readonly capture: uint32;
-    readonly key: uint32;
-
-    constructor(capture: uint32, key: uint32) {
-        this.capture = capture;
-        this.key = key;
-    }
 }
 
 class Invocation implements ImplicitlyCopyable {
@@ -154,7 +117,8 @@ export class Visits {
     at(index: uint32): Visit { return rowAt(this.rows, index); }
     count(): uint32 { return rowCount(this.rows); }
 
-    mark(this: mut<Visits>, index: uint32, id: OperationId): void { this.reached.insert(index, id.position, 0); }
+    mark(this: mut<Visits>, index: uint32, id: OperationId, guard: uint32): void { this.reached.insert(index, id.position, guard); }
+    guard(index: uint32, id: OperationId): uint32 | null { return this.reached.lookup(index, id.position); }
     includes(index: uint32, id: OperationId): boolean { return this.reached.lookup(index, id.position) !== null; }
     child(index: uint32, id: OperationId): uint32 | null { return this.calls.lookup(index, id.position); }
 
@@ -202,7 +166,7 @@ export class Visits {
         else appendRow(this.callbacks, new Invocation(parent, id, child));
     }
 
-    private owner(visit: uint32, fixed: uint32, build: OperationId): uint32 | null {
+    owner(visit: uint32, fixed: uint32, build: OperationId): uint32 | null {
         let index = visit;
         while (index !== 0) {
             index = this.at(index).parent;
@@ -214,7 +178,7 @@ export class Visits {
         return null;
     }
 
-    private captured(fixed: uint32, position: uint32): uint32 | null {
+    captured(fixed: uint32, position: uint32): uint32 | null {
         const launch = rowAt(this.program.kernels.launches, this.launch);
         for (let i: uint32 = 0; i < rowCount(launch.captures); i += 1) {
             const item = rowAt(launch.captures, i);
@@ -222,43 +186,239 @@ export class Visits {
         }
         return null;
     }
+}
 
-    access(visit: uint32, input: Taken, plan: mut<KernelPlan>): StoragePath | null {
-        let path = new Uint32Vector(0xffff_ffff);
-        let index = visit;
-        let value = input;
-        while (true) {
-            const step = this.at(index);
-            const rows: borrow<BodyRows> = this.bodies.code(this.program, this.body(index)).body.rows;
-            const source = through(rows, new Fillers(rows), value, path);
-            if (source === null) return null;
-            if (is<CaptureSlot>(source)) {
-                const fixed = step.fixed;
-                if (fixed === null) return null;
-                const capture = this.captured(fixed, source.position);
-                if (capture === null) {
-                    const build = rowAt(this.program.kernels.functions, fixed).build;
-                    if (build === null) return null;
-                    const outer = this.owner(index, fixed, build);
-                    if (outer === null) return null;
-                    const origin: borrow<BodyRows> = this.bodies.code(this.program, this.body(outer)).body.rows;
-                    const op = origin.operations.at(build).operation;
-                    if (!is<ClosureBuild>(op)) return null;
-                    value = origin.captures.at(origin.pool.at(op.captures, source.position)).value;
-                    index = outer;
-                    continue;
-                }
-                let key: uint32 = 0;
-                while (path.count() !== 0) key = field(plan, key, path.pop());
-                return new StoragePath(capture, key);
-            }
-            if (index === 0) return null;
-            index = step.parent;
-            const caller: borrow<BodyRows> = this.bodies.code(this.program, this.body(index)).body.rows;
-            const call = caller.operations.at(step.call).operation;
-            if (!is<Call>(call)) throw new Error("Expected an enclosing call");
-            if (externalOfTarget(call.target) !== null) return null;
-            value = argument(caller, call, source.position);
-        }
+// Wait until the visits include all returns of a called helper.
+export class StorageInput implements ImplicitlyCopyable {
+    readonly visit: uint32;
+    readonly value: Taken;
+    readonly role: string;
+    readonly guard: uint32;
+    readonly origin: Origin;
+
+    constructor(visit: uint32, value: Taken, role: string, guard: uint32, origin: Origin) {
+        this.visit = visit;
+        this.value = value;
+        this.role = role;
+        this.guard = guard;
+        this.origin = origin;
     }
+}
+
+class Source implements ImplicitlyCopyable {
+    readonly visit: uint32;
+    readonly slot: SlotId;
+    readonly path: uint32;
+    readonly guard: uint32;
+
+    constructor(visit: uint32, slot: SlotId, path: uint32, guard: uint32) {
+        this.visit = visit;
+        this.slot = slot;
+        this.path = path;
+        this.guard = guard;
+    }
+}
+
+// A write to a containing object supplies the remaining field path. A
+// write to any other field of the same object does not affect this use.
+function tail(rows: BodyRows, plan: KernelPlan, site: PlaceId, source: Source): uint32 | null {
+    const place = rows.places.at(site);
+    const base = place.root;
+    if (!is<Id<Slot>>(base) || !base.same(source.slot)) return null;
+    let path = source.path;
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        const step = rows.steps.at(rows.pool.at(place.steps, i));
+        if (is<TargetStep>(step)) continue;
+        if (path === 0 || !is<FieldStep>(step)) return null;
+        const next = rowAt(plan.fields, path - 1);
+        if (next.position !== step.position) return null;
+        path = next.outer;
+    }
+    return path;
+}
+
+function both(plan: mut<KernelPlan>, use: uint32, origin: uint32): uint32 | null {
+    let result = use;
+    for (let key = origin; key !== 0; ) {
+        const test: FeatureGuard = rowAt(plan.guards, key - 1);
+        const next = plan.guard(result, test.name, test.positive);
+        if (next === null) return null;
+        result = next;
+        key = test.outer;
+    }
+    return result;
+}
+
+function indexOf(table: mut<PairIndex>, left: uint32, right: uint32): uint32 {
+    const next = table.count();
+    return table.insert(left, right, next) ?? next;
+}
+
+// Follow every contributing write back from the use. The path has its
+// outermost field first while walking, and is reversed once at a capture.
+class Trace {
+    private readonly input: StorageInput;
+    private pending: List<Source>;
+    private slots: PairIndex;
+    private paths: PairIndex;
+    private seen: PairIndex;
+    private found: boolean;
+
+    constructor(input: StorageInput) {
+        this.input = input;
+        this.pending = createList<Source>();
+        this.slots = new PairIndex();
+        this.paths = new PairIndex();
+        this.seen = new PairIndex();
+        this.found = false;
+    }
+
+    private add(this: mut<Trace>, visit: uint32, value: Taken, path: uint32, guard: uint32): boolean {
+        if (!is<Id<Slot>>(value)) return false;
+        const slot = indexOf(this.slots, visit, value.position);
+        const key = indexOf(this.paths, path, guard);
+        if (this.seen.insert(slot, key, 0) === null) appendRow(this.pending, new Source(visit, value, path, guard));
+        return true;
+    }
+
+    private capture(this: mut<Trace>, visits: Visits, source: Source, position: uint32, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
+        const fixed = visits.at(source.visit).fixed;
+        if (fixed === null) return false;
+        const capture = visits.captured(fixed, position);
+        if (capture === null) {
+            const build = rowAt(visits.program.kernels.functions, fixed).build;
+            if (build === null) return false;
+            const outer = visits.owner(source.visit, fixed, build);
+            if (outer === null) return false;
+            const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(outer)).body.rows;
+            const op = rows.operations.at(build).operation;
+            if (!is<ClosureBuild>(op)) return false;
+            const value = rows.captures.at(rows.pool.at(op.captures, position)).value;
+            return this.add(outer, value, source.path, source.guard);
+        }
+        let path: uint32 = 0;
+        for (let part = source.path; part !== 0; ) {
+            const step: CaptureField = rowAt(plan.fields, part - 1);
+            path = field(plan, path, step.position);
+            part = step.outer;
+        }
+        this.found = true;
+        const use = new KernelAccess(capture, path, this.input.role, source.guard, this.input.origin);
+        return recordAccess(plan, use, visits.bindings, reports);
+    }
+
+    private parameter(this: mut<Trace>, visits: Visits, source: Source, position: uint32): boolean {
+        if (source.visit === 0) return false;
+        const step = visits.at(source.visit);
+        const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(step.parent)).body.rows;
+        const call = rows.operations.at(step.call).operation;
+        if (!is<Call>(call) || externalOfTarget(call.target) !== null) return false;
+        return this.add(step.parent, argument(rows, call, position), source.path, source.guard);
+    }
+
+    private returned(this: mut<Trace>, visits: Visits, source: Source, id: OperationId, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
+        const child = visits.child(source.visit, id);
+        if (child === null) return false;
+        const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(child)).body.rows;
+        if (!reports.admitWork(chargePublication, rows.operations.count(), visits.site(child))) return false;
+        let found = false;
+        for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+            const key = new Id<OperationRow>(i);
+            const op = rows.operations.at(key).operation;
+            if (!is<Leave>(op)) continue;
+            const exit = op.exit;
+            if (!is<ReturnExit>(exit) || exit.value === null) continue;
+            const test = visits.guard(child, key);
+            if (test === null) continue;
+            const guard = both(plan, source.guard, test);
+            if (guard === null) continue;
+            if (!this.add(child, exit.value, source.path, guard)) return false;
+            found = true;
+        }
+        return found;
+    }
+
+    private fromPlace(this: mut<Trace>, source: Source, rows: BodyRows, id: PlaceId, plan: mut<KernelPlan>): boolean {
+        const place = rows.places.at(id);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) return false;
+        let path = source.path;
+        for (let i = place.steps.count; i > 0; i -= 1) {
+            const part = rows.steps.at(rows.pool.at(place.steps, i - 1));
+            if (is<FieldStep>(part)) path = field(plan, path, part.position);
+            else if (!is<TargetStep>(part)) return false;
+        }
+        return this.add(source.visit, root, path, source.guard);
+    }
+
+    private follow(this: mut<Trace>, visits: Visits, source: Source, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
+        const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(source.visit)).body.rows;
+        if (!reports.admitWork(chargePublication, rows.operations.count(), visits.site(source.visit))) return false;
+        const role = rows.slots.at(source.slot).role;
+        if (is<InputSlot>(role)) return this.parameter(visits, source, role.position);
+        if (is<CaptureSlot>(role)) return this.capture(visits, source, role.position, plan, reports);
+        let found = false;
+        for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            const test = visits.guard(source.visit, id);
+            if (test === null) continue;
+            const op = rows.operations.at(id).operation;
+            if (is<Write>(op)) {
+                const path = tail(rows, plan, op.place, source);
+                if (path === null) continue;
+                const guard = both(plan, source.guard, test);
+                if (guard === null) continue;
+                if (!this.add(source.visit, op.value, path, guard)) return false;
+                found = true;
+                continue;
+            }
+            const result = resultOf(op);
+            if (result === null || !result.same(source.slot) || is<Begin>(op)) continue;
+            const guard = both(plan, source.guard, test);
+            if (guard === null) continue;
+            const next = new Source(source.visit, source.slot, source.path, guard);
+            if (is<Call>(op)) return this.returned(visits, next, id, plan, reports);
+            const place = transferred(op);
+            return place !== null && this.fromPlace(next, rows, place, plan);
+        }
+        return found;
+    }
+
+    run(this: mut<Trace>, visits: Visits, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
+        const input: StorageInput = this.input;
+        if (!this.add(input.visit, input.value, 0, input.guard)) return false;
+        for (let i: uint32 = 0; i < rowCount(this.pending); i += 1) {
+            const source: Source = rowAt(this.pending, i);
+            if (!this.follow(visits, source, plan, reports)) return false;
+        }
+        return this.found;
+    }
+}
+
+function missing(visits: Visits, use: StorageInput, reports: mut<Reports>): boolean {
+    const syntax = visits.bindings.syntax();
+    const node = use.origin.node;
+    const call = syntax.production(node);
+    const site = is<CallNode>(call) && call.inputs.count !== 0 ? syntax.child(node, call.inputs.first) : node;
+    const reason = "Take the buffer from a kernel capture or choose between captures in the kernel.";
+    let trail = createList<Span>();
+    for (let index = use.visit; index !== 0; ) {
+        index = visits.at(index).parent;
+        appendRow(trail, visits.site(index));
+    }
+    const advice = new Advice(issueKERNEL02, null, null, reason);
+    reports.report(Finding.compared(advice, syntax.span(site), visits.site(use.visit), move(trail)));
+    return false;
+}
+
+export function traceStorage(visits: Visits, inputs: List<StorageInput>, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
+    for (let index: uint32 = 0; index < rowCount(inputs); index += 1) {
+        const use = rowAt(inputs, index);
+        let trace = new Trace(use);
+        const before = reports.findingCount();
+        if (trace.run(visits, plan, reports)) continue;
+        if (reports.stopped() || reports.findingCount() !== before) return false;
+        return missing(visits, use, reports);
+    }
+    return true;
 }

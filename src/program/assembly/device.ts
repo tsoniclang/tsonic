@@ -21,12 +21,12 @@ import type { Span } from "../../source/span.js";
 import { builtCount, builtExchange, builtHalves, builtHalvesToChange, builtPart, builtPartToChange,
     builtReplaceValue } from "../../types/builtins/operations.js";
 import { kindArray, kindCallable, kindSlice, kindString } from "../../types/domains/domains.js";
-import { FeatureTest, KernelAccess, KernelPlan } from "../rows/kernel-checks.js";
+import { FeatureTest, KernelPlan } from "../rows/kernel-checks.js";
 import { Operands } from "../rows/operands.js";
 import type { Program } from "../rows/program.js";
 import { DeviceTypes, inspectChoices, nativeFeatures } from "./features.js";
 import { argument } from "./functions.js";
-import { recordAccess, Visits } from "./storage.js";
+import { StorageInput, traceStorage, Visits } from "./storage.js";
 import { uniform } from "./uniformity.js";
 
 class Use implements ImplicitlyCopyable {
@@ -93,6 +93,7 @@ function variants(plan: KernelPlan, answers: mut<Uint32Vector>, depth: uint32, s
 class Inspection {
     private visits: origins<Visits, program | bindings>;
     private types: origins<DeviceTypes, program>;
+    private storage: List<StorageInput>;
     private inputs: Inputs;
     private operands: Operands;
     private readonly program: borrow<Program, program>;
@@ -102,6 +103,7 @@ class Inspection {
         this.program = program;
         this.bindings = bindings;
         this.visits = new Visits(program, bindings, launch);
+        this.storage = createList<StorageInput>();
         this.types = new DeviceTypes(program);
         this.inputs = new Inputs();
         this.operands = new Operands();
@@ -192,11 +194,7 @@ class Inspection {
             const input: uint32 = item.signature.receiver ? 1 : 0;
             if (input >= op.inputs.count) return this.visits.refuse(issueKERNEL02, origin, index, reports);
             const value = argument(rows, op, input);
-            const path = this.visits.access(index, value, this.types.plan);
-            if (path !== null) {
-                const use = new KernelAccess(path.capture, path.key, role, guard, origin);
-                if (!recordAccess(this.types.plan, use, this.bindings, reports)) return false;
-            }
+            appendRow(this.storage, new StorageInput(index, value, role, guard, origin));
         }
         return true;
     }
@@ -217,7 +215,7 @@ class Inspection {
             const id = rows.operation(block, 0);
             if (block.count > 1) appendRow(pending, new Guarded(new Block(block.first + 1, block.count - 1), guard));
             if (!code.reached(id)) continue;
-            this.visits.mark(index, id);
+            this.visits.mark(index, id, guard);
             const row = rows.operations.at(id);
             const op = row.operation;
             const site = this.bindings.syntax().span(row.origin.node);
@@ -243,6 +241,7 @@ class Inspection {
         for (let index: uint32 = 0; index < this.visits.count(); index += 1) {
             if (!this.visit(program, index, reports)) return false;
         }
+        if (!traceStorage(this.visits, this.storage, this.types.plan, reports)) return false;
         if (!uniform(this.visits, reports)) return false;
         const size = rowCount(this.types.plan.queries);
         if (size === 0) return true;

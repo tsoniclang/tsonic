@@ -189,6 +189,23 @@ the site and its feature guard. An ordinary read conflicts with any write
 or access through cells on the same path under compatible guards. Two paths
 whose handles may coincide need a launch check.
 
+Resolve these paths after visiting the called bodies, so a call can supply
+every reachable return of its helper. Walk backwards from each storage
+input through assignments, projected fields, parameters and captures.
+Combine the guard of the use with the guard of each contributing write or
+return and discard contradictory paths. Visit each combination of body
+visit, slot, field path and guard once per input. Charge the work of
+looking for writes and returns to publication.
+
+A choice such as `at.read(at.index === 0 ? left : right)` keeps both buffers.
+The same holds when the choice is in a helper. A dynamic room used by
+`at.shared(room)` has the cells role and needs space in the variants that use
+it. The static form has its own extent. When a storage input has no known
+origin, give KERNEL02 at the input, with the enclosing calls. For example,
+`at.read(make())` is refused if `make` is a native device operation that
+returns a handle with no connection to a capture. Pass the buffer into the
+kernel through a capture, or choose between captured buffers there.
+
 ## Barriers
 
 Track which inputs of a device function can affect a result or a decision
