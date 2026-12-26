@@ -111,6 +111,10 @@ starts another. Check the absence of an active loop at a Rust export.
 - Run `events::tests::immediate_exit_runs_once_even_when_the_hook_exits`
   natively. Miri isolation cannot resolve and start the test executable
   as a subprocess to inspect its exit status.
+- Run `wait::signal_tests::idle_time_belongs_to_the_installed_loop`
+  natively. Miri can advance its virtual clock to the deadline before an
+  actual blocking wait. The timer and idle counter both use `Instant`.
+- Tests starting pool workers join them on exit. Keep Miri leak checks on.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
 - **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.

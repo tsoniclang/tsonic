@@ -262,6 +262,7 @@ mod signal_tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(miri, ignore = "virtual time can reach the deadline without blocking")]
     fn idle_time_belongs_to_the_installed_loop() {
         assert_eq!(idle_time(), Duration::ZERO);
         finish(async {

@@ -13,15 +13,23 @@ struct Pool {
     workers: usize,
     idle: usize,
     jobs: VecDeque<Job>,
+    #[cfg(test)]
+    handles: Vec<thread::JoinHandle<()>>,
 }
 
-static POOL: Mutex<Pool> = Mutex::new(Pool { workers: 0, idle: 0, jobs: VecDeque::new() });
+static POOL: Mutex<Pool> = Mutex::new(Pool {
+    workers: 0, idle: 0, jobs: VecDeque::new(),
+    #[cfg(test)]
+    handles: Vec::new(),
+});
 static READY: Condvar = Condvar::new();
 
 fn worker() {
     loop {
         let mut pool = POOL.lock().unwrap();
         while pool.jobs.is_empty() {
+            #[cfg(test)]
+            if pool.workers == 0 { return; }
             pool.idle += 1;
             pool = READY.wait(pool).unwrap();
             pool.idle -= 1;
@@ -36,7 +44,11 @@ fn submit(job: Job) -> Result<(), Failure> {
     let mut pool = POOL.lock().unwrap();
     if pool.jobs.len() >= pool.idle && pool.workers < 4 {
         match thread::Builder::new().spawn(worker) {
-            Ok(_) => pool.workers += 1,
+            Ok(_handle) => {
+                pool.workers += 1;
+                #[cfg(test)]
+                pool.handles.push(_handle);
+            }
             Err(error) if pool.workers == 0 => {
                 drop(pool);
                 return Err(crate::fault::from_native(error, "work"));
@@ -134,6 +146,26 @@ pub fn work<T: Send + 'static>(
     })
 }
 
+// Production workers live for the process. Serialize only tests starting
+// the pool, then join all workers so Miri can check the final allocations.
+#[cfg(test)]
+pub(crate) fn test_workers() -> impl Drop {
+    static USERS: Mutex<()> = Mutex::new(());
+    struct Group { _exclusive: std::sync::MutexGuard<'static, ()> }
+    impl Drop for Group {
+        fn drop(&mut self) {
+            let handles = {
+                let mut pool = POOL.lock().unwrap();
+                pool.workers = 0;
+                READY.notify_all();
+                std::mem::take(&mut pool.handles)
+            };
+            for handle in handles { handle.join().unwrap(); }
+        }
+    }
+    Group { _exclusive: USERS.lock().unwrap() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +193,7 @@ mod tests {
 
     #[test]
     fn worker_wakes_original_thread_and_preserves_nested_result() {
+        let _group = test_workers();
         let owner = thread::current().id();
         finish(async {
             let job = work(|| Err::<(), _>(thread::current().id())).map_err(std::io::Error::other);

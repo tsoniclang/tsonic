@@ -141,8 +141,9 @@ mod tests {
         assert_eq!(BF16::from(1.0039062500000002f64).to_bits(), 0x3f81);
         assert_eq!(F16::from(65520u64).to_bits(), 0x7c00);
         assert_eq!(F16::from(-0.0f64).to_bits(), 0x8000);
-        assert_eq!(F16::from(2f64.powi(-25)).to_bits(), 0);
-        assert_eq!(BF16::from(2f64.powi(-133)).to_bits(), 1);
+        // Construct the exact tie without an approximate power operation.
+        assert_eq!(F16::from(f64::from_bits((1023 - 25) << 52)).to_bits(), 0);
+        assert_eq!(BF16::from(f64::from_bits((1023 - 133) << 52)).to_bits(), 1);
         assert_eq!(BF16::from((1u64 << 63) + (1u64 << 55) + 1).to_bits(), 0x5f01);
     }
 

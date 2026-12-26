@@ -296,6 +296,7 @@ mod tests {
 
     #[test]
     fn peer_close_and_worker_wakeup() {
+        let _group = crate::pool::test_workers();
         let (a, b) = UnixStream::pair().unwrap();
         wait::finish(async {
             let read = wait::readable(a.as_raw_fd())?;
