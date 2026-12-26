@@ -180,7 +180,7 @@ The backend is in development. The shared compiler resolves Promise<T> to Task<T
 ## 7. Target access in this release
 
 The compiler owns binding, operation scope, legality, transfer and failure
-for unchecked access, declaration decorations, CPU vectors and memory.
+for unchecked access, declaration attributes, CPU vectors and memory.
 The target consumes those decisions. It must retain every unrelated check
 and report a capability it cannot express. An optimization hint cannot
 change program semantics. The Rust crate reader supplies the identity and

@@ -83,7 +83,7 @@ round waits for this list to empty and for permission to use the machine.
 | 6 | Finish protected generator close, library task boundaries, external waits and event delivery. |
 | 7 | Pattern engine, Unicode data, dynamic creation through the shared reader and operation coverage. |
 | 1 and 4 | Consume one unchecked access and retain the corresponding test check. Cover list, slice and array. Device lowering belongs to part 9. |
-| 1 and 8 | Emit the four common decorations and consume imported attributes agreed with the crate reader. |
+| 1 and 8 | Emit the four common attributes and consume imported attributes agreed with the crate reader. |
 | 1 and 4 | CPU vector layouts and operations, including masks, lane semantics, CPU dispatch and cost comparisons. |
 | 2 and 4 | Uninitialized storage, raw pointer operations and selected allocators with partial release and Miri coverage. |
 
