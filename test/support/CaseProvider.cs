@@ -60,8 +60,10 @@ internal static class CaseProvider
     {
         internal int value() => n;
     }
-    internal sealed class A {}
-    internal static int add(A left, B right) => 2 + right.value();
+    internal sealed class A
+    {
+        internal static int add(A left, B right) => 2 + right.value();
+    }
     internal sealed class Port(long address = 0)
     {
         internal long raw(int offset) => address + offset;
