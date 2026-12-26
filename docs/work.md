@@ -38,7 +38,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 4 | Unpack of nested aggregates with mixed ownership | 4 |
 | 4 | Copying lookups with custom element policies | 4 |
 | 5 | External function values, managed captures | 5 |
-| 5 | Returned interface loans, slice deliveries and implicit iteration | 5 |
+| 5 | Implicit iteration and owned slice deliveries | 5 |
 | 5 | Mixed payloads with managed fields | 5 |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, stronger alignment, native symbols and class-only destinations | 2 with reader integration before the first round |

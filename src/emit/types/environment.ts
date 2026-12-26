@@ -22,9 +22,10 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
         const body = program.rows.closures.at(row.body).code.body.captures;
         const input = program.rows.closures.at(row.body).code.body.rows.pool.at<Slot>(body, i);
         const field = program.rows.closures.at(row.body).code.body.rows.slots.at(input);
-        const loan = !field.content.owned() && !slot.type.view && slot.type.keyword !== "UnionLoan";
+        const byValue = field.content.read() && slot.type.keyword === "Binding";
+        const loan = !byValue && !field.content.owned() && !slot.type.view && slot.type.keyword !== "UnionLoan";
         if (slot.type.keyword === "Fault") return false;
-        closure.captures.add(new CaptureValue(source, loan, !loan && slot.type.storage()));
+        closure.captures.add(new CaptureValue(source, loan, field.content.owned() && slot.type.storage()));
     }
     if (local) routine.environments.add(method);
     let assignment = new Assign(row.result.position, move(closure));

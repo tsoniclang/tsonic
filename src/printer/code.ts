@@ -43,7 +43,7 @@ function reference(value: Reference): string {
         }
         const type = member.armType;
         if (member.name === "payload" && type !== null) {
-            name += `.As<${typeName(type)}>()`;
+            name += type.keyword === "Binding" ? ".Bound" : `.As<${typeName(type)}>()`;
             continue;
         }
         const index = member.index;
@@ -75,6 +75,7 @@ function reference(value: Reference): string {
 export function expression(value: Expression): string {
     if (is<View>(value)) {
         const source = `v${value.source}`;
+        if (value.type.view) return `Binding.Range(${value.tag}U, ${source}.Start, ${source}.Count())`;
         if (!value.own) return `Binding.Borrow(${value.tag}U, in ${source})`;
         const argument = value.type.storage() ? source + ".Take()" : source;
         return `Binding.Box<${typeName(value.type)}, S${value.concrete}>(${value.tag}U, ${argument})`;

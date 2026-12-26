@@ -213,3 +213,21 @@ test("pattern, pop and map conversion keep the active arm of a union", () => {
 }
 `);
 });
+
+test("return a borrowed delivery directly and through a read union", () => {
+    run(`interface Sized { size(): int32; }
+class Node implements Sized {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    size(): int32 { return this.n; }
+}
+function lend(node: Node): borrow<Sized, node> { return node; }
+function maybe(node: Node): borrow<Sized | null, node> { return lend(node); }
+export function main(): void {
+    const value = new Node(29);
+    const first: borrow<Sized> = lend(value);
+    const second: borrow<Sized | null> = maybe(value);
+    while (first.size() !== 29 || second === null || second.size() !== 29) {}
+}
+`);
+});

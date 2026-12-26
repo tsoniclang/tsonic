@@ -1,9 +1,8 @@
-import { kindSlice } from "@types/domains/domains";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
-import { loan } from "../../layout/loan.js";
+import { loan, carried } from "../../layout/loan.js";
 import { armType } from "../../layout/shape.js";
 import { armTag } from "../../layout/union.js";
 import { ScalarConstant } from "@core/storage/constant";
@@ -42,15 +41,8 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
             continue;
         }
         if (is<PayloadStep>(step)) { value.fields.add(new Member("Data", null)); type = step.type; continue; }
-        if (is<EntryStep>(step)) {
-            let access = new Member(step.key ? "KeyAt" : "ValueAt", null);
-            access.index = step.entry.position;
-            value.fields.add(access);
-            type = step.type;
-            continue;
-        }
-        if (is<ElementStep>(step)) {
-            const member = element(program, step);
+        if (is<EntryStep>(step) || is<ElementStep>(step)) {
+            const member = is<EntryStep>(step) ? entry(step) : element(program, step);
             if (member === null) return null;
             value.fields.add(member);
             type = step.type;
@@ -67,11 +59,18 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
         value.fields.add(new Member("f", step.position));
         const content = fieldAt(program, type, step.position).content;
         lent = loan(program, step.type, content.read());
-        value.address = !lent && !content.owned() && !program.types.kind(step.type).same(kindSlice);
+        value.borrowed = carried(program, step.type, content.read()) && !content.owned();
+        value.address = !lent && !content.owned() && !value.borrowed;
         type = step.type;
     }
     value.descriptor = lent;
     return move(value);
+}
+
+function entry(step: EntryStep): Member {
+    let access = new Member(step.key ? "KeyAt" : "ValueAt", null);
+    access.index = step.entry.position;
+    return access;
 }
 
 export function projection(type: Type): Member {

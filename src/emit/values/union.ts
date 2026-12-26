@@ -54,7 +54,7 @@ export function widenValue(program: Program, rows: BodyRows, operation: Widen): 
             source.fields.add(new Member("a", armTag(program, operation.to)));
         } else source.fields.add(projection(arm));
         let narrow = new Assign(operation.result.position, move(source));
-        narrow.bind = true;
+        narrow.bind = arm.keyword !== "Binding";
         return move(narrow);
     }
     if (!access.owned()) return null;

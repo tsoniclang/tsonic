@@ -1,5 +1,5 @@
-import { loan, lend } from "../../layout/loan.js";
-import { kindCallable, kindInterface, kindSlice } from "@types/domains/domains";
+import { loan, lend, carried } from "../../layout/loan.js";
+import { kindCallable, kindInterface } from "@types/domains/domains";
 import { movableOnly, storage } from "../../layout/shape.js";
 import type { BodyRows } from "@core/bodies/body";
 import { wholeSlot } from "@core/bodies/fillers";
@@ -34,8 +34,9 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
             value.lend = lend(rows, value);
             return new Assign(move(target), move(value));
         }
-        const bind = slot !== null && !rows.slots.at(slot).content.owned() && !program.types.kind(rows.slots.at(slot).type).same(kindSlice);
-        const install = !bind && !target.address && storage(program, rows.places.at(row.place).type);
+        const bind = slot !== null && !rows.slots.at(slot).content.owned() && !carried(program, rows.slots.at(slot).type, rows.slots.at(slot).content.read());
+        const place = rows.places.at(row.place);
+        const install = !bind && !target.address && !target.borrowed && (slot === null || rows.slots.at(slot).content.owned()) && storage(program, place.type);
         if ((target.address || bind) && !is<Reference>(value)) return null;
         if (install && is<Reference>(value)) value.take = true;
         let assign = new Assign(move(target), move(value));
@@ -52,8 +53,8 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
             value.lend = lend(rows, value);
             return new Assign(row.result.position, move(value));
         }
-        const bind = !result.content.owned() && !program.types.kind(result.type).same(kindSlice);
-        const install = !bind && storage(program, result.type);
+        const bind = !result.content.owned() && !carried(program, result.type, result.content.read());
+        const install = result.content.owned() && storage(program, result.type);
         if (bind && !is<Reference>(value)) return null;
         if (is<Copy>(row) && (program.rows.shared(result.type) || movableOnly(program, result.type))) return null;
         if (install && is<Reference>(value)) {

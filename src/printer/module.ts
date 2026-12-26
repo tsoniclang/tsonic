@@ -25,7 +25,6 @@ function method(lines: mut<string[]>, row: Routine): void {
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         if (!row.omitted.has(slot) && !row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
     }
-    for (const id of row.views) lines.add(`        Binding view${id} = default;`);
     for (const id of row.environments) lines.add(`        E${id} storage${id} = default;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
@@ -97,7 +96,8 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
         if (slot !== null) {
             const receiver: borrow<Receiver> = row.receivers[i];
             tag = receiver.tag;
-            prefix = receiver.mode === "" ? `target.Consume<${typeName(receiver.type)}>()` :
+            if (receiver.type.view) prefix = `${typeName(receiver.type)}.Restore(target.Start, target.Length)`;
+            else prefix = receiver.mode === "" ? `target.Consume<${typeName(receiver.type)}>()` :
                 `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
         }
         if (prefix !== "" && args.count !== 0) prefix += ", ";

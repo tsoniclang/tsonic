@@ -1,5 +1,5 @@
 import type { Type } from "../tree/type.js";
-import { View, Binary, Cast, type Expression, type Reference } from "../tree/expression.js";
+import { Binary, Cast, type Expression, type Reference } from "../tree/expression.js";
 import { Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
 import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
@@ -79,9 +79,6 @@ function guarded(assign: string, fault: string): string {
 
 function assignment(value: Assign): string {
     const target: borrow<Reference | null> = value.target;
-    if (target !== null && value.bind && is<View>(value.value)) {
-        return `view${target.slot} = ${expression(value.value)}; v${target.slot} = ref view${target.slot};`;
-    }
     if (target !== null && target.address) return `${operand(target)} = Address.Of(in ${expression(value.value)});`;
     if (value.install && target !== null) return `${operand(target)}.Set(${expression(value.value)});`;
     if (value.install) return expression(value.value) + ".End();";

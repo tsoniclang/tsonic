@@ -2,7 +2,6 @@ import { stepped } from "./releases/stepped.js";
 import { constants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
 import { Alternatives } from "../layout/view.js";
-import { kindInterface } from "@types/domains/domains";
 import { dispatch } from "./types/dispatch.js";
 import { rootScope } from "@core/storage/marks";
 import { releaseIssue } from "./releases/release.js";
@@ -25,9 +24,6 @@ import { scope } from "./body.js";
 
 function instanceBody(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure, choices: Alternatives): Routine | Refusal {
     const at = siteOf(program, instance.origin);
-    if (!instance.signature.content.owned() && program.types.kind(instance.signature.result).same(kindInterface)) {
-        return unsupported("CSHARP", "returned interface loan", at);
-    }
     if (instance.form.waits || instance.form.yields) return unsupported("CSHARP", "suspending methods", at);
     let result = layout.select(program, instance.signature.result);
     if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {

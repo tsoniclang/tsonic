@@ -18,15 +18,18 @@ internal static class Address
 
 // A read union may have wider storage than the actual arm being lent.
 // Only the verified arm type is dereferenced at the saved address.
-internal readonly unsafe struct UnionLoan
+internal readonly unsafe partial struct UnionLoan
 {
     internal readonly uint Tag;
     private readonly void* address;
+    private readonly partial struct Delivery {}
+    private readonly Delivery delivery;
 
     private UnionLoan(uint tag, void* address)
     {
         Tag = tag;
         this.address = address;
+        delivery = default;
     }
 
     internal static UnionLoan Of<T>(uint tag, in T value) where T : unmanaged =>

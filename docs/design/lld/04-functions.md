@@ -169,7 +169,12 @@ bound to a receiver and to values kept by external callbacks.
 `InterfaceBuild` records the selected delivery and a location holding an
 owned value or its existing loan with the given access. Use a `Binding`
 with the delivery index and the address of the concrete receiver. Borrowed
-descriptors have no release function. Owned payloads use the step operation for their concrete type.
+descriptors travel by value in inputs, results, fields and captures. They
+carry no release obligation. A read union made from an interface loan
+saves the delivery in the loan itself so that a temporary binding can expire.
+A union borrowed from an owner can still project its binding from the payload
+address. A slice delivery carries the base and length and reconstitutes the
+typed slice at dispatch. Owned payloads use the step operation for their concrete type.
 A consuming call takes the descriptor, extracts the concrete owner and
 frees the empty box before handing the owner to the implementation. A singleton
 delivery needs no test. For several deliveries generate a switch with

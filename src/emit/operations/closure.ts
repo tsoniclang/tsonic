@@ -1,4 +1,4 @@
-import { loan, lend } from "../../layout/loan.js";
+import { loan, lend, carried } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import type { Call, ValueTarget } from "@core/operations/call";
@@ -6,7 +6,6 @@ import { CallableConstant, type Constant } from "@core/storage/constant";
 import { BodyList } from "@program/rows/body-list";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { kindSlice } from "@types/domains/domains";
 import { storage } from "../../layout/shape.js";
 import { Invoke, Reference } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
@@ -40,12 +39,12 @@ export function valueCall(program: Program, rows: BodyRows, operation: Call, tar
             if (!is<Reference>(value)) return null;
             value.lend = lend(rows, value);
         }
-        invoke.modes.add(!descriptor && is<Reference>(value) && !program.types.kind(input.type).same(kindSlice) ? mode(input.access) : "");
+        invoke.modes.add(!descriptor && is<Reference>(value) && !carried(program, input.type, input.access.read()) ? mode(input.access) : "");
         invoke.arguments.add(move(value));
     }
     const output = program.types.resultType(type);
     const gives = program.types.resultBinding(type).access.value();
-    const bind = !gives && !loan(program, output, program.types.resultBinding(type).access.read()) && !program.types.kind(output).same(kindSlice);
+    const bind = !gives && !loan(program, output, program.types.resultBinding(type).access.read()) && !carried(program, output, program.types.resultBinding(type).access.read());
     invoke.address = bind;
     const result = operation.result;
     let assign = new Assign(result === null ? null : result.position, move(invoke));

@@ -5,6 +5,7 @@ export class Type implements ImplicitlyCopyable {
     union: boolean;
     block: boolean;
     view: boolean;
+    borrowed: boolean;
     elementHandle: string;
     policy: uint32 | null;
     retainedElement: boolean;
@@ -17,7 +18,7 @@ export class Type implements ImplicitlyCopyable {
     textKey: boolean;
     retained: boolean;
     copyMethod(): boolean { return !this.indirect && !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"; }
-    storage(): boolean { if (this.address) return false; return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
+    storage(): boolean { if (this.address || this.borrowed) return false; return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
     erased: boolean;
     indirect: boolean;
     address: boolean;
@@ -33,6 +34,7 @@ export class Type implements ImplicitlyCopyable {
         this.union = false;
         this.block = false;
         this.view = false;
+        this.borrowed = false;
         this.textElement = false;
         this.elementHandle = "";
         this.retainedElement = false;

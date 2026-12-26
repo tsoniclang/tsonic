@@ -14,7 +14,6 @@ export class Routine {
     fallible: boolean;
     returns: Set<uint32>;
     omitted: Set<uint32>;
-    views: Set<uint32>;
     captures: uint32[];
     environments: uint32[];
     inputs: uint32[];
@@ -33,7 +32,6 @@ export class Routine {
         this.fallible = false;
         this.returns = new Set<uint32>();
         this.omitted = new Set<uint32>();
-        this.views = new Set<uint32>();
         this.captures = [];
         this.environments = [];
         this.slots = [];

@@ -23,10 +23,12 @@ export class Reference {
     constant: boolean;
     readonly slot: uint32;
     fields: Member[];
+    borrowed: boolean;
     address: boolean;
     take: boolean;
     retain: boolean;
-    constructor(slot: uint32) { this.descriptor = false; this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
+    constructor(slot: uint32) { this.descriptor = false; this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.borrowed = false;
+        this.address = false; this.take = false; this.retain = false; }
 }
 
 export class Literal implements ImplicitlyCopyable {

@@ -6,7 +6,13 @@ namespace Tsonic.Generated;
 internal unsafe struct Binding : PendingAction
 {
     internal readonly uint Target;
+    internal uint Length;
+    internal readonly nint Start => (nint)payload;
     private void* payload;
+
+    internal static Binding Range(uint delivery, nint start, uint length) =>
+        new Binding(delivery) { payload = (void*)start, Length = length };
+
     private delegate* managed<ref Pending, void> finish;
     private bool allocated;
 
@@ -76,4 +82,18 @@ internal unsafe struct Binding : PendingAction
         var old = Take();
         if (old.finish != null) Work<Binding>.Run(ref old);
     }
+}
+
+// A projected interface carried by a temporary cannot lend the address of
+// that temporary to a returned union. Preserve its borrowed descriptor.
+internal readonly unsafe partial struct UnionLoan
+{
+    private readonly partial struct Delivery
+    {
+        internal readonly Binding Value;
+        internal Delivery(Binding view) => Value = Binding.Range(view.Target, view.Start, view.Length);
+    }
+    private UnionLoan(uint tag, Binding view) : this(tag, null) => delivery = new(view);
+    internal static UnionLoan Of(uint tag, in Binding view) => new(tag, view);
+    internal Binding Bound => address == null ? delivery.Value : *(Binding*)address;
 }
