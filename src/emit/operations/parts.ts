@@ -12,7 +12,8 @@ export function unpack(program: Program, rows: BodyRows, operation: Unpack, rout
     for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
         const slot = rows.pool.at(operation.parts, i);
         let value = new Reference(operation.value.position);
-        if (program.rows.shared(rows.slots.at(operation.value).type)) value.fields.add(new Member("Data", null));
+        const owner = rows.slots.at(operation.value).type;
+        if (program.rows.shared(owner)) value.fields.add(new Member("object", owner.position));
         value.fields.add(new Member("f", i));
         const loan = !rows.slots.at(slot).content.owned();
         if (loan) value.fields.add(new Member("Value", null));

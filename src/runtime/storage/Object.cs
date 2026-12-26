@@ -1,21 +1,21 @@
 namespace Tsonic.Generated;
 
 // An empty owner is the representation after transfer and before construction.
-internal unsafe struct Owner<T> where T : unmanaged
+internal unsafe struct Owner
 {
-    private T* pointer;
+    private void* pointer;
 
-    internal static Owner<T> Create() => new Owner<T> { pointer = Allocation.Create<T>(1) };
-    internal readonly ref T Data => ref *pointer;
+    internal static Owner Create<T>() where T : unmanaged => new Owner { pointer = Allocation.Create<T>(1) };
+    internal readonly ref T Data<T>() where T : unmanaged => ref *(T*)pointer;
 
-    internal Owner<T> Take()
+    internal Owner Take()
     {
-        Owner<T> result = this;
+        Owner result = this;
         pointer = null;
         return result;
     }
 
-    internal void Set(Owner<T> next)
+    internal void Set(Owner next)
     {
         End();
         this = next;
@@ -23,10 +23,10 @@ internal unsafe struct Owner<T> where T : unmanaged
 
     internal void End()
     {
-        T* previous = pointer;
+        void* previous = pointer;
         pointer = null;
         Allocation.Free(previous);
     }
 
-    internal readonly bool Same(in Owner<T> other) => pointer == other.pointer;
+    internal readonly bool Same(in Owner other) => pointer == other.pointer;
 }

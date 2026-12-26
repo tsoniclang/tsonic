@@ -90,7 +90,7 @@ this list against the checkout in both directions.
           handler.ts
           release.ts
           step.ts
-          stepped.ts (not written yet)
+          stepped.ts
         routine.ts (not written yet)
         slots/
           append.ts
@@ -153,6 +153,7 @@ this list against the checkout in both directions.
         struct.ts
         types.ts
         words.ts
+        work.ts
         writer.ts (not written yet)
       project/
         emission.ts
@@ -199,7 +200,7 @@ this list against the checkout in both directions.
           Binding.cs
           Cell.cs
           Object.cs
-          Pending.cs (not written yet)
+          Pending.cs
           Root.cs (not written yet)
           TextBlock.cs
         text/
@@ -364,6 +365,7 @@ this list against the checkout in both directions.
       programs/
         memory.test.mjs (not written yet)
         programs.test.mjs
+        owners.test.mjs
       runtime/
         runtime.test.mjs
       selection/

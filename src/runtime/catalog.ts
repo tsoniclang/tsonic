@@ -5,6 +5,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    pending: boolean;
     records: boolean;
     bindings: boolean;
     shared: boolean;
@@ -29,6 +30,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.pending = false;
         this.records = false;
         this.bindings = false;
         this.shared = false;
@@ -129,6 +131,7 @@ export class Runtime {
     }
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
+        this.pending = tree.steps.count !== 0;
         for (const data of tree.constants) {
             this.objects = true;
             this.type(data.type);

@@ -20,7 +20,7 @@ export function releaseIssue(plan: Plan): string | null {
 function action(plan: Plan, step: Release, routine: mut<Routine>): void {
     const place = placeValue(plan.program, plan.code.body.rows, step.place);
     if (place === null) throw new Error("A release needs an address");
-    if (!step.plain) stepRelease(plan.program, step.type, place, routine);
+    if (!step.plain || plan.program.rows.cleanup(step.type) === null) stepRelease(plan.program, plan.releasing, step.type, place, routine, null);
     else if (storage(plan.program, step.type)) routine.statements.add(new ReleaseValue(move(place), null, true));
 }
 

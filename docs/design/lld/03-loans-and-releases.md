@@ -112,7 +112,11 @@ declared scope, folded into the scope's existing cleanup when possible.
 Clear fields on transfer. Start each loop iteration empty. In a frame,
 release those fields on terminal completion or close, never on suspension.
 For aggregates the physical destructor also visits implicit fields absent
-from the semantic cleanup list. A semantic step consumes its own physical
+from the semantic cleanup list. Use `TypeContents.owned()` to propagate the need for target storage
+and retain plain release steps with `Releases.kept` (the constructor input).
+For a complete value, follow shared cleanup parts first. Visit additional
+owned fields or the active arm only if they lack a shared cleanup row and
+need physical storage returned. A semantic step consumes its own physical
 claim and leaves it empty. For a partially initialized object the untouched
 fields started with empty claims. Release physical storage of the shell
 after all still-initialized parts. A transferred result is cleared before

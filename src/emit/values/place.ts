@@ -62,7 +62,7 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
             continue;
         }
         if (!is<FieldStep>(step)) return null;
-        if (program.rows.shared(type)) value.fields.add(new Member("Data", null));
+        if (program.rows.shared(type)) value.fields.add(new Member("object", type.position));
         value.fields.add(new Member("f", step.position));
         value.address = !fieldAt(program, type, step.position).content.owned();
         type = step.type;

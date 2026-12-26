@@ -15,7 +15,7 @@ export class Type implements ImplicitlyCopyable {
     table: boolean;
     textKey: boolean;
     retained: boolean;
-    copyMethod(): boolean { return !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"; }
+    copyMethod(): boolean { return !this.indirect && !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"; }
     storage(): boolean { return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
     indirect: boolean;
     address: boolean;

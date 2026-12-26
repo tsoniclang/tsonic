@@ -2,7 +2,7 @@ import type { Type } from "../tree/type.js";
 import type { Variable } from "../tree/routine.js";
 
 export function typeName(type: Type): string {
-    const name = type.indirect ? `Owner<${type.keyword}>` : type.keyword;
+    const name = type.indirect ? "Owner" : type.keyword;
     return type.address ? `Address<${name}>` : name;
 }
 

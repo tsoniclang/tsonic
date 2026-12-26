@@ -86,8 +86,10 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
 export function armType(program: Program, arm: TypeId): Type {
     const plain = plainType(program.types.kind(arm));
     if (plain !== null) return plain;
-    return handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??
+    let result = handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??
         dataRecord(program, arm) ?? new Type(`T${arm.position}`);
+    result.indirect = program.rows.shared(arm);
+    return result;
 }
 
 export function movableOnly(program: Program, type: TypeId): boolean {

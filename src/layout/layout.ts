@@ -33,8 +33,9 @@ export class Layout {
             if (nativeBlock(program.types.kind(new Id<TypeRow>(i)))) own.replace(i, 1);
         }
         const bodies = new BodyList(program);
-        this.releasing = new Releasing(program, bodies, own);
         this.contents = new TypeContents(program);
+        this.contents.owned().spread(own);
+        this.releasing = new Releasing(program, bodies, own);
         this.owners = new SharedOwners(program, bodies);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
@@ -42,6 +43,8 @@ export class Layout {
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
+        const recursive = this.releasing.group(type) !== null;
+        if (recursive && (nativeBlock(program.types.kind(type)) || this.releasing.throws(type))) return null;
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
         let handle = handleType(program, type);
@@ -63,20 +66,19 @@ export class Layout {
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const indirect = program.rows.shared(type);
-        if (this.releasing.group(type) !== null) return null;
         let name = dataRecord(program, type) ?? new Type(`T${type.position}`);
         name.indirect = indirect;
         name.union = union;
         name.retained = name.retained || retainedVariant(program, type);
         if (this.done.has(type.position)) return name;
-        if (this.active.has(type.position)) return null;
+        if (this.active.has(type.position)) return recursive ? name : null;
         this.active.add(type.position);
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
                 if (name.retained && this.releasing.has(arm) && !nativeBlock(program.types.kind(arm)) && dataRecord(program, arm) === null) return null;
                 const part = this.select(program, arm);
-                if (part === null || part.view || part.indirect || part.keyword === "Fault") return null;
+                if (part === null || part.view || (name.retained && part.indirect) || part.keyword === "Fault") return null;
             }
         } else if (!name.retained && !this.fields(program, type)) return null;
         this.active.remove(type.position);
@@ -90,7 +92,7 @@ export class Layout {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
-            if (part === null || (part.storage() && !part.indirect) || part.view || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
+            if (part === null || (part.storage() && !part.indirect) || part.view || part.keyword === "Fault") return false;
         }
         return true;
     }

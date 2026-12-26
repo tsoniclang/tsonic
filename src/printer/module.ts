@@ -1,3 +1,4 @@
+import { work } from "./work.js";
 import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
@@ -55,10 +56,12 @@ export function printModule(tree: Tree): string {
         const type = typeName(item.type);
         lines.add(`    private static class C${item.id}`);
         lines.add("    {");
-        lines.add(`        internal static readonly Owner<${type}> Storage = Owner<${type}>.Create();`);
-        lines.add(`        static C${item.id}() { Storage.Data = ${operand(item.value)}; }`);
+        lines.add(`        internal static readonly Owner Cell = Owner.Create<${type}>();`);
+        lines.add(`        internal static ref ${type} Storage => ref Cell.Data<${type}>();`);
+        lines.add(`        static C${item.id}() { Storage = ${operand(item.value)}; }`);
         lines.add("    }");
     }
+    if (tree.steps.count !== 0) work(lines, tree.steps);
     for (const row of tree.dispatches) dispatch(lines, row);
     for (const row of tree.methods) method(lines, row);
     lines.add("}");

@@ -1,3 +1,4 @@
+import { typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
 import { View, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
@@ -27,7 +28,7 @@ export function operand(value: Operand): string {
 }
 
 function reference(value: Reference): string {
-    let name = value.constant ? `C${value.slot}.Storage.Data` : `v${value.slot}`;
+    let name = value.constant ? `C${value.slot}.Storage` : `v${value.slot}`;
     let selection = "";
     for (const member of value.fields) {
         if (member.name === "selected") {
@@ -35,15 +36,20 @@ function reference(value: Reference): string {
             selection = "";
             continue;
         }
+        const object = member.position;
+        if (member.name === "object" && object !== null) {
+            name += `.Data<T${object}>()`;
+            continue;
+        }
         const type = member.armType;
         if (member.name === "payload" && type !== null) {
-            name += `.As<${type.keyword}>()`;
+            name += `.As<${typeName(type)}>()`;
             continue;
         }
         const index = member.index;
         const tag = member.position;
         if (member.name === "common" && tag !== null && index !== null) {
-            const arm = type === null ? `${name}.Data.a${tag}` : `${name}.As<${type.keyword}>()`;
+            const arm = type === null ? `${name}.Data.a${tag}` : `${name}.As<${typeName(type)}>()`;
             const field = `${arm}.f${index}`;
             selection = selection === "" ? field : `(${name}.Tag == ${tag}U ? ref ${field} : ref ${selection})`;
             continue;
@@ -98,7 +104,7 @@ export function expression(value: Expression): string {
     }
     if (is<Widening>(value)) return widening(value);
     if (is<Aggregate>(value)) return operand(value);
-    if (is<Allocate>(value)) return `Owner<${value.type.keyword}>.Create()`;
+    if (is<Allocate>(value)) return `Owner.Create<${value.type.keyword}>()`;
     if (is<Failure>(value)) return `new Fault(${quoted(value.message)})`;
     if (is<NumericCall>(value)) return numericCall(value);
     if (is<Cast>(value)) return castExpression(value);

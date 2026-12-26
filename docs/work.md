@@ -33,8 +33,8 @@ A refusal is temporary. A successful source check does not close a row.
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
 | 2 | Constants containing owned object fields and loans of anonymous aggregate literals | 2 |
-| 2 | Nested owners and cyclic class graphs, including large values | 3 |
-| 3 | Recursive or throwing cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
+| 2 | Large inline layouts and recursive graphs through containers or erased owners | 3 |
+| 3 | Throwing recursive cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 3 | Widening involving indirect or borrowed aggregate fields and mixed user cleanup | 3 |
 | 3 | Loans and element views inside aggregates that also own native storage | 3 |
 | 4 | Lists and fixed arrays of elements with hooks, indirect owners and mixed aggregates | 4 |

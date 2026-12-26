@@ -1,3 +1,6 @@
+import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
+import { tagged } from "../../layout/union.js";
+import type { Releasing } from "@program/targets/releasing";
 import { retainedVariant, nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
@@ -14,7 +17,7 @@ function location(source: Reference): Reference {
 }
 
 // The branch for a tagged arm does not materialize any inactive field.
-function arm(program: Program, type: TypeId, place: Reference, routine: mut<Routine>): void {
+function arm(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const tag = armTag(program, type);
     let active = new ArmTest(location(place));
     active.tags.add(tag);
@@ -22,12 +25,26 @@ function arm(program: Program, type: TypeId, place: Reference, routine: mut<Rout
     let child = location(place);
     child.fields.add(new Member("Data", null));
     child.fields.add(new Member("a", tag));
-    stepRelease(program, type, child, routine);
+    stepRelease(program, releasing, type, child, routine, group);
     routine.statements.add(new End());
 }
 
-// The selected layout excludes recursive and suspending owners until they have their own runner.
-export function stepRelease(program: Program, type: TypeId, place: Reference, routine: mut<Routine>): void {
+export function stepRelease(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const target = releasing.group(type);
+    if (target === null) {
+        expand(program, releasing, type, place, routine);
+        return;
+    }
+    let call = new ReleaseValue(location(place), null, false);
+    call.group = type.position;
+    call.push = group !== null && target === group;
+    routine.statements.add(move(call));
+}
+
+// Inline the immediate parts once. Only an edge within the same group
+// can put a child on the current work stack.
+export function expand(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>): void {
+    const group = releasing.group(type);
     if (nativeBlock(program.types.kind(type)) || retainedVariant(program, type)) {
         routine.statements.add(new ReleaseValue(location(place), null, true));
         return;
@@ -45,12 +62,36 @@ export function stepRelease(program: Program, type: TypeId, place: Reference, ro
             const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
             if (is<FieldPart>(part)) {
                 let child = location(place);
-                if (program.rows.shared(type)) child.fields.add(new Member("Data", null));
+                if (program.rows.shared(type)) child.fields.add(new Member("object", type.position));
                 child.fields.add(new Member("f", part.position));
-                stepRelease(program, part.type, child, routine);
-            } else if (is<ArmPart>(part)) arm(program, part.type, place, routine);
+                stepRelease(program, releasing, part.type, child, routine, group);
+            } else if (is<ArmPart>(part)) arm(program, releasing, part.type, place, routine, group);
             else throw new Error("Missing cleanup layout");
         }
     }
+    physicalParts(program, releasing, type, place, routine);
     if (free) routine.statements.add(new ReleaseValue(location(place), null, true));
+}
+
+// Shared cleanup rows omit parts whose only cost is physical storage.
+// Their owned edges come from the same layouts, never from slot liveness.
+function physicalParts(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>): void {
+    const group = releasing.group(type);
+    if (tagged(program, type)) {
+        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+            const child = program.types.member(type, i);
+            if (program.rows.cleanup(child) === null && releasing.has(child)) arm(program, releasing, child, place, routine, group);
+        }
+    } else if (ownStruct(program, type)) {
+        let i = fieldRun(program, type).count;
+        while (i !== 0) {
+            i -= 1;
+            const field = fieldAt(program, type, i);
+            if (!field.content.owned() || program.rows.cleanup(field.type) !== null || !releasing.has(field.type)) continue;
+            let child = location(place);
+            if (program.rows.shared(type)) child.fields.add(new Member("object", type.position));
+            child.fields.add(new Member("f", i));
+            stepRelease(program, releasing, field.type, child, routine, group);
+        }
+    }
 }

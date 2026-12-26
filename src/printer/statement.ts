@@ -6,6 +6,19 @@ import { expression, operand } from "./code.js";
 
 function label(value: Label): string { return `L${value.number}_${value.part}`; }
 
+function release(value: ReleaseValue): string {
+    const place = operand(value.place);
+    const group = value.group;
+    if (group !== null) {
+        const operation = value.push ? "pending.Push" : "EndGroup";
+        return `${operation}(${group}U, ref ${place});`;
+    }
+    const hook = value.hook;
+    const call = hook === null ? "" : `F${hook}(ref ${place});`;
+    if (value.collect) return `try { ${call} } catch (Fault failure) { releaseError = failure; }`;
+    return value.free ? call + place + ".End();" : call;
+}
+
 export function statement(value: Statement, resultType: Type): string {
     if (is<SavedCase>(value)) {
         const name = `saved${value.scope}_${value.operation}`;
@@ -24,13 +37,7 @@ export function statement(value: Statement, resultType: Type): string {
     if (is<Cleanup>(value)) return value.failure ? "} catch (Fault) {" : "} finally {";
     if (is<Rethrow>(value)) return "throw;";
     if (is<Propagate>(value)) return "if (releaseError != null) { var last = releaseError; releaseError = null; throw last; }";
-    if (is<ReleaseValue>(value)) {
-        const place = operand(value.place);
-        const hook = value.hook;
-        const call = hook === null ? "" : `F${hook}(ref ${place});`;
-        if (value.collect) return `try { ${call} } catch (Fault failure) { releaseError = failure; }`;
-        return value.free ? call + place + ".End();" : call;
-    }
+    if (is<ReleaseValue>(value)) return release(value);
     if (is<Storage>(value)) return "try {";
     if (is<StorageEnd>(value)) {
         let result = "} finally {";

@@ -41,6 +41,10 @@ CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
 
 * Keep small ordinary records, classes and fields in place. A reference
   class has a unique stable native allocation. Moving it preserves its identity.
+  Use a pointer-sized `Owner` with typed `Create<T>` and `Data<T>` access.
+  Derive T from the verified class at each use. Making the handle itself
+  generic introduced a circular load dependency in a .NET 11 probe with
+  an explicit-layout nullable payload containing its enclosing class.
   A larger owner has a block with one responsible slot. Copy only if the
   checked operation says so. A large copyable value needs its own backing on
   copy when its fields can change independently. Explicit copies recursively

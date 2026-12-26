@@ -59,8 +59,9 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         const bind = !result.content.owned() && !program.types.kind(result.type).same(kindSlice);
         const install = !bind && storage(program, result.type);
         if (bind && !is<Reference>(value)) return null;
+        if (is<Copy>(row) && (program.rows.shared(result.type) || movableOnly(program, result.type))) return null;
         if (install && is<Reference>(value)) {
-            if (is<Copy>(row) && (movableOnly(program, result.type) || program.types.kind(result.type).same(kindCallable) || program.types.kind(result.type).same(kindInterface))) return null;
+            if (is<Copy>(row) && (program.types.kind(result.type).same(kindCallable) || program.types.kind(result.type).same(kindInterface))) return null;
             if (value.constant && is<Move>(row)) return null;
             value.retain = is<Copy>(row);
             value.take = !value.retain;

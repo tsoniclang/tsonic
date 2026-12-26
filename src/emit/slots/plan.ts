@@ -1,3 +1,5 @@
+import { Id } from "@base/identity/id";
+import { Release, type ReleaseStep } from "@core/bodies/release";
 import type { Alternatives } from "../../layout/view.js";
 import { ClosureBuild } from "@core/operations/build";
 import { lateNesting, type Nesting } from "@program/reads/nesting";
@@ -10,9 +12,11 @@ import { Exits } from "@program/targets/exits";
 import { ReleaseFlags } from "@program/targets/flags";
 import { Regions } from "@program/targets/regions";
 import { Releases } from "@program/targets/releases";
+import type { Releasing } from "@program/targets/releasing";
 import type { Layout } from "../../layout/layout.js";
 
 export class Plan {
+    readonly releasing: borrow<Releasing, layout>;
     readonly nesting: Nesting;
     readonly choices: borrow<Alternatives, choices>;
     readonly program: borrow<Program, program>;
@@ -25,14 +29,19 @@ export class Plan {
     readonly regions: Regions;
 
     constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives) {
+        this.releasing = layout.releasing;
         this.nesting = lateNesting(layout.contents, code);
         this.choices = choices;
         this.program = program;
         this.code = code;
         this.localEnvironments = localEnvironments(code);
         const outline = new Outline(code.body);
-        // A plain shell is already covered by the storage finally of its slot.
-        const kept = zeros(code.facts.releases.count());
+        // An owned part can have target storage and no language hook.
+        let kept = zeros(code.facts.releases.count());
+        for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
+            const step = code.facts.releases.at(new Id<ReleaseStep>(i));
+            if (is<Release>(step) && step.plain && layout.releasing.has(step.type)) kept.replace(i, 1);
+        }
         const releases = new Releases(code, layout.releasing, kept);
         const exits = new Exits(code, program.types, layout.releasing, releases, outline);
         this.flags = new ReleaseFlags(code, releases, null);

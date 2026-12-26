@@ -1,3 +1,4 @@
+import { stepped } from "./releases/stepped.js";
 import { constants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
 import { Alternatives } from "../layout/view.js";
@@ -77,5 +78,6 @@ export function emitModule(program: Program, reach: Reach, layout: mut<Layout>):
     }
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
+    stepped(program, layout, tree);
     return move(tree);
 }
