@@ -393,9 +393,9 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 | `launcher/archives.mjs` | stage native installations and library sources, run editor declaration generation, compare npm inventories and verify local archive contents | building compilers and publishing packages |
 | `launcher/types/index.d.ts` | language declarations for editors | executing the compiler |
 | `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
-| `launcher/readmes/javascript.md`, `launcher/readmes/mojo.md` | installation and use of the two backend packages | |
-| `launcher/readmes/javascript-linux-x64.md`, `launcher/readmes/javascript-darwin-arm64.md` | JavaScript command packages and notices | |
-| `launcher/readmes/mojo-linux-x64.md`, `launcher/readmes/mojo-darwin-arm64.md` | Mojo command packages and notices | |
+| `launcher/readmes/javascript/backend.md`, `launcher/readmes/mojo/backend.md` | installation and use of the two backend packages | |
+| `launcher/readmes/javascript/linux-x64.md`, `launcher/readmes/javascript/darwin-arm64.md` | JavaScript command packages and notices | |
+| `launcher/readmes/mojo/linux-x64.md`, `launcher/readmes/mojo/darwin-arm64.md` | Mojo command packages and notices | |
 
 `test/architecture/launcher.test.mjs` packs the launcher and installs local backend and executable packages. It exercises both forms of settings, ordering, detection of absent or mismatched packages before the first command starts, forwarding of arguments, environment, streams, signals and exit status, and host selection.
 
