@@ -133,6 +133,10 @@ all its effects as usual. Require `unsafe` at the direct call or construction
 (UNSAFE01). This acknowledgement does not cover arguments or calls inside
 the body. Refuse a function value or interface implementation that would
 lose the condition and a hook with no explicit call to acknowledge.
+An interface method may carry the same rule. Calls through the interface
+or a type parameter bounded by it need the acknowledgement. An implementing
+method with its own condition requires a condition on the interface method.
+An implementation without one can be called directly without `unsafe`.
 A name without a declaration still gives IN10.
 
 **The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
