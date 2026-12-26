@@ -45,7 +45,6 @@ A refusal is temporary. A successful source check does not close a row.
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
 | 2 | `attr` output and library attribute metadata from the reader | 2 with reader integration before the first round |
 | 3 | Unfilled storage, pointers and allocator pairing | 3 |
-| 4 | Single unchecked access and checked test mode | 4 with device evidence in 11 |
 
 After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.

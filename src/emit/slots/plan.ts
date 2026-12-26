@@ -17,6 +17,7 @@ import type { Layout } from "../../layout/layout.js";
 
 export class Plan {
     readonly releasing: borrow<Releasing, layout>;
+    readonly test: boolean;
     readonly nesting: Nesting;
     readonly choices: borrow<Alternatives, choices>;
     readonly program: borrow<Program, program>;
@@ -30,6 +31,7 @@ export class Plan {
 
     constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives) {
         this.releasing = layout.releasing;
+        this.test = layout.test;
         this.nesting = lateNesting(layout.contents, code);
         this.choices = choices;
         this.program = program;

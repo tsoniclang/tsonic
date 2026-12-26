@@ -43,7 +43,8 @@ export class CSharp implements Target {
         for (const module of this.references.modules) {
             for (const file of module.files) output.uses(file);
         }
-        const options = createOptions();
+        let options = createOptions();
+        options.test = plan.test;
         const emission = emitCSharp(program, options);
         const refused = emission.diagnostic;
         if (refused !== null) {

@@ -18,6 +18,7 @@ import { blockKind, dataRecord, handleType, tableType, retainedVariant, nativeBl
 export class Layout {
     readonly releasing: Releasing;
     readonly contents: TypeContents;
+    readonly test: boolean;
     readonly owners: SharedOwners;
     private done: Set<uint32>;
     private active: Set<uint32>;
@@ -26,7 +27,8 @@ export class Layout {
     policies: Set<uint32>;
     structs: TypeId[];
 
-    constructor(program: Program) {
+    constructor(program: Program, test: boolean) {
+        this.test = test;
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
             const row = program.rows.classes.at(new Id<ClassLayout>(i));

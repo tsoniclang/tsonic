@@ -47,7 +47,7 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     if (reach.externals.count() !== 0) {
         return refused(unsupported("CSHARP", "native call", siteOf(program, rowAt(reach.origins, 0))));
     }
-    let layout = new Layout(program);
+    let layout = new Layout(program, options.test);
     const tree = emitModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
     const types = emitTypes(program, layout);

@@ -11,7 +11,7 @@ The C# compiler consumes the same closed rows in every application and provider.
 `unsafe(() => values[i])` and `unsafe(() => values[i] = x)` apply only to the
 designated list, fixed array, slice or device buffer access. For a test build
 the shared compiler retains its check. In an ordinary build consume the checked
-access plan. Emit the Core bound operation if present, then the existing raw
+access plan. At the Core bound site use `Bound.check(Plan.test)` once. The API option defaults to false. Then use the existing raw
 element projection with the evaluated index. A proven projection and an
 explicitly unchecked one can use the same address. Neither licenses removing
 another check, including those in `i` and `x`. No closure allocation, reordering

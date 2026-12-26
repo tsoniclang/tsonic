@@ -68,3 +68,26 @@ export function main(): void {
     assert.doesNotMatch(report, /LINK0[37]|IN10|CSHARP_METADATA/);
     assert.match(report, /CSHARP_UNSUPPORTED/);
 });
+
+test("test mode restores the acknowledged bound without changing nested checks", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp access "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `function update(a: mut<int32[]>, b: uint32[], i: uint32): int32 {
+    unsafe(() => a[b[i]] += 1);
+    return unsafe(() => a[i]);
+}
+export function main(): void {
+    let a: int32[] = [1];
+    const b: uint32[] = [0];
+    while (update(a, b, 0) !== 2) {}
+}
+`);
+    const path = join(cwd, "out/csharp/generated/M0.cs");
+    invoke(cwd, "build", 0);
+    const guards = () => readFileSync(path, "utf8").split("Bounds.Check(").length - 1;
+    assert.equal(guards(), 1);
+    const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", "--test"], { cwd, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(guards(), 3);
+});

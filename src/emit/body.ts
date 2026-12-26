@@ -108,7 +108,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         if (split(program, rows, operation, routine)) return null;
         return unsupported("CSHARP", "slice split", siteOf(program, row.origin));
     }
-    if (is<Bound>(operation) && !operation.fails) return null;
+    if (is<Bound>(operation) && !operation.check(frame.plan.test)) return null;
     if (is<UnpackList>(operation)) {
         if (unpackList(program, rows, operation, routine)) return null;
         return unsupported("CSHARP", "list pattern", siteOf(program, row.origin));
