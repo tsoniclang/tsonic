@@ -38,11 +38,14 @@ export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         if (show === null) return null;
         const part = taken(tree, frame, program, input);
         if (part === null) return null;
-        if (show) {
+        const integer = !show && row.parts.count === 1 && !is<Id<Constant>>(input)
+            && program.types.kind(code.body.rows.slots.at(input).type).numeric();
+        if (show || integer) {
             let argument = new IdList<Expression>();
             argument.append(part);
             const run = tree.expressions.run(argument);
-            const text = tree.expressions.add(new Builtin("tsonic_runtime::number_text::show", run, false));
+            const path = integer ? "tsonic_runtime::Text::integer" : "tsonic_runtime::number_text::show";
+            const text = tree.expressions.add(new Builtin(path, run, false));
             if (row.parts.count === 1) return new Assign(frame.name(row.result), text);
             parts.append(text);
         } else parts.append(part);

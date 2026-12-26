@@ -206,10 +206,42 @@ fn install<K: Eq + Hash, V, R>(map: &mut Map<K, V>, key: K, value: V, displaced:
         *slot = Some(Entry { key: entry.key, hash: entry.hash, value });
         return Some(result);
     }
-    map.live = list::count(total + 1);
+    insert_at(map, at, code, key, value);
+    None
+}
+
+fn insert_at<K, V>(map: &mut Map<K, V>, at: usize, code: usize, key: K, value: V) {
+    map.live = list::count(map.live as usize + 1);
     map.slots[at] = list::count(map.entries.len());
     map.entries.push(Some(Entry { value, key, hash: code }));
-    None
+}
+
+// Only for a pure update of a copy value with a stable, borrowed key.
+// The caller must not observe or mutate the map during the update.
+#[inline]
+pub fn update_copy<K: Eq + Hash + Clone, V: Copy>(
+    map: &mut Map<K, V>, key: &K, update: impl FnOnce(Option<V>) -> V,
+) {
+    let code = hash(key);
+    let capacity = map.slots.len();
+    let mut at = 0;
+    if capacity != 0 {
+        at = map.probe(code, key);
+        let index = map.slots[at];
+        if found(index) {
+            let entry = map.entries[index as usize].as_mut().unwrap();
+            entry.value = update(Some(entry.value));
+            return;
+        }
+    }
+    let value = update(None);
+    let previous = map.entries.len();
+    map.prepare(map.live as usize + 1);
+    // Growth or compaction can change the vacant slot.
+    if capacity != map.slots.len() || previous != map.entries.len() {
+        at = map.probe(code, key);
+    }
+    insert_at(map, at, code, key.clone(), value);
 }
 
 #[inline]
@@ -246,6 +278,19 @@ mod tests {
 
     impl Hash for Collision {
         fn hash<H: Hasher>(&self, state: &mut H) { state.write_u8(0); }
+    }
+
+    #[test]
+    fn update_after_deletion_and_growth() {
+        let mut map = new();
+        for i in 0..32 { update_copy(&mut map, &Collision(i), |x| x.unwrap_or(i)); }
+        for i in 0..25 { take(&mut map, Collision(i)); }
+        update_copy(&mut map, &Collision(26), |x| x.unwrap() + 10);
+        update_copy(&mut map, &Collision(5), |x| x.unwrap_or(50));
+        assert_eq!(length(&map), 8);
+        assert_eq!(get(&map, Collision(26)), Some(36));
+        assert_eq!(get(&map, Collision(5)), Some(50));
+        assert_eq!(map.entry(first(&map)).key.0, 25);
     }
 
     #[test]

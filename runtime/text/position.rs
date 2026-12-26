@@ -96,10 +96,20 @@ pub fn tail(text: &Text, from: &Position, site: &'static str) -> Result<Text, Fa
 
 #[inline]
 pub fn slice(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<Text, Failure> {
+    slice_view(text, from, to, site).map(Text::from)
+}
+
+#[inline]
+pub fn slice_byte_count(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<u32, Failure> {
+    slice_view(text, from, to, site).map(|part| list::count(part.len()))
+}
+
+#[inline]
+fn slice_view<'a>(text: &'a Text, from: &Position, to: &Position, site: &'static str) -> Result<&'a str, Failure> {
     let first = checked(text, from, site)?;
     let last = checked(text, to, site)?;
     if first > last { return Err(fault::wrongorder(site)); }
-    Ok(Text::from(&text[first..last]))
+    Ok(&text[first..last])
 }
 
 #[cfg(test)]
@@ -164,4 +174,16 @@ fn positions_require_equal_text_even_for_inequality() {
     assert!(less(&start(&a), &end(&b), "b").unwrap());
     assert!(different(&start(&a), &start(&c), "c").is_err());
     assert!(greater_equal(&end(&a), &start(&c), "c").is_err());
+}
+
+#[test]
+fn measured_slice_validates_both_positions() {
+    let a = Text::from("λ😀");
+    let b = Text::from("x");
+    let bytes = |x: Position, y: Position| slice_byte_count(&a, &x, &y, "site");
+    assert_eq!(bytes(next(&start(&a)).unwrap(), end(&a)).unwrap(), 4);
+    assert_eq!(bytes(end(&a), end(&a)).unwrap(), 0);
+    assert!(bytes(end(&a), start(&a)).is_err());
+    assert!(bytes(start(&b), end(&a)).is_err());
+    assert!(bytes(start(&a), end(&b)).is_err());
 }

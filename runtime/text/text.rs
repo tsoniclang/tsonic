@@ -33,6 +33,31 @@ impl Text {
         Self { bytes: NonNull::from_ref(value).cast(), len: value.len(), head: None }
     }
 
+    // A single integer interpolation needs neither a measurement pass
+    // nor an intermediate string. All language integers fit in i128.
+    #[inline]
+    pub fn integer(value: impl Into<i128>) -> Self {
+        let value = value.into();
+        let Ok(mut n) = u64::try_from(value.unsigned_abs()) else {
+            return template(format_args!("{value}"));
+        };
+        let digits = n.checked_ilog10().unwrap_or(0) as usize + 1;
+        let size = digits + usize::from(value < 0);
+        let mut text = Self::allocate(size);
+        // This fresh allocation has exactly size writable bytes. Each
+        // iteration initializes one ASCII digit, then the optional sign
+        // completes the UTF-8 prefix before len becomes visible.
+        unsafe {
+            for i in (size - digits..size).rev() {
+                text.bytes.as_ptr().add(i).write(b'0' + (n % 10) as u8);
+                n /= 10;
+            }
+            if value < 0 { text.bytes.as_ptr().write(b'-'); }
+        }
+        text.len = size;
+        text
+    }
+
     fn allocate(capacity: usize) -> Self {
         if capacity == 0 { return Self::literal(""); }
         let layout = layout(capacity);
@@ -71,14 +96,35 @@ impl Text {
     pub fn extend(&mut self, part: &str) {
         if part.is_empty() { return; }
         let needed = self.len.checked_add(part.len()).unwrap_or_else(|| std::process::abort());
-        if !self.writable(needed) {
-            let mut next = Self::allocate(needed.max(self.len.saturating_mul(2)));
-            // Fresh allocation, separate from both inputs.
-            unsafe { next.append(self.as_str()) };
-            *self = next;
-        }
-        // Even an alias through a cloned Text forced a fresh allocation above.
+        if !self.writable(needed) { self.grow(needed); }
+        // A second owner, including an aliased suffix, forces a fresh allocation.
         unsafe { self.append(part) };
+    }
+
+    #[cold]
+    fn grow(&mut self, needed: usize) {
+        let capacity = needed.max(self.len.saturating_mul(2));
+        if let Some(head) = self.head {
+            // Acquire observes the releases of all other handles. Only the
+            // sole owner can move the block, and no suffix borrows from it.
+            unsafe {
+                if head.as_ref().owners.load(Acquire) == 1 {
+                    let old = layout(head.as_ref().capacity);
+                    let new = layout(capacity);
+                    let raw = std::alloc::realloc(head.as_ptr().cast(), old, new.size());
+                    let mut moved = NonNull::new(raw.cast::<Head>())
+                        .unwrap_or_else(|| handle_alloc_error(new));
+                    moved.as_mut().capacity = capacity;
+                    self.head = Some(moved);
+                    self.bytes = moved.add(1).cast();
+                    return;
+                }
+            }
+        }
+        let mut next = Self::allocate(capacity);
+        // Fresh allocation, separate from both inputs.
+        unsafe { next.append(self.as_str()) };
+        *self = next;
     }
 }
 
@@ -109,6 +155,17 @@ pub fn separated(parts: &[Text], separator: &Text) -> Text {
         }
     }
     result
+}
+
+#[test]
+fn growing_preserves_retained_text() {
+    let mut text = Text::literal("λ");
+    text.extend("😀");
+    let previous = text.clone();
+    text.extend(previous.as_str());
+    for _ in 0..1000 { text.extend("π"); }
+    assert_eq!(previous.as_str(), "λ😀");
+    assert_eq!(text.as_str(), format!("λ😀λ😀{}", "π".repeat(1000)));
 }
 
 impl From<&str> for Text {
@@ -240,4 +297,11 @@ fn integer_template() {
     }
     let word = Text::literal("π");
     assert_eq!(template(format_args!("{word} {} {}", i64::MIN, true)).as_str(), "π -9223372036854775808 true");
+}
+
+#[test]
+fn decimal_boundaries() {
+    for n in [i128::MIN, i64::MIN as i128, -10, -1, 0, 9, 10, 100, u64::MAX as i128] {
+        assert_eq!(Text::integer(n).as_str(), n.to_string());
+    }
 }

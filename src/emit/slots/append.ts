@@ -12,14 +12,15 @@ import { Run } from "@core/storage/run";
 import { isTemporary, type Slot } from "@core/storage/slot";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { builtAdd, builtAppend, builtPart, type BuiltIn } from "@types/builtins/operations";
+import { builtByteCount, builtSlice, builtAdd, builtAppend, builtPart, type BuiltIn } from "@types/builtins/operations";
 import { kindBoolean, kindList, kindString } from "@types/domains/domains";
 import { Address, Builtin, type Expression } from "../../tree/expression.js";
-import { Evaluate, Guarded, type Statement } from "../../tree/statement.js";
+import { Assign, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { Access, place } from "../values/place.js";
 import { join } from "../values/text.js";
+import { call } from "../operations/call.js";
 import { transfer } from "../operations/transfer.js";
 import { taken } from "./operand.js";
 
@@ -135,9 +136,39 @@ function lend(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
     return null;
 }
 
+// Only the result allocation disappears. The original call still owns
+// both position checks, its source location and its failure continuation.
+function measured(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
+    const id = code.body.rows.operation(block, 0);
+    const first = code.body.rows.operations.at(id).operation;
+    if (!is<Call>(first) || first.inputs.count !== 3) return null;
+    const target = first.target;
+    if (!is<BuiltInTarget>(target) || !target.operation.same(builtSlice)) return null;
+    const text = first.result;
+    if (text === null || !once(ending, code, text)) return null;
+    const loan = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+    if (!is<Borrow>(loan) || !loan.access.read() || !once(ending, code, loan.result)) return null;
+    const source = code.body.rows.places.at(loan.place);
+    const root = source.root;
+    if (source.steps.count !== 0 || !is<Id<Slot>>(root) || !root.same(text)) return null;
+    const count = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
+    if (!is<Call>(count) || !uses(code, count, builtByteCount, 0, loan.result)) return null;
+    const result = count.result;
+    if (result === null || !clear(ending, code, new Block(block.first + 1, 2), 2)) return null;
+    const action = call(tree, ending, program, code, id);
+    if (!is<Assign>(action)) return null;
+    const original = tree.expressions.at(action.value);
+    if (!is<Builtin>(original) || original.path !== "tsonic_runtime::position::slice") return null;
+    const size = new Builtin("tsonic_runtime::position::slice_byte_count", original.inputs, original.propagate);
+    const assign = new Assign(ending.frame.name(result), tree.expressions.add(size));
+    const end = ending.write(tree, program, code, id, assign);
+    return end === null ? null : new Extension(end, 3);
+}
+
 export function extension(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
     if (block.count < 3) return null;
     const first = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
+    if (is<Call>(first)) return measured(tree, ending, program, code, block);
     if (is<ArrayBuild>(first)) return list(tree, ending, program, code, block);
     if (!is<Copy>(first) || first.written || !once(ending, code, first.result)) return null;
     if (!program.types.kind(code.body.rows.slots.at(first.result).type).same(kindString)) return null;
