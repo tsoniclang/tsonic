@@ -75,6 +75,9 @@ publish a Native AOT shared library. For
 [Rust](../rust/limits.md#use-native-storage-and-attributes), `cname`
 sets the exported symbol and selects the C calling convention.
 Use scalar parameters and a scalar or void result for this example.
+On macOS, pass `-Xlinker -export_dynamic` to `mojo build` if a plug-in
+looks up a C symbol by name in an executable, because the linker can
+discard symbols that no linked code references.
 
 ## Correct an attribute
 
