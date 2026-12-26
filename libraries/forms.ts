@@ -121,6 +121,14 @@ export class Forms {
             if (write) { return missing("writable str"); }
             return new Form("string", input ? "str" : "copy-str");
         }
+        const parameter = j.field(type, "generic");
+        if (input && !write && this.bounds.relaxed.has(parameter)) {
+            const bound = this.bounds.paths.get(parameter) ?? 0;
+            if (bound !== 0 && family(this.doc, bound) === "AsRef") {
+                let view = this.bound(bound, "input");
+                if (view.conversion === "&") { return move(view); }
+            }
+        }
         const slice = j.get(type, "slice");
         let child = this.read(slice === 0 ? type : slice, input ? "read-owner" : "inner");
         if (!child.error.isEmpty) { return move(child); }

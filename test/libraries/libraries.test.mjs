@@ -31,6 +31,9 @@ pub fn examine(items: &[View<'_>]) -> usize { items.len() }
 pub fn exchange(items: &mut [View<'_>]) { items.reverse() }
 pub fn tied<'a>(items: &[View<'a>]) -> usize { items.len() }
 pub fn refs(items: &[&Pair]) -> usize { items.len() }
+pub fn width<B: ?Sized + AsRef<[u8]>>(x: &B) -> usize { x.as_ref().len() }
+pub fn fixed<B: AsRef<[u8]>>(x: &B) -> usize { x.as_ref().len() }
+pub fn writable<B: ?Sized + AsRef<[u8]>>(x: &mut B) {}
 pub fn copied(x: &&i32) -> i32 { **x }
 pub fn offsets(i: usize) -> Option<(usize, isize)> { Some((i, -1)) }
 pub fn sized<T: ?Sized>(x: &T) -> &T { x }
@@ -174,10 +177,11 @@ export function main(): void {
         }
     }
     for (const row of lib.omissions) { omitted.add(row.name); }
-    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs"]) {
+    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable"]) {
         if (!omitted.has(name)) { throw new Error(name); }
     }
     for (const text of [
+        "export declare function width(x: Slice<uint8>): uint64;",
         "export declare function copied(x: int32): int32;",
         "export declare function missing(): void;",
         "export declare function twice(value: int32): int32;",

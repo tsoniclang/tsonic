@@ -53,6 +53,7 @@ export class Bounds {
     declaration: string;
     keys: Map<string, string>;
     paths: Map<string, uint32>;
+    relaxed: Set<string>;
     names: string[];
     native: string[];
     error: string;
@@ -63,6 +64,7 @@ export class Bounds {
         this.declaration = "";
         this.keys = new Map<string, string>();
         this.paths = new Map<string, uint32>();
+        this.relaxed = new Set<string>();
         this.error = "";
         this.names = [];
         this.native = [];
@@ -125,6 +127,7 @@ export class Bounds {
             if (life === "'static" || this.lifetimes.has(life)) { this.native.add(name + ":" + life); continue; }
             const row = j.get(bound, "trait_bound");
             if (j.field(row, "modifier") === "maybe" && nativePath(doc, j.get(row, "trait")) === "core::marker::Sized") {
+                this.relaxed.add(name);
                 continue;
             }
             if (this.keys.has(name)) {

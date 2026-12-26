@@ -509,3 +509,9 @@ owners. It never turns an array of references into an array of values.
 Reject named element lifetimes and elements that require conversion.
 Apply the same owner lifetime check to a re-exported type as to a local
 type. Its public path changes, its lifetimes do not.
+
+For a shared input `&B` where `B: ?Sized + AsRef<[u8]>`, specialize
+`B` to `[u8]`. The existing byte slice is the referent. This keeps its
+origin even when a searcher stores a loan of the bytes. Require explicit
+permission for an unsized referent. A sized parameter would require
+another object, and a writable borrow would expose that object to change.
