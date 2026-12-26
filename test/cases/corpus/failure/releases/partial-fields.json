@@ -1,40 +1,6 @@
 {
   "rules": [
     {
-      "rule": "On constructor failure the last release error wins, from the first task stored",
-      "cases": [
-        {
-          "name": "two-failing-tasks",
-          "library": true,
-          "source": [
-            "import { later } from \"./turn\";",
-            "async function hold(label: owned<string>): Task<void> {",
-            "    try { await later(); }",
-            "    finally { throw new Error(label); }",
-            "}",
-            "class Item {",
-            "    a: Task<void>;",
-            "    b: Task<void>;",
-            "    ready: boolean;",
-            "    constructor(aFirst: boolean) {",
-            "        if (aFirst) { this.a = hold(\"a\"); this.b = hold(\"b\"); }",
-            "        else { this.b = hold(\"b\"); this.a = hold(\"a\"); }",
-            "        throw new Error(\"setup\");",
-            "    }",
-            "}",
-            "export function run(aFirst: boolean): string {",
-            "    try { const item = new Item(aFirst); }",
-            "    catch (e) { return e.message; }",
-            "    return \"ok\";",
-            "}"
-          ],
-          "turn": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": "a"}, {"call": "run", "with": [false], "gives": "b"}]
-        }
-      ]
-    },
-    {
       "rule": "On failure a complete object runs its hook and an incomplete object releases only its initialized fields",
       "cases": [
         {

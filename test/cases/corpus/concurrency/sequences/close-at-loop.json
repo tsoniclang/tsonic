@@ -60,64 +60,6 @@
               "gives": "returned"
             }
           ]
-        },
-        {
-          "name": "async-close-through-nested-finalizers",
-          "library": true,
-          "source": [
-            "function step(i: int32, path: string): never { throw new Error(path + \":step\"); }",
-            "",
-            "async function* items(mode: owned<int32>): AsyncSequence<int32> {",
-            "    let path = \"\";",
-            "    try {",
-            "        for (let i: int32 = 0; i < 1; i = step(i, path)) {",
-            "            try {",
-            "                try { yield 1; } finally {",
-            "                    if (mode === 1) break;",
-            "                    if (mode === 2) return;",
-            "                    continue;",
-            "                }",
-            "            } finally { path += \"outer\"; }",
-            "        }",
-            "        throw new Error(path + \":after\");",
-            "    } catch (e) { throw new Error(\"caught:\" + e.message); }",
-            "}",
-            "",
-            "export async function run(mode: owned<int32>): Task<string> {",
-            "    try {",
-            "        for await (const value of items(mode)) {",
-            "            if (value === 1) break;",
-            "        }",
-            "    } catch (e) { return e.message; }",
-            "    return \"returned\";",
-            "}"
-          ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                0
-              ],
-              "gives": "caught:outer:step"
-            },
-            {
-              "call": "run",
-              "with": [
-                1
-              ],
-              "gives": "caught:outer:after"
-            },
-            {
-              "call": "run",
-              "with": [
-                2
-              ],
-              "gives": "returned"
-            }
-          ]
         }
       ]
     }

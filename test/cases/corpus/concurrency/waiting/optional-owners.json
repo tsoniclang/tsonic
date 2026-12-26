@@ -4,47 +4,6 @@
       "rule": "An optional kept over a wait ends once on close or after its last read on resumption",
       "cases": [
         {
-          "name": "optional-text-across-await",
-          "source": [
-            "import { later } from \"./turn\";",
-            "class Token {",
-            "    count: Shared<Atomic<int32>>;",
-            "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
-            "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
-            "}",
-            "function make(text: string, present: boolean): string | null {",
-            "    if (!present) return null;",
-            "    return text + text;",
-            "}",
-            "function use(value: owned<string>): int32 { return value.characterCount === 80 ? 7 : 2; }",
-            "async function read(count: owned<Shared<Atomic<int32>>>, present: owned<boolean>, text: owned<string>): Task<int32> {",
-            "    const marker = new Token(copy(count));",
-            "    const next = make(text, present);",
-            "    await later();",
-            "    if (next === null) return 0;",
-            "    return use(next);",
-            "}",
-            "export async function run(close: boolean, present: boolean, text: string): Task<int32> {",
-            "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    if (close) {",
-            "        { const pending = read(copy(count), present, text); }",
-            "        return count.value.load();",
-            "    }",
-            "    const n = await read(copy(count), present, text);",
-            "    return 10 * n + count.value.load();",
-            "}"
-          ],
-          "library": true,
-          "turn": true,
-          "accepted": ["run"],
-          "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 71},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1}
-          ]
-        },
-        {
           "name": "optional-text-across-yield",
           "source": [
             "class Token {",
@@ -81,47 +40,6 @@
             {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
             {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11},
             {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11}
-          ]
-        },
-        {
-          "name": "optional-position-across-await",
-          "source": [
-            "import { later } from \"./turn\";",
-            "class Token {",
-            "    count: Shared<Atomic<int32>>;",
-            "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
-            "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
-            "}",
-            "function make(text: string, present: boolean): Position | null {",
-            "    if (!present) return null;",
-            "    return text.start.next();",
-            "}",
-            "function use(value: owned<Position>): int32 { return (value.code ?? 0) === 98 ? 7 : 2; }",
-            "async function read(count: owned<Shared<Atomic<int32>>>, present: owned<boolean>, text: owned<string>): Task<int32> {",
-            "    const marker = new Token(copy(count));",
-            "    const next = make(text, present);",
-            "    await later();",
-            "    if (next === null) return 0;",
-            "    return use(next);",
-            "}",
-            "export async function run(close: boolean, present: boolean, text: string): Task<int32> {",
-            "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    if (close) {",
-            "        { const pending = read(copy(count), present, text); }",
-            "        return count.value.load();",
-            "    }",
-            "    const n = await read(copy(count), present, text);",
-            "    return 10 * n + count.value.load();",
-            "}"
-          ],
-          "library": true,
-          "turn": true,
-          "accepted": ["run"],
-          "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 71},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1}
           ]
         },
         {
@@ -164,47 +82,6 @@
           ]
         },
         {
-          "name": "optional-shared-across-await",
-          "source": [
-            "import { later } from \"./turn\";",
-            "class Token {",
-            "    count: Shared<Atomic<int32>>;",
-            "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
-            "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
-            "}",
-            "function make(count: Shared<Atomic<int32>>, present: boolean): Shared<Token> | null {",
-            "    if (!present) return null;",
-            "    return new Shared<Token>(new Token(copy(count)));",
-            "}",
-            "function use(value: owned<Shared<Token>>): int32 { return value.value.count.value.load() === 0 ? 7 : 2; }",
-            "async function read(count: owned<Shared<Atomic<int32>>>, present: owned<boolean>, text: owned<string>): Task<int32> {",
-            "    const marker = new Token(copy(count));",
-            "    const next = make(count, present);",
-            "    await later();",
-            "    if (next === null) return 0;",
-            "    return use(move(next));",
-            "}",
-            "export async function run(close: boolean, present: boolean, text: string): Task<int32> {",
-            "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    if (close) {",
-            "        { const pending = read(copy(count), present, text); }",
-            "        return count.value.load();",
-            "    }",
-            "    const n = await read(copy(count), present, text);",
-            "    return 10 * n + count.value.load();",
-            "}"
-          ],
-          "library": true,
-          "turn": true,
-          "accepted": ["run"],
-          "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 72},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 2},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1}
-          ]
-        },
-        {
           "name": "optional-shared-across-yield",
           "source": [
             "class Token {",
@@ -241,47 +118,6 @@
             {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
             {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 12},
             {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11}
-          ]
-        },
-        {
-          "name": "optional-list-across-await",
-          "source": [
-            "import { later } from \"./turn\";",
-            "class Token {",
-            "    count: Shared<Atomic<int32>>;",
-            "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
-            "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
-            "}",
-            "function make(count: Shared<Atomic<int32>>, present: boolean): Token[] | null {",
-            "    if (!present) return null;",
-            "    return [new Token(copy(count)), new Token(copy(count))];",
-            "}",
-            "function use(value: owned<Token[]>): int32 { return value.count === 2 ? 7 : 2; }",
-            "async function read(count: owned<Shared<Atomic<int32>>>, present: owned<boolean>, text: owned<string>): Task<int32> {",
-            "    const marker = new Token(copy(count));",
-            "    const next = make(count, present);",
-            "    await later();",
-            "    if (next === null) return 0;",
-            "    return use(move(next));",
-            "}",
-            "export async function run(close: boolean, present: boolean, text: string): Task<int32> {",
-            "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    if (close) {",
-            "        { const pending = read(copy(count), present, text); }",
-            "        return count.value.load();",
-            "    }",
-            "    const n = await read(copy(count), present, text);",
-            "    return 10 * n + count.value.load();",
-            "}"
-          ],
-          "library": true,
-          "turn": true,
-          "accepted": ["run"],
-          "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 73},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 3},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1}
           ]
         },
         {

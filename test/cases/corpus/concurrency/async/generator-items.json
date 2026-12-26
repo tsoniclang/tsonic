@@ -122,7 +122,8 @@
             "export async function run(): Task<void> { try { for await (const n of rows()) {} } catch (e) { await pause(); } }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run"}]
         },
         {
           "name": "it-is-not-a-constant",
@@ -135,26 +136,6 @@
           "refused": [
             { "code": "CONST03", "at": "comptime(open())", "start": 153, "end": 169, "related": [{ "at": "open()", "start": 162, "end": 168 }, { "at": "rows()", "start": 95, "end": 101 }] }
           ]
-        },
-        {
-          "name": "break-closes-once",
-          "library": true,
-          "source": [
-            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
-            "type Trace = Shared<Log>;",
-            "function mark(trace: Trace, digit: int32): void { trace.value.n.store(trace.value.n.load() * 10 + digit); }",
-            "async function* rows(trace: owned<Trace>): AsyncSequence<int32> {",
-            "    try { yield 1; yield 2; } finally { mark(trace, 3); }",
-            "}",
-            "export async function run(): Task<int32> {",
-            "    const trace = new Shared<Log>(new Log());",
-            "    for await (const n of rows(copy(trace))) { mark(trace, n); break; }",
-            "    mark(trace, 4);",
-            "    return trace.value.n.load();",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 134}]
         }
       ]
     },

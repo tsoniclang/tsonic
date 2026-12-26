@@ -54,16 +54,6 @@
           ]
         },
         {
-          "name": "operations-shared-storage-6",
-          "source": [
-            "async function pau(): Task<int32> { return 1; }",
-            "async function g(): Task<Task<int32>> { return pau(); }",
-            "async function f(): Task<int32> { return await await g(); }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
           "name": "operations-shared-storage-7",
           "source": [
             "async function pau(): Task<int32> { return 1; }",

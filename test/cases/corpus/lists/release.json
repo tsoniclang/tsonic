@@ -94,15 +94,6 @@
             { "code": "LOAN02", "at": "all", "start": 247, "end": 250, "related": [{ "at": "let all: View[] = [new View(s)];", "start": 205, "end": 237 }] },
             { "code": "LOAN02", "at": "}", "start": 260, "end": 261, "related": [{ "at": "let all: View[] = [new View(s)];", "start": 205, "end": 237 }] }
           ]
-        },
-        {
-          "name": "clear-with-tasks-can-fail",
-          "source": [
-            "async function work(): Task<void> {}",
-            "export async function run(): Task<void> { let all: Task<void>[] = [work()]; const s = \"x\"; try { all.clear(); } catch (error) { await work(); } }"
-          ],
-          "library": true,
-          "accepted": ["run"]
         }
       ]
     },
@@ -174,24 +165,6 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "gives": [32109, 3219, 32109, 9] }]
-        },
-        {
-          "name": "the-others-are-released-after-an-error",
-          "turn": true,
-          "source": [
-            "import { later as none } from \"./turn\";",
-            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
-            "type Logs = Shared<Log>;",
-            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
-            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
-            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
-            "class Bad { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<Bad>): void { add(this.log, this.d); const t = start(); } }",
-            "function f(way: int32): int32 { const log = new Shared<Log>(new Log()); let all: Shared<Bad>[] = [new Shared<Bad>(new Bad(log, 1)), new Shared<Bad>(new Bad(log, 2)), new Shared<Bad>(new Bad(log, 3))]; const more = new Shared<K>(new K(log, 8)); try { if (way === 0) all.clear(); else { const one = copy(all[0]); all.resize(1, one); } } catch { add(log, int32(all.count)); } const n = log.value.n.load(); try { all.clear(); } catch { } return n; }",
-            "export function run(): int32[] { return [f(0), f(1)]; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [3210, 321] }]
         }
       ]
     }

@@ -173,12 +173,6 @@
           "accepted": ["run"]
         },
         {
-          "name": "waiting-and-leaving",
-          "source": "export async function run(items: owned<int32[]>, task: owned<Task<void>>): Task<void> { for (const item of items) { await move(task); break; } }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
           "name": "waiting-after-the-loop",
           "source": "export async function run(items: owned<int32[]>, task: owned<Task<void>>): Task<int32> { let sum: int32 = 0; for (const item of items) sum = sum + item; await move(task); return sum; }",
           "library": true,

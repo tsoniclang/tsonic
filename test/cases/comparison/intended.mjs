@@ -46,7 +46,6 @@ const unreached = "0.2.0 also computes the requests of a cleanup method that no 
 const uncounted = "0.2.0 counts a function that nothing uses. The program does not pay for it (low-level design 05, section 8).";
 const waited = "`run` gives a task, and the comparison does not wait for a task of 0.2.0.";
 const failing = "0.2.0 does not follow the error of a release (high-level design, section 11).";
-const lost = "0.2.0 loses the result of a return whose release fails, or releases it too late (high-level design, section 11).";
 const decided = "0.2.0 refuses the definition for what only some types do. The instance decides (high-level design, section 11).";
 const tested = "0.2.0 forgets at an assignment what a test says about the old value (high-level design, section 11).";
 const constructed = "0.2.0 does not find that the result fits the type constructor of the interface (high-level design, section 11).";
@@ -193,7 +192,6 @@ export const intended = new Map([
     [waiting + "task-sequence-as-value-6", "0.2.0 accepts a yielded value that depends on the generator (high-level design, section 11)."],
     ...[1, 2, 3, 4, 5].map(number => [waitingSequences + "closing-task-sequence-can-fail-" + number,
         "0.2.0 does not follow the path on which closing a task or a function value fails (high-level design, section 11)."]),
-    [waitingSequences + "closing-task-sequence-can-fail-11", exact],
     [waitingSequences + "stores-around-suspension-6", passage],
     [waitingSequences + "stores-around-suspension-2", "0.2.0 refuses an object made from a temporary also if its loan is not used (high-level design, section 11)."],
     ...["open-types-yielded-values-3", ...[1, 2, 3, 5, 8, 9].map(number => "yielded-value-checked-like-returned-" + number)].map(name =>
@@ -407,7 +405,7 @@ export const intended = new Map([
     ...["one-of-two-inputs", "a-field-two-deep"].map(name => ["loans/origins/places:" + name, places]),
     ...["in-a-lent-object", "two-objects-deep", "in-an-object-that-is-given-away", "moved-on-before-the-change", "handed-on-to-another-function",
         "in-a-union-through-two-functions"].map(name => ["ownership/activation/hook-receivers:" + name, given]),
-    ...["ownership/finish/edges:two-releases-that-fail", "failure/releases/failed-releases:a-return-two-scopes-deeper"].map(name => [name,
+    ...["ownership/finish/edges:two-releases-that-fail"].map(name => [name,
         "0.2.0 does not follow the error of a release. A value is refused or released on that edge too (high-level design, section 11)."]),
     ["ownership/finish/scope-ends:one-return-out-of-two-scopes", "0.2.0 reports LOAN02 for the whole block. The place is the return that releases the owner (low-level design 03, section 5)."],
     ["concurrency/inputs/unnamed-releases:field-of-a-constructor-that-fails",
@@ -422,18 +420,6 @@ export const intended = new Map([
     ...["handler-of-a-task", "through-a-further-function", "in-a-circle", "in-a-handler-of-a-handler", "arrow",
         "written-in-the-method", "in-a-called-function", "the-other-one-leaves"]
         .map(name => ["failure/handlers/released-handlers:" + name, failing]), ["failure/results/returned-before-handler:value-that-has-to-be-finished", failing],
-    ...["handler-that-returns", "handler-that-throws", "handler-that-goes-on", "finalizer", "finalizer-that-returns",
-        "after-the-other-values", "region-further-out", "both-regions", "in-a-loop", "return-in-a-handler",
-        "return-in-a-finalizer", "object-under-construction"].map(name => ["failure/results/returned-before-handler:" + name, lost]),
-    ...["arrow-double", "arrow-inside", "drop-double", "drop-inside", "finalizer-first", "handler-mark", "many-returns",
-        "ordinary-local", "ordinary-local2"].map(name => ["failure/releases/after-a-finalizer:" + name, lost]), ["failure/results/suspended-results:task-double", lost],
-    ...["nested-handler", "nested-rethrow", "second-local", "first-local", "second-drop", "first-drop", "outer-finally",
-        "third-return", "a-handler-around", "no-region-around", "a-finalizer-around", "a-handler-that-throws",
-        "an-owner-in-the-finalizer"].map(name => ["failure/results/several-lost-results:" + name, lost]),
-    ...["after-an-await", "beside-a-handler", "in-an-ordinary-function", "after-an-error"]
-        .map(name => ["failure/results/several-lost-results:" + name, waited]),
-    ...["end-of-a-scope-after-the-hole", "return-after-the-hole", "break-after-the-hole", "old-value-with-the-hole",
-        "old-value-in-a-finalizer"].map(name => ["failure/releases/open-releases:" + name, copyable]),
     ["failure/releases/failed-releases:input-that-is-replaced", failing],
     ["generics/instances/cleanup-methods:in-a-handler-that-a-release-leads-to", failing],
     ...["a-required-method-that-cannot-fail", "a-test-that-the-type-answers-with-no", "a-divisor-that-is-not-zero",
@@ -449,19 +435,18 @@ export const intended = new Map([
     ...["flag-and-the-arm", "flag-and-not-null"].map(name => ["ownership/control/conditions:" + name, brace]),
     ["ownership/control/conditions:beside-a-flag", overwritten],
     ...["over-a-value-that-may-be-there", "null-over-a-value-that-may-be-there"].map(name => ["ownership/control/early-exits:" + name, overwritten]),
-    ...["after-null-was-written", "each-arm-in-turn", "the-release-of-the-box-fails"].map(name => ["ownership/control/early-exits:" + name, tested]),
+    ...["after-null-was-written", "each-arm-in-turn"].map(name => ["ownership/control/early-exits:" + name, tested]),
     ...["finished-on-one-of-two-ways", "not-finished"].map(name => ["ownership/control/early-exits:" + name, brace]),
     ...["the-other-arm-is-released", "finished-in-one-branch-and-given-away-in-the-other"]
         .map(name => ["ownership/control/early-exits:" + name, "The output of 0.2.0 releases the field of an arm that is not there, and stops."]),
     ...["a-function-while-the-duty-is-open", "a-function-that-was-called-before", "the-second-function-of-a-local"]
         .map(name => ["failure/results/replaced-values:" + name, failing]),
-    ...["replaced-and-quiet", "at-the-end-of-a-block-and-quiet", "a-failing-instance-that-nobody-asks-for", "the-old-value-has-its-error-caught"]
+    ...["replaced-and-quiet", "at-the-end-of-a-block-and-quiet", "a-failing-instance-that-nobody-asks-for"]
         .map(name => ["failure/results/replaced-values:" + name, copyable]),
     ...["replaced-and-failing", "at-the-end-of-a-block-and-failing"].map(name => ["failure/results/replaced-values:" + name, brace]),
     ["failure/results/replaced-values:the-second-value-of-a-local", overwritten],
-    ...["the-suspension-comes-first", "the-suspension-is-in-the-handler", "the-suspension-is-in-the-finalizer", "a-loop-goes-on-after-it",
-        "a-loop-ends-after-it", "a-task-that-has-failed-before-keeps-its-error", "before-the-first-suspension", "after-a-suspension",
-        "the-handler-throws-again", "the-release-replaces-the-error"].map(name => ["failure/results/and-suspensions:" + name, waited]),
+    ...["before-the-first-suspension", "after-a-suspension", "the-handler-throws-again"]
+        .map(name => ["failure/results/and-suspensions:" + name, waited]),
     ["ownership/control/conditions:with-an-owner-that-is-lost", "0.2.0 does not report the way out at the part that never returns (high-level design, section 11)."],
     ["generics/numbers/members:another-bound-in-front", reached],
     [bounds + "variable-that-gets-one-function", "0.2.0 takes a local with one arrow as a function that nobody knows (high-level design, section 11)."],
