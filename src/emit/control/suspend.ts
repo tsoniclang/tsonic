@@ -8,12 +8,13 @@ import { Await, Background } from "@core/operations/control";
 import type { Block } from "@core/storage/block";
 import type { InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
-import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
+import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
-import { Launch, Method, Variable, Wait } from "../../tree/expression.js";
+import { concat } from "../../platform/format.js";
+import { Invoke, Launch, Method, Variable, Wait } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -21,12 +22,14 @@ import type { Frame } from "../frame/frame.js";
 // Only an adjacent await can start a lazy Rust future without changing
 // when the callee first runs. A stored task needs an eager runtime start.
 export class Suspension {
+    readonly cursors: Uint32Vector;
     readonly futures: Uint32Vector;
     readonly inner: Uint32Vector;
     readonly releases: Uint32Vector;
     readonly body: uint32 | null;
 
-    constructor(layout: Layout, body: uint32 | null, code: Verified, program: Program) {
+    constructor(layout: Layout, body: uint32 | null, code: Verified, program: Program, cursors: owned<Uint32Vector>) {
+        this.cursors = move(cursors);
         const allOperations = code.body.rows.operations.count();
         let futures = zeros(code.body.rows.slots.count());
         let inner = zeros(allOperations);
@@ -67,6 +70,13 @@ export class Suspension {
         const op = row.operation;
         if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) return statement;
         const form = program.rows.instances.at(op.target).form;
+        if (form.yields && op.result !== null && this.cursors.at(op.result.position) !== 0) {
+            if (!is<Assign>(statement)) return null;
+            const call = tree.expressions.at(statement.value);
+            if (!is<Invoke>(call)) return null;
+            const direct = new Invoke(call.module, concat(call.name, "_cursor"), call.inputs, false);
+            return new Assign(statement.target, tree.expressions.add(direct));
+        }
         if (!form.waits || form.yields) return statement;
         if (!is<Assign>(statement)) return null;
         const launch = new Launch(statement.value, placeText(program, row.origin), this.releases.at(index), false);

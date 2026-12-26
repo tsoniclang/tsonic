@@ -1,3 +1,4 @@
+import { concrete, cursors } from "./control/cursor.js";
 import { Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
 import type { Body } from "@core/bodies/body";
@@ -7,7 +8,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { Origin } from "@core/storage/origin";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
-import { CaptureSlot, InputSlot, type Slot } from "@core/storage/slot";
+import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
@@ -22,7 +23,7 @@ import { Closures } from "./operations/closure.js";
 import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
-import { Effects, Routine } from "../tree/routine.js";
+import { Cursor, Effects, Routine } from "../tree/routine.js";
 import { Assign, Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
@@ -57,7 +58,7 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
         }
         const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
-        return write(tree, program, source, layout, row.form.waits || row.form.yields ? layout.bodies.instance(id) : null);
+        return write(tree, program, source, layout, layout.bodies.instance(id));
     }
     const row = program.rows.closures.at(id);
     const name = row.code.body.captures.count === 0 ? null : environmentName(id);
@@ -65,15 +66,15 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
         return unsupported("RUST", "capture representation or cleanup", siteOf(program, row.origin));
     }
     const source = new Source(closureName(id), row.signature, row.origin, row.code, name);
-    return write(tree, program, source, layout, row.form.waits || row.form.yields ? layout.bodies.closure(id) : null);
+    return write(tree, program, source, layout, layout.bodies.closure(id));
 }
 
-function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, asyncBody: uint32 | null): Refusal | null {
+function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
-    const form = asyncBody === null ? null : layout.bodies.form(program, asyncBody);
-    const waits = form !== null && form.waits;
-    const yields = form !== null && form.yields;
+    const form = layout.bodies.form(program, bodyId);
+    const waits = form.waits;
+    const yields = form.yields;
     const result = contentType(tree, forms, waits && !yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
     if (result === null) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
@@ -90,11 +91,13 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     }
     const plan = new ConstructionPlan(body, program, layout.releasing);
     if (!declareFields(tree, forms, plan, body, statements)) return unsupported("RUST", "constructor field", place);
-    const suspension = new Suspension(layout, asyncBody, instance.code, program);
+    const direct = yields && !waits && bodyId < layout.bodies.instances && concrete(program, instance.code);
+    let locals = new IdList<Parameter>();
+    const suspension = new Suspension(layout, waits || yields ? bodyId : null, instance.code, program, cursors(program, layout, bodyId, instance.code, manual));
     const frame = new Frame(tree.bindings.count(), plan, waits, yields, layout);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
-        const future = waits && suspension.futures.at(i) !== 0;
+        const future = (waits && suspension.futures.at(i) !== 0) || suspension.cursors.at(i) !== 0;
         const type = future && manual.at(i) === 0 ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
@@ -109,6 +112,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const guards: uint32 = (building ? frame.fields === 0 : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
         if (building) continue;
+        if (direct && isLocal(slot)) locals.append(tree.parameters.add(new Parameter(binding, type)));
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
     }
     if (!parametersOf(tree, forms, frame, body, inputs)) return unsupported("RUST", "input representation", place);
@@ -124,7 +128,13 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const allOperations = body.rows.operations.count();
     const inline = instance.signature.receiver && !waits && !yields && allOperations <= 64;
     const effects = new Effects(instance.code.facts.fails, waits, yields, attributes, inline);
-    tree.items.add(new Routine(instance.name, parameters, result, block, effects));
+    const functionRow = new Routine(instance.name, parameters, result, block, effects);
+    const element = result.inner;
+    if (direct && element !== null) {
+        const fields = tree.parameters.run(locals);
+        const item = tree.types.at(element);
+        tree.items.add(new Cursor(functionRow, fields, item));
+    } else tree.items.add(functionRow);
     return null;
 }
 

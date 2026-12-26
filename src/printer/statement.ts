@@ -30,7 +30,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     out.text("}");
 }
 
-function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<CloseRoute>(row)) return closeRoute(out, tree, row);
     if (is<Finalized>(row)) return finalized(out, tree, row);
     if (is<Resume>(row)) {
@@ -373,8 +373,16 @@ function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | n
 }
 
 function offer(out: mut<Writer>, tree: Tree, row: Offer, closed: Block | null): void {
-    out.text("if let Err(error) = ");
     const value = row.value;
+    if (out.cursor) {
+        if (value !== null) {
+            out.text("break 'produced Some(");
+            expression(out, tree, value);
+            out.text(");");
+        }
+        return;
+    }
+    out.text("if let Err(error) = ");
     if (value === null) out.text("items.check()");
     else {
         out.text("items.give(");

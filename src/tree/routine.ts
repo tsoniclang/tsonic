@@ -35,3 +35,15 @@ export class Routine implements ImplicitlyCopyable {
         this.effects = effects;
     }
 }
+
+export class Cursor implements ImplicitlyCopyable {
+    readonly routine: Routine;
+    readonly locals: Run<Parameter>;
+    readonly element: Type;
+
+    constructor(routine: Routine, locals: Run<Parameter>, element: Type) {
+        this.routine = routine;
+        this.locals = locals;
+        this.element = element;
+    }
+}

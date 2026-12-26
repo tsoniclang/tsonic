@@ -44,10 +44,15 @@ impl<T> Items<T> {
 
 type Step<T> = unsafe fn(NonNull<Head<T>>, &mut Context<'_>) -> Poll<Result<Option<T>, Failure>>;
 
+enum Driver<T> {
+    Future(Step<T>),
+    Cursor(unsafe fn(NonNull<Head<T>>) -> Result<Option<T>, Failure>),
+}
+
 #[repr(C)]
 struct Head<T> {
     channel: Channel<T>,
-    poll: Step<T>,
+    driver: Driver<T>,
     free: unsafe fn(NonNull<Head<T>>),
 }
 
@@ -98,7 +103,8 @@ impl<T> Owner<T> {
         let Some(head) = self.0 else {
             return Poll::Ready(Ok(None));
         };
-        let result = unsafe { (head.as_ref().poll)(head, cx) };
+        let Driver::Future(poll) = unsafe { &head.as_ref().driver } else { unreachable!() };
+        let result = unsafe { poll(head, cx) };
         if matches!(result, Poll::Ready(Err(_) | Ok(None))) {
             self.finish();
         }
@@ -107,6 +113,10 @@ impl<T> Owner<T> {
 
     fn close(&mut self) -> Result<(), Failure> {
         let Some(head) = self.0 else { return Ok(()) };
+        if matches!(unsafe { &head.as_ref().driver }, Driver::Cursor(_)) {
+            self.finish();
+            return Ok(());
+        }
         unsafe { head.as_ref() }.channel.closing.set(true);
         match crate::task::close_poll(|| self.poll(&mut Context::from_waker(Waker::noop()))) {
             Poll::Ready(Err(failure)) => crate::task::close_result(failure),
@@ -132,7 +142,7 @@ where
     };
     let head = Head {
         channel,
-        poll: step::<T, F>,
+        driver: Driver::Future(step::<T, F>),
         free: free::<T, F>,
     };
     let raw = Box::into_raw(Box::new(Block::<T, F> { head, frame: None }));
@@ -170,8 +180,36 @@ where
     AsyncSequence(make(build))
 }
 
+// Only an escaping scalar cursor needs erasure. Its state contains no
+// language owners, finalizers or loans. Dropping the closure closes it.
+pub fn cursor<T, F>(advance: F) -> Sequence<T>
+where
+    F: FnMut() -> Result<Option<T>, Failure> + 'static,
+{
+    unsafe fn next<T, F: FnMut() -> Result<Option<T>, Failure>>(
+        head: NonNull<Head<T>>,
+    ) -> Result<Option<T>, Failure> {
+        // repr(C) and the paired callback below establish the exact F.
+        let frame = unsafe { &mut (*head.cast::<Block<T, F>>().as_ptr()).frame };
+        frame.as_mut().unwrap()()
+    }
+    let head = Head {
+        channel: Channel { item: Cell::new(None), closing: Cell::new(false) },
+        driver: Driver::Cursor(next::<T, F>),
+        free: free::<T, F>,
+    };
+    let raw = Box::into_raw(Box::new(Block { head, frame: Some(advance) }));
+    Sequence(Owner(NonNull::new(raw).map(NonNull::cast)))
+}
+
 impl<T> Sequence<T> {
     pub fn next(&mut self) -> Result<Option<T>, Failure> {
+        let Some(head) = self.0.0 else { return Ok(None) };
+        if let Driver::Cursor(next) = unsafe { &head.as_ref().driver } {
+            let result = unsafe { next(head) };
+            if !matches!(result, Ok(Some(_))) { self.0.finish(); }
+            return result;
+        }
         let Poll::Ready(result) = self.0.poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("synchronous generator waited without yielding");
         };
@@ -298,4 +336,19 @@ mod interrupted {
             assert_eq!(calls.get(), 1);
         }
     }
+}
+
+#[test]
+fn direct_cursor_finishes_once_and_closes_without_advancing() {
+    let mut n = 0;
+    let mut items = cursor(move || {
+        n += 1;
+        assert!(n <= 2);
+        Ok((n == 1).then_some(n))
+    });
+    assert_eq!(items.next().unwrap(), Some(1));
+    assert_eq!(items.next().unwrap(), None);
+    assert_eq!(items.next().unwrap(), None);
+    items.close().unwrap();
+    cursor::<i32, _>(|| panic!("advance on close")).close().unwrap();
 }

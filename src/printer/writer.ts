@@ -6,9 +6,11 @@ export class Writer {
     private pieces: TextPieces;
     depth: uint32;
     handler: string;
+    cursor: boolean;
 
     constructor() {
         this.pieces = createText();
+        this.cursor = false;
         this.depth = 0;
         this.handler = "";
     }

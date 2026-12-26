@@ -5,7 +5,8 @@ import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
 import { SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
-import type { Routine } from "../tree/routine.js";
+import { cursor } from "./cursor.js";
+import { Cursor, type Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, printType } from "./types.js";
@@ -99,6 +100,7 @@ export function printModule(tree: Tree, root: boolean): string {
             out.line();
             out.text("}");
         } else if (is<Export>(item)) exported(out, tree, item);
+        else if (is<Cursor>(item)) cursor(out, tree, item);
         else routine(out, tree, item);
         out.line();
     }
