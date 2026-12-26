@@ -107,7 +107,7 @@ marker and perform no accesses. Widths above 512 lanes use nint for the provider
 argument and one native immutable block with an atomic count preceding
 the contiguous lane bytes. Read, store and arithmetic operate on the lane
 region. A copy adds a claim. A physical end drops it and the last frees
-the block. Keep counted descriptors out of untyped pointer conversions.
+the block. Use the physical element policy below for a pointer to a vector. Keep counted descriptors out of untyped byte copies.
 Use Vector128 blocks with unaligned full loads and stores and scalar
 tails. Half without native support uses Half arithmetic. Bfloat16
 arithmetic stays in the common source, while comparison widens the
@@ -142,8 +142,11 @@ For a generic owned plain list or fixed array result the ABI transfers a
 address before adoption. This form transfers bytes directly, so unwritten
 elements are never read during adaptation. The generated list frees them
 with NativeMemory.Free on every exit. No package or function name selects
-the adapter. Reject layouts with managed or separate storage until they
-have a suitable plain boundary layout.
+the adapter. For separately backed elements a supplier must initialize every
+physical descriptor to zero before adoption, even when no source value has
+been written. AdoptZeroed checks the release policy and the ordinary extent
+and address checks. Zero descriptors have no claim. Unfilled storage may
+be initialized under shared part 30.
 
 Stage `providers/pointers/src/index.cs` with the shared declaration and
 rules. Its copyable handle is the supplier's closed nested value type.
@@ -151,7 +154,19 @@ Pass the receiver first to the adapter and call the instance directly.
 Generic slice parameters and results carry `(nint, uint)` by value.
 A range carries only the loan. The generated adapter obtains the original
 native address and length without a copy, pin or signed narrowing.
-Offsets use the pointed-to element stride. The ordinary shared Heap,
+Offsets use the pointed-to element stride. A handle factory returning a
+generic file handle over a separately backed element takes two trailing
+managed function pointers, StoredItems<T>.Copy and StoredItems<T>.End.
+An offset preserves both. Use the same physical representation for the
+slice and heap. A read duplicates the claim. A write duplicates before
+ending the old claim, so a write from the same slot is valid. A fixed
+array used as the handle element crosses directly as its descriptor,
+unlike the borrowed range for a provider array parameter. The adapter
+still ends owned inputs. Prefix copies duplicate each initialized claim,
+and freeing the old block ends each claim including stale slots beyond
+the logical count. These are physical operations on Plain values and
+cannot run user cleanup. Heap descriptor slots start at zero. A flat
+element still uses native byte copies with neither callback. The ordinary shared Heap,
 AllocatedList and AllocatedBox bodies own allocator identity and call order.
 The native heap allocates and frees through NativeMemory. Copy only the
 initialized prefix on growth. Never read or check raw pointer contents on

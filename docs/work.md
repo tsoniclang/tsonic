@@ -32,8 +32,7 @@ A refusal is temporary. A successful source check does not close a row.
 
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
-| 2 | SIMD special instructions and flat provider access to separately backed lanes | 2 |
-| 3 | Composite plain layouts requiring separate backing and provider integration | 3 |
+| 2 | SIMD special instructions | 2 |
 
 After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.
@@ -63,8 +62,8 @@ require representable C# identifiers, constants and CLR destinations.
 Structural aliases and their members lack distinct CLR metadata owners.
 Generated constructors are methods and generated class layouts are structs. Part 27 requires a marker-site refusal when the requested metadata owner is absent. The command regressions cover aliases, constructor-only and class-only destinations.
 A property-only request fails where an address is needed. Deprecation
-survives erasure as an escaped comment. `@tsonic/simd`, `@tsonic/memory`
-and `@tsonic/pointers` lack installed C# targets. The reader must report
+survives erasure as an escaped comment. The staged `@tsonic/simd`, `@tsonic/memory`
+and `@tsonic/pointers` providers include descriptor handling for separately backed elements. Their installed packages still lack C# targets. The reader must report
 a missing target at import. Publishing provider declarations and checking
 the installed editor setup remain in slice 10. Test rounds are deferred.
 

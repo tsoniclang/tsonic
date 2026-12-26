@@ -59,6 +59,11 @@ export function aggregateType(program: Program, type: TypeId): Type {
             result.moveOnly = true;
             break;
         }
+        if (kind.same(kindArray)) {
+            result.retained = true;
+            todo.add(program.types.argument(part, 0));
+            continue;
+        }
         if (wide(program, part) || clrHandle(program, part) || program.rows.shared(part) || nativeBlock(kind)) {
             result.retained = true;
             if (produces(kind) || program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
@@ -91,8 +96,8 @@ export function handleValue(program: Program, id: TypeId): Type | null {
     const row = program.rows.classLayout(id);
     if (row === null) return null;
     const arg = program.types.argument(id, 0);
-    const item = plainType(program.types.kind(arg)) ?? (ownStruct(program, arg) ? aggregateType(program, arg) : null);
-    if (item === null || item.storage() || item.view || item.keyword === "void" || program.rows.cleanup(arg) !== null) return null;
+    const item = elementType(program, arg);
+    if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || program.rows.cleanup(arg) !== null) return null;
     const module = program.rows.modules.at(program.site(row.origin).module).name;
     const stem = module.slice(module.start, module.findLast(".ts") ?? module.end);
     const storage = count === null ? "" : wide(program, id) ? ", nint" : `, V${count}<${item.keyword}>`;
@@ -100,6 +105,13 @@ export function handleValue(program: Program, id: TypeId): Type | null {
     result.retained = wide(program, id);
     result.smallElement = item.small();
     return result;
+}
+
+// A file provider can keep an unmanaged descriptor only when its
+// complete physical value has a duplicate and release implementation.
+export function backedElement(program: Program, id: TypeId, type: Type): boolean {
+    if (program.types.kind(id).same(kindArray)) return type.policy === null;
+    return ownStruct(program, id) && type.copyMethod() && !type.indirect && type.handle === "";
 }
 
 export function foreignType(): Type {

@@ -2,6 +2,7 @@ import type { Adapter, Transport } from "../tree/binding.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
+    if (input.conversion === "Descriptor") return name;
     const kind = input.scalar.keyword;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
     if (input.type.block) return `${input.conversion}.Export(${name})`;
@@ -17,16 +18,17 @@ export function converted(input: Transport, name: string): string {
 }
 
 export function returned(output: Transport, call: string, fails: boolean): string {
+    if (output.conversion === "Descriptor") return call;
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
     if (output.type.runner !== "") {
         const type = output.scalar.keyword;
         const convert = type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
         return `${output.type.keyword}.Import(${call}, ${convert}${fails})`;
     }
-    if (output.conversion === "Adopt") {
+    if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
         const count = output.extent;
         const extent = count === null ? "" : `, ${count}U`;
-        return `${typeName(output.type)}.Adopt(${call}${extent})`;
+        return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
     }
     if (output.type.block) {
         const extent = output.extent;
@@ -131,6 +133,10 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         if (!slot.returned) inputs.insert(slot.position, `out ${outType(slot.transport)} out${i}`);
     }
     for (const number of row.values) inputs.add(`${number}U`);
+    if (!row.elementPolicy.isEmpty) {
+        inputs.add(`&StoredItems<${row.elementPolicy}>.Copy`);
+        inputs.add(`&StoredItems<${row.elementPolicy}>.End`);
+    }
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         const type = typeName(input.type);
@@ -143,7 +149,8 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
     const expression = row.outputs.count === 0 ? returned(row.result, call, row.fails) : collect(row, call, before);
     const statement = result === "void" ? expression : "return " + expression;
-    lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
+    const modifier = row.elementPolicy.isEmpty ? "" : "unsafe ";
+    lines.add(`    private static ${modifier}${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
     if (row.exclusive) {
         lines.add(`        ${row.inputs[0].spelling} receiver = default;`);

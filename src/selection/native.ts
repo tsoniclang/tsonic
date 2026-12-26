@@ -7,7 +7,7 @@ import type { Supplier } from "./names.js";
 import { inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
 import { className } from "../layout/platform.js";
 import { kindSlice } from "@types/domains/domains";
-import { argumentsOf, bufferResult, range, direct } from "./generic.js";
+import { unmanaged, argumentsOf, bufferResult, range, direct } from "./generic.js";
 import { outcome, passage } from "./arguments.js";
 
 export function plainAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
@@ -25,18 +25,25 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     if (!sig.content.owned() && !(generic && program.types.kind(sig.result).same(kindSlice))) return null;
     const args = argumentsOf(program, layout, row);
     if (args === null) return null;
-    const result = generic ? bufferResult(program, layout, sig.result) ?? range(program, layout, sig.result) ??
+    const element = owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1 ?
+        program.types.argument(owner, 0) : null;
+    const result = element !== null && element.same(sig.result) ? direct(program, layout, sig.result, sig.content) : generic ? bufferResult(program, layout, sig.result) ?? range(program, layout, sig.result) ??
         outcome(program, layout, sig.result, sig.content) ?? direct(program, layout, sig.result, sig.content) :
         outcome(program, layout, sig.result, sig.content);
     if (result === null || (result.type.block && result.conversion === "Range")) return null;
     const name = construct ? "new " + result.type.keyword : args.method(method ? className(row.name) : link.name);
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail);
+    if (!method && nativeHandle(program, sig.result) && program.types.argumentCount(sig.result) === 1) {
+        const item = unmanaged(program, layout, program.types.argument(sig.result, 0));
+        if (item === null) return null;
+        if (item.storage()) adapter.elementPolicy = item.keyword;
+    }
     if (width !== null) adapter.values.add(width);
     for (const value of args.values) adapter.values.add(value);
     adapter.access = method ? "instance" : link.access;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
-        let field = generic ? range(program, layout, input.type) ?? passage(program, layout, input.type, input.content) ??
+        let field = element !== null && element.same(input.type) ? direct(program, layout, input.type, input.content) : generic ? range(program, layout, input.type) ?? passage(program, layout, input.type, input.content) ??
             direct(program, layout, input.type, input.content) : passage(program, layout, input.type, input.content);
         if (field === null || field.type.keyword === "void") return null;
         if (field.type.block && field.conversion === "Range") {

@@ -14,8 +14,14 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
         new() { data = Allocation.Create<T>(size), count = size, capacity = size };
 
     internal static ListBlock<T, Policy> Adopt((nint Address, uint Count) input, uint? extent = null)
+        => Receive(input, extent, false);
+
+    internal static ListBlock<T, Policy> AdoptZeroed((nint Address, uint Count) input, uint? extent = null)
+        => Receive(input, extent, true);
+
+    private static ListBlock<T, Policy> Receive((nint Address, uint Count) input, uint? extent, bool zeroed)
     {
-        if (Policy.Releases || (extent.HasValue && extent.Value != input.Count) ||
+        if (Policy.Releases != zeroed || (extent.HasValue && extent.Value != input.Count) ||
             (input.Count != 0 && input.Address == 0))
         {
             Allocation.Free((void*)input.Address);
@@ -36,6 +42,7 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
     }
 
     // Used for independent zero rows. The language grants no implicit list copy.
+    internal readonly ListBlock<T, Policy> Copy() => Duplicate(this);
     public static ListBlock<T, Policy> Duplicate(ListBlock<T, Policy> source)
     {
         var result = Create(source.count);

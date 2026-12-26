@@ -2,16 +2,16 @@ import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { kindSlice, kindArray, kindStaticValue, kindList, kindUInt32 } from "@types/domains/domains";
-import { wide } from "../layout/shape.js";
+import { backedElement, wide } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
 import type { Type } from "../tree/type.js";
 
-// Only a self-contained, unmanaged representation crosses this generic
-// boundary unchanged. The frontend checks the declared type conditions.
+// The frontend checks the declared bounds. Descriptor storage needs
+// a physical copy and release pair at an owning handle factory.
 export function unmanaged(program: Program, layout: mut<Layout>, id: TypeId): Type | null {
     const type = layout.select(program, id);
-    if (type === null || type.storage() || type.view || type.address || type.keyword === "void") return null;
+    if (type === null || (type.storage() && !backedElement(program, id, type)) || type.view || type.address || type.keyword === "void") return null;
     if (program.rows.cleanup(id) !== null) return null;
     return type;
 }
@@ -59,6 +59,7 @@ export function direct(program: Program, layout: mut<Layout>, id: TypeId, access
     const item = wide(program, id) ? layout.select(program, id) : unmanaged(program, layout, id);
     if (item === null || access.mutable()) return null;
     let part = new Transport(item, item, 0, item.keyword);
+    if (item.block) part.conversion = "Descriptor";
     if (access.read()) part.mode = "in ";
     return part;
 }
@@ -70,7 +71,7 @@ export function bufferResult(program: Program, layout: mut<Layout>, id: TypeId):
     const block = layout.select(program, id);
     if (scalar === null || block === null || block.policy !== null) return null;
     let result = new Transport(block, scalar, 0, "(nint, uint)");
-    result.conversion = "Adopt";
+    result.conversion = scalar.storage() ? "AdoptZeroed" : "Adopt";
     if (kind.same(kindArray)) {
         const count = program.types.size(program.types.extent(id));
         if (count === null) return null;

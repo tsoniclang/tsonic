@@ -21,7 +21,7 @@ public static unsafe class index
         if (count > nuint.MaxValue / width) Environment.FailFast("Tsonic storage exhausted");
         try
         {
-            void* data = NativeMemory.Alloc(count, width);
+            void* data = NativeMemory.AllocZeroed(count, width);
             if (data == null) Environment.FailFast("Tsonic storage exhausted");
             return ((nint)data, count);
         }

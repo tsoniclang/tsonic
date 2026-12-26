@@ -5,10 +5,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
 
-function client(name, source) {
-    const folder = mkdtempSync(join(tmpdir(),"tsonic storage "));
-    mkdirSync(join(folder,"src"));
-    application(folder);
+function stage(folder, name) {
     const provider = join(folder,"node_modules/@tsonic",name);
     const common = join(process.env.TSONIC_LIBRARIES ?? resolve("../libs"),name);
     mkdirSync(join(provider,"src"),{recursive:true});
@@ -22,11 +19,21 @@ function client(name, source) {
     copyFileSync(join(common,"package.json"),join(provider,"package.json"));
     const key = "@tsonic/" + name;
     writeFileSync(join(provider,"tsonic.json"),JSON.stringify({name:key,targets:["csharp"]}));
-    writeFileSync(join(folder,"package.json"),JSON.stringify({private:true,dependencies:{[key]:"*"}}));
+    return key;
+}
+
+function client(name, source, extra = []) {
+    const folder = mkdtempSync(join(tmpdir(),"tsonic storage "));
+    mkdirSync(join(folder,"src"));
+    application(folder);
+    const keys = [name, ...extra].map(item => stage(folder, item));
+    const dependencies = Object.fromEntries(keys.map(key => [key, "*"]));
+    writeFileSync(join(folder,"package.json"),JSON.stringify({private:true,dependencies}));
     writeFileSync(join(folder,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
     writeFileSync(join(folder,"src/main.ts"),source);
     const project = join(folder,"Example.csproj");
-    const reference = `<ProjectReference Include="node_modules/${key}/${name}.csproj" />`;
+    const reference = keys.map(key =>
+        `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`).join("\n");
     writeFileSync(project,readFileSync(project,"utf8").replace("</ItemGroup>",reference + "</ItemGroup>"));
     const options = {cwd:folder,timeout:60000};
     execFileSync("dotnet",["restore","Example.csproj"],options);
@@ -116,4 +123,41 @@ export function main(): void {
     unsafe(() => other.address.write(8));
     if (unsafe(() => record.address.read()) !== 8) throw new Error("handle");
 }`);
+});
+
+test("pointer reads and writes of fixed arrays keep independent storage", () => {
+    client("pointers", `import { pointer } from "@tsonic/pointers";
+export function main(): void {
+    let rows: int32[2][] = [[1,2],[3,4]];
+    const p = unsafe(() => pointer<int32[2]>(rows.slice(0)));
+    let old = unsafe(() => p.read());
+    old[0] = 17;
+    if (rows[0][0] !== 1) throw new Error("read alias");
+    unsafe(() => p.offset(1).write(old));
+    if (rows[1][0] !== 17 || rows[1][1] !== 2) throw new Error("store");
+}`);
+});
+
+test("a partially filled array releases only initialized backing", () => {
+    client("memory", `import { unfilled } from "@tsonic/memory";
+export function main(): void {
+    let cells = unsafe(() => unfilled<int32[2]>(3));
+    cells[1] = [7, 8];
+    cells[1] = [9, 10];
+    if (cells[1][1] !== 10) throw new Error("stored pair");
+}`);
+});
+
+test("growing an allocated list retains wide vector lanes independently", () => {
+    client("pointers", `import { Heap, AllocatedList } from "@tsonic/pointers";
+import { Vector } from "@tsonic/simd";
+type Row = Vector<int32, 513>;
+export function main(): void {
+    const heap = new Heap<Row>();
+    let rows = unsafe(() => new AllocatedList<Row, Heap<Row>>(heap));
+    rows.add(new Vector<int32, 513>(7));
+    rows.reserve(3);
+    rows.add(new Vector<int32, 513>(8));
+    if (rows.slice()[0].get(512) !== 7 || rows.slice()[1].get(0) !== 8) throw new Error("lanes");
+}`, ["simd"]);
 });
