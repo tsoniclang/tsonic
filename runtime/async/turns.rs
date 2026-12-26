@@ -22,7 +22,7 @@ pub(crate) struct Loop {
     pub times: Rc<Times>,
     unhandled: RefCell<VecDeque<(Failure, bool)>>,
     next: Cell<usize>,
-    polling: RefCell<Option<(usize, Waker)>>,
+    polling: Cell<Option<(usize, *const Waker)>>,
     tasks: RefCell<HashMap<usize, Weak<dyn Runnable>>>,
     detached: RefCell<HashMap<usize, Rc<dyn Runnable>>>,
 }
@@ -45,7 +45,7 @@ impl Loop {
             times: Rc::new(Times::default()),
             unhandled: RefCell::default(),
             next: Cell::new(1),
-            polling: RefCell::new(None),
+            polling: Cell::new(None),
             tasks: RefCell::new(HashMap::new()),
             detached: RefCell::new(HashMap::new()),
         });
@@ -73,9 +73,11 @@ impl Loop {
     // A local waiter is a dependency, not an external wake source. A
     // combinator that supplies a different waker must receive that wake.
     pub fn waiter(&self, cx: &Context<'_>) -> Waiter {
-        if let Some((id, current)) = self.polling.borrow().as_ref() {
-            if current.will_wake(cx.waker()) {
-                return Waiter::Local(self.inbox.clone(), *id);
+        if let Some((id, source)) = self.polling.get() {
+            // will_wake can return false even for a clone. The address of
+            // the waker lent to this poll is exact and never dereferenced.
+            if std::ptr::eq(source, cx.waker()) {
+                return Waiter::Local(self.inbox.clone(), id);
             }
         }
         Waiter::Other(cx.waker().clone())
@@ -83,7 +85,7 @@ impl Loop {
 
     fn poll<T>(&self, id: usize, action: impl FnOnce(&mut Context<'_>) -> T) -> T {
         let waker = self.inbox.waker(id);
-        let previous = self.polling.replace(Some((id, waker.clone())));
+        let previous = self.polling.replace(Some((id, &raw const waker)));
         let answer = action(&mut Context::from_waker(&waker));
         self.polling.replace(previous);
         answer

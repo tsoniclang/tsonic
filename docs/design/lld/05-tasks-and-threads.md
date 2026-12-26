@@ -131,6 +131,10 @@ The future that Rust makes of a body is its **frame**.
 A task goes on without being awaited, so what it waits for knows the task and not the one who has the `Task`.
 
 - **The first part runs in the call.** `begin` steps the frame once. If it ends there, the block has the result, and `wait` takes it without the loop: 9 ns together (R8).
+- When a task or signal registers a local waiter, recognize the exact
+  waker lent to the current poll by address. Restore the previous identity
+  after nested polls. Preserve a combinator’s distinct waker. A clone’s
+  `will_wake` may return false, so it cannot decide loop liveness.
 - **`Waker`.** The address of the head is its data. The one that a step gets counts nothing. `clone` adds one to `wakers`, because a crate may keep it and use it on another thread. The block is given back when the task has ended and this count is zero.
 - **`wake`** compares the loop of its thread with that of the head. On the same thread the head goes into the queue of ready tasks, if it is not there. On another one the address goes into the inbox. A `wake` after the end of the task does nothing.
 - So every future of a crate can be awaited that needs only a `Waker`. One that needs the runtime of its own crate, such as `tokio`, cannot run here ([section 9](#9-results-from-outside)).

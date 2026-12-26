@@ -190,6 +190,17 @@ mod tests {
     use crate::turns::drive;
 
     #[test]
+    fn local_waiter_preserves_a_combinators_distinct_waker() {
+        drive(poll_fn(|cx| {
+            let owner = Loop::current("test").unwrap();
+            assert!(matches!(owner.waiter(cx), Waiter::Local(_, 0)));
+            let other = Context::from_waker(Waker::noop());
+            assert!(matches!(owner.waiter(&other), Waiter::Other(_)));
+            Poll::Ready(Ok(()))
+        })).unwrap();
+    }
+
+    #[test]
     fn internal_waiter_does_not_keep_a_dead_loop_alive() {
         let result = drive(async {
             let task = begin(
