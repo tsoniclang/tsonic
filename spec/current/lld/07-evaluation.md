@@ -208,7 +208,7 @@ The private return of a request can copy a projection, as in `comptime(make()[0]
 
 ## 7. What may not run
 
-`Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written.
+`Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written. See also [the rule for matching a pattern](19-regular-expressions.md#3-the-frontend).
 
 ## 8. Costs
 
