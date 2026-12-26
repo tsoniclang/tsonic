@@ -13,9 +13,12 @@ import type { Selection } from "../src/selection/modules";
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {
     if (row.type || row.link.sites !== 0 || !known.add(row.id)) return;
     const link: borrow<Link> = row.link;
-    const name = qualified(link.owner + "." + link.name);
-    const supported = name !== null && !link.instance && link.method !== 0 && !link.waits && link.defaults === 0 && link.outputs.count === 0;
-    names.suppliers.add(new Supplier(row.id, "global::" + (name ?? ""), link.assembly, link.signature, supported));
+    const property = link.access === "read" || link.access === "write";
+    const name = qualified(link.owner + "." + (property ? row.name : link.name));
+    const supported = name !== null && !link.instance && (link.method !== 0 || link.field !== 0) && link.defaults === 0 && link.outputs.count === 0;
+    let supplier = new Supplier(row.id, "global::" + (name ?? ""), link.assembly, link.signature, supported);
+    supplier.access = link.access;
+    names.suppliers.add(supplier);
 }
 
 export function metadata(modules: Library[], names: mut<OutputNames>): void {

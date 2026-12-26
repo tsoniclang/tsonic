@@ -4,10 +4,11 @@ import type { Reach } from "@program/targets/reach";
 import { Supply } from "@program/targets/supply";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { OutputNames } from "./names.js";
+import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
 import { plainAdapter } from "./native.js";
 
-export function selectLinks(program: Program, reach: Reach, names: OutputNames): Adapter[] | Refusal {
+export function selectLinks(program: Program, reach: Reach, layout: mut<Layout>, names: OutputNames): Adapter[] | Refusal {
     let ids = createList<string>();
     for (const supplier of names.suppliers) appendRow(ids, supplier.id);
     const supply = new Supply(program, reach.externals, ids);
@@ -20,7 +21,7 @@ export function selectLinks(program: Program, reach: Reach, names: OutputNames):
         if (found === null) return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}.`, at);
         if (supply.repeated(i)) return new Refusal("CSHARP_LINK", `Multiple suppliers for ${external.rules.id}.`, at);
         const link = names.suppliers[found];
-        const adapter = plainAdapter(program, external, key.position, link);
+        const adapter = plainAdapter(program, layout, external, key.position, link);
         if (adapter === null) return unsupported("CSHARP", `native adapter ${external.name} in ${link.source}`, at);
         result.add(move(adapter));
     }

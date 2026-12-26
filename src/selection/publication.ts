@@ -6,7 +6,7 @@ import { kindTask } from "@types/domains/domains";
 import { Variable } from "../tree/routine.js";
 import { Publication } from "../tree/publication.js";
 import { identifier } from "./names.js";
-import { transport } from "./native.js";
+import { transport } from "./arguments.js";
 
 export function encoded(name: string): string {
     let parts: string[] = [];

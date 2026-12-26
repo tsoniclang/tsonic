@@ -12,6 +12,8 @@ internal unsafe partial struct Text
         return text.units == 0 ? string.Empty : new string(text.Data, 0, (int)text.units);
     }
 
+    internal static Text? ImportOptional(string? value) => value == null ? null : Import(value);
+
     internal static Text Import(string? value)
     {
         if (value == null) throw new InvalidOperationException("Native text was null");

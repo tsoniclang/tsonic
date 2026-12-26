@@ -56,9 +56,9 @@ function refused(diagnostic: Refusal): CSharpEmission { return new CSharpEmissio
 
 export function emitProject(program: Program, options: CSharpOptions, selection: Selection): CSharpEmission {
     const reach: borrow<Reach> = selection.reach;
-    const adapters = selectLinks(program, reach, options.names);
-    if (is<Refusal>(adapters)) return refused(adapters);
     let layout = new Layout(program, options.test);
+    const adapters = selectLinks(program, reach, layout, options.names);
+    if (is<Refusal>(adapters)) return refused(adapters);
     let tree = reserveModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
     tree.adapters = move(adapters);

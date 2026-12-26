@@ -172,6 +172,7 @@ this list against the checkout in both directions.
           Closed.cs
           Events.cs
           Host.cs
+          Imports.cs
           Loop.cs
           Native.cs
           Publication.cs
@@ -235,7 +236,7 @@ this list against the checkout in both directions.
         publication.ts
         attributes.ts
         properties.ts
-        arguments.ts (not written yet)
+        arguments.ts
         closures.ts (not written yet)
         constructors.ts (not written yet)
         diagnostic.ts (not written yet)

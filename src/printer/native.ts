@@ -1,5 +1,26 @@
-import type { Adapter } from "../tree/binding.js";
+import type { Adapter, Passage } from "../tree/binding.js";
 import { typeName } from "./types.js";
+
+function converted(input: Passage, index: uint32): string {
+    const name = `a${index}`;
+    const kind = input.scalar.keyword;
+    if (input.type.view) return `${name}.${input.conversion}()`;
+    if (input.tag === 0) return kind === "Text" ? `Text.Export(${name})` : input.conversion + name;
+    const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${kind}>()` : `${name}.Data.a${input.tag}`;
+    const present = kind === "Text" ? `Text.Export(${arm})` : `(${kind}?)${arm}`;
+    return `(${name}.Tag == 0 ? null : ${present})`;
+}
+
+function returned(output: Passage, call: string, fails: boolean): string {
+    if (output.type.runner !== "") {
+        const type = output.scalar.keyword;
+        const convert = type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
+        return `${output.type.keyword}.Import(${call}, ${convert}${fails})`;
+    }
+    const text = output.scalar.keyword === "Text";
+    if (output.tag === 0) return text ? `Text.Import(${call})` : call;
+    return `${output.type.keyword}.From(${text ? `Text.ImportOptional(${call})` : call})`;
+}
 
 export function adapter(lines: mut<string[]>, row: Adapter): void {
     let signature: string[] = [];
@@ -9,12 +30,13 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         const input = row.inputs[i];
         const type = typeName(input.type);
         signature.add(`${input.mode}${type} a${i}`);
-        inputs.add(type === "Text" ? `Text.Export(a${i})` : `a${i}`);
-        if (type === "Text" && input.mode === "") cleanup.add(`a${i}.End();`);
+        inputs.add(converted(input, i));
+        if (input.type.storage() && input.mode === "") cleanup.add(`a${i}.End();`);
     }
-    const result = typeName(row.result);
-    const call = `${row.name}(${inputs.join(", ")})`;
-    const expression = result === "Text" ? `Text.Import(${call})` : call;
+    const result = typeName(row.result.type);
+    const call = row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
+        row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
+    const expression = returned(row.result, call, row.fails);
     const statement = result === "void" ? expression : "return " + expression;
     lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");

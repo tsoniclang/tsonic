@@ -5,6 +5,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    imports: boolean;
     boundary: boolean;
     matcher: boolean;
     replacements: boolean;
@@ -38,6 +39,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.imports = false;
         this.boundary = false;
         this.matcher = false;
         this.replacements = false;
@@ -179,11 +181,17 @@ export class Runtime {
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
         for (const row of tree.adapters) {
-            this.type(row.result);
-            if (row.result.keyword === "Text" || row.fails) this.boundary = true;
+            if (row.result.type.runner !== "") {
+                this.imports = true;
+                this.boundary = true;
+            }
+            this.type(row.result.type);
+            this.type(row.result.scalar);
+            if (row.result.scalar.keyword === "Text" || row.fails) this.boundary = true;
             for (const input of row.inputs) {
                 this.type(input.type);
-                if (input.type.keyword === "Text") this.boundary = true;
+                this.type(input.scalar);
+                if (input.scalar.keyword === "Text") this.boundary = true;
             }
         }
         if (this.boundary) this.text = true;

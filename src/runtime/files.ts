@@ -55,6 +55,10 @@ export function runtimeFiles(used: Runtime): string[] {
 }
 
 function tasks(used: Runtime, files: mut<string[]>): void {
+    if (used.imports) {
+        files.add("async/Imports.cs");
+        files.add("async/Native.cs");
+    }
     if (used.sequences) {
         files.add("async/Sequence.cs");
         files.add("async/AsyncSequence.cs");

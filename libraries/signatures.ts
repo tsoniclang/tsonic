@@ -91,6 +91,7 @@ class Parameters {
 
 function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: string): void {
     if ((source.doc.get(6, method, 2) & 2048) !== 0 && (name.startsWith("get_") || name.startsWith("set_"))) {
+        item.link.access = name.startsWith("get_") ? "read" : "write";
         const prefixOfMember = name.startsWith("get_") ? "get_" : "set_";
         const segments = name.split(prefixOfMember);
         item.name = segments[1];
@@ -225,6 +226,7 @@ export function fieldItem(source: Assembly, owner: string, row: uint32): Item {
     let item = new Item(new Link(source.id, owner, name, 0));
     item.owner = source.id + "::" + owner;
     item.link.field = row;
+    item.link.access = "field";
     item.link.instance = (flags & 16) === 0;
     item.link.signature = "field:" + type.native();
     item.id += ":" + item.link.signature;

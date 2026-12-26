@@ -1,18 +1,38 @@
-import type { Variable } from "./routine.js";
 import type { Type } from "./type.js";
 
-// A single closed adapter. Its parameters use the same ABI as generated bodies.
+// An optional argument has the ABI of a union or a loan and one
+// transportable arm. The arm tag is the one from the shared type.
+export class Passage implements ImplicitlyCopyable {
+    readonly type: Type;
+    readonly scalar: Type;
+    readonly tag: uint32;
+    mode: string;
+    native: string;
+    conversion: string;
+
+    constructor(type: Type, scalar: Type, tag: uint32, native: string) {
+        this.type = type;
+        this.scalar = scalar;
+        this.tag = tag;
+        this.native = native;
+        this.mode = "";
+        this.conversion = "";
+    }
+}
+
 export class Adapter {
     readonly id: uint32;
     readonly name: string;
-    readonly result: Type;
+    readonly result: Passage;
     readonly fails: boolean;
-    inputs: Variable[];
-    constructor(id: uint32, name: string, result: Type, fails: boolean) {
+    access: string;
+    inputs: Passage[];
+    constructor(id: uint32, name: string, result: Passage, fails: boolean) {
         this.id = id;
         this.name = name;
         this.result = result;
         this.fails = fails;
+        this.access = "method";
         this.inputs = [];
     }
 }

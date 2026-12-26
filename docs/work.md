@@ -231,3 +231,14 @@ requires Host.Run for all its entries until per-entry dispatcher needs are
 known. The host drains pending task results and background work. Validate
 suspended calls, thread affinity and shutdown in the deferred integration
 round. The small direct probe covers immediate completion only.
+
+### Closed native calls in slice 8
+
+The adapter admits nullable scalars and text, scalar writable references
+and compatible synchronous spans. The reader marks static property
+accessors and fields so they use C# member syntax. Exact static methods
+can return Task or ValueTask of a scalar, text or void. The dispatcher
+observes a value task once. An isolated probe transferred a delayed
+ValueTask result through the host. Assembly and generated client tests
+remain deferred. Native handles, generics, default arguments, callbacks,
+out records, instance members and custom provider lifetimes are still open.

@@ -375,3 +375,30 @@ static class Probe {
     }
 }`);
 });
+
+test("a ValueTask result is delivered on the publisher loop and native messages are normalized", () => {
+    run([...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs",
+        "storage/TextBlock.cs", "storage/Allocation.cs", "text/Text.cs", "text/Boundary.cs"], String.raw`using System;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+static class Probe {
+    static void Main() {
+        Host.Run(async () => {
+            int owner = Environment.CurrentManagedThreadId;
+            var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var job = Job<int,PlainItems<int>>.Import(new ValueTask<int>(source.Task), static x => x, true);
+            var result = job.Publish(x => {
+                if (owner != Environment.CurrentManagedThreadId) throw new Exception("wrong thread");
+                return x + 1;
+            });
+            if (result.IsCompleted) throw new Exception("early");
+            source.SetResult(8);
+            if (await result != 9) throw new Exception("wrong result");
+            var bad = Task.FromException<int>(new ArgumentException("bad\ud800"));
+            var failed = Job<int,PlainItems<int>>.Import(bad, static x => x, true);
+            try { await failed.Publish(static x => x); throw new Exception("no failure"); }
+            catch (Fault e) when (e.Message == "bad\ufffd") {}
+        });
+    }
+}`);
+});

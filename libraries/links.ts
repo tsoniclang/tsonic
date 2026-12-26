@@ -18,6 +18,7 @@ export class Link {
     readonly owner: string;
     readonly name: string;
     readonly method: uint32;
+    access: string;
     field: uint32;
     sites: uint32;
     references: string[];
@@ -34,6 +35,7 @@ export class Link {
         this.owner = owner;
         this.name = name;
         this.method = method;
+        this.access = "method";
         this.field = 0;
         this.sites = 0;
         this.references = [];

@@ -6,12 +6,14 @@ export class Supplier implements ImplicitlyCopyable {
     readonly source: string;
     readonly signature: string | null;
     readonly supported: boolean;
+    access: string;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
         this.id = id;
         this.name = name;
         this.source = source;
         this.signature = signature;
         this.supported = supported;
+        this.access = "method";
     }
 }
 

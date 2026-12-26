@@ -1,0 +1,74 @@
+import type { Program } from "@program/rows/program";
+import { kindAbsence, kindIndex, kindEntry, kindTask, kindSlice } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import type { PassingMode } from "@types/rows/type-rows";
+import { plainType } from "../layout/shape.js";
+import type { Layout } from "../layout/layout.js";
+import { tagged, armTag, absence } from "../layout/union.js";
+import { Type } from "../tree/type.js";
+import { Passage } from "../tree/binding.js";
+
+export function transport(program: Program, id: TypeId): Type | null {
+    const kind = program.types.kind(id);
+    if (kind.same(kindAbsence) || kind.same(kindIndex) || kind.same(kindEntry)) return null;
+    const type = plainType(kind);
+    if (type === null || type.keyword === "Fault" || type.keyword === "BFloat") return null;
+    return type.storage() && type.keyword !== "Text" ? null : type;
+}
+
+function metadata(type: Type): string {
+    const names: string[] = ["void","bool","sbyte","byte","short","ushort","int","uint","long","ulong","global::System.Half","float","double","Text"];
+    const clr: string[] = ["Void","Boolean","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Half","Single","Double","String"];
+    for (let i: uint32 = 0; i < names.count; i += 1) if (names[i] === type.keyword) return "System." + clr[i];
+    throw new Error("Unclassified native type");
+}
+
+function optional(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+    if (program.types.memberCount(id) !== 2 || access.mutable()) return null;
+    const one = program.types.member(id, 0);
+    const two = program.types.member(id, 1);
+    if (!absence(program, one) && !absence(program, two)) return null;
+    const actual = absence(program, one) ? two : one;
+    const scalar = transport(program, actual);
+    if (scalar === null || scalar.keyword === "void") return null;
+    const type = layout.select(program, id);
+    if (type === null) return null;
+    const name = scalar.keyword === "Text" ? "System.String" : "System.Nullable\u00601<" + metadata(scalar) + ">";
+    return new Passage(access.read() ? new Type("UnionLoan") : type, scalar, armTag(program, actual), name);
+}
+
+function span(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+    if (access.owned()) return null;
+    const scalar = transport(program, program.types.argument(id, 0));
+    if (scalar === null || scalar.keyword === "Text" || scalar.keyword === "void") return null;
+    const type = layout.select(program, id);
+    if (type === null) return null;
+    const name = access.mutable() ? "Span" : "ReadOnlySpan";
+    let part = new Passage(type, scalar, 0, "System." + name + "\u00601<" + metadata(scalar) + ">");
+    part.conversion = name;
+    return part;
+}
+
+export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+    if (tagged(program, id)) return optional(program, layout, id, access);
+    if (program.types.kind(id).same(kindSlice)) return span(program, layout, id, access);
+    const type = transport(program, id);
+    if (type === null || access.mutable() && type.keyword === "Text") return null;
+    let part = new Passage(type, type, 0, metadata(type));
+    if (access.mutable()) {
+        part.mode = "ref ";
+        part.conversion = "ref ";
+        part.native = "&" + part.native;
+    } else if (access.read()) part.mode = "in ";
+    return part;
+}
+
+export function outcome(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+    if (!program.types.kind(id).same(kindTask)) return passage(program, layout, id, access);
+    const scalar = transport(program, program.types.argument(id, 0));
+    if (scalar === null) return null;
+    const type = layout.select(program, id);
+    if (type === null) return null;
+    const suffix = scalar.keyword === "void" ? "" : "\u00601<" + metadata(scalar) + ">";
+    return new Passage(type, scalar, 0, "System.Threading.Tasks.Task" + suffix);
+}

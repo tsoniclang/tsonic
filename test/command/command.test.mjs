@@ -68,9 +68,11 @@ export function main(): void {
 `);
     assert.match(invoke(cwd, "check", 1), /dotnet restore/);
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
-    const report = invoke(cwd, "check", 1);
-    assert.doesNotMatch(report, /LINK0[37]|IN10|CSHARP_METADATA/);
-    assert.match(report, /CSHARP_UNSUPPORTED/);
+    invoke(cwd, "check", 0);
+    invoke(cwd, "build", 0);
+    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    assert.match(code, /global::@System\.@IO\.@Directory\.@Exists\(/);
+    assert.match(code, /global::@System\.@IO\.@File\.@Exists\(/);
 });
 
 test("test mode restores the acknowledged bound without changing nested checks", () => {
