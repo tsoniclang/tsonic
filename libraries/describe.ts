@@ -161,6 +161,10 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             if (home.module === lib.module) { referencedTypes(doc, homes, home.item, wanted); }
         }
     }
+    importedTypes(lib, doc, homes, wanted, written);
+}
+
+function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, wanted: Set<string>, written: mut<Set<string>>): void {
     for (const home of homes.entries) {
         if (home.module === lib.module) { continue; }
         const name = spelling(home.name);
