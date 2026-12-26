@@ -1,21 +1,29 @@
-import type { Adapter, Passage } from "../tree/binding.js";
+import type { Adapter, Transport } from "../tree/binding.js";
 import { typeName } from "./types.js";
 
-function converted(input: Passage, index: uint32): string {
+function converted(input: Transport, index: uint32): string {
     const name = `a${index}`;
     const kind = input.scalar.keyword;
+    if (input.type.block) return `${input.conversion}.Export(${name})`;
+    if (kind === "Foreign" && input.tag === 0) return `${name}.As<${input.native}>()`;
     if (input.type.view) return `${name}.${input.conversion}()`;
     if (input.tag === 0) return kind === "Text" ? `Text.Export(${name})` : input.conversion + name;
     const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${kind}>()` : `${name}.Data.a${input.tag}`;
+    if (kind === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
     const present = kind === "Text" ? `Text.Export(${arm})` : `(${kind}?)${arm}`;
     return `(${name}.Tag == 0 ? null : ${present})`;
 }
 
-function returned(output: Passage, call: string, fails: boolean): string {
+function returned(output: Transport, call: string, fails: boolean): string {
     if (output.type.runner !== "") {
         const type = output.scalar.keyword;
         const convert = type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
         return `${output.type.keyword}.Import(${call}, ${convert}${fails})`;
+    }
+    if (output.type.block) return `${output.conversion}.Import(${call})`;
+    if (output.scalar.keyword === "Foreign") {
+        if (output.tag === 0) return `Foreign.Create(${call})`;
+        return `${output.type.keyword}.From(Foreign.Optional(${call}))`;
     }
     const text = output.scalar.keyword === "Text";
     if (output.tag === 0) return text ? `Text.Import(${call})` : call;

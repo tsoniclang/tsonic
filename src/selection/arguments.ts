@@ -1,12 +1,14 @@
 import type { Program } from "@program/rows/program";
-import { kindAbsence, kindIndex, kindEntry, kindTask, kindSlice } from "@types/domains/domains";
+import { kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
-import { plainType } from "../layout/shape.js";
+import { platformOwner } from "../layout/class.js";
+import { identifier } from "./names.js";
+import { plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag, absence } from "../layout/union.js";
 import { Type } from "../tree/type.js";
-import { Passage } from "../tree/binding.js";
+import { Transport } from "../tree/binding.js";
 
 export function transport(program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);
@@ -23,38 +25,71 @@ function metadata(type: Type): string {
     throw new Error("Unclassified native type");
 }
 
-function optional(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+function ownerName(program: Program, layout: Layout, id: TypeId): string | null {
+    const row = program.rows.classLayout(id);
+    if (row === null || !identifier(row.name)) return null;
+    const owner = layout.nativeModules.get(program.site(row.origin).module.position);
+    return owner === null ? null : `global::${owner}.@${row.name}`;
+}
+
+function array(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    if (access.mutable()) return null;
+    const part = transport(program, program.types.argument(id, 0));
+    if (part === null || part.keyword === "void") return null;
+    const type = layout.select(program, id);
+    if (type === null) return null;
+    let value = new Transport(type, part, 0, metadata(part) + "[]");
+    value.conversion = part.keyword === "Text" ? "TextArrays" : "Arrays";
+    if (access.read()) value.mode = "in ";
+    return value;
+}
+
+function optional(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (program.types.memberCount(id) !== 2 || access.mutable()) return null;
     const one = program.types.member(id, 0);
     const two = program.types.member(id, 1);
     if (!absence(program, one) && !absence(program, two)) return null;
     const actual = absence(program, one) ? two : one;
+    if (platformOwner(program, actual)) {
+        const owner = ownerName(program, layout, actual);
+        const type = layout.select(program, id);
+        if (owner === null || type === null) return null;
+        return new Transport(access.read() ? new Type("UnionLoan") : type, foreignType(), armTag(program, actual), owner);
+    }
     const scalar = transport(program, actual);
     if (scalar === null || scalar.keyword === "void") return null;
     const type = layout.select(program, id);
     if (type === null) return null;
     const name = scalar.keyword === "Text" ? "System.String" : "System.Nullable\u00601<" + metadata(scalar) + ">";
-    return new Passage(access.read() ? new Type("UnionLoan") : type, scalar, armTag(program, actual), name);
+    return new Transport(access.read() ? new Type("UnionLoan") : type, scalar, armTag(program, actual), name);
 }
 
-function span(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+function span(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (access.owned()) return null;
     const scalar = transport(program, program.types.argument(id, 0));
     if (scalar === null || scalar.keyword === "Text" || scalar.keyword === "void") return null;
     const type = layout.select(program, id);
     if (type === null) return null;
     const name = access.mutable() ? "Span" : "ReadOnlySpan";
-    let part = new Passage(type, scalar, 0, "System." + name + "\u00601<" + metadata(scalar) + ">");
+    let part = new Transport(type, scalar, 0, "System." + name + "\u00601<" + metadata(scalar) + ">");
     part.conversion = name;
     return part;
 }
 
-export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    if (program.types.kind(id).same(kindList)) return array(program, layout, id, access);
+    if (platformOwner(program, id)) {
+        const owner = ownerName(program, layout, id);
+        if (owner === null) return null;
+        let value = new Transport(foreignType(), foreignType(), 0, owner);
+        value.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
+        return value;
+    }
     if (tagged(program, id)) return optional(program, layout, id, access);
     if (program.types.kind(id).same(kindSlice)) return span(program, layout, id, access);
     const type = transport(program, id);
     if (type === null || access.mutable() && type.keyword === "Text") return null;
-    let part = new Passage(type, type, 0, metadata(type));
+    let part = new Transport(type, type, 0, metadata(type));
     if (access.mutable()) {
         part.mode = "ref ";
         part.conversion = "ref ";
@@ -63,12 +98,12 @@ export function passage(program: Program, layout: mut<Layout>, id: TypeId, acces
     return part;
 }
 
-export function outcome(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Passage | null {
+export function outcome(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (!program.types.kind(id).same(kindTask)) return passage(program, layout, id, access);
     const scalar = transport(program, program.types.argument(id, 0));
     if (scalar === null) return null;
     const type = layout.select(program, id);
     if (type === null) return null;
     const suffix = scalar.keyword === "void" ? "" : "\u00601<" + metadata(scalar) + ">";
-    return new Passage(type, scalar, 0, "System.Threading.Tasks.Task" + suffix);
+    return new Transport(type, scalar, 0, "System.Threading.Tasks.Task" + suffix);
 }

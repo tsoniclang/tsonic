@@ -2,6 +2,9 @@ import type { Runtime } from "./catalog.js";
 
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
+    if (used.foreign) files.add("storage/Foreign.cs");
+    if (used.arrays) files.add("collections/Arrays.cs");
+    if (used.textArrays) files.add("collections/TextArrays.cs");
     tasks(used, files);
     patterns(used, files);
     if (used.tasks || used.pending || used.bindings || used.numbers || used.faults || used.mutex || used.tables || used.text || used.collections) files.add("Fault.cs");

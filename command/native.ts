@@ -69,6 +69,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
             return false;
         }
+        names.owners.set(row.module.position, owner);
         const member = qualified(row.name);
         const target = "global::" + owner + "." + className(row.name);
         names.suppliers.add(new Supplier(row.rules.id, target, path, null, member !== null && !row.name.contains(".")));

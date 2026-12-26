@@ -10,12 +10,13 @@ import { SharedOwners } from "@program/targets/shared-owners";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
-import { fieldAt, fieldRun, ownStruct } from "./class.js";
+import { fieldAt, fieldRun, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
-import { blockKind, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
+    nativeModules: Map<uint32, string>;
     readonly releasing: Releasing;
     readonly contents: TypeContents;
     readonly test: boolean;
@@ -29,10 +30,11 @@ export class Layout {
 
     constructor(program: Program, test: boolean) {
         this.test = test;
+        this.nativeModules = new Map<uint32, string>();
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
             const row = program.rows.classes.at(new Id<ClassLayout>(i));
-            if (row.form.reference) own.replace(row.type.position, 1);
+            if (row.form.reference || platformOwner(program, row.type)) own.replace(row.type.position, 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             if (nativeBlock(program.types.kind(new Id<TypeRow>(i)))) own.replace(i, 1);
@@ -82,6 +84,7 @@ export class Layout {
             if (!this.element(program, sequence, program.types.argument(type, 0))) return null;
             return sequence;
         }
+        if (platformOwner(program, type)) return foreignType();
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const name = aggregateType(program, type);

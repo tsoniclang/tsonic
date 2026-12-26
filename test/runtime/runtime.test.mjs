@@ -420,3 +420,35 @@ static class Probe {
     }
 }`);
 });
+
+test("native owner moves once and native arrays are independent copies", () => {
+    run(["storage/Foreign.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "Fault.cs",
+        "text/Text.cs", "text/TextItems.cs", "text/Boundary.cs", "collections/Items.cs",
+        "collections/List.cs", "collections/Slice.cs", "collections/Arrays.cs", "collections/TextArrays.cs"],
+    String.raw`using System;
+namespace Tsonic.Generated;
+static class Messages { public const string Bounds = "bounds", Order = "order"; }
+class Probe : IDisposable {
+    int calls;
+    public void Dispose() => ++calls;
+    static void Main() {
+        var owner = new Probe();
+        var a = Foreign.Create(owner);
+        var b = a.Take();
+        a.End();
+        if (b.As<Probe>() != owner || owner.calls != 0) throw new Exception();
+        b.End(); b.End();
+        if (owner.calls != 1 || Foreign.Optional(null).HasValue) throw new Exception();
+        var bytes = new byte[] {7, 1};
+        var list = Arrays.Import(bytes);
+        bytes[0] = 9;
+        if (Arrays.Export(list)[0] != 7) throw new Exception();
+        list.End();
+        try { TextArrays.Import(["ok", "bad\ud800"]); throw new Exception(); }
+        catch (InvalidOperationException) {}
+        var texts = TextArrays.Import(["x", "😀"]);
+        if (TextArrays.Export(texts)[1] != "😀") throw new Exception();
+        texts.End();
+    }
+}`);
+});

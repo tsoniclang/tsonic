@@ -19,6 +19,8 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
         const field = passage(program, layout, input.type, input.content);
         if (field === null || field.type.keyword === "void") return null;
+        if (field.scalar.keyword === "Foreign" && input.content.owned()) return null;
+        if (link.signature !== null && (field.type.block || field.scalar.keyword === "Foreign")) return null;
         adapter.inputs.add(field);
         types.add(field.native);
     }

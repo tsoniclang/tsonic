@@ -261,3 +261,10 @@ compiled the ABI files and called the width, bit and digest functions.
 This does not exercise C# emission for the compiler. Owned external values,
 library arrays and the command's installed dependencies still need target
 support. No self-build, generation comparison or native publish has run.
+
+Local native lists of plain values or text cross by an explicit copy. The
+selection still excludes writable lists. Noncopyable platform owners with
+no declared fields use Foreign, including nullable returns. Borrowed inputs
+expect a class implementing IDisposable in the local native supplier.
+Owned inputs, member calls and owners defined only by another module still
+need adapters. The private platform type-check covers signatures only.

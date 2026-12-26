@@ -1,4 +1,4 @@
-import { fieldAt, fieldRun, ownStruct } from "./class.js";
+import { fieldAt, fieldRun, ownStruct, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Kind, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
@@ -48,6 +48,11 @@ export function aggregateType(program: Program, type: TypeId): Type {
         const part = todo[at];
         if (!seen.add(part.position)) continue;
         const kind = program.types.kind(part);
+        if (platformOwner(program, part)) {
+            result.retained = true;
+            result.moveOnly = true;
+            break;
+        }
         if (program.rows.shared(part) || nativeBlock(kind)) {
             result.retained = true;
             if (produces(kind) || program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
@@ -68,9 +73,17 @@ export function aggregateType(program: Program, type: TypeId): Type {
 
 // A policy releases one complete value. A nested container has its own
 // policy id, distinct from the one inside its closed CLR type.
+export function foreignType(): Type {
+    let type = new Type("Foreign");
+    type.moveOnly = true;
+    type.retained = true;
+    return type;
+}
+
 function elementType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     let part = plainType(kind) ?? taskType(program, type) ?? handleType(program, type) ?? sequenceType(program, type) ?? tableType(program, type);
+    if (part === null && platformOwner(program, type)) part = foreignType();
     if (part === null) {
         if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
         part = program.rows.shared(type) ? new Type("Owner") : aggregateType(program, type);
@@ -92,7 +105,7 @@ function policy(part: Type): string {
 }
 
 export function storage(program: Program, type: TypeId): boolean {
-    if (nativeBlock(program.types.kind(type)) || program.rows.shared(type)) return true;
+    if (nativeBlock(program.types.kind(type)) || program.rows.shared(type) || platformOwner(program, type)) return true;
     if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
     return aggregateType(program, type).retained;
 }
@@ -138,6 +151,7 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
 
 // Every arm uses the same representation here as it has in an ordinary slot.
 export function armType(program: Program, arm: TypeId): Type {
+    if (platformOwner(program, arm)) return foreignType();
     const plain = plainType(program.types.kind(arm));
     if (plain !== null) return plain;
     return taskType(program, arm) ?? handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??

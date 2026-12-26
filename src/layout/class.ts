@@ -13,6 +13,13 @@ export function fieldAt(program: Program, type: TypeId, position: uint32): Field
     return program.rows.fields.at(program.rows.pool.at(fieldRun(program, type), position));
 }
 
+export function platformOwner(program: Program, type: TypeId): boolean {
+    const row = program.rows.classLayout(type);
+    if (row === null || row.form.device || row.form.reference || row.fields.count !== 0) return false;
+    const category = row.form.category;
+    return category !== null && category.called("owner") && !program.copies(type);
+}
+
 export function ownStruct(program: Program, type: TypeId): boolean {
     const layout = program.rows.classLayout(type);
     if (layout === null) return program.rows.recordLayout(type) !== null;

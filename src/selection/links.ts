@@ -9,6 +9,7 @@ import { Adapter } from "../tree/binding.js";
 import { plainAdapter } from "./native.js";
 
 export function selectLinks(program: Program, reach: Reach, layout: mut<Layout>, names: OutputNames): Adapter[] | Refusal {
+    for (const row of names.owners) layout.nativeModules.set(row.key, row.value);
     let ids = createList<string>();
     for (const supplier of names.suppliers) appendRow(ids, supplier.id);
     const supply = new Supply(program, reach.externals, ids);

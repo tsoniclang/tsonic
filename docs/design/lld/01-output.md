@@ -182,7 +182,9 @@ this list against the checkout in both directions.
           Wait.cs
         catalog.ts
         collections/
+          Arrays.cs
           Entries.cs
+          TextArrays.cs
           Items.cs
           List.cs
           Map.cs
@@ -214,6 +216,7 @@ this list against the checkout in both directions.
         storage/
           Allocation.cs
           Binding.cs
+          Foreign.cs
           Cell.cs
           Object.cs
           Pending.cs

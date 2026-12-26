@@ -5,6 +5,9 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    foreign: boolean;
+    arrays: boolean;
+    textArrays: boolean;
     imports: boolean;
     boundary: boolean;
     matcher: boolean;
@@ -39,6 +42,9 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.foreign = false;
+        this.arrays = false;
+        this.textArrays = false;
         this.imports = false;
         this.boundary = false;
         this.matcher = false;
@@ -80,6 +86,7 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword === "Foreign") this.foreign = true;
         if (type.runner !== "") this.tasks = true;
         if (type.item !== "") this.sequences = true;
         if (type.keyword === "Binding") this.bindings = true;
@@ -185,10 +192,14 @@ export class Runtime {
                 this.imports = true;
                 this.boundary = true;
             }
+            if (row.result.conversion === "Arrays") this.arrays = true;
+            if (row.result.conversion === "TextArrays") this.textArrays = true;
             this.type(row.result.type);
             this.type(row.result.scalar);
             if (row.result.scalar.keyword === "Text" || row.fails) this.boundary = true;
             for (const input of row.inputs) {
+                if (input.conversion === "Arrays") this.arrays = true;
+                if (input.conversion === "TextArrays") this.textArrays = true;
                 this.type(input.type);
                 this.type(input.scalar);
                 if (input.scalar.keyword === "Text") this.boundary = true;

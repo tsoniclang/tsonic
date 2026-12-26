@@ -2,7 +2,7 @@ import type { Type } from "./type.js";
 
 // An optional argument has the ABI of a union or a loan and one
 // transportable arm. The arm tag is the one from the shared type.
-export class Passage implements ImplicitlyCopyable {
+export class Transport implements ImplicitlyCopyable {
     readonly type: Type;
     readonly scalar: Type;
     readonly tag: uint32;
@@ -23,11 +23,11 @@ export class Passage implements ImplicitlyCopyable {
 export class Adapter {
     readonly id: uint32;
     readonly name: string;
-    readonly result: Passage;
+    readonly result: Transport;
     readonly fails: boolean;
     access: string;
-    inputs: Passage[];
-    constructor(id: uint32, name: string, result: Passage, fails: boolean) {
+    inputs: Transport[];
+    constructor(id: uint32, name: string, result: Transport, fails: boolean) {
         this.id = id;
         this.name = name;
         this.result = result;

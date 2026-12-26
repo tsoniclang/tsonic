@@ -18,8 +18,10 @@ export class Supplier implements ImplicitlyCopyable {
 }
 
 export class OutputNames {
+    owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {
+        this.owners = new Map<uint32, string>();
         this.suppliers = [];
     }
 }

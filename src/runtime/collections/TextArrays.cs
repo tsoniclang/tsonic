@@ -1,0 +1,25 @@
+using System;
+
+namespace Tsonic.Generated;
+
+internal static class TextArrays
+{
+    internal static string[] Export(ListBlock<Text, TextItems> source)
+    {
+        var result = new string[checked((int)source.Count())];
+        for (uint i = 0; i < result.Length; i++) result[i] = Text.Export(source.At(i));
+        return result;
+    }
+
+    internal static ListBlock<Text, TextItems> Import(string[] input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ListBlock<Text, TextItems> result = default;
+        try
+        {
+            foreach (string part in input) result.Add(Text.Import(part));
+            return result.Take();
+        }
+        finally { result.End(); }
+    }
+}
