@@ -8,12 +8,12 @@ pub struct Position {
     byte: usize,
 }
 
-fn position(text: &Text, byte: usize) -> Position {
+pub(crate) fn position(text: &Text, byte: usize) -> Position {
     debug_assert!(text.is_char_boundary(byte));
     Position { text: text.clone(), byte }
 }
 
-fn checked(text: &Text, pos: &Position, site: &'static str) -> Result<usize, Failure> {
+pub(crate) fn checked(text: &Text, pos: &Position, site: &'static str) -> Result<usize, Failure> {
     if text != &pos.text { Err(fault::foreignplace(site)) } else { Ok(pos.byte) }
 }
 

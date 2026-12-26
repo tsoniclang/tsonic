@@ -180,11 +180,11 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         space.rs              a variable that Rust does not follow
         unknown.rs            values of a library without a type (not written yet)
       text/                 text and patterns
-        pattern.rs            RegExp, Match and their operations (not written yet)
+        pattern.rs            RegExp, Match and their operations
         pattern_create.rs     new RegExp (not written yet)
-        pattern_matches.rs    the sequence of findAll (not written yet)
-        pattern_search.rs     the search of a pattern in a text (not written yet)
-        pattern_steps.rs      from the text of a pattern to its steps (not written yet)
+        pattern_matches.rs    the sequence of findAll
+        pattern_search.rs     the search of a pattern in a text
+        pattern_steps.rs      from the text of a pattern to its steps
         position.rs           places in a text
         split.rs              split, join, replaceAll
         text.rs               the form of a text, copies, comparison, extension in place

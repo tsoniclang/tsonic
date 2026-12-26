@@ -66,3 +66,11 @@ pub mod sequence;
 mod inbox;
 #[path = "async/task.rs"]
 pub mod task;
+#[path = "text/pattern_steps.rs"]
+mod pattern_steps;
+#[path = "text/pattern_search.rs"]
+mod pattern_search;
+#[path = "text/pattern.rs"]
+pub mod pattern;
+#[path = "text/pattern_matches.rs"]
+pub mod pattern_matches;
