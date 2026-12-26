@@ -384,7 +384,10 @@ the nested type is `Borrowed<'a, Owned<T>>`, so dropping the outer
 wrapper releases the owner while the inputs are still live.
 For an aggregate input whose loans do not occur in the result,
 `TypeContents.reads` and `changes` tell the adapter to retain the wrapper
-with an elided lifetime. A consuming parameter transfers the wrapper.
+with an elided lifetime. Include nested fixed arrays and containers.
+For a read union with multiple payloads wrap the entire loan enum when
+any arm carries an address. Keep scalar unions by value and use
+`Option<&T>` for a single nullable pointer. A consuming parameter transfers the wrapper.
 A read parameter borrows it and projects the value for the call. If the
 result depends on that input, its lifetime cannot exceed this borrow.
 Independent field lifetimes and mutation through replaced providers

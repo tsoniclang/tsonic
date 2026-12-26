@@ -1,3 +1,7 @@
+import { kindSlice, kindUnion } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { readPassing } from "@types/rows/type-rows";
+import { absence } from "../../layout/union.js";
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
@@ -50,6 +54,19 @@ function expose(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Ty
     return new Type("tsonic_runtime::Borrowed", tree.types.add(value), null, null);
 }
 
+// An erased read union carries the address of its active payload.
+// A union of scalar values has no borrowed storage to protect.
+function carriesAddress(forms: Forms, id: TypeId): boolean {
+    if (forms.layout.sliced(id)) return true;
+    if (!forms.program.types.kind(id).same(kindUnion)) return false;
+    for (let i: uint32 = 0; i < forms.program.types.memberCount(id); i += 1) {
+        const part = forms.program.types.member(id, i);
+        if (absence(forms.program, part)) continue;
+        if (forms.layout.sliced(part) || pointer(forms.program, part, readPassing, forms.layout)) return true;
+    }
+    return false;
+}
+
 export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: string): Export | Refusal {
     const instance = forms.program.rows.instances.at(entry.instance);
     const module = moduleName(instance.module);
@@ -89,12 +106,12 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         const releaseInput = forms.layout.releasing.has(input.type);
         const planned = input.content.owned() && releaseInput;
         const stored = !input.content.mutable() && forms.layout.carriesLoan(input.type)
-            && forms.program.rows.fieldsOf(input.type) !== null;
-        const sliced = input.content.read() && forms.layout.sliced(input.type);
-        const exposed = sliced ? new Type(linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", tree.types.add(type), null, null)
-            : stored ? aggregate(tree, type, linked.at(i), releaseInput) : expose(tree, type, linked.at(i), planned);
+            && !forms.program.types.kind(input.type).same(kindSlice);
+        const erased = input.content.read() && !optionalLoan(tree, type) && carriesAddress(forms, input.type);
+        const exposed = erased ? new Type(linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", tree.types.add(type), null, null)
+            : stored && !optionalLoan(tree, type) ? aggregate(tree, type, linked.at(i), releaseInput) : expose(tree, type, linked.at(i), planned);
         if (exposed === null) return unsupported("RUST", "public loan from an erased input", site);
-        if (stored || sliced || planned || optionalLoan(tree, type)) wrap = true;
+        if (stored || erased || planned || optionalLoan(tree, type)) wrap = true;
         inputs.append(tree.types.add(exposed));
     }
     const run = tree.types.run(inputs);
