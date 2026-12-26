@@ -19,7 +19,7 @@ import type { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Nodes, requirementAt } from "../../../src/program/targets/callers.js";
+import { Nodes } from "../../../src/program/targets/callers.js";
 import { Reach } from "../../../src/program/targets/reach.js";
 import type { TypeId } from "../../../src/types/rows/type-rows.js";
 
@@ -54,7 +54,7 @@ class Calls {
         else if (is<ValueTarget>(target)) this.value(body, valueType(program, rows, target.callee));
         else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
-            if (type !== null) this.graph.connect(body, this.nodes.requirement(requirementAt(program, type, target.position)));
+            if (type !== null) this.graph.connect(body, this.nodes.requirement(program.rows.requirementAt(type, target.position)));
         } else if (is<BuiltInTarget>(target)) {
             const elements = elementUse(target);
             if (elements !== null && elements.operation.effect.elements.releases) this.graph.connect(body, this.nodes.release(elements.type));
@@ -70,7 +70,7 @@ class Calls {
         const delivery = program.rows.deliveries.at(build.delivery);
         if (build.access.owned()) this.graph.connect(this.nodes.release(delivery.seen), this.nodes.release(delivery.concrete));
         for (let i: uint32 = 0; i < delivery.functions.count; i += 1) {
-            const member = requirementAt(program, delivery.seen, i);
+            const member = program.rows.requirementAt(delivery.seen, i);
             this.graph.connect(this.nodes.requirement(member), program.rows.pool.at(delivery.functions, i).position);
         }
     }

@@ -13,7 +13,7 @@ import type { Taken } from "../../core/storage/place.js";
 import { Release, type ReleaseStep } from "../../core/bodies/release.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
@@ -170,7 +170,7 @@ export class Callers {
             const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
             this.graph.connect(this.nodes.release(delivery.concrete), this.nodes.release(delivery.seen));
             for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
-                this.graph.connect(program.rows.pool.at(delivery.functions, slot).position, this.nodes.requirement(requirementAt(program, delivery.seen, slot)));
+                this.graph.connect(program.rows.pool.at(delivery.functions, slot).position, this.nodes.requirement(program.rows.requirementAt(delivery.seen, slot)));
             }
         }
     }
@@ -246,7 +246,7 @@ export class Callers {
         else if (is<ValueTarget>(target)) this.value(valueType(program, rows, target.callee), body);
         else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
-            if (type !== null) this.graph.connect(this.nodes.requirement(requirementAt(program, type, target.position)), body);
+            if (type !== null) this.graph.connect(this.nodes.requirement(program.rows.requirementAt(type, target.position)), body);
         }
         else if (is<BuiltInTarget>(target)) {
             const element = releasedElement(program.types, call);
@@ -277,13 +277,6 @@ export class Callers {
             }
         }
     }
-}
-
-// The row of the function at this position of an interface.
-export function requirementAt(program: Program, type: TypeId, position: uint32): Id<Requirement> {
-    const layout = program.rows.interfaceLayout(type);
-    if (layout === null) throw new Error("Missing interface layout");
-    return program.rows.pool.at(layout.requirements, position);
 }
 
 // Null for a constant that is no function.

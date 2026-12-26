@@ -17,10 +17,12 @@ import type { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
-import { Callers, Nodes, type Reached, requirementAt } from "../../../src/program/targets/callers.js";
+import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/frames.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
+import { Outside } from "../../../src/program/targets/outside.js";
+import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
 import { Stays } from "../../../src/program/targets/stays.js";
@@ -71,7 +73,7 @@ export function requirementsOf(program: Program, type: uint32): uint32 {
 }
 export function valueReaches(reached: Reached, type: uint32): boolean { return reached.value(new Id<TypeRow>(type)); }
 export function requirementReaches(program: Program, reached: Reached, type: uint32, slot: uint32): boolean {
-    return reached.requirement(requirementAt(program, new Id<TypeRow>(type), slot));
+    return reached.requirement(program.rows.requirementAt(new Id<TypeRow>(type), slot));
 }
 
 export function frames(program: Program): Frames { return new Frames(program, new BodyList(program)); }
@@ -167,6 +169,11 @@ function loansAcross(program: Program, body: uint32, missing: boolean): uint32 {
 export function livingLoans(program: Program, body: uint32): uint32 { return loansAcross(program, body, false); }
 export function lostPlaces(program: Program, body: uint32): uint32 { return loansAcross(program, body, true); }
 
+export function outsideGives(program: Program, type: uint32): boolean {
+    const outside = new Outside(program, new BodyList(program), new TypeContents(program));
+    return outside.gives(new Id<TypeRow>(type));
+}
+
 export function owners(program: Program): SharedOwners { return new SharedOwners(program, new BodyList(program)); }
 export function cross(owners: SharedOwners, type: uint32): boolean { return owners.cross(new Id<TypeRow>(type)); }
 
@@ -205,13 +212,13 @@ export function externalResult(program: Program, position: uint32): string {
 export function classLayouts(program: Program): uint32 { return program.rows.classes.count(); }
 
 export function slotResult(program: Program, type: uint32, slot: uint32): string {
-    const id = requirementAt(program, new Id<TypeRow>(type), slot);
+    const id = program.rows.requirementAt(new Id<TypeRow>(type), slot);
     const signature = program.rows.requirements.at(id).signature;
     return textOfType(program, signature.result);
 }
 
 export function slotInput(program: Program, type: uint32, slot: uint32, input: uint32): string {
-    const id = requirementAt(program, new Id<TypeRow>(type), slot);
+    const id = program.rows.requirementAt(new Id<TypeRow>(type), slot);
     const signature = program.rows.requirements.at(id).signature;
     if (!signature.receiver) return "missing receiver";
     const row = program.rows.inputs.at(program.rows.pool.at(signature.inputs, input));
@@ -219,13 +226,13 @@ export function slotInput(program: Program, type: uint32, slot: uint32, input: u
 }
 
 export function mutableReceiver(program: Program, type: uint32, slot: uint32): boolean {
-    const id = requirementAt(program, new Id<TypeRow>(type), slot);
+    const id = program.rows.requirementAt(new Id<TypeRow>(type), slot);
     const inputs = program.rows.requirements.at(id).signature.inputs;
     return program.rows.inputs.at(program.rows.pool.at(inputs, 0)).content.mutable();
 }
 
 export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32 | null {
-    const id = requirementAt(program, new Id<TypeRow>(type), slot);
+    const id = program.rows.requirementAt(new Id<TypeRow>(type), slot);
     const signature = program.rows.requirements.at(id).signature;
     if (!signature.content.read()) throw new Error("Expected a result loan");
     return program.types.binding(signature.origins).at(0).parameter;

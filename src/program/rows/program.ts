@@ -157,6 +157,12 @@ export class ProgramRows {
         return position === null ? null : this.interfaces.at(new Id<InterfaceLayout>(position));
     }
 
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> {
+        const layout = this.interfaceLayout(type);
+        if (layout === null) throw new Error("Missing interface layout");
+        return this.pool.at(layout.requirements, position);
+    }
+
     cleanup(type: TypeId): Cleanup | null {
         const position = this.cleanupOf.lookup(type.position, 0);
         return position === null ? null : this.cleanups.at(new Id<Cleanup>(position));
