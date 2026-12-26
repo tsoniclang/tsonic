@@ -3,7 +3,7 @@ import { Document } from "./document";
 import { Homes } from "./homes";
 import { Loans } from "./lifetimes";
 import { Bounds, defaults, family, traitOf } from "./bounds";
-import { argumentsOf, associated, nativePath, runtime, scalar, spelling } from "./signatures";
+import { argumentsOf, associated, nativePath, projection, runtime, scalar, spelling } from "./signatures";
 
 export class Form {
     text: string;
@@ -59,6 +59,7 @@ export class Forms {
     readonly bounds: Bounds;
     readonly loans: Loans;
     readonly owner: string;
+    private readonly parent: uint32;
     readonly implicit: Set<string>;
 
     constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
@@ -66,8 +67,9 @@ export class Forms {
         this.doc = doc;
         this.homes = homes;
         this.owner = owner;
+        this.parent = parent;
         this.loans = new Loans(doc.json, doc.json.get(doc.json.get(fn, "sig"), "inputs"), parent);
-        this.bounds = new Bounds(doc, homes, doc.json.get(fn, "generics"));
+        this.bounds = new Bounds(doc, homes, doc.json.get(fn, "generics"), fn === parent);
     }
 
     read(type: uint32, side: string): Form {
@@ -83,6 +85,11 @@ export class Forms {
             if (bound !== 0) { return this.bound(bound, side); }
             if (name === "Self" && this.owner.isEmpty) { return missing("unbound Self"); }
             return direct(name === "Self" ? this.owner : spelling(name), false);
+        }
+        if (kind === "qualified_path") {
+            const actual = projection(this.doc, this.parent, row);
+            if (actual === 0) { return missing("no unique associated type for " + j.field(row, "name")); }
+            return this.read(actual, side);
         }
         if (kind === "borrowed_ref") { return this.reference(row, side); }
         if (kind === "resolved_path") { return this.path(row, side); }
@@ -114,8 +121,16 @@ export class Forms {
             if (write) { return missing("writable str"); }
             return new Form("string", input ? "str" : "copy-str");
         }
+        const parameter = j.field(type, "generic");
+        if (input && !write && this.bounds.relaxed.has(parameter)) {
+            const bound = this.bounds.paths.get(parameter) ?? 0;
+            if (bound !== 0 && family(this.doc, bound) === "AsRef") {
+                let view = this.bound(bound, "input");
+                if (view.conversion === "&") { return move(view); }
+            }
+        }
         const slice = j.get(type, "slice");
-        let child = this.read(slice === 0 ? type : slice, input && slice === 0 ? "read-owner" : "inner");
+        let child = this.read(slice === 0 ? type : slice, input ? "read-owner" : "inner");
         if (!child.error.isEmpty) { return move(child); }
         if (!write && slice === 0 && child.conversion === "direct" && this.copyable(type)) { child.copy = true; }
         if (!write && slice === 0 && (child.conversion === "copy" || child.conversion === "copy-str")) {
@@ -217,7 +232,7 @@ export class Forms {
             const path = this.homes.imported.get(j.field(row, "id"));
             if (path !== null) {
                 const parts = path.split("::");
-                return direct(spelling(parts[parts.count - 1]), false);
+                return this.ownerForm(row, spelling(parts[parts.count - 1]), side);
             }
         }
         if (local.isEmpty || item === 0) { return missing("no public declaration for " + name); }

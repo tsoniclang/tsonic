@@ -1,10 +1,10 @@
 import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
 import { spelling } from "./signatures";
-import { documentation } from "./tool";
+import { application, documentation } from "./tool";
 import { Document } from "./document";
 import { Home, Homes } from "./homes";
-import { Library, Link, Reference, Item, Forward } from "./links";
+import { Crate, Library, Link, Reference, Item, Forward } from "./links";
 import { describeItem, wrappers } from "./shapes";
 
 export function describe(module: string, rows: owned<string[]>): Library {
@@ -12,29 +12,60 @@ export function describe(module: string, rows: owned<string[]>): Library {
     return selected(module, move(rows), all);
 }
 
-function selected(module: string, rows: owned<string[]>, requested: string[]): Library {
-    let lib = new Library(module);
-    if (rows.count < 4 || !rows[0].isEmpty) {
+function header(lib: mut<Library>, rows: string[]): uint32 {
+    if (rows.count < 7 || !rows[0].isEmpty) {
         lib.code = "RUST_LINK";
         lib.error = rows.count === 0 ? "missing documentation" : rows[0];
-        return move(lib);
+        return 0;
     }
     const count = uint32.parse(rows[3]);
-    if (count === null || count > rows.count - 4) {
+    if (count === null || count > rows.count - 7) {
         lib.code = "RUST_LINK";
         lib.error = "invalid input file count";
-        return move(lib);
+        return 0;
     }
     lib.instance = rows[1];
     lib.content = rows[2];
-    for (let i: uint32 = 0; i < count; i += 1) { lib.files.add(rows[4 + i]); }
-    const doc = new Document(new Json(move(rows), count + 4));
+    if (!rows[4].isEmpty) lib.crate = new Crate(rows[4], rows[5], rows[6]);
+    for (let i: uint32 = 0; i < count; i += 1) { lib.files.add(rows[7 + i]); }
+    return count + 7;
+}
+
+function selected(module: string, rows: owned<string[]>, requested: string[]): Library {
+    let lib = new Library(module);
+    const offset = header(lib, rows);
+    if (offset === 0) return move(lib);
+    const doc = new Document(new Json(move(rows), offset));
+    const homes = new Homes(doc, module.split("::")[0]);
+    inModule(lib, doc, homes, requested);
+    return move(lib);
+}
+
+// One application probe and one rustdoc index, including all selected siblings.
+export function applicationModules(folder: string, modules: string[]): Library[] {
+    let rows = application(folder, modules);
+    let result: Library[] = [];
+    let offset: uint32 = 0;
+    for (let i: uint32 = 0; i < modules.count; i += 2) {
+        let lib = new Library("crate::" + modules[i]);
+        offset = header(lib, rows);
+        result.add(move(lib));
+    }
+    if (offset === 0) return move(result);
+    const doc = new Document(new Json(move(rows), offset));
+    const homes = new Homes(doc, "crate");
+    const all: string[] = [];
+    for (let i: uint32 = 0; i < result.count; i += 1) inModule(result[i], doc, homes, all);
+    return move(result);
+}
+
+function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: string[]): void {
+    const module = lib.module;
     if (doc.version !== "60") {
         lib.code = "RUST_VERSION";
         lib.error = "Expected rustdoc JSON format 60, found " + doc.version;
-        return move(lib);
+        return;
     }
-    const homes = new Homes(doc, module.split("::")[0]);
     if (doc.root === 0 || !homes.modules.has(module)) {
         lib.code = "RUST_LINK";
         const path = module.split("::");
@@ -45,19 +76,28 @@ function selected(module: string, rows: owned<string[]>, requested: string[]): L
             if (destination !== null) { lib.redirect = module.replaceAll(prefix, destination); break; }
         }
         lib.error = "No public Rust module " + module;
-        return move(lib);
+        return;
     }
     markers(lib, requested);
     collect(lib, doc, homes, requested);
     wrappers(lib);
-    return move(lib);
 }
 
 export class Reader {
+    crates: Crate[];
+    private described: Set<string>;
+
+    remember(this: mut<Reader>, lib: Library): void {
+        const row = lib.crate;
+        if (row !== null && this.described.add(lib.instance)) this.crates.add(row);
+    }
+
     private ids: Map<string, uint32>;
     private links: Link[];
 
     constructor() {
+        this.crates = [];
+        this.described = new Set<string>();
         this.ids = new Map<string, uint32>();
         this.links = [];
     }
@@ -71,9 +111,11 @@ export class Reader {
         let parts = specifier.split("::");
         parts[0] = parts[0].replaceAll("-", "_");
         let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested);
+        this.remember(lib);
         if (!lib.redirect.isEmpty) {
             const destination = lib.redirect;
             lib = selected(destination, documentation(folder, destination.split("::")[0]), requested);
+            this.remember(lib);
         }
         for (const item of lib.items) {
             if (this.ids.has(item.id)) { continue; }

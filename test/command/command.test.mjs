@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { commandPackage } from "../../scripts/command-package.mjs";
 import { manifest, roots, version } from "../../libraries/tool.mjs";
 
 function fields(toml) {
@@ -42,4 +45,88 @@ path = "dist/main.rs"
 [profile.dev]
 panic = "abort"`);
     assert.deepEqual(roots(folder), ["", "tool", "dist/lib.rs", "", "src/other.rs", "dist/main.rs"]);
+});
+
+function project(folder) {
+    function write(path, text) {
+        const file = join(folder, path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, text);
+    }
+    write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+    write("Cargo.toml", `[package]
+name="app"
+version="0.1.0"
+edition="2024"
+[[bin]]
+name="app"
+path="out/rust/main.rs"
+[profile.release]
+panic="abort"
+[dependencies]
+tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
+calc={path="math",package="reader-math"}
+`);
+    write("Cargo.lock", `version=4
+[[package]]
+name="app"
+version="0.1.0"
+dependencies=["reader-math","tsonic_runtime"]
+[[package]]
+name="reader-math"
+version="1.2.3"
+[[package]]
+name="tsonic_runtime"
+version="${version()}"
+`);
+    write("node_modules/@tsonic/rust/runtime/Cargo.toml", `[package]
+name="tsonic_runtime"
+edition="2024"
+version="${version()}"`);
+    write("node_modules/@tsonic/rust/runtime/src/lib.rs", "");
+    write("math/Cargo.toml", '[package]\nname="reader-math"\nversion="1.2.3"\nedition="2024"');
+    write("math/src/lib.rs", "pub fn twice(n:i32)->i32 {n*2} pub mod more {pub fn inc(n:i32)->i32 {n+1}}");
+    const facts = { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [{}] };
+    for (const name of ["render", "shared", "unused"]) {
+        write("src/" + name + ".ts", `export declare function ${name}(n: int32): int32;`);
+        write("src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
+    }
+    write("src/render.rs", "pub fn render(n:i32)->i32 {crate::app_shared_native::shared(n)}");
+    write("src/shared.rs", "pub fn shared(n:i32)->i32 {n/2}");
+    write("src/main.ts", `import { render } from "./render";
+import { shared } from "./shared";
+import { unused } from "./unused";
+import { twice } from "calc";
+import { inc } from "calc::more";
+export function main(): void { const result = render(shared(twice(inc(8)))); }
+`);
+    return write;
+}
+
+test("reached siblings share a probe, repeated package modules have one manifest row", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rust native "));
+    const command = join(dir, "command");
+    await commandPackage(command);
+    const js = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
+    execFileSync(process.execPath, [js, "build"], { cwd: command });
+    const app = join(dir, "app");
+    const write = project(app);
+    const run = mode => spawnSync(process.execPath, [join(command, "out/js/start.mjs"), mode], { cwd: app, encoding: "utf8" });
+    const build = run("build");
+    assert.equal(build.status, 0, build.stderr);
+    const root = readFileSync(join(app, "out/rust/main.rs"), "utf8");
+    assert.match(root, /#\[path = "\.\.\/\.\.\/src\/render\.rs"\] (?:pub )?mod app_render_native;/);
+    assert.match(root, /crate::app_render_native::render\(/);
+    assert.match(root, /mod app_shared_native;/);
+    assert.doesNotMatch(root, /unused/);
+    const { packages } = JSON.parse(readFileSync(join(app, "out/rust/manifest.json"), "utf8"));
+    assert.equal(packages.length, 1);
+    assert.equal(packages[0].name, "reader-math");
+    assert.equal(packages[0].version, "1.2.3");
+    assert.match(packages[0].checksum, /^[0-9a-f]{64}$/);
+    write("src/render.rs", "pub fn render(n:i32)->i64 {n as i64}");
+    const check = run("check");
+    assert.equal(check.status, 1, check.stderr);
+    assert.match(check.stderr, /render\.ts:.*RUST_LINK.*result/);
+    assert.equal(readFileSync(join(app, "out/rust/main.rs"), "utf8"), root);
 });

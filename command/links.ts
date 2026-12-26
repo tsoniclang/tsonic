@@ -1,28 +1,193 @@
-import { rowCount, rowAt } from "@platform/list";
+import { Output } from "@command/output/output";
+import { quoted } from "@command/output/json";
+import { Plan } from "@command/project/plan";
+import { forward } from "@command/settings/paths";
+import { rowAt, rowCount } from "@platform/list";
+import { External } from "@program/rows/boundary";
 import { Program } from "@program/rows/program";
-import { Reader } from "../libraries/describe";
-import { externals, linkMarker, linkFunction, linkValue, linkNeeds } from "../src/index";
+import { Reach } from "@program/targets/reach";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import { textOfType } from "@program/types/type-text";
+import { kindTask } from "@types/domains/domains";
+import { existsSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { Reader, applicationModules } from "../libraries/describe";
+import { Library, Link } from "../libraries/links";
+import { compare, Declaration, installed } from "../libraries/native";
+import { selectExports } from "../src/selection/exports";
+import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
+import { externalClasses, linkClass, linkMarker, linkFunction, linkValue, linkNeeds } from "../src/index";
 
-export function links(reader: Reader, program: Program, options: mut<RustOptions>): void {
+export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
+    const entries = selectExports(program, options);
+    if (is<Refusal>(entries)) return "";
+    const reach = new Reach(program, entries);
+    let files = new NativeFiles();
+    files.collect(plan, program, reach, output);
+    if (output.refusals.count > 0) return "";
+    files.dependencies(plan, program, reach, reader);
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
         if (!row.library) continue;
         const marker = reader.marker(row.marker);
         if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
     }
-    const sites = externals(program);
-    let seen = new Set<string>();
-    for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
-        const site = rowAt(sites, i);
-        if (!seen.add(site.id)) continue;
+    const classes = externalClasses(program);
+    let types = new Set<string>();
+    for (let i: uint32 = 0; i < rowCount(classes); i += 1) {
+        const site = rowAt(classes, i);
+        if (!types.add(site.id)) continue;
         const link = reader.find(site.id);
-        // Only the backend knows which of these declarations are reached.
-        // It checks absence and conversion counts before making a layout.
-        if (link !== null) {
-            linkFunction(options, site.id, link.path);
-            for (const value of link.conversions) linkValue(options, value);
-            linkNeeds(options, link.error, link.waits);
+        if (link !== null) linkClass(options, site.id, link.path);
+    }
+    let seen = new Set<string>();
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+        const row = program.rows.externals.at(reach.externals.at(i));
+        const id = row.rules.id;
+        if (!seen.add(id)) continue;
+        const link = reader.find(id);
+        if (link !== null) supply(options, id, link);
+        else files.resolve(plan, program, row, options, output);
+    }
+    return files.lines.join("\n");
+}
+
+function moduleName(source: string): string {
+    const end = source.findLast(".ts") ?? source.end;
+    let result = "";
+    for (const c of source.slice(source.start, end)) {
+        if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) result += string.fromCode(c) ?? "";
+        else result += "_";
+    }
+    return result;
+}
+
+// The published signature has positions. Use the same names for inputs and
+// their origins so compare can substitute the Rust parameter names.
+function inputName(receiver: boolean, position: uint32): string {
+    return receiver && position === 0 ? "this" : `arg${position}`;
+}
+
+function declaration(program: Program, row: External, module: string): Declaration {
+    const signature = row.signature;
+    const owner = row.application.owner;
+    const layout = owner === null ? null : program.rows.classLayout(owner);
+    const prefix = layout === null ? "" : layout.name + "::";
+    const path = module + "::" + prefix + (row.name === "constructor" ? "new" : row.name);
+    let result = textOfType(program, signature.result);
+    if (!signature.content.owned()) {
+        const origins = program.types.binding(signature.origins);
+        let names: string[] = [];
+        const offset: uint32 = signature.receiver ? 1 : 0;
+        for (let i: uint32 = 0; i < origins.count(); i += 1) {
+            const provider = origins.at(i);
+            const parameter = provider.parameter;
+            names.add(inputName(signature.receiver, parameter === null ? 0 : parameter + offset));
+        }
+        result = (signature.content.mutable() ? "mut<" : "borrow<") + result + ", " + names.join(" | ") + ">";
+    }
+    const waits = program.types.kind(signature.result).same(kindTask);
+    let wanted = new Declaration(path, 0, result, row.rules.effects.mayFail, waits);
+    wanted.receiver = signature.receiver;
+    const condition = row.rules.effects.condition;
+    if (condition !== null) wanted.requires = condition;
+    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        let text = textOfType(program, input.type);
+        if (input.content.mutable()) text = "mut<" + text + ">";
+        else if (input.content.owned() && !program.types.kind(input.type).numeric() && text !== "boolean") text = "owned<" + text + ">";
+        wanted.input(inputName(signature.receiver, i), text);
+    }
+    return move(wanted);
+}
+
+function packageFolder(path: string): string {
+    let folder = dirname(path);
+    while (!existsSync(join(folder, "tsonic.json"))) {
+        const parent = dirname(folder);
+        if (parent === folder) break;
+        folder = parent;
+    }
+    return folder;
+}
+
+// Collect the reached modules before reading any one of them. A file can
+// refer to its siblings through crate:: even during documentation discovery.
+class NativeFiles {
+    private paths: Map<string, uint32>;
+    private modules: string[];
+    private libraries: Library[];
+    private names: TakenNames;
+    lines: string[];
+
+    constructor() {
+        this.paths = new Map<string, uint32>();
+        this.modules = [];
+        this.libraries = [];
+        this.names = new TakenNames();
+        this.lines = [];
+    }
+
+    private add(this: mut<NativeFiles>, plan: Plan, file: string, source: string): void {
+        if (this.paths.has(file)) return;
+        const name = this.names.free(0, "app_" + moduleName(source) + "_native");
+        this.paths.set(file, this.lines.count);
+        this.modules.add(name);
+        this.modules.add(file);
+        const path = forward(relative(plan.output, file));
+        this.lines.add("#[path = " + quoted(path) + "] mod " + name + ";");
+    }
+
+    collect(this: mut<NativeFiles>, plan: Plan, program: Program, reach: Reach, output: mut<Output>): void {
+        for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+            const row = program.rows.externals.at(reach.externals.at(i));
+            const site = siteOf(program, row.origin);
+            const path = plan.native(site.instance, site.source);
+            if (path === null) continue;
+            if (!existsSync(path)) {
+                output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", "Missing native file " + path);
+                continue;
+            }
+            output.uses(path);
+            if (site.instance === "project") this.add(plan, path, site.source);
+        }
+        if (output.refusals.count === 0 && this.modules.count > 0) {
+            this.libraries = applicationModules(plan.folder, this.modules);
         }
     }
+
+    dependencies(this: mut<NativeFiles>, plan: Plan, program: Program, reach: Reach, reader: mut<Reader>): void {
+        for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+            const row = program.rows.externals.at(reach.externals.at(i));
+            const site = siteOf(program, row.origin);
+            const path = plan.native(site.instance, site.source);
+            if (path === null || this.paths.has(path)) continue;
+            const folder = packageFolder(path);
+            const name = path === join(folder, "src/native.rs") ? "" : moduleName(site.source);
+            const lib = installed(plan.folder, folder, name);
+            reader.remember(lib);
+            this.paths.set(path, this.libraries.count);
+            this.libraries.add(move(lib));
+        }
+    }
+
+    resolve(plan: Plan, program: Program, row: External, options: mut<RustOptions>, output: mut<Output>): void {
+        const site = siteOf(program, row.origin);
+        const path = plan.native(site.instance, site.source);
+        if (path === null) return;
+        const lib: borrow<Library> = this.libraries[this.paths[path]];
+        for (const file of lib.files) output.uses(file);
+        const wanted = declaration(program, row, lib.module);
+        const matched = compare(lib, wanted);
+        const link: borrow<Link | null> = matched.link;
+        if (link === null) output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", matched.error);
+        else supply(options, row.rules.id, link);
+    }
+}
+
+function supply(options: mut<RustOptions>, id: string, link: Link): void {
+    linkFunction(options, id, link.path);
+    for (const value of link.conversions) linkValue(options, value);
+    linkNeeds(options, link.error, link.waits);
 }

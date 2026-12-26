@@ -53,18 +53,28 @@ export class Bounds {
     declaration: string;
     keys: Map<string, string>;
     paths: Map<string, uint32>;
+    relaxed: Set<string>;
     names: string[];
     native: string[];
     error: string;
 
-    constructor(doc: Document, homes: Homes, generics: uint32) {
+    private lifetimes: Set<string>;
+
+    constructor(doc: Document, homes: Homes, generics: uint32, owner: boolean) {
         this.declaration = "";
         this.keys = new Map<string, string>();
         this.paths = new Map<string, uint32>();
+        this.relaxed = new Set<string>();
         this.error = "";
         this.names = [];
         this.native = [];
         const j: borrow<Json> = doc.json;
+        this.lifetimes = new Set<string>();
+        if (owner) {
+            for (const param of j.children(j.get(generics, "params"))) {
+                if (j.get(j.get(param, "kind"), "lifetime") !== 0) { this.lifetimes.add(j.field(param, "name")); }
+            }
+        }
         let parameters: string[] = [];
         const predicates = j.get(generics, "where_predicates");
         for (const predicate of j.children(predicates)) {
@@ -113,9 +123,11 @@ export class Bounds {
         let types: string[] = [];
         const j: borrow<Json> = doc.json;
         for (const bound of bounds) {
-            if (j.field(bound, "outlives") === "'static") { this.native.add(name + ":'static"); continue; }
+            const life = j.field(bound, "outlives");
+            if (life === "'static" || this.lifetimes.has(life)) { this.native.add(name + ":" + life); continue; }
             const row = j.get(bound, "trait_bound");
             if (j.field(row, "modifier") === "maybe" && nativePath(doc, j.get(row, "trait")) === "core::marker::Sized") {
+                this.relaxed.add(name);
                 continue;
             }
             if (this.keys.has(name)) {

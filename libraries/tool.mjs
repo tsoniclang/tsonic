@@ -96,6 +96,11 @@ function snapshot(graph, selected, compiler, target) {
     const lock = join(graph.workspace_root, "Cargo.lock");
     const locked = readFileSync(lock);
     state.files.set(lock, digest(locked));
+    const pkg = selected.pkg;
+    const entry = parse(locked.toString()).package?.find(row =>
+        row.name === pkg.name && row.version === pkg.version && (row.source ?? null) === pkg.source);
+    if (!entry) throw Error("Missing Cargo.lock entry for " + pkg.id);
+    let checksum = entry.checksum;
     const reached = new Set();
     function visit(id) {
         if (reached.has(id)) return;
@@ -103,7 +108,14 @@ function snapshot(graph, selected, compiler, target) {
         const pkg = graph.packages.find(p => p.id === id);
         const node = graph.resolve.nodes.find(n => n.id === id);
         if (pkg.targets.some(t => t.kind.some(k => ["custom-build", "proc-macro"].includes(k)))) state.reusable = false;
-        sources(dirname(pkg.manifest_path), state);
+        const folder = dirname(pkg.manifest_path);
+        sources(folder, state);
+        // The selected crate is visited first. For path and git packages
+        // record its own files before descending into the dependency graph.
+        if (id === selected.pkg.id && !checksum) {
+            checksum = digest(JSON.stringify([...state.files].filter(([file]) => file !== lock)
+                .map(([file, hash]) => [relative(folder, file), hash])));
+        }
         for (const edge of node.deps) if (edge.dep_kinds.some(k => k.kind !== "dev")) visit(edge.pkg);
     }
     visit(selected.pkg.id);
@@ -121,7 +133,7 @@ function snapshot(graph, selected, compiler, target) {
     }
     const environment = Object.entries(process.env).filter(([key]) => /^(CARGO|RUST|HOST|TARGET|PATH)/.test(key)).sort();
     const key = digest(JSON.stringify([compiler, target, environment, selected.pkg.id, graph, [...state.files]]));
-    return { key, files: [...state.files.keys()], reusable: state.reusable };
+    return { key, files: [...state.files.keys()], reusable: state.reusable, checksum };
 }
 
 function inspect(folder, alias, compiler, target) {
@@ -148,7 +160,7 @@ function inspect(folder, alias, compiler, target) {
             renameSync(temporary, cache);
         }
     }
-    return { text, files: before.files, identity: pkg.id + "#" + before.key };
+    return { text, files: before.files, identity: pkg.id + "#" + before.key, crate: [pkg.name, pkg.version, before.checksum] };
 }
 
 function toolchain(folder, compiler, name) {
@@ -230,6 +242,7 @@ export function documentation(folder, alias) {
         if (!target || !/^[a-zA-Z0-9_.-]+$/.test(target)) throw Error("Expected a Rust target triple");
         const read = ["std", "alloc", "core"].includes(alias) ? standard : inspect;
         const doc = read(realpathSync(folder), alias, compiler, target);
+        if (read === standard) doc.crate = [alias, /^release: (.+)$/m.exec(compiler)?.[1] ?? "", digest(doc.text)];
         return result(doc);
     } catch (error) {
         return [String(error.stderr || error.message) + "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies."];
@@ -252,7 +265,7 @@ export function dependency(folder, packageFolder) {
 }
 
 function result(doc) {
-    return ["", doc.identity, digest(doc.text), String(doc.files.length), ...doc.files].concat(flatten(JSON.parse(doc.text)));
+    return ["", doc.identity, digest(doc.text), String(doc.files.length), ...(doc.crate ?? ["", "", ""]), ...doc.files].concat(flatten(JSON.parse(doc.text)));
 }
 
 function featureArgs(features) {

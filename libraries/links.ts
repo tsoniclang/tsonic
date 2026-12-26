@@ -134,7 +134,20 @@ export class Forward {
     }
 }
 
+export class Crate implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly version: string;
+    readonly checksum: string;
+
+    constructor(name: string, version: string, checksum: string) {
+        this.name = name;
+        this.version = version;
+        this.checksum = checksum;
+    }
+}
+
 export class Library {
+    crate: Crate | null;
     references: Reference[];
     redirect: string;
     forwards: Forward[];
@@ -149,6 +162,7 @@ export class Library {
 
     constructor(module: string) {
         this.module = module;
+        this.crate = null;
         this.instance = "";
         this.content = "";
         this.error = "";

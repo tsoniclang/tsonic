@@ -67,3 +67,57 @@ export function runtime(name: string): string {
     if (name === "tsonic_runtime::Unknown") { return "Unknown"; }
     return "";
 }
+
+// A direct implementation uses the owner's parameters with the same names and order.
+// Renamed, specialized and reordered parameters require explicit substitution.
+function matches(doc: Document, owner: uint32, impl: uint32): boolean {
+    const j: borrow<Json> = doc.json;
+    const path = j.get(j.get(impl, "for"), "resolved_path");
+    if (path === 0 || doc.inner(doc.item(j.field(path, "id"))) !== owner) { return false; }
+    const args = j.get(j.get(path, "args"), "angle_bracketed");
+    const actual = j.children(j.get(args, "args"));
+    const params = j.children(j.get(j.get(owner, "generics"), "params"));
+    if (params.count !== actual.count) { return false; }
+    for (let i: uint32 = 0; i < actual.count; i += 1) {
+        const name = j.field(params[i], "name");
+        const kind = j.get(params[i], "kind");
+        if (j.get(kind, "lifetime") !== 0) {
+            if (j.field(actual[i], "lifetime") !== name) { return false; }
+        } else if (j.get(kind, "type") === 0 || j.field(j.get(actual[i], "type"), "generic") !== name) { return false; }
+    }
+    return true;
+}
+
+function dependent(j: Json, row: uint32): boolean {
+    if (j.key(row) === "qualified_path") { return true; }
+    for (const child of j.children(row)) {
+        if (dependent(j, child)) { return true; }
+    }
+    return false;
+}
+
+export function projection(doc: Document, owner: uint32, row: uint32): uint32 {
+    const j: borrow<Json> = doc.json;
+    const trait = j.get(row, "trait");
+    const id = j.field(trait, "id");
+    if (id.isEmpty || j.field(j.get(row, "self_type"), "generic") !== "Self") { return 0; }
+    if (j.first(j.get(row, "args")) !== 0 || j.first(j.get(trait, "args")) !== 0) { return 0; }
+    let result: uint32 = 0;
+    for (const key of j.children(j.get(owner, "impls"))) {
+        const impl = doc.inner(doc.item(j.text(key)));
+        const bound = j.get(impl, "trait");
+        if (j.field(bound, "id") !== id || j.field(impl, "is_negative") === "true") { continue; }
+        if (j.kind(j.get(impl, "blanket_impl")) !== "null" || j.first(j.get(bound, "args")) !== 0) { continue; }
+        if (!matches(doc, owner, impl)) { continue; }
+        for (const ref of j.children(j.get(impl, "items"))) {
+            const item = doc.item(j.text(ref));
+            if (j.field(item, "name") !== j.field(row, "name")) { continue; }
+            const inner = doc.inner(item);
+            if (j.key(inner) !== "assoc_type") { continue; }
+            if (result !== 0 || j.first(j.get(j.get(inner, "generics"), "params")) !== 0) { return 0; }
+            result = j.get(inner, "type");
+            if (result === 0 || dependent(j, result)) { return 0; }
+        }
+    }
+    return result;
+}

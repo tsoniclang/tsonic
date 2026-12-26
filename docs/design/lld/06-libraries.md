@@ -489,3 +489,29 @@ For a returned integer Range read start and end into the corresponding
 two-field record. Keep those operations on the link, including the
 conversion of each endpoint. The regex text Replacer bound admits a text
 argument where rustdoc shows the implementation for borrowed str.
+
+An owner bound such as `T: 'a` refers to the owner's stored lifetime.
+Retain it on the link when the lifetime is a parameter of this owner.
+The owner stores the type argument and a loan for the lifetime. Do not
+turn it into a static requirement or drop an unknown lifetime.
+
+For a projection on Self, look up the trait by rustdoc identity. Use the
+associated type only with one positive, direct implementation for the
+same owner and the same parameters in order. Resolve its concrete right
+side through the ordinary form reader, including loan checks. Leave
+specializations, associated types with parameters, nested projections and
+unresolved or competing definitions out with a reason.
+
+A slice of owners with anonymous lifetime arguments keeps the existing
+element storage and its loans. Pass the slice as one loan, mutable when
+requested. This applies to vectored I/O descriptors as well as local
+owners. It never turns an array of references into an array of values.
+Reject named element lifetimes and elements that require conversion.
+Apply the same owner lifetime check to a re-exported type as to a local
+type. Its public path changes, its lifetimes do not.
+
+For a shared input `&B` where `B: ?Sized + AsRef<[u8]>`, specialize
+`B` to `[u8]`. The existing byte slice is the referent. This keeps its
+origin even when a searcher stores a loan of the bytes. Require explicit
+permission for an unsized referent. A sized parameter would require
+another object, and a writable borrow would expose that object to change.
