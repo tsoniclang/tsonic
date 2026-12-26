@@ -4,7 +4,7 @@ using System.Numerics;
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     internal static T? ParseInteger<T>(Text source) where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
     {
@@ -14,9 +14,13 @@ internal unsafe partial struct Text
         ulong value = 0;
         while (at < source.units)
         {
-            uint digit = unchecked((uint)(source.Data[at++] - '0'));
-            if (digit > 9 || value > (ulong.MaxValue - digit) / 10) return null;
-            value = value * 10 + digit;
+            // The text owner keeps the UTF-16 range live for this operation.
+            unsafe
+            {
+                uint digit = unchecked((uint)(source.Data[at++] - '0'));
+                if (digit > 9 || value > (ulong.MaxValue - digit) / 10) return null;
+                value = value * 10 + digit;
+            }
         }
         Int128 signed = negative ? -(Int128)value : value;
         if (signed < Int128.CreateChecked(T.MinValue) || signed > Int128.CreateChecked(T.MaxValue)) return null;
@@ -25,8 +29,10 @@ internal unsafe partial struct Text
 
     private static bool Sign(Text text, ref uint offset)
     {
-        if (offset >= text.units || text.Data[offset] is not ('-' or '+')) return false;
-        return text.Data[offset++] == '-';
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { if (offset >= text.units || text.Data[offset] is not ('-' or '+')) return false; }
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { return text.Data[offset++] == '-'; }
     }
 
     // Keep enough significant digits to distinguish all binary64 rounding boundaries.
@@ -41,20 +47,24 @@ internal unsafe partial struct Text
         private bool Digits(Text text, ref uint offset, bool fraction)
         {
             uint start = offset;
-            while (offset < text.units && char.IsAsciiDigit(text.Data[offset]))
+            // The text owner keeps the UTF-16 range live for this operation.
+            unsafe
             {
-                int digit = text.Data[offset++] - '0';
-                if (fraction) --Scale;
-                if (kept == 0 && digit == 0) continue;
-                if (kept == 800)
+                while (offset < text.units && char.IsAsciiDigit(text.Data[offset]))
                 {
-                    ++Scale;
-                    Sticky |= digit != 0;
-                }
-                else
-                {
-                    Magnitude = Magnitude * 10 + digit;
-                    ++kept;
+                    int digit = text.Data[offset++] - '0';
+                    if (fraction) --Scale;
+                    if (kept == 0 && digit == 0) continue;
+                    if (kept == 800)
+                    {
+                        ++Scale;
+                        Sticky |= digit != 0;
+                    }
+                    else
+                    {
+                        Magnitude = Magnitude * 10 + digit;
+                        ++kept;
+                    }
                 }
             }
             return offset != start;
@@ -63,21 +73,30 @@ internal unsafe partial struct Text
         internal bool Read(Text text, uint offset)
         {
             if (!Digits(text, ref offset, false)) return false;
-            if (offset < text.units && text.Data[offset] == '.')
+            // The text owner keeps the UTF-16 range live for this operation.
+            unsafe
             {
-                ++offset;
-                if (!Digits(text, ref offset, true)) return false;
+                if (offset < text.units && text.Data[offset] == '.')
+                {
+                    ++offset;
+                    if (!Digits(text, ref offset, true)) return false;
+                }
             }
             if (offset == text.units) return true;
-            if (text.Data[offset++] is not ('e' or 'E')) return false;
+            // The text owner keeps the UTF-16 range live for this operation.
+            unsafe { if (text.Data[offset++] is not ('e' or 'E')) return false; }
             bool negative = Sign(text, ref offset);
             if (offset == text.units) return false;
             long exponent = 0;
             while (offset < text.units)
             {
-                uint digit = unchecked((uint)(text.Data[offset++] - '0'));
-                if (digit > 9) return false;
-                exponent = Math.Min((long)uint.MaxValue + 2048, exponent * 10 + digit);
+                // The text owner keeps the UTF-16 range live for this operation.
+                unsafe
+                {
+                    uint digit = unchecked((uint)(text.Data[offset++] - '0'));
+                    if (digit > 9) return false;
+                    exponent = Math.Min((long)uint.MaxValue + 2048, exponent * 10 + digit);
+                }
             }
             Scale += negative ? -exponent : exponent;
             return true;

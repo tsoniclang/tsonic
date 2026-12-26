@@ -102,3 +102,18 @@ test("mutable lists with cleanup stay inside the original Tsonic call", async ()
     const [answers] = runAll([{name, calls:content.calls, output}]);
     assert.deepEqual(compareCalls(content.calls,answers),[]);
 });
+
+test("a transient returned place takes the store directly", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const target = "loans/origins/loan-sources:mutable-borrow-needs-place-that-10";
+    const { content } = (await calledCases()).find(row => row.name === target);
+    const backend = compiler(api, emit);
+    const { project, program, differences } = found(backend, content);
+    assert.deepEqual(differences, []);
+    const output = await backend.emit(project, content.calls, program);
+    assert.equal(output.failed, undefined);
+    const text = output.files.map(file => file.text).join("\n");
+    assert.doesNotMatch(text, /Unsafe\.NullRef/);
+    assert.match(text, /F\d+\(ref v\d+\)\.Value = /);
+    assert.match(text, /return Address\.Of\(in v\d+\.f0\)/);
+});

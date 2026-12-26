@@ -582,12 +582,7 @@ use the selected metadata signature.
 
 ## Source member identity
 
-Use `External.declaringClass` for a static member even if that class has no
-closed layout. A receiver denotes an instance method and `constructs()`
-denotes a constructor. The overload index comes from the complete source
-family and can identify a refusal. C# methods retain their common name.
-Select the member by the closed argument types and passing modes. Never
-renumber the family from reached applications or parse an opaque rules id.
+Use `External.declaringClass` for a static member even if that class has no closed layout. A receiver denotes an instance method and `constructs()` denotes a constructor. The overload index comes from the complete source family and can identify a refusal. C# methods retain their common name. Select the member by the closed argument types and passing modes. Never renumber the family from reached applications or parse an opaque rules id.
 
 ### Owner delivery and optional callback arguments
 
@@ -601,4 +596,4 @@ text alive through invocation and pass the checked tag or the absent loan.
 
 ## Native address lifetime
 
-Pin onlyfor the synchronous operation that consumes the address. Keep the exact native calling convention, width, alignment, signed length limits, callback lifetime and keepalive. Check buffer lengths and overflow before crossing the ABI. Preserve all cleanup and writebacks on success and failure. A function pointer passed with an element policy keeps its typed ABI. Dynamic code generation, managed delegate substitution and copied storage are not substitutes for a static NativeAOT entry point.
+Pin only for the synchronous operation that consumes the address. Keep the exact native calling convention, width, alignment, signed length limits, callback lifetime and keepalive. Check buffer lengths and overflow before crossing the ABI. Preserve all cleanup and writebacks on success and failure. A function pointer passed with an element policy keeps its typed ABI. Dynamic code generation, managed delegate substitution and copied storage are not substitutes for a static NativeAOT entry point.

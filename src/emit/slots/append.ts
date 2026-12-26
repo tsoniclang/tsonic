@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { Nesting } from "@program/reads/nesting";
-import { Binary, DefaultValue, Cast, MemberCall, TextCall, Negated, Reference, type Expression } from "../../tree/expression.js";
+import { Binary, Invoke, DefaultValue, Cast, MemberCall, TextCall, Negated, Reference, type Expression } from "../../tree/expression.js";
 import { Assign, Cleanup, EndCondition, SelectCase, Else, End, If, Line, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
@@ -53,7 +53,24 @@ function fold(nesting: Nesting, previous: Statement, next: mut<Assign | If>): ui
         next.test = move(test);
         return slot;
     }
-    if (next.bind || next.install) return null;
+    // Only a verified single consumer may take over the address. Keep
+    // effectful receivers and indexed projections at their original site.
+    if (previous.bind && !read.constant && !read.borrowed && !read.descriptor) {
+        for (const field of read.fields) if (field.name !== "f") return null;
+        const dest: borrow<Reference | null> = next.target;
+        if (!next.bind && dest !== null) {
+            const place = replacement(dest, slot, read);
+            if (place !== null) { next.target = move(place); return slot; }
+        }
+        if (is<Invoke>(next.value)) {
+            for (let i: uint32 = 0; i < next.value.arguments.count; i += 1) {
+                if (next.value.modes[i] === "") continue;
+                const input = replacement(next.value.arguments[i], slot, read);
+                if (input !== null) { next.value.arguments[i] = move(input); return slot; }
+            }
+        }
+    }
+    if (next.install || (next.bind && !previous.bind)) return null;
     const copy = replacement(next.value, slot, read);
     if (copy !== null) { next.value = move(copy); return slot; }
     return substitute(next.value, slot, read) ? slot : null;

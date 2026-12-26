@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     [InlineArray(32)]
     private struct Characters { private char first; }
@@ -52,7 +52,8 @@ internal unsafe partial struct Text
             return part;
         }
 
-        internal readonly void Write(char* address)
+        // The text owner keeps the UTF-16 range live for this operation.
+        internal unsafe readonly void Write(char* address)
         {
             if (integer)
             {
@@ -81,7 +82,8 @@ internal unsafe partial struct Text
         return digits;
     }
 
-    private static void WriteInteger<T>(char* next, T value, uint digits) where T : IBinaryInteger<T>
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe static void WriteInteger<T>(char* next, T value, uint digits) where T : IBinaryInteger<T>
     {
         if (!value.TryFormat(new Span<char>(next, (int)digits), out int written, default, CultureInfo.InvariantCulture)
             || written != digits) throw new System.Diagnostics.UnreachableException();
@@ -95,14 +97,19 @@ internal unsafe partial struct Text
         foreach (ref readonly Text item in before) units += item.units;
         foreach (ref readonly Text item in after) units += item.units;
         if (units > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        var result = new Text { block = TextBlock.Create((uint)units, false), units = (uint)units };
-        char* next = WriteTexts(result.Data, before);
-        WriteInteger(next, value, digits);
-        WriteTexts(next + digits, after);
-        return result;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            var result = new Text { block = TextBlock.Create((uint)units, false), units = (uint)units };
+            char* next = WriteTexts(result.Data, before);
+            WriteInteger(next, value, digits);
+            WriteTexts(next + digits, after);
+            return result;
+        }
     }
 
-    private static char* WriteTexts(char* next, ReadOnlySpan<Text> texts)
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe static char* WriteTexts(char* next, ReadOnlySpan<Text> texts)
     {
         foreach (ref readonly Text item in texts)
         {
@@ -116,11 +123,16 @@ internal unsafe partial struct Text
 
     internal static Text Single(Part part)
     {
-        if (part.Source.block != null) return part.Source;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { if (part.Source.block != null) return part.Source; }
         if (part.Size == 0) return default;
-        var result = new Text { block = TextBlock.Create(part.Size, false), units = part.Size };
-        part.Write(result.Data);
-        return result;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            var result = new Text { block = TextBlock.Create(part.Size, false), units = part.Size };
+            part.Write(result.Data);
+            return result;
+        }
     }
 
     // Both inputs have already been evaluated and own their references.
@@ -134,7 +146,8 @@ internal unsafe partial struct Text
 
     internal static Text Extend(Text suffix, ref Text destination)
     {
-        if (destination.block == suffix.block) return Append(destination.Take(), suffix.Copy(), ref destination);
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { if (destination.block == suffix.block) return Append(destination.Take(), suffix.Copy(), ref destination); }
         return Grow(destination.Take(), suffix);
     }
 
@@ -143,10 +156,15 @@ internal unsafe partial struct Text
         if (suffix.units == 0) return prefix;
         uint size = prefix.units + suffix.units;
         if (size < prefix.units) Environment.FailFast("Tsonic storage exhausted");
-        bool unique = prefix.first == 0 && prefix.block != suffix.block && TextBlock.Unique(prefix.block);
-        if (!unique || prefix.block->Capacity < size) Reserve(ref prefix, size, unique);
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            bool unique = prefix.first == 0 && prefix.block != suffix.block && TextBlock.Unique(prefix.block);
+            if (!unique || prefix.block->Capacity < size) Reserve(ref prefix, size, unique);
+        }
         ulong bytes = (ulong)suffix.units * sizeof(char);
-        Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, bytes, bytes);
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, bytes, bytes); }
         prefix.units = size;
         return prefix;
     }
@@ -154,13 +172,17 @@ internal unsafe partial struct Text
     private static void Reserve(ref Text prefix, uint needed, bool unique)
     {
         uint size = (uint)Math.Min(uint.MaxValue, Math.Max(needed, (ulong)prefix.units * 2));
-        if (unique) { prefix.block = TextBlock.Resize(prefix.block, size); return; }
-        var next = TextBlock.Create(size, false);
-        ulong bytes = (ulong)prefix.units * sizeof(char);
-        if (bytes != 0) Buffer.MemoryCopy(prefix.Data, next->Data, bytes, bytes);
-        TextBlock.Release(prefix.block);
-        prefix.first = 0;
-        prefix.block = next;
+        if (unique) { unsafe { /* The text owner keeps the UTF-16 range live for this operation. */ prefix.block = TextBlock.Resize(prefix.block, size); } return; }
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            var next = TextBlock.Create(size, false);
+            ulong bytes = (ulong)prefix.units * sizeof(char);
+            if (bytes != 0) Buffer.MemoryCopy(prefix.Data, next->Data, bytes, bytes);
+            TextBlock.Release(prefix.block);
+            prefix.first = 0;
+            prefix.block = next;
+        }
     }
 
     internal static Text Concat(ReadOnlySpan<Part> parts, ref Text destination)
@@ -178,16 +200,20 @@ internal unsafe partial struct Text
         if (total == 0) return default;
         Text prefix = parts[0].Source;
         uint size = (uint)total;
-        bool reuse = prefix.first == 0 && TextBlock.Unique(prefix.block) && prefix.block->Capacity >= size;
-        uint reserve = (uint)Math.Min(uint.MaxValue, Math.Max(total, (ulong)prefix.units * 2));
-        var output = new Text { block = reuse ? prefix.block : TextBlock.Create(reserve, false), units = size };
-        uint next = reuse ? prefix.units : 0;
-        for (int i = reuse ? 1 : 0; i < parts.Length; ++i)
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
         {
-            ref readonly Part part = ref parts[i];
-            part.Write(output.Data + next);
-            next += part.Size;
+            bool reuse = prefix.first == 0 && TextBlock.Unique(prefix.block) && prefix.block->Capacity >= size;
+            uint reserve = (uint)Math.Min(uint.MaxValue, Math.Max(total, (ulong)prefix.units * 2));
+            var output = new Text { block = reuse ? prefix.block : TextBlock.Create(reserve, false), units = size };
+            uint next = reuse ? prefix.units : 0;
+            for (int i = reuse ? 1 : 0; i < parts.Length; ++i)
+            {
+                ref readonly Part part = ref parts[i];
+                part.Write(output.Data + next);
+                next += part.Size;
+            }
+            return output;
         }
-        return output;
     }
 }

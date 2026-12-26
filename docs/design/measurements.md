@@ -358,3 +358,43 @@ for synchronous producers wherever C# permits it. The probe isolates the
 resumption cost. It does not measure the shared cursor wrapper, generated
 clients, other processors or NativeAOT. Repeat the comparison in the
 scheduled cost round before drawing deployment conclusions.
+
+## C# safety and native storage, Linux x64
+
+The .NET 11 JIT and NativeAOT both compile the simple forwarded store
+and the direct store to the same five bytes. An unsigned guard followed
+by an existing span index has one range branch. Creating the span from
+a native unsigned count adds a second comparison and rejects count 2³¹.
+The JIT body grows from 61 to 96 bytes and NativeAOT from 57 to 91.
+Translating a CLR range exception adds another exception. Allocated
+bytes per failure grew from 304 to 600 on JIT and 248 to 488 on NativeAOT.
+Use the original Core check at the source site.
+
+A 64-int managed array and a 128-unit managed string each allocate 280
+managed bytes per trial. The three-int managed object allocates 32.
+A warmed pool allocated zero in this probe but retained the buffer after
+return. Keep native ownership and synchronous spans over bounded windows.
+The UTF-8 reader caps its window by the remaining input and four bytes.
+The writer reserves the sum of the encoded widths before writing.
+
+The comparison uses the archived Linux sample at a26fbfb for generated
+source counts. This is a shape comparison across selections, including
+repeated programs. The new run uses host 978466298 and JS ced62da.
+
+| Selections | Programs | Earlier NullRef | Current NullRef | Multiple bindings | Binding inside a shorter block |
+|---|---:|---:|---:|---:|---:|
+| Called, including public projections | 3989 | 10242 | 35 | 20 | 15 |
+| Additional internal roots | 5422 | 10359 | 48 | 30 | 18 |
+| Compiler, first generation | 1 | unmeasured | 644 | 24 | 620 |
+
+The emitter folds a transient reference into the operation that consumes
+its address. A suppressed projection has no evaluation left between them.
+A scoped ref in a branch would shorten a returned loan assigned at a join
+(CS8374). Emit the projection on the original place there. Retain the
+declaration before control flow when the defining block ends before use.
+
+Roslyn counted 35 unsafe runtime types at 5704b74 and zero after narrowing.
+The new runtime has 51 individual unsafe members and 158 statement blocks.
+Unsafe.AsPointer fell from ten to eight. Four additional Unsafe.SizeOf
+queries replace generic sizeof expressions that required unsafe contexts.
+Total Unsafe calls rose from 17 to 19. SizeOf reads no storage.

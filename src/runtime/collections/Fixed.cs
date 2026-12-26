@@ -8,11 +8,12 @@ internal struct V0<T> where T : unmanaged { }
 
 // Storage is the only field. The same bytes cross a generic supplier
 // boundary by value. A zero extent has a marker and no addressable lane.
-internal unsafe struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
+internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
     where T : unmanaged where Storage : unmanaged
 {
     internal Storage Data;
-    internal static uint Length => typeof(Storage) == typeof(V0<T>) ? 0U : (uint)(sizeof(Storage) / sizeof(T));
+    // A nonempty carrier consists only of contiguous T lanes.
+    internal static uint Length => typeof(Storage) == typeof(V0<T>) ? 0U : (uint)(Unsafe.SizeOf<Storage>() / Unsafe.SizeOf<T>());
 
     internal static Fixed<T, Storage> Create(uint size)
     {
@@ -34,10 +35,13 @@ internal unsafe struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
     }
 
     internal readonly uint Count() => Length;
-    internal readonly Slice<T> Part() => new((T*)Unsafe.AsPointer(in Data), Length);
+    // The live backing covers the verified element range.
+    internal readonly Slice<T> Part() { unsafe { return new((T*)Unsafe.AsPointer(in Data), Length); } }
     internal readonly Slice<T> Part(uint first) => Part().Part(first);
     internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
     internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
+    // The verifier or At proved the lane lies within the inline carrier.
+    // The verifier or At proved the lane lies within the inline carrier.
     internal readonly ref T Element(uint index) => ref Unsafe.Add(ref Unsafe.As<Storage,T>(ref Unsafe.AsRef(in Data)), (nint)index);
 
     internal readonly ref T At(uint index)
@@ -125,6 +129,8 @@ internal struct OwnedFixed<T, S, Policy> : StoredValue<OwnedFixed<T, S, Policy>>
     internal readonly Slice<T> Part(uint first) => Part().Part(first);
     internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
     internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
+    // The verifier or At proved the lane lies within the inline carrier.
+    // The verifier or At proved the lane lies within the inline carrier.
     internal readonly ref T Element(uint index) => ref items.Element(index);
     internal readonly ref T At(uint index)
     {

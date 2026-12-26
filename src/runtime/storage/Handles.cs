@@ -2,9 +2,10 @@ using System;
 
 namespace Tsonic.Generated;
 
-internal unsafe partial struct Owner
+internal partial struct Owner
 {
-    internal readonly nint Identity => (nint)pointer;
+    // The owner keeps a stable native address until transfer or release.
+    internal readonly nint Identity { get { unsafe { return (nint)pointer; } } }
 }
 
 // An occupied slot can contain the all-zero value. The allocation itself

@@ -233,8 +233,10 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
     const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? returned(row.result, call) : collect(row, call, before);
     const statement = row.impossible || result === "void" ? expression : "return " + expression;
-    const modifier = row.elementPolicy.isEmpty ? "" : "unsafe ";
-    lines.add(`    private static ${modifier}${result} N${row.id}(${signature.join(", ")})`);
+    // Only the invocation takes the addresses of static policy functions.
+    const action = row.elementPolicy.isEmpty || row.impossible ? statement + ";" :
+        "unsafe { /* Static policy addresses live for the program. */ " + statement + "; }";
+    lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
     writebacks(lines, row, cleanup);
     if (row.exclusive) {
@@ -244,7 +246,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     if (cleanup.count !== 0 || row.fails) {
         lines.add("        try {");
         for (const action of before) lines.add("            " + action);
-        if (!expression.isEmpty) lines.add(`            ${statement};`);
+        if (!expression.isEmpty) lines.add(`            ${action}`);
         lines.add("        }");
         if (row.fails) {
             lines.add("        catch (global::System.Exception e) when (e is not global::System.OutOfMemoryException)");
@@ -257,7 +259,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         }
     } else {
         for (const action of before) lines.add(`        ${action}`);
-        if (!expression.isEmpty) lines.add(`        ${statement};`);
+        if (!expression.isEmpty) lines.add(`        ${action}`);
     }
     lines.add("    }");
 }

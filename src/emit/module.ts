@@ -1,3 +1,4 @@
+import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
 import { lendReads } from "./slots/lending.js";
@@ -83,6 +84,7 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     if (refused !== null) return refused;
     routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
     routine.directIterator = directIterator(plan, routine);
+    places(routine);
     return null;
 }
 

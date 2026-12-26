@@ -3,25 +3,29 @@ using System;
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     internal static int Compare(Text left, Text right)
     {
         uint common = Math.Min(left.units, right.units);
-        char* a = left.Data;
-        char* b = right.Data;
-        if (a == b || common == 0) return left.units.CompareTo(right.units);
-        uint at = 0;
-        while (at < common)
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
         {
-            int size = (int)Math.Min(common - at, int.MaxValue);
-            int same = new ReadOnlySpan<char>(a + at, size).CommonPrefixLength(new ReadOnlySpan<char>(b + at, size));
-            at += (uint)same;
-            if (same == size) continue;
-            // Low surrogates here share a high surrogate. Their unit order is scalar order.
-            if (char.IsHighSurrogate(a[at]) != char.IsHighSurrogate(b[at]))
-                return char.IsHighSurrogate(a[at]) ? 1 : -1;
-            return a[at] < b[at] ? -1 : 1;
+            char* a = left.Data;
+            char* b = right.Data;
+            if (a == b || common == 0) return left.units.CompareTo(right.units);
+            uint at = 0;
+            while (at < common)
+            {
+                int size = (int)Math.Min(common - at, int.MaxValue);
+                int same = new ReadOnlySpan<char>(a + at, size).CommonPrefixLength(new ReadOnlySpan<char>(b + at, size));
+                at += (uint)same;
+                if (same == size) continue;
+                // Low surrogates here share a high surrogate. Their unit order is scalar order.
+                if (char.IsHighSurrogate(a[at]) != char.IsHighSurrogate(b[at]))
+                    return char.IsHighSurrogate(a[at]) ? 1 : -1;
+                return a[at] < b[at] ? -1 : 1;
+            }
         }
         return left.units.CompareTo(right.units);
     }
@@ -29,8 +33,12 @@ internal unsafe partial struct Text
     private static bool Matches(Text text, uint at, Text part)
     {
         if (part.units > text.units - at) return false;
-        for (uint i = 0; i < part.units; ++i)
-            if (text.Data[at + i] != part.Data[i]) return false;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            for (uint i = 0; i < part.units; ++i)
+                if (text.Data[at + i] != part.Data[i]) return false;
+        }
         return true;
     }
 
@@ -64,8 +72,10 @@ internal unsafe partial struct Text
     internal static Text Trim(Text source)
     {
         uint start = 0, end = source.units;
-        while (start < end && White(source.Data[start])) ++start;
-        while (end > start && White(source.Data[end - 1])) --end;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { while (start < end && White(source.Data[start])) ++start; }
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { while (end > start && White(source.Data[end - 1])) --end; }
         return Portion(source, start, end);
     }
 
@@ -81,26 +91,34 @@ internal unsafe partial struct Text
         }
         if (length > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         if (length == 0) return default;
-        var result = new Text { block = TextBlock.Create((uint)length, false), units = (uint)length };
-        uint at = 0;
-        for (uint i = 0; i < source.units;)
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
         {
-            if (!Matches(source, i, part))
+            var result = new Text { block = TextBlock.Create((uint)length, false), units = (uint)length };
+            uint at = 0;
+            for (uint i = 0; i < source.units;)
             {
-                result.Data[at++] = source.Data[i++];
-                continue;
+                if (!Matches(source, i, part))
+                {
+                    result.Data[at++] = source.Data[i++];
+                    continue;
+                }
+                for (uint j = 0; j < replacement.units; ++j) result.Data[at++] = replacement.Data[j];
+                i += part.units;
             }
-            for (uint j = 0; j < replacement.units; ++j) result.Data[at++] = replacement.Data[j];
-            i += part.units;
+            return result;
         }
-        return result;
     }
 
     internal static Text? FromCode(uint code)
     {
         if (code > 0x10ffff || code is >= 0xd800 and <= 0xdfff) return null;
-        var result = new Text { block = TextBlock.Create(Width(code), false), units = Width(code) };
-        new System.Text.Rune((int)code).EncodeToUtf16(new Span<char>(result.Data, (int)result.units));
-        return result;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            var result = new Text { block = TextBlock.Create(Width(code), false), units = Width(code) };
+            new System.Text.Rune((int)code).EncodeToUtf16(new Span<char>(result.Data, (int)result.units));
+            return result;
+        }
     }
 }

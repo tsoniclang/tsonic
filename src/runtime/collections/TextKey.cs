@@ -10,14 +10,19 @@ internal readonly struct TextKey : KeyPolicy<Text>
 }
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     internal static uint KeyHash(Text key)
     {
-        if (key.units <= int.MaxValue)
-            return unchecked((uint)string.GetHashCode(new ReadOnlySpan<char>(key.Data, (int)key.units)));
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            if (key.units <= int.MaxValue)
+                return unchecked((uint)string.GetHashCode(new ReadOnlySpan<char>(key.Data, (int)key.units)));
+        }
         var hash = new HashCode();
-        for (uint i = 0; i < key.units; ++i) hash.Add(key.Data[i]);
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { for (uint i = 0; i < key.units; ++i) hash.Add(key.Data[i]); }
         return unchecked((uint)hash.ToHashCode());
     }
 }

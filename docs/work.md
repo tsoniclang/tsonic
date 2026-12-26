@@ -584,17 +584,16 @@ retain the dispatcher. The seven structure checks passed.
   Keep managed Release results distinct from native publications and
   schedule the Darwin checks with the coordinator.
 
-Build 67 cached aggregate layouts and placement. Lena measured 820 identical
-files from Node and NativeAOT on Linux x64 (22.47 and 41.04 seconds,
-one run each, shared 1110ceba5). Juno measured 35.97 and 36.34 seconds
-on build 74. Neither pair establishes a repeatable performance ratio.
+Build 67 cached aggregate layouts and placement. Lena measured 820 identical files from Node and
+NativeAOT on Linux x64 (22.47 and 41.04 seconds, one run each, shared 1110ceba5). Juno measured
+35.97 and 36.34 seconds on build 74. Neither pair establishes a repeatable performance ratio.
+Focused Linux checks passed for SDK field binding, opaque provider types, project settings, nested
+list ownership, borrowed and consumed callbacks, scalar and small record copies, writable slices,
+maps, sets and cursors. On d33d02012 public names remained stable under two selections. The CLR
+caller preserved reference identity and observed one nested drop after async transfer. Suspension
+with a mutable CLR input and an eight-element tuple in a local package produced their specified
+refusals. Build 87 passed Error message copying, re-export and closed generic and module collisions.
+Release 28 linked 577 Node and 36 library operations. The split owner-array case also ran after
+including text conversion for platform owners.
 
-Focused Linux checks passed for SDK field binding, opaque provider types,
-project settings, nested list ownership, borrowed and consumed callbacks,
-scalar and small record copies, writable slices, maps, sets and cursors.
-On d33d02012 public names remained stable under two selections. The CLR
-caller preserved reference identity and observed one nested drop after
-async transfer. Suspension with a mutable CLR input and an eight-element
-tuple in a local package produced their specified refusals. Build 87 passed
-Error message copying, re-export and closed generic and module collisions.
-Release 28 linked 577 Node and 36 library operations. The split owner-array case also ran after including text conversion for platform owners.
+See [C# safety and native storage](design/measurements.md#c-safety-and-native-storage-linux-x64) for the Linux place and runtime checks.

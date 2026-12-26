@@ -4,9 +4,10 @@ using System.Runtime.InteropServices;
 
 namespace Tsonic.Generated;
 
-internal static unsafe class Allocation
+internal static class Allocation
 {
-    internal static T* Create<T>(nuint count, bool clear = true) where T : unmanaged
+    // The allocation and free pair uses the native allocator ABI.
+    internal unsafe static T* Create<T>(nuint count, bool clear = true) where T : unmanaged
     {
         if (count == 0) return null;
         return Allocate<T>(null, count, clear);
@@ -14,10 +15,12 @@ internal static unsafe class Allocation
 
     // Growth transfers a live prefix without retaining its elements.
     // The caller fills new slots before making them visible.
-    internal static T* Grow<T>(T* previous, nuint count) where T : unmanaged =>
+    // The allocation and free pair uses the native allocator ABI.
+    internal unsafe static T* Grow<T>(T* previous, nuint count) where T : unmanaged =>
         Allocate(previous, count, false);
 
-    private static T* Allocate<T>(T* previous, nuint count, bool clear) where T : unmanaged
+    // The allocation and free pair uses the native allocator ABI.
+    private unsafe static T* Allocate<T>(T* previous, nuint count, bool clear) where T : unmanaged
     {
         nuint width = (nuint)sizeof(T);
         if (count > nuint.MaxValue / width) Environment.FailFast("Tsonic storage exhausted");
@@ -36,7 +39,8 @@ internal static unsafe class Allocation
 
     // All Owner allocations use this pair. No alignment flag needs to
     // travel alongside the pointer or be reconstructed from an address.
-    internal static void* Object(nuint bytes, uint requested)
+    // The allocation and free pair uses the native allocator ABI.
+    internal unsafe static void* Object(nuint bytes, uint requested)
     {
         nuint alignment = requested < 8 ? 8u : requested;
         nuint mask = alignment - 1;
@@ -56,8 +60,10 @@ internal static unsafe class Allocation
         }
     }
 
-    internal static void FreeObject(void* data) => NativeMemory.AlignedFree(data);
+    // The allocation and free pair uses the native allocator ABI.
+    internal unsafe static void FreeObject(void* data) => NativeMemory.AlignedFree(data);
     // Only the final claim needs the native call frame.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static void Free(void* data) => NativeMemory.Free(data);
+    // The allocation and free pair uses the native allocator ABI.
+    internal unsafe static void Free(void* data) => NativeMemory.Free(data);
 }

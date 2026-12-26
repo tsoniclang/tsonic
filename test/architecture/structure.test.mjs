@@ -100,3 +100,10 @@ test("case mappings match the shared compiler version", async () => {
     const { execFileSync } = await import("node:child_process");
     execFileSync(process.execPath, ["scripts/unicode.mjs", "--check"]);
 });
+
+test("runtime types keep safe context outside individual pointer operations", async () => {
+    for (const file of await filesOf("src/runtime")) {
+        if (!file.endsWith(".cs")) continue;
+        assert.doesNotMatch(await readFile(file, "utf8"), /\bunsafe\s+(?:\w+\s+)*(?:class|struct|interface)\b/, file);
+    }
+});

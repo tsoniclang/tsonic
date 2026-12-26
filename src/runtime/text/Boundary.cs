@@ -5,7 +5,7 @@ using System.Text;
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     internal readonly ref struct Input(Text source)
     {
@@ -17,7 +17,8 @@ internal unsafe partial struct Text
     private static ReadOnlySpan<char> BorrowedUnits(Text text)
     {
         if (text.units > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        return new ReadOnlySpan<char>(text.Data, (int)text.units);
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { return new ReadOnlySpan<char>(text.Data, (int)text.units); }
     }
 
     internal static string Export(Text text) => new string(BorrowedUnits(text));
@@ -35,9 +36,13 @@ internal unsafe partial struct Text
             i++;
         }
         uint size = (uint)value.Length;
-        var result = new Text { block = TextBlock.Create(size, false), units = size };
-        value.AsSpan().CopyTo(new Span<char>(result.Data, value.Length));
-        return result;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            var result = new Text { block = TextBlock.Create(size, false), units = size };
+            value.AsSpan().CopyTo(new Span<char>(result.Data, value.Length));
+            return result;
+        }
     }
 
     internal static Fault Snapshot(Exception exception)

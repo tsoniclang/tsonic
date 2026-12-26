@@ -1,9 +1,9 @@
 import type { Routine } from "../tree/routine.js";
-import type { Symbols } from "./types.js";
-import { Binary, Cast, type Operand, type Expression, type Reference } from "../tree/expression.js";
+import { type Symbols, typeName } from "./types.js";
+import { Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
-import { expression, operand } from "./code.js";
+import { expression, operand, projection } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
@@ -135,13 +135,13 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return value.hidden ? "#line hidden" : `#line ${value.line} "${value.path}"`;
-    if (is<Assign>(value)) return assignment(symbols, value, waits);
+    if (is<Assign>(value)) return assignment(symbols, row, value, waits);
     if (is<Return>(value)) {
         const resultType = row.outcome ?? row.result;
         const slot = value.slot;
         if (iterator) return "yield break;";
         if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
-        if (resultType.address) return `return Address.Of(in v${slot});`;
+        if (resultType.address) return `return Address.Of(in ${place(symbols, row, slot)});`;
         return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
     }
     if (is<If>(value)) return `if (${expression(symbols, value.test)}) {`;
@@ -162,13 +162,36 @@ function guarded(assign: string, fault: string): string {
     return `try { ${assign} } catch (global::System.OverflowException) { throw new Fault(Messages.${fault}); }`;
 }
 
-function assignment(symbols: Symbols, value: Assign, waits: boolean): string {
+function place(symbols: Symbols, row: Routine, slot: uint32): string {
+    let current = slot;
+    while (true) {
+        const index = row.directPlaces.get(current);
+        if (index === null) return symbols.slots[current];
+        const item: borrow<Statement> = row.statements[index];
+        if (!is<Assign>(item)) throw new Error("Missing place definition");
+        const source: borrow<Expression> = item.value;
+        if (!is<Reference>(source) || source.constant || !row.directPlaces.has(source.slot)) return expression(symbols, source);
+        if (source.fields.count !== 0) return projection(place(symbols, row, source.slot), source);
+        current = source.slot;
+    }
+}
+
+function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
     if (waits && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value)});`;
     if (target !== null && target.address) return `${operand(symbols, target)} = Address.Of(in ${expression(symbols, value.value)});`;
     if (value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value)});`;
     if (value.install) return expression(symbols, value.value) + ".End();";
-    const assign = (target === null ? "" : operand(symbols, target) + (value.bind ? " = ref " : " = ")) + expression(symbols, value.value) + ";";
+    const left = target === null ? "" : !target.constant && row.directPlaces.has(target.slot)
+        ? place(symbols, row, target.slot) : operand(symbols, target);
+    const right = value.bind && is<Reference>(value.value) && !value.value.constant && row.directPlaces.has(value.value.slot)
+        ? projection(place(symbols, row, value.value.slot), value.value) : expression(symbols, value.value);
+    const assign = (target === null ? "" : left + (value.bind ? " = ref " : " = ")) + right + ";";
+    if (value.bind && target !== null && row.atBinding.has(target.slot)) {
+        const local = row.slots[target.slot];
+        const mode = local.mode === "in " ? "ref readonly" : "ref";
+        return `scoped ${mode} ${typeName(local.type)} ${assign}`;
+    }
     const rhs: borrow<Expression> = value.value;
     if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow");
     if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow");

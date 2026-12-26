@@ -87,11 +87,15 @@ class Arguments {
 function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     let plan = new Arguments();
     for (const slot of row.inputs) plan.add(slot, row.waits && !row.inlineTask);
-    const prefix = plan.waits ? "async " : plan.pins.count !== 0 ? "unsafe " : "";
+    const prefix = plan.waits ? "async " : "";
     lines.add(`    public static ${prefix}${signature(row)} @${row.native}(${plan.inputs.join(", ")})`);
     lines.add("    {");
     if (hosted) lines.add("        _ = Loop.Current;");
     for (const local of plan.locals) lines.add(local);
+    if (plan.pins.count !== 0) {
+        lines.add("        // Borrowed ranges stay pinned through the synchronous call and writeback.");
+        lines.add("        unsafe {");
+    }
     for (const pin of plan.pins) lines.add(pin);
     if (plan.pins.count !== 0) lines.add("        {");
     if (plan.ends.count !== 0) lines.add("        try {");
@@ -122,7 +126,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
         for (let i = plan.ends.count; i !== 0; i -= 1) lines.add(plan.ends[i - 1]);
         lines.add("        }");
     }
-    if (plan.pins.count !== 0) lines.add("        }");
+    if (plan.pins.count !== 0) lines.add("        } }");
     lines.add("    }");
 }
 

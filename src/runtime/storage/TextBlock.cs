@@ -4,13 +4,15 @@ using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
 
-internal unsafe struct TextBlock
+internal struct TextBlock
 {
     private long references;
     internal uint Capacity;
-    internal char* Data;
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal unsafe char* Data;
 
-    internal static TextBlock* Create(uint capacity, bool literal)
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal unsafe static TextBlock* Create(uint capacity, bool literal)
     {
         // Header and UTF-16 units share a lifetime and one allocation.
         nuint bytes = (nuint)sizeof(TextBlock) + (nuint)capacity * sizeof(char);
@@ -26,7 +28,8 @@ internal unsafe struct TextBlock
     // Reserve consumes a unique, unsliced prefix. No outstanding loan or
     // suffix aliases it. Realloc invalidates the old header and interior
     // pointers, so rebuild Data and return the sole usable block address.
-    internal static TextBlock* Resize(TextBlock* block, uint capacity)
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal unsafe static TextBlock* Resize(TextBlock* block, uint capacity)
     {
         nuint bytes = (nuint)sizeof(TextBlock) + (nuint)capacity * sizeof(char);
         block = (TextBlock*)Allocation.Grow((byte*)block, bytes);
@@ -37,30 +40,36 @@ internal unsafe struct TextBlock
 
     // A null block is empty and an immortal literal has a negative count.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool Counted(TextBlock* block) => block != null && Volatile.Read(ref block->references) >= 0;
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal unsafe static bool Counted(TextBlock* block) => block != null && Volatile.Read(ref block->references) >= 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void Keep(TextBlock* block)
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal unsafe static void Keep(TextBlock* block)
     {
         if (Counted(block)) Increment(block);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Increment(TextBlock* block)
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe static void Increment(TextBlock* block)
     {
         if (Interlocked.Increment(ref block->references) < 0) Environment.FailFast("Tsonic storage exhausted");
     }
 
-    internal static bool Unique(TextBlock* block) => block != null && Volatile.Read(ref block->references) == 1;
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal unsafe static bool Unique(TextBlock* block) => block != null && Volatile.Read(ref block->references) == 1;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void Release(TextBlock* block)
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal unsafe static void Release(TextBlock* block)
     {
         if (Counted(block)) Decrement(block);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Decrement(TextBlock* block)
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe static void Decrement(TextBlock* block)
     {
         if (Interlocked.Decrement(ref block->references) == 0) Allocation.Free(block);
     }

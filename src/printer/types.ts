@@ -36,10 +36,11 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
     let positions = new Map<string, uint32>();
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         const variable: borrow<Variable> = row.slots[slot];
-        if (row.omitted.has(slot) || variable.captured || inputs.has(slot)) continue;
+        if (row.omitted.has(slot) || row.atBinding.has(slot) || variable.captured || inputs.has(slot)) continue;
         const type = typeName(variable.type);
         if (variable.mode !== "") {
             const mode = variable.mode === "in " ? "ref readonly" : "ref";
+            lines.add("        // Binding crosses a block boundary. Every read follows a verified assignment.");
             lines.add(`        scoped ${mode} ${type} v${slot} = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<${type}>();`);
             continue;
         }

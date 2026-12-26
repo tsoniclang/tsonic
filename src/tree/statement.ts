@@ -268,3 +268,11 @@ export class SavedCase implements ImplicitlyCopyable {
         this.save = save;
     }
 }
+
+export function closesBlock(item: Statement): boolean {
+    return is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item);
+}
+
+export function opensBlock(item: Statement): boolean {
+    return is<Wait>(item) || is<IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item);
+}

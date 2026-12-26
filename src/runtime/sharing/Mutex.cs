@@ -24,7 +24,7 @@ internal readonly struct ReleaseMutex<T, Policy> : ReleaseItem<Protected<T>>
 
 // The shared owner keeps the native cell at a fixed address. Lock returns
 // its address only after exclusive access and the reentry check succeed.
-internal unsafe struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
+internal struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
     public static Mutex<T, Policy> Duplicate(Mutex<T, Policy> value) => value.Copy();
     public static void Release(ref Mutex<T, Policy> value) => value.End();
@@ -50,7 +50,8 @@ internal unsafe struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T 
         }
         else if (state.Thread != 0) throw new Fault(Messages.Reentry);
         state.Thread = thread;
-        return new Guard<T>((Protected<T>*)System.Runtime.CompilerServices.Unsafe.AsPointer(ref state));
+        // The retained control block has a stable native address.
+        unsafe { return new Guard<T>((Protected<T>*)System.Runtime.CompilerServices.Unsafe.AsPointer(ref state)); }
     }
 
     internal readonly Mutex<T, Policy> Copy() => new() { handle = handle.Copy() };
@@ -69,11 +70,14 @@ internal unsafe struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T 
 
 // The verified loan keeps the mutex alive through End, including Gate.Exit.
 // Take transfers that obligation and clears the source. Data cannot outlive it.
-internal unsafe struct Guard<T> where T : unmanaged
+internal struct Guard<T> where T : unmanaged
 {
-    private Protected<T>* state;
-    internal Guard(Protected<T>* state) => this.state = state;
-    internal readonly ref T Data => ref state->Value;
+    // The retained control block has a stable native address.
+    private unsafe Protected<T>* state;
+    // The retained control block has a stable native address.
+    internal unsafe Guard(Protected<T>* state) => this.state = state;
+    // The retained control block has a stable native address.
+    internal readonly ref T Data { get { unsafe { return ref state->Value; } } }
 
     internal Guard<T> Take()
     {
@@ -90,10 +94,14 @@ internal unsafe struct Guard<T> where T : unmanaged
 
     internal void End()
     {
-        var previous = state;
-        state = null;
-        if (previous == null) return;
-        previous->Thread = 0;
-        if (previous->LockHandle.IsAllocated) previous->Gate.Exit();
+        // The retained control block has a stable native address.
+        unsafe
+        {
+            var previous = state;
+            state = null;
+            if (previous == null) return;
+            previous->Thread = 0;
+            if (previous->LockHandle.IsAllocated) previous->Gate.Exit();
+        }
     }
 }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Tsonic.Generated;
 
-internal unsafe partial struct Owner
+internal partial struct Owner
 {
     static partial void Forget(nint address) => ReferenceHandles.Forget(address);
 }

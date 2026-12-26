@@ -3,7 +3,7 @@ using System.Threading;
 namespace Tsonic.Generated;
 
 // The shared checker restricts T to a boolean or an integer no wider than 64 bits.
-internal unsafe struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
+internal struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
 {
     public static Atomic<T> Duplicate(Atomic<T> value) => value.Copy();
     public static void Release(ref Atomic<T> value) => value.End();
@@ -13,7 +13,8 @@ internal unsafe struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
     private static long Pack(T input)
     {
         long bits = 0;
-        *(T*)&bits = input;
+        // The retained control block has a stable native address.
+        unsafe { *(T*)&bits = input; }
         return bits;
     }
 
@@ -23,7 +24,8 @@ internal unsafe struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
     internal readonly T Load()
     {
         long bits = handle.Cross ? Interlocked.CompareExchange(ref handle.Data, 0L, 0L) : handle.Data;
-        return *(T*)&bits;
+        // The retained control block has a stable native address.
+        unsafe { return *(T*)&bits; }
     }
 
     internal readonly void Store(T value)

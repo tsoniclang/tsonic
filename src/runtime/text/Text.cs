@@ -8,27 +8,34 @@ namespace Tsonic.Generated;
 // claim or loan from a live owner protects every read. Writers use fresh
 // storage or an exclusive destination and initialize all units before
 // publishing the new range. Never retain Data across growth or End.
-internal unsafe partial struct Text
+internal partial struct Text
 {
-    private TextBlock* block;
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe TextBlock* block;
     private uint first;
     private uint units;
-    private readonly char* Data => block == null ? null : block->Data + first;
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe readonly char* Data => block == null ? null : block->Data + first;
 
     // A generated literal lives as long as the application.
     internal static Text Literal(string source)
     {
         if (source.Length == 0) return default;
         uint size = (uint)source.Length;
-        var value = new Text { block = TextBlock.Create(size, true), units = size };
-        source.AsSpan().CopyTo(new Span<char>(value.Data, source.Length));
-        return value;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            var value = new Text { block = TextBlock.Create(size, true), units = size };
+            source.AsSpan().CopyTo(new Span<char>(value.Data, source.Length));
+            return value;
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly Text Copy()
     {
-        TextBlock.Keep(block);
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { TextBlock.Keep(block); }
         return this;
     }
 
@@ -42,7 +49,8 @@ internal unsafe partial struct Text
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void End()
     {
-        TextBlock.Release(block);
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe { TextBlock.Release(block); }
         this = default;
     }
 
@@ -52,16 +60,21 @@ internal unsafe partial struct Text
         this = next;
     }
 
-    internal readonly bool Counted => TextBlock.Counted(block);
+    // The text owner keeps the UTF-16 range live for this operation.
+    internal readonly bool Counted { get { unsafe { return TextBlock.Counted(block); } } }
     internal static bool IsEmpty(Text value) => value.units == 0;
     internal static uint Units(Text value) => value.units;
     internal static uint Width(uint code) => code < 0x10000 ? 1u : 2u;
 
     internal static uint CodeAt(Text value, uint index)
     {
-        uint first = value.Data[index];
-        if (first < 0xd800 || first >= 0xdc00) return first;
-        return 0x10000u + ((first - 0xd800u) << 10) + value.Data[index + 1] - 0xdc00u;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            uint first = value.Data[index];
+            if (first < 0xd800 || first >= 0xdc00) return first;
+            return 0x10000u + ((first - 0xd800u) << 10) + value.Data[index + 1] - 0xdc00u;
+        }
     }
 
     internal static uint CharacterCount(Text value)

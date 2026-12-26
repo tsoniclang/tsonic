@@ -8,7 +8,7 @@ import { invocation, operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { Symbols, typeName, localsByType } from "./types.js";
 import { type Type } from "../tree/type.js";
-import { type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, IfReleaseFailed, Wait, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { opensBlock, closesBlock, type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, Wait, RequestItem, Assign, Finalize } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { label, statement } from "./statement.js";
@@ -154,9 +154,9 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         }
         if (is<Assign>(item)) {
             const target: borrow<Reference | null> = item.target;
-            if (target !== null && !target.constant && row.omitted.has(target.slot)) continue;
+            if (target !== null && !target.constant && row.omitted.has(target.slot) && (item.bind || !row.directPlaces.has(target.slot))) continue;
         }
-        if (is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
+        if (closesBlock(item)) levels.pop();
         const indent = levels[levels.count - 1];
         const named = is<Label>(item) ? targets.has(label(item)) : is<Finalize>(item) ? targets.has(`finish${item.id}`) : true;
         if (terminal && is<Unreachable>(item)) continue;
@@ -165,7 +165,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         mapping.write(lines, item);
         terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);
         lines.add(indent + code);
-        if (is<Wait>(item) || is<IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
+        if (opensBlock(item)) levels.add(indent + "    ");
     }
 }
 

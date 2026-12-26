@@ -3,7 +3,7 @@ using System;
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     // Language errors have no destructor. Freeze the message in the managed exception.
     // Chunks preserve messages beyond one CLR string, including UTF-16 pairs across a split.
@@ -13,13 +13,15 @@ internal unsafe partial struct Text
         try
         {
             if (source.units == 0) return new Fault(string.Empty);
-            if (source.units <= chunk) return new Fault(new string(source.Data, 0, (int)source.units));
+            // The text owner keeps the UTF-16 range live for this operation.
+            unsafe { if (source.units <= chunk) return new Fault(new string(source.Data, 0, (int)source.units)); }
             var parts = new string[(source.units - 1) / chunk + 1];
             uint start = 0;
             for (int i = 0; i < parts.Length; ++i)
             {
                 uint length = Math.Min(chunk, source.units - start);
-                parts[i] = new string(source.Data + start, 0, (int)length);
+                // The text owner keeps the UTF-16 range live for this operation.
+                unsafe { parts[i] = new string(source.Data + start, 0, (int)length); }
                 start += length;
             }
             return new Fault(parts);
@@ -35,17 +37,21 @@ internal unsafe partial struct Text
         else foreach (string part in parts) length += (uint)part.Length;
         if (length == 0) return default;
         if (length > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        var text = new Text { block = TextBlock.Create((uint)length, false), units = (uint)length };
-        if (parts == null) error.Message.AsSpan().CopyTo(new Span<char>(text.Data, (int)length));
-        else
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
         {
-            uint start = 0;
-            foreach (string part in parts)
+            var text = new Text { block = TextBlock.Create((uint)length, false), units = (uint)length };
+            if (parts == null) error.Message.AsSpan().CopyTo(new Span<char>(text.Data, (int)length));
+            else
             {
-                part.AsSpan().CopyTo(new Span<char>(text.Data + start, part.Length));
-                start += (uint)part.Length;
+                uint start = 0;
+                foreach (string part in parts)
+                {
+                    part.AsSpan().CopyTo(new Span<char>(text.Data + start, part.Length));
+                    start += (uint)part.Length;
+                }
             }
+            return text;
         }
-        return text;
     }
 }

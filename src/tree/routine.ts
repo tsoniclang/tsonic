@@ -22,6 +22,8 @@ export class Routine {
     returns: Set<uint32>;
     lent: Set<uint32>;
     omitted: Set<uint32>;
+    directPlaces: Map<uint32, uint32>;
+    atBinding: Set<uint32>;
     captures: uint32[];
     environments: uint32[];
     inputs: uint32[];
@@ -48,6 +50,8 @@ export class Routine {
         this.returns = new Set<uint32>();
         this.lent = new Set<uint32>();
         this.omitted = new Set<uint32>();
+        this.directPlaces = new Map<uint32, uint32>();
+        this.atBinding = new Set<uint32>();
         this.captures = [];
         this.environments = [];
         this.slots = [];

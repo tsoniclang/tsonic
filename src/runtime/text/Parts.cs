@@ -3,7 +3,7 @@ using System;
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     internal static ListBlock<Text, TextItems> Split(Text source, Text separator)
     {
@@ -39,17 +39,22 @@ internal unsafe partial struct Text
         }
         if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         if (total == 0) return default;
-        var result = new Text { block = TextBlock.Create((uint)total, false), units = (uint)total };
-        uint at = 0;
-        for (uint i = 0; i < count; ++i)
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
         {
-            if (i != 0) WritePart(result.Data, ref at, separator);
-            WritePart(result.Data, ref at, values.At(i));
+            var result = new Text { block = TextBlock.Create((uint)total, false), units = (uint)total };
+            uint at = 0;
+            for (uint i = 0; i < count; ++i)
+            {
+                if (i != 0) WritePart(result.Data, ref at, separator);
+                WritePart(result.Data, ref at, values.At(i));
+            }
+            return result;
         }
-        return result;
     }
 
-    private static void WritePart(char* destination, ref uint at, Text part)
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe static void WritePart(char* destination, ref uint at, Text part)
     {
         if (part.units == 0) return;
         ulong bytes = (ulong)part.units * sizeof(char);

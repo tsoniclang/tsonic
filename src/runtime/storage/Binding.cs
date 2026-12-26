@@ -4,20 +4,23 @@ using System.Runtime.CompilerServices;
 namespace Tsonic.Generated;
 
 // A borrow of this descriptor never owns the referenced storage.
-internal unsafe struct Binding : PendingAction
+internal struct Binding : PendingAction
 {
     internal const ulong NativeTag = 1UL << 32;
     internal const ulong DelegateTag = 2UL << 32;
     internal readonly ulong Key;
     internal readonly uint Target => (uint)Key;
     internal uint Length;
-    internal readonly nint Start => (nint)payload;
-    private void* payload;
+    // The referent stays live until the last use of this loan.
+    internal readonly nint Start { get { unsafe { return (nint)payload; } } }
+    // The referent stays live until the last use of this loan.
+    private unsafe void* payload;
 
-    internal static Binding Range(uint delivery, nint start, uint length) =>
-        new Binding(delivery) { payload = (void*)start, Length = length };
+    // The referent stays live until the last use of this loan.
+    internal static Binding Range(uint delivery, nint start, uint length) { unsafe { return new Binding(delivery) { payload = (void*)start, Length = length }; } }
 
-    private delegate* managed<ref Pending, void> finish;
+    // The referent stays live until the last use of this loan.
+    private unsafe delegate* managed<ref Pending, void> finish;
     private bool allocated;
 
     internal Binding(uint target) { Key = target; }
@@ -37,9 +40,13 @@ internal unsafe struct Binding : PendingAction
         var handle = GCHandle.Alloc(function);
         try
         {
-            var value = Allocation.Create<GCHandle>(1);
-            *value = handle;
-            return new Binding(DelegateTag) { payload = value, finish = owned ? &ReleaseDelegate : &ReleaseLoan, allocated = true };
+            // The referent stays live until the last use of this loan.
+            unsafe
+            {
+                var value = Allocation.Create<GCHandle>(1);
+                *value = handle;
+                return new Binding(DelegateTag) { payload = value, finish = owned ? &ReleaseDelegate : &ReleaseLoan, allocated = true };
+            }
         }
         catch { handle.Free(); throw; }
     }
@@ -61,23 +68,29 @@ internal unsafe struct Binding : PendingAction
         try { (function.Target as System.IDisposable)?.Dispose(); }
         catch (Fault error) { pending.Error = error; }
     }
-    internal readonly ref T Data<T>() where T : unmanaged => ref *(T*)payload;
+    // The referent stays live until the last use of this loan.
+    internal readonly ref T Data<T>() where T : unmanaged { unsafe { return ref *(T*)payload; } }
 
-    internal static Binding Borrow<T>(uint delivery, in T value) where T : unmanaged =>
-        new Binding(delivery) { payload = Unsafe.AsPointer(in value) };
+    // The referent stays live until the last use of this loan.
+    internal static Binding Borrow<T>(uint delivery, in T value) where T : unmanaged { unsafe { return new Binding(delivery) { payload = Unsafe.AsPointer(in value) }; } }
 
     internal static Binding Box<T, Action>(uint delivery, T value)
         where T : unmanaged where Action : struct, PendingAction
     {
-        T* block = Allocation.Create<T>(1);
-        *block = value;
-        return new Binding(delivery) { payload = block, finish = &Work<Action>.Dispatch, allocated = true };
+        // The referent stays live until the last use of this loan.
+        unsafe
+        {
+            T* block = Allocation.Create<T>(1);
+            *block = value;
+            return new Binding(delivery) { payload = block, finish = &Work<Action>.Dispatch, allocated = true };
+        }
     }
 
     internal static Binding Local<T>(uint target, ref T frame, T value) where T : unmanaged, PendingAction
     {
         frame = value;
-        return new Binding(target) { payload = Unsafe.AsPointer(ref frame), finish = &Work<T>.Dispatch };
+        // The referent stays live until the last use of this loan.
+        unsafe { return new Binding(target) { payload = Unsafe.AsPointer(ref frame), finish = &Work<T>.Dispatch }; }
     }
 
     internal static Binding Create<T>(uint target, T value) where T : unmanaged, PendingAction =>
@@ -92,17 +105,22 @@ internal unsafe struct Binding : PendingAction
 
     private void ReleaseStorage()
     {
-        if (allocated) Allocation.Free(payload);
+        // The referent stays live until the last use of this loan.
+        unsafe { if (allocated) Allocation.Free(payload); }
         this = default;
     }
 
     public static void Step(ref Pending pending)
     {
         ref var value = ref pending.Data<Binding>();
-        if (pending.Advance() == 0 && value.finish != null)
+        // The referent stays live until the last use of this loan.
+        unsafe
         {
-            pending.Push(value.finish, value.payload);
-            return;
+            if (pending.Advance() == 0 && value.finish != null)
+            {
+                pending.Push(value.finish, value.payload);
+                return;
+            }
         }
         value.ReleaseStorage();
         pending.Pop();
@@ -124,20 +142,22 @@ internal unsafe struct Binding : PendingAction
     internal void End()
     {
         var old = Take();
-        if (old.finish != null) Work<Binding>.Run(ref old);
+        // The referent stays live until the last use of this loan.
+        unsafe { if (old.finish != null) Work<Binding>.Run(ref old); }
     }
 }
 
 // A projected interface carried by a temporary cannot lend the address of
 // that temporary to a returned union. Preserve its borrowed descriptor.
-internal readonly unsafe partial struct UnionLoan
+internal readonly partial struct UnionLoan
 {
     internal readonly partial struct Delivery
     {
         internal readonly Binding Value;
         internal Delivery(Binding view) => Value = Binding.Range(view.Target, view.Start, view.Length);
     }
-    private UnionLoan(uint tag, Binding view) : this(tag, null) => delivery = new(view);
+    // The referent stays live until the last use of this loan.
+    private unsafe UnionLoan(uint tag, Binding view) : this(tag, null) => delivery = new(view);
     internal static UnionLoan Of(uint tag, in Binding view) => new(tag, view);
     [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
     internal ref Binding Bound
@@ -146,8 +166,10 @@ internal readonly unsafe partial struct UnionLoan
         {
             // Invocation borrows the descriptor. The selected closure may
             // update its environment without taking the descriptor.
-            if (address == null) return ref Unsafe.AsRef(in delivery.Value);
-            return ref *(Binding*)address;
+            // The referent stays live until the last use of this loan.
+            unsafe { if (address == null) return ref Unsafe.AsRef(in delivery.Value); }
+            // The referent stays live until the last use of this loan.
+            unsafe { return ref *(Binding*)address; }
         }
     }
 }

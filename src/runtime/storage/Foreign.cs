@@ -12,7 +12,7 @@ internal struct Foreign
 
     // A GC handle keeps the supplier alive. Address<Text> must also keep
     // its physical location across compacting collections and owner moves.
-    private sealed unsafe class Owner(IDisposable item)
+    private sealed class Owner(IDisposable item)
     {
         internal readonly IDisposable Item = item;
         private System.Collections.Generic.Dictionary<string, nint>? loans;
@@ -22,21 +22,26 @@ internal struct Foreign
             loans ??= new(StringComparer.Ordinal);
             if (!loans.TryGetValue(value, out var address))
             {
-                var cell = (Text*)NativeMemory.AllocZeroed((nuint)sizeof(Text));
-                try
+                // The owner keeps a stable native address until transfer or release.
+                unsafe
                 {
-                    *cell = Text.Import(value);
-                    address = (nint)cell;
-                    loans.Add(value, address);
-                }
-                catch
-                {
-                    cell->End();
-                    NativeMemory.Free(cell);
-                    throw;
+                    var cell = (Text*)NativeMemory.AllocZeroed((nuint)sizeof(Text));
+                    try
+                    {
+                        *cell = Text.Import(value);
+                        address = (nint)cell;
+                        loans.Add(value, address);
+                    }
+                    catch
+                    {
+                        cell->End();
+                        NativeMemory.Free(cell);
+                        throw;
+                    }
                 }
             }
-            return Address.Of(in *(Text*)address);
+            // The owner keeps a stable native address until transfer or release.
+            unsafe { return Address.Of(in *(Text*)address); }
         }
 
         internal void Release()
@@ -44,8 +49,10 @@ internal struct Foreign
             if (loans == null) return;
             foreach (var address in loans.Values)
             {
-                ((Text*)address)->End();
-                NativeMemory.Free((void*)address);
+                // The owner keeps a stable native address until transfer or release.
+                unsafe { ((Text*)address)->End(); }
+                // The owner keeps a stable native address until transfer or release.
+                unsafe { NativeMemory.Free((void*)address); }
             }
             loans = null;
         }

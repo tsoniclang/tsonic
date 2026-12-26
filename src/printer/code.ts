@@ -24,11 +24,12 @@ export function operand(symbols: Symbols, value: Operand): string {
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) return numberText(value);
-    return reference(symbols, value);
+    const base = value.constant ? symbols.constants.get(value.slot) ?? `C${value.slot}.Storage` : symbols.slots[value.slot];
+    return projection(base, value);
 }
 
-function reference(symbols: Symbols, value: Reference): string {
-    let name = value.constant ? symbols.constants.get(value.slot) ?? `C${value.slot}.Storage` : symbols.slots[value.slot];
+export function projection(base: string, value: Reference): string {
+    let name = base;
     let selection = "";
     for (const member of value.fields) {
         if (member.name === "emptyArm") {

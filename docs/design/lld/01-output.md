@@ -92,6 +92,7 @@ this list against the checkout in both directions.
           accessor.ts
           append.ts
           lending.ts
+          places.ts
           operand.ts
           plan.ts
           variable.ts

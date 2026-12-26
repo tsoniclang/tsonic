@@ -14,8 +14,7 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>): string 
     for (const item of declarations) {
         const stored = item.type.retained && item.type.copyMethod();
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
-        const modifier = item.type.separate ? "unsafe " : "";
-        lines.add(`${attributes(item.attributes, null)}internal ${modifier}struct ${item.type.keyword}${policy}`);
+        lines.add(`${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}`);
         lines.add("{");
         if (item.tags.count !== 0) variant(lines, item);
         else if (item.type.separate) backing(lines, item);
@@ -57,6 +56,7 @@ function field(lines: mut<string[]>, type: Type, name: string, indent: string, o
     lines.add(`${indent}${offset}private ${raw} raw_${name};`);
     // A non-readonly getter on an in receiver would refer to a defensive copy.
     const access = "global::System.Runtime.CompilerServices.Unsafe";
+    lines.add(indent + "// Erased and closed fields share the same header. Keep the original receiver address.");
     lines.add(indent + "[global::System.Diagnostics.CodeAnalysis.UnscopedRef]");
     lines.add(`${indent}internal readonly ref ${value} ${name} => ref ${access}.As<${raw}, ${value}>(ref ${access}.AsRef(in raw_${name}));`);
 }
@@ -71,6 +71,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
     lines.add("    internal struct Payload");
     lines.add("    {");
     lines.add("        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]");
+    lines.add("        // The empty arm names the first byte without reading a payload.");
     lines.add("        internal ref byte a0 => ref global::System.Runtime.CompilerServices.Unsafe.As<Payload, byte>(ref this);");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const offset = explicit ? "[global::System.Runtime.InteropServices.FieldOffset(0)] " : "";
@@ -110,23 +111,24 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
 // Each group of field offsets is calculated by the CLR from the actual
 // closed storage types. The payload never appears as one oversized CLR type.
 function backing(lines: mut<string[]>, item: Struct): void {
-    lines.add("    private byte* data;");
+    lines.add("    // The owner keeps the aligned block live through its last field access.");
+    lines.add("    private unsafe byte* data;");
     lines.add("    private const nuint O0 = 0;");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const type = typeName(item.fields[i]);
-        lines.add(`    private static readonly nuint O${i + 1} = checked(O${i} + (nuint)sizeof(${type}) + 7) & ~(nuint)7;`);
+        lines.add(`    private static readonly nuint O${i + 1} = checked(O${i} + (nuint)global::System.Runtime.CompilerServices.Unsafe.SizeOf<${type}>() + 7) & ~(nuint)7;`);
         const prefix = attributes(item.attributes, i);
         if (item.fieldsOnly.has(i)) {
             // The field lives at offset zero in its own native storage cell.
             // Taking its address does not materialize or copy the payload.
             lines.add(`    private struct Cell${i} { ${prefix}internal ${type} f${i}; }`);
-            lines.add(`    internal readonly ref ${type} f${i} => ref ((Cell${i}*)(data + O${i}))->f${i};`);
-        } else lines.add(`    ${prefix}internal readonly ref ${type} f${i} => ref *(${type}*)(data + O${i});`);
+            lines.add(`    internal readonly ref ${type} f${i} { get { unsafe { return ref ((Cell${i}*)(data + O${i}))->f${i}; } } }`);
+        } else lines.add(`    ${prefix}internal readonly ref ${type} f${i} { get { unsafe { return ref *(${type}*)(data + O${i}); } } }`);
     }
     if (item.type.indirect) lines.add(`    internal static nuint Bytes => O${item.fields.count};`);
     else if (item.alignment > 8) {
-        lines.add(`    public ${item.type.keyword}() => data = (byte*)Allocation.Object(O${item.fields.count}, ${item.alignment}U);`);
-    } else lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);
+        lines.add(`    public ${item.type.keyword}() { unsafe { data = (byte*)Allocation.Object(O${item.fields.count}, ${item.alignment}U); } }`);
+    } else lines.add(`    public ${item.type.keyword}() { unsafe { data = Allocation.Create<byte>(O${item.fields.count}); } }`);
 }
 
 // Skip all field ends together only when every owned field can prove it
@@ -153,7 +155,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     if (item.type.copyMethod()) {
         lines.add(`    internal readonly ${name} Copy()`);
         lines.add("    {");
-        if (item.type.separate) lines.add("        if (data == null) return default;");
+        if (item.type.separate) lines.add("        unsafe { if (data == null) return default; }");
         lines.add(`        var value = new ${name}();`);
         for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             const copy = item.fields[i].storage() ? ".Copy()" : "";
@@ -164,7 +166,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     }
     lines.add("    internal void End()");
     lines.add("    {");
-    if (item.type.separate) lines.add("        if (data == null) return;");
+    if (item.type.separate) lines.add("        unsafe { if (data == null) return; }");
     else {
         const condition = endCondition(item);
         if (!condition.isEmpty) lines.add(`        if (!(${condition})) { this = default; return; }`);
@@ -174,7 +176,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
         n -= 1;
         if (item.fields[n].storage()) lines.add(`        f${n}.End();`);
     }
-    if (item.type.separate) lines.add(item.alignment > 8 ? "        Allocation.FreeObject(data);" : "        Allocation.Free(data);");
+    if (item.type.separate) lines.add(item.alignment > 8 ? "        unsafe { Allocation.FreeObject(data); }" : "        unsafe { Allocation.Free(data); }");
     lines.add("        this = default;");
     lines.add("    }");
 }

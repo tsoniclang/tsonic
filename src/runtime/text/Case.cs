@@ -4,7 +4,7 @@ using System.Text;
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
-internal unsafe partial struct Text
+internal partial struct Text
 {
     private static int Row(ReadOnlySpan<int> table, int width, int scalar)
     {
@@ -44,14 +44,16 @@ internal unsafe partial struct Text
         return scalar + table[row + 3];
     }
 
-    private static void AppendCode(char* output, ref ulong size, int code)
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe static void AppendCode(char* output, ref ulong size, int code)
     {
         int width = code < 0x10000 ? 1 : 2;
         if (output != null) new Rune(code).EncodeToUtf16(new Span<char>(output + size, width));
         size += (uint)width;
     }
 
-    private static ulong Letters(Text value, bool upper, char* output)
+    // The text owner keeps the UTF-16 range live for this operation.
+    private unsafe static ulong Letters(Text value, bool upper, char* output)
     {
         var groups = upper ? Unicode.UpperGroups : Unicode.LowerGroups;
         var rows = upper ? Unicode.UpperRows : Unicode.LowerRows;
@@ -80,11 +82,15 @@ internal unsafe partial struct Text
     private static Text ChangeCase(Text value, bool upper)
     {
         if (value.units == 0) return default;
-        ulong size = Letters(value, upper, null);
-        if (size > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        var result = new Text { block = TextBlock.Create((uint)size, false), units = (uint)size };
-        Letters(value, upper, result.Data);
-        return result;
+        // The text owner keeps the UTF-16 range live for this operation.
+        unsafe
+        {
+            ulong size = Letters(value, upper, null);
+            if (size > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+            var result = new Text { block = TextBlock.Create((uint)size, false), units = (uint)size };
+            Letters(value, upper, result.Data);
+            return result;
+        }
     }
 
     internal static Text Upper(Text source) => ChangeCase(source, true);

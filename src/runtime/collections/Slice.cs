@@ -9,37 +9,46 @@ internal static class Bounds
 }
 
 // The verifier owns the loan. The memory is stable until the last use of this view.
-internal readonly unsafe struct Slice<T> where T : unmanaged
+internal readonly struct Slice<T> where T : unmanaged
 {
-    private readonly T* data;
+    // The live backing covers the verified element range.
+    private unsafe readonly T* data;
     private readonly uint count;
 
-    internal Slice(T* data, uint count)
+    // The live backing covers the verified element range.
+    internal unsafe Slice(T* data, uint count)
     {
         this.data = data;
         this.count = count;
     }
 
-    internal global::System.Span<T> Span() => new(data, checked((int)count));
-    internal global::System.ReadOnlySpan<T> ReadOnlySpan() => new(data, checked((int)count));
+    // The live backing covers the verified element range.
+    internal global::System.Span<T> Span() { unsafe { return new(data, checked((int)count)); } }
+    // The live backing covers the verified element range.
+    internal global::System.ReadOnlySpan<T> ReadOnlySpan() { unsafe { return new(data, checked((int)count)); } }
 
-    internal nint Start => (nint)data;
-    internal static Slice<T> Restore(nint start, uint size) => new((T*)start, size);
+    // The live backing covers the verified element range.
+    internal nint Start { get { unsafe { return (nint)data; } } }
+    // The live backing covers the verified element range.
+    internal static Slice<T> Restore(nint start, uint size) { unsafe { return new((T*)start, size); } }
     internal (nint, uint) Range() => (Start, count);
     internal static Slice<T> Restore((nint Address, uint Count) range) => Restore(range.Address, range.Count);
     internal uint Count() => count;
 
     // The Core Bound has run, or the index is statically valid.
-    internal ref T Element(uint index) => ref data[index];
+    // The live backing covers the verified element range.
+    internal ref T Element(uint index) { unsafe { return ref data[index]; } }
 
     internal ref T At(uint index)
     {
         Bounds.Check(index, count);
-        return ref data[index];
+        // The live backing covers the verified element range.
+        unsafe { return ref data[index]; }
     }
 
     // The destination is a disjoint, already reserved range in the receiving list.
-    internal void CopyTo(T* destination)
+    // The live backing covers the verified element range.
+    internal unsafe void CopyTo(T* destination)
     {
         uint start = 0;
         while (start < count)
@@ -57,7 +66,8 @@ internal readonly unsafe struct Slice<T> where T : unmanaged
     {
         if (start > count || end > count) throw new Fault(Messages.Bounds);
         if (end < start) throw new Fault(Messages.Order);
-        return new Slice<T>(data + start, end - start);
+        // The live backing covers the verified element range.
+        unsafe { return new Slice<T>(data + start, end - start); }
     }
 
     internal void Exchange(uint first, uint second)
