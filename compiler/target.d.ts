@@ -1,4 +1,4 @@
-export type RustOptions = Handle<"RustOptions">;
+export type RustOptions = Handle<"RustOptions"> & { test: boolean };
 
 export type TargetCode = "RUST_ATTRIBUTE" | "RUST_LINK" | "RUST_EXPORT" | "RUST_UNSUPPORTED";
 export interface RustFile { readonly path: string; readonly text: string }
@@ -64,4 +64,3 @@ export function linkValue(options: RustOptions, conversion: string): void;
 export function linkNeeds(options: RustOptions, error: string, waits: boolean): void;
 
 export function linkMarker(options: RustOptions, id: string, path: string, derive: boolean): void;
-export function testMode(options: RustOptions, test: boolean): void;
