@@ -59,7 +59,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
             result.moveOnly = true;
             break;
         }
-        if (clrHandle(program, part) || program.rows.shared(part) || nativeBlock(kind)) {
+        if (wide(program, part) || clrHandle(program, part) || program.rows.shared(part) || nativeBlock(kind)) {
             result.retained = true;
             if (produces(kind) || program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
                 kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
@@ -79,6 +79,11 @@ export function aggregateType(program: Program, type: TypeId): Type {
 
 // A policy releases one complete value. A nested container has its own
 // policy id, distinct from the one inside its closed CLR type.
+export function wide(program: Program, id: TypeId): boolean {
+    const count = inlineCount(program, id);
+    return count !== null && count > 512;
+}
+
 export function handleValue(program: Program, id: TypeId): Type | null {
     if (clrHandle(program, id)) return managedType();
     const count = inlineCount(program, id);
@@ -90,8 +95,9 @@ export function handleValue(program: Program, id: TypeId): Type | null {
     if (item === null || item.storage() || item.view || item.keyword === "void" || program.rows.cleanup(arg) !== null) return null;
     const module = program.rows.modules.at(program.site(row.origin).module).name;
     const stem = module.slice(module.start, module.findLast(".ts") ?? module.end);
-    const storage = count === null ? "" : `, V${count}<${item.keyword}>`;
+    const storage = count === null ? "" : wide(program, id) ? ", nint" : `, V${count}<${item.keyword}>`;
     let result = new Type(`global::${className(stem)}.${className(row.name)}<${item.keyword}${storage}>`);
+    result.retained = wide(program, id);
     result.smallElement = item.small();
     return result;
 }
@@ -114,6 +120,7 @@ function elementType(program: Program, type: TypeId): Type | null {
     }
     // A zero-filled matrix duplicates independently allocated zero rows.
     if (kind.same(kindArray) && part.policy === null) return part;
+    if (wide(program, type)) part.policy = type.position;
     if (part.handle === "" && (part.block || part.table || part.keyword === "Pattern" || part.keyword === "Hit" || part.keyword === "Position" || !part.copyMethod() ||
         (plainType(kind) === null && program.rows.cleanup(type) !== null))) part.policy = type.position;
     return part;
@@ -128,7 +135,7 @@ function policy(part: Type): string {
 }
 
 export function storage(program: Program, type: TypeId): boolean {
-    if (clrHandle(program, type) || nativeBlock(program.types.kind(type)) || program.rows.shared(type) || platformOwner(program, type)) return true;
+    if (wide(program, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || program.rows.shared(type) || platformOwner(program, type)) return true;
     if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
     return aggregateType(program, type).retained;
 }

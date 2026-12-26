@@ -94,3 +94,14 @@ export function main(): void {
     throw new Error("range");
 }`);
 });
+
+test("wide vector copies keep the immutable native payload alive", () => {
+    client("simd",`import { Vector } from "@tsonic/simd";
+export function main(): void {
+    let first = new Vector<int32,513>(2);
+    const previous = copy(first);
+    first = new Vector<int32,513>(5);
+    const result = first.multiplyAdd(previous, previous);
+    if (result.get(512) !== 12 || previous.get(0) !== 2) throw new Error("wide");
+}`);
+});

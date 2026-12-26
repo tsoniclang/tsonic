@@ -98,9 +98,11 @@ The staged provider in `providers/simd` stores each closed Packed value
 in a generated inline array of the scalar type. The CLR type parameter
 supplies the storage layout. The constructor and each instance call take
 the unsigned width as their final argument. Zero lanes have an empty
-marker and perform no accesses. The first implementation limits inline
-storage to 512 lanes, pending a separate wide representation. Refuse wider
-types during selection. This is a temporary implementation limit.
+marker and perform no accesses. Widths above 512 lanes use nint for the provider storage
+argument and one native immutable block with an atomic count preceding
+the contiguous lane bytes. Read, store and arithmetic operate on the lane
+region. A copy adds a claim. A physical end drops it and the last frees
+the block. Keep counted descriptors out of untyped pointer conversions.
 Use Vector128 blocks with unaligned full loads and stores and scalar
 tails. Half without native support uses Half arithmetic. Bfloat16
 arithmetic stays in the common source, while comparison widens the

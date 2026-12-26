@@ -3,7 +3,7 @@ import { kindCallable, kindInterface } from "@types/domains/domains";
 import { fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { clrHandle, nativeBlock, storage } from "../../layout/shape.js";
+import { wide, clrHandle, nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -61,7 +61,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
-    if (clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
+    if (wide(program, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
         let end = new ReleaseValue(location(place), null, true);
         end.collect = routine.collecting && releasing.throws(type);
         routine.statements.add(move(end));

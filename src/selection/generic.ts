@@ -2,6 +2,7 @@ import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { kindSlice, kindArray, kindStaticValue, kindList, kindUInt32 } from "@types/domains/domains";
+import { wide } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
 import type { Type } from "../tree/type.js";
@@ -55,7 +56,7 @@ export function range(program: Program, layout: mut<Layout>, id: TypeId): Transp
 }
 
 export function direct(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    const item = unmanaged(program, layout, id);
+    const item = wide(program, id) ? layout.select(program, id) : unmanaged(program, layout, id);
     if (item === null || access.mutable()) return null;
     let part = new Transport(item, item, 0, item.keyword);
     if (access.read()) part.mode = "in ";

@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Threading;
 using Buffer = (nint Address, uint Count);
 
 // All owning buffers transfer to the caller. Inputs are valid only during
@@ -56,26 +57,78 @@ public static unsafe class vector
     {
         private Storage data;
 
-        public Packed(Buffer values, byte kind, uint count)
+        private static bool Wide => typeof(Storage) == typeof(nint);
+
+        // The external representation is immutable. A copy adds one claim.
+        // Range access begins after the private counter, at scalar alignment.
+        private static ref T First(ref Storage value)
         {
-            if (values.Count != count || (count != 0 && (nuint)sizeof(Storage) != (nuint)sizeof(T) * count))
-                throw new InvalidOperationException("Mismatched fixed storage");
-            data = count == 0 ? default : Unsafe.ReadUnaligned<Storage>((void*)values.Address);
+            if (Wide) return ref *(T*)(Unsafe.As<Storage,nint>(ref value) + sizeof(long));
+            return ref Unsafe.As<Storage,T>(ref value);
         }
 
-        public T lane(uint index, uint count) =>
-            Unsafe.Add(ref Unsafe.As<Storage,T>(ref data), (nint)index);
+        public Packed(Buffer values, byte kind, uint count)
+        {
+            if (values.Count != count || (!Wide && count != 0 && (nuint)sizeof(Storage) != (nuint)sizeof(T) * count))
+                throw new InvalidOperationException("Mismatched fixed storage");
+            if (!Wide)
+            {
+                data = count == 0 ? default : Unsafe.ReadUnaligned<Storage>((void*)values.Address);
+                return;
+            }
+            data = default;
+            var size = (nuint)count * (nuint)sizeof(T);
+            try
+            {
+                var pointer = (long*)NativeMemory.Alloc(size + sizeof(long));
+                if (pointer == null) Environment.FailFast("Tsonic storage exhausted");
+                *pointer = 1;
+                NativeMemory.Copy((void*)values.Address, pointer + 1, size);
+                Unsafe.As<Storage,nint>(ref data) = (nint)pointer;
+            }
+            catch (OutOfMemoryException error)
+            {
+                Environment.FailFast("Tsonic storage exhausted", error);
+                throw;
+            }
+        }
+
+        public readonly Packed<T,Storage> Copy()
+        {
+            if (Wide)
+            {
+                var pointer = (long*)Unsafe.As<Storage,nint>(ref Unsafe.AsRef(in data));
+                if (pointer != null && Interlocked.Increment(ref *pointer) <= 1)
+                    Environment.FailFast("Tsonic storage exhausted");
+            }
+            return this;
+        }
+
+        public Packed<T,Storage> Take() { var old = this; this = default; return old; }
+        public void Set(Packed<T,Storage> next) { End(); this = next; }
+        public void End()
+        {
+            if (!Wide) return;
+            var pointer = (long*)Unsafe.As<Storage,nint>(ref data);
+            data = default;
+            if (pointer != null && Interlocked.Decrement(ref *pointer) == 0) NativeMemory.Free(pointer);
+        }
+
+        public T lane(uint index, uint count) => Unsafe.Add(ref First(ref data), (nint)index);
 
         public Buffer lanes(uint count)
         {
             var destination = Reserve<T>(count);
-            if (count != 0) Unsafe.WriteUnaligned(destination, data);
+            store(((nint)destination, count), 0, count);
             return ((nint)destination, count);
         }
 
         public void store(Buffer values, uint start, uint count)
         {
-            if (count != 0) Unsafe.WriteUnaligned((T*)values.Address + start, data);
+            if (count == 0) return;
+            var destination = (T*)values.Address + start;
+            if (Wide) NativeMemory.Copy(Unsafe.AsPointer(ref First(ref data)), destination, (nuint)count * (nuint)sizeof(T));
+            else Unsafe.WriteUnaligned(destination, data);
         }
 
         public Buffer choose(Buffer bits, Packed<T,Storage> other, uint count)
@@ -121,9 +174,9 @@ public static unsafe class vector
             if (Vector128<T>.IsSupported)
             {
                 uint width = (uint)Vector128<T>.Count;
-                ref T x = ref Unsafe.As<Storage,T>(ref data);
-                ref T y = ref Unsafe.As<Storage,T>(ref b.data);
-                ref T z = ref Unsafe.As<Storage,T>(ref c.data);
+                ref T x = ref First(ref data);
+                ref T y = ref First(ref b.data);
+                ref T z = ref (op == Operation.MultiplyAdd ? ref First(ref c.data) : ref x);
                 for (; count - i >= width; i += width)
                 {
                     var a0 = Vector128.LoadUnsafe(ref x, i);
@@ -133,12 +186,12 @@ public static unsafe class vector
                 }
                 for (; i < count; ++i)
                     result[i] = Combine(Vector128.CreateScalar(lane(i,count)), Vector128.CreateScalar(b.lane(i,count)),
-                        Vector128.CreateScalar(c.lane(i,count)), op).GetElement(0);
+                        Vector128.CreateScalar(op == Operation.MultiplyAdd ? c.lane(i,count) : default), op).GetElement(0);
             }
             else
             {
                 // The common source lowers bfloat arithmetic before this boundary.
-                for (; i < count; ++i) result[i] = Small(lane(i,count), b.lane(i,count), c.lane(i,count), op);
+                for (; i < count; ++i) result[i] = Small(lane(i,count), b.lane(i,count), op == Operation.MultiplyAdd ? c.lane(i,count) : default, op);
             }
             return ((nint)result, count);
         }
