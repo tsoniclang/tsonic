@@ -6,7 +6,7 @@ import { builtLock } from "../../src/types/builtins/operations.js";
 import type { ConstantId } from "../../src/core/storage/constant.js";
 import { type BodyForm, ordinaryForm, sequenceForm, taskForm } from "../../src/core/bodies/function.js";
 import { type BodyId, type ExternalId, type InstanceId, InstanceKey } from "../../src/core/storage/key.js";
-import { Field } from "../../src/core/storage/layout.js";
+import { Field, FieldDeclaration } from "../../src/core/storage/layout.js";
 import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/storage/origin.js";
 import { Slot, type SlotId } from "../../src/core/storage/slot.js";
 import { Location, type SourceIndex } from "../../src/diagnostics/location.js";
@@ -290,7 +290,7 @@ export class Answers implements Evidence, SourceIndex {
     field(type: TypeId, position: uint32): Field {
         const origin = at(fields + 20 * type.position + position);
         const member = rowAt(this.shape(type).fields, position);
-        return new Field(origin, "f", member.type, member.content, false);
+        return new Field(new FieldDeclaration(origin, false, false), "f", member.type, member.content);
     }
     singleUseRoot(): boolean { return false; }
 

@@ -230,3 +230,10 @@ export function fieldIdentities(program: Program, owner: uint32): List<uint32> {
     }
     return move(result);
 }
+
+export function fieldFlags(program: Program, owner: uint32, position: uint32): string {
+    const fields = program.rows.fieldsOf(new Id<TypeRow>(owner));
+    if (fields === null) throw new Error("Missing fields");
+    const field = program.rows.fields.at(program.rows.pool.at(fields, position));
+    return field.restricted ? (field.frozen ? "private readonly" : "private") : (field.frozen ? "readonly" : "public");
+}

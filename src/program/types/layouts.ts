@@ -1,7 +1,7 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { InstanceId } from "../../core/storage/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Run } from "../../core/storage/run.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
@@ -163,7 +163,7 @@ export class Layouts {
     field(headers: Headers, type: TypeId, position: uint32): Field {
         const types: borrow<Types> = headers.types();
         if (types.kind(type).same(kindRecord)) {
-            return new Field(null, types.fieldName(type, position), types.argument(type, position), ownedPassing, false);
+            return new Field(null, types.fieldName(type, position), types.argument(type, position), ownedPassing);
         }
         const owner = types.nominalOwner(type);
         const id = this.bindings.fieldAt(owner, position);
@@ -173,7 +173,8 @@ export class Layouts {
         if (item === null) throw new Error("Missing closed field type");
         const name = this.bindings.nameNode(id);
         const origin = new Origin(name, roleWritten);
-        return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access), info.frozen);
+        const declaration = new FieldDeclaration(origin, info.frozen, info.restricted);
+        return new Field(declaration, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access));
     }
 
     // The platform releases a value of the class.

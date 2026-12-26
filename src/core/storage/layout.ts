@@ -23,6 +23,19 @@ export function laidOut(kind: Kind): boolean {
     return kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord) || insideAt(kind) !== null || hidden(kind) || resource(kind);
 }
 
+// A record has no declaration. Its fields are public and writable.
+export class FieldDeclaration implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly frozen: boolean;
+    readonly restricted: boolean;
+
+    constructor(origin: Origin, frozen: boolean, restricted: boolean) {
+        this.origin = origin;
+        this.frozen = frozen;
+        this.restricted = restricted;
+    }
+}
+
 export class Field implements ImplicitlyCopyable {
     // Null for a field of a record, which has no declaration.
     readonly origin: Origin | null;
@@ -31,13 +44,16 @@ export class Field implements ImplicitlyCopyable {
     readonly content: PassingMode;
     // It is declared `readonly`.
     readonly frozen: boolean;
+    // It is declared `private`.
+    readonly restricted: boolean;
 
-    constructor(origin: Origin | null, name: string, type: TypeId, content: PassingMode, frozen: boolean) {
-        this.origin = origin;
+    constructor(declaration: FieldDeclaration | null, name: string, type: TypeId, content: PassingMode) {
+        this.origin = declaration === null ? null : declaration.origin;
         this.name = name;
         this.type = type;
         this.content = content;
-        this.frozen = frozen;
+        this.frozen = declaration !== null && declaration.frozen;
+        this.restricted = declaration !== null && declaration.restricted;
     }
 }
 

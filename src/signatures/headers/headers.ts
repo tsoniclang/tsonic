@@ -228,7 +228,7 @@ export class HeaderTasks {
             const parent = bindings.parent(id);
             if (parent === null) throw new Error("Field without class");
             const access = this.signatures.annotations.loans.access(data.annotation.of(definition));
-            this.rows.publish(id, new FieldHeader(parent, type, access, data.frozen));
+            this.rows.publish(id, new FieldHeader(parent, type, access, data.frozen, data.restricted));
         } else if (is<ModuleConstant>(data)) this.rows.publish(id, new ConstantHeader(type));
         else if (is<TypeAlias>(data)) this.rows.publish(id, new AliasHeader(type));
         else return this.callable(bindings, id, type, reports);

@@ -74,12 +74,14 @@ export class FieldHeader implements ImplicitlyCopyable {
     readonly access: ResultMode;
     // It is `readonly`.
     readonly frozen: boolean;
+    readonly restricted: boolean;
 
-    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, frozen: boolean) {
+    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, frozen: boolean, restricted: boolean) {
         this.owner = owner;
         this.type = type;
         this.access = access;
         this.frozen = frozen;
+        this.restricted = restricted;
     }
 }
 

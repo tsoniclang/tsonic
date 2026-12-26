@@ -416,3 +416,24 @@ export function run(): int32 { return read(${args.join(", ")}); }` });
         }
     }
 });
+
+test("closed class fields retain visibility independently of readonly", () => {
+    const program = compile({ "entry.ts": `
+class Fields {
+    private hidden: int32;
+    readonly fixed: int32;
+    private readonly stored: int32;
+    open: int32;
+    constructor() {
+        this.hidden = 1;
+        this.fixed = 2;
+        this.stored = 3;
+        this.open = 4;
+    }
+}
+export function read(input: Fields): int32 { return input.open; }
+` });
+    const type = types(program).get("Fields");
+    assert.deepEqual(range(4).map(i => api.fieldFlags(program, type, i)),
+        ["private", "readonly", "private readonly", "public"]);
+});

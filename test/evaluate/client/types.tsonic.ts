@@ -4,7 +4,7 @@ import type { InstanceKey } from "../../../src/core/storage/key.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
     type NumericDomain } from "../../../src/names/declarations/standard.js";
-import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../../src/core/storage/layout.js";
+import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldDeclaration, FieldPart, PayloadPart } from "../../../src/core/storage/layout.js";
 import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMap, kindMutex, kindNominal,
     kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../../src/types/domains/domains.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../../src/types/rows/origins.js";
@@ -114,7 +114,8 @@ export function index(builder: mut<Builder>, length: uint32): uint32 {
 export function view(builder: mut<Builder>): uint32 { return declared(builder, kindInterface).position; }
 
 export function field(builder: mut<Builder>, name: string, type: uint32, mode: uint32): void {
-    builder.fields.append(builder.rows.fields.add(new Field(origin(), name, typeAt(type), passing(mode), false)));
+    const declaration = new FieldDeclaration(origin(), false, false);
+    builder.fields.append(builder.rows.fields.add(new Field(declaration, name, typeAt(type), passing(mode))));
 }
 
 export function record(builder: mut<Builder>, name: string): uint32 {
