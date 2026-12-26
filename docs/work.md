@@ -564,3 +564,9 @@ expectations in the next appropriate round.
 | `syntax/statement-operands` | 1 | `yield`, `async`, `Task`, `await` |
 | `unions/never` | 1 | `Task` |
 | `unions/value-cases` | 1 | `async`, `Task`, `await` |
+
+### Additional Linux cases
+
+The 223 cases above passed in debug after targeted retries. Of these, 152 passed first, 67 needed native test links, and four exposed Rust compilation failures. The backend now distinguishes returned task handles from future entry points, gives stored tasks a concrete type and omits unreachable arm hooks. The adapter starts a real timer for a native turn and advances a sequence before handing it back.
+
+The targeted runtime checks covered 42 cases and a separate subprocess test for immediate exit, including reentry and failure in the listener. All 20 selected backend tests passed after updating a local rethrow to transfer the caught error. Replacing the handler branch with a return failed the assertion as intended. This round did not run Miri, frame cost comparisons or the additional 223 in release mode.
