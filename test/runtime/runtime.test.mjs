@@ -402,3 +402,21 @@ static class Probe {
     }
 }`);
 });
+
+test("private catalog separates signed from unsigned extension and keeps negative zero", () => {
+    run(["../../platform/wide.cs", "../../platform/ieee.cs"], `using System;
+using static frontend_platform_ieee;
+using static frontend_platform_wide;
+static class Probe {
+    static void Main() {
+        using var all = wideWords(uint.MaxValue, uint.MaxValue);
+        using var minus = signedWide(all, 64);
+        using var bits = unsignedWide(minus, 64);
+        if (wideLength(all) != 64 || compareWide(all,bits) != 0) throw new Exception("width");
+        if (lowWord(minus) != uint.MaxValue || highWord(minus) != uint.MaxValue) throw new Exception("words");
+        if (truncateWide(double.PositiveInfinity) != null) throw new Exception("infinity");
+        if (doubleBits(doubleFrom(1UL << 63)) != 1UL << 63) throw new Exception("negative zero");
+        if (singleBits(singleFrom(1)) != 1) throw new Exception("smallest single");
+    }
+}`);
+});

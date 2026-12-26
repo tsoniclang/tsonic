@@ -280,6 +280,7 @@ this list against the checkout in both directions.
     compiler/
       target.d.ts (not written yet)
     libraries/
+      tool.cs
       tool.ts
       tool.rules.json
       tool.mjs
@@ -313,6 +314,7 @@ this list against the checkout in both directions.
         assemblies.ts
         assets.mjs
         assets.rules.json
+        assets.cs
         assets.ts
         digest.ts
         record.ts
@@ -321,31 +323,27 @@ this list against the checkout in both directions.
       signatures.ts
     platform/
       backend/
-        bytes.ts (not written yet)
-        format.cs (not written yet)
-        format.rules.json (not written yet)
-        format.ts (not written yet)
-      choice.ts (not written yet)
-      core.ts (not written yet)
-      ieee.cs (not written yet)
-      ieee.rules.json (not written yet)
-      ieee.ts (not written yet)
-      input.ts (not written yet)
-      list.ts (not written yet)
-      names.ts (not written yet)
-      strings.cs (not written yet)
-      strings.rules.json (not written yet)
-      strings.ts (not written yet)
-      unicode.ts (not written yet)
-      utf8.ts (not written yet)
-      wide.cs (not written yet)
-      wide.rules.json (not written yet)
-      wide.ts (not written yet)
-      words.ts (not written yet)
+        bytes.ts
+        format.ts
+      choice.ts
+      core.ts
+      ieee.cs
+      ieee.rules.json
+      ieee.ts
+      input.ts
+      list.ts
+      names.ts
+      strings.ts
+      unicode.ts
+      utf8.ts
+      wide.cs
+      wide.rules.json
+      wide.ts
+      words.ts
     scripts/
       binaries.mjs (not written yet)
       build.mjs
-      command-package.mjs (not written yet)
+      command-package.mjs
       native-command.mjs (not written yet)
       pattern-data.mjs
       pattern-reader.mjs (not written yet)

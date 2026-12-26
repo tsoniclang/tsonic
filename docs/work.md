@@ -251,3 +251,13 @@ for the project and reached native files. The current SDK invocation
 requires globally unambiguous supplier names. Distinct provider projects
 with conflicting global class spellings still need separate aliases.
 The missing-reference and installed-client fixtures have not run.
+
+### Private catalog in slice 9
+
+The source assembler selects the ordinary JavaScript bootstrap or the
+C# private catalog. The private catalog type-checks on the JS host with
+`node scripts/build.mjs check --platform`. A small standalone .NET probe
+compiled the ABI files and called the width, bit and digest functions.
+This does not exercise C# emission for the compiler. Owned external values,
+library arrays and the command's installed dependencies still need target
+support. No self-build, generation comparison or native publish has run.

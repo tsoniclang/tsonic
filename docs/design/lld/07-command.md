@@ -211,3 +211,21 @@ packaging on missing or malformed declarations. TypeScript belongs only
 to package preparation. Check an installed project including imports and
 subpaths. Compare the handbook's complete examples separately from intended
 diagnostics and fragments. The language checker owns all semantic judgments.
+
+## 7. Private compiler platform
+
+The two command source sets use the same shared inventory and logical
+module names. The bootstrap set uses the shared declarations and JavaScript
+provider. The native set substitutes the modules in platform/ and the
+backend byte and formatting modules before imports are made relative.
+The package builder keeps external declarations beside their rules and
+implementation. The check-only bridge in scripts/build.mjs lets the JS
+host resolve the private numeric declarations without a C# compiler.
+
+Use language lists, maps, Unicode positions, UTF-8 decoding and checked
+width conversion for the portable operations. Position offsets are UTF-16
+units. BigInteger supplies whole-number operations. BitConverter supplies
+the IEEE payloads. Numbers in the generated program still use the target
+rules in part 2. The native reader uses System.Text.Json only for package
+metadata and SDK restore files. Runtime assets and version live beside the
+command. The compiler has no dependency on the working directory for them.

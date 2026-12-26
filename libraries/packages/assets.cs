@@ -1,0 +1,109 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+public static class backend_libraries_packages_assets
+{
+    public static byte[] image(string path, uint limit)
+    {
+        using var stream = File.OpenRead(path);
+        if (stream.Length > limit) throw new IOException("Assembly exceeds byte budget: " + path);
+        var bytes = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new IOException("Assembly changed during read: " + path);
+        return bytes;
+    }
+
+    public static string digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    public static string publicToken(string hex)
+    {
+        // CLI assembly reference token encoding.
+        var hash = SHA1.HashData(Convert.FromHexString(hex));
+        Array.Reverse(hash);
+        return Convert.ToHexStringLower(hash.AsSpan(0, 8));
+    }
+
+    public static string[] pack(string home)
+    {
+        if (home.Length == 0) home = Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? "";
+        if (home.Length == 0) home = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet");
+        var sdk = Path.Join(home, "sdk", "11.0.100");
+        var folder = Path.Join(home, "packs", "Microsoft.NETCore.App.Ref", "11.0.0", "ref", "net11.0");
+        if (!Directory.Exists(sdk) || !Directory.Exists(folder))
+            throw new DirectoryNotFoundException("Expected SDK 11.0.100 and reference pack 11.0.0");
+        return Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static string Real(string name)
+    {
+        string path = Path.GetFullPath(name);
+        string root = Path.GetPathRoot(path)!;
+        foreach (string item in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string part = Path.Join(root, item);
+            FileSystemInfo info = Directory.Exists(part) ? new DirectoryInfo(part) : new FileInfo(part);
+            if (!info.Exists) throw new FileNotFoundException("Missing build input " + part);
+            root = info.ResolveLinkTarget(true)?.FullName ?? info.FullName;
+        }
+        return root;
+    }
+
+    private static string Inside(string root, string path)
+    {
+        var file = Real(Path.Combine(root, path));
+        var tail = Path.GetRelativePath(Real(root), file);
+        if (Path.IsPathRooted(tail) || tail == ".." || tail.StartsWith("../", StringComparison.Ordinal))
+            throw new IOException("Asset outside package: " + path);
+        return file;
+    }
+
+    private static IEnumerable<string> Names(JsonElement value) =>
+        value.EnumerateObject().Select(pair => pair.Name);
+
+    private static string Name(JsonElement root, string field) =>
+        root.GetProperty(field).GetString() ?? throw new InvalidDataException("Missing " + field);
+
+    public static string[] assets(string project, string target)
+    {
+        string root = Path.GetDirectoryName(project)!;
+        string file = Path.Join(root, "obj", "project.assets.json");
+        string restore = "Run dotnet restore '" + project.Replace("'", "'\\''") + "'";
+        if (!File.Exists(file)) throw new FileNotFoundException(restore);
+        using var source = File.OpenRead(file);
+        using var document = JsonDocument.Parse(source);
+        var data = document.RootElement;
+        var info = data.GetProperty("project").GetProperty("restore");
+        if (Real(Name(info, "projectPath")) != Real(project)) throw new InvalidDataException(restore);
+        if (!data.GetProperty("targets").TryGetProperty(target, out var graph))
+            throw new InvalidDataException("No restored " + target + ". " + restore);
+        var result = new List<string> { file };
+        foreach (string id in Names(graph).Order(StringComparer.Ordinal))
+        {
+            if (!data.GetProperty("libraries").TryGetProperty(id, out var library))
+                throw new InvalidDataException("Unresolved library " + id);
+            if (Name(library, "type") == "project")
+            {
+                var path = library.TryGetProperty("msbuildProject", out var msbuild) ? msbuild.GetString() : null;
+                if (string.IsNullOrEmpty(path)) path = Name(library, "path");
+                result.AddRange(["project", id, Real(Path.Combine(root, path))]);
+                continue;
+            }
+            string relative = Name(library, "path");
+            var cache = Names(data.GetProperty("packageFolders")).FirstOrDefault(dir => Directory.Exists(Path.Combine(dir, relative)));
+            if (cache == null) throw new DirectoryNotFoundException("Missing " + id + ". " + restore);
+            string folder = Inside(cache, relative);
+            foreach (string kind in new[] { "compile", "runtime" })
+            {
+                if (!graph.GetProperty(id).TryGetProperty(kind, out var inputs)) continue;
+                foreach (string item in Names(inputs).Order(StringComparer.Ordinal))
+                    if (item.EndsWith(".dll", StringComparison.Ordinal)) result.AddRange([kind, id, Inside(folder, item)]);
+            }
+        }
+        return result.ToArray();
+    }
+}
