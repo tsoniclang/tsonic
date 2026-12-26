@@ -12,11 +12,15 @@ supply required runtime files. Identical input gives identical output.
    `program.rows.entries` for a library. Validate externally visible types
    against [part 6](06-libraries.md). A source library has no emission.
 2. Construct `BodyList` and shared `Reach` from the selected roots.
-   Follow its module, closure, constant, release and external lists. Use
+   Use `instances`, `constants`, `bodies` and `homes`, the cross-module
+   flags and reached externals. Include closures and code needed by
+   releases, which contribute to these same reach results. Use
    `Verified.nextReached` for inspection and `reached` in written order
-   during emission. Include unmatched operation entries that never complete,
-   omit dead successors. `Program.kernels` supplies device reach separately.
-3. Match `Supply` against the used external declaration ids. One link covers
+   during emission. Use `completes` for fallthrough. Emit a reached
+   operation even if it cannot complete. Omit dead successors. `Program.kernels` supplies device reach separately.
+3. The command supplies up-to-date native assembly links for the reached
+   ids as in [part 7](07-command.md). Share this selection with emission.
+   Match `Supply` against the used external declaration ids. One link covers
    every application of a declaration. Validate its actual types, callback
    and receiver for each application. Check missing and duplicate links
    before building the first method. Use `Reach.origins` for a bad use.
@@ -27,6 +31,10 @@ supply required runtime files. Identical input gives identical output.
    unit. Validate references, visibility, labels, exits and unsafe contexts,
    then print. Add the SDK project, input checks and manifest. No C# reader,
    optimizer on printed strings or second traversal of source syntax.
+
+Use a pure selection operation to compute the reach requested in step 2
+before the command supplies links. Pass that result into project assembly.
+Do not walk the bodies twice or make the command compute reach.
 
 The public compiler interface stays that of the shared compiler. Like the
 other backends, this target may import the internal program queries of
@@ -40,11 +48,11 @@ Each name in this table is a `.ts` module under `src/`.
 
 | Folder | Modules |
 | --- | --- |
-| Root | `csharp` orchestrates selection to project, `options` holds typed inputs and links, `result` defines a project or a refusal. |
+| Root | `index` exposes `emitCSharp`, `options` holds typed inputs and links, `result` defines a project or a refusal. |
 | `selection/` | `entries` selects roots, `exports` checks the public surface, `links` matches supply, `native` checks each closed link, `names` allocates identifiers, `units` partitions output, `runtime` selects runtime files, `refusal` owns C# diagnostic sentences. |
 | `tree/` | `unit` for namespaces and declarations, `type` for type references and modifiers, `member` for signatures and fields, `expression` for typed expressions, `statement` for statements and regions, `site` for source intervals, `validate` for complete references and legal nesting. |
 | `printer/` | `unit`, `member`, `type`, `expression` and `statement` print their matching rows. `literal` escapes constants, `line` emits source directives, `writer` indents and joins lines. |
-| `project/` | `files` collects paths, `sdk` writes project settings and explicit items, `references` fixes input paths and aliases, `checks` generates SDK input checks, `manifest` builds ordered data, `xml` escapes MSBuild and XML values. |
+| `project/` | `build` orders selection through assembly, `files` collects paths, `sdk` writes project settings and explicit items, `references` fixes input paths and aliases, `checks` generates SDK input checks, `manifest` builds ordered data, `xml` escapes MSBuild and XML values. |
 
 The tree is a small C# vocabulary. No Core node or token string asking the
 printer to choose a language action survives in it. Types distinguish named,
@@ -100,11 +108,12 @@ Under the selected output folder, normally `out/csharp/`, the design writes
         Data<ordinal>.cs         constants and source locations
         Launch<ordinal>.cs       only for device launches
     runtime/                     selected C# runtime sources in their subfolders
-    device/                      only with a device provider, see part 9
+    kernels/                     only with a device provider, see part 9
 
 The shared command owns `.tsonic` and replacement. The manifest names
 `target`, `program` with version, `framework` with SDK and reference pack,
-`start` (null for a library), generated `files`, `exports` with module, source
+`assembly` with the CLR identity, `start` (null for a library), generated
+`files`, `exports` with module, source
 name, CLR type, method, waiting and failure flags, `packages` with checked
 identities and content digests, and device artifacts by launch. Use stable
 relative paths. Do not include timestamps, scratch roots or installation
@@ -125,10 +134,11 @@ assembly and namespace from the package identity with an injective identifier
 encoding. For an unnamed package use the canonical ordered module and public
 entry identities plus their content digest. Use `Tsonic.Exports.` followed by
 that key. Expose one class per selected module. Preserve method spellings when
-representable, escaping keywords. Reject a public collision rather than
-silently choosing one. Set the assembly name explicitly after inherited
+representable, escaping keywords. Reject a public collision with CSHARP_EXPORT. Set the assembly name explicitly after inherited
 properties and verify it before compile. Record the actual name in the
-manifest. Two different applications need no shared runtime singleton.
+manifest. Two different applications need no shared runtime singleton. For entries
+that need thread dispatch, include the public host type from part 5 in the
+same namespace and give its full name in the manifest.
 
 ## 5. SDK inputs and the second build
 

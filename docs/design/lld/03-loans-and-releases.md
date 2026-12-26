@@ -1,0 +1,218 @@
+# 3. Loans, releases and errors
+
+## 1. Decisions and files
+
+The shared compiler owns every legal access and each release of a language
+value. This layer assigns stable storage and implements the checked edges.
+It assumes the [proposed native memory model](02-values.md).
+
+| Folder | Files |
+| --- | --- |
+| `src/layout/` | `loans.ts` propagates physical needs over LoanFlow, `locations.ts` selects stable places, `release.ts` marks types and storage steps, `groups.ts` selects recursive release groups. |
+| `src/emit/slots/` | `variables.ts` scopes slots, `addresses.ts` projects places, `loans.ts` lends them, `cells.ts` stabilizes a location, `storage.ts` ends physical storage. |
+| `src/emit/releases/` | `plan.ts` binds shared analyses, `flags.ts` applies edge changes, `region.ts` emits numbered regions, `list.ts` emits ordered steps, `value.ts` ends one type, `recursive.ts` emits iterative dispatch, `lost.ts` implements abandoned results. |
+| `src/emit/control/` | `scope.ts` wraps exits, `protect.ts` emits source handlers and finalizers, `pending.ts` stores their continuations. |
+| `src/runtime/control/` | `Fault.cs` owns the captured failure, `Closed.cs` represents immediate close, `Pending.cs` holds deferred release work. |
+
+## 2. Places
+
+A place consists of a root slot or module constant and the ordered steps
+from Core. Never parse an expression again. Start at the storage of the
+root. A field uses its closed offset. Dereference a reference-class block
+at the declared boundary. `ElementStep` uses the already evaluated index
+and element stride. Keep `ElementStep.bound` as the id of that projection's
+check within the closed body, when present. A proven loop index may have
+no explicit check. `EntryStep` uses an entry obtained by `Find`. `ArmStep`
+selects the live payload. `TargetStep` follows a loan. `PayloadStep` follows
+a shared value or guard, with the checked access. For `SharedStep`, use the common
+offset directly where possible. Otherwise switch once on the active arm
+and use its closed field position. A resulting loan holds that location.
+Null, absent and zero-sized storage must
+not create an invalid pointer arithmetic operation.
+
+A loan for change names the real place even when the type is small. A
+loan for reading may use a by-value parameter only when Core asks for a
+copy or the physical representation is an equivalent view with no observable
+identity. Initially use direct `in` or `ref` for synchronous calls within
+C#'s lifetime rules. A stored loan is an address into stable native storage
+or a still-live synchronous stack location, plus the required width, tag
+or dispatch information. Use an unmanaged wrapper containing the typed
+address when a pointer cannot itself be a method argument. No escape
+through a reference to a compiler-generated temporary.
+
+1. Start with `LoanFlow` for the entire closed program. Mark each use that
+   needs stable address, identity, writable backing, a field, an indirect
+   dispatch payload or a suspension. Include exported parameters, outside
+   callees and hidden links. Follow `towardsOrigins` with the appropriate
+   crossing stops. A native out-of-line array contributes its own crossing.
+   Use both incoming edges and `owned(view)` for an interface. A writable
+   or compared place cannot be replaced with an equal private copy.
+2. Keep a value local when `Stays` and the uses allow it. Allocate one stable
+   native cell for the backing if its address must survive a suspension or
+   its stack owner cannot carry it. A cell moved with its owner remains at
+   that address. Storage of a constant that can be lent has program lifetime.
+   No general rule forbids a loan in a list, reference object, function or
+   shared value. A constant can be the origin.
+3. At an `await` or `yield` consult `live`. For an allowed temporary loan
+   or loop loan retain the named backing, evaluated indices and cursor.
+   Reproject after resumption from `Fillers.loan` or `Fillers.lent` in origin
+   order, unless the backing already has a stable cell. No computed subscript,
+   getter or effect may run twice. A transient pointer into the old stack,
+   a managed interior pointer or a `ref struct` must never cross the wait.
+4. At an exported synchronous entry keep the source fixed for the entire
+   dynamic call if a native address is required. A pinned managed span
+   cannot escape its pin. Reject unsupported boundary links or exports in
+   part 6, never a legal internal loan because the SDK escape checker is
+   more restrictive. No GC reference lives in an unreported native slot.
+
+A lent union uses an arm descriptor and the actual payload address. A lent
+interface or callable arm also carries its dispatch id. A slice additionally
+has a count. A whole mutable union loan instead points at the tag and
+payload storage together. Mutable narrowing inside an arm names that
+payload alone. `Widen` of a read loan remaps the tag, including compact
+optional forms, without copying the referent. A present interface with no
+data, or a named function with no environment, has a valid dispatch id.
+Only a separate absent state represents null. A stored `borrow<Face | null>`
+keeps that id even if the underlying object moves by moving its owner.
+
+## 3. Storage at scope boundaries
+
+Give `Releasing(program, bodies, own)` one bit per type with direct physical
+work. Include blocks, strong and weak control state, managed roots and owned
+environments. Compute storage requirements of inline aggregates from
+layout fields, even for types with no hook or `Cleanup` row. Give `Releases`
+a `kept` bit wherever the backend must free that storage, including plain
+steps. Use shared `has`, `throws`, `hookThrows`, `group`, `does` and `fails`.
+A nonthrowing supplier still needs its storage returned. `Releases` decides
+which semantic steps can disappear.
+
+**Implicitly copyable storage.** Shared part 24 §6 supplies no release step
+for a text, implicit handle copy or a record of these. Represent their
+physical claim in storage that releases itself at scope exit. Initialize
+each such slot to an empty representation. A move takes the representation
+and clears the source claim. Copy retains the required claims. Assignment
+takes the new representation before relinquishing the old. A loan does
+neither. Constants with permanent backing need no count. A `Taken` owner
+transfers into the destination on the exact consuming edge. Read operands
+are borrowed for the instruction. The word zero can mean an empty claim
+without being a language-level absence test.
+
+Generate a storage-only `finally` for nontrivial implicit slots at their
+declared scope, folded into the scope's existing cleanup when possible.
+Clear fields on transfer. Start each loop iteration empty. In a frame,
+release those fields on terminal completion or close, never on suspension.
+For aggregates the physical destructor also visits implicit fields absent
+from the semantic cleanup list. A semantic step consumes its own physical
+claim and leaves it empty. For a partially initialized object the untouched
+fields started with empty claims. Release physical storage of the shell
+after all still-initialized parts. A transferred result is cleared before
+scope storage ends. This path has no hooks, no new failure edge and no
+second analysis of ownership or which branch initialized a value.
+
+**Example.** `let s = name; fail();` can require a physical text retain
+and release on this target. The shared release list has no step for `s`.
+If `s` is moved first, ending its empty claim does nothing. A closure owning
+a copy holds its own claim. A borrowed view of `name` holds none.
+
+## 4. Regions, flags and exits
+
+Use an `Outline`, `Releases`, `Exits`, `Regions` and `Numbers` for each body.
+Keep the order of the written operation rows and the nested scope exits at
+that row. Never infer the active list from a source line or from evaluation
+of an earlier branch.
+
+| Edge | Point of selection |
+| --- | --- |
+| `failed` | Before a fallible operation with its consumed inputs accounted for and without its result. |
+| `completed` | After successful installation and any required flag changes. |
+| `yes`, `no` | At the selected branch, including an empty branch. |
+| `left` | Before crossing scopes for a particular return, throw, break or continue. |
+| `closed` | At the suspended operation with its inputs already taken. Bypass surrounding handlers. |
+| `ended` | At exhausted `Advance`, after the sequence is gone. |
+| `released` | At failure of cleanup after the old place, shortened collection or abandoned scope has its final state. |
+
+Initialize each flag to `start` on entry. Compute all conditional changes
+with `unless` from the values before that operation, then apply them on
+the named edge. `Either` selects one ordered list. `ByFlag` releases only
+a present owner. Clear the appropriate flag at consumption, including a
+lost result whose flag belongs to an outer scope. Do not confuse the flags
+with the physical empty representation.
+
+Use `Regions.at` for the protected range and `Numbers.cases` for unique
+lists. With a single list use a direct cleanup. With different lists set
+the selected number before each possible exit, including the first request
+and every back edge of an iterator. Respect `placed`, `restored` and late
+lists when entering or leaving a finalizer. Do not reuse the number from a
+previous request or a try body inside its handler. A region with no actual
+release gets no synthetic handler. A suspension does not leave the region.
+C# async and iterator constructs must keep the protection across it.
+
+## 5. Release action
+
+* A full owner runs its hook before its parts. The hook observes its real
+  receiver. Transfer of a hook's receiver is already forbidden. A `@finish`
+  method is an ordinary selected consuming call. Never automatically finish
+  a value. A union dispatches only to its active arm, including a droppable
+  arm when another alternative requires an explicit finish.
+* Use release lists as given. Usual orders are reverse temporary acquisition
+  at full expression end, reverse binding at scope exit, reverse declaration
+  for initialized fields of a complete object and reverse capture acquisition.
+  On constructor failure use the actual partial lists and flags. No whole
+  hook runs on an incomplete object. Never release an unpacked whole again.
+* End arrays from the last element down. End lists and maps in reverse live
+  order. A map ends a value before its key. Shortening visits only removed
+  elements. Built-ins own their internal steps, with `releasedElement`
+  indicating the element type. A successful remove returns the old owner.
+* For `Write` evaluate and save the destination and incoming value once.
+  Follow the old-value list. Finish installing the new value even if old
+  cleanup failed, then propagate that failure. A handler sees the new
+  value. Similarly finish clearing or shrinking before raising. An early
+  store is legal only with proof that the old release cannot observe it.
+* Continue through all remaining releases after a failure. Keep the last
+  error, including when another was already propagating. A later failure
+  replaces it. A nonreturning operation never proceeds to later cleanup.
+  Do not turn resource exhaustion or a compiler defect into a user error.
+* For a recursive `Releasing.group` use a loop over explicit pending work.
+  Each row owns the remaining storage, action, next field or descending
+  index, and needed dispatch data. Enter the hook once, save the next part
+  before descending, and free the containing storage after the last part.
+  Keep the live backing stable. Hold a pending error outside the loop and
+  continue after individual failures. Use depth-proportional memory and
+  bounded native stack for arbitrary data chains. Closing a task or
+  sequence is itself a call under shared part 0.
+
+## 6. Failure and control
+
+A language failure carries the shared fault text or the written message.
+A native call can throw. Capture the text once on arrival before any
+unwinding can mutate its source, using a nonthrowing CLR exception filter
+and a local of the invocation. A nested call or release cannot overwrite
+it. Preserve the underlying exception for a native caller where possible.
+A program handler sees the frozen message. No text retrieval calls foreign
+code on each access. A filter never runs a Tsonic cleanup. A foreign
+exception escaping the program entry follows [part 5](05-tasks-and-threads.md).
+
+Use a native `try` and filtered `catch` for an ordinary handler, and a
+`finally` for always-run cleanup that cannot redirect control. A user
+finalizer can replace a jump, return or error. For this case store the
+continuation selected by `Protect`, the relevant slot id and the pending
+error, exit to a common block outside the protected region and run the
+finalizer exactly once. On normal completion resume that continuation.
+If the finalizer redirects control, use its outgoing edge and the shared
+abandonment list instead. Nest the saved continuations as indicated by
+the verified body. No jump into a CLR protected block or out of a C#
+`finally`. During immediate close keep the close signal separate from
+the replaceable error. The surrounding source handlers must still be
+bypassed, including after a release fails. Honor a local loop destination
+that ends the closing path as specified by shared part 9.
+
+A pending result has the type of its own result slot. It may differ from
+the function result if a finalizer replaces it. Never publish to the caller
+until all finalizers and releases on the successful path have completed.
+If release on a return fails, finish the previous lists and run the
+`(return, released)` list at the region where the error stops, before its
+handler or finalizer, or after the root list on escape. Put this in a catch
+around the cleanup. No such action belongs on an ordinary successful return.
+If the result's own release fails, that error wins. Honor its cleared flag
+at outer scopes. A constructor's unfinished receiver stays with the
+constructor while its own handler can recover.

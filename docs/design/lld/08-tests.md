@@ -1,0 +1,187 @@
+# 8. Tests and self-build
+
+## 1. Limits and files
+
+These are requirements for implementation. The [measurements](../measurements.md)
+are trials of individual choices. No target test results exist.
+
+Keep each handwritten file at or below 600 lines. A folder holds at most
+20 direct units. Subfolders do not count. Companions of the same module,
+including `.ts`, `.rules.json` and `.cs`, count as one. Use subject folders,
+including under `test/`. Do not split a large source into numbered parts.
+Generated program files are output. Splitting those follows part 1.
+
+| Folder | Files and duty |
+| --- | --- |
+| `scripts/` | `build.mjs` assembles the compiler project, `generations.mjs` runs the self-build, `test.mjs` orders gates, `pack.mjs` prepares local archives, `install.mjs` exercises clean projects, `measure.mjs` records cost, `unicode.mjs` selects the common generated data. |
+| `scripts/platform/` | `catalog.mjs` reads the shared declarations, `verify.mjs` checks names, facts and digests, `sources.mjs` collects the chosen host implementation. |
+| `test/support/` | `folder.mjs` isolates projects, `sdk.mjs` runs SDK and native tools, `process.mjs` captures results, `archive.mjs` compares inputs and outputs, `case.mjs` adapts projects. |
+| `test/structure/` | `files.test.mjs`, `layers.test.mjs`, `catalog.test.mjs` check limits, inventories, dependencies and the platform contract. |
+| `test/cases/` | `target.mjs` implements the shared adapter, `calls.mjs` generates typed calls, `boundary.cs` supplies fixture links, `run.test.mjs` exercises the corpus, `pending.mjs` lists pending names during construction only. |
+| `test/output/` | `tree.test.mjs`, `names.test.mjs`, `project.test.mjs`, `manifest.test.mjs`, `lines.test.mjs` check output and the generated project. |
+| `test/values/` | `numbers.test.mjs`, `aggregates.test.mjs`, `arrays.test.mjs`, `collections.test.mjs`, `text.test.mjs`, `patterns.test.mjs` compare operations with independent results. |
+| `test/ownership/` | `places.test.mjs`, `moves.test.mjs`, `storage.test.mjs`, `regions.test.mjs`, `unwind.test.mjs`, `recursive.test.mjs` exercise the native allocation proposal. |
+| `test/functions/` | `calls.test.mjs`, `closures.test.mjs`, `interfaces.test.mjs`, `evaluation.test.mjs` check selection, lifetime, staging and source sites. |
+| `test/tasks/` | `thread.test.mjs`, `close.test.mjs`, `background.test.mjs`, `native.test.mjs`, `sequence.test.mjs`, `guards.test.mjs` check real thread and wait behavior. |
+| `test/libraries/` | `metadata.test.mjs`, `contracts.test.mjs`, `native.test.mjs`, `packages.test.mjs`, `exports.test.mjs` exercise real assemblies and hosted calls. |
+| `test/command/` | `create.test.mjs`, `settings.test.mjs`, `build.test.mjs`, `diagnostics.test.mjs`, `recovery.test.mjs` cover both commands and output recovery. |
+| `test/release/` | `generations.test.mjs`, `install.test.mjs`, `handbook.test.mjs`, `projects.test.mjs`, `cost.test.mjs` own the final evidence. |
+| `test/device/` | `selection.test.mjs`, `shader.test.mjs`, `launch.test.mjs`, `memory.test.mjs`, `errors.test.mjs`, `queues.test.mjs`, `algorithms.test.mjs` cover part 9. |
+
+The structure tests compare the file lists here and in parts 1–7 and 9 to
+the checkout. Count private helpers. Check the import graph, including
+re-exports. Keep `tree` independent of source selection. `printer` reads
+only its tree and formatting helpers. Selection and layout read checked
+queries. The emitter consumes these answers. Project assembly owns output
+ordering. The command alone combines the assembly reader and emitter.
+Runtime sources have no compiler dependency. Fail on a second verifier,
+a target copy of shared checks or a built-in list of library modules.
+Use source inspection at review for decisions that a dependency check
+cannot prove.
+
+## 2. Common cases
+
+Use shared parts 10 and 12 and the current `TESTING.md`. Run syntax,
+values, generic instantiation, required evaluation, ownership, resources,
+contracts, publication and kernels through the shared runner. Keep a
+single input and expected result per portable case. The runner owns the
+names, comparisons, generated variants and allowed limits. A platform
+difference has its own case. No target-dependent rewriting of inputs or
+success criteria.
+
+Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
+Supply a native `runAll(rows)`. Compile isolated modules in batches where
+identities allow. Call each entry with the declared types. Return one
+ordered answer per call, empty for void or with `gives` or `throws`. Keep
+integer precision, signed zero, Unicode and special number spellings in
+the test transport. A crash, missing answer or failed build fails that
+case. Never retry with a changed expected result. Exercise `everyOutput`
+with `emit(program, positions)`, `single` and `check` for all additional
+library roots. Compile against the real references.
+
+During construction allow only the exact pending case names that return
+CSHARP_UNSUPPORTED. An unexpected success, any other refusal or a newly
+pending case fails the gate. Remove each pending name with its slice.
+Use the common fixture declarations and ownership facts. Exported call
+tests need a C# caller too. Include the shared integrated witness, the
+handbook applications, whole projects and generated cases. Save the
+compiler id, host, exact inputs and per-case result.
+
+## 3. Executable evidence by subject
+
+* Check the tree, names and manifest byte for byte after relocation to
+  another root. Compile with line directives, keyword names, auxiliary
+  assemblies, transitive resources and a source file outside the output.
+  Demonstrate an actual debugger stop and failure location. Compare
+  Release on the CLR and published NativeAOT for the same clients.
+* Check min/max across widths, integer overflow, shifts at width and beyond,
+  negative zero, rounding ties, NaN, infinities, 16-bit storage and exact
+  conversions. Compare shortest interpolations to shared integer references.
+  Exercise empty, supplementary and malformed text at each boundary,
+  positions from another text, case expansions, map order after deletion,
+  repeated growth and shrinking. Compare pattern results, all group ranges
+  and empty matches to the shared corpus and seeded differential runs.
+* Log events before and after calls, arguments that write a callee,
+  compound updates, constructors, spread, partial records, destructuring,
+  hidden language deliveries, known and unknown closures, mutable captures,
+  failure before transfer, abandoned returns and nested finalizers.
+  Verify the exact trace including the winner among failing releases.
+* For native storage instrument allocate, retain, release, move, pin and
+  handle acquisition in a diagnostic test build. Require balanced counts
+  on every exit, including ignored results, overwrites and half-built
+  foreign data. Stress relocation with compacting collections. Guard
+  freed blocks in tests, use native memory checking where supported and
+  repeat uninstrumented. Measure bounded stack on long release chains.
+  Include a million small objects, retained text slices and repeated
+  native calls. A byte count alone is no proof of validity.
+* Run tasks that complete immediately and later. Race close with arrival
+  on a real other thread, before and after enqueueing. Include a wait
+  in a handler and finalizer, skipped outer catches, secondary cleanup
+  failure, result release, stale wake, nested tasks, a chain of 20,000
+  resumes, single consumption of a value task and pump-less export.
+  Test `Start` before any request, close at every suspension and a waiting
+  advance. Run 10,000 background starts, worker return, hook, entry failure,
+  explicit exit and a permanently unsatisfied wait with and without an
+  external registration. Verify thread identity at each observable step.
+  Race weak upgrade against last release, concurrent atomic updates and
+  uncertain mutex reentry. Exercise confined as well as shared forms.
+* Compile real C# fixtures for overloads, nullability, reference forwards,
+  callbacks, incomplete contracts, writable fields, slices, array identity
+  and iteration. Supply truncated metadata, two versions of one type and
+  a changed implementation with the same signature. Check a clean restore,
+  missing restore, cold and reused assembly, one input newer, removed input,
+  custom project, a native error with its exact path and line, repeated
+  check, SDK substitution between check and publish and a project that
+  requires zero external commands. Compare every refusal with its code,
+  sentence, path and UTF-16 location through both commands. Verify the
+  previous output survives failures.
+* Exercise real package clients, the full signature inventory, callback
+  teardown and the exclusions in [libraries](../../libraries.md). Use
+  local fixtures for network, service and process work. Change current
+  directory, locale and timezone. Keep shared expectations unchanged.
+* Use shared `modules/kernels/{barriers,calls,captures,features,storage}.json`
+  and `numbers/conversions/small-floats.json`. Check all six KERNEL codes
+  on both commands. Exercise two different bound operations with a common
+  index, a failed loan used again and a subrange that fails. Validate shaders
+  with the provider. Cover named, nested and forwarded functions, both
+  feature answers, CPU and GPU versions, aliasing, grids, ordering,
+  barrier checks, mixed-width cells, atomic compare-exchange, recording,
+  late readback and reuse after a fault. Exercise no adapter and a device
+  that lacks a feature. Run against real hardware for synchronization,
+  timing, a second device and native operations. Record separately what
+  was checked, compiled, executed and unavailable.
+
+## 4. Private platform and self-build
+
+The shared `src/platform/catalog.ts` owns exactly eleven declaration
+modules. Use its signatures, forwards, ownership, ids and digests. The
+following planned host files under `platform/` provide the native operations.
+A module with only forwards has no separate implementation. Where an
+operation is already a target runtime primitive, call it directly.
+
+| File | Duty |
+| --- | --- |
+| `core.cs`, `choice.cs`, `list.cs` | Core values, discriminated choices and compiler storage. |
+| `names.cs`, `words.cs` | Compiler name tables, numbered words and their sanctioned operations. |
+| `input.cs`, `utf8.cs`, `strings.cs` | Input bytes, strict decoding under limits and UTF-16 offsets. |
+| `unicode.cs`, `ieee.cs`, `wide.cs` | Unicode and exact floating and wide operations in the catalog. |
+
+Build compiler sources, emitter, command, platform and reader from one
+recorded set of inputs. The shared command also imports `node:fs`, `node:path` and `node:process`.
+Supply those from the real host providers before building a standalone
+command. These dependencies are distinct from the eleven private modules.
+Use the released bootstrap and a working host for
+generation 0. The first host needs equivalent implementations of the
+private services including filesystem, process and metadata access. Keep
+the metadata reader in Tsonic over bytes so the bootstrap can run it.
+Use that compiler to produce the first C# project. Build each generation
+in a new process and directory with the same SDK and source identities.
+Use the previous generated command for the next generation. Generation 1
+must pass the catalog client and the common cases. Require the same file
+set and byte-for-byte generated sources and project for 1, 2 and 3.
+Compare actual diagnostics separately. Binary reproducibility of the
+external linker is a separate question. Minimize a self-build failure
+into a case. Do not change valid compiler sources to avoid it.
+
+## 5. Release evidence
+
+Install the packed launcher, backend and exact host archive into a clean
+project on glibc Linux x64 and macOS arm64. Check permissions, CPU and
+libc selection, data lookup, a missing optional dependency, unsupported
+OS, version mismatch, a hoisted install and multiple selected targets.
+Use an installation without Node to run the standalone compiler. Check
+`new`, check, build, publish, start, managed library consumption and a
+source-only package. Verify the final application runs without the SDK,
+compiler folder or source tree. Check licenses, notices and dependency
+closure. Run the same gates before adding Linux arm64.
+
+Compare whole-project inputs and outputs once after the final product
+change. Reuse evidence only with equal emitted bytes, unchanged linked
+libraries, platform, SDK, run configuration, case and expectation. Run
+every change and every new test. Keep a record of what was reused and
+why. Measure clean and warm checks and builds, reader costs, compile and
+publish time, sizes, allocations, peak memory, pauses and final release.
+Use repeated trials on a recorded host. Compare equivalent ordinary C#,
+the alternatives in the trials and earlier generated code. Keep
+interoperation and setup costs visible. Never infer speed on an untested
+machine or approve a storage policy from one run.

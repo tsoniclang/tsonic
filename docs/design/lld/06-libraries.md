@@ -36,8 +36,9 @@ The host must supply a non-null `string`. Enable nullable metadata on the
 library. A Tsonic read input that the checker treats as a loan must have
 `"escapes": "no"` or a result origin. See the facts below.
 
-Build the root library with `dotnet build app.csproj -c Release` before
-`npx tsonic check` or `npx tsonic build`. The SDK compiles .cs files in place.
+Restore the root project with `dotnet restore app.csproj`. Both
+`npx tsonic check` and `npx tsonic build` build the native library when
+needed. The SDK compiles .cs files in place.
 Use `plan.native` for the physical path. The rules file shares the native
 file's stem. A target-specific module `render.csharp.ts` has the same logical
 id as `render.ts`. No assembly refers back to the program that will be generated.
@@ -110,20 +111,28 @@ source set with digests, target framework, reference and implementation
 assemblies, paths, identities and digests, dependency assets and the exact
 assembly produced. Include generated compile inputs if used. An existing
 project may import the same supplied `Tsonic.Native.targets` to produce
-this record. Resolve paths relative to their owner. The record is build
+this record. Include the selected SDK, native dependency digests and build properties.
+Resolve paths relative to their owner. The record is build
 output, outside the program's output folder.
 
 For a conventional restore alone use the assets graph and pinned framework
-pack. For a conventional native build without the record, read the Release
-assembly and its portable PDB, match the selected source document checksums,
-assets and project against that build. Require the record when the inputs
-cannot be established this way. Check all reached native paths. A changed
+pack. For a native build use the record to establish every input. A portable PDB
+alone cannot establish imports, build properties or source generators.
+When a project lacks the record, supply `Tsonic.Native.targets` for the
+inspection build through the SDK's import mechanism, leaving the project
+unchanged. Require the same evidence before use of a custom build. Check all reached native paths. A changed
 source, rules or provider requires a fresh Tsonic check. An unchanged method
-signature alone is insufficient. A missing assembly after a source edit or a
-stale build gives CSHARP_PROJECT before publication.
+signature alone is insufficient. After reach is known, a missing or stale
+native assembly triggers the
+[one SDK build](07-command.md) of that library. A current one is reused.
+Changes to a file set, contents, versions, options or a newer input invalidate
+reuse. If the post-build sources and evidence disagree, stop with
+CSHARP_PROJECT. Packaged assemblies are checked against their supplied
+metadata. No rebuild occurs inside a NuGet installation. The SDK may run
+code from the project during its build. The metadata reader runs none.
 
 [Part 1](01-output.md) rechecks the exact selected assembly and package
-contents during SDK compilation. This is rule B8. Reference assemblies and
+contents during SDK compilation. This keeps the identity check of rule B8 under automatic refresh. Reference assemblies and
 runtime implementations are separate inputs and can differ by design.
 
 ## 4. Description and boundary types
@@ -152,10 +161,10 @@ the declaration, facts and reason for each omitted item or input.
 | Enumerator | A `GetEnumerator` method giving `Sequence<T>` with make, advance and close links. A count and value indexer alone do not give `Indexed<T>`. |
 | Delegate, event | A function type when invocation, thread and lifetime are known. Expose subscription as a method returning a removable handle when deterministic release is guaranteed. |
 
-Preserve overloads for every supported arity, including omitted trailing
-defaults and a list form for `params`. If expansion is needed, describe
-individual arities up to the largest requested call when known, otherwise
-offer the list form. Include inherited members and `asBase()`. Map properties
+Keep overloads for omitted trailing defaults. For a `params` array,
+provide individual overloads for zero through eight trailing arguments
+as an initial reader policy, and a list form for any count. Test the
+boundary and overload collisions before fixing that expansion limit. Include inherited members and `asBase()`. Map properties
 to read and write overloads, indexers to `get` and `set`, extensions to
 functions with receiver first, operators to supported operators or named
 methods. A constant without a known value or a changing static property is
@@ -163,13 +172,39 @@ a read method. Use closed generic substitutions and enforce every native
 constraint. Never conflate two native types because they have the same
 Tsonic spelling.
 
+**Arrays under the pending storage proposal.** For `ReadOnlySpan<T>` and
+`Span<T>` borrow compatible storage directly. A CLR `T[]` has a distinct
+managed identity. A result is a handle. A changing array input requires
+that handle. `toArray()` creates one with exactly the live elements.
+`toList()` copies a handle's elements. Require permission to copy each
+element or a valid consuming conversion. Preserve repeated uses of the
+same handle. An operation accepting a by-value list copy can receive a
+fresh exact-length array. A consuming `move` also ends the native list,
+including unused capacity. Even a full native block must be converted.
+No spare capacity or pointer becomes visible. Shared part 17 §5 currently
+describes transfer of a full managed block. That line needs updating if
+the native proposal is accepted. Distinguish these array conversions
+from ordinary language operations. They are boundary links.
+
+**Selection.** Keep the native signature for each exposed form and the
+evidence that an explicitly typed C# call selects it. Use the SDK compiler
+as the authority in the provider comparison tests. The reader resolves
+exact supported forms from metadata without starting a tool in `describe`.
+If the proof requires dynamic binding or an unavailable fact, omit the
+form with a reason. Keep the generic argument, optional field and receiver
+conditions. Distinguish static option values that give different results
+by distinct fixed input types. A `values` restriction cannot disappear
+through an interface or a function value. A count and an indexer returning
+a genuine loan can supply `Indexed` with a proved lifetime.
+
 A selected .NET overload must be expressible unambiguously by explicit type
 arguments, argument types, access and receiver. Emit that exact call. If
 metadata cannot distinguish alternatives with the same translated form,
 omit the conflicting forms and give both native signatures. Also omit
 subclass-dependent, dynamic, pointer, unsupported byref-like, late reflection,
 dynamic-code and trimming-dependent calls without a sound static form.
-A missing class constructor carries its own reason. No reflection dispatch
+An operation that could only be acknowledged at an implicit step stays
+omitted. A missing class constructor carries its own reason. No reflection dispatch
 or generated dynamic code in the executable.
 
 ## 5. Facts, loans and callbacks
@@ -237,7 +272,9 @@ through the call and on an exceptional return.
   `from` accepts only shared-checked inputs. `isAbsent`, `asString` and
   `asBoolean` ask only the stated kind. `asNumber<N>` requires an exact
   numeric fit, preserving negative zero and special floating values only
-  for floating results. No parsing, reflection or equality on a box.
+  for floating results. Keep unsupported kinds opaque. Construct from one eligible scalar, null or
+  permitted native handle only. Never expose the contents by a type test.
+  These operations cannot fail. No parsing, reflection or equality on a box.
 * Take a snapshot of a foreign error's text at arrival. Translate declared
   failures and preserve caller ownership as in parts 3–5. A wrapper for
   input conversion cleans any constructed elements on a partial failure.
@@ -248,7 +285,8 @@ through the call and on an exceptional return.
   stay fixed for the call. Reject exposed loans without a verifiable C#
   lifetime, generated-private types, unknown ownership of retained callbacks,
   unsupported open signatures and exports that cannot maintain thread
-  affinity. Return `Task<T>` for a waiting entry under part 5. Only final
+  affinity. Return `Task` for a waiting entry with no result or `Task<T>` for a
+  waiting entry giving `T`, under part 5. Only final
   success transfers an owned result to its caller. A program error crosses
   as a managed exception with the captured message.
 

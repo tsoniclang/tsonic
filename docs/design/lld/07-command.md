@@ -22,9 +22,9 @@ For macOS use Apple silicon and the Xcode command line tools.
     dotnet publish out/csharp/Tsonic.Program.csproj -c Release -o out/csharp/publish
     ./out/csharp/publish/Tsonic.Program
 
-With several backends installed, use `npx tsonic new csharp`. With C# files
-of your own, replace the restore above by `dotnet build app.csproj -c Release`
-before checking or building, including after any edit to those files.
+With several backends installed, use `npx tsonic new csharp`. Both `check` and `build`
+compile a reached native C# library automatically if needed. They never
+compile the generated program.
 A project with no native files or package dependencies may omit the root
 project and the restore. Direct framework imports use the SDK reference pack.
 The SDK builds and publishes on the host. Cross-compilation is outside this plan.
@@ -76,6 +76,8 @@ platform options. No compiler switch grants trust to native code.
 | `settings.ts` | `configure` uses shared `Fields` for project and exports. Leave output to the command. |
 | `create.ts` | `created` supplies the platform project and editor file. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
+| `native.ts` | Inspect reached native inputs and run the SDK for a missing or stale library. |
+| `Tsonic.Native.targets` | Record the inspected native build inputs and library identity under `obj/tsonic/`. Include this file with the compiler. |
 | `links.ts` | Translate member and native file references into backend links by declaration id. |
 | `emit.ts` | Select entries, call `emitCSharp`, give its files or refusal to `Output`. |
 | `manifest.ts` | Serialize the project manifest in declared order with shared JSON quoting rules. |
@@ -94,16 +96,26 @@ A conflicting initial source prevents all creation.
 1. `installed` answers for each requesting package from the restored direct
    dependency graph. The command finds source packages and loads settings
    and declarations. No tools of a different target are required.
-2. `describe` checks the SDK, pack and assets once, indexes the prebuilt
-   native assembly and answers remaining names. A missing prerequisite for
+2. `describe` reads the SDK, pack and assets once and answers platform
+   names from installed metadata. No compiler invocation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.
    Preserve an asset-read failure from `installed` for this diagnosis.
 3. The shared compiler checks and closes the program. For an application
-   or selected entries, `emit` verifies the links and creates the entire
+   or selected entries, `emit` asks for the reached native declarations. If
+   a reached project has no current assembly, run exactly
+   `dotnet build <project> -c Release --no-restore` once for that project,
+   from its folder, before linking. Missing restore inputs give CSHARP_PROJECT
+   with `dotnet restore <project>`. A failed C# build ends the command.
+   Pass the SDK diagnostics through with file and line unchanged, once.
+   The shared command owns the streams and failure status. This needs the
+   proposed common tool-failure result. `Output.fail` denotes an internal
+   error and cannot stand for invalid C# supplied by the user. Recheck inputs
+   before using the assembly. Verify links and create the entire
    [project](01-output.md) in memory. Declare all input files read privately
-   with `output.uses`. No source generator, MSBuild evaluation, restore,
-   user assembly load or C# compilation runs in these phases.
-4. `check` validates the same destination and drops the files. A source-only
+   with `output.uses`. With no C# files of its own a program starts no tool.
+4. `check` validates the same destination and drops the generated files.
+   Only the native build can write its own intermediates and library or
+   run MSBuild tasks, analyzers and source generators, even during `check`. A source-only
    library checks all its modules without emission. Its `build` exits 2.
    Otherwise `build` replaces the marked folder using shared staging and
    recovery. Never update selected files in place. A refusal leaves the old
@@ -120,7 +132,7 @@ rule files, LINK07 for a missing provider or namespace, LINK08–09 for target
 forms, LINK10 for a name omitted with a reason, EXTERNAL01–02 for missing or
 inconsistent facts and KERNEL01–06 for device checks. A backend refusal has
 one code, an actionable sentence and where available the written site and one
-related offset in that source. Use `siteOf` and `output.refuseAt`, otherwise
+related offset in that source. Use `siteOf`, `output.refuseAt` and `output.relate` where needed, otherwise
 `output.refuse`. Use the actual target file and one-based UTF-16 columns.
 Report only the first target refusal in deterministic selection order.
 
@@ -132,6 +144,7 @@ Report only the first target refusal in deterministic selection order.
 | CSHARP_LINK | Missing native file, missing, duplicate or mismatched implementation, incompatible closed boundary type or callback. Name the required signature, supplier and disagreement. Correct the native declaration or supply a bridge. |
 | CSHARP_EXPORT | Selected entry has no public C# form, requires an unrepresentable lifetime or collides with another public name. Name the selection and first offending path. Export a function with a representable signature. |
 | CSHARP_LAYOUT | A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
+| CSHARP_KERNEL | The selected device backend cannot express a statically known kernel, for example a recursive call in WGSL. Show the use and limitation. Use a nonrecursive kernel or a supporting target. |
 | CSHARP_UNSUPPORTED | Development only. Use shared `unsupported` for the first unfinished feature. No complete release permits this code. |
 
 An unsupported request in an otherwise readable namespace gives a reason

@@ -1,0 +1,247 @@
+# 2. Values and storage
+
+**Pending owner decision.** The following is the native-memory proposal.
+Its comparison with managed storage is in [measurements](../measurements.md),
+sections 3–10. It does not require a change to source-level ownership.
+
+## 1. Layout and files
+
+Index layouts by closed `TypeId`. Allocate an identity, classify inline and
+indirect edges, finish dependencies, then compute physical size, field
+offsets, alignment, stride, storage initialization, copy and end operations.
+Use checked size arithmetic before allocating or addressing. Empty values
+have distinct addressable storage where an address is needed. Native
+allocations contain no untracked GC reference. Record layout by the order in
+`recordLayout` and class layout by the order in `classLayout`. Expression
+order is independent of field order.
+
+| Folder | Files |
+| --- | --- |
+| `src/layout/` | `types.ts` selects representation, `size.ts` computes extent and alignment, `fields.ts` assigns offsets, `alternatives.ts` gives tags and conversions, `arrays.ts` chooses fixed storage, `storage.ts` supplies physical copy and end needs. |
+| `src/emit/types/` | `declarations.ts` creates closed types, `constants.ts` initializes values, `copy.ts` emits copies, `payload.ts` projects alternatives. |
+| `src/runtime/memory/` | `Block.cs` owns aligned allocation, `Root.cs` retains managed objects, `Cell.cs` owns stable storage, `TextBlock.cs` retains immutable characters. |
+| `src/runtime/values/` | `List.cs`, `Slice.cs`, `Entries.cs`, `Map.cs`, `Set.cs` own the corresponding storage and operations. `Entries` is shared by map and set. |
+| `src/runtime/text/` | `Text.cs` owns scalar access and construction, `Position.cs` checked offsets, `Encoding.cs` strict UTF-8 and UTF-16, `Search.cs` search and replacement, `Case.cs` default mappings, `Format.cs` interpolation and `Parse.cs` number grammar. |
+| `src/runtime/numbers/` | `Arithmetic.cs` for integer edge cases, `Conversion.cs` for exact conversion, `SmallFloat.cs` for the two 16-bit formats, `DecimalDigits.cs` for shortest round trips. |
+
+Use the platform ABI's natural alignment for native fields, including
+pointer fields, and explicit padding when a generated view spans fields.
+Validate offsets and sizes against the SDK on both target architectures.
+An inline cycle must already be excluded by the shared compiler. Keep list,
+reference, callable and other indirect edges indirect. For an exceptionally
+large inline component use dedicated owner storage before enclosing layouts
+overflow the CLR's limit. A representation threshold belongs to the closed
+type, never the call site. Initial proposed limit for in-place **fixed
+arrays** is 4 KiB of elements. Measure stack use, large structs and call
+costs before fixing this threshold. A large inline aggregate can be referred
+to by address even when one field has a different storage policy.
+CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
+
+## 2. Owners and managed roots
+
+* Keep small ordinary records, classes and fields in place. A reference
+  class has a unique stable native allocation. Moving it preserves its identity.
+  A larger owner has a block with one responsible slot. Copy only if the
+  checked operation says so. A large copyable value needs its own backing on
+  copy when its fields can change independently. Explicit copies recursively
+  follow field and handle policies. No implicit copy of lists, fixed arrays,
+  tasks, sequences, functions or reference-class owners.
+* Use `NativeMemory` with matching aligned or ordinary allocation and free.
+  A zero count never requires dereferencing a null base. A failed allocation
+  or an impossible dynamic allocation size is terminal under the shared
+  resource rule. No half-grown list or catchable memory fault. Deallocate
+  on the thread of the final owner, including a different thread after transfer.
+* A managed reference stored in native memory is a token for a strong CLR
+  root. Use an allocated `GCHandle` and a native reference count for shared
+  token lifetime. A token points to the managed object through the handle,
+  never through its address. Comparing two identity handles compares the
+  CLR objects by reference, even when they have different tokens. A foreign
+  struct with managed fields lives in a managed typed cell. Copy the struct
+  into a new cell for an independent value copy, preserving the references
+  it contains. Managed method locals may use CLR references directly until
+  a physical representation boundary. No pinned handle by default.
+* Texts, positions, pattern data and other immutable copies can share a
+  block. A physical retain duplicates the claim, a move transfers it, and
+  a physical end relinquishes it. Use atomic count operations on blocks that
+  can be held on multiple threads. Guard count overflow. Keep a single
+  process-lifetime representation for immutable constants. Do not leak a
+  reference count by treating each constant read as a new immortal allocation.
+* The language has no release step for an implicitly copyable value.
+  Physical storage can still require an end. [Part 3](03-loans-and-releases.md)
+  distinguishes the two, including fields in partial objects, a text inside
+  a union and a library handle in a generic value. A target storage end
+  cannot fail, call a program hook, run a listener or decide a lifetime
+  visible to the source. An object that requires any such action needs
+  a semantic owner or a declared platform protocol.
+
+## 3. Numbers, scalars and constants
+
+| Form | CLR storage |
+| --- | --- |
+| `int8`, `int16`, `int32`, `int64` | `sbyte`, `short`, `int`, `long` |
+| `uint8`, `uint16`, `uint32`, `uint64`, `Index<N>` | `byte`, `ushort`, `uint`, `ulong`, checked unsigned index value |
+| `float16`, `bfloat16`, `float32`, `float64` | `Half`, a 16-bit struct carrying bfloat16 bits, `float`, `double` |
+| `boolean` | `bool` in CLR code, a canonical 0 or 1 in storage |
+| `void`, `never` | No data. A path returning normally from a verified nonreturning operation violates its contract. |
+| `Error` | An exception or captured text with a stable message. No program-defined fields. |
+| `Unknown` | Opaque object root. The payload can be absent even when the box is present. |
+
+Keep the exact integer or IEEE bits from closed constants, including negative
+zero, subnormals and special values. No spelling round trip through a host
+double. `AggregateConstant` constructs components in order. `FilledConstant`
+zeroes storage and applies its sparse changes in increasing positions. A
+`CallableConstant` uses the selected target, a pattern its text and flags.
+Share equal constant data when identity and the checked access permit it.
+Never write a decimal literal that the C# compiler would fold differently
+or reject before a runtime branch can be taken.
+
+Follow the [operator table](https://github.com/tsoniclang/tsonic/blob/main/spec/current/VALUES.md).
+Use the selected domain and policy on every operation. The SDK build mode
+must not alter it.
+
+* Integers use explicit unchecked narrowing at the declared width after
+  promoted operations. Checked operations guard each required overflow
+  and map it to the shared fault. Include unary negation and unsigned
+  subtraction. Powers use unsigned exponents and repeated squaring, returning
+  one at exponent zero and omitting an unused final square. Test division by
+  zero first. Minimum signed value over −1 gives the minimum under wrapping,
+  faults under checked division and gives zero for either remainder.
+* A shift count is `uint32`. Test below the actual width before a shift.
+  Arithmetic right shift extends the sign of a signed input. Logical right
+  shift uses its unsigned bit pattern at that width, then restores the
+  original type. For checked left shift verify representability before
+  truncation. Do not allow the CLR to mask an invalid count.
+* Preserve each floating result at its requested precision. Use ordered
+  comparisons, IEEE equality and truncated-quotient remainder. Keep the
+  native result of floating power where the language leaves it open. Never
+  fuse two separately rounded operations into one.
+* Round conversions once from the original source, ties to even. For a
+  small float where an SDK conversion would introduce another rounding,
+  decompose sign, significand and exponent, normalize subnormals, then round
+  from the discarded bits with the original remainder. Propagate exceptional
+  classes. Use the same rule for parsing exact decimal digits and computing
+  small results. Verify widened arithmetic against exact boundary cases,
+  including division at a midpoint. Truncate floats toward zero for integer
+  conversion. Test the truncated value against exact bounds and reject
+  nonfinite inputs. Integer casts wrap or check as specified.
+* A proof can remove a failure check only when the shared operation and
+  its type warrant it. A proven nonthrowing operation still needs a native
+  form that produces the right result. Integer minimum remainder is an
+  example. A user operator is a call to the selected instance.
+
+## 4. Aggregates, unions and values of interfaces
+
+Give each closed record and class its declared fields, including private
+ones. A constructor builds in its actual destination or independent storage
+until the success edge. An identity-bearing object stays in one allocation.
+A record literal can write fields in a different order from the canonical
+layout. Keep that order of effects. A value record never acquires identity by
+being stored indirectly.
+
+Use one tag per closed alternative in a union. Reserve the zero-initialized
+state for absence where present. A pure null has no payload. Never encode
+absence by sacrificing a valid value, including zero, a present null in
+`Unknown`, or an empty sequence. Closed alternatives that collapse to one
+type use that type. For simple optional scalars a native presence bit and
+value are enough. For other alternatives place the tag before an aligned
+payload sized to the largest arm, using a closed unmanaged struct. Only
+the selected arm can be accessed, copied, moved or released. No overlap of
+CLR reference fields. Use an address for a large result after the final
+successful exit. A move clears the old storage ownership even when the
+tag remains meaningful for an enclosing value.
+
+Use the closed arm set for `Test`, including a generic pattern that now has
+one or no matching arms. An owned `Widen` remaps a tag and transfers the
+selected payload, including an interface delivery already chosen by the
+compiler. `null` and `undefined` at the language boundary mean one absence.
+[Part 3](03-loans-and-releases.md) owns lent unions. Interface and function
+values have separate data and dispatch identity, described in
+[part 4](04-functions.md). `Plain`, implicit copying, identity, sendability
+and presence of a release are independent shared answers. Never infer one
+from the physical absence of GC references.
+
+## 5. Arrays, lists and slices
+
+* `T[N]` has a closed unsigned count. Use an inline array of unmanaged fields
+  for a positive small count, an empty marker for zero and a single native
+  block for large counts. No inline element is required for `T[0]`. A
+  nested array uses the actual element stride at each dimension. The first
+  extent is outermost. A fixed array has one owner even when its bits could
+  be copied. Zero construction follows `ArrayFill` and the zero rules of
+  the closed element, including an absent tag.
+* Counts of lists, maps and sets are `uint32`. Check proposed count and
+  allocation size in wider arithmetic before growth. Never truncate a
+  count. The proposed common rule for exceeding the representable count
+  is exhausted storage. This needs a shared decision. A catchable error
+  would also need changed failure facts and cleanup edges.
+* `T[]` is one owner of a pointer, unsigned count and capacity. Grow in one
+  allocation per reserve, computing byte size at native width. Move existing
+  elements without copying ownership or running hooks. `clear` retains
+  capacity. `resize` shrinks from the end or gives each new place an
+  independent copy. `add`, `insert` and `append` consume inputs in Core order.
+  Use the count given by lowering for spread. A borrowed spread copies only
+  the selected implicitly copyable elements. An owned spread takes elements
+  and ends the empty container. Never read a moved element again.
+* `pop` and `remove` transfer the old value. Shift the remaining elements
+  without ending their storage twice. `replace` exchanges with any writable
+  place and returns the previous owner. `exchange` evaluates both indices,
+  checks them in order even if equal, then swaps without a hook. For
+  `insert` the preceding `Bound` owns its error, before the value transfers.
+* A slice is a base and count, with access set by the checked loan. Use
+  `ReadOnlySpan<T>` or `Span<T>` at compatible synchronous CLR calls. Store
+  a typed address and unsigned count in locations requiring persistence,
+  where a span cannot be a field or the range exceeds a span. A mutable
+  slice permits element changes alone. Check start, end and their order
+  before computing a subrange. `Split` admits the count and creates two
+  disjoint subranges in one operation. Use bounds proofs only for the exact
+  closed extent. Moving native data invalidates no live loan in a verified
+  program. An opaque CLR array retains its own CLR identity at the boundary.
+
+## 6. Text, positions and maps
+
+A text points to immutable, well-formed UTF-16 with a length. Count and
+advance whole scalars even across surrogate pairs. Compare scalar numbers,
+without normalization. Count bytes by strict UTF-8 encoding and characters
+by scalar iteration. `fromCode` and `fromBytes` return absence for invalid
+input. Reject malformed native text at entry. Only an error message already
+being reported replaces each isolated surrogate by U+FFFD. A library that
+explicitly decodes bytes with substitution does so in its own implementation.
+
+A position retains the complete text and a boundary offset. Test for equal
+contents before comparing positions, slicing, searching from a place or
+converting an offset. A pointer and length match is a fast success only.
+Test the foreign-text error before reversed endpoints. `at16` returns absence
+inside a surrogate pair or past the end. `offset16` returns the boundary
+offset. Start, end, next, previous, code, after, find and findLast share this
+rule. An empty search succeeds at the starting position. Use native span
+operations for exact matching, prefix, suffix and containment. Split and
+literal replaceAll refuse an empty separator. Scan forward over original
+matches. Join a list or slice with its separator. `Join` receives the already
+evaluated parts. Measure first, allocate once, then fill. Whole-number
+formatting preserves every bit. Booleans use the language spellings.
+
+Use shared Unicode 17.0 full default mappings, including expansions and final
+sigma, and the 25 White_Space scalars for trim. Include the data only when
+used. Numeric parsing consumes the whole language grammar, with no locale,
+whitespace, base prefix or names of exceptional values. Return absence on
+invalid input or range. For a float use shortest round-tripping digits at
+the original width, closest and then even on ties. Select digits from the
+interval bounded by the adjacent rounding midpoints when platform formatting
+is insufficient. Print `-0`, `NaN`, `Infinity` and `-Infinity` explicitly.
+Use fixed form for zero and magnitudes from 10^-6 inclusive to 10^21
+exclusive in those digits. Otherwise use one leading digit, lowercase `e`,
+explicit sign and no exponent padding. Never let a library's native display
+format change interpolation.
+
+A map or set has ordered entries and an index table. Use equality on the
+actual integer width, boolean or text contents. Use a process-seeded platform
+hash of the key. Keep load bounded, rehash on growth and compact in order
+when gaps exceed half the entries. Removal leaves a gap, replacement keeps
+position, reinsertion appends. Lookup, insertion and removal are expected
+constant time with amortized growth. `Find` yields one entry id or the missing
+sentinel. Distinguish throwing index, test, copied get and lent get from the
+selected operation. `EntryStep` accesses an existing key or value. Iteration
+uses first and following over live entries. No pair allocation. Release
+from the end, value before key. Return the old value for replace and remove.
+A normal put releases the old value and commits the new one even if the
+release fails. A set uses only the key path.

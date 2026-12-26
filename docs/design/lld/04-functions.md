@@ -1,0 +1,189 @@
+# 4. Functions
+
+## 1. Files
+
+Each file in an emitter folder has the ending `.ts`. The pattern service
+is needed only for a program that uses patterns.
+
+| Folder | Units |
+| --- | --- |
+| `src/emit/` | `module` visits closed declarations, `body` creates a method context, `operation` dispatches Core, `operand` loads a supplied value or constant, `origin` attaches locations. |
+| `src/emit/control/` | `branch`, `loop` and `leave` own their respective jumps. Part 3 owns regions and handlers. |
+| `src/emit/values/` | `compute` implements domains and policies, `test` discriminants, `construct` initialization, `array` fixed elements, `unpack` patterns, `union` widening, `join` formatting. |
+| `src/emit/calls/` | `signature` fixes parameter passing, `arguments` stages arguments, `call` routes targets, `closure` creates environments, `function` calls through a value, `interface` implements deliveries, `native` calls a bound member, `callback` adapts an incoming call, `export` writes a public entry. |
+| `src/emit/builtins/` | `operation` dispatches by operation id. `array`, `list`, `map`, `set`, `text`, `position`, `pattern`, `match`, `unknown`, `error` and `shared` select runtime services by closed type. |
+| `src/runtime/patterns/` | `Pattern.cs` holds immutable compiled data, `reader.ts` adapts the shared reader, `Compile.cs` builds instructions, `Match.cs` owns ranges, `Search.cs` owns starts, `Run.cs` executes instructions, `Repeat.cs` counts repetitions, `Group.cs` restores captures, `Sets.cs` selects Unicode data and `Replace.cs` handles consumers. |
+
+## 2. Method boundary
+
+Write one ordinary static method per reached instance. Use explicit
+receiver first for a method, then the already ordered parameters. Use the
+same signature for all call sites of this instance. Include the capture
+environment for an arrow. Map the checked receiver access and each slot
+independently by [part 3](03-loans-and-releases.md). A by-value struct copy
+at machine level is a transfer when the source slot loses ownership. Clear
+the old storage. Only a source copy creates an additional owner. A returned
+loan denotes the original location through every call.
+
+`void` needs no result. A function with no ordinary exit has no continuation
+at the call. Where C# requires a trailing statement even after an exhaustive
+switch or a call that never returns, put a compiler invariant failure there.
+Do not construct a default result. A throwing method uses [the same failure
+path](03-loans-and-releases.md#6-failure-and-control) even when reached
+through a value, foreign adapter or operator. Async and iterator methods
+use [part 5](05-tasks-and-threads.md).
+
+Consume only selected instances, including recursive calls, methods of
+generic types and the operators supplied for numeric bounds. One exact
+field layout and set of calls per instance. No CLR constraints, generic
+dictionary lookup or dynamic binder reproduces Tsonic type checking.
+A required value such as an extent or static argument can use any
+expression the shared evaluator knows, including calls and a fitting
+integer of another width. It needs no `comptime` marker at the use. The
+compiler has already dealt with inferred types, `ast`, `code` and origins. `OpenCompute`,
+`Quoted`, `RequirementTarget`, `EvaluationTarget`, an unresolved shape,
+a hole or a constant without a value in published Core is a compiler defect.
+An ordinary function also used during evaluation can still have a runtime
+body. Use that body when reached.
+
+## 3. Evaluation and control
+
+Emit reached operations in Core order. The emitter can combine an
+expression with its sole use only with the answer of `nesting(verified)`.
+If one nested operand must be named, also name its earlier nested operands
+in order. Use `spares(operation)` only for the unused test, negation or
+read loan it names. Independently, `spare(copy)` permits lending the
+unchanged place for a reading input instead of physically copying it.
+A native conversion or a different representation can still need a copy.
+The printer makes none of these decisions. Preserve
+even an unused result's effects, including bounds, conversions, cleanup
+and throws. Keep independent storage for a result needed by a finalizer.
+
+| Core | C# action |
+| --- | --- |
+| `Move`, `Copy`, `Borrow`, `Write` | Apply the closed transfer and the edge flags of parts 2 and 3. A loan for a compound update keeps its saved location. `Pin` and `Unpin` emit nothing. |
+| `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert` | Use the exact domain, rule, policy and possible failure from Core. Respect identity, text and position comparisons. |
+| `Bound`, `Find`, `Split` | A checked length comparison, a single table search with its absence mode, or two views with the given access. Allow a split at the end. Keep the resulting entry or offsets. |
+| `Test`, `Widen` | Use the active tag and the supplied members. A collapsed union has a constant answer. Omit an unused test. Map tags by member identity when widening and transfer the live payload once. |
+| `Begin`, `Complete` | Reserve unfinished storage. Initialize fields by the written operations. Expose the whole value at completion. Part 3 covers abandonment of a prefix. |
+| `ArrayBuild`, `ArrayFill` | Place prepared elements in order, or construct the specified zero for each element. Raw zeroing needs a valid zero representation. |
+| `Unpack`, `UnpackList` | Section 4. |
+| `Join` | Take the prepared parts in order and use part 2 to size and produce one text. Keep every source alive until its last use. |
+| `ClosureBuild`, `InterfaceBuild`, `Call` | Sections 5 and 6. |
+| `Start`, `Await`, `Yield`, `Advance`, `Background` | Part 5 owns each transfer, including the closed edge. |
+| `Scope`, `Protect` | Emit the verified regions of part 3, including the handler input and pending error. |
+| `Choose` | Branch once on the saved operand. Run only the chosen block, including its writes to any common result. |
+| `Loop`, `Leave` | Use destinations tied to loop ids for the body, step and exit. Route a continue through the step, including a test there. Route a break, return or throw through every intervening region. |
+
+For example, in `rows[index()] += amount()`, save the receiver and index,
+check bounds at the Core site, read the original value, evaluate `amount()`,
+perform the selected addition and only then write back. No second index
+call on success or failure. The allowed reads of a waiting loan still see
+the original value. Short circuiting, optional operations, default
+arguments, spread, source `switch` and conditional expressions follow
+their lowered calls, constructions and branches. Do not reschedule them
+to put declarations first.
+
+## 4. Destructuring and loops
+
+`Unpack` consumes a completed value into slots in layout order. No hook
+runs for the container. End its empty storage after detaching all parts.
+The ordinary slot lists release any ignored parts. Borrowing patterns use
+the provided projections instead.
+
+For `UnpackList`, use the supplied count for a list and the extent for an
+array. Traverse source positions once, assigning the ordered `named` slots.
+A missing named list element becomes the null arm. Preserve the order of
+the gaps in `others.skipped`. Elements from `width` onward go to `others.tail`
+when present and otherwise to `skipped`. Prepare destination storage before
+detaching elements. The source gives up each element once, including
+elements that will be released. Empty tails and absent slots are different.
+
+A loop over a collection uses the supplied indexing, lookups or loan
+projections. A call through `Indexed` can target a hidden language module.
+Give it a stable synthetic unit name when reached. Its implementation
+takes the loan as its first parameter even if `receiver` is null. Call
+`count` once before this loop and `at` at each head, preserving the
+error edge. Text uses native units for traversal and advances by character
+width. Maps and sets use insertion order. A sequence uses `Advance`.
+
+## 5. Calls
+
+Read the callee before evaluating arguments. A write in an argument cannot
+change the saved callee. Stage each supplied input once in Core order,
+including multiple uses of one temporary and a receiver. Apply the take
+and release plan even for an inlined native operation. An argument failure
+before the call leaves earlier live temporaries subject to their own lists.
+The callee owns transferred inputs on entry, including a constructor or a
+method that fails immediately. Native adapters own any values that need
+conversion until the exact foreign handoff of [part 6](06-libraries.md).
+Keep a result private until the successful edge installs it.
+
+| Target | Binding |
+| --- | --- |
+| `InstanceId` | Resolve in this body's call table. Direct static method. |
+| `ExternalId` | One validated link, static type arguments, receiver and exact conversions. Never retry another overload after failure. |
+| `SlotTarget` | Use the slot index of the first input's delivery. Pass the concrete receiver or the explicit first argument according to that method. |
+| `ValueTarget` | Take or lend the saved function as checked. A `known` target admits a direct call with the same environment. Otherwise use the closed callable alternatives. |
+| `BuiltInTarget` | Dispatch by operation id. Parts 2 and 3 own collection, numeric, position, text, replacement, error and storage behavior. Section 7 owns patterns, part 5 shared primitives and part 6 the nonthrowing `unknown` operations. |
+
+## 6. Environments and interface deliveries
+
+For a function value store an implementation identity and, if present,
+the address of the environment. A captureless function needs no allocated
+environment. `ClosureBuild` takes the supplied captures in order, with
+the transfer already selected for each place. Store a borrowed location
+as a loan. A moved value belongs to the environment. Keep partial and
+whole ownership distinct during assembly. Repeated calls see the same
+mutable captures. A call requiring exclusion borrows the actual environment
+for change. Never copy it to a delegate target to obtain mutability.
+
+Use shared `Stays` to place a bounded environment in stable caller storage
+where permitted. Use owned storage for an escaping environment. Its end
+runs the capture actions, including their failure path, then frees storage.
+A closure returned from an async call must retain whatever is independently
+owned. No deferred use of the dead stack. Apply the same rule to a method
+bound to a receiver and to values kept by external callbacks.
+
+`InterfaceBuild` records the selected delivery and a location holding an
+owned value or its existing loan with the given access. A singleton
+delivery needs no test. For several deliveries generate a switch with
+one typed call per distinct implementation. Generate corresponding end
+actions by actual payload. A loan never releases its supplier. A foreign
+delivery uses a rooted native handle and the link's receiver conversion.
+Only a native boundary that needs a CLR delegate or interface builds an
+adapter. Every emitted alternative follows from closed reach and outside
+suppliers. An impossible tag is a compiler or memory invariant failure.
+
+## 7. Patterns
+
+Use the shared `patterns` reader for literal and dynamic patterns. Compile
+its runtime subset into the target runtime, with no dependency on a running
+compiler. Compile that subset once while preparing the backend's runtime
+sources. It must have no dependency on the matcher it helps construct.
+Reuse its validated representation for literals. A malformed
+literal is a source finding, a bad dynamic construction a language error.
+Keep the grammar, flag checks, exact repetition limits and name rules at
+that one reader. Emit only data and instructions needed by the reached
+operations, including the shared Unicode 17.0 tables from shared part 24.
+
+The matcher implements ECMA-262 edition 15 §22.2 in Unicode mode without
+Annex B. Only flags `i`, `m` and `s` are accepted. `System.Text.RegularExpressions`
+is a separate imported API. Instructions consume whole scalars in UTF-16
+and use explicit alternatives, direction, cursor, repeat state and capture
+restore points. Follow leftmost choice, greediness, assertion isolation,
+reverse matching in lookbehind, capture reset per repeat, backreferences
+and zero-progress termination. Compare large repeat bounds exactly. Keep
+backtracking storage separate from the CLR call stack and return it even
+on a failed callback. There is no implicit change in result after a timeout.
+
+A compiled pattern is immutable. A search owns its cursor. `find` validates
+the starting position against the whole text and keeps the prefix visible.
+A match owns the original text and optional ranges indexed by number and
+name. Extract group text on demand. `findAll` owns its input and searches
+on request. After an empty match advance one scalar and accept the final
+empty match once. `replace` and `replaceAll` insert literal text, including
+`$`, or call the supplied callback immediately in match order. Discard an
+unfinished result if it throws. `split` excludes groups and follows §22.2.6.14
+for empty matches. For example splitting one supplementary character by
+`/(?:)/` gives one element, while replacement by `-` surrounds it with dashes.
