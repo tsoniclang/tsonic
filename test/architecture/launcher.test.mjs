@@ -1,166 +1,177 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { find, isTarget, placesOf, startOf } from "../../launcher/program.mjs";
+import { hosts, machine, select, suffix, targets } from "../../launcher/program.mjs";
+import { pack, stageBackend, stageBinary } from "../../launcher/release.mjs";
 
-const start = fileURLToPath(new URL("../../launcher/start.mjs", import.meta.url));
 const work = realpathSync(mkdtempSync(join(tmpdir(), "tsonic launcher ")));
 after(() => rmSync(work, { recursive: true }));
+const launcher = join(import.meta.dirname, "../../launcher");
+const read = file => readFileSync(file, "utf8");
+const version = JSON.parse(read(join(launcher, "package.json"))).version;
+const host = machine(), archive = pack(launcher, work);
+const npm = (cwd, command, ...args) => execFileSync("npm",
+    [command, "--ignore-scripts", "--offline", "--no-audit", "--no-fund", ...args], { cwd, encoding: "utf8" });
 
-// A program that says how it was started.
-const report = name => `console.log(JSON.stringify([${JSON.stringify(name)}, process.cwd(), process.argv.slice(2)]));`;
-
-function program(folder, name, text, mode = 0o755) {
-    mkdirSync(folder, { recursive: true });
-    const path = join(folder, name);
-    writeFileSync(path, "#!/usr/bin/env node\n" + text + "\n");
-    chmodSync(path, mode);
-    return path;
+// A local compiler reports every invocation and can fail or wait for a signal.
+function packages(key) {
+    const backend = join(work, key), binary = backend + "-binary";
+    stageBackend(backend, key, version);
+    mkdirSync(join(binary, "bin"), { recursive: true });
+    writeFileSync(join(binary, "bin/tsonic-" + key), `#!/usr/bin/env node
+const fs = require("node:fs");
+const key = require("node:path").basename(process.argv[1]).slice(7);
+if (process.env.TEST_WAIT) {
+    if (process.env.TEST_WAIT === "take") process.on("SIGTERM", () => process.exit(44));
+    setInterval(() => {}, 500);
+    console.log("ready");
+} else {
+    console.log(JSON.stringify([key, process.cwd(), process.argv.slice(2), process.env.TEST_NOTE]));
+    if (process.argv[2] === "build") fs.writeFileSync(key + ".out", "changed");
+    if (process.env.TEST_ECHO) process.stderr.write(fs.readFileSync(0));
+    if (process.env.TEST_STOP === key) process.exitCode = 77;
+}
+`);
+    stageBinary(binary, key, version, host);
+    return [pack(backend, work), pack(binary, work)];
 }
 
-function project(name, text) {
-    const folder = join(work, name);
-    mkdirSync(folder);
-    if (text !== undefined) program(join(folder, "node_modules/.bin"), "tsonic-js", text);
+const js = packages("js"), mojo = packages("mojo");
+function project(...files) {
+    const folder = mkdtempSync(join(work, "example "));
+    writeFileSync(join(folder, "package.json"), '{"private":true}');
+    npm(folder, "install", archive, ...files);
     return folder;
 }
 
-// The search path has the folder of Node, for the first line of the stand-ins.
-const paths = (...folders) => ({ ...process.env, PATH: [...folders, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter) });
-const run = (cwd, words, options = {}) => spawnSync(process.execPath, [start, ...words], { cwd, encoding: "utf8", env: paths(), ...options });
+const command = cwd => join(cwd, "node_modules/.bin/tsonic");
+function run(folder, words, env = {}) {
+    const result = spawnSync(command(folder), words, {
+        cwd: folder, encoding: "utf8", input: "a line\n", env: { ...process.env, TEST_NOTE: "note", ...env }, timeout: 10000,
+    });
+    assert.ifError(result.error);
+    return result;
+}
 
-test("the program gets its arguments as they are, and the folder", () => {
-    const folder = project("two words", report("project")), words = ["build", "a b", "", "\"q\"", "$HOME *", "--help", "back\\slash", "new\nline", "ä"];
-    const { status, stdout, stderr } = run(folder, ["js", ...words]);
-    assert.deepEqual([status, JSON.parse(stdout), stderr], [0, ["project", folder, words], ""]);
+function configure(folder, targets) {
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ targets }));
+}
+
+function reports(result) {
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
+}
+
+test("launcher options need no backend or project", () => {
+    const cwd = project();
+    assert.match(run(cwd, ["--help"]).stdout, /tsonic new/);
+    assert.equal(run(cwd, ["--version"]).stdout, "tsonic " + version + "\n");
+    for (const words of [[], ["new"], ["new", "other"], ["check"], ["run"], ["js", "build"]]) {
+        assert.equal(run(cwd, words).status, 2);
+    }
+    assert.match(run(cwd, ["new", "mojo"]).stderr, /npm install --save-dev @tsonic\/mojo/);
 });
 
-test("input, both outputs and the exit code are those of the program", () => {
-    const folder = project("codes", `import { readFileSync } from "node:fs";
-process.stdout.write("out " + readFileSync(0, "utf8")); process.stderr.write("err"); process.exitCode = Number(process.argv[2]);`);
-    writeFileSync(join(folder, "package.json"), '{ "type": "module" }');
-    for (const code of [0, 1, 2, 3, 77]) {
-        const { status, stdout, stderr } = run(folder, ["js", String(code)], { input: "text" });
-        assert.deepEqual([status, stdout, stderr], [code, "out text", "err"]);
+test("one backend, the packed bin link, a workspace and another install from the lock", () => {
+    const cwd = project(...js);
+    assert.deepEqual(reports(run(cwd, ["new", "--library", "a b"])), [["js", cwd, ["new", "--library", "a b"], "note"]]);
+    npm(cwd, "ci");
+    const inner = join(cwd, "subfolder");
+    mkdirSync(inner);
+    configure(inner, ["js"]);
+    const output = execFileSync(command(cwd), ["check"], { cwd: inner, encoding: "utf8" });
+    assert.deepEqual(JSON.parse(output).slice(0, 3), ["js", inner, ["check"]]);
+});
+
+test("both settings forms preserve order, arguments, environment, streams and the first failing exit", () => {
+    const cwd = project(...js, ...mojo);
+    assert.equal(run(cwd, ["new"]).status, 2);
+    assert.equal(reports(run(cwd, ["new", "mojo"]))[0][0], "mojo");
+    configure(cwd, { mojo: {}, js: {} });
+    assert.equal(run(cwd, ["new"]).status, 2);
+    assert.equal(run(cwd, ["new", "rust"]).status, 2);
+    assert.deepEqual(reports(run(cwd, ["new", "js"])), [["js", cwd, ["new"], "note"]]);
+    const words = ["build", "a b", "", '"q"', "$HOME *", "back\\slash", "new\nline", "ä"];
+    assert.deepEqual(reports(run(cwd, words)), ["mojo", "js"].map(key => [key, cwd, words, "note"]));
+    configure(cwd, ["js", "mojo"]);
+    assert.deepEqual(reports(run(cwd, ["check"])).map(row => row[0]), ["js", "mojo"]);
+    const stopped = run(cwd, ["check"], { TEST_ECHO: "yes", TEST_STOP: "js" });
+    assert.equal(stopped.status, 77);
+    assert.equal(stopped.stderr, "a line\n");
+    assert.equal(JSON.parse(stopped.stdout)[0], "js");
+    configure(cwd, ["mojo"]);
+    assert.equal(reports(run(cwd, ["new"]))[0][0], "mojo");
+    assert.equal(run(cwd, ["new", "js"]).status, 2);
+});
+
+test("all targets must be installed before the first compiler starts", () => {
+    const cwd = project(...js);
+    configure(cwd, ["js", "mojo"]);
+    for (const key of ["js", "mojo"]) writeFileSync(join(cwd, key + ".out"), "previous");
+    function refused(pattern) {
+        const error = run(cwd, ["build"]);
+        assert.equal(error.status, 3);
+        assert.match(error.stderr, pattern);
+        assert.equal(error.stdout, "");
+        for (const key of ["js", "mojo"]) assert.equal(read(join(cwd, key + ".out")), "previous");
+    }
+    refused(/Target mojo requires @tsonic\/mojo/);
+    npm(cwd, "install", "--omit=optional", mojo[0]);
+    refused(/--include=optional.*--omit=optional/);
+    npm(cwd, "install", mojo[1]);
+    const folder = join(cwd, "node_modules", targets.get("mojo") + "-" + suffix(host));
+    const path = join(folder, "package.json"), data = JSON.parse(read(path));
+    writeFileSync(path, JSON.stringify({ ...data, version: "0.1.2" }));
+    refused(/version 0\.1\.2, required.*lock file/);
+    writeFileSync(path, JSON.stringify(data));
+    const binary = join(folder, data.exports["./compiler"]);
+    renameSync(binary, binary + ".missing");
+    refused(/ENOENT.*tsonic-mojo/);
+});
+
+test("invalid settings stop dispatch and preserve the places of fields and array entries", () => {
+    const cwd = project();
+    for (const [source, pattern] of [
+        ['{}', /SET03.*missing/], ['{"targets":[]}', /SET03.*at least/],
+        ['{"targets":["js","js"]}', /:1:18 SET03.*twice/],
+        ['{"targets":{\n "unknown":{}}}', /:2:2 SET03.*unknown/],
+        ['{"targets":["js"],"t\\u0061rgets":[]}', /SET02[^]*related tsonic.json:1:2/],
+        ['{"targets":[null]}', /SET01/], ['{"targets":["\\ud800"]}', /SET01/],
+        ['{"targets":["js"],}', /SET01/], ['{"targets":["js"]}//', /SET01/],
+        [Buffer.from([0xff]), /SET01.*UTF-8/], [" ".repeat(1048577), /SET01.*1 MiB/],
+        ["[".repeat(65) + "]".repeat(65), /SET01.*64 levels/],
+    ]) {
+        writeFileSync(join(cwd, "tsonic.json"), source);
+        const failure = run(cwd, ["check"]);
+        assert.equal(failure.status, 1, failure.stderr);
+        assert.match(failure.stderr, pattern);
+        assert.equal(failure.stdout, "");
     }
 });
 
-test("the nearest node_modules/.bin comes first, then those above it, then the search path in its order", () => {
-    const folder = project("order", report("above")), inner = join(folder, "packages/one"), first = join(work, "first"), second = join(work, "second");
-    mkdirSync(inner, { recursive: true });
-    for (const [name, at] of [["first", first], ["second", second]]) for (const target of ["js", "other"]) program(at, "tsonic-" + target, report(name));
-    const started = (cwd, target) => JSON.parse(run(cwd, [target], { env: paths(first, second) }).stdout)[0];
-    assert.equal(started(inner, "js"), "above");
-    program(join(inner, "node_modules/.bin"), "tsonic-js", report("inner"));
-    assert.equal(started(inner, "js"), "inner");
-    assert.equal(started(inner, "other"), "first");
-});
-
-test("a folder and a file that cannot be started are passed over", () => {
-    const folder = project("passed"), bin = join(folder, "node_modules/.bin"), other = join(work, "passed over");
-    mkdirSync(join(bin, "tsonic-one"), { recursive: true });
-    program(bin, "tsonic-two", report("no"), 0o644);
-    for (const name of ["one", "two"]) {
-        program(other, "tsonic-" + name, report("yes"));
-        assert.equal(JSON.parse(run(folder, [name], { env: paths(other) }).stdout)[0], "yes");
+test("one table sets dependency versions, host filters and selection errors", () => {
+    for (const [key, name] of targets) {
+        const folder = join(work, "meta-" + key);
+        stageBackend(folder, key, version);
+        const data = JSON.parse(read(join(folder, "package.json")));
+        assert.deepEqual(data.optionalDependencies, Object.fromEntries(hosts.map(row => [name + "-" + suffix(row), version])));
+    }
+    for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
+    for (const row of [["linux", "arm64", "glibc"], ["linux", "x64", "musl"], ["darwin", "x64"]]) {
+        assert.throws(() => select(...row), /Unsupported host.*linux-x64 glibc.*darwin-arm64/);
     }
 });
 
-test("a program that is missing is named, and for JavaScript the package", () => {
-    const folder = project("empty");
-    const js = run(folder, ["js", "build"]);
-    assert.deepEqual([js.status, js.stdout], [2, ""]);
-    assert.match(js.stderr, /no program tsonic-js .*\n.*npm install --save-dev @tsonic\/javascript\n$/);
-    for (const target of ["cil", "nothing", "constructor"]) {
-        const { status, stdout, stderr } = run(folder, [target, "build"]);
-        assert.deepEqual([status, stdout], [2, ""]);
-        assert.match(stderr, new RegExp(`no program tsonic-${target} [^]*Usage: tsonic TARGET`));
-        assert.doesNotMatch(stderr, /npm install/);
-    }
-});
-
-test("the help names no target that is not there", () => {
-    const folder = project("help"), { status, stdout, stderr } = run(folder, ["--help"]);
-    assert.deepEqual([status, stderr], [0, ""]);
-    assert.match(stdout, /^Usage: tsonic TARGET/);
-    assert.doesNotMatch(stdout + readFileSync(new URL("../../launcher/README.md", import.meta.url), "utf8"), /cil|mojo|rust/i);
-    for (const words of [[], ["--version"], [""], ["../js"], ["JS"], ["js/x", "build"]]) {
-        assert.deepEqual([run(folder, words).status, run(folder, words).stderr], [2, stdout]);
-    }
-});
-
-test("a signal reaches the program, whose answer is the result", async () => {
-    const folder = project("signals", `if (process.argv[2] === "own") process.on("SIGTERM", () => { console.log("closed"); process.exit(5); });
-setInterval(() => {}, 1000); console.log("ready");`);
-    for (const [words, signal, result] of [[["own"], "SIGTERM", [5, null, "ready\nclosed\n"]], [["none"], "SIGTERM", [null, "SIGTERM", "ready\n"]],
-        [["none"], "SIGINT", [null, "SIGINT", "ready\n"]], [["none"], "SIGHUP", [null, "SIGHUP", "ready\n"]]]) {
-        const child = spawn(process.execPath, [start, "js", ...words], { cwd: folder, env: paths(), stdio: ["ignore", "pipe", "inherit"] });
-        let text = "";
-        child.stdout.setEncoding("utf8").on("data", part => {
-            if (text === "") child.kill(signal);
-            text += part;
-        });
+test("signals reach the active process and preserve its termination", { timeout: 30000 }, async () => {
+    const cwd = project(...js, ...mojo);
+    configure(cwd, ["js", "mojo"]);
+    for (const [signal, wait] of [["SIGTERM", "take"], ["SIGINT", "pass"], ["SIGTERM", "pass"], ["SIGHUP", "pass"]]) {
+        const child = spawn(command(cwd), ["build"], { cwd, env: { ...process.env, TEST_WAIT: wait }, timeout: 5000 });
+        child.stdout.once("data", () => child.kill(signal));
         const ended = await new Promise(done => child.on("close", (...values) => done(values)));
-        assert.deepEqual([...ended, text], result);
+        assert.deepEqual(ended, wait === "take" ? [44, null] : [null, signal]);
     }
-});
-
-test("the command works through the link that npm makes", () => {
-    const folder = project("linked", report("project")), link = join(folder, "node_modules/.bin/tsonic");
-    symlinkSync(start, link);
-    const { status, stdout } = spawnSync(link, ["js", "check"], { cwd: folder, encoding: "utf8", env: paths() });
-    assert.deepEqual([status, JSON.parse(stdout)[2]], [0, ["check"]]);
-});
-
-test("on Windows the program ends in .exe or .cmd", () => {
-    const system = { platform: "win32", folder: "C:\\work\\app", path: "C:\\tools;;D:\\more tools" };
-    assert.deepEqual(placesOf("tsonic-js", system), ["C:\\work\\app\\node_modules\\.bin", "C:\\work\\node_modules\\.bin", "C:\\node_modules\\.bin", "C:\\tools", "D:\\more tools"]
-        .flatMap(folder => [folder + "\\tsonic-js.exe", folder + "\\tsonic-js.cmd"]));
-    assert.deepEqual(placesOf("tsonic-js", { platform: "linux", folder: "/a/b", path: "/bin::/c" }),
-        ["/a/b/node_modules/.bin", "/a/node_modules/.bin", "/node_modules/.bin", "/bin", "/c"].map(folder => folder + "/tsonic-js"));
-    assert.equal(find("tsonic-none", { platform: "win32", folder: "C:\\", path: undefined }), null);
-    assert.ok(isTarget("js") && !isTarget("js build"));
-    const exe = startOf("C:\\tools\\tsonic-cil.exe", ["a b"], { platform: "win32" });
-    assert.deepEqual(exe, { file: "C:\\tools\\tsonic-cil.exe", words: ["a b"], options: {} });
-});
-
-// One reading of a line by cmd.exe. The line has no text in quotes, because each quote has a `^` before it.
-function command(line) {
-    assert.doesNotMatch(line.replace(/\^[^]/g, ""), /["&|<>()%!]/);
-    return line.replace(/\^([^])/g, "$1");
-}
-
-// The arguments as a program for Windows takes them out of its line.
-function argumentsOf(line) {
-    const words = [];
-    let word = null, open = false;
-    for (let at = 0; at < line.length;) {
-        const slashes = line.slice(at).match(/^\\*/)[0].length, next = line[at + slashes];
-        if (slashes > 0) {
-            word = (word ?? "") + "\\".repeat(next === '"' ? slashes >> 1 : slashes);
-            at += slashes;
-            if (next === '"' && slashes % 2 === 1) { word += '"'; at += 1; }
-        } else if (next === '"') { open = !open; word ??= ""; at += 1; }
-        else if (next === " " && !open) { if (word !== null) words.push(word); word = null; at += 1; }
-        else { word = (word ?? "") + next; at += 1; }
-    }
-    return word === null ? words : [...words, word];
-}
-
-test("a file of commands gets the same arguments after both readings of cmd.exe", () => {
-    const path = "C:\\my work\\node_modules\\.bin\\tsonic-js.cmd", system = { platform: "win32", shell: "C:\\Windows\\cmd.exe" };
-    const words = ["build", "a b", "", '"', 'a"b c', "\\", "a\\", 'a\\"', "a\\\\ b\\", "%PATH%", "^", "^^ &", "a&calc", "|<>()!", "x;y,z=*?", "ä 日"];
-    for (const list of [[], words, ...words.map(word => [word])]) {
-        const { file, words: [d, s, c, line], options } = startOf(path, list, system);
-        assert.deepEqual([file, d, s, c, options], [system.shell, "/d", "/s", "/c", { windowsVerbatimArguments: true }]);
-        // With /s the first and the last quote are taken away.
-        const inner = line.slice(1, -1), end = inner.indexOf(".cmd") + 4;
-        assert.equal(command(inner.slice(0, end)), path);
-        assert.deepEqual(argumentsOf(command(command(inner.slice(end)))), list);
-    }
-    assert.equal(startOf(path, ["a\nb"], system), null);
 });
