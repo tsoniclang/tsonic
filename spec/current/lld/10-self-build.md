@@ -43,6 +43,8 @@ A test client imports frontend files by paths relative to the client. The platfo
 
 `test/architecture/modules.ts` reads the map and the file owners in the parts. The structure tests compare them with all source files, including the entry and the platform catalog. They check the module imports, the public boundary, and the order of layers, including type imports and re-exports. A cycle of permitted imports is a defect even if no pair of files forms a cycle. The checks cover an unlisted file, a private file used from another module, a forbidden import within a layer and a cycle. Section 10 of the high-level design governs folder names, direct units and repeated first words.
 
+The shared inspector in `test/architecture/rules.ts` checks the readers of verified bodies in `program/targets` and the backends. It refuses a direct read of the entry fact and a raw operation count as a loop bound, including a count saved in a local variable. A structural walk over every row names the bound `allOperations`. Allocation of a dense table still uses the full row count. These checks apply after verification, when the fact is available.
+
 ## 2. Generations
 
 | Generation | Written by | Equal to |

@@ -351,6 +351,10 @@ The facts of every operation stay addressable by its id. With no previous releas
 
 A target emits only reached operations. An unreached operation supplies no call, external dependency, suspension point, live frame place, background transfer, observer or target diagnostic. A reached operation can still have no continuation. For example a nonreturning call has to execute, including evaluation of its inputs. The operation id of each stays valid.
 
+`Verified.nextReached(start: uint32): OperationId | null` returns the first reached operation at or after `start` in row order, or null at the end. Start at zero and continue at `id.position + 1`. The walk uses `Verified.reached(id: OperationId): boolean`, the single read of the published entry fact. A reader in written order asks the latter about the id in that order. A block writer stops at its first unreached operation and discards pending expressions.
+
+A structural analysis that needs every position names its bound `allOperations`. Block outlines, definition counts and the layout of a complete type need even the rows that cannot run. The body and its facts retain the same positions. The walk allocates no list of reached positions.
+
 `fails(operation)` is about one operation, and a target reads it where it writes that operation. `fails` of a body is read where no operation calls it: at a release, for the cleanup method of the type. Neither follows from the other: a handler can catch the error of an operation, so that the body does not fail, and a body whose operations all succeed fails if the release at its end does.
 
 A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, and whoever has a `Body` can only read it. The same holds for `Facts` and `Verified`, and for `ProgramRows` and `Program`.

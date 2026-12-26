@@ -4,6 +4,8 @@ A backend reads `Program` and nothing else of the compiler. This part has the an
 
 The program analyses run after verification, on request. They cannot refuse a program. JavaScript requests the release and link analyses but pays nothing for queries used only by native targets.
 
+For calls, dependencies, exits and frame requirements, walk `Verified.nextReached(start)` from [part 0](00-core-and-program.md). In written order use `Verified.reached(id)`. The analyses of representation and possible aliasing use `allOperations` where they need a complete structural view of the body. A row's entry and completion are separate questions.
+
 **The rule of all answers.** Each has one side that is always correct and costs something, such as an object on the heap or an input that is not needed. Where something is not known, the answer is that side. No answer is a guess, and no backend makes a second calculation of its own.
 
 ## 1. Files
