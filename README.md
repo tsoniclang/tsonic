@@ -9,7 +9,13 @@ source package here is separate from the launcher and host binaries.
 ## Build an application
 
 Start in a Tsonic application with the matching launcher and C# backend
-installed. Use a net11.0 executable project without a template Program.cs.
+installed. See the [C# setup guide](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/csharp/build.md) and the
+[four targets in Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use). The C# target supports unfilled
+storage, CPU vectors and pointers. It rejects GPU imports.
+
+Use SDK `11.0.100`, reference pack `11.0.0` and a `net11.0` executable
+project without the template `Program.cs`. The compiler checks the SDK
+and reference pack through MSBuild even for programs without imports.
 Set these properties and exclude package sources from SDK compilation.
 
 ```xml
@@ -21,6 +27,10 @@ Set these properties and exclude package sources from SDK compilation.
   <Compile Remove="node_modules/**/*.cs" />
 </ItemGroup>
 ```
+
+To disable the optional SDK analyzers in a starter project, set
+`EnableTrimAnalyzer`, `EnableAotAnalyzer` and `EnableSingleFileAnalyzer`
+to `false` in the property group.
 
 Install Tsonic libraries through npm. Reference their provider projects
 from the SDK project and restore NuGet dependencies before checking.
