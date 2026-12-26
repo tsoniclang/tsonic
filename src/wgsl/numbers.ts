@@ -1,0 +1,112 @@
+import type { Arithmetic } from "../core/operations/compute.js";
+import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor,
+    opShiftLeft, opShiftRight, opShiftRightUnsigned } from "../syntax/tokens/operators.js";
+import { type Kind, kindBoolean, kindIndex, kindInt8, kindInt16, kindInt32, kindUInt8, kindUInt16, kindUInt32,
+    kindFloat32, kindVoid } from "../types/domains/domains.js";
+import { type Relation, relationEqual, relationLess, relationGreater, relationLessEqual, relationGreaterEqual,
+    modeChecked } from "../types/domains/operators.js";
+
+export function scalar(kind: Kind): string | null {
+    if (kind.same(kindBoolean)) return "bool";
+    if (kind.same(kindInt8) || kind.same(kindInt16) || kind.same(kindInt32)) return "i32";
+    if (kind.same(kindUInt8) || kind.same(kindUInt16) || kind.same(kindUInt32) || kind.same(kindIndex)) return "u32";
+    if (kind.same(kindFloat32)) return "f32";
+    if (kind.same(kindVoid)) return "";
+    return null;
+}
+
+export function bits(kind: Kind): uint32 {
+    if (kind.same(kindUInt8) || kind.same(kindInt8)) return 8;
+    if (kind.same(kindUInt16) || kind.same(kindInt16)) return 16;
+    return 32;
+}
+
+export function narrow(_type: string, width: uint32, value: string): string {
+    if (width === 32) return value;
+    const shift = 32 - width;
+    return `(((${value}) << ${shift}u) >> ${shift}u)`;
+}
+
+export function literal(kind: Kind, low: uint32): string | null {
+    const type = scalar(kind);
+    if (type === null || type === "") return null;
+    if (type === "bool") return low === 0 ? "false" : "true";
+    const value = type === "u32" ? `${low}u` : `bitcast<${type}>(${low}u)`;
+    return narrow(type, bits(kind), value);
+}
+
+export function relation(test: Relation): string {
+    if (test.same(relationEqual)) return "==";
+    if (test.same(relationLess)) return "<";
+    if (test.same(relationLessEqual)) return "<=";
+    if (test.same(relationGreater)) return ">";
+    if (test.same(relationGreaterEqual)) return ">=";
+    return "!=";
+}
+
+export class Calculation implements ImplicitlyCopyable {
+    readonly value: string;
+    readonly invalid: string;
+    readonly fault: string;
+    constructor(value: string, invalid: string, fault: string) {
+        this.value = value;
+        this.invalid = invalid;
+        this.fault = fault;
+    }
+}
+
+function symbol(row: Arithmetic): string | null {
+    const op = row.operator;
+    if (op.same(opAdd)) return "+";
+    if (op.same(opSubtract)) return "-";
+    if (op.same(opMultiply)) return "*";
+    if (op.same(opDivide)) return "/";
+    if (op.same(opRemainder)) return "%";
+    if (op.same(opBitAnd)) return "&";
+    if (op.same(opBitOr)) return "|";
+    if (op.same(opBitXor)) return "^";
+    if (op.same(opShiftLeft)) return "<<";
+    if (op.same(opShiftRight) || op.same(opShiftRightUnsigned)) return ">>";
+    return null;
+}
+
+function overflow(op: string, type: string, a: string, b: string, value: string): string {
+    if (type === "u32") {
+        if (op === "+") return `${value} < ${a}`;
+        if (op === "-") return `${a} < ${b}`;
+        return `${b} != 0u && ${a} > 4294967295u / ${b}`;
+    }
+    if (op === "+") return `((${a} ^ ${value}) & (${b} ^ ${value})) < 0i`;
+    if (op === "-") return `((${a} ^ ${b}) & (${a} ^ ${value})) < 0i`;
+    return `(${b} == -1i && ${a} == bitcast<i32>(2147483648u)) || (${b} != 0i && ${value} / ${b} != ${a})`;
+}
+
+export function arithmetic(row: Arithmetic, kind: Kind, a: string, b: string): Calculation | null {
+    const type = scalar(kind);
+    const op = symbol(row);
+    if (type === null || op === null) return null;
+    const width = bits(kind);
+    const exact = row.policy.same(modeChecked);
+    const expr = `(${a} ${op} ${b})`;
+    if (type === "f32") return new Calculation(expr, "", "");
+    let result = narrow(type, width, expr);
+    if (op === "/" || op === "%") {
+        if (type === "i32" && exact && op === "/") {
+            const min = width === 32 ? "bitcast<i32>(2147483648u)" : width === 16 ? "-32768i" : "-128i";
+            return new Calculation(result, `${b} == 0i || (${a} == ${min} && ${b} == -1i)`, "division");
+        }
+        return new Calculation(result, `${b} == ${type}(0)`, "division");
+    }
+    if (op === "<<" || op === ">>") {
+        if (row.operator.same(opShiftRightUnsigned) && type === "i32") {
+            const masked = width === 32 ? `u32(${a})` : `(u32(${a}) & ${width === 16 ? "65535u" : "255u"})`;
+            result = narrow(type, width, `i32(${masked} >> ${b})`);
+        }
+        const check = exact && op === "<<" ? ` || ((${result} >> ${b}) != ${a})` : "";
+        return new Calculation(result, `${b} >= ${width}u${check}`, "shift");
+    }
+    if (!exact || (op !== "+" && op !== "-" && op !== "*")) return new Calculation(result, "", "");
+    const bad = width === 32 ? overflow(op, type, a, b, expr) : `${result} != ${expr}`;
+    return new Calculation(result, bad, "overflow");
+}
