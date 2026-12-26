@@ -71,7 +71,7 @@ export class Module {
     constructor(program: Program, profile: Profile) {
         this.decoded = zeros(1);
         this.visited = zeros(rowCount(program.kernels.devices));
-        this.linked = zeros(program.rows.externals.count());
+        this.linked = zeros(rowCount(profile.links) + rowCount(profile.resolved));
         this.bodies = new BodyList(program);
         this.functions = new Tree(profile.budget);
         this.native = new Tree(profile.budget);
@@ -97,8 +97,7 @@ export class Module {
         for (let i: uint32 = 0; i < routine.links.count(); i += 1) {
             const key = routine.links.at(i);
             if (this.linked.at(key) !== 0) continue;
-            const link = this.types.profile.link(key);
-            if (link === null) return limitation("Missing or ambiguous shader link");
+            const link = this.types.profile.definition(key);
             if (link.feature !== "") {
                 if (!this.types.profile.supports(link.feature)) return limitation(concat("Unavailable link feature ", link.feature));
                 appendRow(this.variant.requirements, link.feature);

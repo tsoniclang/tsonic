@@ -7,8 +7,10 @@ import { Restriction } from "./tree.js";
 
 // Validate the exact bytes sent to the provider, including linked native bodies.
 export function validate<V extends Validator>(module: Module, validator: mut<V>, remaining: uint32): Fragment | Restriction {
+    if (rowCount(module.bindings) > module.types.profile.maximumBindings) return limitation("Too many storage bindings");
     for (let i: uint32 = 0; i < rowCount(module.bindings); i += 1) {
         const item = rowAt(module.bindings, i);
+        if (item.minimum > module.types.profile.maximumStorage) return limitation("Storage binding exceeds provider capacity");
         if (item.minimum === 0 || item.minimum % 4 !== 0) return limitation("Unaligned storage binding");
         for (let j: uint32 = 0; j < i; j += 1) {
             const earlier = rowAt(module.bindings, j);

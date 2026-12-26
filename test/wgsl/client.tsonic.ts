@@ -1,13 +1,13 @@
 import { Id } from "@base/identity/id";
 import { Origin, roleWritten } from "@core/storage/origin";
 import { is, type mut, type uint32 } from "@platform/core";
-import { appendRow, createList, rowCount } from "@platform/list";
+import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Node } from "@syntax/nodes/node";
 import { kindInt8, kindUInt16, kindUInt64 } from "@types/domains/domains";
 import { Faults } from "@wgsl/faults";
 import { translate } from "@wgsl/index";
 import { aligned, bytes } from "@wgsl/layout";
-import { Binding, compatible, endOffset, View } from "@wgsl/memory";
+import { Binding, compatible, endOffset, grid, regions, Shape, View } from "@wgsl/memory";
 import { bits, literal, scalar } from "@wgsl/numbers";
 import { print } from "@wgsl/print";
 import { Invalid, Link, Profile, type Validator } from "@wgsl/profile";
@@ -72,9 +72,9 @@ export function links(): boolean {
     let profile = new Profile(64, 0, 1);
     appendRow(profile.links, new Link(1, "first", "", ""));
     appendRow(profile.excluded, "waves");
-    if (profile.link(1) === null || profile.supports("waves")) return false;
+    if (profile.resolve(0, 0, 1) === null || profile.supports("waves")) return false;
     appendRow(profile.links, new Link(1, "second", "", ""));
-    return profile.link(1) === null && profile.link(2) === null;
+    return profile.resolve(0, 0, 1) === null && profile.resolve(0, 0, 2) === null;
 }
 
 class Reject implements Validator {
@@ -86,4 +86,23 @@ class Reject implements Validator {
 export function refuses(request: Request): boolean {
     let validator = new Reject();
     return is<Restriction>(translate(request, validator));
+}
+
+export function packed(): boolean {
+    let views = createList<View>();
+    appendRow(views, new View(1, 2, 258, 260, false));
+    appendRow(views, new View(1, 2, 256, 258, true));
+    const result = regions(1, views, 256, 4);
+    if (result === null || rowCount(result) !== 1) return false;
+    const first = rowAt(result, 0);
+    return first.offset === 256 && first.length === 4 && first.writable;
+}
+
+export function dispatch(): boolean {
+    const shape = new Shape(10, 5, 1);
+    const limit = new Shape(8, 4, 1);
+    const plan = grid(shape, limit);
+    if (plan === null) return false;
+    return plan.threads.x === 2 && plan.threads.y === 1 && plan.groups.x === 5
+        && plan.valid(shape, limit, 2) && !plan.valid(shape, limit, 1);
 }

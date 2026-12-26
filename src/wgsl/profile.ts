@@ -42,7 +42,23 @@ export interface Validator {
     validate(this: mut<this>, source: string): Invalid | null;
 }
 
+// A specialized native definition may call the selected deviceN helpers directly.
+// Its identity includes the closed caller and the operation (shared sites and callbacks).
+export class Resolved implements ImplicitlyCopyable {
+    readonly instance: uint32;
+    readonly operation: uint32;
+    readonly link: Link;
+    constructor(instance: uint32, operation: uint32, link: Link) {
+        this.instance = instance;
+        this.operation = operation;
+        this.link = link;
+    }
+}
+
 export class Profile {
+    resolved: List<Resolved>;
+    maximumBindings: uint32;
+    maximumStorage: uint32;
     links: List<Link>;
     native: List<Native>;
     bindings: List<Binding>;
@@ -53,6 +69,9 @@ export class Profile {
     group: uint32;
     first: uint32;
     constructor(budget: uint32, group: uint32, first: uint32) {
+        this.maximumBindings = 0xffff_ffff;
+        this.maximumStorage = 0xffff_ffff;
+        this.resolved = createList<Resolved>();
         this.links = createList<Link>();
         this.native = createList<Native>();
         this.bindings = createList<Binding>();
@@ -76,14 +95,25 @@ export class Profile {
         }
         return null;
     }
-    link(external: uint32): Link | null {
-        let result: Link | null = null;
+    resolve(instance: uint32, operation: uint32, external: uint32): uint32 | null {
+        let result: uint32 | null = null;
+        for (let i: uint32 = 0; i < rowCount(this.resolved); i += 1) {
+            const item = rowAt(this.resolved, i);
+            if (item.instance !== instance || item.operation !== operation) continue;
+            if (result !== null || item.link.external !== external) return null;
+            result = rowCount(this.links) + i;
+        }
+        if (result !== null) return result;
         for (let i: uint32 = 0; i < rowCount(this.links); i += 1) {
-            const item = rowAt(this.links, i);
-            if (item.external !== external) continue;
+            if (rowAt(this.links, i).external !== external) continue;
             if (result !== null) return null;
-            result = item;
+            result = i;
         }
         return result;
+    }
+
+    definition(index: uint32): Link {
+        const count = rowCount(this.links);
+        return index < count ? rowAt(this.links, index) : rowAt(this.resolved, index - count).link;
     }
 }

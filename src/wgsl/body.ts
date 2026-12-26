@@ -18,7 +18,7 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/operations/transf
 import type { Block } from "../core/storage/block.js";
 import { InputSlot, type Slot } from "../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
-import { replaceRow, rowAt } from "../platform/list.js";
+import { replaceRow, rowAt, rowCount } from "../platform/list.js";
 import type { KernelLaunch } from "../program/rows/kernels.js";
 import { mutablePassing, ownedPassing } from "../types/rows/type-rows.js";
 import type { Profile } from "./profile.js";
@@ -394,10 +394,19 @@ export class Routine {
                 return true;
             }
             site = effect.place;
-            this.links.append(external.position);
-            const link = this.profile.link(external.position);
-            if (link === null) return false;
-            callee = link.symbol;
+            const key = this.profile.resolve(this.instance, id.position, external.position);
+            if (key === null) {
+                this.tree.failure = new Restriction(at, "Missing or ambiguous shader link", "Provide one matching device definition");
+                return false;
+            }
+            if (key < rowCount(this.profile.links)) {
+                if (role === "shared") return false;
+                for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+                    if (device.calls.lookup(id.position, i + 1) !== null) return false;
+                }
+            }
+            this.links.append(key);
+            callee = this.profile.definition(key).symbol;
         }
         const args = this.arguments(id, call, values);
         if (args === null) return false;
