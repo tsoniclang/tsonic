@@ -10,6 +10,7 @@ What `tsonic-rust` adds to the command line of the shared compiler. [Part 21](ht
 | `target` | the class that implements `Target`: which file answers which question | the answers |
 | `describe` | the versions of Rust, the edition and the runtime; the rows of the reader as calls of `Answer` | reading a crate |
 | `links` | the rows of the reader and the functions of native files as links of the backend | which functions are reached |
+| `manifest` | order and content of the Rust fields | JSON quoting and lists |
 | `build` | the line for `cargo` that `build` prints | running it |
 | `create` | the files of `new` | |
 
@@ -92,15 +93,16 @@ case only missing target files are created.
 | Field | Contents |
 | --- | --- |
 | `target`, `program` | `rust`, the name and version of `tsonic-rust` |
+| `profile` | `release`, the profile of the printed Cargo command |
+| `start` | `main.rs`, or `lib.rs` for a library |
+| `exports` | the selected functions, each with its module, name in Tsonic, path in Rust, whether it can fail and whether it gives a task |
 | `rust` | the lowest version of Rust and the edition |
 | `runtime` | the version of `tsonic_runtime` |
-| `start` | `main.rs`, or `lib.rs` for a library |
 | `files` | the files of the output |
-| `exports` | the selected functions, each with its module, name in Tsonic, path in Rust, whether it can fail and whether it gives a task |
 | `packages` | name, version and checksum of each crate that was described, in the order in which they were read |
 | `kernels` | only with device output, the source files, locations, entry and bindings of [part 9](09-kernels.md) |
 
-The shared command reads exports and serializes the manifest. Rust supplies the target data.
+The shared command reads exports and formats JSON strings and lists. Rust supplies the fields in this order. The Node bootstrap uses `smol-toml` to parse Cargo settings in process. The native command uses Rust TOML parsing. Both pass fields to `libraries/cargo` for the version checks.
 
 ## 6. How the command is built
 

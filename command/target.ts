@@ -1,0 +1,75 @@
+// The target `rust`.
+import { Id } from "@base/identity/id";
+import type { InputBytes } from "@platform/input";
+import { rowAt, rowCount } from "@platform/list";
+import type { Entry as ProgramEntry } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import { Output } from "@command/output/output";
+import { Answer } from "@command/project/answer";
+import { Entry, Plan } from "@command/project/plan";
+import { Question } from "@command/project/question";
+import { Fields } from "@command/settings/fields";
+import { Installed, NewFile, Target } from "@command/target";
+import { join } from "node:path";
+import { createOptions, emitRust, selectEntry } from "../src/index";
+import { RustProject } from "../src/project/emission";
+import { RustOptions } from "../src/selection/options";
+import { input } from "../libraries/bytes";
+import { version } from "../libraries/tool";
+import { buildLine } from "./build";
+import { created } from "./create";
+import { describe } from "./describe";
+import { manifestText } from "./manifest";
+import { readExports } from "@command/settings/exports";
+
+export class Rust implements Target {
+    name(): string { return "rust"; }
+    program(): string { return "tsonic-rust " + version(); }
+    ending(): string { return ".rs"; }
+    input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
+    configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void { readExports(own, plan); }
+
+    // Slice 1 handles source-only projects. describe refuses any unresolved import.
+    installed(_folder: string, _application: boolean): Installed[] { return []; }
+
+    describe(this: mut<Rust>, question: Question, answer: mut<Answer>): void { describe(question, answer); }
+
+    emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
+        let options = createOptions();
+        for (const entry of plan.entries) select(program, entry, options, output);
+        output.uses(join(plan.folder, "Cargo.toml"));
+        if (output.refusals.count > 0) return;
+        const emission = emitRust(program, options);
+        const refused = emission.diagnostic;
+        if (refused !== null) {
+            const site = refused.site;
+            if (site === null) output.refuse(refused.code, refused.message);
+            else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
+        }
+        const project: borrow<RustProject | null> = emission.project;
+        if (project !== null) write(project, output, this.program());
+    }
+
+    created(folder: string, library: boolean, output: string): NewFile[] { return created(folder, library, output); }
+}
+
+function write(project: RustProject, output: mut<Output>, program: string): void {
+    for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
+        const file = rowAt(project.files, position);
+        output.text(file.path, file.text);
+    }
+    output.text("manifest.json", manifestText(project.manifest, program));
+    output.next(buildLine());
+}
+
+// The function of the package itself that a caller of the output can use.
+function select(program: Program, entry: Entry, options: mut<RustOptions>, output: mut<Output>): void {
+    for (let position: uint32 = 0; position < program.rows.entries.count(); position += 1) {
+        const row = program.rows.entries.at(new Id<ProgramEntry>(position));
+        const module = program.rows.modules.at(row.root);
+        if (module.packageInstance !== "project" || module.name !== entry.module || row.name !== entry.name) continue;
+        selectEntry(options, position);
+        return;
+    }
+    output.refuse("RUST_EXPORT", `${entry.module} does not export a function ${entry.name} that code of Rust can call.`);
+}

@@ -192,7 +192,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node
       bytes.rules.json        the statements about it
-      cargo.ts                what cargo metadata gives: packages, versions, features, places (not written yet)
+      cargo.ts                what cargo metadata gives: packages, versions, features, places
       describe.ts             the answer to the shared compiler (not written yet)
       document.ts             the items of one crate, as rows (not written yet)
       forms.ts                the form of a type in Tsonic, and its conversion (not written yet)
@@ -203,10 +203,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       links.ts                the function behind each id, and what a call needs (not written yet)
       native.ts               a native file against its declarations (not written yet)
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic (not written yet)
-      tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files (not written yet)
-      tool.mjs                the same functions on Node, only for building (not written yet)
+      tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
+      tool.mjs                the same functions on Node, only for building
       tool.rs                 the same functions in the finished command (not written yet)
-      tool.rules.json         the statements about them (not written yet)
+      tool.rules.json         the statements about them
       signatures.ts           the form of a type of Rust in Tsonic (not written yet)
     compiler/
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
@@ -236,7 +236,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     scripts/                  building with the released compiler
       binaries.mjs            stage the native command and npm platform packages from the launcher table (not written yet)
       build.mjs               builds dist
-      command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic (not written yet)
+      command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project (not written yet)
       native-command.mjs      the finished command as a crate (not written yet)
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler (not written yet)
@@ -244,12 +244,13 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       target.mjs              what the build of the shared compiler has to know about this package
       unicode.mjs             writes unicode.rs from the tables of the shared compiler (not written yet)
     command/
-      build.ts                the build line for an application (not written yet)
-      create.ts               the files of new (not written yet)
-      describe.ts             the answers of the reader as calls of the shared command (not written yet)
+      build.ts                the build line for an application
+      create.ts               the files of new
+      describe.ts             the answers of the reader as calls of the shared command
       links.ts                the links of the reader as calls of the backend (not written yet)
-      main.ts                 tsonic-rust: makes the target and runs the shared command (not written yet)
-      target.ts               the class that implements Target (not written yet)
+      manifest.ts             platform fields in the shared JSON format
+      main.ts                 tsonic-rust: makes the target and runs the shared command
+      target.ts               the class that implements Target
     test/                     part 8, section 1
       architecture/
         structure.test.mjs    this list, the imports of section 2, the length of files
@@ -268,7 +269,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       libraries/
         libraries.test.mjs (not written yet)
       command/
-        command.test.mjs (not written yet)
+        command.test.mjs
         contract.test.mjs (not written yet)
       self/
         self.test.mjs (not written yet)

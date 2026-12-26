@@ -1,0 +1,4 @@
+{
+    "version": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "manifest": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

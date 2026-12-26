@@ -1,0 +1,27 @@
+// Rust fields only. The shared command owns JSON escaping and array formatting.
+import { listed, quoted, texts } from "@command/output/json";
+import { rowAt, rowCount } from "@platform/list";
+import { edition, pinned } from "../libraries/cargo";
+import { version } from "../libraries/tool";
+import { RustManifest } from "../src/project/manifest";
+
+export function manifestText(manifest: RustManifest, program: string): string {
+    let entries: string[] = [];
+    for (let i: uint32 = 0; i < rowCount(manifest.exports); i += 1) {
+        const row = rowAt(manifest.exports, i);
+        const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}`;
+        entries.add(`{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, ${flags} }`);
+    }
+    return `{
+  "target": "rust",
+  "program": ${quoted(program)},
+  "profile": "release",
+  "start": ${quoted(manifest.start ? "main.rs" : "lib.rs")},
+  "exports": ${listed(entries)},
+  "rust": { "version": ${quoted(pinned)}, "edition": ${quoted(edition)} },
+  "runtime": ${quoted(version())},
+  "files": ${texts(manifest.files)},
+  "packages": []
+}
+`;
+}
