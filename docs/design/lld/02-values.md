@@ -91,6 +91,12 @@ zero, subnormals and special values. No spelling round trip through a host
 double. `AggregateConstant` constructs components in order. `FilledConstant`
 zeroes storage and applies its sparse changes in increasing positions. A
 `CallableConstant` uses the selected target, a pattern its text and flags.
+Each reached module constant has one lazily initialized unmanaged cell.
+Use the ordinary projection path from that stable address. Materializing a
+nested fixed array creates separate inner blocks even for zero rows. Apply
+sparse overrides after ending the replaced default row. A verified element
+projection uses `Element` after the checked or proven `Bound`. Runtime
+operations with their own bounds obligations use `At`.
 Share equal constant data when identity and the checked access permit it.
 Never write a decimal literal that the C# compiler would fold differently
 or reject before a runtime branch can be taken.

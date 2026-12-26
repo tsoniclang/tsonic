@@ -44,20 +44,20 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
         const element = program.types.argument(rows.slots.at(source).type, 0);
         const result = new Type(`T${rows.slots.at(slot).type.position}`);
         let pop = new Assign(slot.position, new OptionalElement(source.position, null, result, armTag(program, element)));
-        pop.install = type.textElement;
+        pop.install = type.ownsElements();
         return move(pop);
     }
     let call = new CollectionCall(source.position, "", name);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
         if (value === null) return null;
-        const takes = type.textElement && ((i === 1 && built.same(builtAdd)) || (i === 2 && built.same(builtInsert)));
+        const takes = type.ownsElements() && ((i === 1 && built.same(builtAdd)) || (i === 2 && built.same(builtInsert)));
         if ((takes || (i === 2 && built.same(builtAppendOwned))) && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));
     }
     const result = row.result;
     let assign = new Assign(result === null ? null : result.position, move(call));
-    assign.install = type.textElement && built.same(builtRemove);
+    assign.install = type.ownsElements() && built.same(builtRemove);
     return move(assign);
 }
 

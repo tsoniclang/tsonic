@@ -3,7 +3,7 @@ using System;
 namespace Tsonic.Generated;
 
 // The policy owns copying and release. Growth moves the existing element claims.
-internal unsafe struct ListBlock<T, Policy> where T : unmanaged where Policy : struct, Items<T>
+internal unsafe struct ListBlock<T, Policy> : NestedBlock<ListBlock<T, Policy>> where T : unmanaged where Policy : struct, Items<T>
 {
     private T* data;
     private uint count;
@@ -11,6 +11,35 @@ internal unsafe struct ListBlock<T, Policy> where T : unmanaged where Policy : s
 
     internal static ListBlock<T, Policy> Create(uint size) =>
         new() { data = Allocation.Create<T>(size), count = size, capacity = size };
+
+    internal static ListBlock<T, Policy> Filled(uint size, T seed)
+    {
+        var result = Create(size);
+        try
+        {
+            for (uint i = 0; i < size; ++i) result.data[i] = Policy.Copy(seed);
+            return result;
+        }
+        finally { Policy.End(ref seed); }
+    }
+
+    // Used for independent zero rows. The language grants no implicit list copy.
+    public static ListBlock<T, Policy> Duplicate(ListBlock<T, Policy> source)
+    {
+        var result = Create(source.count);
+        for (uint i = 0; i < source.count; ++i) result.data[i] = Policy.Copy(source.data[i]);
+        return result;
+    }
+
+    public static void Release(ref ListBlock<T, Policy> source) => source.End();
+
+    // Sparse changes can replace a complete default row.
+    internal ListBlock<T, Policy> Initial(uint index, T value)
+    {
+        if (Policy.Releases) Policy.End(ref data[index]);
+        data[index] = value;
+        return this;
+    }
 
     internal ListBlock<T, Policy> Take()
     {
@@ -37,6 +66,9 @@ internal unsafe struct ListBlock<T, Policy> where T : unmanaged where Policy : s
     internal readonly Slice<T> Part(uint start) => Part().Part(start);
     internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
     internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
+
+    // The Core Bound has run, or the index is statically valid.
+    internal readonly ref T Element(uint index) => ref data[index];
 
     internal readonly ref T At(uint index)
     {

@@ -11,9 +11,9 @@ import { Member, Reference } from "../../tree/expression.js";
 export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Reference | null {
     const place = rows.places.at(id);
     const root = place.root;
-    if (!is<Id<Slot>>(root)) return null;
     let value = new Reference(root.position);
-    let type = rows.slots.at(root).type;
+    value.constant = !is<Id<Slot>>(root);
+    let type = is<Id<Slot>>(root) ? rows.slots.at(root).type : program.rows.moduleConstants.at(root).type;
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
         const step = rows.steps.at(rows.pool.at(place.steps, i));
         if (is<TargetStep>(step)) {

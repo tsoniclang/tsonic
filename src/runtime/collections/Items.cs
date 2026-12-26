@@ -18,3 +18,16 @@ internal readonly struct PlainItems<T> : Items<T> where T : unmanaged
     public static T Copy(T value) => value;
     public static void End(ref T value) {}
 }
+
+internal interface NestedBlock<T> where T : unmanaged
+{
+    static abstract T Duplicate(T value);
+    static abstract void Release(ref T value);
+}
+
+internal readonly struct NestedItems<T> : Items<T> where T : unmanaged, NestedBlock<T>
+{
+    public static bool Releases => true;
+    public static T Copy(T value) => T.Duplicate(value);
+    public static void End(ref T value) => T.Release(ref value);
+}

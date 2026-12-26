@@ -56,12 +56,12 @@ export function unpackList(program: Program, rows: BodyRows, row: UnpackList, ro
             let at = new CollectionCall(slot, "", "TakeAt");
             at.arguments.add(new Literal(new Type("uint"), 0, named.position));
             let take = new Assign(target, move(at));
-            take.install = form.textElement;
+            take.install = form.ownsElements();
             routine.statements.add(move(take));
         } else {
             const result = routine.slots[target].type;
             let get = new Assign(target, new OptionalElement(slot, named.position, result, armTag(program, element)));
-            get.install = form.textElement;
+            get.install = form.ownsElements();
             routine.statements.add(move(get));
         }
     }

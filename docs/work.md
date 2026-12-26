@@ -32,12 +32,12 @@ A refusal is temporary. A successful source check does not close a row.
 
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
-| 2 | Filled, projected and nested aggregate constants, including fixed arrays | 2 |
+| 2 | Constants containing owned object fields and loans of anonymous aggregate literals | 2 |
 | 2 | Nested owners and cyclic class graphs, including large values | 3 |
 | 3 | Recursive or throwing cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 3 | Widened loans, common projections of union arms, conversion between retained variants | 3 |
 | 3 | Loans and element views inside aggregates that also own native storage | 3 |
-| 4 | Lists and fixed arrays of non-scalar elements beyond text, including elements with user hooks | 4 |
+| 4 | Lists and fixed arrays of non-scalar elements beyond text and nested sequences, including elements with user hooks | 4 |
 | 4 | Maps with values beyond scalars and text, including lent lookup and throwing cleanup on replacement | 4 |
 | 5 | External function values, owned captures with user hooks, managed captures and throwing environments | 5 |
 | 5 | Interface payloads with release actions, consuming receivers, returned interface loans, slice deliveries and implicit iteration | 5 |

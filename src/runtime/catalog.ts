@@ -1,4 +1,4 @@
-import { Environment, CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { Aggregate, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -78,6 +78,10 @@ export class Runtime {
     }
 
     private operand(this: mut<Runtime>, item: Operand): void {
+        if (is<Aggregate>(item)) {
+            this.type(item.type);
+            for (const child of item.items) this.operand(child);
+        }
         if (is<TextLiteral>(item)) {
             this.text = true;
             this.literals.set(item.id, item.value);
@@ -86,6 +90,7 @@ export class Runtime {
     }
 
     private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<Aggregate>(value)) this.operand(value);
         if (is<Environment>(value)) {
             this.bindings = true;
             for (const field of value.captures) if (field.loan) this.addresses = true;
@@ -119,6 +124,11 @@ export class Runtime {
     }
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
+        for (const data of tree.constants) {
+            this.objects = true;
+            this.type(data.type);
+            this.operand(data.value);
+        }
         for (const type of types) for (const field of type.fields) this.type(field);
         for (const method of tree.methods) {
             this.type(method.result);

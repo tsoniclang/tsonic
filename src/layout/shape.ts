@@ -39,16 +39,19 @@ export function storage(program: Program, type: TypeId): boolean {
 export function sequenceType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
-    const part = plainType(program.types.kind(program.types.argument(type, 0)));
+    const element = program.types.argument(type, 0);
+    const item = program.types.kind(element);
+    const part = blockKind(item) ? sequenceType(program, element) : plainType(item);
     if (part === null || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
     const text = part.keyword === "Text";
-    const policy = text ? "TextItems" : `PlainItems<${part.keyword}>`;
+    const policy = part.block ? `NestedItems<${part.keyword}>` : text ? "TextItems" : `PlainItems<${part.keyword}>`;
     let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy}>`);
-    result.textElement = text;
+    result.textElement = text || part.textElement;
+    result.nestedElement = part.block;
     result.block = !view;
     result.view = view;
-    result.smallElement = part.small();
+    result.smallElement = part.small() || part.smallElement;
     return result;
 }
 

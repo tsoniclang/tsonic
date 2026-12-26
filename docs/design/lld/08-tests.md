@@ -173,6 +173,19 @@ the alternatives in the trials and earlier generated code. Keep
 interoperation and setup costs visible. Never infer speed on an untested
 machine or approve a storage policy from one run.
 
+## Cost against handwritten C#
+
+Include the paired suite in the first test round. Each function has a
+Tsonic implementation and a handwritten C# implementation with the same
+inputs, checks, failure behavior and observed result. Target a median time
+ratio (generated / handwritten) of at most 1.10. A case may specify up to
+1.50 only with its reason beside the limit. A result above the applicable
+limit is a defect. Preserve correctness, specification conformance and
+readability. Account for temporary owners and inspect the emitted hot loop.
+A checked read requires one comparison and one read. Keep the Core `Bound`
+at its original point. Access the proven element directly without another
+test, zero-filled temporary or pointer to such a temporary.
+
 ## Bootstrap during construction
 
 `npm run check` assembles the command with the shared portable inputs and

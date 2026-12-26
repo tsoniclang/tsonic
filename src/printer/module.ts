@@ -1,3 +1,4 @@
+import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
 import { IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
@@ -44,6 +45,14 @@ function method(lines: mut<string[]>, row: Routine): void {
 
 export function printModule(tree: Tree): string {
     let lines: string[] = ["namespace Tsonic.Generated;", "internal static class M0", "{"];
+    for (const item of tree.constants) {
+        const type = typeName(item.type);
+        lines.add(`    private static class C${item.id}`);
+        lines.add("    {");
+        lines.add(`        internal static readonly Owner<${type}> Storage = Owner<${type}>.Create();`);
+        lines.add(`        static C${item.id}() { Storage.Data = ${operand(item.value)}; }`);
+        lines.add("    }");
+    }
     for (const row of tree.dispatches) dispatch(lines, row);
     for (const row of tree.methods) method(lines, row);
     lines.add("}");

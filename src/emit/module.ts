@@ -1,3 +1,4 @@
+import { constants } from "./values/constant.js";
 import { Alternatives } from "../layout/view.js";
 import { kindInterface } from "@types/domains/domains";
 import { dispatch } from "./types/dispatch.js";
@@ -61,6 +62,8 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
 
 export function emitModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
+    const badData = constants(program, reach, layout, tree);
+    if (badData !== null) return badData;
     const choices = new Alternatives(program, reach);
     const bodies = new BodyList(program);
     for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {

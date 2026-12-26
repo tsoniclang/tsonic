@@ -22,6 +22,9 @@ internal readonly unsafe struct Slice<T> where T : unmanaged
 
     internal uint Count() => count;
 
+    // The Core Bound has run, or the index is statically valid.
+    internal ref T Element(uint index) => ref data[index];
+
     internal ref T At(uint index)
     {
         Bounds.Check(index, count);

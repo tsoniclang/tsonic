@@ -390,3 +390,26 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("constant projections preserve sparse changes and zero rows are independent", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp constants "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function filled(): int32[7] {
+    let result = new int32[7]();
+    result[3] = 8;
+    return move(result);
+}
+const data: int32[7] = filled();
+const names: string[2] = ["left", "right"];
+function at(i: uint32): int32 { return data[i]; }
+export function main(): void {
+    let rows = new int32[2][3]();
+    rows[0][2] = 11;
+    while (at(3) !== 8 || at(6) !== 0 || names[1] !== "right" || rows[1][2] !== 0) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

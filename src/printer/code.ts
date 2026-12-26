@@ -6,6 +6,16 @@ import { numberText } from "./numbers.js";
 export function operand(value: Operand): string {
     if (is<TextLiteral>(value)) return `Data.S${value.id}`;
     if (is<Aggregate>(value)) {
+        const extent = value.extent;
+        if (extent !== null) {
+            const init = value.fill ? `Filled(${extent}U, ${operand(value.items[0])})` : `Create(${extent}U)`;
+            let parts: string[] = [`${value.type.keyword}.${init}`];
+            const start: uint32 = value.fill ? 1 : 0;
+            for (let i: uint32 = 0; i < value.indices.count; i += 1) {
+                parts.add(`.Initial(${value.indices[i]}U, ${operand(value.items[i + start])})`);
+            }
+            return parts.join("");
+        }
         const tag = value.tag;
         if (tag !== null) return tagged(value.type, tag, operand(value.items[0]));
         let items: string[] = [];
@@ -13,12 +23,12 @@ export function operand(value: Operand): string {
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) return numberText(value);
-    let name = `v${value.slot}`;
+    let name = value.constant ? `C${value.slot}.Storage.Data` : `v${value.slot}`;
     for (const member of value.fields) {
         const index = member.index;
         if (index !== null) {
             if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(v${index})`;
-            else name += member.name === "variable" ? `.At(v${index})` : `.At(${index}U)`;
+            else name += member.name === "variable" ? `.Element(v${index})` : `.Element(${index}U)`;
             continue;
         }
         name += "." + member.name;

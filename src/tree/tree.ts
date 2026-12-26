@@ -1,3 +1,4 @@
+import type { Operand } from "./expression.js";
 import type { Routine, Variable } from "./routine.js";
 import type { Type } from "./type.js";
 
@@ -32,8 +33,20 @@ export class Dispatch {
     }
 }
 
+export class Data {
+    readonly id: uint32;
+    readonly type: Type;
+    readonly value: Operand;
+    constructor(id: uint32, type: Type, value: owned<Operand>) {
+        this.id = id;
+        this.type = type;
+        this.value = move(value);
+    }
+}
+
 export class Tree {
+    constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
-    constructor() { this.methods = []; this.dispatches = []; }
+    constructor() { this.constants = []; this.methods = []; this.dispatches = []; }
 }

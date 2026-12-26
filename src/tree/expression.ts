@@ -14,12 +14,13 @@ export class Member implements ImplicitlyCopyable {
 }
 
 export class Reference {
+    constant: boolean;
     readonly slot: uint32;
     fields: Member[];
     address: boolean;
     take: boolean;
     retain: boolean;
-    constructor(slot: uint32) { this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
+    constructor(slot: uint32) { this.constant = false; this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
 }
 
 export class Literal implements ImplicitlyCopyable {
@@ -138,11 +139,17 @@ export class Failure implements ImplicitlyCopyable {
 }
 
 export class Aggregate {
+    fill: boolean;
+    extent: uint32 | null;
+    indices: uint32[];
     readonly type: Type;
     tag: uint32 | null;
     items: Operand[];
     constructor(type: Type) {
         this.type = type;
+        this.indices = [];
+        this.fill = false;
+        this.extent = null;
         this.tag = null;
         this.items = [];
     }

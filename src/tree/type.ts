@@ -4,7 +4,9 @@ export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
     block: boolean;
     view: boolean;
+    nestedElement: boolean;
     textElement: boolean;
+    ownsElements(): boolean { return this.textElement || this.nestedElement; }
     smallElement: boolean;
     handle: string;
     cross: boolean;
@@ -25,6 +27,7 @@ export class Type implements ImplicitlyCopyable {
         this.block = false;
         this.view = false;
         this.textElement = false;
+        this.nestedElement = false;
         this.smallElement = false;
         this.indirect = false;
         this.address = false;
