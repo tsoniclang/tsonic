@@ -175,6 +175,7 @@ this list against the checkout in both directions.
         catalog.ts
         collections/
           Entries.cs
+          Items.cs
           List.cs
           Map.cs
           TextKey.cs
@@ -204,6 +205,7 @@ this list against the checkout in both directions.
           Encoding.cs
           Format.cs
           Parse.cs
+          Parts.cs
           Pattern.cs (not written yet)
           PatternCreate.cs (not written yet)
           PatternMatches.cs (not written yet)

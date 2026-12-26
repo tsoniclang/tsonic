@@ -236,3 +236,21 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("text list range copies survive shrinking and moving the source", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp split "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    let parts = " x::😀:: ".trim().split("::");
+    const joined = parts.join(",");
+    const last = parts.pop();
+    parts.resize(1, "");
+    const first = parts.remove(0);
+    while (first !== "x" || joined !== "x,😀," || last !== "" || parts.count !== 0) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

@@ -35,23 +35,30 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
     const name = method(built);
     if (name === null || row.inputs.count === 0) return null;
     const source = rows.taken.at(rows.pool.at(row.inputs, 0));
-    if (!is<Id<Slot>>(source) || sequenceType(program, rows.slots.at(source).type) === null) return null;
+    if (!is<Id<Slot>>(source)) return null;
+    const type = sequenceType(program, rows.slots.at(source).type);
+    if (type === null) return null;
     if (built.same(builtPop)) {
         const slot = row.result;
         if (slot === null) return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
         const element = program.types.argument(rows.slots.at(source).type, 0);
         const result = new Type(`T${rows.slots.at(slot).type.position}`);
-        return new Assign(slot.position, new OptionalElement(source.position, null, result, armTag(program, element)));
+        let pop = new Assign(slot.position, new OptionalElement(source.position, null, result, armTag(program, element)));
+        pop.install = type.textElement;
+        return move(pop);
     }
     let call = new CollectionCall(source.position, "", name);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
         if (value === null) return null;
-        if (i === 2 && built.same(builtAppendOwned) && is<Reference>(value)) value.take = true;
+        const takes = type.textElement && ((i === 1 && built.same(builtAdd)) || (i === 2 && built.same(builtInsert)));
+        if ((takes || (i === 2 && built.same(builtAppendOwned))) && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));
     }
     const result = row.result;
-    return new Assign(result === null ? null : result.position, move(call));
+    let assign = new Assign(result === null ? null : result.position, move(call));
+    assign.install = type.textElement && built.same(builtRemove);
+    return move(assign);
 }
 
 export function bound(program: Program, rows: BodyRows, row: Bound): Assign | null {

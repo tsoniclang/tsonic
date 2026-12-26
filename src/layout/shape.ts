@@ -39,9 +39,12 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
     const part = plainType(program.types.kind(program.types.argument(type, 0)));
-    if (part === null || part.storage() || part.keyword === "Fault" || part.keyword === "void") return null;
+    if (part === null || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
-    let result = new Type(`${view ? "Slice" : "ListBlock"}<${part.keyword}>`);
+    const text = part.keyword === "Text";
+    const policy = text ? "TextItems" : `PlainItems<${part.keyword}>`;
+    let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy}>`);
+    result.textElement = text;
     result.block = !view;
     result.view = view;
     result.smallElement = part.small();

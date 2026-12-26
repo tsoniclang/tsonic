@@ -30,9 +30,9 @@ internal unsafe partial struct Text
         return result;
     }
 
-    internal static ListBlock<byte> ToBytes(Text source)
+    internal static ListBlock<byte, PlainItems<byte>> ToBytes(Text source)
     {
-        var bytes = ListBlock<byte>.Create(ByteCount(source));
+        var bytes = ListBlock<byte, PlainItems<byte>>.Create(ByteCount(source));
         uint next = 0;
         for (uint i = 0; i < source.units;)
         {

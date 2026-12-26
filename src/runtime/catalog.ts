@@ -9,6 +9,7 @@ export class Runtime {
     parse: boolean;
     format: boolean;
     tables: boolean;
+    textItems: boolean;
     textKey: boolean;
     encoding: boolean;
     positions: boolean;
@@ -26,6 +27,7 @@ export class Runtime {
         this.parse = false;
         this.format = false;
         this.tables = false;
+        this.textItems = false;
         this.textKey = false;
         this.encoding = false;
         this.positions = false;
@@ -46,6 +48,10 @@ export class Runtime {
         }
         if (type.keyword === "Text") this.text = true;
         if (type.table) this.tables = true;
+        if (type.textElement) {
+            this.textItems = true;
+            this.text = true;
+        }
         if (type.textKey) {
             this.textKey = true;
             this.text = true;

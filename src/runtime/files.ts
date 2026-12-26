@@ -29,6 +29,8 @@ export function runtimeFiles(used: Runtime): string[] {
         if (used.textKey) files.add("collections/TextKey.cs");
     }
     if (used.collections) {
+        if (used.textItems) files.add("text/Parts.cs");
+        files.add("collections/Items.cs");
         files.add("collections/List.cs");
         files.add("collections/Slice.cs");
     }

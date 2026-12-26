@@ -2,30 +2,31 @@ using System;
 
 namespace Tsonic.Generated;
 
-// This specialization has no per-element cleanup. No CLR array or signed length.
-internal unsafe struct ListBlock<T> where T : unmanaged
+// The policy owns copying and release. Growth moves the existing element claims.
+internal unsafe struct ListBlock<T, Policy> where T : unmanaged where Policy : struct, Items<T>
 {
     private T* data;
     private uint count;
     private uint capacity;
 
-    internal static ListBlock<T> Create(uint size) =>
+    internal static ListBlock<T, Policy> Create(uint size) =>
         new() { data = Allocation.Create<T>(size), count = size, capacity = size };
 
-    internal ListBlock<T> Take()
+    internal ListBlock<T, Policy> Take()
     {
-        ListBlock<T> result = this;
+        ListBlock<T, Policy> result = this;
         this = default;
         return result;
     }
 
     internal void End()
     {
+        Clear();
         Allocation.Free(data);
         this = default;
     }
 
-    internal void Set(ListBlock<T> next)
+    internal void Set(ListBlock<T, Policy> next)
     {
         End();
         this = next;
@@ -41,6 +42,14 @@ internal unsafe struct ListBlock<T> where T : unmanaged
     {
         Bounds.Check(index, count);
         return ref data[index];
+    }
+
+    internal T TakeAt(uint index)
+    {
+        ref T slot = ref At(index);
+        T result = slot;
+        slot = default;
+        return result;
     }
 
     internal void Reserve(uint size)
@@ -69,7 +78,11 @@ internal unsafe struct ListBlock<T> where T : unmanaged
 
     internal void Insert(uint index, T value)
     {
-        if (index > count) throw new Fault(Messages.Bounds);
+        if (index > count)
+        {
+            Policy.End(ref value);
+            throw new Fault(Messages.Bounds);
+        }
         Grow();
         for (uint i = count; i > index; --i) data[i] = data[i - 1];
         data[index] = value;
@@ -88,16 +101,17 @@ internal unsafe struct ListBlock<T> where T : unmanaged
     internal void Resize(uint size, T value)
     {
         Reserve(size);
-        for (uint i = count; i < size; ++i) data[i] = value;
+        if (Policy.Releases) while (count > size) Policy.End(ref data[--count]);
+        for (uint i = count; i < size; ++i) data[i] = Policy.Copy(value);
         count = size;
     }
 
     internal void DiscardLast()
     {
-        if (count != 0) --count;
+        if (count != 0) Policy.End(ref data[--count]);
     }
 
-    internal void Range(in ListBlock<T> source, uint first, uint end)
+    internal void Range(in ListBlock<T, Policy> source, uint first, uint end)
     {
         uint limit = Math.Min(end, source.count);
         if (first < limit) Append(0, source.Part(first, limit));
@@ -105,17 +119,27 @@ internal unsafe struct ListBlock<T> where T : unmanaged
 
     internal void Append(uint remaining, Slice<T> source)
     {
+        Extend(remaining, source, false);
+    }
+
+    private void Extend(uint remaining, Slice<T> source, bool owned)
+    {
         ulong needed = (ulong)count + source.Count() + remaining;
         if (needed > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         Reserve((uint)needed);
-        for (uint i = 0; i < source.Count(); ++i) data[count++] = source.At(i);
+        for (uint i = 0; i < source.Count(); ++i) data[count++] = owned ? source.At(i) : Policy.Copy(source.At(i));
     }
 
-    internal void AppendOwned(uint remaining, ListBlock<T> source)
+    internal void AppendOwned(uint remaining, ListBlock<T, Policy> source)
     {
-        try { Append(remaining, source.Part()); }
-        finally { source.End(); }
+        Extend(remaining, source.Part(), true);
+        source.count = 0;
+        source.End();
     }
 
-    internal void Clear() => count = 0;
+    internal void Clear()
+    {
+        if (Policy.Releases) while (count != 0) Policy.End(ref data[--count]);
+        else count = 0;
+    }
 }

@@ -162,7 +162,11 @@ from the physical absence of GC references.
 
 ## 5. Arrays, lists and slices
 
-The initial scalar specialization uses ListBlock<T> for both dynamic
+The initial specialization uses ListBlock<T, Policy>. PlainItems has
+no release cost. TextItems retains a text on copy and ends it on release.
+Append transfers an owned block’s elements without retaining them. A
+destructuring pattern empties a transferred position before ending the
+source block. The same block representation serves both dynamic
 and fixed lengths. A fixed length is set at creation and only the
 operations selected by the shared compiler are accessible. The small
 inline form below remains a later optimization. Slice<T> always holds

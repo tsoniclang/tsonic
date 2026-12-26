@@ -57,14 +57,14 @@ static class Probe {
 });
 
 test("reserve preserves items and exchange checks both indexes before mutation", () => {
-    run(["storage/Allocation.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
 class Probe
 {
     static void Main()
     {
-        ListBlock<int> list = default;
+        ListBlock<int, PlainItems<int>> list = default;
         list.Add(3);
         list.Insert(0, 4);
         list.Reserve(1024);
@@ -84,7 +84,7 @@ class Probe
 
 test("positions keep the original text and reject invalid boundaries and UTF-8", () => {
     run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Position.cs",
-        "text/Format.cs", "numbers/NumberText.cs", "text/Encoding.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+        "text/Format.cs", "numbers/NumberText.cs", "text/Encoding.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages {
     internal const string Bounds = "index", Order = "order", Foreign = "foreign", Separator = "separator";

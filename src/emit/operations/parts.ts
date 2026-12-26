@@ -48,12 +48,16 @@ export function unpackList(program: Program, rows: BodyRows, row: UnpackList, ro
         start = named.position + 1;
         const target = named.slot.position;
         if (count === null || rows.slots.at(named.slot).type.same(element)) {
-            let at = new CollectionCall(slot, "", "At");
+            let at = new CollectionCall(slot, "", "TakeAt");
             at.arguments.add(new Literal(new Type("uint"), 0, named.position));
-            routine.statements.add(new Assign(target, move(at)));
+            let take = new Assign(target, move(at));
+            take.install = form.textElement;
+            routine.statements.add(move(take));
         } else {
             const result = routine.slots[target].type;
-            routine.statements.add(new Assign(target, new OptionalElement(slot, named.position, result, armTag(program, element))));
+            let get = new Assign(target, new OptionalElement(slot, named.position, result, armTag(program, element)));
+            get.install = form.textElement;
+            routine.statements.add(move(get));
         }
     }
     if (skipped !== null) range(skipped.position, slot, start, tail === null ? 4294967295 : row.width, routine);

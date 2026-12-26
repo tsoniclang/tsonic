@@ -36,7 +36,7 @@ export function expression(value: Expression): string {
         const source = `v${value.source}`;
         const index = value.index;
         const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
-        const name = index === null ? "Remove" : "At";
+        const name = index === null ? "Remove" : "TakeAt";
         const present = tagged(value.type, value.tag, `${source}.${name}(${at})`);
         return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
     }

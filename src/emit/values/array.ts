@@ -20,8 +20,9 @@ export function array(program: Program, rows: BodyRows, row: ArrayBuild | ArrayF
     routine.statements.add(move(init));
     if (is<ArrayBuild>(row)) {
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
-            const value = whole(program, rows.taken.at(rows.pool.at(row.elements, i)));
+            let value = whole(program, rows.taken.at(rows.pool.at(row.elements, i)));
             if (value === null) return false;
+            if (type.textElement && is<Reference>(value)) value.take = true;
             let place = new Reference(row.result.position);
             let index = new Member("literal", null);
             index.index = i;
