@@ -27,7 +27,7 @@ For Rust, native first means:
 
 **Build host.** Node 26.13.1 on Linux x64 builds the initial compiler. The finished native command runs without Node.
 
-**Version.** Rust 1.98.1, edition 2024. Rust promises that a later stable compiler accepts the same source, so the output is built with this version or a later one. The tests run with the pinned version. The reader of crates depends on the number of a format that changes ([part 6](lld/06-libraries.md#3-reading)), so it accepts only the versions that it knows. The output uses no unstable feature. The one unstable option is in the reader and never in a build of a program.
+**Version.** Rust 1.98.1, edition 2024. Rust promises that a later stable compiler accepts the same source, so the output is built with this version or a later one. The tests run with the pinned version. The reader of crates depends on the number of a format that changes ([part 6](lld/06-libraries.md#3-reading)), so it accepts only the versions that it knows. The output uses no unstable feature. It is a part of the crate of the user and so has the edition of their manifest. Another edition than 2024 is refused with RUST_VERSION before anything is written: the editions differ in when a temporary value ends, and the output has one form. The one unstable option is in the reader and never in a build of a program.
 
 The language is described in the [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/README.md) of the shared compiler. "Part 14 of the specification" is its low-level design with this number, and "part 4" alone is a part of this design. Ids such as R9 are rows of the [measurements](measurements.md).
 
@@ -89,7 +89,7 @@ When a file changes its owner, one representative operation is followed through 
 | a loan for reading of a number | the value | nobody can change the place meanwhile, and a number has no address that a program can see | [3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets) |
 | any other loan in a variable, a field, a capture, a result | `*const T`, `*mut T` | The borrow checker refuses 7 of 13 programs that are proved (R1). A reference that is kept would promise what the language does not. Raw pointers cost the same (R3). | [3](lld/03-loans-and-releases.md#2-the-forms-of-a-loan) |
 | errors | `Result<T, Failure>` with the failure in a block | 17 ns when it fails, against 1,728 ns for a panic (R6) | [4](lld/04-functions.md#11-errors) |
-| a panic of a library | the program ends | part 14 of the specification | [5](lld/05-tasks-and-threads.md#11-an-entry-that-waits) |
+| a panic of a library | the program ends, with every profile: a guard around each call into a crate | Part 14 of the specification says so. The guard costs nothing (R22). | [6](lld/06-libraries.md#7-links-and-calls) |
 | async functions | `async fn` of Rust | native. A call that is awaited at once needs no block. 22 ns for a wait through 12 levels (R8). | [5](lld/05-tasks-and-threads.md) |
 | generators | an async block that is asked for the next item | `gen` blocks of Rust are not stable. The optimizer removes the block completely in a loop (R10). | [5](lld/05-tasks-and-threads.md#7-sequences) |
 | constants of numbers and texts, also in classes, arrays and unions | `const` and `static` | native | [2](lld/02-values.md#11-constants) |
@@ -141,7 +141,7 @@ A refusal has a code, a message and, where a source caused it, a site. The comma
 | --- | --- | --- |
 | RUST_LINK | an external operation has no link or two, a crate has changed, a native file does not have the declared function, or a type lacks a trait that a parameter of a library needs | `libraries/native`, `selection/links` |
 | RUST_EXPORT | the selected functions are none, or two have one name in one module | `selection/exports` |
-| RUST_VERSION | there is no Rust, it is older than the pinned one, its format of signatures is not known, or `tsonic_runtime` has another version than the command | `command/describe` |
+| RUST_VERSION | there is no Rust, it is older than the pinned one, its format of signatures is not known, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
 | RUST_UNSUPPORTED | something that this target does not have yet. No finished version uses it. | `Refusal` of the shared compiler |
 
 **Limits of the platform**

@@ -68,6 +68,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           shared.rs             Shared and Weak
         storage/              addresses and representation
           function.rs           function values
+          guard.rs              a call into a crate, whose panic ends the program
           place.rs              the address inside of an Option, elements without a second check, taking and filling a place
           space.rs              a variable that Rust does not follow
           unknown.rs            values of a library without a type
@@ -190,6 +191,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
       cargo.ts                what cargo metadata gives: packages, versions, features, places
       describe.ts             the answer to the shared compiler
       document.ts             the items of one crate, as rows
+      forms.ts                the form of a type in Tsonic, and its conversion
       functions.ts            what a function, a method or a constructor of Rust is in Tsonic
       homes.ts                the public path, the names and the ids of the declarations
       json.ts                 the form in which cargo and rustdoc answer
@@ -267,6 +269,18 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
       cost.test.mjs
       cost/
       support/
+        adapter.mjs           entries and links of the shared tests
+        boundary/             native operations of the shared cases, in Rust
+        build.mjs             cargo and rustc with limits
+        client.mjs            clients of installed libraries
+        command.mjs           the command, built once
+        emission.mjs          every accepted case with its output
+        handbook.mjs          examples of the handbook
+        heap.rs               the allocator that counts
+        join.mjs              many cases as one crate
+        miri.mjs              runs in Miri
+        patterns.mjs          patterns and what Node finds
+        program.mjs           compiles the sources of a folder
 
 A file is split by its subjects and not at a number of lines. `unicode.rs` is generated and has its data in few long rows.
 
@@ -364,7 +378,8 @@ One `Tree` for each output module: rows that refer to each other by position, li
 | `fault` | `Failure`: text, place in the source, mark of a close; the functions that raise the failures of the language | `text` for its text |
 | `place` | `inside` for an `Option`; `at` and `at_mut` for an element that is checked already; `take`, `fill` and `exchange` for a place that Rust does not follow | |
 | `space` | `Space`: storage of a variable that is empty on some ways | |
-| `function` | `Function`, `Code`: a function value | `fault` |
+| `function` | `Function`, `Code`: a function value; `Held`: one that a crate owns | `fault` |
+| `guard` | `native`: a call into a crate, whose panic ends the program; `Sent`: a value whose way to another thread is proved | |
 | `unknown` | `Unknown` and its questions | `text` |
 | `number` | conversions with a check, checked arithmetic, powers, shifts | `fault` |
 | `number_text` | floats as text, `parse` | `text` |
@@ -416,7 +431,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 
 - **What is emitted** is what `Reach` finds from the exports. A function that nobody needs has no link and no text. A type has a struct if a function names it, also only as its result.
 - **An application** exports only `main`. Everything about its start is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
-- **A library as output** is a crate with `lib.rs`. For each exported function it has a function without `unsafe`, under the same name, whose inputs are `&T`, `&mut T` or `T`. A result that is a loan becomes `&'a T` with the lifetime of the input that `origins` names. A result with a planned release comes as `Owned<T>` of the runtime, which has `release()` and otherwise releases when it is dropped, and ends the program if this release fails, because `Drop` cannot give an error. An async function gives a future for the loop of the runtime.
+- **A library as output** is a crate with `lib.rs`. For each exported function it has a function without `unsafe`, under the same name, whose inputs are `&T`, `&mut T` or `T`. A result that is a loan becomes `&'a T` with the lifetime of the input that `origins` names. A result with a planned release comes as `Owned<T>` of the runtime, which has `release()` and otherwise releases when it is dropped. `Drop` cannot give an error, so an error of this release goes to `unhandled` and ends the program if no hook accepts it. An async function gives a future for the loop of the runtime, and a function from which a task can be started gives a `Result` with the failure of a thread without a loop ([part 5](05-tasks-and-threads.md#5-the-loop-of-a-thread)).
 - **Files for a target** (`name.rust.ts`), private modules (`internal`), ambient modules and installed Tsonic packages are finished in the shared compiler and its command. `Program` has only the module that is in force. The key of a module says which file it came from, and `site` gives that file for a message. The path of the output has the logical name, without `.rust`.
 - **A link** has the path of the function in its crate, a conversion for each input and the result, and what the call needs ([part 6](06-libraries.md#7-links-and-calls)).
 
@@ -455,6 +470,8 @@ Every step before `emit` is finished for the whole program first. If one of them
     [profile.release]
     panic = "abort"
 
+`edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The line `panic` makes the program smaller. Nothing depends on it, because the output ends the program itself at a panic of a crate ([part 6](06-libraries.md#7-links-and-calls)).
+
 `cargo add`, `cargo update`, `cargo build` and an editor work in the root as in every project of Rust. The versions, the profile, the features and `Cargo.lock` are where Rust has them, and nothing is copied from one manifest into another. `cargo metadata` reads this file before the output exists (R20). This is rule B3 of part 13, and the same form as on JavaScript, where `package.json` in the root belongs to the output in `out/js`. A library as output has `[lib]` with `path = "out/rust/lib.rs"`.
 
 **`main.rs`:**
@@ -471,7 +488,7 @@ Every step before `emit` is finished for the whole program first. If one of them
     }
 
 - **Native files of the package itself** are modules of the same crate and compiled in place with `#[path]` (rule B2). They can use every crate of `Cargo.toml`.
-- **Native files of an installed library** are modules of the crate of that library, which its own `lib.rs` names. The output calls `node_rust::fs_file::open`. So Cargo resolves what a library needs, and a program does not have to know it ([part 6](06-libraries.md#8-native-files)).
+- **Native files of an installed library** are modules of the crate of that library, which its own `src/native.rs` names. The output calls `node_rust::fs_file::open`. So Cargo resolves what a library needs, and a program does not have to know it ([part 6](06-libraries.md#8-native-files)).
 - **`tsonic_types.rs`.** A closed record or union is one type in the whole program, so it has one definition in a place that every module can import. Modules of one crate can refer to each other in a circle.
 
 **Building an application.** The command prints this line after a build ([part 7](07-command.md#4-check-and-build)):

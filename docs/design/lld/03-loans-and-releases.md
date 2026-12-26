@@ -244,7 +244,7 @@ For the planned group the moment and the order are part of the language, and `Dr
 
 **A call that never ends** has the type `!`, and Rust knows that nothing follows it. An owner that is still there is not an error.
 
-**What a panic would do.** No generated code panics, and a panic of a library ends the program ([part 5](05-tasks-and-threads.md#11-an-entry-that-waits)). So no release runs twice or at the wrong time because of one.
+**Panics.** The output and the runtime raise none. A panic of a crate ends the program at the call into the crate, before a frame of the program is left ([part 6](06-libraries.md#7-links-and-calls)). So Rust never releases the variables of a function in which an element or a planned value was already taken, whatever the profile says.
 
 ## 8. Releases that fail
 

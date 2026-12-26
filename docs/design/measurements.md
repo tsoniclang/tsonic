@@ -124,6 +124,18 @@ Nothing in Rust reports a release that was forgotten. A test build can: a type w
 
 `Result<(), Box<_>>` has 8 bytes and `Result<i32, Box<_>>` has 16. The [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md) already says that a panic ends the program, so `panic = "abort"` is possible.
 
+### R22. A panic of a crate when the profile unwinds
+
+`panic = "abort"` stands in the manifest of the user, so the design cannot rely on it. Three forms with the dev profile of Cargo, each with a panic on the first thread, on a second thread, on a thread that the crate started, and in a future of the crate:
+
+| Form | Values of the program that were released on the way | End of the program |
+| --- | --- | --- |
+| nothing | released, although a frame can have an element that was already taken | only on the first thread, status 101. The panics on the two other threads were lost, and the program went on with status 0. |
+| a hook that ends the process | none | always, by `abort`. It also ends a program in which the crate catches its own panic. |
+| a guard around each call into the crate, whose `Drop` ends the process | none. The frames of the crate are left first, as in every program of Rust. | always, by `abort`. A panic that the crate catches itself stays its own matter. |
+
+The message of Rust with the place is printed in all three. The guard works without a hook, so also in a library, which has no start of ours. With unwinding, a call that does nothing but multiply takes 1.12 to 1.26 ns without the guard and 1.12 to 1.19 with it. With `abort` the compiler removes the guard.
+
 ## 4. Tasks
 
 A loop of ours of about 60 lines runs `async fn` of Rust on one thread. A started task is one block: a head with its state, the result and the native future. The address of the head is the data of the `Waker`, so waking needs no count.
@@ -199,6 +211,10 @@ A function that contains itself needs a block for the call that closes the circl
 ### R10. Sequences
 
 A body with `yield` is an async block that puts an item into a cell and stops. No loop and no waker is needed. In a loop over 100,000,000 items the compiler removed the sequence completely, on the stack and in a `Box<dyn Future>` whose type it could see: 0.13 ns for each item, against 0.16 ns for an iterator by hand and for a plain loop. The `gen` blocks of Rust are not stable and are not needed.
+
+### R23. The loop as a variable of the thread
+
+One look at the variable with the test for a thread without a loop takes 1.20 to 1.32 ns together with the call around it, and the same function with the loop as an input 1.23 to 1.45. The difference is noise. On a second thread, and before the loop is made, the answer is the failure.
 
 ## 5. Values
 
@@ -308,6 +324,10 @@ A project with `Cargo.toml` in its root, whose program has the path `out/rust/ma
 ### R21. The forms together
 
 One program has groups of failures inside each other, function values with their environment in the frame and in a block, two classes behind an interface, a union with its loan, and constants. It gives the expected order of releases, and Miri finds nothing undefined and no block that is left in either model. A function value has 16 bytes, also in an `Option`, and so has an interface value.
+
+### R24. Sequences, crates and function values together
+
+A second program with the forms that R21 does not have: a sequence made of an async closure whose item lies in the same block, asked to its end, closed at an item and closed before the first one; a function value inside of a closure of a crate that keeps it and drops it; the call of `std::fs::read_to_string` with its error. The output and the order of releases are right. Miri finds nothing undefined in either model and no block that is left. A first version kept the cell in a `Box` that moved with the sequence. Stacked Borrows refused it, as rule G7 says.
 
 ## 7. Reading a crate
 

@@ -153,6 +153,8 @@ A list is `Vec<T>`. A slice is always a loan in the checked program, and has the
 
 **Text.** `Text` has a pointer to the bytes, their count, and the address of the head of the block, or null for a text in static memory. The head has an atomic count of the owners and the room in the block. The unit is the byte of UTF-8. `Text` gives a `&str` without cost, so every function of Rust takes it.
 
+The count is always atomic. `SharedOwners` proves for one block that its owners stay in their thread, but all texts have one type, a literal counts nothing, and the gain would be about 2 ns for a copy. So texts do not use this proof.
+
 | Operation | Form |
 | --- | --- |
 | a literal | `Text::literal("…")`, which makes no block (0.7 ns) |

@@ -1,0 +1,137 @@
+# 8. Tests
+
+The tests run after a piece of work is written, not after each change.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| `<group>.test.mjs` | one group of section 2 | |
+| a folder with the name of the group | its programs, expected results, packages | |
+| `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
+| `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
+| `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
+| `support/build.mjs` | `cargo` and `rustc` with the limits of section 7, one target folder for each group | |
+| `support/client.mjs` | building and running a client of an installed library, section 8 | the clients |
+| `support/command.mjs` | the command, built once, and packages that it builds | |
+| `support/emission.mjs` | every accepted case with its outputs, or why there is none | Rust |
+| `support/handbook.mjs` | examples of the handbook on this target | the examples |
+| `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
+| `support/join.mjs` | many cases as one crate | |
+| `support/miri.mjs` | runs a program in Miri with one of its models | |
+| `support/patterns.mjs` | patterns, texts and what Node finds, for `runtime/pattern.rs` | |
+| `support/program.mjs` | compiles the sources of a folder and writes the output | `cargo build` |
+
+## 2. Groups
+
+| Group | Proves | How |
+| --- | --- | --- |
+| structure | section 5 | reads files |
+| selection | only selected functions need links; paths, native forms, bounds and refusals | the functions of `src/index.ts` with checked programs |
+| output | the text of small bodies, one for each row of the tables in the design; codes of refusals with their places | compares texts |
+| runtime | each file of the runtime at its limits | `cargo test` in `src/runtime`, and the same in Miri |
+| cases | the results of the shared cases | section 3 |
+| programs | applications: closing, deep releases, threads, the loop, panics, exit codes | section 4 |
+| memory | no undefined behaviour and no lost block in shared cases and programs | section 4 |
+| libraries | finding, reading, lifetimes, omissions, calls | small crates in the folder of the group, and `std` |
+| contract | the shared cases of the command with the invented target, and with the real one | the command on Node |
+| command | what the command writes and says | runs it in packages |
+| self | the compiler that Rust built compiles itself, and its output is that of the compiler on Node, byte for byte | only with `TSONIC_SELF=1` |
+| cost | time and blocks against Rust written by hand | section 6 |
+
+**What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
+
+## 3. Shared cases
+
+- **Every accepted case with an entry has an output**, also without a call. The outputs without a call are built. A case that exports two functions under one name is compiled once for each of them.
+- **Each kind of type in each place of a signature** comes from the shared generator. Each has to be accepted, emitted and built.
+- **The cases with calls** are compiled, and their results compared. All run three times: in the dev profile, which has the checks of Rust for overflow and for wrong pointers, in the release profile, and in Miri. The first two run all calls. For Miri see section 4.
+- **Joined.** Many cases are one crate, each with a module of its own, because starting `rustc` and the linker costs more than a case. The driver has a function for each call and prints one line for each result. Records and unions of each case are in a module of that case.
+- **A case that Rust refuses** is taken out with its first error, and the others are built again. So one run shows every failure. The messages of `rustc --error-format json` name the module.
+- **No list of exceptions.** A refusal, a failure of the build, a warning and a wrong result always fail.
+- **The boundary module** has a native file in Rust. Its functions with types that only the program can name are in `boundary.rust.ts`.
+- **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
+- **An ended task** goes on at once ([part 5](05-tasks-and-threads.md#4-await)), as on Mojo. The exact results of closing are those of the shared cases for targets with immediate close.
+- **No lost block.** `support/heap.rs` counts after each call.
+- **Generated sets.** The generators of the shared compiler for closures, nested releases, chains, generic functions and combinations run with the same seeds as on Mojo. The complete ordinary run stays below 25 minutes on the reference machine. `TSONIC_FULL=1` takes all seeds.
+- **Quirks of this target** are not in the shared cases. They have tests in `test/programs`: exact texts of errors of `std`, digits of `powf`, the order of two ready tasks.
+
+**Evidence for the backend.** Every shared rule and form has to be exercised by a program that runs, as [part 12](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target) says. Line coverage of the emitter comes from Node, and that of the runtime from `-C instrument-coverage`. Each gap needs a program, the removal of the code, or a reason why only a defect of the compiler can reach it.
+
+## 4. Native runs
+
+| Programs | Built with |
+| --- | --- |
+| all of `programs` | the dev profile, the release profile with `panic = "abort"`, and the release profile with `panic = "unwind"`. Results and traces are equal. |
+| those that need no system call that Miri lacks | Miri with Stacked Borrows and with Tree Borrows |
+| those with threads | the thread checker of the nightly compiler |
+
+- **Miri** is a part of the nightly compiler. The tests name one nightly version, beside the pinned stable one. It is needed for the groups `runtime` and `memory` and for nothing that a user does.
+- Miri is about 100 times slower than a build in the dev profile. So it gets every shared case with a loan, a release, a function value, an interface, a list of owners or a task, and small numbers for the sizes of loops. The complete list runs with `TSONIC_FULL=1`.
+- **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
+- **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
+- **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.
+
+**`programs`**
+
+| Program | Shows |
+| --- | --- |
+| `holes`, `lent`, `weak`, `deep` | moves out of places, loans out of blocks, weak owners, 300,000 values inside of each other |
+| `closing`, `tasks`, `loops`, `background` | [part 5, section 12](05-tasks-and-threads.md#12-tests) |
+| `early`, `latefault`, `stuck`, `handler`, `cleanup`, `events` | the start, the end and the exit code |
+| `foreign` | functions that a crate calls, keeps and drops |
+| `panic` | a panic of a crate on four kinds of threads, in both forms of panic |
+| `exports` | a library called from Rust: every form of an input and a result, on a thread with a loop and on one without |
+
+## 5. Structure
+
+- The list of part 1 and the disk agree in both directions.
+- A folder imports only from earlier ones, no file imports in a circle, and nothing is declared without a use. These rules, and the limits for functions (60 lines, five inputs, eight for `src/index.ts`), are those of the shared compiler.
+- No authored file has more than 600 lines, also in `test`, and no folder more than 20 units.
+- Only the owners of rule G1 in [part 3](03-loans-and-releases.md#5-rules-for-loans) use the rows of the tree for an address and a cast. The type of the row for a reference allows it only as an input.
+- Every link between the pages of `docs` leads to a page and a section that exist.
+
+## 6. Cost
+
+Each pair is a function of the output and the same function written by hand in ordinary Rust: references, iterators, `Vec`, `Box<dyn …>`, `HashMap`, `async fn`. Both are built with `-O3` in one crate, with inputs from outside. Each runs 15 times and the best time counts. The answers are compared first.
+
+| Operations | Limit |
+| --- | --- |
+| numbers, loops, calls, lists, releases | 1.1 times |
+| a sort by exchanges, whose positions are checked | 1.2 times |
+| extending a text and a list | 1.2 times |
+| calls of function values and interface values, texts, unions, errors that are caught, shared owners | 1.5 times |
+| maps, against `IndexMap` | 1.5 times |
+| 12 nested awaits, items of a sequence, against the same on the same loop by hand | 1.5 times |
+
+- **Blocks.** The number must not be larger than by hand, except for the block of a sequence.
+- **Size of a frame** of an async function is compared with that by hand, with a limit of 1.5 times.
+- **Time of the build.** The lines for each second of `rustc` are recorded for the compiler, and a run that is 1.5 times slower than the recorded one is looked at.
+
+## 7. Limits of a run
+
+Every build and every program runs with a limit for memory (8 GB), without swap, with a limit for processes and processors, and with a limit of time. A program that is stopped by one of them has failed.
+
+## 8. Clients of installed libraries
+
+`await runClient(folder, provider, options = [])` has the form of that of the Mojo target. The driver writes `Cargo.toml` with the provider as a crate from its folder, runs the command, the printed line, and the program. Its result has `ok`, `code`, `output` and `errors`. The clients, their servers and expected results belong to the library.
+
+## 9. Handbook examples
+
+The shared compiler owns the handbook. Its checker with `--target=rust` calls `test/support/handbook.mjs`, which builds many examples as one crate as in section 3, and a program that prints or has its own commands in a folder of its own.
+
+## 10. Combinations and lifetimes
+
+The shared sets of `generated/combinations` run as on Mojo: a function that borrows, one that owns, a loan, an owner, an interface value and a guard, each in every kind of control flow, across `await` and `yield`, in a task and at the boundary of a thread.
+
+What Rust does not check has a program for each of the rules G1 to G8 whose result, trace or finding of Miri would show a broken one:
+
+| Rule | Program |
+| --- | --- |
+| G1, G2 | two loans for change inside of one arm, one element and one record, used in turns |
+| G3 | an owner that is released between two calls which print |
+| G4 | a call with a loan, one of whose other inputs changes a field beside it |
+| G5 | an exchange of two elements and of two fields through one variable |
+| G6 | a loan of a temporary behind the branch that made it, also in an async function |
+| G7 | a loan into a node while its owner moves to another place |
+| G8 | a field behind a loan that gets a value after its value was taken |
