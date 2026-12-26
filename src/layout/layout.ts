@@ -1,5 +1,5 @@
 import { separate } from "./size.js";
-import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindMutex } from "@types/domains/domains";
+import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindWeak, kindMutex } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -61,6 +61,7 @@ export class Layout {
     }
 
     private container(this: mut<Layout>, program: Program, type: TypeId): boolean {
+        if (program.types.kind(type).same(kindWeak)) return true;
         const recursive = this.releasing.group(type) !== null;
         if (recursive && nativeBlock(program.types.kind(type)) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
             const kind = program.types.kind(type);
@@ -131,7 +132,7 @@ export class Layout {
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {
-        if (this.select(program, type) === null) return false;
+        if (!this.active.has(type.position) && this.select(program, type) === null) return false;
         const policy = container.policy;
         if (policy === null) return true;
         this.policies.add(policy);
@@ -142,6 +143,9 @@ export class Layout {
         const fields = fieldRun(program, type);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
+            // The address cell has fixed size. Its target may mention
+            // this same aggregate through a loan and a list header.
+            if (!field.content.owned() && this.active.has(field.type.position)) continue;
             const part = this.select(program, field.type);
             if (part === null) return false;
         }

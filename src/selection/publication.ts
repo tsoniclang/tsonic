@@ -58,13 +58,16 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
     const sig = instance.signature;
     const module = program.rows.modules.at(entry.root).name;
     const owner = "Module" + encoded(module);
-    if (!identifier(entry.name) || entry.name === owner || sig.receiver || !sig.content.owned()) {
+    if (sig.receiver || !sig.content.owned()) {
         return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} has no public name or owned function result.`, at);
     }
     const waits = program.types.kind(sig.result).same(kindTask);
     const result = published(program, waits ? program.types.argument(sig.result, 0) : sig.result);
     if (result === null) return unsupported("CSHARP", `export ${entry.name} result`, at);
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
+    if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
+        row.native = "Encoded" + encoded(entry.name);
+    }
     row.fails = instance.code.facts.fails;
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {

@@ -123,6 +123,7 @@ export function foreignType(): Type {
 
 function elementType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
+    if (kind.same(kindNever)) return new Type("byte");
     let part = plainType(kind) ?? handleValue(program, type) ?? taskType(program, type) ?? handleType(program, type) ?? sequenceType(program, type) ?? tableType(program, type);
     if (part === null && platformOwner(program, type)) part = foreignType();
     if (part === null) {

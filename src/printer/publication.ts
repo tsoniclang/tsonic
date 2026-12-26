@@ -54,7 +54,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     let plan = new Arguments();
     for (const slot of row.inputs) plan.add(slot, row.waits);
     const prefix = plan.waits ? "async " : "";
-    lines.add(`    public static ${prefix}${signature(row)} @${row.method}(${plan.inputs.join(", ")})`);
+    lines.add(`    public static ${prefix}${signature(row)} @${row.native}(${plan.inputs.join(", ")})`);
     lines.add("    {");
     if (hosted) lines.add("        _ = Loop.Current;");
     for (const local of plan.locals) lines.add(local);

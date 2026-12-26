@@ -10,8 +10,8 @@ import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtAppend, builtAppendOwned, builtPop, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange,
     builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import { sequenceType, storage, movableOnly } from "../../layout/shape.js";
-import { armTag } from "../../layout/union.js";
-import { CollectionCall, Literal, OptionalElement, Reference } from "../../tree/expression.js";
+import { armTag, absence } from "../../layout/union.js";
+import { DefaultValue, CollectionCall, Literal, OptionalElement, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
@@ -46,6 +46,7 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
         const slot = row.result;
         if (slot === null) return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
         const element = program.types.argument(rows.slots.at(source).type, 0);
+        if (absence(program, rows.slots.at(slot).type)) return new Assign(slot.position, new DefaultValue());
         const result = new Type(`T${rows.slots.at(slot).type.position}`);
         let read = new OptionalElement(source.position, null, result, armTag(program, element));
         read.tags = optionalTags(program, element);

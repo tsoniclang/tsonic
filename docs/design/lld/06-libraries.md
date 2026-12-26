@@ -427,3 +427,17 @@ The command assigns assembly descriptions the package instance defined
 by assemblyInstance. Select Managed for a handle declared in that instance.
 File declarations also have external IDs. They retain their provider's
 typed representation, including pointers stored in copied records.
+
+### Export identity and internal roots
+
+The manifest keeps the source name separately from the public method.
+Use a legal ASCII identifier directly unless it is the enclosing class
+name or begins with `Encoded_`. Otherwise append each decimal scalar value
+with an underscore to `Encoded`. This reserves the escape prefix, including
+for a source name that looks like an encoded name. Do not normalize names.
+
+An internal compile check selects roots for reachability alone. It emits
+the same internal bodies and runtime dependencies without a public wrapper.
+The command and the callable runner select exports and require a supported
+public signature for each selected name. Private dependencies never need
+a public signature.

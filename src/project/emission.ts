@@ -1,3 +1,4 @@
+import type { Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
 import { encoded } from "../selection/publication.js";
 import type { Reach } from "@program/targets/reach";
@@ -22,15 +23,17 @@ import { startModule } from "./start.js";
 export class Exported implements ImplicitlyCopyable {
     readonly module: string;
     readonly name: string;
+    readonly method: string;
     readonly owner: string;
     readonly waits: boolean;
     readonly fails: boolean;
-    constructor(module: string, name: string, owner: string, waits: boolean, fails: boolean) {
-        this.module = module;
-        this.name = name;
+    constructor(item: Publication, owner: string) {
+        this.module = item.module;
+        this.name = item.method;
+        this.method = item.native;
         this.owner = owner;
-        this.waits = waits;
-        this.fails = fails;
+        this.waits = item.waits;
+        this.fails = item.fails;
     }
 }
 
@@ -88,7 +91,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (main !== null) project.files.add(startModule(main, used.tasks, selection.waits));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
-    if (main === null) {
+    if (main === null && !options.internalOnly) {
         const problem = publish(project, options, selection, used.tasks);
         if (problem !== null) return refused(problem);
     }
@@ -112,7 +115,7 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, selection:
         project.runtime.add("async/Publication.cs");
     }
     for (const item of selection.publications) {
-        project.exports.add(new Exported(item.module, item.method, space + "." + item.owner, item.waits, item.fails));
+        project.exports.add(new Exported(item, space + "." + item.owner));
     }
     project.files.add(new CSharpFile("generated/Exports.cs", library(space, selection.publications, hosted)));
     return null;

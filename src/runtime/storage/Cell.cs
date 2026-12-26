@@ -20,6 +20,9 @@ internal static class Address
 // Only the verified arm type is dereferenced at the saved address.
 internal readonly unsafe partial struct UnionLoan
 {
+    // Absence has no observable data. All read loans share the same
+    // immutable, addressable zero, even when the descriptor has no address.
+    internal static readonly byte Absent = 0;
     internal readonly uint Tag;
     private readonly void* address;
     internal readonly partial struct Delivery {}

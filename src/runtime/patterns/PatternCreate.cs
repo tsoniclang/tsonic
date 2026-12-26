@@ -192,9 +192,12 @@ internal sealed partial class PatternProgram
                 return code;
             }
             uint high = Hex(4);
-            if (high is < 0xd800 or > 0xdbff) return high;
-            at += 2;
-            return 0x10000 + ((high - 0xd800) << 10) + (Hex(4) - 0xdc00);
+            if (high is < 0xd800 or > 0xdbff || source.Length - at < 6 ||
+                source[at] != '\\' || source[at + 1] != 'u' ||
+                !uint.TryParse(source.AsSpan(at + 2, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint low) ||
+                low is < 0xdc00 or > 0xdfff) return high;
+            at += 6;
+            return 0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00);
         }
     }
 }

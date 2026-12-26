@@ -68,6 +68,8 @@ function variant(lines: mut<string[]>, item: Struct): void {
     if (explicit) lines.add("    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]");
     lines.add("    internal struct Payload");
     lines.add("    {");
+    lines.add("        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]");
+    lines.add("        internal ref byte a0 => ref global::System.Runtime.CompilerServices.Unsafe.As<Payload, byte>(ref this);");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const offset = explicit ? "[global::System.Runtime.InteropServices.FieldOffset(0)] " : "";
         field(lines, item.fields[i], `a${item.tags[i]}`, "        ", offset);
@@ -88,7 +90,7 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
     lines.add(`    internal void Set(${name} next) { End(); this = next; }`);
-    if (item.type.copyMethod()) variantCopy(lines, item);
+    variantCopy(lines, item);
     lines.add("    internal void End()");
     lines.add("    {");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
@@ -159,14 +161,14 @@ function variantCopy(lines: mut<string[]>, item: Struct): void {
     lines.add("        var value = this;");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const armIndex = item.tags[i];
-        if (item.fields[i].storage()) lines.add(`        if (Tag == ${armIndex}U) value.Data.a${armIndex} = Data.a${armIndex}.Copy();`);
+        if (!item.fields[i].copyMethod()) lines.add(`        if (Tag == ${armIndex}U) throw new global::System.Diagnostics.UnreachableException();`);
+        else if (item.fields[i].storage()) lines.add(`        if (Tag == ${armIndex}U) value.Data.a${armIndex} = Data.a${armIndex}.Copy();`);
     }
     lines.add("        return value;");
     lines.add("    }");
 }
 
 function readUnion(lines: mut<string[]>, item: Struct): void {
-    for (const field of item.fields) if (!field.copyMethod()) return;
     const name = item.type.keyword;
     lines.add(`    internal static ${name} Read(UnionLoan loan) => loan.Tag switch`);
     lines.add("    {");
@@ -174,6 +176,7 @@ function readUnion(lines: mut<string[]>, item: Struct): void {
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const armIndex = item.tags[i];
         const part = item.fields[i];
+        if (!part.copyMethod()) continue;
         const copy = part.storage() ? ".Copy()" : "";
         const source = `loan.As<${typeName(part)}>()${copy}`;
         lines.add(`        ${armIndex}U => new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = ${source} } },`);

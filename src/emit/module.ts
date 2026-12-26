@@ -47,7 +47,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
-        const type = layout.select(program, slot.type);
+        const type = program.types.kind(slot.type).same(kindNever) ? new Type("byte") : layout.select(program, slot.type);
         if (type === null || type.keyword === "void") {
             const name = slot.name;
             return unsupported("CSHARP", "slot requiring a different representation", name === null ? at : siteOf(program, name.origin));

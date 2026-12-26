@@ -11,7 +11,7 @@ import { Bound } from "@core/operations/compute";
 import { environment } from "./types/environment.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
-import { Call } from "@core/operations/call";
+import { Call, SlotTarget } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import type { Block } from "@core/storage/block";
@@ -108,6 +108,15 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const rows: borrow<BodyRows> = frame.plan.code.body.rows;
     const row = rows.operations.at(id);
     const operation = row.operation;
+    if (is<Call>(operation) && is<SlotTarget>(operation.target)) {
+        const receiver = rows.taken.at(rows.pool.at(operation.inputs, 0));
+        // All inputs have already been evaluated. The closed program has
+        // no possible receiver and thus no callable signature to invent.
+        if (is<Id<Slot>>(receiver) && !frame.plan.choices.deliveries.has(rows.slots.at(receiver).type.position)) {
+            routine.statements.add(new Unreachable());
+            return null;
+        }
+    }
     if (is<Await | Background | Start | Yield>(operation)) {
         if (suspend(frame, id, operation, routine)) return null;
         return unsupported("CSHARP", "suspension operand", siteOf(program, row.origin));

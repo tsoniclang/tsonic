@@ -24,9 +24,10 @@ export async function engine() {
 }
 
 export function adapter(api) {
-    function selected(program, positions) {
+    function selected(program, positions, internalOnly = true) {
         const options = api.createOptions();
         options.identity = "case";
+        options.internalOnly = internalOnly;
         if (existsSync(reader)) options.reader = readFileSync(reader, "utf8").split(/\r?\n/).filter(Boolean);
         for (const position of positions) api.selectEntry(options, position);
         return api.emitCSharp(program, options);
@@ -36,7 +37,7 @@ export function adapter(api) {
         api.programEntries(program).forEach((entry, i) => {
             if (entry.root === root && names.includes(entry.name)) positions.push(i);
         });
-        const { project, diagnostic } = selected(program, positions);
+        const { project, diagnostic } = selected(program, positions, false);
         return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
     }
     return { selected, emit };
@@ -50,10 +51,4 @@ export function runAll(rows) {
     });
     if (failures.length) throw Error(failures.join("\n"));
     return indexed.map(row=>results.get(row.id).answers);
-}
-
-export function check({ project, diagnostic }) {
-    if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
-    const row = {id:0,name:"root",calls:[],output:project};
-    return joined([row],()=>{}).get(0).error ?? null;
 }

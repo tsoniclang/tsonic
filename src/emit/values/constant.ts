@@ -6,7 +6,7 @@ import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
-import { kindArray, kindList, kindString } from "@types/domains/domains";
+import { kindRegExp, kindArray, kindList, kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { ownStruct } from "../../layout/class.js";
@@ -100,7 +100,8 @@ export function zeroArray(program: Program, id: TypeId): Aggregate | null {
 
 function array(program: Program, row: AggregateConstant | FilledConstant): Aggregate | null {
     const type = sequenceType(program, row.type);
-    if (type === null || type.policy !== null && (is<FilledConstant>(row) || row.components.count !== 0)) return null;
+    const pattern = program.types.kind(program.types.argument(row.type, 0)).same(kindRegExp);
+    if (type === null || type.policy !== null && !pattern && (is<FilledConstant>(row) || row.components.count !== 0)) return null;
     let result = is<FilledConstant>(row) ? zeroArray(program, row.type) : new Aggregate(type);
     if (result === null) return null;
     if (is<AggregateConstant>(row)) result.extent = row.components.count;

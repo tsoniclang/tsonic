@@ -347,3 +347,17 @@ alignment unit, at least eight bytes. A typed descriptor reads that
 pointer for its ref properties. The original owner frees both together.
 A property attribute can target the ref property. A field-only attribute
 requires an actual CLR field and remains refused on such a descriptor.
+
+### Storage at unreachable and narrowed positions
+
+A never result has no CLR return payload. An uninhabited local or element
+still needs a legal CLR storage type for its declaration. A byte supplies
+that size, never a successful language value. An absent projection has no
+payload. A read of its address refers to a stable zero. A verified copy
+after narrowing duplicates only the selected arm. Noncopyable arms have
+no duplication path, even inside a wider storage record.
+
+A list header, a loan cell and a weak handle cut layout recursion. A weak
+handle does not own the payload's release. Dispatch on an interface with
+no possible delivery is unreachable after input evaluation. No concrete
+signature can be inferred from an absent implementation.

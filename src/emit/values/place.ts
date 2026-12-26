@@ -30,8 +30,11 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
         }
         if (is<ArmStep>(step)) {
             const armIndex = armTag(program, step.type);
-            if (armIndex === 0) return null;
-            if (lent) value.fields.add(projection(armType(program, step.type)));
+            if (armIndex === 0) {
+                // No payload exists for absence. A loan still needs a
+                // stable byte, including for a default UnionLoan.
+                value.fields.add(new Member(lent ? "absence" : "emptyArm", null));
+            } else if (lent) value.fields.add(projection(armType(program, step.type)));
             else {
                 value.fields.add(new Member("Data", null));
                 value.fields.add(new Member("a", armIndex));
@@ -96,9 +99,10 @@ function common(program: Program, rows: BodyRows, step: SharedStep, lent: boolea
     for (let i: uint32 = 0; i < step.fields.count; i += 1) {
         const row = rows.members.at(rows.pool.at(step.fields, i));
         const index = row.position;
-        if (index === null || program.rows.shared(row.member)) return false;
+        if (index === null) return false;
         if (!fieldAt(program, row.member, index).content.owned()) return false;
         let member = new Member("common", armTag(program, row.member));
+        if (program.rows.shared(row.member)) member.payload = row.member.position;
         member.index = index;
         if (lent) member.armType = armType(program, row.member);
         value.fields.add(member);

@@ -411,3 +411,20 @@ in the widened-record case. The Bag hook verifies the first value by
 iteration because a checked index can fail and violate DROP03. Both
 regressions passed with their original observations, bringing step 4 to
 85 of 85. FINN-2 was withdrawn.
+
+After the dispatcher and language changes the SDK and three NativeAOT
+executables ran the same 97 hosted cases and one 320-case non-hosted
+group again. All 417 passed in both forms and agreed. The run records
+are in .temp/parity-sdk.jsonl and .temp/parity-native.jsonl.
+The SDK passed all 34 callable language cases outside public projection
+after targeted corrections. Twelve callable cases still require export
+work or suppliers. The additional-root check now compiles the selected
+bodies together as internal functions without inventing a public ABI.
+
+The 1,818 additional export attempts and 25 language refusals reduce to
+1,733 distinct sources with overloads grouped per module. All 25 former
+language refusals compiled. Of the 1,733, the SDK compiled 1,670, including
+125 after moving public name uniqueness to publication. Two failed to
+compile. FINN-1 concerns a recursive callable field and FINN-3 concerns
+the cleanup hook on a returned Shared value. Both went to the shared
+compiler owner. Of 61 waiting on providers, 33 use boundary and 28 use turn.

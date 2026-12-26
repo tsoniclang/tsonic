@@ -31,6 +31,14 @@ function reference(value: Reference): string {
     let name = value.constant ? `C${value.slot}.Storage` : `v${value.slot}`;
     let selection = "";
     for (const member of value.fields) {
+        if (member.name === "emptyArm") {
+            name += ".Data.a0";
+            continue;
+        }
+        if (member.name === "absence") {
+            name = "UnionLoan.Absent";
+            continue;
+        }
         if (member.name === "selected") {
             name = selection;
             selection = "";
@@ -50,7 +58,9 @@ function reference(value: Reference): string {
         const armIndex = member.position;
         if (member.name === "common" && armIndex !== null && index !== null) {
             const arm = type === null ? `${name}.Data.a${armIndex}` : `${name}.As<${typeName(type)}>()`;
-            const field = `${arm}.f${index}`;
+            const objectId = member.payload;
+            const payload = objectId === null ? arm : `${arm}.Data<T${objectId}>()`;
+            const field = `${payload}.f${index}`;
             selection = selection === "" ? field : `(${name}.Tag == ${armIndex}U ? ref ${field} : ref ${selection})`;
             continue;
         }
@@ -191,6 +201,7 @@ function runtimeExpression(call: TextCall | MemberCall): string {
     const name = is<MemberCall>(call) ? operand(call.receiver) : call.owner;
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
+    if (optional !== null && optional.keyword === "byte") return value + ".GetValueOrDefault()";
     if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true);
     return optional === null ? value : `${optional.keyword}.From(${value})`;
 }

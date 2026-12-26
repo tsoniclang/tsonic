@@ -1,4 +1,5 @@
 import { loan, lend, carried } from "../../layout/loan.js";
+import { tagged } from "../../layout/union.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { movableOnly, storage } from "../../layout/shape.js";
 import type { BodyRows } from "@core/bodies/body";
@@ -56,7 +57,7 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         const bind = !result.content.owned() && !carried(program, result.type, result.content.read());
         const install = result.content.owned() && storage(program, result.type);
         if (bind && !is<Reference>(value)) return null;
-        if (is<Copy>(row) && (program.rows.shared(result.type) || movableOnly(program, result.type))) return null;
+        if (is<Copy>(row) && !tagged(program, result.type) && (program.rows.shared(result.type) || movableOnly(program, result.type))) return null;
         if (install && is<Reference>(value)) {
             if (is<Copy>(row) && (program.types.kind(result.type).same(kindCallable) || program.types.kind(result.type).same(kindInterface))) return null;
             if (value.constant && is<Move>(row)) return null;

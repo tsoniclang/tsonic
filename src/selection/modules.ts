@@ -40,6 +40,7 @@ export function selectProgram(program: Program, options: CSharpOptions): Selecti
         }
     }
     if (program.main === null) {
+        if (options.internalOnly) return new Selection(null, false, move(reach));
         const rows = publications(program, entries);
         if (is<Refusal>(rows)) return rows;
         let library = new Selection(null, false, move(reach));

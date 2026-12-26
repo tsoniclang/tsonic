@@ -10,6 +10,7 @@ export class CSharpOptions {
     markers: Map<string, string>;
     sites: Map<string, uint32>;
     test: boolean;
+    internalOnly: boolean;
     sourceRoot: string;
     entries: IdList<Entry>;
 
@@ -21,6 +22,7 @@ export class CSharpOptions {
         this.markers = new Map<string, string>();
         this.sites = new Map<string, uint32>();
         this.test = false;
+        this.internalOnly = false;
         this.sourceRoot = "";
         this.entries = new IdList<Entry>();
     }

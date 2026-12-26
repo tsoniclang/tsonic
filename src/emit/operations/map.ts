@@ -1,3 +1,4 @@
+import { absence } from "../../layout/union.js";
 import { optionalTags } from "../values/union.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { BuiltInTarget, Call } from "@core/operations/call";
@@ -64,7 +65,7 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
     const optional = built.same(builtGet) || built.same(builtReplace) || built.same(builtTake);
     if (slot !== null && optional) {
         call.tags = optionalTags(program, program.types.argument(target.type, 1));
-        call.optional = new Type(`T${rows.slots.at(slot).type.position}`);
+        call.optional = new Type(absence(program, rows.slots.at(slot).type) ? "byte" : `T${rows.slots.at(slot).type.position}`);
     }
     let result = new Assign(slot === null ? null : slot.position, move(call));
     result.install = optional && slot !== null && storage(program, rows.slots.at(slot).type);

@@ -37,7 +37,7 @@ export function selectExports(program: Program, options: CSharpOptions): List<En
         const id = options.entries.at(i);
         if (id.position >= program.rows.entries.count()) return new Refusal("CSHARP_EXPORT", "Entry outside this program.", null);
         const row = program.rows.entries.at(id);
-        if (!seen.add(`${row.root.position}:${row.name}`)) return new Refusal("CSHARP_EXPORT", `Duplicate export ${row.name}.`, null);
+        if (!options.internalOnly && !seen.add(`${row.root.position}:${row.name}`)) return new Refusal("CSHARP_EXPORT", `Duplicate export ${row.name}.`, null);
         appendRow(rows, row);
     }
     if (rowCount(rows) === 0) return new Refusal("CSHARP_EXPORT", "A library requires at least one entry.", null);

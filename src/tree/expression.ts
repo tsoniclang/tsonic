@@ -6,9 +6,11 @@ export class Member implements ImplicitlyCopyable {
     readonly name: string;
     readonly position: uint32 | null;
     armType: Type | null;
+    payload: uint32 | null;
     index: uint32 | null;
     constructor(name: string, position: uint32 | null) {
         this.armType = null;
+        this.payload = null;
         this.index = null;
         this.name = name;
         this.position = position;

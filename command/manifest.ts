@@ -10,7 +10,7 @@ export function manifestText(project: CSharpProject, refs: References, program: 
     for (const name of project.runtime) paths.add(quoted("runtime/" + name));
     let entries: string[] = [];
     for (const row of project.exports) {
-        entries.add(`{"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.name)},"waits":${row.waits},"fails":${row.fails}}`);
+        entries.add(`{"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.method)},"waits":${row.waits},"fails":${row.fails}}`);
     }
     let packages: string[] = [];
     for (const item of refs.providers.identities) {
