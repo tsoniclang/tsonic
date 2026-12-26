@@ -249,7 +249,7 @@ Linux ARM64 as a later addition to the shared table.
 ### Slice 11: GPU
 
 The [device design](design/lld/09-kernels.md) belongs to this design
-round. The first provider is wgpu with WGSL. Keep all
+round. Implementation awaits Jeswin’s decision on the proposed wgpu provider with WGSL. Keep all
 files in the inventory of parts 1 and 9.
 
 1. Consume kernel instances, call sites and capture plans. Test shared

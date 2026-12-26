@@ -2,12 +2,12 @@
 
 ## 1. Scope
 
-Rust is a planned consumer of [shared part 25](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/25-kernels.md).
+This proposal awaits Jeswin’s decision. It creates no current package or compiler requirement. Rust would consume [shared part 25](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/25-kernels.md).
 The shared compiler owns kernel legality, including programs for hosts
 without a GPU. Rust owns representation, device source and native linking.
 The installed library owns devices, memory, submission and waits.
 
-The first provider uses the Rust crate [wgpu](https://docs.rs/wgpu/latest/wgpu/)
+The proposed first provider uses the Rust crate [wgpu](https://docs.rs/wgpu/latest/wgpu/)
 and [WGSL](https://www.w3.org/TR/WGSL/) compute shaders. This keeps native
 Rust queues and buffers on the host and uses one shader representation on
 Linux and macOS. It has real limits (§8). No Rust GPU implementation or
@@ -201,11 +201,11 @@ Apply the same integer widths and checks as on the host. Emit a fault
 site and neutral continuation for each remaining checked numeric fault.
 Preserve the signed minimum and −1 rules. Floating division by zero
 does not become an integer fault. The [WGSL floating-point rules](https://www.w3.org/TR/WGSL/#floating-point-evaluation)
-allow flushing subnormals and a finite math assumption. The presence
-of a float format alone cannot promise the guarantees of shared VALUES.
-Use a provider path with verified semantics or report RUST_KERNEL where
-the operation cannot be preserved. A provider must establish these
-guarantees before supporting general floating kernels.
+govern ordinary device f32 and supported f16 arithmetic. Use the accuracy
+specified per operation. Subnormals may flush to zero and the device may
+assume finite values. Host floating guarantees do not apply to these
+operations. Keep required conversion range checks before conversion.
+Refuse unsupported formats or operations with RUST_KERNEL.
 
 At a checked access, evaluate operands once. Test the original index
 before deriving an address. At an integer division or remainder, check the divisor
@@ -243,7 +243,7 @@ the note and permit another launch. Do not reuse a note while work owns it.
 ## 7. Native package
 
 The common package in `libs/gpu` supplies `gpu:core`, `gpu:math` and
-`gpu:algorithms`. The npm distribution includes the native crate as a Cargo path dependency and target
+`gpu:algorithms`. If approved, the npm distribution would include the native crate as a Cargo path dependency and target
 `rust`, name `gpu:`, its rules, Cargo dependencies and native modules.
 See [libraries](../../libraries.md). The proposed Rust files in this
 package are as follows.

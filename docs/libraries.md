@@ -244,8 +244,8 @@ Compare the library's `test/cases` and `test/refused`, including malformed
 input, missing fields, nested records, escaping and invalid type arguments.
 The compiler's private readers for settings and Rustdoc data are unrelated.
 
-**GPU.** Use the single `@tsonic/gpu` source package from `libs/gpu`,
-with the import prefix `gpu:`. npm delivers the Rust crate, common modules,
+**GPU proposal pending Jeswin’s decision.** The proposed provider would use the single `@tsonic/gpu` source package from `libs/gpu`,
+with the import prefix `gpu:`. Under this proposal npm would deliver the Rust crate, common modules,
 `*.rules.json`, native declarations and shader sources together. List the
 native files of [part 9](design/lld/09-kernels.md#7-native-package) in
 the package. Keep the provider dependency in this crate. A CPU program

@@ -25,12 +25,12 @@ For Rust, native first means:
 | errors | `Result` |
 | calls | functions of Rust with references as inputs |
 
-**Device code.** [Part 9](lld/09-kernels.md) uses the shared kernel graph.
+**Device code proposal pending Jeswin’s decision.** [Part 9](lld/09-kernels.md) uses the shared kernel graph.
 Only selected native providers supply devices. Rust produces host code and
-a shader for each selected device form. The first provider uses wgpu.
+a shader for each selected device form. The proposed provider uses wgpu.
 A launch snapshots values and retains resources through completion.
 A checked device fault is reported at a wait. A host-only program pays
-nothing for device support. Report RUST_KERNEL when a cross-group fence or precise floating operation cannot be implemented. The shader path needs no language syntax of its own.
+nothing for device support. Report RUST_KERNEL when a cross-group fence or required device operation cannot be implemented. The shader path needs no language syntax of its own.
 
 **Capabilities and numbers.** Plain storage is independent of copying.
 Use the verified copy or move even for a type whose Rust bits can be
@@ -196,9 +196,9 @@ remain outside this interface.
 The [Rust representations](lld/02-values.md#target-access) depend on the shared rows and library descriptor.
 The first corpus run must include all four subjects.
 
-Add Rust to `@tsonic/simd`, `@tsonic/memory` and `@tsonic/pointers` when
-their Rust native files ship. Stage the files under `libraries/packages`
-until the package change. Each package owns its native representation.
+The packages in `libs/{simd,memory,pointers}` own their Rust implementations.
+Each declares the target in `tsonic.json` and the crate in `Cargo.toml`.
+The crate root is `src/native.rs` in that package.
 The backend binds ordinary declarations and conditions. It does not
 recognize a package by name or duplicate its checked operations.
 

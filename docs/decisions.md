@@ -40,7 +40,7 @@ These requirements describe a backend under development.
 
 | Rule | Design |
 | --- | --- |
-| Use wgpu and WGSL first for Rust on both hosts. Require a faithful native route for cross-group synchronization and the language's floating guarantees before declaring full support. Preserve RUST_KERNEL at a proven platform limit. | [9 §§6–8](design/lld/09-kernels.md) |
+| Pending Jeswin’s decision on Rust GPU support. The proposed wgpu provider uses WGSL device arithmetic for f32 and supported f16. Preserve range checks and refuse unsupported operations including cross-group synchronization with RUST_KERNEL. | [9 §§6–8](design/lld/09-kernels.md) |
 | End the process as exhausted storage on growth past a representable `uint32` count. Native containers can exceed that range. A wrapping count would invalidate checked access. | [2 §6](design/lld/02-values.md#6-lists-and-slices) |
 | Exclude one public entry file per library module from the 20-unit count. Preserve the public spellings on every target. | [libraries §2](libraries.md#2-the-crate-of-a-library) |
 | Check toolchain and Rustdoc versions, native library choices and host availability against the first working builds. No prototype proves coverage on both hosts. | [HLD §§1,5](design/HLD.md), [libraries §4](libraries.md#4-what-stands-behind-the-native-part) |
