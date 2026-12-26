@@ -300,7 +300,10 @@ unsigned range for longer inputs.
 When a temporary slice and its loan serve only an immediate byte count,
 validate the positions and order at the original slice operation. Count
 the borrowed range directly, without retaining the source for a slice.
-Use a span if the worst-case UTF-8 count fits a signed CLR length.
+Count and encode windows of at most Int32.MaxValue / 3 UTF-16 units.
+Back up one unit before a split surrogate pair. Decode at most Int32.MaxValue
+bytes at a time into the reserved prefix, carrying incomplete input to the
+next window. Reject malformed or incomplete final input without replacement.
 Data0.cs holds static read-only values for reached literals. Literal
 storage lives for the process. Dynamic blocks use atomic counts. Transfer
 clears the old owner, copying keeps the block, and a last release frees it.

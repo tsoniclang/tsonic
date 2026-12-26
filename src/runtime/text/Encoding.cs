@@ -1,11 +1,11 @@
 using System;
 using System.Buffers;
 using System.Text;
-using System.Runtime.InteropServices;
+using System.Text.Unicode;
 
 namespace Tsonic.Generated;
 
-// Give Rune one scalar at a time. The native input can be longer than an SDK span.
+// A partial scalar at a window boundary starts the next window.
 // Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
@@ -19,18 +19,20 @@ internal partial struct Text
         uint next = 0;
         while (next < size)
         {
-            int count = (int)Math.Min(4u, size - next);
-            // count is capped at the remaining bytes of this live slice.
-            var data = MemoryMarshal.CreateReadOnlySpan(ref source.At(next), count);
-            if (Rune.DecodeFromUtf8(data, out Rune rune, out int read) != OperationStatus.Done)
+            uint count = Math.Min(size - next, int.MaxValue);
+            var data = source.Part(next, next + count).ReadOnlySpan();
+            // Written units never exceed the number of input bytes consumed.
+            Span<char> destination;
+            unsafe { destination = new Span<char>(result.Data + result.units, (int)count); }
+            bool last = next + count == size;
+            var status = Utf8.ToUtf16(data, destination, out int read, out int written,
+                replaceInvalidSequences: false, isFinalBlock: last);
+            if (status != OperationStatus.Done && !(status == OperationStatus.NeedMoreData && !last))
             {
                 result.End();
                 return null;
             }
-            int width = rune.Utf16SequenceLength;
-            // Each UTF-8 sequence yields at most its byte count in UTF-16 units.
-            unsafe { rune.EncodeToUtf16(new Span<char>(result.Data + result.units, width)); }
-            result.units += (uint)width;
+            result.units += (uint)written;
             next += (uint)read;
         }
         return result;
@@ -42,11 +44,11 @@ internal partial struct Text
         uint next = 0;
         for (uint i = 0; i < source.units;)
         {
-            var rune = new Rune((int)CodeAt(source, i));
-            // ByteCount reserved the exact sum of these scalar widths.
-            var data = MemoryMarshal.CreateSpan(ref bytes.At(next), rune.Utf8SequenceLength);
-            next += (uint)rune.EncodeToUtf8(data);
-            i += (uint)rune.Utf16SequenceLength;
+            var part = EncodingWindow(source, i);
+            uint size = Math.Min(bytes.Count() - next, int.MaxValue);
+            var target = bytes.Part(next, next + size).Span();
+            next += (uint)Encoding.UTF8.GetBytes(part, target);
+            i += (uint)part.Length;
         }
         return bytes;
     }

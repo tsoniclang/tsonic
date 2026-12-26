@@ -77,14 +77,34 @@ internal partial struct Text
         return count;
     }
 
+    private static ReadOnlySpan<char> BorrowedUnits(Text text)
+    {
+        if (text.units > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        unsafe { return new ReadOnlySpan<char>(text.Data, (int)text.units); }
+    }
+
+    // Three bytes per UTF-16 unit cover the worst case. A pair stays together.
+    private static ReadOnlySpan<char> EncodingWindow(Text text, uint offset)
+    {
+        const uint max = int.MaxValue / 3;
+        text.first += offset;
+        text.units -= offset;
+        if (text.units > max)
+        {
+            text.units = max;
+            if (char.IsHighSurrogate(BorrowedUnits(text)[^1])) --text.units;
+        }
+        return BorrowedUnits(text);
+    }
+
     internal static uint ByteCount(Text value)
     {
         ulong bytes = 0;
         for (uint i = 0; i < value.units;)
         {
-            uint code = CodeAt(value, i);
-            bytes += code <= 0x7f ? 1u : code <= 0x7ff ? 2u : code <= 0xffff ? 3u : 4u;
-            i += Width(code);
+            var part = EncodingWindow(value, i);
+            bytes += (uint)System.Text.Encoding.UTF8.GetByteCount(part);
+            i += (uint)part.Length;
         }
         if (bytes > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         return (uint)bytes;

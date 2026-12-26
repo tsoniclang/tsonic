@@ -512,3 +512,38 @@ internal static class Probe
     }
 }`);
 });
+
+test("strict UTF-8 windows keep pairs, reject malformed sequences and round trip zero units", () => {
+    run(["Fault.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Encoding.cs",
+        "collections/Items.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/List.cs"], `using System;
+using System.Text;
+namespace Tsonic.Generated;
+static class Messages { internal const string Bounds = "index", Order = "order"; }
+class Probe
+{
+    static void Main()
+    {
+        foreach (string prefix in new[] { "", "AA", "123456", "1234567", "1234567890123" })
+        foreach (string tail in new[] { "", "é", "漢字", "😀", "😀é\\0漢😀" })
+        {
+            string s = prefix + tail;
+            var input = Text.Literal(s);
+            var bytes = Text.ToBytes(input);
+            if (!bytes.Part().ReadOnlySpan().SequenceEqual(Encoding.UTF8.GetBytes(s))) throw new Exception("encode");
+            var decoded = Text.FromBytes(bytes.Part()) ?? throw new Exception("decode");
+            var output = Text.ToBytes(decoded);
+            if (!output.Part().ReadOnlySpan().SequenceEqual(bytes.Part().ReadOnlySpan())) throw new Exception("roundtrip");
+            output.End();
+            decoded.End();
+            bytes.End();
+        }
+        foreach (var invalid in new byte[][] { [0xc0, 0x80], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xf0, 0x90, 0x80] })
+        {
+            var bytes = ListBlock<byte, PlainItems<byte>>.Create((uint)invalid.Length + 6);
+            invalid.CopyTo(bytes.Part(6).Span());
+            if (Text.FromBytes(bytes.Part()) != null) throw new Exception("malformed");
+            bytes.End();
+        }
+    }
+}`);
+});

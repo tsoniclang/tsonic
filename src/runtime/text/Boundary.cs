@@ -14,12 +14,6 @@ internal partial struct Text
         public static implicit operator ReadOnlySpan<char>(Input input) => BorrowedUnits(input.value);
     }
 
-    private static ReadOnlySpan<char> BorrowedUnits(Text text)
-    {
-        if (text.units > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        unsafe { return new ReadOnlySpan<char>(text.Data, (int)text.units); }
-    }
-
     internal static string Export(Text text) => new string(BorrowedUnits(text));
 
     internal static Text? ImportOptional(string? value) => value == null ? null : Import(value);
