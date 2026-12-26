@@ -19,7 +19,7 @@ export function call(program: Program, rows: BodyRows, operation: Call): Assign 
     const target = operation.target;
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return createError(program, rows, operation);
     if (is<BuiltInTarget>(target)) {
-        const text = textCall(program, rows, operation, target.operation);
+        const text = textCall(program, rows, operation, target);
         if (text !== null) return move(text);
         const list = listCall(program, rows, operation, target.operation);
         if (list !== null) return move(list);

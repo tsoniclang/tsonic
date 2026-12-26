@@ -5,6 +5,8 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    letters: boolean;
+    parse: boolean;
     format: boolean;
     tables: boolean;
     textKey: boolean;
@@ -20,6 +22,8 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.letters = false;
+        this.parse = false;
         this.format = false;
         this.tables = false;
         this.textKey = false;
@@ -65,6 +69,8 @@ export class Runtime {
         if (is<TextLiteral>(value)) this.operand(value);
         if (is<TextCall>(value)) {
             this.text = true;
+            if (value.method === "Upper" || value.method === "Lower") this.letters = true;
+            if (value.method.startsWith("Parse")) this.parse = true;
             if (value.method === "Concat") this.format = true;
             if (value.method === "ToBytes" || value.method === "FromBytes") {
                 this.encoding = true;

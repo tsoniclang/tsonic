@@ -231,7 +231,9 @@ formatting preserves every bit. Booleans use the language spellings.
 
 Use shared Unicode 17.0 full default mappings, including expansions and final
 sigma, and the 25 White_Space scalars for trim. Include the data only when
-used. Numeric parsing consumes the whole language grammar, with no locale,
+used. scripts/unicode.mjs translates the shared compiler’s checked-in
+letter rows into constant spans. The script does no casing itself.
+Numeric parsing consumes the whole language grammar, with no locale,
 whitespace, base prefix or names of exceptional values. Return absence on
 invalid input or range. For a float use shortest round-tripping digits at
 the original width, closest and then even on ties. Select digits from the

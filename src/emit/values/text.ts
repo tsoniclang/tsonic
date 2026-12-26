@@ -1,14 +1,14 @@
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import type { Join } from "@core/operations/build";
-import type { Call } from "@core/operations/call";
+import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
-import { storage } from "../../layout/shape.js";
+import { plainType, storage } from "../../layout/shape.js";
 import { tagged } from "../../layout/union.js";
 import { Type } from "../../tree/type.js";
 import { kindBFloat16, kindString } from "@types/domains/domains";
-import { type BuiltIn, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16,
+import { type BuiltIn, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16,
     builtNext, builtPrevious, builtCode, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
     builtStartsWith, builtEndsWith, builtCodeAt, builtUnits, builtWidth } from "@types/builtins/operations";
 import { Literal, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
@@ -16,6 +16,8 @@ import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
 function method(built: BuiltIn): string | null {
+    if (built.same(builtUpper)) return "Upper";
+    if (built.same(builtLower)) return "Lower";
     if (built.same(builtFromCode)) return "FromCode";
     if (built.same(builtToBytes)) return "ToBytes";
     if (built.same(builtFromBytes)) return "FromBytes";
@@ -45,8 +47,19 @@ function method(built: BuiltIn): string | null {
     return null;
 }
 
-export function textCall(program: Program, rows: BodyRows, row: Call, built: BuiltIn): Assign | null {
-    const name = method(built);
+function parseMethod(program: Program, target: BuiltInTarget): string | null {
+    const number = plainType(program.types.kind(target.type));
+    if (number === null) return null;
+    if (number.keyword === "double") return "ParseDouble";
+    if (number.keyword === "float") return "ParseSingle";
+    if (number.keyword === "global::System.Half") return "ParseHalf";
+    if (number.keyword === "BFloat") return "ParseBFloat";
+    return `ParseInteger<${number.keyword}>`;
+}
+
+export function textCall(program: Program, rows: BodyRows, row: Call, target: BuiltInTarget): Assign | null {
+    const built = target.operation;
+    const name = built.same(builtParse) ? parseMethod(program, target) : method(built);
     if (name === null) return null;
     let call = new TextCall(name);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {

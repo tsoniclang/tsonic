@@ -200,10 +200,10 @@ this list against the checkout in both directions.
           Root.cs (not written yet)
           TextBlock.cs
         text/
-          Case.cs (not written yet)
+          Case.cs
           Encoding.cs
           Format.cs
-          Parse.cs (not written yet)
+          Parse.cs
           Pattern.cs (not written yet)
           PatternCreate.cs (not written yet)
           PatternMatches.cs (not written yet)
@@ -212,7 +212,7 @@ this list against the checkout in both directions.
           Position.cs
           Search.cs
           Text.cs
-          Unicode.cs (not written yet)
+          Unicode.cs
       selection/
         arguments.ts (not written yet)
         closures.ts (not written yet)
@@ -320,7 +320,7 @@ this list against the checkout in both directions.
       native-command.mjs (not written yet)
       pattern-reader.mjs (not written yet)
       target.mjs (not written yet)
-      unicode.mjs (not written yet)
+      unicode.mjs
     test/
       architecture/
         rules.ts

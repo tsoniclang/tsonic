@@ -95,3 +95,8 @@ test("companion files share a unit", () => {
     assert.equal(unit("a/b.ts"), unit("a/b.cs"));
     assert.notEqual(unit("a/b.ts"), unit("a/b.test.mjs"));
 });
+
+test("case mappings match the shared compiler version", async () => {
+    const { execFileSync } = await import("node:child_process");
+    execFileSync(process.execPath, ["scripts/unicode.mjs", "--check"]);
+});

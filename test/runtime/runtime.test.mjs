@@ -151,3 +151,40 @@ class Probe
     }
 }`);
 });
+
+test("numeric parsing checks grammar and rounds the exact decimal once", () => {
+    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Parse.cs", "numbers/SmallFloat.cs"],
+        `using System;
+namespace Tsonic.Generated;
+class Probe
+{
+    static void Main()
+    {
+        if (Text.ParseInteger<ulong>(Text.Literal("18446744073709551615")) != ulong.MaxValue) throw new Exception();
+        if (Text.ParseInteger<int>(Text.Literal("-2147483648")) != int.MinValue) throw new Exception();
+        if (Text.ParseInteger<uint>(Text.Literal("-1")).HasValue) throw new Exception();
+        if (Text.ParseDouble(Text.Literal("1.e9")).HasValue) throw new Exception();
+        if (Text.ParseDouble(Text.Literal("5e-324")) != double.Epsilon) throw new Exception();
+        if (Text.ParseDouble(Text.Literal("1e+309")).HasValue) throw new Exception();
+        if (Text.ParseBFloat(Text.Literal("1.00390625")).Value.Bits != 0x3f80) throw new Exception();
+    }
+}`);
+});
+
+test("Unicode 17 expansion and final sigma include case-ignorable context", () => {
+    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Case.cs",
+        "text/Unicode.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+static class Messages { internal const string Order = "order", Separator = "separator"; }
+class Probe
+{
+    static void Main()
+    {
+        var x = Text.Lower(Text.Literal("ΟΣ ΟΣΑ İ"));
+        var y = Text.Upper(Text.Literal("ß"));
+        if (Text.Compare(x,Text.Literal("ος οσα i\\u0307")) != 0 || Text.Compare(y,Text.Literal("SS")) != 0)
+            throw new Exception();
+        x.End(); y.End();
+    }
+}`);
+});
