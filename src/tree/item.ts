@@ -16,11 +16,13 @@ export class Module implements ImplicitlyCopyable {
 
 export class Start implements ImplicitlyCopyable {
     readonly waits: boolean;
+    readonly tasks: boolean;
     readonly fails: boolean;
     readonly module: string;
     readonly name: string;
 
-    constructor(module: string, name: string, fails: boolean, waits: boolean) {
+    constructor(module: string, name: string, fails: boolean, waits: boolean, tasks: boolean) {
+        this.tasks = tasks;
         this.waits = waits;
         this.fails = fails;
         this.module = module;

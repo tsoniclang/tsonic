@@ -6,10 +6,10 @@ import type { Verified } from "@core/bodies/verified";
 import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
-import { Suspension } from "./control/suspend.js";
+import { detach, Suspension } from "./control/suspend.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
-import { Advance, Start, Yield, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
+import { Background, Advance, Start, Yield, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
@@ -97,13 +97,13 @@ export class Writer {
                     out.append(tree.addStatement(end));
                 }
             } else {
-                if (is<Call>(op) && !this.suspension.accepts(program, code, block, i)) {
-                    return unsupported("RUST", "started task", siteOf(program, row.origin));
-                }
                 const statement = is<Await>(op) ? this.suspension.wait(tree, this.frame, code, block, i) : this.operation(tree, program, code, id);
                 if (statement === null) return unsupported("RUST", "operation in a function", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
-                const end = this.ending.write(tree, program, code, id, statement);
+                const action = is<Call>(op) && !this.suspension.immediate(code, block, i)
+                    ? this.suspension.launch(tree, program, code, id.position, statement) : statement;
+                if (action === null) return unsupported("RUST", "started task at a library boundary or throwing result release", siteOf(program, row.origin));
+                const end = this.ending.write(tree, program, code, id, action);
                 if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
             }
@@ -113,9 +113,11 @@ export class Writer {
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
         const op = code.body.rows.operations.at(id).operation;
+        if (is<Background>(op)) return detach(tree, this.frame, program, code, id.position);
         if (is<Start>(op) || is<Yield>(op)) {
             if (!this.frame.yields) return null;
-            if (is<Start>(op)) return new Offer(null);
+            if (is<Background>(op)) return detach(tree, this.frame, program, code, id.position);
+        if (is<Start>(op)) return new Offer(null);
             const item = taken(tree, this.frame, program, op.value);
             return item === null ? null : new Offer(item);
         }

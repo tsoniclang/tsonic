@@ -73,7 +73,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         appendRow(files, new RustFile("tsonic_types.rs", printModule(types, false)));
     }
     const main = program.main;
-    if (main !== null) root.items.add(startModule(program, main));
+    if (main !== null) root.items.add(startModule(program, main, layout.starts.body(main.position)));
     else {
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);

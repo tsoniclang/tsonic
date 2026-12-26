@@ -248,3 +248,7 @@ mod tests {
         .unwrap();
     }
 }
+
+impl<T> crate::Release for Task<T> {
+    fn release(self) { self.close().expect("infallible task close"); }
+}

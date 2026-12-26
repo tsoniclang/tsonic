@@ -4,6 +4,25 @@ How a body that waits becomes a future of Rust, and what runs it. The rules of t
 
 The body is an `async fn` of Rust. Rust cuts it into states, keeps what lives across a wait and resumes it. Ours are the loop of a thread, the block of a started task, and closing: a future of Rust can only be dropped, which runs no finalizer and gives no error (R7).
 
+### Implementation status
+
+The current runtime keeps the pinned future and its result in one thread-local
+`Rc`. A separate wake token carries a monotonic task number and an inbox.
+This lets a crate wake a task from another thread without exposing its
+frame. The inbox coalesces pending numbers. An internal waiter stores the
+number of its parent, so it cannot keep an otherwise dead loop alive.
+The loop currently parks its thread. The head layout below, allocation
+and timing targets, descriptor polling and externally registered waits are
+still to be verified or implemented. The measurements describe the design
+experiments. They are not measurements of this implementation.
+
+The backend emits direct waits, started tasks in applications and sequence
+bodies without protected blocks. Library calls requiring an eager start,
+failing release plans and protected generator bodies still need the
+remaining close and boundary work. The application owns the loop before
+entering any body that can start tasks. The plain entry omits it when
+`Callers.startsTask()` proves that no reachable body needs it.
+
 ## 1. Files
 
 | File | Owns | Excludes |

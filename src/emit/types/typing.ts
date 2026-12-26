@@ -5,7 +5,7 @@ import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { viewPath } from "../../layout/view.js";
-import { kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
@@ -25,6 +25,7 @@ export class Forms {
 
 function resource(forms: Forms, id: TypeId): string | null {
     const kind = forms.program.types.kind(id);
+    if (kind.same(kindTask)) return "tsonic_runtime::task::Task";
     if (kind.same(kindSequence)) return "tsonic_runtime::sequence::Sequence";
     if (kind.same(kindAsyncSequence)) return "tsonic_runtime::sequence::AsyncSequence";
     if (kind.same(kindAtomic)) return "tsonic_runtime::atomic::Atomic";

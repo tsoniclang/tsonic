@@ -189,6 +189,20 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
+export class Launch implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly place: string;
+    readonly release: boolean;
+    readonly background: boolean;
+
+    constructor(value: Id<Expression>, place: string, release: boolean, background: boolean) {
+        this.value = value;
+        this.place = place;
+        this.release = release;
+        this.background = background;
+    }
+}
+
 export class Wait implements ImplicitlyCopyable {
     readonly task: Id<Expression>;
     readonly boxed: boolean;
@@ -199,7 +213,7 @@ export class Wait implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Foreign implements ImplicitlyCopyable {
     readonly path: string;

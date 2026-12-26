@@ -59,7 +59,8 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text("fn main() -> std::process::ExitCode {");
             out.depth += 1;
             out.line();
-            out.text(item.waits ? "tsonic_runtime::start::run(" : "tsonic_runtime::start::plain(|| { ");
+            if (item.waits) out.text("tsonic_runtime::start::run_task(");
+            else out.text(item.tasks ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
             out.text(item.module);
             out.text("::");
             out.text(item.name);

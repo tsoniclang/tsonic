@@ -86,11 +86,10 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const frame = new Frame(tree.bindings.count(), constructed(body), waits, yields);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
-        const future = waits && program.types.kind(slot.type).same(kindTask);
-        const type = future ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
+        const future = waits && !is<InputSlot>(slot.role) && program.types.kind(slot.type).same(kindTask);
+        const type = future && manual.at(i) === 0 ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
         const special = manual.at(i) !== 0;
-        if (future && special) return unsupported("RUST", "conditional task storage", place);
         const role = slot.role;
         if (is<CaptureSlot>(role)) {
             if (receiver === null || special) return unsupported("RUST", "conditional capture storage", place);
@@ -112,7 +111,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     }
     const ending = new Ending(tree, instance.code, frame, program, layout);
     const closures = new Closures(tree, frame, instance.code, statements);
-    const writer = new Writer(frame, move(ending), move(closures), new Suspension(layout.frames, asyncBody, instance.code));
+    const writer = new Writer(frame, move(ending), move(closures), new Suspension(layout, asyncBody, instance.code, program));
     writer.ending.flags.declare(tree, instance.code, rootScope(), statements);
     const refused = writer.write(tree, program, instance.code, body.root, statements);
     if (refused !== null) return refused;

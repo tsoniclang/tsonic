@@ -368,3 +368,20 @@ test("a generator starts on request and advances through the verified end block"
     assert.match(code, /items\.give\(.*\)\.await/);
     assert.match(code, /\.next\(\).*Ok\(None\)/);
 });
+
+test("a named task starts before its wait and a detached task stays on the entry loop", () => {
+    const { project, diagnostic } = emit(`
+        async function worker(): Task<void> {}
+        export async function main(): Task<void> {
+            const work = worker();
+            worker();
+            await move(work);
+        }
+    `, true);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /start::run_task/);
+    assert.match(code, /task::begin\(/);
+    assert.match(code, /\.background\(/);
+    assert.match(code, /\.wait\(\)\.await/);
+});
