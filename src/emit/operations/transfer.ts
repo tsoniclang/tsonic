@@ -6,12 +6,12 @@ import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { Common, Load, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { Lent, Common, Load, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
-import { copyUnion } from "../values/union.js";
+import { copyUnion, lendUnion } from "../values/union.js";
 import { Access, place } from "../values/place.js";
 
 export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Store | null {
@@ -31,6 +31,9 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     }
     const result = frame.name(row.result);
     if (is<Borrow>(row)) {
+        if (row.access.read() && program.types.kind(path.type).same(kindUnion)) {
+            return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
+        }
         if (!pointer(program, path.type, row.access)) return new Assign(result, variable);
         return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }
@@ -40,7 +43,9 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (!slot.content.owned() || kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) {
             return new Assign(result, variable);
         }
-        if (kind.same(kindUnion) && !program.copies(path.type)) return new Assign(result, copyUnion(tree, program, path.type, variable));
+        if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(path.type))) {
+            return new Assign(result, copyUnion(tree, frame, program, path.type, variable));
+        }
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     const root = path.root;

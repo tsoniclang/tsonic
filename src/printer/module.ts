@@ -4,7 +4,7 @@ import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
-import { StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure, trait } from "./struct.js";
@@ -67,7 +67,7 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text(item.fold ? ", true));" : ", false));");
         } else if (is<Trait>(item)) trait(out, tree, item);
         else if (is<Arrow>(item)) arrowType(out, tree, item);
-        else if (is<Enumeration>(item)) enumeration(out, tree, item);
+        else if (is<Enumeration | LoanEnum>(item)) enumeration(out, tree, item);
         else if (is<Struct>(item)) structure(out, tree, item);
         else if (is<Module>(item)) {
             out.text("#[path = \"");

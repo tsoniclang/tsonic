@@ -87,24 +87,32 @@ The form depends on the closed type and on the access. It is the same in a varia
 
 ## 4. Loans that can be missing
 
+Pointer arms use `NonNull` so Rust represents optional addresses with a
+null pointer for absence. A projection uses `as_ptr()` for reading only.
+The verifier grants no write permission through this representation.
+When borrowing an owned enum, match its address and take the payload
+address once. For recursive arms use the payload of the storage block.
+When copying the loan, copy its tag and pointer. A copy of the value
+through it instead clones the payload and rebuilds any owning block.
+
 A loan for reading that can be missing is a loan of a union with `null`. **The loan for reading of a union is the union of the loans of its arms.** It does not refer to the stored union:
 
 | Union | Loan for reading |
 | --- | --- |
 | `int32 \| null` | `Option<i32>`, the value |
-| `V \| null` | `*const V`, which is null for absence |
-| `Shape \| null` with an interface, or a function type | `Option` of its loan, 16 bytes |
+| `V \| null` | `Option<NonNull<V>>`, one pointer, null for absence |
+| `Shape \| null` with an interface, or a function type | `Option<NonNull<dyn Shape>>` for the interface, a nullable pointer to the handle for a function |
 | `A \| B`, `A \| int32` | `Union_1_Loan`, an enum with the loan of each arm |
 | `A \| B \| null` | `Option<Union_1_Loan>` |
 
     function find(m: Map<string, Row>, k: string): borrow<Row | null, m> { return m.get(k); }
 
-    pub unsafe fn find(m: &Map<Text, Row>, k: &Text) -> *const Row { m.get(k) }
+    // The lowered lookup returns Option<NonNull<Row>>.
 
 - **From `V` to `V | null`** nothing happens: the pointer is the same, and it is never null for a `V`. After the test `=== null` the loan of `V` is the pointer again.
 - **It is made** from a stored union by a `match` for reading: `Union_1::lent(p)` gives the enum of the loans, and `optional(p)` the pointer to what is inside of an `Option`, or null. The arm cannot change while the loan lives. A loan of `V | null` made from a loan for change of the whole place is made in the same way.
 - **`Widen` of a loan** to a union with more arms is a `match` that gives the same loan as another arm. So the address of the object stays: two loans of one object are equal, and `x.n.store(5)` on an `Atomic` behind `x: A | B` changes the object itself.
-- **A test** asks for the arm of the loan, or `is_null()`.
+- **A test** asks for the arm of the loan, or `is_none()`.
 - As an input, a pointer that can be null and a `Union_1_Loan` have the same form as everywhere else, not a reference.
 - A record, an array or a slice with a union inside is lent as a whole and never widened. The loan of the union is made when the field or the element is lent.
 

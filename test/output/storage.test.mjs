@@ -66,6 +66,22 @@ export function go(flag: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /let payload = \(\*payload\)\.clone\(\)/);
+    assert.match(text, /let payload = payload\.as_ref\(\)\.clone\(\)/);
     assert.match(text, /unreachable!\("excluded union arm"\)/);
+});
+
+test("widening a read loan keeps the borrowed object address", () => {
+    const { project, diagnostic } = emit(`
+class Item { n: int32; constructor(n: int32) { this.n = n; } }
+function read(x: Item | int32): int32 {
+    if (is<int32>(x)) return x;
+    return x.n;
+}
+function pass(x: Item): int32 { return read(x); }
+export function go(n: int32): int32 { return pass(new Item(n)); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /enum Union_\d+_Loan/);
+    assert.match(text, /core::ptr::NonNull</);
+    assert.match(text, /\.as_ptr\(\)/);
 });

@@ -4,7 +4,7 @@ import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression, Initializer, Projection, Tag } from "./expression.js";
+import type { Expression, Mapping, Initializer, Projection, Tag } from "./expression.js";
 import type { Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
@@ -25,6 +25,7 @@ export class Tree {
     methods: Rows<TraitMethod>;
     variants: Rows<Variant>;
     projections: Rows<Projection>;
+    mappings: Rows<Mapping>;
     tags: Rows<Tag>;
 
     constructor() {
@@ -40,6 +41,7 @@ export class Tree {
         this.methods = new Rows<TraitMethod>();
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
+        this.mappings = new Rows<Mapping>();
         this.tags = new Rows<Tag>();
     }
 

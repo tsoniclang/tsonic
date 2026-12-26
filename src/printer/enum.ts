@@ -1,13 +1,16 @@
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import { enumStep } from "./step.js";
 import type { Tag } from "../tree/expression.js";
-import type { Enumeration } from "../tree/item.js";
+import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
-export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    if (row.copies) {
+export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
+    if (is<LoanEnum>(row)) {
+        out.text("#[derive(Clone, Copy)]");
+        out.line();
+    } else if (row.copies) {
         out.text("#[derive(Clone)]");
         out.line();
     }
@@ -28,6 +31,7 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration): voi
     out.depth -= 1;
     out.line();
     out.text("}");
+    if (is<LoanEnum>(row)) return;
     if (recursive) return enumStep(out, tree, row);
     if (row.releases) release(out, tree, row);
 }

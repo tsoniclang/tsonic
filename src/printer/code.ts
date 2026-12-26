@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Global>(row)) {
+    if (is<Lent>(row)) expression(out, tree, row.value);
+    else if (is<Global>(row)) {
         out.text("(*crate::tsonic_types::VALUE_");
         out.text(decimal(row.index));
         out.text(".get())");
@@ -210,16 +211,28 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
 }
 
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
-    out.text(row.copy ? "(match &" : "(match ");
+    out.text(row.reference ? "(match &" : "(match ");
     expression(out, tree, row.value);
     out.text(" { ");
-    for (let i: uint32 = 0; i < row.tags.count; i += 2) {
-        pattern(out, tree.tags.at(tree.tags.item(row.tags, i)), true);
+    for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
+        const mapping = tree.mappings.at(tree.mappings.item(row.mappings, i));
+        pattern(out, mapping.source, true);
         out.text(" => ");
-        const target = tree.tags.at(tree.tags.item(row.tags, i + 1));
-        if (row.copy && target.path !== "") out.text("{ let payload = (*payload).clone(); ");
-        pattern(out, target, true);
-        if (row.copy && target.path !== "") out.text(" }");
+        const convert = mapping.action !== "same" && mapping.target.path !== "";
+        if (convert) {
+            out.text("{ let payload = ");
+            const action = mapping.action;
+            if (action === "clone") out.text("(*payload).clone()");
+            else if (action === "read") out.text("payload.as_ref().clone()");
+            else if (action === "rebox") out.text("tsonic_runtime::Block::new(payload.as_ref().clone())");
+            else if (action === "object") out.text("core::ptr::NonNull::from(&**payload)");
+            else if (action === "block") out.text("core::ptr::NonNull::new_unchecked(payload.payload().cast_mut())");
+            else if (action === "address") out.text("core::ptr::NonNull::from(payload)");
+            else out.text("*payload");
+            out.text("; ");
+        }
+        pattern(out, mapping.target, true);
+        if (convert) out.text(" }");
         out.text(", ");
     }
     if (row.partial) out.text("_ => unreachable!(\"excluded union arm\"), ");
@@ -307,7 +320,8 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
         out.text(row.write ? "(ref mut arm)" : "(ref arm)");
         if (field.tag.optional) out.text(")");
         out.text(row.write ? " => &mut " : " => &");
-        if (field.boxed) out.text(row.write ? "(*arm.payload_mut())" : "(*arm.payload())");
+        if (is<Lent>(tree.expressions.at(row.owner))) out.text("(*arm.as_ptr())");
+        else if (field.boxed) out.text(row.write ? "(*arm.payload_mut())" : "(*arm.payload())");
         else out.text("arm");
         out.text(".field");
         out.text(decimal(field.position));

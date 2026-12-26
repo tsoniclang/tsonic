@@ -236,7 +236,7 @@ export class Global implements ImplicitlyCopyable {
     constructor(index: uint32) { this.index = index; }
 }
 
-export type Expression = Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
@@ -314,18 +314,34 @@ export class Extract implements ImplicitlyCopyable {
 }
 
 // Each pair of tags maps one source arm to the corresponding destination.
+// A place which already holds a union of read loans.
+export class Lent implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) { this.value = value; }
+}
+
+export class Mapping implements ImplicitlyCopyable {
+    readonly source: Tag;
+    readonly target: Tag;
+    readonly action: string;
+    constructor(source: Tag, target: Tag, action: string) {
+        this.source = source;
+        this.target = target;
+        this.action = action;
+    }
+}
+
 export class Remap implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly tags: Run<Tag>;
-
-    readonly copy: boolean;
+    readonly mappings: Run<Mapping>;
+    readonly reference: boolean;
     readonly partial: boolean;
 
-    constructor(value: Id<Expression>, tags: Run<Tag>, copy: boolean, partial: boolean) {
-        this.copy = copy;
+    constructor(value: Id<Expression>, mappings: Run<Mapping>, reference: boolean, partial: boolean) {
+        this.reference = reference;
         this.partial = partial;
         this.value = value;
-        this.tags = tags;
+        this.mappings = mappings;
     }
 }
 

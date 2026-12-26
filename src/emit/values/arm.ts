@@ -4,11 +4,13 @@ import type { Verified } from "@core/bodies/verified";
 import type { SharedStep } from "@core/storage/place";
 import type { Run } from "../../tree/run.js";
 import type { Forms } from "../types/typing.js";
-import type { mut, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { armPath, nullable, tagged } from "../../layout/union.js";
-import { Projection, Tag, Builtin, type Expression, Optional } from "../../tree/expression.js";
+import { loanArm, onlyArm, armPath, nullable, tagged } from "../../layout/union.js";
+import { readPassing } from "@types/rows/type-rows";
+import { pointer } from "../../layout/loan.js";
+import { Extract, Method, Load, Payload, Projection, Tag, Builtin, type Expression, Optional } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 
 export function pack(tree: mut<Tree>, program: Program, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
@@ -21,8 +23,9 @@ export function pack(tree: mut<Tree>, program: Program, union: TypeId, arm: Type
     return tree.expressions.add(new Optional(payload));
 }
 
-export function projections(tree: mut<Tree>, forms: Forms, code: Verified, type: TypeId, step: SharedStep): Run<Projection> | null {
+export function projections(tree: mut<Tree>, forms: Forms, code: Verified, owner: ArmSource, step: SharedStep): Run<Projection> | null {
 
+    const type = owner.type;
     if (!tagged(forms.program, type) || step.fields.count === 0) return null;
     const optional = nullable(forms.program, type);
     let fields = new IdList<Projection>();
@@ -30,8 +33,40 @@ export function projections(tree: mut<Tree>, forms: Forms, code: Verified, type:
         const field = code.body.rows.members.at(code.body.rows.pool.at(step.fields, i));
         const at = field.position;
         if (at === null || forms.program.rows.fieldsOf(field.member) === null) return null;
-        const tag = new Tag(armPath(type, field.member), optional);
+        const tag = new Tag(owner.loan ? loanArm(type, field.member) : armPath(type, field.member), optional);
         fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), at)));
     }
     return tree.projections.run(fields);
+}
+
+export class ArmSource implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly value: Id<Expression>;
+    readonly loan: boolean;
+    constructor(type: TypeId, value: Id<Expression>, loan: boolean) {
+        this.type = type;
+        this.value = value;
+        this.loan = loan;
+    }
+}
+
+export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: TypeId, write: boolean): Id<Expression> | null {
+    const only = onlyArm(forms.program, owner.type);
+    if (only !== null && !only.same(arm)) return null;
+    if (owner.loan) {
+        if (write) return null;
+        let item: Id<Expression>;
+        if (only !== null) item = tree.expressions.add(new Method(owner.value, "unwrap"));
+        else {
+            const tag = new Tag(loanArm(owner.type, arm), nullable(forms.program, owner.type));
+            item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
+        }
+        if (!pointer(forms.program, arm, readPassing)) return item;
+        const address = tree.expressions.add(new Method(item, "as_ptr"));
+        return tree.expressions.add(new Load(address));
+    }
+    const boxed = forms.layout.boxes.has(arm);
+    if (only !== null) return tree.expressions.add(new Payload(owner.value, write, boxed));
+    const tag = new Tag(armPath(owner.type, arm), nullable(forms.program, owner.type));
+    return tree.expressions.add(new Extract(owner.value, tag, write, false, boxed));
 }

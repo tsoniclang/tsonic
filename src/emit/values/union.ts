@@ -1,15 +1,17 @@
 import type { Id } from "@base/identity/id";
 import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
-import { kindUnion } from "@types/domains/domains";
+import { kindUnion, kindInterface } from "@types/domains/domains";
 import type { Verified } from "@core/bodies/verified";
 import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
+import { readPassing } from "@types/rows/type-rows";
+import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
-import { absence, armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Builtin, type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
+import { absence, armPath, loanArm, nullable, onlyArm, tagged } from "../../layout/union.js";
+import { Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -20,14 +22,25 @@ import { Access, place } from "./place.js";
 
 export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Widen): Assign | null {
     const arm = onlyArm(program, row.to);
-    if (!program.types.kind(row.to).same(kindUnion) || !code.body.rows.slots.at(row.result).content.owned()) return null;
+    const mode = code.body.rows.slots.at(row.result).content;
+    if (!program.types.kind(row.to).same(kindUnion) || mode.mutable()) return null;
     const result = frame.name(row.result);
     if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
     if (row.from.same(row.to)) return new Assign(result, value);
-    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value));
+    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, mode.read()));
     if (arm !== null && !row.from.same(arm)) return null;
+    if (mode.read()) {
+        let loan = value;
+        if (pointer(program, row.from, readPassing)) {
+            const raw = tree.expressions.add(new Method(value, "cast_mut"));
+            loan = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
+        }
+        if (arm === null) loan = invoke(tree, loanArm(row.to, row.from), loan);
+        if (nullable(program, row.to)) loan = tree.expressions.add(new Optional(loan));
+        return new Assign(result, loan);
+    }
     let payload = value;
     if (frame.layout.boxes.has(row.from)) {
         let args = new IdList<Expression>();
@@ -54,7 +67,7 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         let tags = new IdList<Tag>();
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
             const member = code.body.rows.pool.at(row.arms, i);
-            const path = absence(program, member) ? "" : armPath(type, member);
+            const path = absence(program, member) ? "" : is<Lent>(tree.expressions.at(value)) ? loanArm(type, member) : armPath(type, member);
             tags.append(tree.tags.add(new Tag(path, option)));
         }
         const run = tree.tags.run(tags);
@@ -65,10 +78,10 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     return new Assign(result, tree.expressions.add(new Method(value, method)));
 }
 
-function tag(program: Program, union: TypeId, arm: TypeId): Tag {
+function tag(program: Program, union: TypeId, arm: TypeId, loan: boolean): Tag {
     if (absence(program, arm)) return new Tag("", false);
     if (onlyArm(program, union) !== null) return new Tag("Some", false);
-    return new Tag(armPath(union, arm), nullable(program, union));
+    return new Tag(loan ? loanArm(union, arm) : armPath(union, arm), nullable(program, union));
 }
 
 // The storage type can have more arms than the value that reaches
@@ -80,8 +93,15 @@ function contains(program: Program, type: TypeId, member: TypeId): boolean {
     return false;
 }
 
-function remap(tree: mut<Tree>, program: Program, row: Widen, value: Id<Expression>): Id<Expression> {
-    let pairs = new IdList<Tag>();
+function invoke(tree: mut<Tree>, path: string, value: Id<Expression>): Id<Expression> {
+    let values = new IdList<Expression>();
+    values.append(value);
+    const run = tree.expressions.run(values);
+    return tree.expressions.add(new Builtin(path, run, false));
+}
+
+function remap(tree: mut<Tree>, program: Program, row: Widen, value: Id<Expression>, loan: boolean): Id<Expression> {
+    let pairs = new IdList<Mapping>();
     let partial = false;
     for (let i: uint32 = 0; i < program.types.memberCount(row.from); i += 1) {
         const member = program.types.member(row.from, i);
@@ -89,24 +109,51 @@ function remap(tree: mut<Tree>, program: Program, row: Widen, value: Id<Expressi
             partial = true;
             continue;
         }
-        pairs.append(tree.tags.add(tag(program, row.from, member)));
-        pairs.append(tree.tags.add(tag(program, row.to, member)));
+        const from = tag(program, row.from, member, loan);
+        const to = tag(program, row.to, member, loan);
+        pairs.append(tree.mappings.add(new Mapping(from, to, "same")));
     }
-    const tags = tree.tags.run(pairs);
-    return tree.expressions.add(new Remap(value, tags, false, partial));
+    const run = tree.mappings.run(pairs);
+    return tree.expressions.add(new Remap(value, run, false, partial));
 }
 
-// A verified Copy may follow a test which excluded a noncopyable member.
-// The complete storage type must not acquire Clone just for that case.
-export function copyUnion(tree: mut<Tree>, program: Program, type: TypeId, value: Id<Expression>): Id<Expression> {
-    let pairs = new IdList<Tag>();
+export function lendUnion(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId, value: Id<Expression>): Id<Expression> {
+    if (is<Lent>(tree.expressions.at(value))) return value;
+    let pairs = new IdList<Mapping>();
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const member = program.types.member(type, i);
-        if (!absence(program, member) && !program.copies(member)) continue;
-        const arm = tree.tags.add(tag(program, type, member));
-        pairs.append(arm);
-        pairs.append(arm);
+        let action = "scalar";
+        if (program.types.kind(member).same(kindInterface)) action = "object";
+        else if (frame.layout.boxes.has(member)) action = "block";
+        else if (pointer(program, member, readPassing)) action = "address";
+        const from = tag(program, type, member, false);
+        const to = tag(program, type, member, true);
+        pairs.append(tree.mappings.add(new Mapping(from, to, action)));
     }
-    const tags = tree.tags.run(pairs);
-    return tree.expressions.add(new Remap(value, tags, true, true));
+    const run = tree.mappings.run(pairs);
+    return tree.expressions.add(new Remap(value, run, true, false));
+}
+
+// A verified copy can exclude owners which have no Clone implementation.
+export function copyUnion(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId, value: Id<Expression>): Id<Expression> {
+    const loan = is<Lent>(tree.expressions.at(value));
+    let pairs = new IdList<Mapping>();
+    let partial = false;
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const member = program.types.member(type, i);
+        if (!absence(program, member) && !program.copies(member)) {
+            partial = true;
+            continue;
+        }
+        let action = "clone";
+        if (loan) {
+            action = pointer(program, member, readPassing) ? "read" : "same";
+            if (frame.layout.boxes.has(member)) action = "rebox";
+        }
+        const from = tag(program, type, member, loan);
+        const to = tag(program, type, member, false);
+        pairs.append(tree.mappings.add(new Mapping(from, to, action)));
+    }
+    const run = tree.mappings.run(pairs);
+    return tree.expressions.add(new Remap(value, run, !loan, partial));
 }

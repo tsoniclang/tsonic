@@ -6,13 +6,12 @@ import { SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, ty
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindArray, kindInterface, kindUnion, kindList, kindSlice } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
 import { Forms } from "../types/typing.js";
-import { projections } from "./arm.js";
+import { ArmSource, projections, selectArm } from "./arm.js";
 import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
-import { Global, Common, Method, Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { Lent, Global, Common, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -53,21 +52,20 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
         if (is<TargetStep>(step)) {
             erased = access.view && i + 1 === path.steps.count && content.read();
-            if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
+            if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
+            else if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
             value = tree.expressions.add(new Load(address));
         } else if (is<ArmStep>(step)) {
-            const arm = onlyArm(program, type);
-            if (tagged(program, type)) {
-                const tag = new Tag(armPath(type, step.type), nullable(program, type));
-                value = tree.expressions.add(new Extract(value, tag, access.write, false, frame.layout.boxes.has(step.type)));
-            } else {
-                if (arm === null || !arm.same(step.type)) return null;
-                value = tree.expressions.add(new Payload(value, access.write, frame.layout.boxes.has(step.type)));
-            }
+            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)));
+            const arm = selectArm(tree, new Forms(program, frame.layout), owner, step.type, access.write);
+            if (arm === null) return null;
+            value = arm;
+            erased = owner.loan && program.types.kind(step.type).same(kindInterface);
         } else if (is<SharedStep>(step)) {
-            const fields = projections(tree, new Forms(program, frame.layout), code, type, step);
+            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)));
+            const fields = projections(tree, new Forms(program, frame.layout), code, owner, step);
             if (fields === null) return null;
             value = tree.expressions.add(new Common(value, fields, access.write));
         } else if (is<FieldStep>(step)) {

@@ -5,11 +5,12 @@ import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { viewPath } from "../../layout/view.js";
-import { kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
-import { nullable, onlyArm, tagged, unionPath } from "../../layout/union.js";
+import { loanPath, nullable, onlyArm, tagged, unionPath } from "../../layout/union.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
@@ -88,6 +89,12 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
 }
 
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
+    if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
+        const only = onlyArm(forms.program, id);
+        const payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
+        if (payload === null || !nullable(forms.program, id)) return payload;
+        return new Type("Option", tree.types.add(payload), null, null);
+    }
     if (mode.read() && forms.program.types.kind(id).same(kindInterface)) {
         const name = viewPath(id);
         const object = input ? concat("(dyn ", concat(name, " + 'static)")) : concat("dyn ", name);
@@ -98,4 +105,13 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
     if (type === null || !pointer(forms.program, id, mode)) return type;
     if (input) return new Type(mode.mutable() ? "&mut" : "&", tree.types.add(type), null, null);
     return new Type(mode.mutable() ? "*mut" : "*const", tree.types.add(type), null, null);
+}
+
+// NonNull gives Option the null niche, including for trait objects.
+export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    if (!pointer(forms.program, id, readPassing)) return valueType(tree, forms, id);
+    const payload = forms.program.types.kind(id).same(kindInterface)
+        ? new Type(concat("dyn ", viewPath(id)), null, null, null) : valueType(tree, forms, id);
+    if (payload === null) return null;
+    return new Type("core::ptr::NonNull", tree.types.add(payload), null, null);
 }
