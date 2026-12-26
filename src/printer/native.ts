@@ -30,15 +30,43 @@ function returned(output: Transport, call: string, fails: boolean): string {
     return `${output.type.keyword}.From(${text ? `Text.ImportOptional(${call})` : call})`;
 }
 
+// Do all potentially failing argument conversions before releasing a
+// provider handle. From that point the callee owns it, even on failure.
+function transfer(input: Transport): boolean {
+    return input.scalar.keyword === "Foreign" && input.mode === "" && input.type.keyword !== "UnionLoan";
+}
+
+function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): void {
+    let any = false;
+    for (const input of row.inputs) if (transfer(input)) any = true;
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        const expression = converted(input, i);
+        if (!any || input.conversion === "ref ") inputs.add(expression);
+        else {
+            before.add(`var v${i} = ${expression};`);
+            inputs.add(`v${i}`);
+        }
+    }
+    if (!any) return;
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        if (!transfer(input)) continue;
+        if (input.tag === 0) before.add(`a${i}.Detach();`);
+        else before.add(`if (a${i}.Tag != 0) a${i}.Data.a${input.tag}.Detach();`);
+    }
+}
+
 export function adapter(lines: mut<string[]>, row: Adapter): void {
     let signature: string[] = [];
     let inputs: string[] = [];
     let cleanup: string[] = [];
+    let before: string[] = [];
+    prepare(row, inputs, before);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         const type = typeName(input.type);
         signature.add(`${input.mode}${type} a${i}`);
-        inputs.add(converted(input, i));
         if (input.type.storage() && input.mode === "") cleanup.add(`a${i}.End();`);
     }
     const result = typeName(row.result.type);
@@ -49,7 +77,10 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
     if (cleanup.count !== 0 || row.fails) {
-        lines.add(`        try { ${statement}; }`);
+        lines.add("        try {");
+        for (const action of before) lines.add("            " + action);
+        lines.add(`            ${statement};`);
+        lines.add("        }");
         if (row.fails) {
             lines.add("        catch (global::System.Exception e) when (e is not global::System.OutOfMemoryException)");
             lines.add("        { throw Text.Snapshot(e); }");

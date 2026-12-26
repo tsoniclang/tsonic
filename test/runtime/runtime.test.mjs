@@ -439,6 +439,13 @@ class Probe : IDisposable {
         if (b.As<Probe>() != owner || owner.calls != 0) throw new Exception();
         b.End(); b.End();
         if (owner.calls != 1 || Foreign.Optional(null).HasValue) throw new Exception();
+        var next = Foreign.Create(new Probe());
+        var received = next.As<Probe>();
+        next.Detach();
+        next.End();
+        if (received.calls != 0) throw new Exception("premature release");
+        received.Dispose();
+        if (received.calls != 1) throw new Exception("callee release");
         var bytes = new byte[] {7, 1};
         var list = Arrays.Import(bytes);
         bytes[0] = 9;

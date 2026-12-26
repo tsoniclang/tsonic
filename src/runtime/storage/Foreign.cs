@@ -21,6 +21,13 @@ internal struct Foreign
 
     internal readonly T As<T>() where T : class, IDisposable => (T)root.Target!;
 
+    // The generated adapter holds the object in a managed local.
+    internal void Detach()
+    {
+        root.Free();
+        root = default;
+    }
+
     internal Foreign Take()
     {
         var old = this;
@@ -32,7 +39,7 @@ internal struct Foreign
     {
         if (!root.IsAllocated) return;
         var item = (IDisposable)root.Target!;
-        root.Free();
+        Detach();
         item.Dispose();
     }
 

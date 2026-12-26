@@ -53,6 +53,11 @@ id as `render.ts`.
   methods, static members and fields on that type. Type parameters correspond
   by position. Compare actual substitutions and constraints for every use.
   A declared owner with platform release supplies an immediate `Dispose()`.
+  For a consuming owner argument, save the managed object in a local.
+  Convert all arguments in order before detaching any owned handles.
+  A conversion failure leaves cleanup with the adapter. Once detached,
+  the native callee owns disposal on success and failure. An absent
+  optional value has no handle. Borrowed arguments never detach.
   Keep private state in static fields. Loading cannot have observable effects.
 * Generate a direct qualified call from the declaration with the closed
   argument and return types, passing conventions and callback conversions.
