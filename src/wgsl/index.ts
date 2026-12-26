@@ -1,6 +1,5 @@
-import type { KernelPlan } from "../program/rows/kernel-checks.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type owned, type borrow, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type owned, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { Layouts, type Member } from "./layout.js";
 import type { Binding } from "./memory.js";
@@ -63,12 +62,11 @@ export class Shader {
     select<V extends Validator>(this: mut<Shader>, request: Request, answers: mut<Uint32Vector>, validator: mut<V>,
         remaining: mut<Uint32Vector>): Restriction | null {
         if (rowCount(this.selection) >= request.profile.budget) return limitation("Feature selection exceeds the shader budget");
-        const plan: borrow<KernelPlan> = request.launch.plan;
         const position = rowCount(this.selection);
         appendRow(this.selection, new Selection());
-        const question = plan.question(answers);
+        const question = request.launch.plan.question(answers);
         if (question === null) return this.leaf(request, answers, validator, position, remaining);
-        const name = rowAt(plan.queries, question).name;
+        const name = rowAt(request.launch.plan.queries, question).name;
         editRow(this.selection, position).query = name;
         const next = rowCount(this.selection);
         editRow(this.selection, position).no = next;

@@ -2,7 +2,7 @@ import type { Body } from "../core/bodies/body.js";
 import { concat, decimal } from "./tree.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import { type origins, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { BodyList } from "../program/rows/body-list.js";
 import type { KernelLaunch } from "../program/rows/kernels.js";
 import type { Program } from "../program/rows/program.js";
@@ -11,7 +11,7 @@ import { Faults, protocol } from "./faults.js";
 import { aligned, Member } from "./layout.js";
 import { Binding } from "./memory.js";
 import type { Profile } from "./profile.js";
-import { Restriction, Tree } from "./tree.js";
+import { type Location, Restriction, Tree } from "./tree.js";
 import { Types } from "./types.js";
 
 export class Request {
@@ -34,11 +34,14 @@ export class Selection {
 }
 
 export class Variant {
+    // The first selected path from the launch to each closed instance.
+    parents: List<Location | null>;
     requirements: List<string>;
     accesses: Uint32Vector;
     sites: Faults;
     fragment: uint32;
     constructor() {
+        this.parents = createList<Location | null>();
         this.requirements = createList<string>();
         this.accesses = new Uint32Vector(0xffff_ffff);
         this.sites = new Faults();
@@ -80,6 +83,7 @@ export class Module {
         this.bindings = createList<Binding>();
         this.captures = createList<Member>();
         this.variant = new Variant();
+        for (let i: uint32 = 0; i < rowCount(program.kernels.devices); i += 1) appendRow<Location | null>(this.variant.parents, null);
     }
 
     private visit(this: mut<Module>, request: Request, answers: Uint32Vector, index: uint32): Restriction | null {
@@ -102,11 +106,15 @@ export class Module {
                 if (!this.types.profile.supports(link.feature)) return limitation(concat("Unavailable link feature ", link.feature));
                 appendRow(this.variant.requirements, link.feature);
             }
-            this.native.line(null, link.source);
+            this.native.line(rowAt(routine.linkSites, i), link.source);
             this.linked.replace(key, 1);
         }
         for (let i: uint32 = 0; i < routine.children.count(); i += 1) {
-            const failed = this.visit(request, answers, routine.children.at(i));
+            const child = routine.children.at(i);
+            const site = rowAt(routine.childSites, i);
+            if (this.visited.at(child) === 1) return new Restriction(site, "Selected recursive device call", "Remove the cycle");
+            if (this.visited.at(child) === 0) replaceRow<Location | null>(this.variant.parents, child, site);
+            const failed = this.visit(request, answers, child);
             if (failed !== null) return failed;
         }
         include(this.functions, routine.tree);

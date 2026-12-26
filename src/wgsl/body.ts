@@ -18,7 +18,7 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/operations/transf
 import type { Block } from "../core/storage/block.js";
 import { InputSlot, type Slot } from "../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
-import { replaceRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import type { KernelLaunch } from "../program/rows/kernels.js";
 import { mutablePassing, ownedPassing } from "../types/rows/type-rows.js";
 import type { Profile } from "./profile.js";
@@ -37,6 +37,8 @@ export class Routine {
     children: Uint32Vector;
     links: Uint32Vector;
     loops: Uint32Vector;
+    childSites: List<Location>;
+    linkSites: List<Location>;
     constructor(instance: uint32, launch: KernelLaunch, answers: Uint32Vector, profile: Profile) {
         this.profile = profile;
         const budget = profile.budget;
@@ -48,6 +50,8 @@ export class Routine {
         this.children = new Uint32Vector(budget);
         this.links = new Uint32Vector(budget);
         this.loops = new Uint32Vector(budget);
+        this.childSites = createList<Location>();
+        this.linkSites = createList<Location>();
     }
 
     lower(this: mut<Routine>, code: Verified, types: mut<Types>, faults: mut<Faults>, program: Program): boolean {
@@ -92,6 +96,7 @@ export class Routine {
             const index = rows.pool.at(body.captures, i).position;
             this.tree.line(null, concat(concat(concat(concat("v", decimal(index)), " = a"), decimal(index)), ";"));
         }
+        this.tree.line(null, "var jump:u32; var resumeLoop:bool;");
         return this.statements(code, types, faults);
     }
 
@@ -174,25 +179,39 @@ export class Routine {
             this.tree.line(at, "} }");
             const depth = this.loops.count();
             this.loops.truncate(depth - 1);
+            if (depth > 1) {
+                const parent = decimal(this.loops.at(depth - 2) + 1);
+                this.tree.line(at, "if (jump != 0u) {");
+                this.tree.line(at, concat("if (jump != ", concat(parent, "u) { break; }")));
+                this.tree.line(at, "jump = 0u; if (resumeLoop) { continue; } break; }");
+            }
             return true;
         }
-        if (is<Leave>(op)) {
-            const exit = op.exit;
-            if (is<ReturnExit>(exit)) {
-                const value = exit.value;
-                this.tree.line(at, value === null ? "return;" : concat(concat("return v", decimal(value.position)), ";"));
-            } else if (is<BreakExit>(exit) || is<ContinueExit>(exit)) {
-                if (this.loops.count() === 0 || this.loops.at(this.loops.count() - 1) !== (is<BreakExit>(exit) ? exit.loop.position : exit.loop.position)) return false;
-                this.tree.line(at, is<BreakExit>(exit) ? "break;" : "continue;");
-            } else return false;
-            return true;
-        }
+        if (is<Leave>(op)) return this.leave(at, op);
         if (is<Test>(op)) return this.test(at, op, values, types);
         if (is<Call>(op)) return this.call(id, at, op, values, faults);
         if (is<Arithmetic>(op) || is<Bound>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) {
             return this.compute(at, op, values, types, faults);
         }
         return this.transfer(at, op, values, types);
+    }
+
+    private leave(this: mut<Routine>, at: Location, op: Leave): boolean {
+        const exit = op.exit;
+        if (is<ReturnExit>(exit)) {
+            const value = exit.value;
+            this.tree.line(at, value === null ? "return;" : concat(concat("return v", decimal(value.position)), ";"));
+        } else if (is<BreakExit>(exit) || is<ContinueExit>(exit)) {
+            const loop = is<BreakExit>(exit) ? exit.loop.position : exit.loop.position;
+            if (this.loops.count() === 0) return false;
+            if (this.loops.at(this.loops.count() - 1) === loop) {
+                this.tree.line(at, is<BreakExit>(exit) ? "break;" : "continue;");
+            } else {
+                this.tree.line(at, concat("jump = ", concat(decimal(loop + 1), "u;")));
+                this.tree.line(at, is<BreakExit>(exit) ? "resumeLoop = false; break;" : "resumeLoop = true; break;");
+            }
+        } else return false;
+        return true;
     }
 
     private test(this: mut<Routine>, at: Location, op: Test, values: Values, types: Types): boolean {
@@ -377,6 +396,7 @@ export class Routine {
             const child = device.calls.lookup(id.position, 0);
             if (child === null) return false;
             this.children.append(child);
+            appendRow(this.childSites, at);
             callee = concat("device", decimal(child));
         } else {
             const effect = values.program.rows.externals.at(external).rules.effects.device;
@@ -406,9 +426,10 @@ export class Routine {
                 }
             }
             this.links.append(key);
+            appendRow(this.linkSites, at);
             callee = this.profile.definition(key).symbol;
         }
-        const args = this.arguments(id, call, values);
+        const args = this.arguments(id, call, values, at);
         if (args === null) return false;
         let actual = args;
         if (site) actual = concat(args, concat(args === "" ? "" : ", ", concat(decimal(faults.register(at, "native")), "u")));
@@ -422,7 +443,7 @@ export class Routine {
         return true;
     }
 
-    private arguments(this: mut<Routine>, id: OperationId, call: Call, values: Values): string | null {
+    private arguments(this: mut<Routine>, id: OperationId, call: Call, values: Values, at: Location): string | null {
         const device = rowAt(values.program.kernels.devices, this.instance);
         const external = externalOfTarget(call.target);
         let args = "";
@@ -432,6 +453,7 @@ export class Routine {
             if (child !== null) {
                 if (device.functions.lookup(id.position, i + 1) === null) return null;
                 this.children.append(child);
+                appendRow(this.childSites, at);
             }
             const value = values.taken(input);
             if (value === null) return null;
