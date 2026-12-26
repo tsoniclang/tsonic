@@ -67,6 +67,23 @@ its own. The SDK can warn with `CS8981` about the lowercase class names
 `render` and `index` in these examples. The class name follows the file
 path. Rename both together when choosing a different name.
 
+## Pass a nested value
+
+For a record with two to seven fields, use a C# tuple in declaration
+order. Apply the same rule inside the tuple. For example, suppose a
+`Point` has two `int32` fields, `x` and `y`, and a `Pair` has two
+`Point` fields, `a` and `b`. Both declarations describe values with
+`"category": "value"` in the rules file.
+
+The C# type of the pair is `((int x, int y) a, (int x, int y) b)`.
+Returning `((1, 2), (3, 4))` gives the caller `pair.a.y` equal to `2`
+and `pair.b.x` equal to `3`. You can name the tuple elements in C#.
+Their order determines where each value goes.
+
+The same tuple shape works for a read input, an owned input and a
+result. The Tsonic declaration still determines who owns the input.
+A mutable receiver needs writable named fields.
+
 ## Supply a native function in an npm package
 
 A shop packs twelve items in each box. The package returns the number

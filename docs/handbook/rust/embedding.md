@@ -15,13 +15,9 @@ cd ../caller
 cargo add --path ../postage
 ```
 
-Add the following table to the caller’s `Cargo.toml`. The root package
-controls the release profile for the build.
-
-```toml
-[profile.release]
-panic = "abort"
-```
+The caller’s root package controls the release profile. The example
+uses Cargo’s defaults. The [panic setting](build.md#3-connect-the-runtime)
+is optional.
 
 In `../postage/out/rust/manifest.json`, find the `exports` row with
 `name` equal to `charge`. This one-function example uses `entry_0`.

@@ -201,6 +201,20 @@ export async function main(): Task<void> {
 }
 ```
 
+## Hand a message port to a worker
+
+Use `node:worker_threads` on JavaScript, Mojo, C# and Rust. To hand
+one end of a `MessageChannel` to a worker, call
+`worker.postMessage(message, channel.port2)` and keep `channel.port1`
+for replies. After the transfer, use the port received by the worker.
+The sender’s old handle for `port2` is closed.
+
+The transfer preserves queued messages, attached ports and writes
+already in progress, in order. A message already being delivered stays
+with the current listener. On macOS, if delivery matters, wait for a
+reply before letting the sending process exit. The system can reclaim
+a port still in transit when the sender exits.
+
 ## Apple silicon
 
 For [Mojo on macOS](../mojo/build.md), the same `node:` imports use the following host services. JavaScript uses the installed Node runtime.

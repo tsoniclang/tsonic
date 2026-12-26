@@ -65,6 +65,19 @@ The SDK projects copy the appropriate native libraries to the output
 for build and publish. Keep those files with the application when you
 copy it to another machine.
 
+### TLS on macOS
+
+The default .NET 11 TLS provider on macOS rejects a connection restricted
+to TLS 1.3 with `ERR_TLS_INVALID_PROTOCOL_VERSION`. If your protocol
+permits both TLS 1.2 and 1.3, offer that range and check the negotiated
+version. If TLS 1.3 is required, handle the refusal. A negotiated cipher
+outside an explicit selection fails with `ERR_SSL_NO_CIPHER_MATCH`.
+
+Use `alpnProtocols` for a fixed protocol list. The C# provider rejects
+`alpnCallback` with `ERR_TLS_UNSUPPORTED_OPTION`. See the
+[host differences](https://github.com/tsoniclang/node-csharp/blob/main/docs/differences.md)
+for the other TLS and HTTPS limits.
+
 ## Prepare the assembly
 
 For a public type such as `Directory` in `System.IO`, import the

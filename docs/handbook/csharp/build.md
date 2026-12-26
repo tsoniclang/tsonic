@@ -19,6 +19,11 @@ before publishing a native executable.
 
 Follow the [installation guide](../start/install.md) and install the
 [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
+Use SDK `11.0.100`, target framework `net11.0` and reference pack
+`11.0.0`. Tsonic queries MSBuild for these versions even for a program
+without imports. Run `dotnet --version` in the project directory to
+check which SDK a `global.json` file selects.
+
 For a native executable install the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
 for that host. For a managed library start with [Export a function](first-library.md).
 
@@ -39,6 +44,9 @@ Their own projects compile their C# files.
 
 ```xml
 <PropertyGroup>
+  <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+  <EnableAotAnalyzer>false</EnableAotAnalyzer>
+  <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
   <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   <Features>$(Features);runtime-async=on</Features>
 </PropertyGroup>
@@ -46,6 +54,11 @@ Their own projects compile their C# files.
   <Compile Remove="node_modules/**/*.cs" />
 </ItemGroup>
 ```
+
+The first three settings are optional. They skip repeated analyzer work
+during compilation. Native publication still checks the generated code.
+The settings apply to your handwritten C# too. Leave those analyzers
+enabled if you want earlier diagnostics.
 
 ### 2. Tsonic
 
@@ -82,7 +95,12 @@ The default settings are
 `{ "main": "src/main.ts", "targets": ["csharp"] }`.
 `build` writes `out/csharp/manifest.json`, C# source under `generated`
 and the runtime source needed by the program under `runtime`.
-The manifest’s `start` points to `generated/Start.cs`.
+The manifest’s `start` points to `generated/Start.cs`. A small program
+can fit in `generated/M0.cs` alongside the shared helpers. In a larger
+program each source module has its own part of the same C# class.
+Large modules can span several files. Compile all the generated files
+together. Use the manifest to find them if you manage the file list
+yourself.
 The command prints the SDK build command and stops.
 
 ### 2. The platform builds them

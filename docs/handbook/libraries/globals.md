@@ -75,7 +75,14 @@ export function search(): string {
 
 ## Run a timer
 
-`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later. The [target](../reference/targets.md#tasks-and-async-sequences) decides whether a timer keeps the program running. Here `main` waits until the callback signals that it finished.
+`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later.
+
+On Mojo, C# and Rust, returning normally from `main` lets background
+tasks finish. A timer or listener alone does not keep the program
+running. Node normally keeps running for a referenced timer.
+
+For the same behaviour on all four targets, wait for the work you need.
+Here `main` waits until the callback signals that it finished.
 
 ```ts {file="wait.ts" prints="Started\nDone\n"}
 import { setTimeout, console } from "js:globals";

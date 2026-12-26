@@ -14,13 +14,18 @@ Use Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on
 Apple silicon. Use Node 26.13.1 or a later Node 26 release for the
 launcher. On a Mac install arm64 tools and run npm in a native terminal.
 Check `node -p process.arch` for `arm64` before installing packages.
-Install the Xcode command line tools on the Mac. The host reported
-by `rustc -vV` should be `aarch64-apple-darwin`.
 
 Install [Rust and Cargo](https://www.rust-lang.org/tools/install)
 after choosing a [build host](../start/install.md). Use Rust 1.98.1 or
-later and edition 2024. For standard library imports, install the source
-component with `rustup component add rust-src`.
+later and edition 2024. Install a C toolchain for linking. On Ubuntu
+use `build-essential`. On macOS use the Xcode command line tools.
+The Mac host reported by `rustc -vV` should be `aarch64-apple-darwin`.
+Check the [library requirements](libraries.md#native-dependencies) for any native dependencies.
+
+To read imported crate types Tsonic needs Cargo and `rustdoc` from
+the selected toolchain. For standard library imports, install the
+matching sources with `rustup component add rust-src`. The reader can
+also use matching `rust-docs-json` for the host when available.
 
 In an empty folder run the following command. Skip it if you already
 have a Cargo project.
@@ -50,21 +55,22 @@ instructions again.
 
 ### 3. Connect the runtime
 
-In `Cargo.toml`, keep the package table and add the following entries.
-Merge the profile setting into any existing release profile.
+In `Cargo.toml`, keep the package table and add the binary entry.
 
 ```toml
 [[bin]]
 name = "app"
 path = "out/rust/main.rs"
-
-[profile.release]
-panic = "abort"
 ```
 
 For [library exports](first-library.md), use a `[lib]` table with
 `path = "out/rust/lib.rs"` in place of the binary table. Adjust the
 path if you change the [output folder](../modules/settings.md#set-the-entry-and-the-output-folder).
+
+The default Cargo panic strategy works. To reduce the size of a release
+binary you can set `panic = "abort"` under `[profile.release]` in the
+root manifest. A Rust panic will then end the process without unwinding.
+Ordinary Tsonic failures still use the generated error path.
 
 Add the runtime from the installed backend. Use the same runtime path
 for [native libraries](libraries.md).
@@ -78,6 +84,16 @@ cargo fetch
 an imported crate uses `rustdoc`. Cargo can run build scripts and
 procedural macros from dependencies with your permissions during
 `check` as well as `build`.
+
+### Where type information goes
+
+Tsonic asks Cargo to inspect dependencies offline using `Cargo.lock`.
+Run `cargo fetch` again after changing dependencies. The reader keeps
+type information and Cargo build files under `target/tsonic/read`,
+separate from the generated program. A source check can write to this
+cache. Changing a feature, dependency or toolchain can require another
+inspection. Crates with build scripts or procedural macros may require
+a fresh inspection on each check.
 
 ## Build
 

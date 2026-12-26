@@ -14,14 +14,11 @@ cargo init --lib --name postage
 ```
 
 Move the sample `src/lib.rs` outside `src`. Keep edition 2024 and
-add the following tables to `Cargo.toml`.
+add the following table to `Cargo.toml`.
 
 ```toml
 [lib]
 path = "out/rust/lib.rs"
-
-[profile.release]
-panic = "abort"
 ```
 
 Install Tsonic and its backend in the package root.
