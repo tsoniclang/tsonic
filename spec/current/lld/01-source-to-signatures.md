@@ -242,6 +242,16 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/domains/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/domains/value | Exact scalar values and their domains | closed constants, which are in `core/storage/constant` because one can be a function; mutable evaluation frames |
 
+A type classification is a typed position in one fixed vocabulary. Its first
+rows are the numeric domains in the order used by number sets, followed by
+the library families and then the builtins. The two open forms, a variable
+and an application, are together at the end. The standard declarations own
+the numbers and library families. The type domains own the builtins and the
+classification queries. Compare positions, use the numeric position as the
+bit index, and use the family position directly for interning. Look up a
+spelling or a label only when needed. A position is internal to the compiler.
+It does not replace any part of an interned type or appear in output.
+
 `types/domains/numbers` selects the fraction length and exponent bias by domain. These pairs are 10 and 15 for `float16`, 7 and 127 for `bfloat16`, 23 and 127 for `float32` and 52 and 1023 for `float64`. Literals and integer sources use the exact ratio once. For arithmetic, `widen16` preserves every finite value in a binary32 encoding. The evaluator uses its existing binary64 operation and passes the original result bits to `narrow16`. The high word contains every retained digit and the first omitted bit. The other bits, including the low word, distinguish a tie from a value above it. This also handles subnormal carry and conversion from `float64` without an intermediate rounding.
 
 `TypeId = Id<TypeRow>` indexes an interned row with its shape and derived facts about open variables and patterns. The row stores the shape directly. Static values keep the domain id and the exact bits. Class and interface applications have separate keys. A callable's input types determine its overload domain. Passing modes also enter the callable's identity. The parameter mode uses the corresponding access of a local. A result binding has a typed id and an ordered set of providers. Each provider names a parameter or receiver, whether the loan is carried, and the input depth. A substitution uses a retained range of arguments, with a separate key space for substitutions that bind self. `Type` is the union of the following shapes.
