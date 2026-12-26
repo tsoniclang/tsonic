@@ -504,17 +504,8 @@
             "export function run(): uint32 { return f<4>(); }"
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "BODY03",
-              "start": 83,
-              "end": 84,
-              "at": "N",
-              "related": [{"start": 79, "end": 80, "at": "1"}],
-              "expected": "Int32",
-              "actual": "UInt32"
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         },
         {
           "name": "mixed-arms-static",
@@ -527,17 +518,8 @@
             "export function run(): uint32 { return f<4>(); }"
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "BODY03",
-              "start": 83,
-              "end": 84,
-              "at": "N",
-              "related": [{"start": 79, "end": 80, "at": "1"}],
-              "expected": "Int32",
-              "actual": "UInt32"
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     }

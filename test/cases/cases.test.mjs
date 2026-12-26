@@ -181,6 +181,10 @@ test("generated programs use the pending list and have exactly one answer per ca
     const { answers, counts } = await runSet(waiting, cases, listed);
     assert.deepEqual([...answers.keys()], ["one"]);
     assert.deepEqual(counts, { programs: 2, calls: 1, refused: 0 });
+    const unsupported = { ...current, emit: () => ({ failed: "TEST_UNSUPPORTED missing" }) };
+    await assert.rejects(runSet(unsupported, cases, { ...output, pending: ["one", "two"] }), /at least one program/);
+    const refused = [{ name: "bad", source: "export function run(): int32 { return false; }", refused: true }];
+    await assert.rejects(runSet(compiler, refused, output), /at least one program/);
     for (const result of [[], [{}, {}], [{ failed: "build" }]]) {
         await assert.rejects(runSet(compiler, cases, { runAll: rows => rows.map(() => result) }), /one/);
     }
