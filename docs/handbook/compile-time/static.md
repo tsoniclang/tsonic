@@ -55,11 +55,15 @@ function twice(n: uint32): uint32 { return n * 2; }
 
 function columns<N extends comptime<uint32>>(): uint32 {
     const row = new int32[twice(N)]();
-    return row.count;
+    let count: uint32 = 0;
+    for (const item of row) count += 1;
+    return count;
 }
 
 export function width(): uint32 { return columns<4>(); }
 ```
+
+The size must make sense even on a path the program skips. In `if (N === 0) return 0;` followed by `new int32[N - 1]()`, the subtraction still fails for zero. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. The compiler then evaluates only the selected arm.
 
 A function call used only as an ordinary index or shift count still runs with the program. Write [comptime](comptime.md) there to require an answer earlier.
 
