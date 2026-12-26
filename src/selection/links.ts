@@ -151,7 +151,6 @@ function checked(program: Program, external: External, links: Links, position: u
     if (link.waits && !program.types.kind(external.signature.result).same(kindTask)) {
         return new Refusal("RUST_LINK", "A native future requires a Task result", site);
     }
-    if (external.rules.effects.device !== null) return unsupported("RUST", "device function", site);
     if (link.error !== "none" && link.error !== "failure" && link.error !== "debug" && link.error !== "name" && link.error !== "display") return new Refusal("RUST_LINK", "Invalid native error conversion", site);
     if (link.error !== "none" && !link.waits && !external.rules.effects.mayFail) {
         return new Refusal("RUST_LINK", "A fallible native call needs a failure edge", site);
@@ -159,9 +158,29 @@ function checked(program: Program, external: External, links: Links, position: u
     return link;
 }
 
+// Device availability is additive. Only a selected kernel input or a
+// request for device-site data needs the provider during host emission.
+export function pendingKernel(program: Program, reach: Reach): Refusal | null {
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+        const external = program.rows.externals.at(reach.externals.at(i));
+        const device = external.rules.effects.device;
+        if (device !== null && device.place) {
+            return unsupported("RUST", "device operation site", siteOf(program, rowAt(reach.origins, i)));
+        }
+        for (let j: uint32 = 0; j < rowCount(external.rules.inputs.parameters); j += 1) {
+            if (rowAt(external.rules.inputs.parameters, j).calls.kernel) {
+                return unsupported("RUST", "kernel launch", siteOf(program, rowAt(reach.origins, i)));
+            }
+        }
+    }
+    return null;
+}
+
 // Keep the exact checked rows in Reach order. An unselected declaration
 // has no obligation to supply a native implementation.
 export function resolveLinks(program: Program, reach: Reach, links: Links): List<Link> | Refusal {
+    const kernel = pendingKernel(program, reach);
+    if (kernel !== null) return kernel;
     let result = createList<Link>();
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const row = program.rows.externals.at(reach.externals.at(i));

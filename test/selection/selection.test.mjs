@@ -11,9 +11,9 @@ function input(module, text) {
     return { instance: "app", module, logical: path, path, text, bytes: Buffer.from(text) };
 }
 
-function example() {
+function example(extra = {}) {
     const edge = input("edge", "export declare function tick(): int32;");
-    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [] };
+    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [], ...extra };
     edge.named = [{ name: "tick", id: "edge#tick", facts }];
     const entry = input("entry", 'import { tick } from "./edge"; export function run(): int32 { return tick(); }');
     const project = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
@@ -375,4 +375,14 @@ test("a callback lends converted String and Option<String> until the call return
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(root, /&tsonic_runtime::Text::from/);
     assert.match(root, /\.as_ref\(\)\.map\(core::ptr::NonNull::from\)/);
+});
+
+test("device-capable scalar operations retain their CPU link", () => {
+    const { program, options } = example({ device: true, deviceRole: "uniform" });
+    api.linkInstance(options, 0, "native::tick");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "none", false);
+    const { project, diagnostic } = api.emitRust(program, options);
+    assert.equal(diagnostic, null);
+    assert.ok(project.files.some(row => row.text.includes("native::tick()")));
 });

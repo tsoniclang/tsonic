@@ -110,6 +110,12 @@ mod portable {
 
 impl<T: Lane, const N: usize> Packed<T, N> {
     pub fn new(values: [T; N], _kind: u8) -> Self { Self(values) }
+    /// # Safety
+    /// The shared get operation has established index < N.
+    pub unsafe fn lane(&self, index: u32) -> T {
+        unsafe { *self.0.get_unchecked(index as usize) }
+    }
+
     pub fn lanes(&self) -> [T; N] { self.0 }
     pub fn plus(&self, other: &Self) -> [T; N] { T::binary(&self.0, &other.0, Operation::Add) }
     pub fn minus(&self, other: &Self) -> [T; N] { T::binary(&self.0, &other.0, Operation::Sub) }
@@ -146,6 +152,26 @@ pub unsafe fn loaded<T: Lane, const N: usize>(
     unsafe { values.as_ptr().add(start as usize).cast::<[T; N]>().read() }
 }
 
+unsafe fn gather<T: Lane, const N: usize>(values: &[T], positions: &[u32; N]) -> [T; N] {
+    positions.map(|index| unsafe { *values.get_unchecked(index as usize) })
+}
+
+/// # Safety
+/// Every position must identify a readable element in values.
+pub unsafe fn gathered<T: Lane, const N: usize>(
+    values: &[T], positions: &[u32; N], _kind: u8,
+) -> [T; N] {
+    unsafe { gather(values, positions) }
+}
+
+/// # Safety
+/// Every position must be less than N. Positions may repeat.
+pub unsafe fn reordered<T: Lane, const N: usize>(
+    values: &[T; N], positions: &[u32; N],
+) -> [T; N] {
+    unsafe { gather(values, positions) }
+}
+
 // The shared conversion has already produced exactly the destination type.
 // Keep this identity safe even if a package supplies inconsistent type arguments.
 pub fn typedLane<T: Lane + 'static, U: Lane + 'static>(value: T, _destination: U) -> U {
@@ -166,6 +192,17 @@ mod tests {
         unsafe { c.store(&mut dest, 1) };
         assert_eq!(dest, [1., 6., 9., 12., 15., 18.]);
         unsafe { Packed::<f32, 0>::new([], 10).store(&mut dest, 6) };
+    }
+
+    #[test]
+    fn indexed_lanes() {
+        let source = [0i32, 10, 20, 30, 40];
+        let lanes = unsafe { gathered(&source[1..], &[3, 0, 3], 2) };
+        assert_eq!(lanes, [40, 10, 40]);
+        assert_eq!(unsafe { reordered(&lanes, &[1, 2, 1]) }, [10, 40, 10]);
+        assert_eq!(unsafe { Packed::new(lanes, 2).lane(1) }, 10);
+        assert_eq!(unsafe { gathered::<i32, 0>(&[], &[], 2) }, []);
+        assert_eq!(unsafe { reordered::<i32, 0>(&[], &[]) }, []);
     }
 
     #[test]

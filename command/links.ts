@@ -16,6 +16,7 @@ import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
 import { closeLink, compareAt, CallbackShape, Declaration, installed, Match } from "../libraries/native";
+import { pendingKernel } from "../src/selection/links";
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
@@ -25,6 +26,13 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return "";
     const reach = new Reach(program, entries);
+    const kernel = pendingKernel(program, reach);
+    if (kernel !== null) {
+        const site = kernel.site;
+        if (site === null) output.refuse(kernel.code, kernel.message);
+        else output.refuseAt(site.instance, site.source, site.start, kernel.code, kernel.message);
+        return "";
+    }
     let files = new NativeFiles();
     files.collect(plan, program, reach, output);
     if (output.refusals.count > 0) return "";
