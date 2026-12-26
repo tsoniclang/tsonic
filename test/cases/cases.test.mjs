@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { engine, shared } from "../support/adapter.mjs";
-import { runAll } from "../support/join.mjs";
+import { groups, runAll } from "../support/join.mjs";
 
 const { calledCases, runCalls } = await shared("runner.mjs");
 
@@ -60,4 +60,18 @@ test("native storage survives and releases partial objects", async () => {
     }
     const answers = runAll(rows);
     for (const result of answers) assert.deepEqual(result, [{ gives: -1 }, { gives: 5 }]);
+});
+
+test("rejected Rust crates keep their names and later cases still run", () => {
+    const rows = Array.from({ length: 34 }, (_, i) => ({ name: "row-" + i }));
+    const seen = [];
+    assert.throws(() => groups(rows, batch => {
+        seen.push(batch.map(row => row.name));
+        if (seen.length === 1) return { rejected: new Map([[0, "first"], [31, "last"]]) };
+        if (seen.length === 2) return { rejected: new Map([[1, "second"]]) };
+        return { answers: batch.map(() => []) };
+    }), /row-0 first[\s\S]*row-31 last[\s\S]*row-2 second/);
+    assert.deepEqual(seen.map(row => row.length), [32, 30, 29, 2]);
+    assert.deepEqual(seen.at(-1), ["row-32", "row-33"]);
+    assert.throws(() => groups(rows, () => { throw new Error("driver"); }), /driver/);
 });

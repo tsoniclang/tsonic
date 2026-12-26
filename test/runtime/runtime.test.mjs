@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { application, build } from "../support/build.mjs";
+import { application, build, runtime } from "../support/build.mjs";
 
 test("runtime unit tests", () => {
-    const result = spawnSync("cargo", ["test", "--offline", "--jobs", "2", "--manifest-path", "runtime/Cargo.toml", "--", "--test-threads=1"],
-        { encoding: "utf8", env: { ...process.env, CARGO_TARGET_DIR: ".temp/runtime" } });
+    const model = process.env.TSONIC_RUST_RUNTIME_MIRI;
+    const toolchain = process.env.TSONIC_MIRI ?? "nightly-2026-12-26";
+    const env = { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? ".temp/runtime" };
+    if (model) {
+        assert.match(toolchain, /^nightly-\d{4}-\d{2}-\d{2}$/);
+        assert.ok(["stacked", "tree"].includes(model), model);
+        env.MIRIFLAGS = model === "tree" ? "-Zmiri-tree-borrows" : "";
+    }
+    const command = model ? ["+" + toolchain, "miri", "test", "--lib"] : ["test"];
+    const manifest = model ? runtime + "/Cargo.toml" : "runtime/Cargo.toml";
+    const result = spawnSync("cargo", [...command, "--offline", "--jobs", "1", "--manifest-path", manifest, "--", "--test-threads=1"],
+        { encoding: "utf8", env });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stdout + result.stderr);
 });

@@ -2,7 +2,20 @@
 
 The tests run after a piece of work is written, not after each change.
 
-The tables describe required coverage. The committed runtime driver runs Cargo tests. The memory driver runs one manual storage program under both Miri models. Full runtime Miri, release comparisons and group isolation currently require separate runs. The committed group driver stops at a compiler error. Automated coverage of those requirements remains pending, so a passing `npm test` alone cannot establish them.
+The default command covers native runtime tests, debug shared calls and
+one manual storage program under both Miri models. Run additional modes
+separately. Record the input revision, counts, ignored cases and failures
+for each mode. A passing default run alone cannot establish full coverage.
+
+- Set `TSONIC_RUST_CASE_RELEASE=1` for release shared calls. Use Cargo’s
+  `CARGO_PROFILE_RELEASE_PANIC` to select `abort` or `unwind`.
+- Set `TSONIC_RUST_CASE_MIRI` to `stacked` or `tree` to interpret the joined
+  clients after checking compilation. Set `TSONIC_RUST_RUNTIME_MIRI` to the
+  same values for runtime unit tests. Both require a prepared nightly home.
+- Cargo JSON errors and warnings identify a case by target and source path.
+  The driver records its name and first diagnostic and retries the smaller
+  group, including subsequent groups before reporting all rejected cases.
+  Runtime or driver errors fail immediately.
 
 ## 1. Files
 
@@ -90,7 +103,7 @@ starts another. Check the absence of an active loop at a Rust export.
 | those with threads | the thread checker of the nightly compiler |
 
 - **Miri** is a part of the nightly compiler. Use `nightly-2026-12-26` with `miri` and `rust-src` in a separate Rustup and Cargo home. All ordinary builds use the pinned stable toolchain. It is needed for the groups `runtime` and `memory` and for nothing that a user does.
-- Miri is about 100 times slower than a build in the dev profile. So it gets every shared case with a loan, a release, a function value, an interface, a list of owners or a task, and small numbers for the sizes of loops. The complete list runs with `TSONIC_FULL=1`.
+- Miri is about 100 times slower than a build in the dev profile. So it gets every shared case with a loan, a release, a function value, an interface, a list of owners or a task, and small numbers for the sizes of loops. The case Miri driver currently selects the complete list. An automatic reduced selection remains pending.
 - In Miri, the three deep release walks in `sharing/steps.rs` and
   `storage/function.rs` use 1,024 nodes. This grows the pending work vector
   repeatedly. Each walk checks every visit. Native runs still use 300,000

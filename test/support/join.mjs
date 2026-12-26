@@ -3,7 +3,8 @@ import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, execute, runtime } from "./build.mjs";
+import { buildCalls, execute, runtime } from "./build.mjs";
+import { miri } from "./miri.mjs";
 import { invocation, unionAnswers } from "./emission.mjs";
 
 const heap = fileURLToPath(new URL("./heap.rs", import.meta.url));
@@ -117,16 +118,44 @@ fn main() {
     ${lines.join("\n    ")}
 }
 `);
-    const run = execute(folder, build(folder, release, "calls"), []);
+    const built = buildCalls(folder, release);
+    if (built.rejected) return built;
+    const model = process.env.TSONIC_RUST_CASE_MIRI;
+    if (model) assert.ok(["stacked", "tree"].includes(model), model);
+    const run = model ? miri(folder, model === "tree") : execute(folder, built.executable, []);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.stderr, "");
     const answers = run.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
     assert.equal(answers.length, rows.reduce((count, row) => count + row.calls.length, 0));
-    return rows.map(row => answers.splice(0, row.calls.length));
+    return { answers: rows.map(row => answers.splice(0, row.calls.length)) };
 }
 
-export function runAll(rows, release = false) {
-    const results = [];
-    for (let i = 0; i < rows.length; i += 32) results.push(...batch(rows.slice(i, i + 32), release));
+// Re-number a smaller group after each rejection. Keep row names and
+// original indices so a second failure cannot displace an earlier one.
+export function groups(rows, compile) {
+    const results = new Array(rows.length);
+    const failures = [];
+    for (let start = 0; start < rows.length; start += 32) {
+        let pending = rows.slice(start, start + 32).map((row, i) => ({ row, index: start + i }));
+        while (pending.length) {
+            const { answers, rejected } = compile(pending.map(item => item.row));
+            if (!rejected) {
+                assert.equal(answers.length, pending.length);
+                pending.forEach(({ index }, i) => { results[index] = answers[i]; });
+                break;
+            }
+            assert.ok(rejected.size > 0);
+            for (const [i, diagnostic] of rejected) {
+                assert.ok(pending[i], "invalid Cargo case index " + i);
+                failures.push(pending[i].row.name + " " + diagnostic);
+            }
+            pending = pending.filter((_, i) => !rejected.has(i));
+        }
+    }
+    assert.equal(failures.length, 0, failures.join("\n"));
     return results;
+}
+
+export function runAll(rows, release = process.env.TSONIC_RUST_CASE_RELEASE === "1") {
+    return groups(rows, batchRows => batch(batchRows, release));
 }
