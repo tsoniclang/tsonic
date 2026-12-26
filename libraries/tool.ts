@@ -2,3 +2,6 @@
 export declare function version(): string;
 export declare function manifest(folder: string): string[];
 export declare function roots(folder: string): string[];
+
+export declare function documentation(folder: string, alias: string): string[];
+export declare function dependency(folder: string, packageFolder: string): string[];
