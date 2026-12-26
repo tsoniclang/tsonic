@@ -1,7 +1,7 @@
 import type { mut, uint32 } from "@platform/core";
 import { header, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
-import type { Struct, Trait } from "../tree/item.js";
+import type { SliceView, Struct, Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { block, sequence } from "./statement.js";
@@ -67,10 +67,10 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     }
 }
 
-function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32): void {
+function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: boolean): void {
     const item = tree.methods.at(tree.methods.item(row.methods, i));
     out.line();
-    out.text("fn call_");
+    out.text(dispatch ? "pub(crate) unsafe fn call_" : "fn call_");
     out.text(decimal(i));
     out.text(item.changes ? "(&mut self" : "(&self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
@@ -82,6 +82,23 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32): void {
     out.text(") -> Result<");
     printType(out, tree, item.result);
     out.text(", tsonic_runtime::Failure>");
+    if (dispatch) {
+        out.text(" { unsafe { match *self { ");
+        for (let arm: uint32 = 0; arm < 2; arm += 1) {
+            out.text(arm === 0 ? "Self::Object(p) => " : "Self::Slice(p) => ");
+            out.text(row.name);
+            out.text("::call_");
+            out.text(decimal(i));
+            out.text("(&*p");
+            for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
+                out.text(", a");
+                out.text(decimal(n));
+            }
+            out.text("), ");
+        }
+        out.text("} } }");
+        return;
+    }
     const path = item.path;
     if (path === null) {
         out.text(";");
@@ -107,7 +124,7 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     }
     out.text(" {");
     out.depth += 1;
-    for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i);
+    for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i, false);
     out.line();
     out.text("fn end(self: Box<Self>");
     if (row.end.walk) out.text(", steps: &mut tsonic_runtime::Steps");
@@ -132,4 +149,25 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
         if (row.end.fails) out.text("> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { self.end() } }");
         else out.text("> { fn release(self) { self.end().expect(\"infallible interface release\") } }");
     }
+}
+
+export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
+    out.text("#[derive(Clone, Copy)]");
+    out.line();
+    out.text("pub enum ");
+    out.text(row.trait.name);
+    out.text("_Read { Object(*const dyn ");
+    out.text(row.trait.name);
+    out.text("), Slice(*const ");
+    printType(out, tree, row.slice);
+    out.text(") }");
+    out.line();
+    out.text("impl ");
+    out.text(row.trait.name);
+    out.text("_Read {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < row.trait.methods.count; i += 1) method(out, tree, row.trait, i, true);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

@@ -69,7 +69,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
             const tag = new Tag(loanArm(owner.type, arm), nullable(forms.program, owner.type));
             item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
         }
-        if (!pointer(forms.program, arm, readPassing)) return item;
+        if (!pointer(forms.program, arm, readPassing, forms.layout)) return item;
         const address = tree.expressions.add(new Method(item, "as_ptr"));
         return tree.expressions.add(new Load(address));
     }

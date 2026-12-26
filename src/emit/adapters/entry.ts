@@ -40,7 +40,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const module = moduleName(instance.module);
     const name = functionName(entry.instance);
     const signature = instance.signature;
-    const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content);
+    const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
     const waits = instance.form.waits && !instance.form.yields;
     const starts = waits || forms.layout.starts.body(entry.instance.position);
     const site = siteOf(forms.program, instance.origin);
@@ -72,9 +72,11 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return unsupported("RUST", "public input type", site);
         const planned = input.content.owned() && forms.layout.releasing.has(input.type);
-        const exposed = expose(tree, type, linked.at(i), planned);
+        const sliced = input.content.read() && forms.layout.sliced(input.type);
+        const exposed = sliced ? new Type(linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", tree.types.add(type), null, null)
+            : expose(tree, type, linked.at(i), planned);
         if (exposed === null) return unsupported("RUST", "public loan from an erased input", site);
-        if (planned || optionalLoan(tree, type)) wrap = true;
+        if (sliced || planned || optionalLoan(tree, type)) wrap = true;
         inputs.append(tree.types.add(exposed));
     }
     if (!wrap) return new Export(module, name, alias, null);

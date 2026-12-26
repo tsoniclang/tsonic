@@ -34,7 +34,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (row.access.read() && program.types.kind(path.type).same(kindUnion)) {
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
         }
-        if (!pointer(program, path.type, row.access)) return new Assign(result, variable);
+        if (!pointer(program, path.type, row.access, frame.layout)) return new Assign(result, variable);
         return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }
     const kind = program.types.kind(path.type);

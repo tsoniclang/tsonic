@@ -165,7 +165,16 @@ export class NativeAlias implements ImplicitlyCopyable {
     }
 }
 
-export type Item = NativeAlias | LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export class SliceView implements ImplicitlyCopyable {
+    readonly trait: Trait;
+    readonly slice: Type;
+    constructor(trait: Trait, slice: Type) {
+        this.trait = trait;
+        this.slice = slice;
+    }
+}
+
+export type Item = SliceView | NativeAlias | LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;

@@ -1,3 +1,5 @@
+import type { DeliveryKey } from "@core/storage/key";
+import type { IdList } from "@base/identity/list";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
@@ -7,9 +9,9 @@ import { move, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
 import { Frames } from "@program/targets/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
-import { kindTask, steps, kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
+import { kindSlice, kindTask, steps, kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { zeros } from "@base/identity/uint32-vector";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
@@ -17,6 +19,9 @@ import { Releasing } from "@program/targets/releasing";
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
+    private readonly slices: Uint32Vector;
+    sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
+
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
@@ -26,7 +31,13 @@ export class Layout {
     readonly owners: SharedOwners;
     readonly releasing: Releasing;
 
-    constructor(program: Program, attributes: owned<List<Mark>>, test: boolean) {
+    constructor(program: Program, attributes: owned<List<Mark>>, test: boolean, deliveries: IdList<DeliveryKey>) {
+        let slices = zeros(program.types.count());
+        for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
+            const row = program.rows.deliveries.at(deliveries.at(i));
+            if (program.types.kind(row.concrete).same(kindSlice)) slices.replace(row.seen.position, 1);
+        }
+        this.slices = move(slices);
         this.boxes = new Boxes(placesOf(program));
         this.test = test;
         this.attributes = move(attributes);

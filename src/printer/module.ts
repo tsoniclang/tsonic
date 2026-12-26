@@ -4,10 +4,10 @@ import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
-import { Boundary, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { SliceView, Boundary, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
-import { structure, trait } from "./struct.js";
+import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, printType } from "./types.js";
 import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
@@ -66,6 +66,7 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text(item.dotAll ? ", true" : ", false");
             out.text(item.fold ? ", true));" : ", false));");
         } else if (is<NativeAlias>(item)) nativeAlias(out, tree, item);
+        else if (is<SliceView>(item)) sliceView(out, tree, item);
         else if (is<Trait>(item)) trait(out, tree, item);
         else if (is<Arrow>(item)) arrowType(out, tree, item);
         else if (is<Enumeration | LoanEnum>(item)) enumeration(out, tree, item);
@@ -176,7 +177,7 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export, row: Boundary):
         if (i !== 0) out.text(", ");
         const type = tree.types.at(tree.types.item(row.inputs, i));
         const inner = type.inner;
-        const bound = type.name === "tsonic_runtime::Borrowed";
+        const bound = type.name === "tsonic_runtime::Borrowed" || type.name === "borrowed-local";
         const ownedValue = type.name === "tsonic_runtime::Owned" ||
             (bound && inner !== null && tree.types.at(inner).name === "tsonic_runtime::Owned");
         if (bound || ownedValue) out.text("unsafe { ");

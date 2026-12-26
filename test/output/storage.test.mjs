@@ -302,3 +302,21 @@ test("a public aggregate with a stored loan retains its provider lifetime", () =
     assert.match(root, /Borrowed<'a, /);
     assert.match(root, /Borrowed::bind\(result\)/);
 });
+
+for (const sliced of [false, true]) {
+    test("Indexed borrows use a tagged read only with a slice delivery, slice = " + sliced, () => {
+        const { project, diagnostic } = emit(`
+function last(items: Indexed<string>): borrow<string, items> { return items.at(items.count() - 1); }
+export function list(items: string[]): borrow<string, items> { return last(items); }
+${sliced ? "export function slice(items: Slice<string>): borrow<string, items> { return last(items); }" : ""}
+`);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        if (sliced) {
+            assert.match(text, /pub enum View_\d+_Read \{ Object\(\*const dyn View_\d+\), Slice\(\*const \[tsonic_runtime::Text\]\)/);
+            assert.match(text, /impl View_\d+ for \[tsonic_runtime::Text\]/);
+            assert.match(text, /Self::Slice\(p\) => View_\d+::call_\d+\(&\*p/);
+            assert.doesNotMatch(text, /::Slice\(Box::new/);
+        } else assert.doesNotMatch(text, /View_\d+_Read/);
+    });
+}

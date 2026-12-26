@@ -4,7 +4,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
-import { viewPath } from "../../layout/view.js";
+import { readPath, viewPath } from "../../layout/view.js";
 import { kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -95,6 +95,7 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
         if (payload === null || !nullable(forms.program, id)) return payload;
         return new Type("Option", tree.types.add(payload), null, null);
     }
+    if (mode.read() && forms.layout.sliced(id)) return new Type(readPath(id), null, null, null);
     if (mode.read() && forms.program.types.kind(id).same(kindInterface)) {
         const name = viewPath(id);
         const object = input ? concat("(dyn ", concat(name, " + 'static)")) : concat("dyn ", name);
@@ -102,14 +103,15 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
         return new Type(input ? "&" : "*const", inner, null, null);
     }
     const type = valueType(tree, forms, id);
-    if (type === null || !pointer(forms.program, id, mode)) return type;
+    if (type === null || !pointer(forms.program, id, mode, forms.layout)) return type;
     if (input) return new Type(mode.mutable() ? "&mut" : "&", tree.types.add(type), null, null);
     return new Type(mode.mutable() ? "*mut" : "*const", tree.types.add(type), null, null);
 }
 
 // NonNull gives Option the null niche, including for trait objects.
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
-    if (!pointer(forms.program, id, readPassing)) return valueType(tree, forms, id);
+    if (forms.layout.sliced(id)) return new Type(readPath(id), null, null, null);
+    if (!pointer(forms.program, id, readPassing, forms.layout)) return valueType(tree, forms, id);
     const payload = forms.program.types.kind(id).same(kindInterface)
         ? new Type(concat("dyn ", viewPath(id)), null, null, null) : valueType(tree, forms, id);
     if (payload === null) return null;

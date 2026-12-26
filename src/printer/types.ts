@@ -29,10 +29,10 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         out.text(">");
         return;
     }
-    out.text(type.name);
+    out.text(type.name === "borrowed-local" ? "tsonic_runtime::Borrowed" : type.name);
     if (inner === null) return;
     const generic = type.name !== "&'a" && type.name !== "&'a mut" && type.name !== "&" && type.name !== "&mut" && type.name !== "*const" && type.name !== "*mut";
-    if (type.name === "tsonic_runtime::mutex::Guard") out.text("<'_, ");
+    if (type.name === "tsonic_runtime::mutex::Guard" || type.name === "borrowed-local") out.text("<'_, ");
     else if (type.name === "tsonic_runtime::Borrowed") out.text("<'a, ");
     else out.text(generic ? "<" : " ");
     printType(out, tree, tree.types.at(inner));

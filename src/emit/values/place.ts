@@ -7,6 +7,8 @@ import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindInterface, kindUnion, kindList, kindSlice } from "@types/domains/domains";
+import { readPath } from "../../layout/view.js";
+import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, projections, selectArm } from "./arm.js";
@@ -53,7 +55,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         if (is<TargetStep>(step)) {
             erased = access.view && i + 1 === path.steps.count && content.read();
             if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
-            else if (pointer(program, type, content)) value = tree.expressions.add(new Load(value));
+            else if (pointer(program, type, content, frame.layout)) value = tree.expressions.add(new Load(value));
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
             value = tree.expressions.add(new Load(address));
@@ -86,8 +88,17 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         type = step.type;
     }
     // A read loan targets the object. Owners and mutable loans store a box.
-    if (access.view && !erased) return tree.expressions.add(new Load(value));
+    if (access.view && !erased) return unbox(tree, frame, type, value);
     return value;
+}
+
+function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression>): Id<Expression> {
+    const object = tree.expressions.add(new Load(value));
+    if (!frame.layout.sliced(type)) return object;
+    let args = new IdList<Expression>();
+    args.append(tree.expressions.add(new Address(object, false, false)));
+    const inputs = tree.expressions.run(args);
+    return tree.expressions.add(new Builtin(concat(readPath(type), "::Object"), inputs, false));
 }
 
 function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Expression>, write: boolean): Id<Expression> | null {

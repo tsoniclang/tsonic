@@ -35,7 +35,7 @@ export class ExternalInput implements ImplicitlyCopyable {
     readonly listOfCallbacks: boolean;
 
     constructor(program: Program, type: TypeId, content: PassingMode) {
-        this.convention = pointer(program, type, content) ? (content.mutable() ? "&mut" : "&") : "value";
+        this.convention = pointer(program, type, content, null) ? (content.mutable() ? "&mut" : "&") : "value";
         this.type = nativeName(program, type);
         const kind = program.types.kind(type);
         this.callback = kind.same(kindCallable);

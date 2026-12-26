@@ -233,7 +233,11 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
             else if (action === "object") out.text("core::ptr::NonNull::from(&**payload)");
             else if (action === "block") out.text("core::ptr::NonNull::new_unchecked(payload.payload().cast_mut())");
             else if (action === "address") out.text("core::ptr::NonNull::from(payload)");
-            else out.text("*payload");
+            else if (action === "scalar") out.text("*payload");
+            else {
+                out.text(action);
+                out.text("::Object(&raw const **payload)");
+            }
             out.text("; ");
         }
         pattern(out, mapping.target, true);

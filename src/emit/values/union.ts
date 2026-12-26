@@ -1,3 +1,4 @@
+import { readPath } from "../../layout/view.js";
 import { Forms } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import type { TypeId } from "@types/rows/type-rows";
@@ -34,7 +35,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (arm !== null && !row.from.same(arm)) return null;
     if (mode.read()) {
         let loan = value;
-        if (pointer(program, row.from, readPassing)) {
+        if (pointer(program, row.from, readPassing, frame.layout)) {
             const raw = tree.expressions.add(new Method(value, "cast_mut"));
             loan = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
         }
@@ -117,9 +118,10 @@ export function lendUnion(tree: mut<Tree>, frame: Frame, program: Program, type:
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const member = program.types.member(type, i);
         let action = "scalar";
-        if (program.types.kind(member).same(kindInterface)) action = "object";
+        if (frame.layout.sliced(member)) action = readPath(member);
+        else if (program.types.kind(member).same(kindInterface)) action = "object";
         else if (frame.layout.boxes.has(member)) action = "block";
-        else if (pointer(program, member, readPassing)) action = "address";
+        else if (pointer(program, member, readPassing, frame.layout)) action = "address";
         const from = tag(program, type, member, false);
         const to = tag(program, type, member, true);
         pairs.append(tree.mappings.add(new Mapping(from, to, action)));
@@ -141,7 +143,7 @@ export function copyUnion(tree: mut<Tree>, frame: Frame, program: Program, type:
         }
         let action = "clone";
         if (loan) {
-            action = pointer(program, member, readPassing) ? "read" : "same";
+            action = pointer(program, member, readPassing, frame.layout) ? "read" : "same";
             if (frame.layout.boxes.has(member)) action = "rebox";
         }
         const from = tag(program, type, member, loan);

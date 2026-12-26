@@ -73,7 +73,7 @@ export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: 
             if (owner === null) return null;
             return lendUnion(tree, frame, program, input.type, owner);
         }
-        if (!pointer(program, input.type, input.content)) return constant(tree, new Forms(program, frame.layout), at.id);
+        if (!pointer(program, input.type, input.content, frame.layout)) return constant(tree, new Forms(program, frame.layout), at.id);
     }
     const place = stable(tree, new Forms(program, frame.layout), at.id);
     if (place === null) return null;

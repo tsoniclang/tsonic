@@ -59,7 +59,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     if (problem !== null) return refused(problem);
     const conflict = checkSymbols(program, reach);
     if (conflict !== null) return refused(conflict);
-    const layout = plan(program, options);
+    const layout = plan(program, options, structs);
     if (is<Refusal>(layout)) return refused(layout);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
@@ -116,12 +116,12 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
     }
 }
 
-function plan(program: Program, options: RustOptions): Layout | Refusal {
+function plan(program: Program, options: RustOptions, structs: OutputStructs): Layout | Refusal {
     let attributes = createList<Mark>();
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const mark = resolved(program, options.markers, i);
         if (is<Refusal>(mark)) return mark;
         appendRow(attributes, mark);
     }
-    return new Layout(program, move(attributes), options.test);
+    return new Layout(program, move(attributes), options.test, structs.deliveries);
 }

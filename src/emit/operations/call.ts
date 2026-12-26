@@ -90,7 +90,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
             const slot = code.body.rows.slots.at(input);
-            if (!waits && pointer(program, slot.type, slot.content)) {
+            if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.expressions.add(new Load(value));
                 args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
             } else args.append(value);
@@ -110,7 +110,7 @@ function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
     let fn = value;
     if (is<Id<Slot>>(callee)) {
         const slot = code.body.rows.slots.at(callee);
-        if (pointer(program, slot.type, slot.content)) fn = tree.expressions.add(new Load(value));
+        if (pointer(program, slot.type, slot.content, frame.layout)) fn = tree.expressions.add(new Load(value));
     }
     return fn;
 }

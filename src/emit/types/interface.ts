@@ -10,13 +10,14 @@ import { viewName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
-import { Trait, TraitEnd, TraitMethod } from "../../tree/item.js";
+import { SliceView, Trait, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
 
 function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: InstanceId | null): TraitMethod | null {
-    if (!signature.receiver || signature.inputs.count === 0) return null;
+    // Provided functions take the concrete receiver as their first ordinary input.
+    if (signature.inputs.count === 0) return null;
     const receiver = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, 0));
     if (receiver.content.owned()) return null;
     let inputs = new IdList<Type>();
@@ -53,13 +54,15 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     const declared = tree.methods.run(declarations);
     const plan: borrow<Releasing> = forms.layout.releasing;
     const walk = plan.group(id) !== null;
-    tree.items.add(new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false)));
+    const declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false));
+    tree.items.add(declaration);
     for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
         const row = forms.program.rows.deliveries.at(deliveries.at(i));
         if (!row.seen.same(id)) continue;
-        if (forms.program.types.kind(row.concrete).same(kindSlice)) return false;
         const type = valueType(tree, forms, row.concrete);
         if (type === null) return false;
+        const slice = forms.program.types.kind(row.concrete).same(kindSlice);
+        if (slice) tree.items.add(new SliceView(declaration, type));
         let methods = new IdList<TraitMethod>();
         for (let j: uint32 = 0; j < row.functions.count; j += 1) {
             const key = forms.program.rows.pool.at(row.functions, j);
@@ -68,7 +71,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
-        const end = new TraitEnd(plan.has(row.concrete), plan.throws(row.concrete), walk, walk && plan.group(row.concrete) !== null);
+        const end = new TraitEnd(!slice && plan.has(row.concrete), plan.throws(row.concrete), walk, walk && plan.group(row.concrete) !== null);
         tree.items.add(new Trait(viewName(id), type, run, end));
     }
     return true;
