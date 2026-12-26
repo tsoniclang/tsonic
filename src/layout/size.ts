@@ -1,4 +1,4 @@
-import type { ClassLayout } from "@core/storage/layout";
+import type { Field, ClassLayout } from "@core/storage/layout";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -35,7 +35,7 @@ export function largePayload(program: Program, root: TypeId): boolean {
             if (fields.count > left) return true;
             left -= fields.count;
             for (let n: uint32 = 0; n < fields.count; n += 1) {
-                const field = fieldAt(program, type, n);
+                const field: borrow<Field> = fieldAt(program, type, n);
                 if (field.content.owned()) pending.add(field.type);
             }
         }

@@ -1,3 +1,4 @@
+import type { Field } from "@core/storage/layout";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -67,7 +68,7 @@ function shape(program: Program, id: TypeId): Stride {
     const fields = program.rows.fieldsOf(id);
     let item = new Stride(0, 1, program.rows.cleanup(id) !== null);
     if (fields !== null) for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field = fieldAt(program, id, i);
+        const field: borrow<Field> = fieldAt(program, id, i);
         const part = field.content.owned() ? shape(program, field.type) : borrowed(program, field.type);
         item.bytes = rounded(item.bytes, part.align) + part.bytes;
         if (item.bytes > 4096) return new Stride(4097, 8, true);

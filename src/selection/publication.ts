@@ -1,3 +1,4 @@
+import type { Field } from "@core/storage/layout";
 import type { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -186,7 +187,7 @@ class Forms {
         let shape = new Projection(slot);
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
-            const field = fieldAt(program, id, i);
+            const field: borrow<Field> = fieldAt(program, id, i);
             if (!field.content.owned() || !identifier(field.name) || field.name === slot.native) return false;
             const child = this.select(program, field.type);
             if (child === null || child.native === "void") return false;

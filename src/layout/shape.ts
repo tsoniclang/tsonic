@@ -1,4 +1,4 @@
-import type { ClassLayout } from "@core/storage/layout";
+import type { Field, ClassLayout } from "@core/storage/layout";
 import { assemblyInstance, className } from "./platform.js";
 import { fits, tracked } from "./stride.js";
 import { separate } from "./size.js";
@@ -76,7 +76,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
         } else if (ownStruct(program, part)) {
             const fields = fieldRun(program, part);
             for (let i: uint32 = 0; i < fields.count; i += 1) {
-                const field = fieldAt(program, part, i);
+                const field: borrow<Field> = fieldAt(program, part, i);
                 if (field.content.owned()) todo.add(field.type);
             }
         }

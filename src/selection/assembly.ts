@@ -1,4 +1,4 @@
-import type { ClassLayout } from "@core/storage/layout";
+import type { Field, ClassLayout } from "@core/storage/layout";
 import { fieldAt, fieldRun } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -130,7 +130,7 @@ function visible(signature: string, omitted: uint32): string {
 function output(program: Program, layout: mut<Layout>, result: TypeId, name: string, position: uint32): OutputSlot | null {
     const fields = fieldRun(program, result);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const member = fieldAt(program, result, i);
+        const member: borrow<Field> = fieldAt(program, result, i);
         if (member.name !== name) continue;
         const value = field(program, layout, member.type, ownedPassing);
         if (value === null || value.type.block || value.type.runner !== "" || value.scalar.keyword === "Foreign") return null;

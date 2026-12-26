@@ -1,4 +1,4 @@
-import type { ClassLayout } from "@core/storage/layout";
+import type { Field, ClassLayout } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { kindSequence, kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -211,7 +211,7 @@ export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId)
     if (type === null || type.separate) return null;
     let fields: string[] = [];
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const field = fieldAt(program, id, i);
+        const field: borrow<Field> = fieldAt(program, id, i);
         const part = transport(program, field.type);
         if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) return null;
         fields.add(field.name);

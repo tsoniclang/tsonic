@@ -3,7 +3,7 @@ import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindWeak, 
 import type { TypeRow } from "@types/rows/type-rows";
 import { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
-import type { ClassLayout } from "@core/storage/layout";
+import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -24,7 +24,7 @@ export class Layout {
     readonly sourceRoot: string;
     readonly test: boolean;
     readonly owners: SharedOwners;
-    private done: Set<uint32>;
+    private done: Map<uint32, Type>;
     private active: Set<uint32>;
     boxes: Set<uint32>;
     containers: Set<uint32>;
@@ -51,7 +51,7 @@ export class Layout {
         this.contents.owned().spread(own);
         this.releasing = new Releasing(program, bodies, own);
         this.owners = new SharedOwners(program, bodies);
-        this.done = new Set<uint32>();
+        this.done = new Map<uint32, Type>();
         this.active = new Set<uint32>();
         this.boxes = new Set<uint32>();
         this.containers = new Set<uint32>();
@@ -72,6 +72,8 @@ export class Layout {
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
+        const installed = this.done.get(type.position);
+        if (installed !== null) return installed;
         if (!this.container(program, type)) return null;
         const recursive = this.releasing.group(type) !== null;
         const scalar = plainType(program.types.kind(type));
@@ -110,7 +112,6 @@ export class Layout {
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const name = aggregateType(program, type);
-        if (this.done.has(type.position)) return name;
         if (this.active.has(type.position)) return recursive ? name : null;
         this.active.add(type.position);
         if (union) {
@@ -121,7 +122,7 @@ export class Layout {
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);
-        this.done.add(type.position);
+        this.done.set(type.position, name);
         this.structs.add(type);
         return name;
     }
@@ -149,7 +150,7 @@ export class Layout {
     private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {
         const fields = fieldRun(program, type);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = fieldAt(program, type, i);
+            const field: borrow<Field> = fieldAt(program, type, i);
             // The address cell has fixed size. Its target may mention
             // this same aggregate through a loan and a list header.
             if (!field.content.owned() && this.active.has(field.type.position)) continue;

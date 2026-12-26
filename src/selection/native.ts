@@ -1,4 +1,4 @@
-import type { ClassLayout } from "@core/storage/layout";
+import type { Field, ClassLayout } from "@core/storage/layout";
 import { callback, delegateResult } from "./delegate.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { assemblyAdapter } from "./assembly.js";
@@ -146,7 +146,7 @@ function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: 
     if (tuple === null || row === null) return null;
     let fields: Transport[] = [];
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const field = fieldAt(program, id, i);
+        const field: borrow<Field> = fieldAt(program, id, i);
         if (!field.content.owned()) return null;
         const child = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, input);
         if (child === null || (input && child.scalar.keyword === "Foreign")) return null;
@@ -162,7 +162,7 @@ function valueFields(program: Program, layout: mut<Layout>, row: External, adapt
     const value: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (value === null) return false;
     for (let i: uint32 = 0; i < value.fields.count; i += 1) {
-        const field = fieldAt(program, id, i);
+        const field: borrow<Field> = fieldAt(program, id, i);
         if (!field.content.owned()) return false;
         const part = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, false);
         if (part === null) return false;

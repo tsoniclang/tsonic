@@ -1,3 +1,4 @@
+import type { Field } from "@core/storage/layout";
 import { largePayload } from "../../layout/size.js";
 import { variant } from "./variant.js";
 import { tagged } from "../../layout/union.js";
@@ -23,7 +24,7 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
         let declaration = new Struct(payload);
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = fieldAt(program, id, i);
+            const field: borrow<Field> = fieldAt(program, id, i);
             const type = field.type;
             let value = armType(program, type);
             const descriptor = field.content.read() && tagged(program, type);

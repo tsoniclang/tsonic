@@ -4,7 +4,7 @@ import { fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
 import { wide, clrHandle, nativeBlock, storage } from "../../layout/shape.js";
-import { ArmPart, type Cleanup, FieldPart } from "@core/storage/layout";
+import { ArmPart, type Field, type Cleanup, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
@@ -106,7 +106,7 @@ function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mu
         let i = fieldRun(program, type).count;
         while (i !== 0) {
             i -= 1;
-            const field = fieldAt(program, type, i);
+            const field: borrow<Field> = fieldAt(program, type, i);
             if (!field.content.owned() || program.rows.cleanup(field.type) !== null || !releasing.has(field.type)) continue;
             let child = location(place);
             if (program.rows.shared(type)) child.fields.add(new Member("object", type.position));

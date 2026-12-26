@@ -10,7 +10,7 @@ export function fieldRun(program: Program, type: TypeId): Run<Field> {
     return fields;
 }
 
-export function fieldAt(program: Program, type: TypeId, position: uint32): Field {
+export function fieldAt(program: Program, type: TypeId, position: uint32): borrow<Field, program> {
     return program.rows.fields.at(program.rows.pool.at(fieldRun(program, type), position));
 }
 

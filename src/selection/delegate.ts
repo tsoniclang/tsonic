@@ -1,4 +1,4 @@
-import type { ClassLayout, Cleanup, InterfaceLayout } from "@core/storage/layout";
+import type { Field, ClassLayout, Cleanup, InterfaceLayout } from "@core/storage/layout";
 import { optionalText } from "../layout/union.js";
 import { fieldAt, ownStruct } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
@@ -86,7 +86,7 @@ function member(program: Program, id: TypeId): TypeId | null {
     const value: borrow<ClassLayout | null> = program.rows.classLayout(id);
     const release: borrow<Cleanup | null> = program.rows.cleanup(id);
     if (value === null || value.fields.count !== 1 || !ownStruct(program, id) || (release !== null && release.hook !== null)) return null;
-    const field = fieldAt(program, id, 0);
+    const field: borrow<Field> = fieldAt(program, id, 0);
     return field.content.owned() && program.types.kind(field.type).same(kindCallable) ? field.type : null;
 }
 
