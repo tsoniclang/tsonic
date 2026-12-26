@@ -140,6 +140,9 @@ a confirmed cancellation. If that would require a dead thread, access to
 a released loan, or a wait for close, omit the native form. A failure after
 detachment cannot be thrown into the former caller. An unhandled failure
 of late cleanup goes to the owning thread's uncaught path.
+The current Native<T> recipient can deliver after the event queue shuts
+down. Require a disposal action safe on the completing thread, independent
+of all activation slots, even when cancellation normally succeeds.
 
 ## 4. Sequences
 

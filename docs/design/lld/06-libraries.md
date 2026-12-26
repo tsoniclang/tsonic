@@ -139,7 +139,7 @@ compile and runtime assets and report conflicts with both origins.
 The user builds provider projects via project references. Neither their
 implementation assemblies nor a local assembly are inputs for binding
 Tsonic source declarations. The SDK owns C# compilation and diagnostics.
-No plugin or generated build file establishes identity after generation.
+Use distinct qualified supplier names. A project reference alone cannot disambiguate two equal global names.
 
 ## 4. Description and boundary types
 

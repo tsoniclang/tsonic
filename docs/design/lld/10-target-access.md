@@ -57,7 +57,12 @@ program contains no call to `attr`. Only `@reference`, `@drop` and
 For a separately backed value, a field-only marker goes on the actual
 field of a nested single-field storage cell at the field offset. The ref
 property accesses that cell directly. Property-only markers stay on the
-accessor. Refuse conflicting destinations on one member in either order.
+accessor. An inline auto-property requires a plain, non-erased field
+without owner storage or an address. Check every reached use before
+selecting a property. Refuse conflicting destinations on one member in
+either order. A constructor lowered to a method cannot satisfy a marker
+that requires a CLR constructor. Apply the same destination check to a
+source class represented by a struct.
 
 Use part 27 `Program.attributes` with the source subject origin and place,
 including the written parameter index or record member. An alias request

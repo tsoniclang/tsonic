@@ -123,9 +123,10 @@ Only `command` joins the reader and emitter. `input` transfers the owned byte
 array to `InputBytes`. Shared `new` owns tsonic.json, tsconfig.json and
 the initial source. No platform files or tool invocations during initialization.
 Use one root SDK project. For a known missing requirement report
-CSHARP_PROJECT once with all missing XML lines together or the exact command from §1. Do not
-evaluate arbitrary MSBuild code. For custom configurations rely on
-restored evidence where available and leave final validation to the SDK.
+CSHARP_PROJECT once with all missing XML lines together or the exact command from §1. Use the
+installed SDK to evaluate properties and framework items in the project
+directory. Project imports participate in evaluation. Do not run build
+targets or infer evaluated values from raw XML.
 
 1. Resolve installed npm dependencies and check the user's references for
    reached native providers. Never add or modify a reference.
@@ -209,7 +210,8 @@ Run `node scripts/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
 script prepares the reader once, emits into three fresh projects, compares
 the full output trees and invokes the SDK separately for each generation.
-The application command never runs the SDK. The native installation has
+The application command queries MSBuild for project properties. It never
+restores, compiles or publishes the application. The native installation has
 `bin/tsonic-csharp` and `share/tsonic-csharp/{runtime,version}`.
 
 Run `node scripts/notices.mjs GENERATION INSTALL` on the same host, using
@@ -282,6 +284,14 @@ installed-command case. Use the actual restored framework and runtime packs
 for notices on each host. Check the compiler executable's native dependencies
 on a clean host before shipping it. Copying the runtime source tree does
 not install a provider's native library for the compiler or the user.
+
+The command project references node-csharp. Its SDK publish directory
+can include c-ares, nghttp2 and the Apple crypto library because the
+provider supports DNS, HTTP/2 and crypto. The installer copies only
+the executable, version and prepared sources. Check reachable native
+imports in each published compiler and run the installed command away
+from the publish directory. A new dependency requires packaging its
+asset and notices before claiming standalone operation.
 
 ## Apple silicon dependency
 

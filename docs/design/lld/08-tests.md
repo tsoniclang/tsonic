@@ -151,7 +151,8 @@ Install the packed launcher, backend and exact host archive into a clean
 project on glibc Linux x64 and macOS arm64. Check permissions, CPU and
 libc selection, data lookup, a missing optional dependency, unsupported
 OS, version mismatch, a hoisted install and multiple selected targets.
-Use an installation without Node to run the standalone compiler. Check
+Give the installed compiler a PATH containing just the SDK's dotnet
+executable. Verify Node lookup fails in that environment. Check
 `new`, check, build, publish, start, managed library consumption and a
 source-only package. Verify the final application runs without the SDK,
 compiler folder or source tree. Check licenses, notices and dependency

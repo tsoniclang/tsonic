@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { accessSync, constants, readFileSync, realpathSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
 
@@ -13,7 +13,17 @@ test("installed compiler uses its own runtime from another folder without Node",
     const cwd = mkdtempSync(join(tmpdir(),"installed csharp "));
     const home = resolve(installation);
     const command = join(home,"bin/tsonic-csharp");
-    const run = action => execFileSync(command,[action],{cwd,env:{HOME:cwd,PATH:"",LC_ALL:"C"}});
+    // MSBuild evaluates the SDK even for an application with no imports.
+    const tools = mkdtempSync(join(tmpdir(),"sdk only "));
+    const sdk = process.env.PATH.split(delimiter).map(dir => join(dir, "dotnet")).find(file => {
+        try { accessSync(file, constants.X_OK); return true; }
+        catch { return false; }
+    });
+    assert.ok(sdk, "The .NET SDK must be installed");
+    symlinkSync(realpathSync(sdk),join(tools,"dotnet"));
+    const env = { HOME:cwd, PATH:tools, LC_ALL:"C" };
+    assert.equal(spawnSync("node",["--version"],{cwd,env,timeout:5000}).error?.code,"ENOENT");
+    const run = action => execFileSync(command,[action],{cwd,env,timeout:90000});
     run("new");
     application(cwd);
     writeFileSync(join(cwd,"src/main.ts"),'export function main(): void { if (!new RegExp("x").test("x")) throw new Error("missing reader"); }');
