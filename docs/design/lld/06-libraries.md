@@ -447,3 +447,13 @@ integer keys without assuming heterogeneous key conversions.
 Project the trailing RandomState and Global defaults consistently in
 declarations and references. Omit methods that expose a custom hasher
 or allocator through those slots.
+
+### Attributes
+
+On the pinned Rust toolchain the reader supplies cold, must_use and derive
+from core. Use the selected core instance for identity. These contracts
+describe compiler attributes. They do not authorize loading or expanding
+a procedural macro. The shared checker validates sites and argument kinds
+under part 27. The Rust emitter selects only a known derivation from the
+checked argument, verifies applicable fields, and rejects any collision
+with generated implementations. Raw Rust fragments are never arguments.

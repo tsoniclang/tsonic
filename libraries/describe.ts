@@ -1,3 +1,4 @@
+import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
 import { spelling } from "./signatures";
 import { documentation } from "./tool";
@@ -46,6 +47,7 @@ function selected(module: string, rows: owned<string[]>, requested: string[]): L
         lib.error = "No public Rust module " + module;
         return move(lib);
     }
+    markers(lib, requested);
     collect(lib, doc, homes, requested);
     wrappers(lib);
     return move(lib);
@@ -79,6 +81,14 @@ export class Reader {
             this.links.add(item.link.copy());
         }
         return move(lib);
+    }
+
+    marker(id: string): Marker | null {
+        const index = this.ids.get(id);
+        if (index === null) { return null; }
+        const parts = id.split("::");
+        if (parts.count !== 3 || parts[1] !== "attribute" || !parts[0].startsWith("core#")) { return null; }
+        return new Marker(parts[0], parts[2]);
     }
 
     find(id: string): Link | null {
@@ -115,6 +125,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     while (again) {
         again = false;
         for (const home of homes.entries) {
+            if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
             const name = spelling(home.name);
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
             if (requested.count !== 0 && !wanted.has(name)) { continue; }
@@ -138,6 +149,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     }
     if (requested.count === 0) {
         for (const home of homes.entries) {
+            if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
             if (home.module === lib.module) { referencedTypes(doc, homes, home.item, wanted); }
         }
     }

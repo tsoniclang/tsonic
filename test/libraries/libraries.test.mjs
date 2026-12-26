@@ -185,6 +185,13 @@ export function main(): void {
     ]) {
         if (!declarations.has(text)) { throw new Error(text); }
     }
+    const attributes: string[] = ["cold", "must_use", "derive"];
+    const core = reader.select(".", "core", attributes);
+    if (core.items.count !== 3) { throw new Error("core attributes"); }
+    for (const entry of core.items) {
+        const marker = reader.marker(entry.id);
+        if (marker === null || marker.path !== entry.name) { throw new Error("attribute identity"); }
+    }
     if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
     let wanted = new Declaration("calc::twice", 0, "int32", false, false);
     wanted.input("n", "int32");
