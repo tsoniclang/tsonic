@@ -94,3 +94,32 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
         assert.ok(result.diagnostic.site);
     }
 });
+
+function nativeExample(declaration, entryText, name, conversions, waits) {
+    const edge = input("edge", declaration);
+    const facts = { fails: false, thread: "program", requires: "nothing", inputs: conversions.slice(1).map(() => ({})) };
+    edge.named = [{ name, id: "edge#" + name, facts }];
+    const entry = input("entry", 'import { ' + name + ' } from "./edge"; ' + entryText);
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkFunction(options, "edge#" + name, "native::" + name);
+    for (const conversion of conversions) api.linkValue(options, conversion);
+    api.linkNeeds(options, "none", waits);
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    return project.files.find(row => row.path === "lib.rs").text;
+}
+
+test("a borrowed native result retains the argument address", () => {
+    const root = nativeExample("export declare function same(x: { n: int32 }): borrow<{ n: int32 }, x>;",
+        "export function run(x: { n: int32 }): int32 { return same(x).n; }", "same", ["&", "borrow"], false);
+    assert.match(root, /core::ptr::from_ref\(tsonic_runtime::native\(move \|\| native::same/);
+});
+
+test("a native future starts under the loop and propagates close", () => {
+    const root = nativeExample("export declare function later(): Task<int32>;",
+        "export async function run(): Task<int32> { return await later(); }", "later", ["direct"], true);
+    assert.match(root, /task::begin\(async move \{ Ok\(tsonic_runtime::native_future\(tsonic_runtime::native\(\|\| native::later\(\)\)\)\.await\?/);
+});

@@ -252,12 +252,14 @@ export class Adapt implements ImplicitlyCopyable {
 }
 
 export class Foreign implements ImplicitlyCopyable {
+    readonly waits: boolean;
     readonly error: string;
     readonly site: string;
     readonly path: string;
     readonly inputs: Run<Expression>;
 
-    constructor(path: string, inputs: Run<Expression>, error: string, site: string) {
+    constructor(path: string, inputs: Run<Expression>, error: string, site: string, waits: boolean) {
+        this.waits = waits;
         this.error = error;
         this.site = site;
         this.path = path;

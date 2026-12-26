@@ -25,7 +25,7 @@ pub use text::{Text, join, template};
 
 #[path = "storage/guard.rs"]
 mod guard;
-pub use guard::native;
+pub use guard::{native, native_future};
 
 #[path = "text/position.rs"]
 pub mod position;
