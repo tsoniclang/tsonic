@@ -221,6 +221,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Features and errors](gpu/errors.md)
 - [Queues and several devices](gpu/queues.md)
 - [Parallel algorithms](gpu/algorithms.md)
+- [A layer of a language model](gpu/layer.md)
 
 ### Worked projects
 

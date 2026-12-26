@@ -8,10 +8,8 @@ spec: ["lld/09-concurrency.md", "lld/15-iteration-and-async.md", "RESOURCES.md"]
 
 A normal function can return a price as an `int32`. An `async` function returns a task, a value that represents work that might still be running. Write `Task<int32>` for a task that delivers a price.
 
-`Task` is the name of the type. For code from TypeScript, the compiler accepts `Promise<T>` and treats it as `Task<T>` on every target. Write `Task` in new code. The alias is a type only. Using the alias as a value in `new Promise(...)` or `Promise.all(...)` gives [BIND04](../start/diagnostics.md). Use an async function and `await`. A task has no `then` method. A type argument is required. The wrong number gives SIG03.
-
 ```ts {file="price.ts" call="await invoice()" gives="240"}
-async function price(): Promise<int32> {
+async function price(): Task<int32> {
     return 80;
 }
 
@@ -28,6 +26,16 @@ The task from `price()` is already complete. The code after `await price()` may 
 Check the [target restrictions](../reference/targets.md#tasks-and-async-sequences) before returning another task as a result.
 
 A task has one owner, who can take the result only once.
+
+## Read a TypeScript task type
+
+`Task` is the name of the type. For code from TypeScript, the compiler accepts `Promise<T>` and treats it as `Task<T>` on every target. Write `Task` in new code. The alias is a type only. Using the alias as a value in `new Promise(...)` or `Promise.all(...)` gives [BIND04](../start/diagnostics.md). Use an async function and `await`. A task has no `then` method. A type argument is required. The wrong number gives SIG03.
+
+```ts {file="typescript.ts" call="await price()" gives="80"}
+export async function price(): Promise<int32> {
+    return 80;
+}
+```
 
 ## Give a task a name
 
