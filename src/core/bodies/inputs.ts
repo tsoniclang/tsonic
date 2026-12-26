@@ -6,7 +6,7 @@ import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "../operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
-import { Advance, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "../operations/control.js";
+import { Background, Advance, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "../operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../operations/parts.js";
 import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "../storage/place.js";
@@ -136,6 +136,7 @@ export class Inputs {
     private control(this: mut<Inputs>, body: BodyRows, operation: Control): void {
         if (is<Await>(operation)) this.taken(operation.task);
         else if (is<Yield>(operation)) this.taken(operation.value);
+        else if (is<Background>(operation)) this.taken(operation.value);
         else if (is<Advance>(operation)) this.taken(operation.sequence);
         else if (is<Choose>(operation)) this.operand(body, operation.test);
         else if (is<Leave>(operation)) {
@@ -200,7 +201,7 @@ export class OperationInputs {
 
 // The last branch of each chain here names what is left, so that a new operation does not compile before it has its place.
 function withoutInputs(_operation: Begin | ArrayFill | Quoted | Scope | Loop | Protect | Start): void {}
-function withoutResult(_operation: Write | Unpin | Bound | Complete | Parts | Scope | Choose | Loop | Protect | Leave | Start | Yield): null {
+function withoutResult(_operation: Write | Unpin | Bound | Complete | Parts | Scope | Choose | Loop | Protect | Leave | Start | Background | Yield): null {
     return null;
 }
 

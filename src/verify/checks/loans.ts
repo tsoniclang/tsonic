@@ -7,13 +7,13 @@ import { ClosureBuild } from "../../core/operations/build.js";
 import { type BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
 import { appends } from "../../types/builtins/operations.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
-import { Start, Yield } from "../../core/operations/control.js";
+import { Background, Start, Yield } from "../../core/operations/control.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import { type OperationInputs, resultOf } from "../../core/bodies/inputs.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
-import type { Operand, Place, PlaceId } from "../../core/storage/place.js";
+import type { Operand, Place, PlaceId, Taken } from "../../core/storage/place.js";
 import { isResult, Slot, type SlotId } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/transfer.js";
@@ -146,7 +146,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Pin>(row)) this.pin(held, row, operation);
         else if (is<Write>(row)) this.write(held, row, operation);
         else if (is<Call>(row)) this.call(held, row, operation);
-        else if (is<Yield>(row)) this.hand(held, row, operation);
+        else if (is<Yield>(row)) this.hand(held, row.value, operation);
+        else if (is<Background>(row)) this.hand(held, row.value, operation);
         else if (is<Start>(row)) started(this.handover, this.ledger, operation);
         else if (is<Split>(row)) {
             this.operand(held, row.at, operation);
@@ -171,9 +172,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         return this.charge(operation, reports);
     }
 
-    // The value of a sequence outlives what the body has.
-    private hand(this: mut<Loans>, held: Lending, row: Yield, operation: OperationId): void {
-        const value = row.value;
+    // An item or a background task can outlive the caller.
+    private hand(this: mut<Loans>, held: Lending, value: Taken, operation: OperationId): void {
         if (!is<Id<Slot>>(value) || this.refused) return;
         const cells = this.ledger.storage.ofSlot(value);
         this.collect(held, cells);

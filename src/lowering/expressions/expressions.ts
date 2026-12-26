@@ -1,5 +1,8 @@
 import { PatternText } from "../../patterns/pattern.js";
 import { Arena } from "../../base/identity/arena.js";
+import { Background } from "../../core/operations/control.js";
+import { Origin, roleWritten } from "../../core/storage/origin.js";
+import type { Slot } from "../../core/storage/slot.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
 import { AbsentConstant, AggregateConstant, CallableConstant, FilledConstant, StaticConstant } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
@@ -8,7 +11,7 @@ import { Place, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import { kindAbsence, kindNever, kindString, kindUnion, kindVoid, hasEntries, kindSlice } from "../../types/domains/domains.js";
+import { kindAbsence, kindNever, kindTask, kindVariable, kindApplication, kindString, kindUnion, kindVoid, hasEntries, kindSlice } from "../../types/domains/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../../types/rows/type-rows.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
@@ -111,7 +114,7 @@ class Expressions {
                 const same = rows.expressions.at(source).type.same(row.type);
                 const mode = same ? visit.mode : visit.mode ?? readPassing;
                 if (mode !== null && !same) this.push(new ConvertInput(source, row.type, mode));
-                this.push(new Visit(source, mode));
+                this.push(new Visit(source, mode, false));
                 return true;
             }
         }
@@ -126,7 +129,7 @@ class Expressions {
         for (let i = literal.count; i > 0; i -= 1) {
             const part = rows.part(literal, i - 1);
             if (part.place !== null) this.push(new ConvertInput(part.value, part.type, ownedPassing));
-            this.push(new Visit(part.value, ownedPassing));
+            this.push(new Visit(part.value, ownedPassing, false));
         }
     }
 
@@ -134,7 +137,7 @@ class Expressions {
         for (let i = array.count; i > 0; i -= 1) {
             const id = rows.argument(array.first, i - 1);
             this.push(new ConvertInput(id, array.element, ownedPassing));
-            this.push(new Visit(id, ownedPassing));
+            this.push(new Visit(id, ownedPassing, false));
         }
     }
 
@@ -146,7 +149,7 @@ class Expressions {
             if (i > start) this.push(new Fill(id, i - 1));
             if (i === start) this.push(new Fill(id, null));
             if (!is<ListSource>(rows.expressions.at(part).meaning)) this.push(new ConvertInput(part, list.element, ownedPassing));
-            this.push(new Visit(part, ownedPassing));
+            this.push(new Visit(part, ownedPassing, false));
         }
         if (start === 0) this.push(new Fill(id, null));
     }
@@ -154,7 +157,7 @@ class Expressions {
     // The texts that are joined, the first one on top.
     private texts(this: mut<Expressions>, rows: TypedRows, id: ExpressionId): void {
         const parts = partsOf(rows, id);
-        for (let i = parts.count(); i > 0; i -= 1) this.push(new Visit(parts.at(i - 1), ownedPassing));
+        for (let i = parts.count(); i > 0; i -= 1) this.push(new Visit(parts.at(i - 1), ownedPassing, false));
     }
 
     private visit(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
@@ -188,7 +191,7 @@ class Expressions {
         }
         if (is<ListSource>(op)) {
             const lent = frame.targets.kind(rows.expressions.at(op.list).type).same(kindSlice);
-            this.push(new Visit(op.list, lent ? readPassing : ownedPassing));
+            this.push(new Visit(op.list, lent ? readPassing : ownedPassing, false));
             return;
         }
         this.push(new Finish(visit));
@@ -197,22 +200,22 @@ class Expressions {
         else if (is<ArrayValue>(op)) this.elements(rows, op);
         else if (is<ListValue>(op)) this.list(rows, visit.id, op);
         else if (is<RecordValue>(op)) this.fields(rows, op);
-        else if (is<RecordSource>(op)) this.push(new Visit(op.value, op.lent ? readPassing : ownedPassing));
+        else if (is<RecordSource>(op)) this.push(new Visit(op.value, op.lent ? readPassing : ownedPassing, false));
         else if (is<Joining>(op)) this.texts(rows, visit.id);
-        else if (is<IndexFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
+        else if (is<IndexFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing, false));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
-        else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
+        else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing, false));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
         else if (is<OpenCalculation>(op)) {
-            if (op.right === null) this.push(new Visit(op.left, ownedPassing));
+            if (op.right === null) this.push(new Visit(op.left, ownedPassing, false));
             else this.pair(op.left, op.right, ownedPassing);
         } else if (is<Comparison>(op)) this.pair(op.left, op.right, compared(op));
-        else if (is<Conversion>(op)) this.push(new Visit(op.operand, ownedPassing));
-        else if (is<UnaryCalculation>(op)) this.push(new Visit(op.operand, ownedPassing));
-        else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing));
-        else if (is<ErrorValue>(op)) this.push(new Visit(op.text, ownedPassing));
-        else if (is<Awaiting>(op)) this.push(new Visit(op.task, ownedPassing));
-        else if (is<Shown>(op)) this.push(new Visit(op.source, visit.mode ?? ownedPassing));
+        else if (is<Conversion>(op)) this.push(new Visit(op.operand, ownedPassing, false));
+        else if (is<UnaryCalculation>(op)) this.push(new Visit(op.operand, ownedPassing, false));
+        else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing, false));
+        else if (is<ErrorValue>(op)) this.push(new Visit(op.text, ownedPassing, false));
+        else if (is<Awaiting>(op)) this.push(new Visit(op.task, ownedPassing, false));
+        else if (is<Shown>(op)) this.push(new Visit(op.source, visit.mode ?? ownedPassing, false));
         else if (is<ResourceCall>(op)) this.operands(frame, rows, op);
         else throw new Error("Fault in a checked body");
     }
@@ -222,7 +225,7 @@ class Expressions {
         const copied = rows.copies(given.input);
         if (copied) this.push(new CopiedInput(given.input, given.to));
         else if (frame.targets.kind(given.to).same(kindUnion)) this.push(given);
-        this.push(new Visit(given.input, copied ? ownedPassing : given.mode));
+        this.push(new Visit(given.input, copied ? ownedPassing : given.mode, false));
     }
 
     // `held` says that the first input is there already.
@@ -233,7 +236,7 @@ class Expressions {
             const to = frame.targets.parameter(call.target, i - 1);
             if (held && i === 1) {
                 if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
-            } else if (to === null) this.push(new Visit(id, mode));
+            } else if (to === null) this.push(new Visit(id, mode, false));
             else this.input(frame, rows, new ConvertInput(id, to, mode));
         }
     }
@@ -244,7 +247,7 @@ class Expressions {
             const id = rows.argument(call.first, i - 1);
             const mode = frame.targets.passing(call.operation, call.type, i - 1);
             if (to !== null && i === call.count && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
-            this.push(new Visit(id, mode));
+            this.push(new Visit(id, mode, false));
         }
     }
 
@@ -256,16 +259,16 @@ class Expressions {
             const id = rows.argument(call.first, i - 1);
             this.input(frame, rows, new ConvertInput(id, input.type, input.access));
         }
-        this.push(new Visit(call.callee, call.exclusive ? mutablePassing : readPassing));
+        this.push(new Visit(call.callee, call.exclusive ? mutablePassing : readPassing, false));
     }
 
     private choose(this: mut<Expressions>, rows: TypedRows, choice: Choice, mode: PassingMode): void {
         const check = rows.expressions.at(choice.test).meaning;
-        const test = new Visit(choice.test, ownedPassing);
+        const test = new Visit(choice.test, ownedPassing, false);
         if (is<Tested>(check) && check.question.retain) {
             this.push(new Finish(test));
             const access = retained(rows, check.subject, choice.yes, mode);
-            this.push(new Visit(check.subject, access));
+            this.push(new Visit(check.subject, access, false));
         } else this.push(test);
     }
 
@@ -281,7 +284,7 @@ class Expressions {
             return;
         }
         this.push(new Finish(visit));
-        this.push(new Visit(leaf, readPassing));
+        this.push(new Visit(leaf, readPassing, false));
     }
 
     // `itself` asks for the place and not only for what it holds.
@@ -290,7 +293,7 @@ class Expressions {
         const root = rootOf(frame, rows, path.leaf);
         const slot = !itself && answered(frame, rows, root) ? null : named(frame, rows, root);
         if (slot !== null) this.put(slot);
-        else if (!is<Present>(rows.expressions.at(root).meaning)) this.push(new Visit(root, null));
+        else if (!is<Present>(rows.expressions.at(root).meaning)) this.push(new Visit(root, null, false));
     }
 
     private project(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Project): void {
@@ -327,27 +330,29 @@ class Expressions {
                 return;
             }
         }
-        const fork = Fork.begin(frame, row, choice, test, mode);
+        const branch = visit.statement && is<Choice>(choice) && !is<Present>(rows.expressions.at(choice.yes).meaning);
+        const fork = branch && is<Choice>(choice) ? new Fork(test, null, choice.yes, choice.no, mode) : Fork.begin(frame, row, choice, test, mode);
         const yes = selection === null ? presentArm(frame, rows, row, fork, this.values) : null;
-        this.arm(frame, row, new Arm(visit, fork, yes, selection));
+        this.arm(frame, rows, row, new Arm(visit, fork, yes, selection));
     }
 
     private pair(this: mut<Expressions>, left: ExpressionId, right: ExpressionId, mode: PassingMode): void {
-        this.push(new Visit(right, mode));
-        this.push(new Visit(left, mode));
+        this.push(new Visit(right, mode, false));
+        this.push(new Visit(left, mode, false));
     }
 
-    private arm(this: mut<Expressions>, frame: mut<Frame>, row: TypedExpression, task: Arm): void {
+    private arm(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, task: Arm): void {
         frame.arm();
         this.push(task);
         const first = task.yes === null;
         const child = first ? task.fork.yes : task.fork.no;
         if (child === null) this.put(constant(frame, row.type, truth(first)));
+        else if (task.visit.statement && task.fork.slot === null && is<Choice>(row.meaning)) this.push(statement(frame, rows, child));
         else this.child(task.visit, task.selection, child, task.fork.mode);
     }
 
     private child(this: mut<Expressions>, visit: Visit, selection: Selection | null, id: ExpressionId, mode: PassingMode): void {
-        if (selection === null) this.push(new Visit(id, mode));
+        if (selection === null) this.push(new Visit(id, mode, false));
         else this.push(new Project(visit, new Segment(id, selection.suffix), selection.project.transfer));
     }
 
@@ -394,6 +399,9 @@ class Expressions {
         } else {
             value = unary(frame, row, popRow(this.values));
         }
+        if (visit.statement && is<DirectCall | ValueCall | ResourceCall>(op) && is<Id<Slot>>(value)) {
+            background(frame, row, value);
+        }
         this.put(deliver(frame, row.node, value, visit.mode));
     }
 
@@ -403,7 +411,7 @@ class Expressions {
         const yes = task.yes;
         const child = yes === null ? task.fork.yes : task.fork.no;
         let value = popRow(this.values);
-        if (child !== null && (selection === null || selection.suffix === null)) {
+        if (child !== null && task.fork.slot !== null && (selection === null || selection.suffix === null)) {
             const source = rows.expressions.at(child);
             // The union of an absence is a value of its own, also if the choice gives loans.
             const wide = widen(frame, source, source.type, row.type, value);
@@ -411,7 +419,7 @@ class Expressions {
         }
         const block = task.fork.arm(frame, row, value);
         if (yes === null) {
-            this.arm(frame, row, new Arm(task.visit, task.fork, block, task.selection));
+            this.arm(frame, rows, row, new Arm(task.visit, task.fork, block, task.selection));
             return;
         }
         const result = task.fork.finish(frame, row, yes, block);
@@ -419,8 +427,13 @@ class Expressions {
     }
 
     run(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode | null): Taken | null {
-        this.push(new Visit(id, mode));
+        this.push(new Visit(id, mode, false));
         return this.drain(frame, rows);
+    }
+
+    discard(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId): void {
+        this.push(statement(frame, rows, id));
+        this.drain(frame, rows);
     }
 
     destination(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
@@ -432,7 +445,7 @@ class Expressions {
         const call = rows.expressions.at(id).meaning;
         if (!is<DirectCall>(call)) throw new Error("Expected a call with its first input");
         this.put(first);
-        this.push(new Finish(new Visit(id, ownedPassing)));
+        this.push(new Finish(new Visit(id, ownedPassing, false)));
         this.inputs(frame, rows, call, true);
         return this.drain(frame, rows);
     }
@@ -457,7 +470,7 @@ class Expressions {
                 const bound = task.element.bound;
                 const key = bound !== null && hasEntries(frame.targets.kind(bound));
                 const kind = frame.targets.kind(rows.expressions.at(task.element.index).type);
-                this.push(new Visit(task.element.index, key ? keyPassing(kind) : ownedPassing));
+                this.push(new Visit(task.element.index, key ? keyPassing(kind) : ownedPassing, false));
             } else if (is<Snapshot>(task)) {
                 const index = popRow(this.values);
                 if (index === null) {
@@ -494,12 +507,27 @@ export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: Expressi
 }
 
 // The read still observes initialization and loan conflicts. It creates no second owner.
-export function discard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): void {
+function statement(frame: Frame, rows: TypedRows, id: ExpressionId): Visit {
     const row = rows.expressions.at(id);
     const kind = frame.targets.kind(row.type);
     const place = is<Read | Building | Element | Projection | View | Payload | Choice>(row.meaning);
     const read = place && !kind.same(kindVoid);
-    granted(frame, rows, id, read ? readPassing : null);
+    return new Visit(id, read ? readPassing : null, true);
+}
+
+function background(frame: mut<Frame>, row: TypedExpression, value: Id<Slot>): void {
+    const slot = frame.builder.rows.slots.at(value);
+    if (!slot.content.owned()) return;
+    const kind = frame.targets.kind(slot.type);
+    // Substitution removes the transfer if an open result turns out to be an ordinary value.
+    if (kind.same(kindTask) || kind.same(kindVariable) || kind.same(kindApplication)) {
+        frame.emit(new Origin(row.node, roleWritten), new Background(value));
+    }
+}
+
+export function discard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): void {
+    let work = new Expressions();
+    work.discard(frame, rows, id);
 }
 
 // A call whose first input has been evaluated.

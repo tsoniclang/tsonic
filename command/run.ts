@@ -21,7 +21,7 @@ import { Collecting } from "./project/collect";
 import { Plan } from "./project/plan";
 import { Fields } from "./settings/fields";
 import { Settings, noFields, readSettings, settingsName } from "./settings/package";
-import { Span, TextValue } from "./settings/value";
+import { Span, TextValue, Wrong } from "./settings/value";
 import type { Target } from "./target";
 
 const done: int32 = 0;
@@ -212,7 +212,11 @@ function refused(program: Program, output: Output): Findings {
         }
         const text = path !== settingsName && isFile(path) ? string.fromBytes(readFileSync(path)) : null;
         if (text === null) findings.add(path, row.code, row.sentence);
-        else findings.at(new FileText(path, text), row.code, new Span(row.start, row.start), row.sentence);
+        else {
+            const other = row.related;
+            const related = other === null ? null : new Span(other, other);
+            findings.wrong(new FileText(path, text), new Wrong(row.code, new Span(row.start, row.start), row.sentence, related));
+        }
     }
     return move(findings);
 }

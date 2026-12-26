@@ -4,7 +4,7 @@ import { wholeSlot } from "../core/bodies/fillers.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
 import { Call, EvaluationTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
-import { Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
+import { Background, Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, OperationRow } from "../core/operations/operation.js";
 import { NamedElement } from "../core/operations/parts.js";
@@ -15,7 +15,7 @@ import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.j
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { kindNever, kindVoid } from "../types/domains/domains.js";
+import { kindNever, kindTask, kindVoid } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import { allOf } from "./kept.js";
@@ -137,6 +137,7 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
         const row = rows.operations.at(id);
         const own = operation(fields, map, row.operation, result, i);
         if (is<Write>(own) && idle(fields, result, own)) kept.drop(id);
+        if (is<Background>(own) && !fields.types.kind(result.slots.at(own.value).type).same(kindTask)) kept.drop(id);
         result.operations.add(new OperationRow(row.origin, own));
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());

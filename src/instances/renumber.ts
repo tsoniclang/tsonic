@@ -7,7 +7,7 @@ import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Comple
 import { Call, type Target, ValueTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { Constant } from "../core/storage/constant.js";
-import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
+import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
     ReturnExit, Scope, ThrowExit, Yield } from "../core/operations/control.js";
 import { resultOf } from "../core/bodies/inputs.js";
 import type { ScopeId } from "../core/storage/marks.js";
@@ -213,6 +213,7 @@ export class Renumbering {
         if (is<Protect>(op)) return this.protect(result, id, op);
         if (is<Leave>(op)) return new Leave(this.exit(op.exit));
         if (is<Await>(op)) return new Await(this.maybe(op.result), this.value(op.task));
+        if (is<Background>(op)) return new Background(this.slot(op.value));
         if (is<Yield>(op)) return new Yield(this.value(op.value));
         if (!is<Advance>(op)) return op;
         return new Advance(this.slot(op.result), this.slot(op.sequence), this.block(result, id, 0), op.waits);

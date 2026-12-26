@@ -37,7 +37,7 @@ export function makerOf(rows: BodyRows, fillers: Fillers, slot: SlotId): Operati
 }
 
 // The body that a call runs as a task or a sequence, or null.
-function made(program: Program, bodies: BodyList, call: Call): uint32 | null {
+export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null {
     const target = bodyOfTarget(call.target);
     if (target === null) return null;
     const body = is<Id<InstanceKey>>(target) ? bodies.instance(target) : bodies.closure(target);
@@ -71,7 +71,7 @@ function place(program: Program, bodies: BodyList, code: Verified, start: uint32
     let calls = new Uint32Vector(0xffff_ffff);
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
         const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (is<Call>(operation) && operation.result !== null && made(program, bodies, operation) !== null) calls.append(position);
+        if (is<Call>(operation) && operation.result !== null && frameBody(program, bodies, operation) !== null) calls.append(position);
     }
     if (calls.count() === 0) return;
     const stays = new Stays(code.body);
@@ -81,7 +81,7 @@ function place(program: Program, bodies: BodyList, code: Verified, start: uint32
         const id = new Id<OperationRow>(calls.at(position));
         const call = rows.operations.at(id).operation;
         if (!is<Call>(call) || call.result === null) continue;
-        const callee = made(program, bodies, call);
+        const callee = frameBody(program, bodies, call);
         if (callee === null || !stays.inside(id)) continue;
         // A task goes on while the caller waits for something else. A sequence runs only when it is asked.
         const waits = !bodies.form(program, callee).yields;

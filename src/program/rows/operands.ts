@@ -5,7 +5,7 @@ import { ArrayBuild, type Build, Join, Widen } from "../../core/operations/build
 import { Call, ValueTarget } from "../../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import type { Constant } from "../../core/storage/constant.js";
-import { Await, Choose, type Control, Leave, ThrowExit, Yield } from "../../core/operations/control.js";
+import { Background, Await, Choose, type Control, Leave, ThrowExit, Yield } from "../../core/operations/control.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import type { Operation } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
@@ -104,6 +104,7 @@ export class Operands {
     private control(this: mut<Operands>, rows: BodyRows, operation: Control): void {
         if (is<Await>(operation)) this.taken(operation.task);
         else if (is<Yield>(operation)) this.taken(operation.value);
+        else if (is<Background>(operation)) this.taken(operation.value);
         else if (is<Choose>(operation)) this.operand(rows, operation.test);
         else if (is<Leave>(operation)) {
             const exit = operation.exit;

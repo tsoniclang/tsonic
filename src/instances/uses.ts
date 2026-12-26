@@ -6,7 +6,7 @@ import { ArrayBuild, type Build, type Capture, ClosureBuild, Complete, Interface
 import { Call, ValueTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { Constant } from "../core/storage/constant.js";
-import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Leave, Loop, Protect, ReturnExit, Scope,
+import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Leave, Loop, Protect, ReturnExit, Scope,
     ThrowExit, Yield } from "../core/operations/control.js";
 import { resultOf } from "../core/bodies/inputs.js";
 import { ClosureKey } from "../core/storage/key.js";
@@ -226,6 +226,7 @@ export class Uses {
         else if (is<Loop>(op)) this.loops.replace(op.mark.position, 1);
         else if (is<Leave>(op)) this.exit(rows, op.exit);
         else if (is<Yield>(op)) this.value(rows, op.value);
+        else if (is<Background>(op)) this.value(rows, op.value);
         else if (is<Await>(op)) {
             this.value(rows, op.task);
             this.filled(rows, op);

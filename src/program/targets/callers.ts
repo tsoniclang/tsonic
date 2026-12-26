@@ -5,7 +5,7 @@ import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { AggregateConstant, CallableConstant, type Constant, FilledConstant } from "../../core/storage/constant.js";
-import { Advance, Await, Yield } from "../../core/operations/control.js";
+import { Background, Advance, Await, Yield } from "../../core/operations/control.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../core/storage/layout.js";
 import type { Operation, OperationRow } from "../../core/operations/operation.js";
@@ -230,6 +230,7 @@ export class Callers {
 
     private operation(this: mut<Callers>, program: Program, rows: BodyRows, body: uint32, operation: Operation): void {
         if (is<Call>(operation)) this.call(program, rows, body, operation);
+        else if (is<Background>(operation)) this.starts.replace(body, 1);
         else if (is<Await | Advance>(operation)) this.unknown.replace(body, 1);
         else if (is<Yield>(operation)) {
             // An item that nobody took.

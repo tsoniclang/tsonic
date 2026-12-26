@@ -5,7 +5,7 @@ import { type ArrayBuild, type ArrayFill, type Begin, ClosureBuild, type Complet
 import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { type Arithmetic, type Bound, Compare, type Convert, type Find, type Not, type OpenCompute, type Test, type Unary } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant } from "../../core/storage/constant.js";
-import type { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
+import type { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
 import { partSlots, resultOf } from "../../core/bodies/inputs.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType, PayloadPart } from "../../core/storage/layout.js";
@@ -202,7 +202,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation
 // A new operation needs a decision here even if no test uses it to pass on a loan.
 function withoutLoan(_operation: Pin | Unpin | Arithmetic | Unary | Not | Convert | OpenCompute | Bound | Test | Find
     | Begin | Complete | ArrayBuild | ArrayFill | Join | Quoted | Unpack | UnpackList
-    | Scope | Choose | Loop | Protect | Leave | Start | Await | Yield | Advance): void {}
+    | Scope | Choose | Loop | Protect | Leave | Start | Background | Await | Yield | Advance): void {}
 
 // An edge added elsewhere, even to the same slot, does not account for this operation.
 function checkResult(table: LoanTable, at: LoanBody, first: uint32, slot: SlotId): void {

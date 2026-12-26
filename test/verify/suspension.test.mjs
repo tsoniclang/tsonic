@@ -58,9 +58,15 @@ test("a name lives across a suspension if it is used later, whatever its type is
     assert.deepEqual(live(accepted(body(int)), 1), []);
 });
 
-test("a temporary lives across the suspension as soon as it is there", () => {
+test("a temporary with a later use lives across the suspension", () => {
     const body = type => ({ slots: [input(type), temporary(task), temporary(int), temporary(type)], operations: [copy(3, 0), call([], 1), wait(1, 2), call([3])] });
     for (const type of [handle, int]) assert.deepEqual(live(accepted(body(type)), 2), ["3"]);
+});
+
+test("a temporary without another read only needs storage for its cleanup", () => {
+    const body = type => ({ slots: [temporary(type), temporary(task)], operations: [call([], 0), call([], 1), wait(1)] });
+    assert.deepEqual(live(accepted(body(int)), 2), []);
+    assert.deepEqual(live(accepted(body(resource)), 2), ["0 owner"]);
 });
 
 test("an owner with a release lives across every suspension until it is moved", () => {
@@ -87,7 +93,7 @@ test("a use after two suspensions gives both, and a join has those of both arms"
     const body = { slots: [input(int), temporary(int), temporary(task, 1), temporary(task, 2), temporary(int)], scopes: 3,
         operations: [copy(1, 0), { kind: "choose", test: 1, yes: [scope(1, call([], 2), wait(2))], no: [scope(2, call([], 3), wait(3))] }, copy(4, 0), call([4])] };
     const answer = accepted(body);
-    assert.deepEqual([live(answer, 2), live(answer, 5)], [["0", "1"], ["0", "1"]]);
+    assert.deepEqual([live(answer, 2), live(answer, 5)], [["0"], ["0"]]);
 });
 
 test("a store ends what was there before", () => {
