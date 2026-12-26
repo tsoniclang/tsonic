@@ -1,6 +1,6 @@
 # Measurements
 
-What was tried by hand before the design of this backend, on 26 December 2026. The programs are the Rust that a backend could write: every loan, release and conversion is already decided, and the Rust compiler only translates. They are compared with Rust that a programmer writes for the same purpose.
+What was tried by hand before the design of this backend. The programs are the Rust that a backend could write: every loan, release and conversion is already decided, and the Rust compiler only translates. They are compared with Rust that a programmer writes for the same purpose.
 
 **Conditions.** rustc 1.98.1, edition 2024, Linux x64, 24 processors, `-O`, times without a panic handler. At most 4 processors and 6 GB for a build. Other builds ran on the machine at the same time, with a load between 1 and 9. Each time is the best of nine rounds. Differences below 20 percent say nothing. Miri is that of the nightly compiler of the same day, installed in a folder of its own.
 

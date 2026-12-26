@@ -2,6 +2,8 @@
 
 ## 1. Task
 
+The Rust backend is under development. This design describes the planned compiler and runtime.
+
 The backend turns a checked `Program` of the shared compiler into modules of Rust, which `cargo build` makes into a native program. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in Rust and how each operation is written. It never decides whether a program is right, when something is released, or whether something is copied, moved or lent.
 
 The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. A required constant accepts any computable expression under the shared rules, with no extra `comptime` annotation. A size can come from any integer type if it fits. A call in ordinary execution stays there. The target sees closed values. It never evaluates a size expression or fits its integer type. A literal in a conditional has the destination or peer type selected by the frontend.

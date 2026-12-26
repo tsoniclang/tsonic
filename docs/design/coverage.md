@@ -1,11 +1,11 @@
 # Rust and the shared specification
 
-This is the design cross-check for the GPU branch of
-[the shared specification](https://github.com/tsoniclang/tsonic/tree/gpu/spec/current).
-It includes the device call, uniformity and small float changes and
-shared kernel cases and element check identity through `10b3575b7`
-on 26 December 2026. The entries below assign responsibilities. They do
-not claim that a Rust backend or its tests exist.
+This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/main/spec/current)
+to the [target design](HLD.md). The backend is under development and
+is outside the 0.3.0 npm release. Each row describes a requirement.
+Shared language checks apply to all targets. A native operation also
+needs a provider for the selected target. A design entry alone does
+not establish that an operation is available.
 
 ## Boundaries
 
@@ -59,7 +59,7 @@ refer to the following files.
 | 11 Interface | Program construction, reporting declarations, findings and a successful checked program. | 1 §§2–3, 6 §11 and 7 §4. Use the public command boundary, with the documented shared core rows inside the backend. Never change the checked input on a retry. |
 | 12 Cases | Corpus, generated sets, expected results, traces, refusal rules and whole packages. | 8 §§2–4,10. Emit every accepted entry, build and run calls and compare one common answer. Keep closing and native quirks in Rust tests. |
 | 13 Modules | Discovery, target selection, package ownership, internal and ambient access, paths, re-exports, module identity and form checks. | 1 §§6,8–9 and 7 §§2–4. Ask Cargo about direct installed dependencies. Key modules by package instance. Use the logical output path and actual source site. No provider fallback after resolution. |
-| 14 Descriptions | Declared effects, modes, callback paths through arguments and results, ownership, acknowledgement and native obligations. | 6 §§3–9. Consume named links, facts and native files. An unsupported declaration retains its reason. LINK10 belongs to the shared use check. Missing, repeated or incompatible Rust links give RUST_LINK. |
+| 14 Descriptions | Declared effects, modes, callback paths through arguments and results, ownership, acknowledgement and native obligations. | 6 §§3–9. Consume named links, facts and native files. Preserve the condition on the selected interface method even if its implementation has none. An unsupported declaration retains its reason. LINK10 belongs to the shared use check. Missing, repeated or incompatible Rust links give RUST_LINK. |
 | 15 Iteration and async | Iterators, async functions and methods, generators, delegation, background tasks, entry rules and opaque values. | 4 §9, 5 §§3–11 and 6 §10. Advance and close the correct source, including delegated sequences. Preserve the distinction between absent `Unknown` and outer absence. |
 | 16 Libraries | Ambient names and common module contracts. | 6–7 and [libraries](../libraries.md). Resolve `js:`, `node:`, JSON and GPU through installed packages. Library rounding belongs there. No reserved path for a backend shortcut. |
 | 17 Arrays | Extents, index proofs, checked access, spread, parts, splitting, exchange and structural changes. | 2 §§5–6 and 3 §6. Preserve the base, index and associated `Bound` identity, check before address formation, keep disjoint slice ranges and honor total requested capacity. |
@@ -71,6 +71,7 @@ refer to the following files.
 | 23 Code | Parse, scope, check, type references, identity, generated function and source location. | 1 §6 and 4 §3. Use that ordinary instance. No Rust parser for Tsonic, runtime compiler or interpretation. |
 | 24 Native targets | Reach, caller and escape proofs, task makers, live slots, shared owners, cleanup, Unicode, interface requirements, supply and refusal shape. | 1 §§3,7–8 and 3 §§5–9. Preserve facts in layouts and access paths. Use one link per external id and the first refusal at the responsible site. |
 | 25 Kernels | Admissibility, concrete function environments, guards, device instances, storage accesses and barrier uniformity. | 9 §§3–8. Emit selected variants, check actual aliases, limits and features before work, and report a device fault at a covering wait. Preserve KERNEL01–06. Use RUST_KERNEL for a proven provider limit. |
+| [26 WGSL](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/26-wgsl.md) | Optional translation for the C# and Rust designs. | [Part 9](lld/09-kernels.md) supplies the provider profile and validates the resulting shader. Translation is planned. |
 | [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
 | [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
 | [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |

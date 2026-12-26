@@ -2,7 +2,7 @@
 
 npm supplies `@tsonic/node-rust` and `@tsonic/globals-rust` for `node:` and `js:`. Section 8 covers the common JSON and GPU packages. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
 
-The crates below are candidates. Versions, licenses, features and functions were read from the crates on 2026-12-26. None was tried with our loop yet.
+The crates below are candidates. Versions, licenses, features and functions were read from the crates. None was tried with our loop yet.
 
 ## 1. What exists
 
