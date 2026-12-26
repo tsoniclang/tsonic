@@ -61,19 +61,19 @@ function parameter(program: Program, code: Verified, at: Position): Input | null
 export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, at: Position): Id<Expression> | null {
     const target = at.call.target;
     const row = program.rows.constants.at(at.id);
-    if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, program, at.id);
+    if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, new Forms(program, frame.layout), at.id);
     if (is<BuiltInTarget>(target)) {
-        if (!target.operation.inputs.at(at.index).read()) return constant(tree, program, at.id);
+        if (!target.operation.inputs.at(at.index).read()) return constant(tree, new Forms(program, frame.layout), at.id);
     } else {
         const input = parameter(program, code, at);
         if (input === null || input.content.mutable()) return null;
-        if (input.content.owned()) return constant(tree, program, at.id);
+        if (input.content.owned()) return constant(tree, new Forms(program, frame.layout), at.id);
         if (program.types.kind(input.type).same(kindUnion)) {
             const owner = stable(tree, new Forms(program, frame.layout), at.id);
             if (owner === null) return null;
             return lendUnion(tree, frame, program, input.type, owner);
         }
-        if (!pointer(program, input.type, input.content)) return constant(tree, program, at.id);
+        if (!pointer(program, input.type, input.content)) return constant(tree, new Forms(program, frame.layout), at.id);
     }
     const place = stable(tree, new Forms(program, frame.layout), at.id);
     if (place === null) return null;

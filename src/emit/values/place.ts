@@ -79,7 +79,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             value = selected;
         } else if (is<ElementStep>(step) && (program.types.kind(type).same(kindList) || program.types.kind(type).same(kindArray) || program.types.kind(type).same(kindSlice))) {
             const index = step.index;
-            const at = is<Id<Constant>>(index) ? constant(tree, program, index) : tree.expressions.add(new Variable(frame.name(index)));
+            const at = is<Id<Constant>>(index) ? constant(tree, new Forms(program, frame.layout), index) : tree.expressions.add(new Variable(frame.name(index)));
             if (at === null) return null;
             value = tree.expressions.add(new Element(value, at, access.write));
         } else return null;

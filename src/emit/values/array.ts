@@ -1,3 +1,4 @@
+import { Forms } from "../types/typing.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { ArrayFill, type ArrayBuild } from "@core/operations/build";
@@ -13,7 +14,7 @@ import { taken } from "../slots/operand.js";
 
 export function array(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: ArrayBuild | ArrayFill): Assign | null {
     if (is<ArrayFill>(row)) {
-        const filled = zeros(tree, program, row.type, null);
+        const filled = zeros(tree, new Forms(program, frame.layout), row.type, null);
         if (filled === null) return null;
         return new Assign(frame.name(row.result), filled);
     }

@@ -127,3 +127,15 @@ test("a library may start tasks after checking its caller's loop", () => {
     assert.match(project.files.find(file => file.path === "lib.rs").text, /start::require\(.*\)\?; let result/);
     assert.ok(project.files.some(file => file.text.includes("task::begin(")));
 });
+
+test("recursive constant arms allocate the same blocks as runtime values", () => {
+    const { project, diagnostic } = emit(`
+        type Link = { n: int32, next: Link | null };
+        const head: Link = { n: 1, next: { n: 2, next: null } };
+        export function first(): int32 { return head.n; }
+    `);
+    assert.equal(diagnostic, null);
+    const source = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(source, /LazyLock/);
+    assert.match(source, /Some\(tsonic_runtime::Block::new\(/);
+});

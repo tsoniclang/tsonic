@@ -1,17 +1,17 @@
+import type { Program } from "@program/rows/program";
 import { IdList } from "@base/identity/list";
 import type { ModuleConstantKey } from "@core/storage/key";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
-import { Global, PatternValue, FunctionValue } from "../../tree/expression.js";
+import { Builtin, Global, PatternValue, FunctionValue } from "../../tree/expression.js";
 import { type Forms, valueType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { plain } from "../adapters/plain.js";
 import { literalPattern } from "./pattern.js";
 import { PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
-import { is, type mut, type uint32 } from "@platform/core";
-import type { Program } from "@program/rows/program";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
@@ -22,13 +22,14 @@ import { type Expression, Filled, Initializer, ObjectValue, Optional, TextValue,
 import { Literal } from "../../tree/literal.js";
 import type { Tree } from "../../tree/tree.js";
 
-export function constant(tree: mut<Tree>, program: Program, id: ConstantId): Id<Expression> | null {
+export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
+    const program: borrow<Program> = forms.program;
     const row = program.rows.constants.at(id);
     if (is<AbsentConstant>(row)) return tree.expressions.add(new Optional(null));
     if (is<PatternConstant>(row)) return literalPattern(tree, program, id, row);
     if (is<CallableConstant>(row)) return tree.expressions.add(plain(program, row));
-    if (is<AggregateConstant>(row)) return aggregate(tree, program, row);
-    if (is<FilledConstant>(row)) return zeros(tree, program, row.type, row);
+    if (is<AggregateConstant>(row)) return aggregate(tree, forms, row);
+    if (is<FilledConstant>(row)) return zeros(tree, forms, row.type, row);
     if (is<TextConstant>(row)) return tree.expressions.add(new TextValue(row.value, true));
     if (!is<ScalarConstant>(row)) return null;
     const type = scalarType(row.value.kind);
@@ -36,20 +37,21 @@ export function constant(tree: mut<Tree>, program: Program, id: ConstantId): Id<
     return tree.expressions.add(new Literal(type, row.value.bits.high, row.value.bits.low));
 }
 
-function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): Id<Expression> | null {
+function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Expression> | null {
+    const program: borrow<Program> = forms.program;
     if (program.types.kind(row.type).same(kindUnion)) {
         const part = program.rows.pool.at(row.components, 0);
         if (is<AbsentConstant>(program.rows.constants.at(part))) return tree.expressions.add(new Optional(null));
-        const value = constant(tree, program, part);
+        const value = constant(tree, forms, part);
         if (value === null) return null;
         const item = program.rows.constants.at(part);
         if (is<CallableConstant>(item) || is<PatternConstant>(item) || is<ScalarConstant>(item) || is<AggregateConstant>(item) || is<FilledConstant>(item)) {
-            return pack(tree, program, row.type, item.type, value);
+            return pack(tree, forms, row.type, item.type, value);
         }
         if (!is<TextConstant>(item)) return null;
         for (let i: uint32 = 0; i < program.types.memberCount(row.type); i += 1) {
             const arm = program.types.member(row.type, i);
-            if (program.types.kind(arm).same(kindString)) return pack(tree, program, row.type, arm, value);
+            if (program.types.kind(arm).same(kindString)) return pack(tree, forms, row.type, arm, value);
         }
         return null;
     }
@@ -59,7 +61,7 @@ function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): I
     let values = new IdList<Expression>();
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < row.components.count; i += 1) {
-        const value = constant(tree, program, program.rows.pool.at(row.components, i));
+        const value = constant(tree, forms, program.rows.pool.at(row.components, i));
         if (value === null) return null;
         if (sequence) values.append(value);
         else fields.append(tree.initializers.add(new Initializer(i, value)));
@@ -73,7 +75,8 @@ function aggregate(tree: mut<Tree>, program: Program, row: AggregateConstant): I
 }
 
 // Keep the sparse representation. A very large extent does not grow the source.
-export function zeros(tree: mut<Tree>, program: Program, type: TypeId, row: FilledConstant | null): Id<Expression> | null {
+export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledConstant | null): Id<Expression> | null {
+    const program: borrow<Program> = forms.program;
     if (program.types.kind(type).same(kindUnion) && nullable(program, type)) return tree.expressions.add(new Optional(null));
     const kind = program.types.kind(type);
     if (!kind.same(kindArray)) {
@@ -84,13 +87,13 @@ export function zeros(tree: mut<Tree>, program: Program, type: TypeId, row: Fill
     }
     const count = program.types.size(program.types.extent(type));
     if (count === null) return null;
-    const initial = zeros(tree, program, program.types.argument(type, 0), null);
+    const initial = zeros(tree, forms, program.types.argument(type, 0), null);
     if (initial === null) return null;
     let changes = new IdList<Initializer>();
     if (row !== null) {
         for (let i: uint32 = 0; i < row.changes.count; i += 1) {
             const change = program.rows.changes.at(program.rows.pool.at(row.changes, i));
-            const value = constant(tree, program, change.value);
+            const value = constant(tree, forms, change.value);
             if (value === null) return null;
             changes.append(tree.initializers.add(new Initializer(change.position, value)));
         }
@@ -104,20 +107,21 @@ export function globals(tree: mut<Tree>, forms: Forms, reach: Reach): Refusal | 
         if (reach.constants.at(i) === 0) continue;
         const row = forms.program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
         const type = valueType(tree, forms, row.type);
-        if (type === null || !store(tree, forms.program, row.value, type, i)) {
+        if (type === null || !store(tree, forms, row.value, type, i)) {
             return unsupported("RUST", "module constant", siteOf(forms.program, row.origin));
         }
     }
     return null;
 }
 
-function store(tree: mut<Tree>, program: Program, id: ConstantId, type: Type, index: uint32): boolean {
+function store(tree: mut<Tree>, forms: Forms, id: ConstantId, type: Type, index: uint32): boolean {
     const start = tree.expressions.count();
-    const value = constant(tree, program, id);
+    const value = constant(tree, forms, id);
     if (value === null) return false;
     let lazy = false;
     for (let j = start; j < tree.expressions.count(); j += 1) {
         const expression = tree.expressions.row(j);
+        if (is<Builtin>(expression) && expression.path === "tsonic_runtime::Block::new") lazy = true;
         if (is<PatternValue | FunctionValue>(expression) || (is<Vector>(expression) && !expression.fixed)) lazy = true;
     }
     tree.items.add(new StaticValue(index, type, value, lazy));
@@ -134,6 +138,6 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
         const item = tree.items.row(i);
         if (is<StaticValue>(item) && item.index === id.position) return tree.expressions.add(new Global(id.position, true));
     }
-    if (!store(tree, forms.program, id, type, id.position)) return null;
+    if (!store(tree, forms, id, type, id.position)) return null;
     return tree.expressions.add(new Global(id.position, true));
 }

@@ -4,7 +4,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { SharedStep } from "@core/storage/place";
 import type { Run } from "../../tree/run.js";
 import type { Forms } from "../types/typing.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanArm, onlyArm, armPath, nullable, tagged } from "../../layout/union.js";
@@ -13,10 +13,18 @@ import { pointer } from "../../layout/loan.js";
 import { Extract, Method, Load, Payload, Projection, Tag, Builtin, type Expression, Optional } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 
-export function pack(tree: mut<Tree>, program: Program, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
-    if (!tagged(program, union)) return tree.expressions.add(new Optional(value));
+export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
+    const program: borrow<Program> = forms.program;
+    let inner = value;
+    if (forms.layout.boxes.has(arm)) {
+        let args = new IdList<Expression>();
+        args.append(value);
+        const inputs = tree.expressions.run(args);
+        inner = tree.expressions.add(new Builtin("tsonic_runtime::Block::new", inputs, false));
+    }
+    if (!tagged(program, union)) return tree.expressions.add(new Optional(inner));
     let values = new IdList<Expression>();
-    values.append(value);
+    values.append(inner);
     const args = tree.expressions.run(values);
     const payload = tree.expressions.add(new Builtin(armPath(union, arm), args, false));
     if (!nullable(program, union)) return payload;

@@ -1,3 +1,4 @@
+import { Forms } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
@@ -41,14 +42,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         if (nullable(program, row.to)) loan = tree.expressions.add(new Optional(loan));
         return new Assign(result, loan);
     }
-    let payload = value;
-    if (frame.layout.boxes.has(row.from)) {
-        let args = new IdList<Expression>();
-        args.append(value);
-        const inputs = tree.expressions.run(args);
-        payload = tree.expressions.add(new Builtin("tsonic_runtime::Block::new", inputs, false));
-    }
-    return new Assign(result, pack(tree, program, row.to, row.from, payload));
+    return new Assign(result, pack(tree, new Forms(program, frame.layout), row.to, row.from, value));
 }
 
 export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Test): Assign | null {
