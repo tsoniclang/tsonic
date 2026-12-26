@@ -20,7 +20,7 @@ cargo fetch
 
 Keep platform crate dependencies in `Cargo.toml`. Reference the same npm-installed runtime by path in every crate that uses it. Run `cargo add --path node_modules/@tsonic/rust/runtime` in the project.
 
-The compiler uses the locked dependencies and enabled features from Cargo. The reader checks a crate's public signatures with `rustdoc` during both `check` and `build`. [Checking a project can run crate code](build.md#check-build-and-run). The reader needs a supported documentation format even when a newer compiler can build the generated Rust.
+The compiler uses the locked dependencies and enabled features from Cargo. The reader checks a crate's public signatures with `rustdoc` during both `check` and `build`. [Checking a project can run crate code](build.md#build). The reader needs a supported documentation format even when a newer compiler can build the generated Rust.
 
 ## Write a native file
 

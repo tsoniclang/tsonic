@@ -121,7 +121,7 @@ npm install --save-dev tsonic @tsonic/javascript
 npx tsonic new js
 ```
 
-To add Mojo as a second target, set up the [Mojo environment](../mojo/build.md#install-the-tools) in the same folder. Keep your source and add `"mojo"` to `targets` as shown below. Install the second backend and the Mojo implementations of any imported libraries.
+To add Mojo as a second target, set up the [Mojo environment](../mojo/build.md#setup) in the same folder. Keep your source and add `"mojo"` to `targets` as shown below. Install the second backend and the Mojo implementations of any imported libraries.
 
 ```sh
 npm install --save-dev @tsonic/mojo

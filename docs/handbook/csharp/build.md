@@ -4,7 +4,7 @@ description: "Generate C# source for .NET and publish an application with Native
 spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 ---
 
-## Install the tools
+## Setup
 
 ### 1. Platform
 
@@ -43,7 +43,7 @@ npx tsonic new csharp
 
 To [add a second target](../command-line/new.md#keep-existing-files), keep your source and add `"csharp"` to `targets`.
 
-## Generate the application
+## Build
 
 ### 1. Tsonic writes the files
 

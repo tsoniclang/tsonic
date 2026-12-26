@@ -4,9 +4,9 @@ description: "Generate Mojo sources, compile them with Modular’s tools and run
 spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 ---
 
-## Install the tools
+## Setup
 
-Install [Tsonic](../start/install.md) and the backend with npm. Install [Mojo](https://mojolang.org/install/) separately. The backend checks the installed version of Mojo. Use the version required by that backend in the environment where you run both compilers.
+Install [Mojo](https://mojolang.org/install/) in your development environment. The backend checks the installed version of Mojo. Use the version required by that backend in the environment where you run both compilers.
 
 Use Linux x64 with glibc or macOS on Apple silicon. Check [Modular’s system requirements](https://mojolang.org/docs/requirements/) for the processor, operating system and developer tools. On macOS use the Apple silicon toolchain.
 
@@ -37,9 +37,9 @@ npx tsonic new mojo
 
 The command writes only `tsonic.json`, `src/main.ts` and `tsconfig.json`. Keep `pixi.lock` with the project. If `MOJO_VERSION` names a different release, use `pixi add` with that exact version of `mojo`.
 
-## Generate and compile
-
 Use `"targets": ["mojo"]` in `tsonic.json`. The entry for the empty application is `src/main.ts`. The following commands build it in the Pixi environment. The empty application exits silently.
+
+## Build
 
 ### 1. Tsonic writes the files
 

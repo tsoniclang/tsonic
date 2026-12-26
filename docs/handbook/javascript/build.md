@@ -4,7 +4,7 @@ description: "Generate ES modules for Node. Run a program, load a library or use
 spec: ["lld/13-modules.md", "lld/21-command.md", "BOUNDARIES.md"]
 ---
 
-## Install and run
+## Setup
 
 ### 1. Platform
 
@@ -27,6 +27,8 @@ npm install --save-dev tsonic @tsonic/javascript
 npm install @tsonic/globals-js @tsonic/node-js
 npx tsonic new js
 ```
+
+## Build
 
 ### 1. Tsonic writes the files
 

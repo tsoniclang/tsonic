@@ -54,4 +54,4 @@ This counts UTF-16 units. In `src/text/render.rules.json` state that the method 
 }
 ```
 
-Nullability comes from the signatures. Enable nullable metadata when building the library. The reader works from assembly metadata. Local source needs no prebuilt assembly. The SDK checks it when you compile the generated files. A missing or stale imported assembly produces a diagnostic with the command to run. Use the same assemblies and dependencies when [publishing the program](build.md#generate-the-application). Pass functions into the library when it needs to call the program.
+Nullability comes from the signatures. Enable nullable metadata when building the library. The reader works from assembly metadata. Local source needs no prebuilt assembly. The SDK checks it when you compile the generated files. A missing or stale imported assembly produces a diagnostic with the command to run. Use the same assemblies and dependencies when [publishing the program](build.md#build). Pass functions into the library when it needs to call the program.

@@ -4,15 +4,15 @@ description: "Generate Rust source in a Cargo project. Build and run the applica
 spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 ---
 
-## Prepare a Cargo project
+## Setup
 
 ### 1. Platform
 
-Install [Rust and Cargo](https://www.rust-lang.org/tools/install) on the [build host](../start/install.md). Use Rust 1.98.1 or later with edition 2024. For standard library imports install `rust-src` with `rustup component add rust-src`. In an empty folder use [cargo init](https://doc.rust-lang.org/cargo/commands/cargo-init.html). Move the sample entry out of the source folder so Cargo has only the generated entry. Skip these commands in an existing project.
+Install [Rust and Cargo](https://www.rust-lang.org/tools/install) on the [build host](../start/install.md). Use Rust 1.98.1 or later with edition 2024. For standard library imports install `rust-src` with `rustup component add rust-src`. In an empty folder use [cargo init](https://doc.rust-lang.org/cargo/commands/cargo-init.html). Remove the sample entry so Cargo has only the generated entry. Skip these commands in an existing project.
 
 ```sh
 cargo init --bin --name app
-mv src/main.rs example.rs
+rm src/main.rs
 ```
 
 ### 2. Tsonic
@@ -30,6 +30,8 @@ npm install @tsonic/json
 npx tsonic new rust
 ```
 
+### 3. Connect the runtime
+
 In `Cargo.toml` set the binary path and release profile as follows. In an existing project choose a distinct binary name and use `cargo run --release --bin app` to select it.
 
 ```toml
@@ -43,14 +45,14 @@ panic = "abort"
 
 For a [library](first-library.md), use `[lib]` with `path = "out/rust/lib.rs"` in place of the binary table. Adjust the path if you change the output folder.
 
-## Check, build and run
-
 **Check the dependencies before running even a source check.** Reading an imported crate uses `rustdoc`. Cargo can run build scripts and procedural macros from that crate and its dependencies with your permissions during `check`.
 
 ```sh
 cargo add --path node_modules/@tsonic/rust/runtime
 cargo fetch
 ```
+
+## Build
 
 ### 1. Tsonic writes the files
 

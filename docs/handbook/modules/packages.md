@@ -20,7 +20,7 @@ For JavaScript, add the source library for Node in the folder containing your ap
 npm install @tsonic/node-js
 ```
 
-For Mojo, run `npm install @tsonic/node-mojo` in the [project folder](../mojo/build.md#install-the-tools).
+For Mojo, run `npm install @tsonic/node-mojo` in the [project folder](../mojo/build.md#setup).
 
 Import one function in `src/main.ts`. The program checks that `basename` keeps just the file name.
 
