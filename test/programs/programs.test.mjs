@@ -363,3 +363,30 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("one interface call site uses two concrete deliveries", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp deliveries "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `interface Sized { size(): int32; }
+class First implements Sized {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    size(): int32 { return this.n; }
+}
+class Second implements Sized {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    size(): int32 { return this.n * 2; }
+}
+function read(value: Sized): int32 { return value.size(); }
+export function main(): void {
+    const first = new First(1);
+    const second: Sized = new Second(3);
+    while (read(first) !== 1 || read(second) !== 6) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

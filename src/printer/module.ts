@@ -1,7 +1,7 @@
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
 import { IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
-import type { Dispatch, Tree } from "../tree/tree.js";
+import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
 function method(lines: mut<string[]>, row: Routine): void {
@@ -20,6 +20,7 @@ function method(lines: mut<string[]>, row: Routine): void {
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         if (!row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
     }
+    for (const id of row.views) lines.add(`        Binding view${id} = default;`);
     for (const id of row.environments) lines.add(`        E${id} storage${id} = default;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
@@ -58,18 +59,33 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
         args.add(`${input.mode}a${i}`);
     }
     const output = typeName(row.result);
-    lines.add(`    private static ${output} D${row.id}(${parameters.join(", ")})`);
+    const slot = row.slot;
+    const name = slot === null ? `D${row.id}` : `I${row.id}_${slot}`;
+    lines.add(`    private static ${output} ${name}(${parameters.join(", ")})`);
     lines.add("    {");
-    lines.add("        switch (target.Target)");
-    lines.add("        {");
-    for (const method of row.targets) {
-        const prefix = row.environments.has(method) ? (args.count === 0 ? "target" : "target, ") : "";
+    const single = row.targets.count === 1;
+    if (!single) {
+        lines.add("        switch (target.Target)");
+        lines.add("        {");
+    }
+    for (let i: uint32 = 0; i < row.targets.count; i += 1) {
+        const method = row.targets[i];
+        let tag = method;
+        let prefix = row.environments.has(method) ? "target" : "";
+        if (slot !== null) {
+            const receiver: borrow<Receiver> = row.receivers[i];
+            tag = receiver.tag;
+            prefix = `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
+        }
+        if (prefix !== "" && args.count !== 0) prefix += ", ";
         const call = `F${method}(${prefix}${args.join(", ")});`;
         const action = output === "void" ? call + " return;" : "return " + call;
-        lines.add(`            case ${method}U: ${action}`);
+        lines.add(single ? `        ${action}` : `            case ${tag}U: ${action}`);
     }
-    lines.add("            default: throw new global::System.InvalidOperationException();");
-    lines.add("        }");
+    if (!single) {
+        lines.add("            default: throw new global::System.InvalidOperationException();");
+        lines.add("        }");
+    }
     lines.add("    }");
 }
 

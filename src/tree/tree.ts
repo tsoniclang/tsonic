@@ -1,7 +1,20 @@
 import type { Routine, Variable } from "./routine.js";
 import type { Type } from "./type.js";
 
+export class Receiver {
+    readonly tag: uint32;
+    readonly type: Type;
+    readonly mode: string;
+    constructor(tag: uint32, type: Type, mode: string) {
+        this.tag = tag;
+        this.type = type;
+        this.mode = mode;
+    }
+}
+
 export class Dispatch {
+    slot: uint32 | null;
+    receivers: Receiver[];
     readonly id: uint32;
     readonly result: Type;
     inputs: Variable[];
@@ -9,6 +22,8 @@ export class Dispatch {
     environments: Set<uint32>;
 
     constructor(id: uint32, result: Type) {
+        this.slot = null;
+        this.receivers = [];
         this.id = id;
         this.result = result;
         this.inputs = [];

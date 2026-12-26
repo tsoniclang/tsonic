@@ -1,3 +1,5 @@
+import { Alternatives } from "../layout/view.js";
+import { kindInterface } from "@types/domains/domains";
 import { dispatch } from "./types/dispatch.js";
 import { rootScope } from "@core/storage/marks";
 import { releaseIssue } from "./releases/release.js";
@@ -18,8 +20,11 @@ import { variable } from "./slots/variable.js";
 import { Frame } from "./frame/frame.js";
 import { scope } from "./body.js";
 
-function instanceBody(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
+function instanceBody(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure, choices: Alternatives): Routine | Refusal {
     const at = siteOf(program, instance.origin);
+    if (!instance.signature.content.owned() && program.types.kind(instance.signature.result).same(kindInterface)) {
+        return unsupported("CSHARP", "returned interface loan", at);
+    }
     if (instance.form.waits || instance.form.yields) return unsupported("CSHARP", "suspending methods", at);
     let result = layout.select(program, instance.signature.result);
     if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {
@@ -45,7 +50,7 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
         routine.captures.add(slot);
         routine.slots[slot].captured = true;
     }
-    const plan = new Plan(program, instance.code, layout);
+    const plan = new Plan(program, instance.code, layout, choices);
     const missing = releaseIssue(plan);
     if (missing !== null) return unsupported("CSHARP", missing, at);
     let frame = new Frame(plan);
@@ -56,16 +61,17 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
 
 export function emitModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
+    const choices = new Alternatives(program, reach);
     const bodies = new BodyList(program);
     for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
         const method = reach.bodies.at(i);
         const row = method < bodies.instances ?
-            instanceBody(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method))) :
-            instanceBody(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)));
+            instanceBody(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method)), choices) :
+            instanceBody(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)), choices);
         if (is<Refusal>(row)) return row;
         tree.methods.add(move(row));
     }
-    const missing = dispatch(program, layout, reach, tree);
+    const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
     return move(tree);
 }

@@ -59,7 +59,19 @@ export class Negated {
     constructor(value: owned<Operand>) { this.value = move(value); }
 }
 
+export class View implements ImplicitlyCopyable {
+    readonly tag: uint32;
+    readonly source: uint32;
+    readonly own: boolean;
+    constructor(tag: uint32, source: uint32, own: boolean) {
+        this.tag = tag;
+        this.source = source;
+        this.own = own;
+    }
+}
+
 export class Invoke {
+    slot: uint32 | null;
     direct: boolean;
     callee: Operand | null;
     readonly method: uint32;
@@ -67,6 +79,7 @@ export class Invoke {
     modes: string[];
     address: boolean;
     constructor(method: uint32) {
+        this.slot = null;
         this.direct = true;
         this.callee = null;
         this.method = method;
@@ -85,7 +98,7 @@ export class Allocate implements ImplicitlyCopyable {
     constructor(type: Type) { this.type = type; }
 }
 
-export type Expression = Environment | CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = View | Environment | CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;

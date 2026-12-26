@@ -40,7 +40,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 4 | Lists and fixed arrays of non-scalar elements beyond text, including elements with user hooks | 4 |
 | 4 | Maps with values beyond scalars and text, including lent lookup and throwing cleanup on replacement | 4 |
 | 5 | External function values, owned captures with user hooks, managed captures and throwing environments | 5 |
-| 5 | Interface construction, delivered slots, reborrowing and implicit iteration | 5 |
+| 5 | Interface payloads with release actions, consuming receivers, returned interface loans, slice deliveries and implicit iteration | 5 |
 | 5 | Shared and mutex payloads beyond scalars and text, including failing destruction | 5 |
 
 The first test round covers closed cases in slices 1–5. Its gate is all

@@ -18,6 +18,17 @@ internal unsafe struct Binding
 
     internal readonly ref T Data<T>() where T : unmanaged => ref *(T*)payload;
 
+    internal static Binding Borrow<T>(uint delivery, in T value) where T : unmanaged =>
+        new Binding(delivery) { payload = Unsafe.AsPointer(in value) };
+
+    // Only a concrete value with no release actions can use this form.
+    internal static Binding Box<T>(uint delivery, T value) where T : unmanaged
+    {
+        T* block = Allocation.Create<T>(1);
+        *block = value;
+        return new Binding(delivery) { payload = block, finish = &Allocation.Free };
+    }
+
     internal static Binding Local<T>(uint target, ref T frame, T value)
         where T : unmanaged, EnvironmentEnd<T>
     {

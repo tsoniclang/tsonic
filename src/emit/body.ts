@@ -7,7 +7,8 @@ import { bound, split } from "./operations/list.js";
 import { Split } from "@core/operations/split";
 import { Bound } from "@core/operations/compute";
 import { environment } from "./types/environment.js";
-import { ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
+import { view } from "./values/view.js";
+import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
@@ -90,6 +91,10 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const rows: borrow<BodyRows> = frame.plan.code.body.rows;
     const row = rows.operations.at(id);
     const operation = row.operation;
+    if (is<InterfaceBuild>(operation)) {
+        if (view(program, operation, routine)) return null;
+        return unsupported("CSHARP", "interface ownership or receiver storage", siteOf(program, row.origin));
+    }
     if (is<ClosureBuild>(operation)) {
         if (environment(frame.plan, id, operation, routine)) return null;
         return unsupported("CSHARP", "captured value with a release hook or managed field", siteOf(program, row.origin));
@@ -111,7 +116,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         unpack(program, rows, operation, routine);
         return null;
     }
-    const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation, routine) : transfer(program, rows, operation);
+    const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation, routine, frame.plan.choices) : transfer(program, rows, operation);
     if (result === null) return unsupported("CSHARP", is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     routine.statements.add(move(result));
     return null;

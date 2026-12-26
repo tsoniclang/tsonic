@@ -1,4 +1,4 @@
-import { kindCallable, kindSlice } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindSlice } from "@types/domains/domains";
 import { storage } from "../../layout/shape.js";
 import type { BodyRows } from "@core/bodies/body";
 import { wholeSlot } from "@core/bodies/fillers";
@@ -43,7 +43,7 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         const install = !bind && storage(program, result.type);
         if (bind && !is<Reference>(value)) return null;
         if (install && is<Reference>(value)) {
-            if (is<Copy>(row) && program.types.kind(result.type).same(kindCallable)) return null;
+            if (is<Copy>(row) && (program.types.kind(result.type).same(kindCallable) || program.types.kind(result.type).same(kindInterface))) return null;
             value.retain = is<Copy>(row);
             value.take = !value.retain;
         }

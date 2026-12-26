@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { Environment, CreateHandle, MemberCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { View, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
@@ -30,6 +30,10 @@ export function operand(value: Operand): string {
 }
 
 export function expression(value: Expression): string {
+    if (is<View>(value)) {
+        const source = `v${value.source}`;
+        return value.own ? `Binding.Box(${value.tag}U, ${source})` : `Binding.Borrow(${value.tag}U, in ${source})`;
+    }
     if (is<Environment>(value)) return environment(value);
     if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(value.value)}, ${value.type.cross ? "true" : "false"})`;
     if (is<TextLiteral>(value)) return operand(value);
@@ -71,7 +75,9 @@ export function expression(value: Expression): string {
         const callee: borrow<Operand | null> = value.callee;
         if (callee !== null) args.add(operand(callee));
         for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
-        const call = `${value.direct ? "F" : "D"}${value.method}(${args.join(", ")})`;
+        const slot = value.slot;
+        const name = slot === null ? `${value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
+        const call = `${name}(${args.join(", ")})`;
         return value.address ? call + ".Value" : call;
     }
     throw new Error("Invalid C# expression");

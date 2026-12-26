@@ -1,3 +1,4 @@
+import type { Alternatives } from "../../layout/view.js";
 import { ClosureBuild } from "@core/operations/build";
 import { Stays } from "@program/targets/stays";
 import { zeros } from "@base/identity/uint32-vector";
@@ -11,6 +12,7 @@ import { Releases } from "@program/targets/releases";
 import type { Layout } from "../../layout/layout.js";
 
 export class Plan {
+    readonly choices: borrow<Alternatives, choices>;
     readonly program: borrow<Program, program>;
     readonly code: borrow<Verified, code>;
     readonly localEnvironments: Set<uint32>;
@@ -20,7 +22,8 @@ export class Plan {
     readonly flags: ReleaseFlags;
     readonly regions: Regions;
 
-    constructor(program: Program, code: Verified, layout: Layout) {
+    constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives) {
+        this.choices = choices;
         this.program = program;
         this.code = code;
         this.localEnvironments = localEnvironments(code);

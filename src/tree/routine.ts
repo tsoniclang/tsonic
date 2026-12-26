@@ -7,6 +7,7 @@ export class Routine {
     readonly result: Type;
     flags: uint32[];
     selectors: uint32[];
+    views: Set<uint32>;
     captures: uint32[];
     environments: uint32[];
     inputs: uint32[];
@@ -19,6 +20,7 @@ export class Routine {
         this.flags = [];
         this.selectors = [];
         this.inputs = [];
+        this.views = new Set<uint32>();
         this.captures = [];
         this.environments = [];
         this.slots = [];

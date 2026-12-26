@@ -108,7 +108,7 @@ this list against the checkout in both directions.
           dispatch.ts
           arrow.ts (not written yet)
           environment.ts
-          interface.ts (not written yet)
+          interface.ts
           struct.ts
           typing.ts (not written yet)
           variant.ts
@@ -123,7 +123,7 @@ this list against the checkout in both directions.
           text.ts
           union.ts
           unknown.ts (not written yet)
-          view.ts (not written yet)
+          view.ts
       index.ts
       layout/
         box.ts (not written yet)
@@ -141,7 +141,7 @@ this list against the checkout in both directions.
         struct.ts (not written yet)
         thread.ts (not written yet)
         union.ts
-        view.ts (not written yet)
+        view.ts
       printer/
         code.ts
         line.ts (not written yet)

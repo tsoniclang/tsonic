@@ -158,7 +158,10 @@ owned. No deferred use of the dead stack. Apply the same rule to a method
 bound to a receiver and to values kept by external callbacks.
 
 `InterfaceBuild` records the selected delivery and a location holding an
-owned value or its existing loan with the given access. A singleton
+owned value or its existing loan with the given access. Use a `Binding`
+with the delivery index and the address of the concrete receiver. Borrowed
+descriptors have no release function. Owned payloads without user actions
+can use the allocator's free function directly. A singleton
 delivery needs no test. For several deliveries generate a switch with
 one typed call per distinct implementation. Generate corresponding end
 actions by actual payload. A loan never releases its supplier. A foreign

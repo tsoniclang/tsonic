@@ -9,7 +9,10 @@ import { builtError, builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
 import { createError, resourceCall } from "../values/shared.js";
 import { valueCall } from "./closure.js";
-import { ValueTarget, BuiltInTarget, type Call } from "@core/operations/call";
+import type { Slot } from "@core/storage/slot";
+import type { CallSignature } from "@core/storage/signature";
+import type { Alternatives } from "../../layout/view.js";
+import { SlotTarget, ValueTarget, BuiltInTarget, type Call } from "@core/operations/call";
 import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
@@ -17,7 +20,7 @@ import { Reference, Invoke } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
-export function call(program: Program, rows: BodyRows, operation: Call, routine: Routine): Assign | null {
+export function call(program: Program, rows: BodyRows, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
     const target = operation.target;
     if (is<ValueTarget>(target)) return valueCall(program, rows, operation, target);
     if (is<BuiltInTarget>(target)) {
@@ -31,11 +34,26 @@ export function call(program: Program, rows: BodyRows, operation: Call, routine:
         if (list !== null) return move(list);
         return mapCall(program, rows, operation, target);
     }
+    if (is<SlotTarget>(target)) {
+        const receiver = rows.taken.at(rows.pool.at(operation.inputs, 0));
+        if (!is<Id<Slot>>(receiver)) return null;
+        const type = rows.slots.at(receiver).type.position;
+        const signature = choices.requirement(program, type, target.position);
+        if (signature === null) return null;
+        let invoke = new Invoke(type);
+        invoke.direct = false;
+        invoke.slot = target.position;
+        invoke.callee = new Reference(receiver.position);
+        return invokeCall(program, rows, operation, signature, move(invoke));
+    }
     if (!is<Id<InstanceKey>>(target)) return null;
     const signature = program.rows.instances.at(target).signature;
-    let invoke = new Invoke(target.position);
+    return invokeCall(program, rows, operation, signature, new Invoke(target.position));
+}
+
+function invokeCall(program: Program, rows: BodyRows, operation: Call, signature: CallSignature, invoke: owned<Invoke>): Assign | null {
     invoke.address = !signature.content.owned() && !program.types.kind(signature.result).same(kindSlice);
-    for (let i: uint32 = 0; i < operation.inputs.count; i += 1) {
+    for (let i: uint32 = invoke.slot === null ? 0 : 1; i < operation.inputs.count; i += 1) {
         const argument = rows.taken.at(rows.pool.at(operation.inputs, i));
         let value = whole(program, argument);
         if (value === null) return null;
