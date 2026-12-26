@@ -139,7 +139,7 @@ A named local is not a temporary, also if it is lent through one: `use(k, await 
 
 | Held | Finding | Related |
 | --- | --- | --- |
-| in a temporary, which is always used later | at the suspension | where the temporary was filled |
+| in a temporary that holds a loan for a pending operation | at the suspension | where the temporary was filled |
 | in a value with a release, which the `closed` edge runs | at the suspension | the declaration |
 | in a named value or an input that is used later | at that use | the declaration |
 
