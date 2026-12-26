@@ -201,7 +201,7 @@ export class Bodies {
         const before = reports.findingCount();
         this.templates.retain(true);
         if (!this.publish(headers, demand, rows, reports)) return false;
-        if (!this.complete(headers, demand, false, reports) || !demand.contracts(headers, reports)) return false;
+        if (!this.complete(headers, demand, null, reports) || !demand.contracts(headers, reports)) return false;
         this.templates.retain(false);
         if (reports.findingCount() !== before) return false;
         this.finish(before, headers, demand, rows, reports);
@@ -232,16 +232,18 @@ export class Bodies {
             const row = rowAt(this.evaluated, i);
             demand.review(row.key, row.site, reports);
         }
-        return this.complete(headers, demand, true, reports);
+        return this.complete(headers, demand, rows.constants, reports);
     }
 
     // A method can bring new types, and those have methods too. Their rows stay outside the published prefix.
     // The claims of all sources are answered once, with the program.
-    private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, last: boolean, reports: mut<Reports>): boolean {
+    private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, published: Arena<Constant> | null,
+        reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
+        if (published !== null) demand.answers.relocate(published, constants);
         while (true) {
             if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)) return false;
-            if (last && !this.bonds.collect(headers, demand, reports)) return false;
+            if (published !== null && !this.bonds.collect(headers, demand, reports)) return false;
             if (this.pending.count() === demand.count()) break;
         }
         this.hidden = move(constants);
