@@ -256,10 +256,10 @@ declare class OperationAst { readonly name: string; readonly inputs: ExpressionA
     private constructor(name: string, inputs: owned<ExpressionAst[]>, type: TypeReference); }
 declare class LaterExpression { private constructor(); }
 
-interface TsonicAttribute { readonly __attribute: unique symbol }
-declare const inline: TsonicAttribute
-declare function align(bytes: uint32): TsonicAttribute
-declare function cname(symbol: string): TsonicAttribute
-declare function deprecated(message: string): TsonicAttribute
-declare function attr(first: TsonicAttribute | { [key: string]: TsonicAttribute },
-    ...rest: (TsonicAttribute | { [key: string]: TsonicAttribute })[]): void
+interface Attribute { readonly __attribute: unique symbol }
+declare const inline: Attribute
+declare function align(bytes: uint32): Attribute
+declare function cname(symbol: string): Attribute
+declare function deprecated(message: string): Attribute
+declare function attr(first: Attribute | { readonly [key: string]: Attribute | readonly Attribute[] },
+    ...rest: (Attribute | { readonly [key: string]: Attribute | readonly Attribute[] })[]): void
