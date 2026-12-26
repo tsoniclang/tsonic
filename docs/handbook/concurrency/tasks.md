@@ -58,11 +58,46 @@ export async function both(): Task<int32> {
 }
 ```
 
+## Run work in the background
+
+Write the call as a statement. Every target keeps the task on its thread after the caller returns. The task owns its inputs. It cannot keep a loan of a local or give a result that needs explicit completion. The runtime releases an ordinary result when it arrives. An error reaches the platform's uncaught error handler. Use `await` if you need to handle a failure yourself.
+
+```ts {file="main.ts" prints="Starting\nSaved\n"}
+import { schedulerWait } from "node:timers/promises";
+import { console } from "js:globals";
+
+async function saveReport(): Task<void> {
+    await schedulerWait(1);
+    console.log("Saved");
+}
+
+export function main(): void {
+    console.log("Starting");
+    saveReport();
+}
+```
+
+If you already have a task in a variable, [await it later](async.md#give-a-task-a-name) or pass it to a function that will. Writing `pending;` leaves it in the variable. Writing `move(pending);` alone releases the moved task. Neither starts background work.
+
 ## Close work you no longer need
 
-A task belongs to one owner. If the owner lets it go while it waits, closing runs the [`finally` blocks](../errors/finally.md) and releases the local values of the waiting function. Closing passes over its `catch` blocks. An error from cleanup goes to the code that closed the task.
+A named task belongs to its owner. This example leaves a task in `pending` at the end of the block.
 
-```ts {file="backup.ts" call="preferLocal()" gives='"Closing backup"'}
+```ts {file="backup.ts" target="js" refused="JS_ASYNC01"}
+import { schedulerWait } from "node:timers/promises";
+
+export function start(): void {
+    const pending = schedulerWait(100);
+}
+```
+
+```errors
+JS_ASYNC01 Await this task, hand it on, or call it as a statement to run it in the background.
+```
+
+On Mojo the same block closes the task immediately. Closing runs the waiting function's [finalizers](../errors/finally.md) and releases its locals. It skips its handlers. An error from cleanup reaches the code that closed the task. An external operation may still complete later.
+
+```ts {file="backup.ts" target="mojo" call="preferLocal()" gives='"Closing backup"'}
 import { schedulerWait } from "node:timers/promises";
 
 async function backup(): Task<string> {
@@ -84,7 +119,7 @@ export function preferLocal(): string {
 }
 ```
 
-The pending return of `"Local"` is [discarded](../errors/release-order.md). The example throws on purpose to make the close visible. Closing a task ends the wait. Work outside the program might continue. A late result is discarded.
+On JavaScript, if an exception ends ownership, the task can keep running. Its result is released when it arrives. Neither its error nor an error of that late cleanup reaches the former owner. This differs from a deliberate background call, whose error Node reports.
 
 ## Wait with a result or an error ready
 
@@ -145,7 +180,7 @@ const cents = await move(task);
                          ^ MOVE01 The source does not grant ownership for this move.
 ```
 
-`remove(0)` takes the first task out of the list and hands it to the caller. This example takes each result in request order. If a wait throws, the remaining tasks still belong to the list and close when it goes away.
+`remove(0)` takes the first task out of the list and hands it to the caller. This example takes each result in request order. If a wait throws, the remaining tasks still belong to the list and follow the [target's release rules](../reference/targets.md#tasks-and-async-sequences) when it goes away.
 
 ```ts {file="quotes.ts" call="await total()" gives="250"}
 import { schedulerWait } from "node:timers/promises";

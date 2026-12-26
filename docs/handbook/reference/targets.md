@@ -14,6 +14,20 @@ spec: ["HLD.md", "lld/13-modules.md", "lld/16-our-libraries.md", "lld/24-native-
 
 The JavaScript compiler for Tsonic 0.3.0 requires Node 26 starting at 26.13.1. The JavaScript target supports Node. Browsers have not been tested. The Mojo target uses Mojo 1.3.0 on Linux x86-64 with glibc 2.38 or later. Its `node:` and `js:` libraries cover part of the JavaScript packages. Check the [module list](../libraries/modules.md) before choosing a platform for a project.
 
+## Tasks and async sequences
+
+A [background call](../concurrency/tasks.md#run-work-in-the-background) runs to completion on both targets. Use an explicit await to handle a failure or depend on the result. Borrow and completion checks apply on both targets.
+
+| Operation | JavaScript | Mojo |
+| --- | --- | --- |
+| Wait for a completed task | Resume in a later microtask | May continue immediately |
+| Leave a known task in a local at block end | Compile error | Close it now |
+| Lose the task on an error path | Work may continue. Release its eventual value and ignore late errors. | Close it now and run cleanup |
+| Break from an async loop | Wait for iterator return. A pending body throw wins. | Close immediately. A cleanup error can replace a pending error. |
+| Return an unstarted async generator | No cleanup in the body. A known ordinary loss of inputs needing cleanup is refused. | Release inputs in reverse order |
+
+A JavaScript promise adopts the outcome of another promise or a value with a callable `then`. A foreign value whose description hides that property follows the same rule. Describe library results accurately.
+
 ## Keep the same public interface
 
 Import the common file name. A [file for one target](../modules/targets.md) can replace the implementation while keeping the names and types of public declarations. Use the common name in the package settings too. Here each implementation returns the same abbreviation.
@@ -82,6 +96,9 @@ A program can pass the language checks and still have an interface that JavaScri
 
 | Code | What to check |
 | --- | --- |
+| `JS_ASYNC01` | Await the task, pass it on or start [background work](../concurrency/tasks.md#run-work-in-the-background). |
+| `JS_ASYNC02` | Wrap a task or value with callable `then` in a record before returning or yielding it. |
+| `JS_ASYNC03` | Start the async sequence with a loop or pass it on to an owner that will. |
 | `JS_ROOT` | Select an application entry or concrete exported functions of a library. |
 | `JS_NAME` | Give each selected function a distinct export name. Avoid `then` because a dynamic import uses promises. |
 | `JS_ENTRY` | Expose a signature in which JavaScript can distinguish union members. |

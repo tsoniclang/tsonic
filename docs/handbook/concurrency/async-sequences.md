@@ -88,7 +88,9 @@ export async function history(): Task<string> {
 
 ## Stop making requests
 
-The reader owns the sequence. Leaving the loop early closes it. As with [tasks](tasks.md), an error while closing reaches whoever closes it. An outstanding request ends without an item.
+The reader owns the sequence. On JavaScript, leaving `for await` early waits for the iterator's `return()`. A pending request can delay that return indefinitely. If the loop body throws and closing throws too, the original error wins. Returning an iterator before its first request runs no generator code. JavaScript refuses a visible unused sequence with inputs that need cleanup. An error before the first request can leave that cleanup undone. An async generator cannot give a task or a value with a callable `then` as an item on JavaScript.
+
+Mojo closes immediately. An open request ends without an item, and a failure during cleanup reaches the caller closing the sequence.
 
 | Where the generator stopped | What closing does |
 | --- | --- |

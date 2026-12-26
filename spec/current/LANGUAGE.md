@@ -544,3 +544,7 @@ as any other external operation. It cannot change checking rules.
 Continue with [Values](VALUES.md), [Generics](GENERICS.md),
 [Ownership](OWNERSHIP.md), [Resources](RESOURCES.md) and
 [Boundaries](BOUNDARIES.md).
+
+## A task as a statement
+
+A stand-alone call such as `saveReport();` that gives an owned task runs it [in the background](lld/09-concurrency.md#background-tasks) on every target. A plain read leaves the task with its owner. `move(task);` alone releases the moved value. Use `await` to receive the outcome or handle an error. Assigning a task keeps it with that owner until transfer, await or release.

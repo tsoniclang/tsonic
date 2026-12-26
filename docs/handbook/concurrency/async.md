@@ -23,6 +23,8 @@ The call to `price` gives a task. The expression `await price()` gives the numbe
 
 The task from `price()` is already complete. The code after `await price()` may continue immediately or on a later turn. Do not rely on other work running in between.
 
+On JavaScript `Task<T>` uses a native promise. Resolution automatically follows another promise or a value with a callable `then`. The target refuses those known result types, including after generic substitution. Put such a value in a record with a differently named field to keep it intact.
+
 A JavaScript promise can have many readers. A Tsonic task has one owner, who can take the result only once.
 
 ## Give a task a name

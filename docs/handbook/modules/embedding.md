@@ -38,7 +38,7 @@ export function share(cents: int32, people: int32): int32 {
 
 The build writes `out/js/manifest.json`. Its `entries` give the module and name of each exported function and how to pass the inputs and result. The names of generated files can change. Make the caller read them from this manifest.
 
-Put the loader the callers need in one file, `load.mjs`. This library uses distinct function names, so each name identifies one export. For a task, call its `take` method once. The loader turns the callback into a promise that the caller can await.
+Put the loader the callers need in one file, `load.mjs`. This library uses distinct function names, so each name identifies one export. An async function returns a native promise.
 
 ```js {file="load.mjs" project="host" target="js"}
 import { readFileSync } from "node:fs";
@@ -51,12 +51,6 @@ export const library = {};
 for (const { name, module } of entries) {
     const code = await import(new URL(module, output));
     library[name] = code[name];
-}
-
-export function finished(task) {
-    return new Promise((resolve, reject) => {
-        task.take(({ ok, value }) => ok ? resolve(value) : reject(value));
-    });
 }
 ```
 
@@ -103,7 +97,7 @@ Keep the same [ownership rules](../ownership/ownership.md) in the caller. After 
 
 ## Wait for tasks and read sequences
 
-Wait for `finished` to give the result of a task or throw its error. An ordinary sequence already works with `for…of`. An async sequence works with `for await`.
+Await the promise once to receive the result of a task or throw its error. An ordinary sequence already works with `for…of`. An async sequence works with `for await`.
 
 ```ts {file="items.ts" project="host" target="js"}
 export async function price(): Task<int32> { return 12; }
@@ -121,9 +115,9 @@ export async function* names(): AsyncSequence<string> {
 
 ```js {file="shop.mjs" project="host" target="js"}
 import assert from "node:assert/strict";
-import { library as shop, finished } from "./load.mjs";
+import { library as shop } from "./load.mjs";
 
-const price = await finished(shop.price());
+const price = await shop.price();
 assert.equal(price, 12);
 assert.deepEqual([...shop.ids()], [1, 2]);
 
@@ -132,7 +126,7 @@ for await (const name of shop.names()) names.push(name);
 assert.deepEqual(names, ["Tea", "Rice"]);
 ```
 
-If a JavaScript consumer requests another async item before the previous request ends, it gets `SequenceBusy`. Closing the iterator releases the generator's work. A returned function that owns values needing cleanup has a `release` method. Call that method once after the last use.
+JavaScript queues additional async requests. An early loop exit waits for the iterator's `return()`. A returned function that owns values needing cleanup has a `release` method. Call that method once after the last use.
 
 ## Use the same output in workers
 

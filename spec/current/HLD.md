@@ -12,13 +12,19 @@ Every target uses what is native to its platform: the types, the memory, the sch
 
 For a new decision of the design this means:
 
-1. **Where the platforms differ, each target does what is native there.** The specification says then that a program must not rely on it. For example, an `await` of a task that has ended goes on at once on .NET, because .NET does so, and JavaScript keeps its own order.
+1. **Use the native form first.** Where that form cannot preserve a guarantee, refuse a use that the target can identify at compile time. Give the place, reason and remedy. Where the difference depends on what happens at run time and cannot be diagnosed, describe it in the target design and the handbook. Never transform a program just to hide a difference between platforms. For example, JavaScript waits for promises and cannot cancel an async function from the outside. [Part 9](lld/09-concurrency.md#ending-ownership-of-a-task) gives the obligations that remain on every target.
 2. **One result for every target needs a reason in the language itself.** For example, a map gives its entries in the order in which they were added, because otherwise the same program would write different files on different platforms. That JavaScript does it so is no reason. The rule stands in this specification with its reason, and a new one is a change of the language.
-3. **A target has a form of its own only** where its platform cannot give what this specification fixes, or for a technical reason that the design of the target names.
+3. **A target has a form of its own** when the platform has no usable native form. The target design gives the reason and what would remove it. The common compiler still checks ownership, effects and the safety of each suspension independently of the chosen form.
 
-**The first exception** is a pattern `/…/`. It means what ECMAScript says on every target. JavaScript uses the engine of its platform. Every other target has an engine that is written for its platform. ([Regular expressions](lld/19-regular-expressions.md))
+**Patterns.** A pattern `/…/` has the ECMAScript meaning fixed by the language. Each target uses a native engine where it can meet the contract. ([Regular expressions](lld/19-regular-expressions.md))
 
-**The second exception** are our libraries `js:` and `node:`. They provide the JavaScript and Node contracts on every target, including the deliberate differences documented by the reference libraries. They are ordinary libraries, and a program that does not import them pays nothing. ([Our libraries](lld/16-our-libraries.md))
+**Platform libraries.** Our libraries `js:` and `node:` provide the JavaScript and Node contracts on every target, including the deliberate differences documented by the reference libraries. They are ordinary libraries, and a program that does not import them pays nothing. ([Our libraries](lld/16-our-libraries.md))
+
+**Numbers.** Keep the native result of each operator and library function within the language rules for its type. The compatibility libraries share rounding decisions. They do not impose the other numerical behaviour of JavaScript. The language itself fixes [the text of a number](lld/18-text-and-maps.md) so a constant has the same text on every host.
+
+**Tasks.** Each target implements [background calls](lld/09-concurrency.md#background-tasks), including on workers. An owned task with an ordinary name has different closing behaviour on JavaScript and Mojo. The target designs set out the native forms, refusals and unavoidable differences. The .NET design uses runtime async on .NET 11. A loop that owns and runs its thread's futures can also implement the rule. The common compiler requires no specific runtime.
+
+**Shared tests.** Each common case has one expected result for every target. Cases depending on a platform belong to that target. Never use a target branch, exception list or skip to reconcile different outcomes.
 
 ## Second condition: the tools of the platform build
 
@@ -165,6 +171,7 @@ A body is a tree of regions holding flat operations. Every operand is a place or
 | Build | object, fixed array, closure environment, interface value, union arm |
 | Test | is a union arm active |
 | Call | target: function, method, requirement, interface slot, function value, external, built-in, or a compile-time request that depends on open types. The receiver is the first input. |
+| Background | give the owned task of a stand-alone call to the running thread until it settles, on every target |
 | Suspend | await or yield |
 | Scope | region that owns places; its end, and every way out of it, releases what is still owned |
 | Choose | two regions, optional result |

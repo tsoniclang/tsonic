@@ -115,13 +115,14 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
 ## 4. Tasks and sequences
 
     export function makerOf(rows: BodyRows, fillers: Fillers, slot: SlotId): OperationId | null;    // the only call that made what is in the slot
+    export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null;        // the body of a task or generator
     export class Frames {
         constructor(program: Program, bodies: BodyList);
         inside(body: uint32, call: OperationId): boolean;         // the frame of the callee lies in the frame of the caller
         circle(body: uint32): uint32 | null;
     }
 
-The designs of Mojo (part 1) and CIL (parts 1 and 5) use these answers to decide whether the frame of an awaited call can lie in the frame of its caller. No target requests `makerOf` or `Frames` yet.
+Mojo uses `makerOf` and `frameBody` to specialize the end of an awaited task whose producer is unique. A direct async call or resolved closure has a frame of its body. A synchronous function returning another task has no frame of its own. The separate `Frames` query concerns placement. It is unnecessary for a direct end. A background task escapes its caller.
 
 `makerOf` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
 

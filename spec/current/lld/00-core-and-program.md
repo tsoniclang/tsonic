@@ -231,6 +231,10 @@ An edge that goes out of several scopes has one exit for each, inside out. A fin
 
 **Any length.** A chain of any length can be released: the release of a type that can contain itself uses no native stack that grows with the depth. Order, exactly once and errors are those of nested releases. Closing a task or a sequence is a call, so a chain of tasks in which each one waits for the next is as long as the stack allows. [Part 24](24-native-targets.md#8-releases) gives the types that this concerns.
 
+**Expression statements.** An owned task from a stand-alone call is a [background transfer](09-concurrency.md#background-tasks). `Background` takes one task slot. No release of that task remains in the expression scope. Ordinary temporary cleanup still applies if evaluation fails before transfer. In the examples below `const t = start();` binds a task and leaves the duty with its scope.
+
+**Scope of the closing rules.** The exits and possible failures below are checked for every target. Examples in which dropping a task runs its finalizers immediately describe a target with immediate close, such as Mojo. See [part 9](09-concurrency.md#ending-ownership-of-a-task) for JavaScript and [part 15](15-iteration-and-async.md#3-async-generators) for early exit from an async loop.
+
 **Releases that fail.** An operation of the source in a cleanup method cannot let an error out (DROP03). Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies, and so can a cleanup method that closes one. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
 
     try { const task = start(); } catch (error) { … }   // catches an error of closing `task`

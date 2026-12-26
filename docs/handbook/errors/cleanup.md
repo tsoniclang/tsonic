@@ -156,7 +156,7 @@ export function average(count: int32): int32 {
 }
 ```
 
-The compiler checks the method even if nobody constructs the class. A [failure from closing a task](release-order.md) during automatic cleanup can still reach the caller.
+The compiler checks the method even if nobody constructs the class. On Mojo a [failure from closing an owned task](release-order.md) during automatic cleanup can still reach the caller. JavaScript cannot cancel an async function by releasing its promise. A [background call](../concurrency/tasks.md#run-work-in-the-background) owns its own outcome on both targets.
 
 ## Keep the receiver intact
 

@@ -33,6 +33,10 @@ npx tsonic-js build
 
 The chapter [Install Tsonic and run a program](docs/handbook/start/install.md) continues from here.
 
+## Tasks and sequences
+
+Await a task whose work must finish. JavaScript uses native promises and async generators. Mojo can close a suspended task immediately. See [task ownership](docs/handbook/concurrency/tasks.md) and [platform differences](docs/handbook/reference/targets.md#tasks-and-async-sequences).
+
 ## This repository
 
 This is the frontend: it reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets and libraries are in repositories of their own.

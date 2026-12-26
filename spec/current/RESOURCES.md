@@ -118,6 +118,10 @@ no error exit, and no list is left half grown.
 
 ### A release that fails
 
+The following examples of a task closing at release use Mojo's immediate close.
+[Part 9](lld/09-concurrency.md#ending-ownership-of-a-task) distinguishes the
+end of ownership from physical cancellation on JavaScript.
+
 Closing a task or a sequence can end with an error: its `finally` can
 throw, and a task of a library can end with one. So the release of a value
 can fail if the value owns a task or a sequence, a function or an interface
@@ -512,7 +516,7 @@ At every possible suspension, including an await that may complete immediately:
    closing run on that thread. An owned input whose hidden loans are needed
    later is kept, and the caller must not pass a loan of its own in it. Never
    silently copy a borrowed input to save it in a frame.
-3. Early termination/close unwinds the live owned state through the actual
+3. When the target performs a close, it unwinds the live owned state through the actual
    finally and release paths once. No forgotten explicit obligation, including
    before first advance. Closing is terminal, not a catchable resumption;
    no yield or await from cleanup on close. Reject a suspended state with
@@ -520,5 +524,6 @@ At every possible suspension, including an await that may complete immediately:
    scheduling and platform integration, not the type checker.
 
 This defines safety at suspension, not a mandate for the frontend to
-synthesize machines. The corresponding provider must support start,
-completion and close before a target admits these constructs.
+synthesize machines. The provider must specify start, completion and the consequences of ending
+ownership. [Part 15](lld/15-iteration-and-async.md#3-async-generators) covers
+the native iterator protocol and the limitations of close before first use.
