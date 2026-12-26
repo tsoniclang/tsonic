@@ -42,13 +42,17 @@ export class KernelInstance {
     readonly body: uint32;
     readonly bindings: uint32;
     // Operation and zero to the selected instance, in the same table as this one.
+    // For calls by a native device operation, the second key is the input position plus one.
     calls: PairIndex;
+    // The fixed function of a call through a value, a build, or a function input, under the same keys.
+    functions: PairIndex;
     checks: KernelChecks;
 
     constructor(body: uint32, bindings: uint32) {
         this.body = body;
         this.bindings = bindings;
         this.calls = new PairIndex();
+        this.functions = new PairIndex();
         this.checks = new KernelChecks();
     }
 }

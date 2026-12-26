@@ -3,6 +3,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Graph } from "../../base/order/graph.js";
 import type { BodyRows } from "../../core/bodies/body.js";
+import { ClosureBuild } from "../../core/operations/build.js";
 import { Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { ExternalKey, InstanceKey } from "../../core/storage/key.js";
@@ -16,7 +17,7 @@ import { type borrow, is, move, type mut, type uint32 } from "../../platform/cor
 import { appendRow, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindCallable } from "../../types/domains/domains.js";
 import type { BodyList } from "../rows/body-list.js";
-import { KernelInstance, KernelLaunch, Kernels } from "../rows/kernels.js";
+import { type FixedFunction, KernelInstance, KernelLaunch, Kernels } from "../rows/kernels.js";
 import type { Program } from "../rows/program.js";
 import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource, KernelBody, KernelSource, KernelWork, separateHosts } from "./functions.js";
 
@@ -208,6 +209,7 @@ class Selection {
         if (is<ValueTarget>(target)) {
             const fixed = this.functions.resolve(here, work, target.callee, origin, 0);
             if (fixed === null) return false;
+            if (here.device) editRow(work.kernels.devices, here.index).functions.insert(id.position, 0, fixed);
             const fn = rowAt(work.kernels.functions, fixed);
             body = fn.body;
             selected = fn.bindings;
@@ -221,6 +223,7 @@ class Selection {
             if (here.device ? !here.source.program.types.kind(type).same(kindCallable) : !work.kernels.kernelInput(body, i - 1)) continue;
             const fixed = this.functions.resolve(here, work, argument(rows, call, i - 1), origin, 0);
             if (fixed === null) return false;
+            if (here.device) editRow(work.kernels.devices, here.index).functions.insert(id.position, i, fixed);
             selected = this.functions.bind(work.kernels, formal, fixed, selected);
         }
         const depth = here.device ? this.devices.depths.at(here.index) : this.hosts.depths.at(here.index);
@@ -237,6 +240,31 @@ class Selection {
         return true;
     }
 
+    // A native operation can take functions too. Its implementation calls the selected device routines.
+    private callbacks(this: mut<Selection>, here: KernelBody, work: mut<KernelWork>, id: OperationId, call: Call): boolean {
+        const external = externalOfTarget(call.target);
+        if (external === null) return true;
+        const program: borrow<Program> = here.source.program;
+        const native = program.rows.externals.at(external);
+        if (native.rules.effects.device === null) return true;
+        const rows: borrow<BodyRows> = here.source.bodies.code(program, here.owner).body.rows;
+        const origin = rows.operations.at(id).origin;
+        const depth = this.devices.depths.at(here.index);
+        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+            const formal = program.rows.inputs.at(program.rows.pool.at(native.signature.inputs, i));
+            if (!program.types.kind(formal.type).same(kindCallable)) continue;
+            const fixed = this.functions.resolve(here, work, argument(rows, call, i), origin, 0);
+            if (fixed === null) return false;
+            const site = here.source.bindings.syntax().span(origin.node);
+            if (!work.reports.checkDepth(chargeSpecialization, depth, site)) return false;
+            const fn: FixedFunction = rowAt(work.kernels.functions, fixed);
+            const child = this.devices.add(work.kernels.devices, fn.body, fn.bindings, depth + 1);
+            editRow(work.kernels.devices, here.index).calls.insert(id.position, i + 1, child);
+            editRow(work.kernels.devices, here.index).functions.insert(id.position, i + 1, fixed);
+        }
+        return true;
+    }
+
     private visit(this: mut<Selection>, context: KernelSource, demands: Demands, work: mut<KernelWork>, device: boolean,
         index: uint32): boolean {
         const body = device ? rowAt(work.kernels.devices, index).body : rowAt(work.kernels.hosts, index).body;
@@ -247,13 +275,20 @@ class Selection {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = rows.operations.at(id);
             const op = row.operation;
+            if (device && is<ClosureBuild>(op)) {
+                const fixed = this.functions.resolve(here, work, op.result, row.origin, 0);
+                if (fixed === null) return false;
+                editRow(work.kernels.devices, index).functions.insert(id.position, 0, fixed);
+            }
             if (!is<Call>(op)) continue;
             const external = externalOfTarget(op.target);
             if (external === null) {
                 const child = calleeBody(context.bodies, op);
                 if (!device && (child === null || demands.specialized.at(child) === 0)) continue;
                 if (!this.call(here, work, id, op, row.origin)) return false;
-            } else if (!device) {
+            } else if (device) {
+                if (!this.callbacks(here, work, id, op)) return false;
+            } else {
                 for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
                     if (context.native.lookup(external.position, i) === null) continue;
                     const fixed = this.functions.resolve(here, work, argument(rows, op, i), row.origin, 0);

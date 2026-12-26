@@ -75,7 +75,16 @@ launch. A separate ordinary use still contributes its host reach.
 `Program.kernels` contains separate `hosts` and `devices` lists. A
 `KernelInstance` names its body by the number in `BodyList` and the list
 of static bindings in force. Its `calls` maps (operation, 0) to a position
-in the same table. The function table holds the closed body of each
+in the same table. At a native device operation that invokes a function
+during the call, (operation, input + 1) selects the device instance of
+that argument. The same keys in the instance's `functions` select the
+fixed function of a call through a value or of a function input. At a
+closure build the second key is zero and selects the function being built.
+An operation can take several functions. All such paths contribute checks
+and required features, including access through captured values. No native
+operation can keep a function to call later on a device.
+
+The function table holds the closed body of each
 `FixedFunction` and, for a closure, the body and operation of its build.
 A binding maps a formal or capture slot to a function and links to the
 remaining bindings. Zero denotes the empty environment. A `KernelLaunch`
