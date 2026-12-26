@@ -100,6 +100,26 @@
           ]
         },
         {
+          "name": "float16-plus-bfloat16",
+          "source": "function wrong(input:float16):float16{return input + bfloat16(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "bfloat16(1)", "start": 53, "end": 64, "related": [{"at": "input", "start": 45, "end": 50}]}]
+        },
+        {
+          "name": "bfloat16-plus-float16",
+          "source": "function wrong(input:bfloat16):bfloat16{return input + float16(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "float16(1)", "start": 55, "end": 65, "related": [{"at": "input", "start": 47, "end": 52}]}]
+        },
+        {
+          "name": "float16-plus-float32",
+          "source": "function wrong(input:float16):float16{return input + float32(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "float32(1)", "start": 53, "end": 63, "related": [{"at": "input", "start": 45, "end": 50}]}]
+        },
+        {
+          "name": "bfloat16-plus-float64",
+          "source": "function wrong(input:bfloat16):bfloat16{return input + float64(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "float64(1)", "start": 55, "end": 65, "related": [{"at": "input", "start": 47, "end": 52}]}]
+        },
+        {
           "name": "float16-out-of-range",
           "source": "const above=float16(70000.0);export function main(): void {}",
           "refused": [

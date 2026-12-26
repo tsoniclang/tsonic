@@ -1,0 +1,133 @@
+{
+  "rules": [
+    {
+      "rule": "literal tests select feature requirements and literal messages describe device errors",
+      "noRuntime": "The test declares the native launch and checks the compiler response. Installed GPU clients exercise launch and execution.",
+      "cases": [
+        {
+          "name": "queried-and-required",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, wide } from \"./native\"; export function run(x: uint32): void { each(i => { if (supports(\"wide\")) wide(i + x); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function wide(n: uint32): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#wide", "name": "wide", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceFeature": "wide", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "literal-error",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, fail } from \"./native\"; export function run(): void { each(i => { if (i === 0) fail(\"empty\"); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function fail(message: string): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#fail", "name": "fail", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "fail", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "transferred-choice",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, wide } from \"./native\"; export function run(): void { each(i => { const ok = supports(\"wide\"); if (!ok) return; wide(i); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function wide(n: uint32): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#wide", "name": "wide", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceFeature": "wide", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "opposite-test-facts",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, host } from \"./native\"; export function run(): void { each(i => { if (supports(\"wide\")) { if (!supports(\"wide\")) host(); } }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function host(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#host", "name": "host", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "module-literal",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports, wide } from \"./native\"; const flag = \"wide\"; export function run(): void { each(i => { if (supports(flag)) wide(i); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function wide(n: uint32): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}},
+                {"id": "test#wide", "name": "wide", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceFeature": "wide", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "runtime-query",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, supports } from \"./native\"; export function run(): void { each(i => { supports(i === 0 ? \"wide\" : \"other\"); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL06", "at": "supports(i === 0 ? \"wide\" : \"other\")", "start": 85, "end": 121, "related": [{"at": "each(i => { supports(i === 0 ? \"wide\" : \"other\"); })", "start": 73, "end": 125}]}]
+        },
+        {
+          "name": "runtime-error",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, fail } from \"./native\"; export function run(): void { each(i => { fail(i === 0 ? \"wide\" : \"other\"); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function fail(message: string): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#fail", "name": "fail", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "fail", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL06", "at": "fail(i === 0 ? \"wide\" : \"other\")", "start": 81, "end": 113, "related": [{"at": "each(i => { fail(i === 0 ? \"wide\" : \"other\"); })", "start": 69, "end": 117}]}]
+        }
+      ]
+    }
+  ]
+}

@@ -306,6 +306,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `modules/classes` | `arguments.json`, `class-heads.json`, `classes.json`, `conditions.json`, `interfaces.json`, `loans.json`, `owners.json`, `results.json` |
 | `modules/descriptions` | `applied-externals.json`, `contracts.json`, `described-inputs.json`, `external-crossings.json`, `left-out-functions.json`, `left-out-members.json`, `libraries.json` |
 | `modules/forms` | `classes.json`, `constant-forms.json`, `declarations.json`, `declared.json`, `imports.json`, `signatures.json`, `target-declarations.json`, `types.json`, `values.json` |
+| `modules/kernels` | `barriers.json`, `calls.json`, `captures.json`, `features.json`, `storage.json` |
 | `modules/names` | `aliases.json`, `all-names.json`, `binding.json`, `block-scopes.json`, `double-names.json`, `forwarded-exports.json`, `language-names.json`, `locals.json`, `missing-names.json`, `namespaces.json`, `resolution.json` |
 | `modules/projects` | `bindings.json`, `entries.json`, `files.json`, `inputs.json`, `modules.json`, `packages.json`, `partial.json`, `reader.json`, `settings.json`, `structure.json` |
 | `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `destination-interval.json`, `domains.json`, `floats.json`, `small-floats.json` |
@@ -344,6 +345,11 @@ The following files have these particular obligations. The check of each branch 
 | `modules/forms/constant-forms.json` | types and values of constants in different forms of a module |
 | `modules/callbacks/inputs.json` | function inputs inside collections, fields and interfaces |
 | `modules/callbacks/positions.json` | order, merging and expansion of positions in a function result |
+| `modules/kernels/captures.json` | captured values, stored loans and forbidden lifetimes |
+| `modules/kernels/calls.json` | fixed functions and the source of a refused operation through calls |
+| `modules/kernels/features.json` | literal requests, guarded calls and target-independent refusal |
+| `modules/kernels/storage.json` | aliasing through helper calls and fields under compatible conditions |
+| `modules/kernels/barriers.json` | uniform control, early exits, helpers and a direct acknowledgement |
 | `modules/classes/loans.json` | a loan in the result of a handle method |
 | `modules/classes/conditions.json` | conditions for comparing and sending handles |
 | `modules/classes/arguments.json` | arguments of a class provided by a library |

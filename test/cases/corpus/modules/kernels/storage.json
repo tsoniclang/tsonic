@@ -1,0 +1,192 @@
+{
+  "rules": [
+    {
+      "rule": "reads of captured memory are exclusive with writes and cell operations under compatible guards",
+      "noRuntime": "The test declares the native launch and checks the compiler response. Installed GPU clients exercise launch and execution.",
+      "cases": [
+        {
+          "name": "read-and-write",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells } from \"./native\"; export function run(input: Memory): void { each(i => { read(input); write(input); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL05", "at": "write(input)", "start": 129, "end": 141, "related": [{"at": "read(input)", "start": 116, "end": 127}]}]
+        },
+        {
+          "name": "read-and-cells",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells } from \"./native\"; export function run(input: Memory): void { each(i => { read(input); cells(input); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL05", "at": "cells(input)", "start": 129, "end": 141, "related": [{"at": "read(input)", "start": 116, "end": 127}]}]
+        },
+        {
+          "name": "two-names",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells } from \"./native\"; export function run(input: Memory, output: Memory): void { each(i => { read(input); write(output); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "different-fields",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells } from \"./native\"; export function run(both: { left: Memory, right: Memory }): void { each(i => { read(both.left); write(both.right); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "same-field",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells } from \"./native\"; export function run(both: { left: Memory, right: Memory }): void { each(i => { read(both.left); write(both.left); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL05", "at": "write(both.left)", "start": 157, "end": 173, "related": [{"at": "read(both.left)", "start": 140, "end": 155}]}]
+        },
+        {
+          "name": "exclusive-feature-arms",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells, supports } from \"./native\"; export function run(input: Memory): void { each(i => { if (supports(\"wide\")) read(input); else write(input); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void; export declare function supports(name: string): boolean;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "compatible-guards",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells, supports } from \"./native\"; export function run(input: Memory): void { each(i => { if (supports(\"wide\")) read(input); if (supports(\"fast\")) write(input); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void; export declare function supports(name: string): boolean;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#supports", "name": "supports", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL05", "at": "write(input)", "start": 183, "end": 195, "related": [{"at": "read(input)", "start": 148, "end": 159}]}]
+        },
+        {
+          "name": "caller-and-helper",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells } from \"./native\"; function put(m: Memory): void { write(m); } export function run(input: Memory): void { each(i => { read(input); put(input); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL05", "at": "write(m)", "start": 93, "end": 101, "related": [{"at": "read(input)", "start": 160, "end": 171}]}]
+        },
+        {
+          "name": "local-closure",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, Memory, read, write, cells } from \"./native\"; export function run(input: Memory): void { each(i => { const put = (): void => write(input); read(input); put(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#Memory", "name": "Memory", "facts": {"category": "handle", "device": true}},
+                {"id": "test#read", "name": "read", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#write", "name": "write", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{"escapes": "no"}]}},
+                {"id": "test#cells", "name": "cells", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{"escapes": "no"}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL05", "at": "write(input)", "start": 140, "end": 152, "related": [{"at": "read(input)", "start": 154, "end": 165}]}]
+        }
+      ]
+    }
+  ]
+}

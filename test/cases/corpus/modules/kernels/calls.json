@@ -1,0 +1,213 @@
+{
+  "rules": [
+    {
+      "rule": "the compiler fixes the functions for each launch and checks the bodies reached by those choices",
+      "noRuntime": "The test declares the native launch and checks the compiler response. Installed GPU clients exercise launch and execution.",
+      "cases": [
+        {
+          "name": "two-arrows",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function touch<T>(x: T): void {} export function run(): void { each(i => touch(i)); each(j => touch(j + 1)); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "same-code-different-captures",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function touch<T>(x: T): void {} function add(n: uint32): void { each(i => touch(n + i)); } export function run(): void { add(3); add(5); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "two-forwarders",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function named(i: uint32): void {} function send(k: (i: uint32) => void): void { each(k); } function relay(k: (i: uint32) => void): void { send(k); } export function run(): void { relay(named); relay(i => named(i + 1)); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "host-and-device",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function named(i: uint32): void {} export function run(): void { named(3); each(named); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "nested-functions",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function touch<T>(x: T): void {} export function run(v: uint32): void { const add = (x: uint32): uint32 => x + v; each(i => touch(add(i))); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "choice",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function named(i: uint32): void {} function other(i: uint32): void {} export function run(flag: boolean): void { each(flag ? named : other); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL03", "at": "each(flag ? named : other)", "start": 146, "end": 172}]
+        },
+        {
+          "name": "field",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; export function run(holder: { f: (i: uint32) => void }): void { each(holder.f); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL03", "at": "each(holder.f)", "start": 97, "end": 111}]
+        },
+        {
+          "name": "constant-arrow",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; const action = (i: uint32): void => {}; export function run(): void { each(action); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL03", "at": "each(action)", "start": 103, "end": 115}]
+        },
+        {
+          "name": "host-only-operation",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, host } from \"./native\"; export function run(): void { each(i => { host(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function host(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#host", "name": "host", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL02", "at": "host()", "start": 81, "end": 87, "related": [{"at": "each(i => { host(); })", "start": 69, "end": 91}]}]
+        },
+        {
+          "name": "forbidden-in-helper",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, host } from \"./native\"; function step(x: uint32): void { host(); } export function run(): void { each(i => step(i)); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function host(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#host", "name": "host", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL02", "at": "host()", "start": 72, "end": 78, "related": [{"at": "step(i)", "start": 122, "end": 129}, {"at": "each(i => step(i))", "start": 112, "end": 130}]}]
+        },
+        {
+          "name": "other-package",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; import { inspect } from \"outside\"; export function run(): void { each(i => inspect(i)); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            },
+            {"instance": "helper", "module": "index.ts", "text": "export function inspect(n: uint32): void { const list: uint32[] = [n]; }"}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "maps": [["app", "outside", ["helper", "index.ts"]]],
+          "refused": [{"code": "KERNEL02", "module": ["helper", "index.ts"], "at": "[n]", "start": 66, "end": 69, "related": [{"at": "inspect(i)", "start": 108, "end": 118}, {"at": "each(i => inspect(i))", "start": 98, "end": 119}]}]
+        }
+      ]
+    },
+    {
+      "rule": "ordinary names have no device behavior",
+      "cases": [
+        {
+          "name": "names-do-not-activate-device-checks",
+          "source": [
+            "class At { constructor() {} barrier(): string { return \"host\"; } }",
+            "class Gpu { constructor() {} each(k: (i: At) => string): string { return k(new At()); } }",
+            "export function run(): string { const gpu = new Gpu(); const text = \"!\"; return gpu.each(at => at.barrier() + text); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "host!"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

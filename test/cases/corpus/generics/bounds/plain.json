@@ -38,6 +38,11 @@
           "calls": [{"call": "run", "gives": 4}]
         },
         {
+          "name": "a-checked-index-is-not-plain",
+          "source": "function need<T extends Plain>():void{}export function main():void{need<Index<4>>();}",
+          "refused": [{"code": "BOUND01", "at": "Index<4>", "start": 72, "end": 80, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
+        },
+        {
           "name": "not-plain-truth",
           "source": "function need<T extends Plain>():void{}export function main():void{need<boolean>();}",
           "refused": [{"code": "BOUND01", "at": "boolean", "start": 72, "end": 79, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
