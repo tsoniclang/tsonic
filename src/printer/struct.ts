@@ -1,6 +1,6 @@
 import type { mut, uint32 } from "@platform/core";
-import { structureStep } from "./step.js";
-import { decimal } from "../platform/format.js";
+import { header, structureStep } from "./step.js";
+import { concat, decimal } from "../platform/format.js";
 import type { Struct, Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
@@ -101,18 +101,27 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     out.depth += 1;
     for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i);
     out.line();
-    out.text("fn end(self: Box<Self>) -> Result<(), tsonic_runtime::Failure>");
+    out.text("fn end(self: Box<Self>");
+    if (row.end.walk) out.text(", steps: &mut tsonic_runtime::Steps");
+    out.text(") -> Result<(), tsonic_runtime::Failure>");
     if (type === null) out.text(";");
-    else if (row.fails) out.text(" { tsonic_runtime::TryRelease::try_release(*self) }");
-    else out.text(row.releases ? " { tsonic_runtime::Release::release(*self); Ok(()) }" : " { Ok(()) }");
+    else if (row.end.visit) out.text(" { steps.boxed(self); Ok(()) }");
+    else if (row.end.fails) out.text(" { tsonic_runtime::TryRelease::try_release(*self) }");
+    else out.text(row.end.releases ? " { tsonic_runtime::Release::release(*self); Ok(()) }" : " { Ok(()) }");
     out.depth -= 1;
     out.line();
     out.text("}");
-    if (type === null) {
+    if (type === null && row.end.walk) {
+        header(out, concat("Box<dyn ", concat(row.name, ">")), row.end.fails);
+        out.text("at.read().end(steps)");
+        out.depth -= 1;
         out.line();
-        out.text(row.fails ? "impl tsonic_runtime::TryRelease for Box<dyn " : "impl tsonic_runtime::Release for Box<dyn ");
+        out.text("} }");
+    } else if (type === null) {
+        out.line();
+        out.text(row.end.fails ? "impl tsonic_runtime::TryRelease for Box<dyn " : "impl tsonic_runtime::Release for Box<dyn ");
         out.text(row.name);
-        if (row.fails) out.text("> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { self.end() } }");
+        if (row.end.fails) out.text("> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { self.end() } }");
         else out.text("> { fn release(self) { self.end().expect(\"infallible interface release\") } }");
     }
 }

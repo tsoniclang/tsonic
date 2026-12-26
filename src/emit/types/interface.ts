@@ -1,15 +1,16 @@
+import type { Releasing } from "@program/targets/releasing";
 import type { CallSignature } from "@core/storage/signature";
 import { requirement } from "../../selection/structs.js";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
-import type { mut, uint32 } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { viewName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
-import { Trait, TraitMethod } from "../../tree/item.js";
+import { Trait, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
@@ -50,12 +51,13 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
         declarations.append(tree.methods.add(item));
     }
     const declared = tree.methods.run(declarations);
-    tree.items.add(new Trait(viewName(id), null, declared, false, forms.layout.releasing.throws(id)));
+    const plan: borrow<Releasing> = forms.layout.releasing;
+    const walk = plan.group(id) !== null;
+    tree.items.add(new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false)));
     for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
         const row = forms.program.rows.deliveries.at(deliveries.at(i));
         if (!row.seen.same(id)) continue;
         if (forms.program.types.kind(row.concrete).same(kindSlice)) return false;
-        if (forms.layout.releasing.group(id) !== null) return false;
         const type = valueType(tree, forms, row.concrete);
         if (type === null) return false;
         let methods = new IdList<TraitMethod>();
@@ -66,7 +68,8 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
-        tree.items.add(new Trait(viewName(id), type, run, forms.layout.releasing.has(row.concrete), forms.layout.releasing.throws(row.concrete)));
+        const end = new TraitEnd(plan.has(row.concrete), plan.throws(row.concrete), walk, walk && plan.group(row.concrete) !== null);
+        tree.items.add(new Trait(viewName(id), type, run, end));
     }
     return true;
 }

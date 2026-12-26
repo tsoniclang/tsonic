@@ -1,10 +1,10 @@
-use crate::{Failure, Release, TryRelease};
+use crate::{Failure, Release, Step, Steps, TryRelease};
 
 // Only the generated adapter can establish the correspondence between the
 // erased pointer, the typed function entry and the storage-specific release.
 pub struct Code<F: 'static> {
     pub call: F,
-    pub release: unsafe fn(*mut ()) -> Result<(), Failure>,
+    pub release: unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure>,
 }
 
 pub struct Function<F: 'static> {
@@ -42,23 +42,52 @@ impl<F> Release for Function<F> {
 }
 
 impl<F> TryRelease for Function<F> {
-    fn try_release(self) -> Result<(), Failure> { unsafe { (self.code.release)(self.environment) } }
+    fn try_release(self) -> Result<(), Failure> { unsafe { (self.code.release)(self.environment, None) } }
 }
 
-pub fn nothing(_: *mut ()) -> Result<(), Failure> { Ok(()) }
+unsafe impl<F> Step for Function<F> {
+    unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+        let value = unsafe { at.read() };
+        unsafe { (value.code.release)(value.environment, Some(steps)) }
+    }
+}
+
+pub fn nothing(_: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> { Ok(()) }
 
 /// # Safety
 /// The caller owns the initialized T in a live frame and ends it once.
-pub unsafe fn end<T: TryRelease>(at: *mut ()) -> Result<(), Failure> {
+pub unsafe fn end<T: TryRelease>(at: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> {
     let value = unsafe { at.cast::<T>().read() };
     value.try_release()
 }
 
 /// # Safety
 /// The caller owns the initialized allocation returned by owned::<T>.
-pub unsafe fn free<T: TryRelease>(at: *mut ()) -> Result<(), Failure> {
+pub unsafe fn free<T: TryRelease>(at: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> {
     let value = unsafe { Box::from_raw(at.cast::<T>()) };
     (*value).try_release()
+}
+
+/// # Safety
+/// The frame owns this initialized capture until the walk finishes.
+pub unsafe fn end_steps<T: Step + TryRelease>(at: *mut (), steps: Option<&mut Steps>) -> Result<(), Failure> {
+    if let Some(walk) = steps {
+        unsafe { walk.visit(at.cast::<T>()) };
+        Ok(())
+    } else {
+        unsafe { end::<T>(at, None) }
+    }
+}
+
+/// # Safety
+/// The caller transfers the unique allocation made by owned::<T>.
+pub unsafe fn free_steps<T: Step + TryRelease + 'static>(at: *mut (), steps: Option<&mut Steps>) -> Result<(), Failure> {
+    if let Some(walk) = steps {
+        walk.boxed(unsafe { Box::from_raw(at.cast::<T>()) });
+        Ok(())
+    } else {
+        unsafe { free::<T>(at, None) }
+    }
 }
 
 #[cfg(test)]
@@ -106,5 +135,50 @@ mod tests {
             g.release();
         }
         assert_eq!(sum, 7);
+    }
+}
+
+#[cfg(test)]
+mod walks {
+    use super::*;
+
+    type Action = Function<unsafe fn(*mut ())>;
+
+    struct Chain {
+        next: Option<Action>,
+        visited: *mut usize,
+    }
+
+    impl TryRelease for Chain {
+        fn try_release(self) -> Result<(), Failure> { crate::release_steps(self) }
+    }
+
+    unsafe impl Step for Chain {
+        unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+            unsafe {
+                *(*at).visited += 1;
+                steps.visit(&raw mut (*at).next);
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn frame_and_box_share_one_walk() {
+        let mut count = 0;
+        let mut next = None;
+        for _ in 0..300_000 {
+            let value = Chain { next, visited: &raw mut count };
+            next = Some(unsafe {
+                Action::owned(value, &Code { call: |_| {}, release: free_steps::<Chain> })
+            });
+        }
+        let value = Chain { next, visited: &raw mut count };
+        let mut storage = crate::Space::<Chain>::new();
+        let head = unsafe {
+            Action::local(storage.at(), value, &Code { call: |_| {}, release: end_steps::<Chain> })
+        };
+        crate::release_steps(head).unwrap();
+        assert_eq!(count, 300_001);
     }
 }

@@ -251,7 +251,8 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
     out.text(", release: tsonic_runtime::function::");
     if (capture === null) out.text("nothing");
     else {
-        out.text(capture.local === null ? "free::<" : "end::<");
+        out.text(capture.local === null ? "free" : "end");
+        out.text(capture.recursive ? "_steps::<" : "::<");
         out.text(capture.name);
         out.text(">");
     }

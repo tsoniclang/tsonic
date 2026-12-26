@@ -180,19 +180,30 @@ export class TraitMethod implements ImplicitlyCopyable {
     }
 }
 
+export class TraitEnd implements ImplicitlyCopyable {
+    readonly releases: boolean;
+    readonly fails: boolean;
+    readonly walk: boolean;
+    readonly visit: boolean;
+
+    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean) {
+        this.releases = releases;
+        this.fails = fails;
+        this.walk = walk;
+        this.visit = visit;
+    }
+}
+
 export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
     readonly methods: Run<TraitMethod>;
-    readonly releases: boolean;
+    readonly end: TraitEnd;
 
-    readonly fails: boolean;
-
-    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, releases: boolean, fails: boolean) {
-        this.fails = fails;
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
         this.name = name;
         this.concrete = concrete;
         this.methods = methods;
-        this.releases = releases;
+        this.end = end;
     }
 }

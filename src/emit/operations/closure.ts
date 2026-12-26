@@ -10,7 +10,7 @@ import { ClosureBuild } from "@core/operations/build";
 import type { Program } from "@program/rows/program";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { arrowPath, closureName } from "../../selection/names.js";
-import { environmentName } from "../../layout/environment.js";
+import { environmentName, walks } from "../../layout/environment.js";
 import { Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -58,6 +58,6 @@ export class Closures {
         const object = tree.expressions.add(new ObjectValue(name, run));
         const number = this.local.at(operation.position);
         const local = number === 0 ? null : new Id<Binding>(number - 1);
-        return new Assign(frame.name(row.result), tree.expressions.add(new Captured(value, name, object, local)));
+        return new Assign(frame.name(row.result), tree.expressions.add(new Captured(value, name, object, local, walks(program, frame.layout.releasing, row.body))));
     }
 }

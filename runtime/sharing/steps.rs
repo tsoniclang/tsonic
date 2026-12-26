@@ -37,7 +37,21 @@ unsafe fn native<T>(at: *mut (), _: usize, _: &mut Steps) -> Result<(), Failure>
     Ok(())
 }
 
+// The value has already been consumed by its step. Return only its allocation.
+unsafe fn free_box<T>(at: *mut (), _: usize, _: &mut Steps) -> Result<(), Failure> {
+    unsafe { drop(Box::from_raw(at.cast::<std::mem::MaybeUninit<T>>())) };
+    Ok(())
+}
+
 impl Steps {
+    /// Queue the allocation before its payload so it runs last. The payload
+    /// remains at its original address throughout the entire subtree.
+    pub fn boxed<T: Step + 'static>(&mut self, value: Box<T>) {
+        let at = Box::into_raw(value);
+        self.0.push(Work { at: at.cast(), next: 0, run: free_box::<T> });
+        unsafe { self.visit(at) }
+    }
+
     /// # Safety
     /// Transfer the sole owner of a stable initialized value to this walk.
     pub unsafe fn visit<T: Step>(&mut self, at: *mut T) {
@@ -144,5 +158,50 @@ mod tests {
         }
         release_steps(vec![next]).unwrap();
         assert_eq!(visited, 1_000_000);
+    }
+}
+
+#[cfg(test)]
+mod erased {
+    use super::*;
+
+    trait View {
+        fn end(self: Box<Self>, steps: &mut Steps) -> Result<(), Failure>;
+    }
+
+    unsafe impl Step for Box<dyn View> {
+        unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+            unsafe { at.read() }.end(steps)
+        }
+    }
+
+    struct Node(Option<Box<dyn View>>, *mut usize);
+
+    impl View for Node {
+        fn end(self: Box<Self>, steps: &mut Steps) -> Result<(), Failure> {
+            steps.boxed(self);
+            Ok(())
+        }
+    }
+
+    unsafe impl Step for Node {
+        unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+            unsafe {
+                *(*at).1 += 1;
+                steps.visit(&raw mut (*at).0);
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn dynamic_dispatch_keeps_the_original_allocation_until_children_end() {
+        let mut count = 0;
+        let mut chain: Option<Box<dyn View>> = None;
+        for _ in 0..300_000 {
+            chain = Some(Box::new(Node(chain, &raw mut count)));
+        }
+        release_steps(chain).unwrap();
+        assert_eq!(count, 300_000);
     }
 }

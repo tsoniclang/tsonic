@@ -4,7 +4,7 @@ import type { Tree } from "../tree/tree.js";
 import { sequence } from "./statement.js";
 import type { Writer } from "./writer.js";
 
-function header(out: mut<Writer>, name: string, fails: boolean): void {
+export function header(out: mut<Writer>, name: string, fails: boolean): void {
     out.line();
     out.text(fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
     out.text(name);

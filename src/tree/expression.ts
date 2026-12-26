@@ -351,7 +351,10 @@ export class Captured implements ImplicitlyCopyable {
     readonly object: Id<Expression>;
     readonly local: Id<Binding> | null;
 
-    constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: Id<Binding> | null) {
+    readonly recursive: boolean;
+
+    constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: Id<Binding> | null, recursive: boolean) {
+        this.recursive = recursive;
         this.entry = entry;
         this.name = name;
         this.object = object;

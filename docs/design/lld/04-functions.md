@@ -144,7 +144,7 @@ Three places need care:
 - The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
 - **The result** is `T`, or `Result<T, Failure>` if the function can fail. A result that is a loan has the form of part 3. No input or result has a written lifetime: the references are only inputs, and the results are pointers.
 - **A function that can fail** uses `?` only when a direct return performs its entire failure edge. Otherwise follow the planned releases, handler and finalizers ([part 3](03-loans-and-releases.md#7-releases)). A result that is not used is `let _ = …;` for an automatic value, which frees it at once.
-- Rust decides about inlining. No attribute is written.
+- Rust decides about inlining unless the program supplies an inline attribute.
 - **A known target.** If `ValueTarget.known` names the function behind a value, the call is written directly with the environment as its first input.
 
 ## 6. Function values
@@ -198,7 +198,11 @@ Each function type of the output has a name in `tsonic_types.rs`:
   No extra release of the environment belongs at a call exit.
 - **Environment in the frame** of the function that makes it, in a `Space`, if `Stays.inside` of `Program` allows it. In an async function this is a variable like every other, because its future never moves.
 - **Environment in a block** otherwise. "In a block" is always correct.
-- **Two ends.** `add_end` releases the planned captures, the last one first, and frees the automatic ones. `add_free` does the same and gives the block back. The table has the one that belongs to the place, or `nothing`. If the shared compiler knows the function of a value, its end is called directly. A capture that belongs to a group of [deep structures](03-loans-and-releases.md#9-deep-structures) makes `step` of the table point to its step.
+- **Two ends.** `add_end` releases the planned captures, the last one first, and frees the automatic ones. `add_free` does the same and gives the block back. The table selects the release function for the storage or `nothing`.
+  A release entry takes an optional active Steps walk. With recursive
+  captures it enqueues the environment at its stable address, with the
+  heap deallocation below it on the stack. Outside a walk the same entry
+  starts cleanup through TryRelease. If the shared compiler knows the function of a value, its end is called directly. A capture that belongs to a group of [deep structures](03-loans-and-releases.md#9-deep-structures) makes `step` of the table point to its step.
 
 ## 7. Interface values
 
@@ -233,7 +237,10 @@ results in `Ok`. The following example uses an infallible cleanup.
 - A mutable loan refers to the variable containing the box, so it can
   replace the implementation. A direct class call bypasses the trait.
 - A fallible end returns the concrete TryRelease result through the
-  error route of part 3.
+  error route of part 3. For a recursive interface, end takes the
+  current Steps walk. Concrete recursive objects transfer their box to
+  that walk. The typed deallocation follows every action on the payload,
+  including on failure. Nonrecursive implementations finish directly.
 - **From a slice.** A slice as `Indexed<T>` has no object of a fixed size, and `dyn` needs one. If `delivery` has a slice for an interface type, the type is an enum with two arms, `Object(*const dyn …)` and `Slice(*const [T])`, and a call is a `match`. Only the interface types with such a delivery have this form.
 - **An interface without a class** has no value. Emit the trait without an impl. With no methods this needs only end.
   With methods, use the closed requirements of the shared layout. Until the

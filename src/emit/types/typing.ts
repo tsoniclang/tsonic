@@ -90,8 +90,9 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
     if (mode.read() && forms.program.types.kind(id).same(kindInterface)) {
         const name = viewPath(id);
-        const spelling = input ? concat("&(dyn ", concat(name, " + 'static)")) : concat("*const dyn ", name);
-        return new Type(spelling, null, null, null);
+        const object = input ? concat("(dyn ", concat(name, " + 'static)")) : concat("dyn ", name);
+        const inner = tree.types.add(new Type(object, null, null, null));
+        return new Type(input ? "&" : "*const", inner, null, null);
     }
     const type = valueType(tree, forms, id);
     if (type === null || !pointer(forms.program, id, mode)) return type;
