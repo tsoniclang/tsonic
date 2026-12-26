@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-State: built for JavaScript and Mojo. JavaScript uses its platform engine. The [Mojo engine](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/04-functions.md#13-regular-expressions) works on UTF-8 text. Both use the shared grammar in section 3.
+Every engine uses the grammar in section 3. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) and the [Mojo engine](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/04-functions.md#13-regular-expressions) for the UTF-8 implementation.
 
 ## 1. What a program writes
 

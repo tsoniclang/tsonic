@@ -2,6 +2,8 @@
 
 [Design index](../README.md) · [Arrays, lists and slices](../17-arrays.md) · [Acknowledgements](../09-concurrency.md) · [Kernels](../25-kernels.md)
 
+See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+
 ## 1. Owners
 
 | File | Responsibility | Excludes |

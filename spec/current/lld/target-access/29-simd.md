@@ -2,6 +2,8 @@
 
 [Arrays, lists and slices](../17-arrays.md) · [Kernels](../25-kernels.md)
 
+See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+
 ## 1. One pair of types
 
 Import `Vector` and `Mask` from `@tsonic/simd`. The package is an ordinary
@@ -86,7 +88,7 @@ establish the same in-range positions for all active lanes.
 subscripts of [part 28](28-access.md), so `--test` rechecks those accesses.
 `gatherAt` passes positions directly to the native gather. Like `loadAt`
 and `storeAt` it has no language subscript for `--test` to check.
-The ordinary checked forms use the same Tsonic range checks on both targets.
+The ordinary checked forms use the same Tsonic range checks on every target.
 
 The native register width is unavailable as a Tsonic constant. Mojo
 chooses it for the target when it builds the generated program.

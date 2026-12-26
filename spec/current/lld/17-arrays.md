@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript and Mojo.
+Arrays, lists and slices share the rules below. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 ## 1. Three forms
 

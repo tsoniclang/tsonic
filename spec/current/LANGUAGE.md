@@ -11,9 +11,9 @@ Every target enforces the [condition](lld/14-descriptions.md#4-facts) on a selec
 including calls through a bounded type parameter. A direct call to an implementation
 with no condition needs no acknowledgement. Each nested call has its own obligations.
 
-[Unfilled storage](lld/target-access/30-memory.md) has providers for JavaScript and Mojo.
-Raw pointers require Mojo. A missing provider is an import error.
-See [target support](../../docs/handbook/reference/targets.md) for the C# and Rust plans.
+[Unfilled storage and raw addresses](lld/target-access/30-memory.md) require
+a provider for the selected target. A missing provider is an import error.
+See [target coverage](../../docs/handbook/reference/targets.md#which-features-can-i-use).
 
 ## One program
 

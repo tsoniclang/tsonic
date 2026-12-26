@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../LANGUAGE.md) · [External declarations](../BOUNDARIES.md)
 
-State: built for JavaScript and Mojo.
+Modules, libraries and target packages share the rules below. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 How an import finds its module, and how one program has different files for different targets. What a target tells the checker about a library is in [part 14](14-descriptions.md). The rules hold for every target and every library. No library and no target has a rule of its own.
 
@@ -390,8 +390,8 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 | `launcher/settings.mjs` | bounded reader for the target names, order and positions in `tsonic.json` | checking backend settings |
 | `launcher/program.mjs` | the target and platform tables, installed packages, executable selection, child process, signals and exit status | target settings |
 | `launcher/release.mjs` | prepare backend and binary manifests, pack local test packages, include and verify runtime libraries and notices | publication |
-| `launcher/archives.mjs` | stage native installations and library sources, run editor declaration generation, compare npm inventories and verify local archive contents | building compilers and publishing packages |
-| `launcher/starter.mjs` | install local C# or Rust archives offline and check the new project and its setup instructions | platform build and publication |
+| `launcher/archives.mjs` | stage native installations and library sources, run editor declaration generation, verify local archives against npm inventories and combine matching host sets | building compilers and publishing packages |
+| `launcher/starter.mjs` | install local archives offline, verify host selection and installed files, check the new project and its setup instructions | platform build and publication |
 | `launcher/types/index.d.ts` | language declarations for editors | executing the compiler |
 | `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
 | `launcher/readmes/javascript/backend.md`, `launcher/readmes/mojo/backend.md` | installation and use of the JavaScript and Mojo packages | |

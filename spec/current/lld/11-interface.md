@@ -4,6 +4,8 @@
 
 What a caller of the compiler can do: describe a project, check it, and read the result. The caller is a program in JavaScript, for example a command line, or a test written in Tsonic. Both use the same project type.
 
+See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+
 ## 1. Files
 
 File names are relative to `src` and omit `.ts`.

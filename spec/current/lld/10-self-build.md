@@ -4,15 +4,17 @@ The compiler and the JavaScript backend are Tsonic projects. The compiler checks
 
 ## Native commands
 
-For 0.3.0 the Mojo backend emits both native compilers, one for JavaScript
-and one for Mojo. The Mojo toolchain builds the executables. The npm
-[launcher](21-command.md#12-installation-with-npm) remains a script.
+The 0.3.0 release includes four native compilers and their libraries on
+Linux x64 and Apple silicon. The Mojo toolchain builds the JavaScript and
+Mojo commands from Mojo output. The .NET 11 SDK builds the C# command
+with NativeAOT. Rust 1.98 builds the Rust command with Cargo.
+The npm [launcher](21-command.md#12-installation-with-npm) remains a script.
 The compiler's build route does not select the target of a user's program.
 
-Later, build the shared compiler, the JavaScript compiler and the Rust
-compiler through Rust, the C# compiler through C# and the Mojo compiler
-through Mojo. These are plans for compiler distribution. Each target
-must first demonstrate its self build.
+Each compiler must reproduce its own output from the same sources as
+its bootstrap before release. Compare the complete generated tree,
+including the manifest. See [release archives](21-command.md#release-archives)
+for the installation and host checks.
 
 ## 1. Files
 
@@ -118,9 +120,9 @@ In a call, `await` takes the result of a Tsonic task, including in a list such a
 
 For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js`, `mojo`, `csharp`, `rust` and `json` blocks with the same project have paths relative to the package folder. Mark a JavaScript file or `package.json` for JavaScript, a Mojo file for Mojo, a C# file for C# and a Rust file for Rust. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
 
-`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the Mojo driver. The planned `--target=csharp` and `--target=rust` use their own drivers. Each run reports the number of examples checked, the number for other targets alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. All runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
+`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the Mojo driver. `--target=csharp` and `--target=rust` each require a driver for that target. Each run reports the number of examples checked, the number for other targets alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. All runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
 
-An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are sibling folders with the lowercase target name, for example `node-rust` and `globals-rust`. The packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. The pointers package supplies only Mojo. Report a missing library by name. No downloaded code is needed.
+An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are sibling folders with the lowercase target name, for example `node-rust` and `globals-rust`. The packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
 
 Each JavaScript call runs in a new process. For Mojo, put the calls of a page in one application, with a folder per project. A generated caller checks the same values and failures in the order written. If a group fails, run each of its projects separately to locate the error. Entries, refusal checks and command projects stay separate.
 

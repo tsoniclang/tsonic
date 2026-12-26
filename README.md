@@ -28,8 +28,8 @@ npm install --save-dev tsonic
 ```
 
 [Install a backend](docs/handbook/start/install.md) for each target in `tsonic.json`. npm selects the binary for your build host.
-The `tsonic` script starts that native compiler. Version 0.3.0 packages JavaScript and Mojo.
-The C# and Rust rows describe the planned packages.
+The `tsonic` script starts the selected native compiler. The 0.3.0 release includes
+the JavaScript, Mojo, C# and Rust compilers and their libraries for both hosts.
 
 | Target | Key | Development dependency | Run the output |
 | --- | --- | --- | --- |

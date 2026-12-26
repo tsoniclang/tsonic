@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
 
-The JavaScript and Mojo readers use the same contract. [Section 11](#11-what-is-built-and-what-a-target-needs) distinguishes the shared checks from the scope of each reader.
+Every library reader supplies the same contract. [Section 11](#11-what-is-built-and-what-a-target-needs) describes the boundary between shared checks and each reader. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use).
 
 A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and JavaScript, in one form. It is about what the checker has to know. For building and connecting, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 

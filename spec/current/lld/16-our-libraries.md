@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md) · [Text and maps](18-text-and-maps.md)
 
-The JavaScript packages define the public contracts. The Mojo packages `node-mojo` and `globals-mojo` document their coverage by module. The planned providers are `node-csharp` and `globals-csharp` for C#, `node-rust` and `globals-rust` for Rust. Ambient modules use the same compiler rules on all targets.
+The JavaScript packages define the public contracts of `js:` and `node:` modules. Providers implement those contracts for the selected target. Ambient modules use the same compiler rules across targets. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use).
 
 ## 1. Three layers
 

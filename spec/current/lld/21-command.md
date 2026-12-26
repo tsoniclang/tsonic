@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md) · [Interface](11-interface.md) · [Our libraries](16-our-libraries.md)
 
-State: built for `tsonic-js` and `tsonic-mojo`. [Section 11](#11-choices) lists the choices and what they were made against.
+See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use). [Section 11](#11-choices) lists the choices and what they were made against.
 
 The [launcher](#command-selection) is the public command. The native backends
 share one command implementation in the `command` folder of `tsonic`. A backend adds a `Target` and a `main` of a few lines. The rules for packages, files and names are in part 13, and this part says how the command follows them.
@@ -494,7 +494,10 @@ the wrapper, native command, Node and globals libraries of each selected target,
 and all five shared libraries. Run `launcher/starter.mjs` on the local C# and Rust
 archives with network access and package scripts disabled. Verify the launcher
 version, initial files, editor suffix and setup instructions. Run the complete
-preparation with all four installations before publication.
+preparation with all four installations before publication. Combine only two
+complete host inventories whose common archives are byte-identical. Use
+`starter.mjs` on each host with this set and local Node and undici declarations.
+Verify the selected native commands and installed files against the archives.
 
 The C# command carries `share/tsonic-csharp` with its version and runtime,
 including the generated reader. The Rust wrapper carries the runtime crate
@@ -502,7 +505,14 @@ with its versioned `Cargo.toml` and generated `pattern_reader.rs`. Each command
 package includes the frontend licence, its own `LICENSE` and the corresponding
 `NOTICE-dotnet.txt` or `NOTICE-rust.txt`. Verify the installed version.
 The C# Node and globals archives include their project files, `docs/differences.md`,
-licences and runtime files. Check the native assets of both hosts before packing.
+licences and runtime files. Use the provider checks against the pinned releases
+before packing. Under `runtimes/<system>/native`, Node supplies c-ares and
+nghttp2 for linux-x64 and osx-arm64. Globals supplies libcrypto for osx-arm64.
+Include the stamp for each library. Reject missing or extra files.
+For node-rust run the package's own HTTP/2 preparation in a fresh staging
+directory before inventory. It verifies the pinned nghttp2 source checksum.
+Include `build.rs`, `native/nghttp2/lib` and `native/nghttp2/COPYING`.
+Do not ship the preparation script, its cache or other build inputs.
 
 Pack only the native commands. The installation tree of each command
 contains its executable and target files. No Node-hosted compiler,
@@ -540,6 +550,9 @@ Replace the executable's build-time search directory with
 `@executable_path/../lib`. Restore the executable's ad hoc signature
 after that change. Check the architecture, minimum system version,
 signature, search path and actual library locations reported by `dyld`.
+Verify the arm64 architecture and signature of every native command.
+Record each command's minimum macOS from `LC_BUILD_VERSION`, including
+the actual .NET 11 and Rust 1.98 deployment targets.
 
 Never change the library objects. Compare
 their SHA-256 hashes and the notices with that package at packing time

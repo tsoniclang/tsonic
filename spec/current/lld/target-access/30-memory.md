@@ -2,6 +2,8 @@
 
 [Design index](../README.md) · [Declarations and conditions](../14-descriptions.md) · [Lists](../17-arrays.md) · [Index checks](28-access.md)
 
+See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+
 ## 1. Two libraries
 
 Use ordinary package resolution, type arguments and [conditions](../14-descriptions.md).
@@ -11,10 +13,10 @@ an element that needs release, a loan, a reference to an object and a
 value with an invalid tag. The capability grants no implicit copy.
 For other elements reserve space and add each initialized value.
 
-| Package | Targets | Responsibility |
-| --- | --- | --- |
-| `@tsonic/memory` | JavaScript, Mojo | A list or fixed array without a promised initial value |
-| `@tsonic/pointers` | Mojo | Raw addresses and containers with a caller-supplied allocator |
+| Package | Responsibility |
+| --- | --- |
+| `@tsonic/memory` | A list or fixed array without a promised initial value |
+| `@tsonic/pointers` | Raw addresses and containers with a caller-supplied allocator |
 
 On JavaScript, importing `@tsonic/pointers` fails at the import. The
 ordinary package finding names the installed package and the target.
@@ -146,10 +148,10 @@ native representations and operations. The unfilled package also has
 `package.json` and `pixi.toml`. No operation can run in required
 compile-time evaluation or as a device operation.
 
-Build installed clients on both targets. Check zero and ordinary
+Build installed clients on each target with a provider. Check zero and ordinary
 lengths, byte and half-precision storage, fixed arrays and plain classes,
 a partial fill that throws, refusal of an element with cleanup and
-missing acknowledgements. On Mojo check offsets in both directions,
+missing acknowledgements. For raw addresses check offsets in both directions,
 the owner's use after the final access, capacity, growth, preservation
 on allocation failure, a nested plain value and exact releases under
 the address checker. Refuse a read-only pointer source. Never run an

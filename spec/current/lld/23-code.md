@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Code as data](22-ast.md) · [Generics](05-generics.md) · [Evaluation](07-evaluation.md) · [Modules](13-modules.md)
 
-State: built. It runs in the compiler, so a target gets only the functions that were made.
+Evaluation runs in the compiler, so a target gets only the functions that were made.
 
 `code<F>({ text, types })` is a function of type `F` whose source is computed while the compiler runs. This part says when the text is computed, how it becomes a function, and what stays as it is. What an AST is, and where a program can have one, is in part 22.
 

@@ -2,6 +2,8 @@
 
 This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Shared`, `Weak`, `Atomic` and `Mutex`, `using`, the check of what may go to another thread, and calls of external operations with their contracts.
 
+See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+
 ## 1. Files
 
 | File | Owns | Excludes |
