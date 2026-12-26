@@ -1,7 +1,10 @@
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { InstanceId } from "@core/storage/key";
+import type { Verified } from "@core/bodies/verified";
+import type { Origin } from "@core/storage/origin";
+import type { CallSignature } from "@core/storage/signature";
+import type { BodyId, InstanceKey } from "@core/storage/key";
 import { InputSlot, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -12,7 +15,7 @@ import { rootScope } from "@core/storage/marks";
 import { manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
 import { constructed } from "../selection/constructors.js";
-import { functionName } from "../selection/names.js";
+import { closureName, functionName } from "../selection/names.js";
 import { Binding } from "../tree/binding.js";
 import { Routine } from "../tree/routine.js";
 import { Declare, Storage, type Statement } from "../tree/statement.js";
@@ -21,10 +24,37 @@ import { Parameter } from "../tree/type.js";
 import { Writer } from "./body.js";
 import { Frame } from "./frame/frame.js";
 
-export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layout: Layout): Refusal | null {
-    const instance = program.rows.instances.at(id);
+class Source {
+    readonly name: string;
+    readonly signature: CallSignature;
+    readonly origin: Origin;
+    readonly code: borrow<Verified, code>;
+
+    constructor(name: string, signature: CallSignature, origin: Origin, code: Verified) {
+        this.name = name;
+        this.signature = signature;
+        this.origin = origin;
+        this.code = code;
+    }
+}
+
+export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: Layout): Refusal | null {
+    if (is<Id<InstanceKey>>(id)) {
+        const row = program.rows.instances.at(id);
+        if (row.form.waits || row.form.yields) return unsupported("RUST", "suspending body", siteOf(program, row.origin));
+        const source = new Source(functionName(id), row.signature, row.origin, row.code);
+        return write(tree, program, source, layout);
+    }
+    const row = program.rows.closures.at(id);
+    if (row.form.waits || row.form.yields || row.code.body.captures.count !== 0) {
+        return unsupported("RUST", "suspending or capturing arrow", siteOf(program, row.origin));
+    }
+    const source = new Source(closureName(id), row.signature, row.origin, row.code);
+    return write(tree, program, source, layout);
+}
+
+function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout): Refusal | null {
     const place = siteOf(program, instance.origin);
-    if (instance.form.waits || instance.form.yields) return unsupported("RUST", "suspending body", place);
     const forms = new Forms(program, layout);
     const result = contentType(tree, forms, instance.signature.result, instance.signature.content, false);
     if (result === null) return unsupported("RUST", "result representation", place);
@@ -58,6 +88,6 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
     const block = tree.block(statements);
-    tree.items.add(new Routine(functionName(id), parameters, result, block, instance.code.facts.fails));
+    tree.items.add(new Routine(instance.name, parameters, result, block, instance.code.facts.fails));
     return null;
 }

@@ -10,13 +10,13 @@ import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction } from "./list.js";
 import { builtError } from "@types/builtins/operations";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { externalName, functionName } from "../../selection/names.js";
-import { Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Indirect, Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -64,6 +64,20 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
         return new Assign(frame.name(slot), call);
+    }
+    if (is<ValueTarget>(target)) {
+        const callee = target.callee;
+        const value = taken(tree, frame, program, callee);
+        if (value === null) return null;
+        let fn = value;
+        if (is<Id<Slot>>(callee)) {
+            const slot = code.body.rows.slots.at(callee);
+            if (pointer(program, slot.type, slot.content)) fn = tree.expressions.add(new Load(value));
+        }
+        const run = tree.expressions.run(args);
+        const result = tree.expressions.add(new Indirect(fn, run, code.facts.operations.at(id).fails));
+        const slot = row.result;
+        return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
     return direct(tree, ending, program, row, args);
 }

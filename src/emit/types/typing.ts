@@ -2,7 +2,8 @@ import type { Layout } from "../../layout/layout.js";
 import type { borrow, mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
-import { kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { arrowPath } from "../../selection/names.js";
+import { kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
@@ -34,6 +35,7 @@ function resource(forms: Forms, id: TypeId): string | null {
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const kind = program.types.kind(id);
+    if (kind.same(kindCallable)) return new Type(arrowPath(id), null, null, null);
     if (tagged(program, id)) {
         const choice = new Type(unionPath(id), null, null, null);
         if (!nullable(program, id)) return choice;

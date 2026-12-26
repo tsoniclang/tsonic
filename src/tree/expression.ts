@@ -189,7 +189,7 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Foreign implements ImplicitlyCopyable {
     readonly path: string;
@@ -257,5 +257,31 @@ export class Remap implements ImplicitlyCopyable {
     constructor(value: Id<Expression>, tags: Run<Tag>) {
         this.value = value;
         this.tags = tags;
+    }
+}
+
+export class FunctionValue implements ImplicitlyCopyable {
+    readonly alias: string;
+    readonly path: string;
+    readonly count: uint32;
+    readonly fails: boolean;
+
+    constructor(alias: string, path: string, count: uint32, fails: boolean) {
+        this.alias = alias;
+        this.path = path;
+        this.count = count;
+        this.fails = fails;
+    }
+}
+
+export class Indirect implements ImplicitlyCopyable {
+    readonly callee: Id<Expression>;
+    readonly inputs: Run<Expression>;
+    readonly fails: boolean;
+
+    constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean) {
+        this.callee = callee;
+        this.inputs = inputs;
+        this.fails = fails;
     }
 }

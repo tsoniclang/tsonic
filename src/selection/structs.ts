@@ -1,13 +1,18 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { InstanceKey } from "@core/storage/key";
+import type { InstanceKey, ClosureKey } from "@core/storage/key";
+import type { BodyRows } from "@core/bodies/body";
+import { BodyList } from "@program/rows/body-list";
+import { Operands } from "@program/rows/operands";
+import { CallableConstant } from "@core/storage/constant";
+import type { OperationRow } from "@core/operations/operation";
 import type { Slot } from "@core/storage/slot";
-import { type mut, type uint32 } from "@platform/core";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { onlyArm, tagged } from "../layout/union.js";
-import { kindShared, kindWeak, kindMutex, kindGuard, kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Collect types only for emitted routines. A queue permits mutually recursive layouts.
@@ -18,16 +23,36 @@ export class OutputStructs {
     constructor(program: Program, reach: Reach) {
         this.types = new IdList<TypeRow>();
         this.known = zeros(program.types.count());
-        for (let i: uint32 = 0; i < reach.instances.count(); i += 1) {
-            if (reach.instances.at(i) === 0) continue;
-            const routine = program.rows.instances.at(new Id<InstanceKey>(i));
-            this.add(program, routine.signature.result);
-            for (let j: uint32 = 0; j < routine.code.body.rows.slots.count(); j += 1) {
-                this.add(program, routine.code.body.rows.slots.at(new Id<Slot>(j)).type);
+        const bodies = new BodyList(program);
+        let operands = new Operands();
+        for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
+            const body = reach.bodies.at(i);
+            const code = bodies.code(program, body);
+            if (body < bodies.instances) this.add(program, program.rows.instances.at(new Id<InstanceKey>(body)).signature.result);
+            else this.add(program, program.rows.closures.at(new Id<ClosureKey>(body - bodies.instances)).signature.result);
+            const rows: borrow<BodyRows> = code.body.rows;
+            for (let j: uint32 = 0; j < rows.slots.count(); j += 1) {
+                this.add(program, rows.slots.at(new Id<Slot>(j)).type);
+            }
+            for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {
+                const id = new Id<OperationRow>(j);
+                if (!code.facts.operations.at(id).reached) continue;
+                operands.read(rows, rows.operations.at(id).operation);
+                for (let k: uint32 = 0; k < operands.values.count(); k += 1) {
+                    const value = program.rows.constants.at(operands.values.at(k));
+                    if (is<CallableConstant>(value)) this.add(program, value.type);
+                }
             }
         }
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
             const type = this.types.at(i);
+            if (program.types.kind(type).same(kindCallable)) {
+                this.add(program, program.types.resultType(type));
+                for (let j: uint32 = 0; j < program.types.parameterCount(type); j += 1) {
+                    this.add(program, program.types.parameterType(type, j));
+                }
+                continue;
+            }
             if (program.types.kind(type).same(kindMap)) {
                 this.add(program, program.types.argument(type, 1));
                 continue;
@@ -58,6 +83,6 @@ export class OutputStructs {
         }
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
-        if (program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
+        if (program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
     }
 }

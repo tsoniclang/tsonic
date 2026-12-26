@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,9 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Remap>(row)) remap(out, tree, row);
+    if (is<FunctionValue>(row)) plain(out, row);
+    else if (is<Indirect>(row)) indirect(out, tree, row, propagate);
+    else if (is<Remap>(row)) remap(out, tree, row);
     else if (is<Extract>(row) || is<Matches>(row)) selection(out, tree, row);
     else if (is<Optional>(row)) {
         const value = row.value;
@@ -205,4 +207,36 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
         out.text(", ");
     }
     out.text("})");
+}
+
+function plain(out: mut<Writer>, row: FunctionValue): void {
+    out.text(row.alias);
+    out.text("::plain(&tsonic_runtime::function::Code { call: |_env");
+    for (let i: uint32 = 0; i < row.count; i += 1) {
+        out.text(", a");
+        out.text(decimal(i));
+    }
+    out.text("| ");
+    if (!row.fails) out.text("Ok(");
+    out.text(row.path);
+    out.text("(");
+    for (let i: uint32 = 0; i < row.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+    }
+    out.text(row.fails ? ") })" : ")) })");
+}
+
+function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
+    out.text("{ let function = ");
+    expression(out, tree, row.callee);
+    out.text("; (function.code.call)(function.environment");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        out.text(", ");
+        expression(out, tree, tree.expressions.item(row.inputs, i));
+    }
+    out.text(") }");
+    if (!row.fails) out.text(".expect(\"verified infallible call\")");
+    else if (propagate) out.text("?");
 }

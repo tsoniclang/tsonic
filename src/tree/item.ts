@@ -52,7 +52,7 @@ export class Struct implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Enumeration | Struct | Module | Routine | Start | Export;
+export type Item = Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;
@@ -79,5 +79,17 @@ export class Enumeration implements ImplicitlyCopyable {
         this.name = name;
         this.arms = arms;
         this.copies = copies;
+    }
+}
+
+export class Arrow implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly inputs: Run<Type>;
+    readonly result: Type;
+
+    constructor(name: string, inputs: Run<Type>, result: Type) {
+        this.name = name;
+        this.inputs = inputs;
+        this.result = result;
     }
 }

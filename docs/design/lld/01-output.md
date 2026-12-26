@@ -77,7 +77,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           callback.ts           ordinary native callback, with the selected Fn bound (not written yet)
           foreign.ts            the call of a function of a library, with its conversions
           kernel.ts             submissions and the values of captures (not written yet)
-          plain.ts              a declared function or a native one as a function value (not written yet)
+          plain.ts              a declared function or a native one as a function value
         control/              control flow and suspension
           control.ts            branches and loops (not written yet)
           finalizer.ts          the ways through a finalizer, and how they go on behind it
@@ -93,7 +93,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         operations/           operations of the checked body
           build.ts              classes, records, absence (not written yet)
           call.ts               calls: inputs, results, errors
-          closure.ts            function values and calls of them (not written yet)
+          closure.ts            function values and calls of them
           compute.ts            arithmetic, comparisons and tests as an operation
           list.ts               operations of lists and slices
           map.ts                operations of maps and sets
@@ -119,7 +119,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           store.ts              the variables before an operation, and the ones that Rust cannot follow (not written yet)
           variable.ts           where the variable of each slot is declared, and whether it changes (not written yet)
         types/                native types, function values and interfaces
-          arrow.ts              the code of an arrow (not written yet)
+          arrow.ts              the code of an arrow
           environment.ts        the struct of what an arrow has captured, and its two ends (not written yet)
           interface.ts          the trait of an interface and its impl for each class (not written yet)
           struct.ts             the struct of a class or a record with its release
@@ -173,7 +173,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         releases.rs           planned release of owners and collections
         shared.rs             Shared and Weak
       storage/              addresses and representation
-        function.rs           function values (not written yet)
+        function.rs           function values
         guard.rs              a call into a crate, whose panic ends the program
         place.rs              the address inside of an Option, elements without a second check, taking and filling a place
         space.rs              a variable that Rust does not follow

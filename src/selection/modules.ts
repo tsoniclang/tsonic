@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
-import type { InstanceKey } from "@core/storage/key";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { move, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -16,9 +16,11 @@ export function filePath(id: ModuleId): string { return concat("tsonic_program/"
 export class OutputModule {
     readonly id: ModuleId;
     functions: IdList<InstanceKey>;
+    arrows: IdList<ClosureKey>;
 
     constructor(id: ModuleId) {
         this.id = id;
+        this.arrows = new IdList<ClosureKey>();
         this.functions = new IdList<InstanceKey>();
     }
 }
@@ -35,6 +37,13 @@ export function modules(program: Program, reach: Reach): List<OutputModule> {
             positions.replace(home.position, rowCount(files));
         }
         editRow(files, positions.at(home.position) - 1).functions.append(id);
+    }
+    const count = program.rows.instances.count();
+    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
+        const body = reach.bodies.at(i);
+        if (body < count) continue;
+        const home = reach.homes.at(i);
+        editRow(files, positions.at(home.position) - 1).arrows.append(new Id<ClosureKey>(body - count));
     }
     return move(files);
 }

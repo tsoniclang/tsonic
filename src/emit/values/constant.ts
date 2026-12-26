@@ -1,6 +1,7 @@
 import { IdList } from "@base/identity/list";
 import type { Id } from "@base/identity/id";
-import { AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import { plain } from "../adapters/plain.js";
+import { CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/domains/domains";
@@ -15,6 +16,7 @@ import type { Tree } from "../../tree/tree.js";
 
 export function constant(tree: mut<Tree>, program: Program, id: ConstantId): Id<Expression> | null {
     const row = program.rows.constants.at(id);
+    if (is<CallableConstant>(row)) return tree.expressions.add(plain(program, row));
     if (is<AggregateConstant>(row)) return aggregate(tree, program, row);
     if (is<FilledConstant>(row)) return zeros(tree, program, row.type, row);
     if (is<TextConstant>(row)) return tree.expressions.add(new TextValue(row.value, true));

@@ -1,5 +1,6 @@
 import { decimal } from "../platform/format.js";
-import type { mut } from "@platform/core";
+import type { Arrow } from "../tree/item.js";
+import type { mut, uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 import type { Writer } from "./writer.js";
@@ -33,4 +34,17 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         printType(out, tree, tree.types.at(second));
     }
     if (generic) out.text(">");
+}
+
+export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    out.text("pub type ");
+    out.text(row.name);
+    out.text(" = tsonic_runtime::function::Function<unsafe fn(*mut ()");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        out.text(", ");
+        printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
+    }
+    out.text(") -> Result<");
+    printType(out, tree, row.result);
+    out.text(", tsonic_runtime::Failure>>;");
 }
