@@ -17,11 +17,11 @@ When a shared rule rejects a use, keep its finding. Do not turn it into a
 Rust diagnostic. A valid program outside the platform's capabilities
 needs a precise [refusal](HLD.md#5-limits-and-refusals).
 
-The shared chapters on [values](https://github.com/tsoniclang/tsonic/blob/gpu/spec/current/VALUES.md),
-[generics](https://github.com/tsoniclang/tsonic/blob/gpu/spec/current/GENERICS.md),
-[ownership](https://github.com/tsoniclang/tsonic/blob/gpu/spec/current/OWNERSHIP.md),
-[resources](https://github.com/tsoniclang/tsonic/blob/gpu/spec/current/RESOURCES.md)
-and [native boundaries](https://github.com/tsoniclang/tsonic/blob/gpu/spec/current/BOUNDARIES.md)
+The shared chapters on [values](https://github.com/tsoniclang/tsonic/blob/main/spec/current/VALUES.md),
+[generics](https://github.com/tsoniclang/tsonic/blob/main/spec/current/GENERICS.md),
+[ownership](https://github.com/tsoniclang/tsonic/blob/main/spec/current/OWNERSHIP.md),
+[resources](https://github.com/tsoniclang/tsonic/blob/main/spec/current/RESOURCES.md)
+and [native boundaries](https://github.com/tsoniclang/tsonic/blob/main/spec/current/BOUNDARIES.md)
 apply together. The testing obligations include both positive executions
 and deliberately rejected programs. Use the shared study for background.
 A measured prototype cannot override a rule.
@@ -33,14 +33,15 @@ refer to the following files.
 
 | Part | Rust design |
 | --- | --- |
-| 1 | [Output, naming, selection and files](lld/01-output.md) |
-| 2 | [Values and representations](lld/02-values.md) |
+| 1 | [Output](lld/01-output.md) |
+| 2 | [Values](lld/02-values.md) |
 | 3 | [Loans and releases](lld/03-loans-and-releases.md) |
-| 4 | [Operations, functions and control](lld/04-functions.md) |
-| 5 | [Suspension, tasks and threads](lld/05-tasks-and-threads.md) |
-| 6 | [Descriptions and native calls](lld/06-libraries.md) |
-| 7 | [Command and packages](lld/07-command.md) |
-| 8 | [Tests and evidence](lld/08-tests.md) |
+| 4 | [Functions](lld/04-functions.md) |
+| 5 | [Tasks, sequences and threads](lld/05-tasks-and-threads.md) |
+| 6 | [Libraries](lld/06-libraries.md) |
+| 7 | [Command](lld/07-command.md) |
+| 8 | [Tests](lld/08-tests.md) |
+| 9 | [GPU support](lld/09-kernels.md) |
 
 | Shared part | What the shared compiler settles | Rust owner and required outcome |
 | --- | --- | --- |
@@ -69,7 +70,7 @@ refer to the following files.
 | 22 AST | Compile-time reflection, quotation identity, references and use restrictions. | 4 §3. AST values and quotation parameters never cross the runtime boundary. Emit resulting constants and remaining arguments in order. |
 | 23 Code | Parse, scope, check, type references, identity, generated function and source location. | 1 §6 and 4 §3. Use that ordinary instance. No Rust parser for Tsonic, runtime compiler or interpretation. |
 | 24 Native targets | Reach, caller and escape proofs, task makers, live slots, shared owners, cleanup, Unicode, interface requirements, supply and refusal shape. | 1 §§3,7–8 and 3 §§5–9. Preserve facts in layouts and access paths. Use one link per external id and the first refusal at the responsible site. |
-| 25 Kernels | GPU support | Rust refuses the GPU package at compile time. |
+| 25 Kernels | GPU support | [9](lld/09-kernels.md). Rust refuses the GPU package at compile time. |
 | [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
 | [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
 | [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |

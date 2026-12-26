@@ -2,7 +2,7 @@
 
 npm supplies `@tsonic/node-rust` and `@tsonic/globals-rust` for `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
 
-The crates below are candidates. Versions, licenses, features and functions were read from the crates. None was tried with our loop yet.
+The comparison below records the candidate crates. The providers’ Cargo manifests and the feature table in section 2 identify the selected dependencies.
 
 ## 1. What exists
 
@@ -101,7 +101,7 @@ the JavaScript globals package adds these path dependencies.
 | Both | `sockets`, `tls` | socket2, plus OpenSSL for TLS |
 | Both | `crypto` | OpenSSL and zeroize |
 | Node | `net`, `dgram`, `dns` | TLS for net, sockets for datagrams, sockets and c-ares for DNS |
-| Node | `http`, `https`, `http2` | HTTP includes TLS and httpdate. HTTPS adds crypto. HTTP/2 adds cc. |
+| Node | `http`, `https`, `http2` | HTTP includes TLS and httpdate. HTTPS adds crypto. HTTP/2 uses `cc` to build the packaged nghttp2 1.72.0 sources. Run `npm run prepare:http2` first for a source checkout. |
 | Node | `zlib`, `worker_threads` | libz-sys, brotli and zstd-safe for compression, rustix for workers |
 | Globals | `compression`, `intl` | libz-sys and brotli-decompressor for compression, libloading for Intl |
 | Globals | `fetch`, `websocket` | Both enable url, tls and crypto. Fetch also enables compression. |
@@ -116,7 +116,7 @@ Our loop runs the tasks of a thread and waits for descriptors, times and signals
 
 | Kind of crate | Can our loop drive it? |
 | --- | --- |
-| **without input and output of its own**: it takes bytes and gives bytes (`rustls`, `openssl` with memory buffers, `libnghttp2-sys`, `httparse`, the compression crates) | yes. The native file moves the bytes, and waits with `readable` and `writable`. |
+| **without input and output of its own**: it takes bytes and gives bytes (`rustls`, `openssl` with memory buffers, nghttp2, `httparse`, the compression crates) | yes. The native file moves the bytes, and waits with `readable` and `writable`. |
 | **tells its descriptors and times** (`c-ares`) | yes. Each descriptor and the next time are given to the loop. |
 | **gives a future and wakes it with `Waker`** without a reactor (`h2`, channels) | yes. A task of ours has a `Waker` that works from every thread. |
 | **needs the reactor of `tokio`** (`tokio::net`, `hyper-util` with its feature `tokio`, `hickory-resolver` with its default features, `tokio-rustls` with a socket of `tokio`) | no. It panics without this reactor. It would need a thread of its own with a second loop and copies between the two. |
@@ -156,7 +156,7 @@ No exported name may silently require Linux.
 | digests, keys, signatures, ciphers | OpenSSL ≥ 3.5, 204 names in use | **`openssl` 0.10 with `openssl-sys`** on the OpenSSL of the system. About 24 functions that `openssl-sys` does not declare are declared by the library itself. | `ring` and `aws-lc-rs` have no DSA, no Diffie-Hellman with own groups, few old digests and ciphers, and not all forms of keys that `node:crypto` reads and writes. The crates of RustCrypto would be about twenty dependencies, each with its own form. |
 | TLS | OpenSSL | **`openssl`**, as the crypto part needs it already. `Ssl` with a memory `BIO`, and the bytes by our socket. | `rustls` 0.23 is built for a loop of one's own and has TLS 1.2 and 1.3, which are the versions that we offer. But `node:tls` has names of ciphers and curves, PFX files, PSK, tickets and certificates in the form of OpenSSL, and the list of the differences would be long. For `js:fetch` alone it would be enough. One library for both is less. |
 | HTTP/1 | in Tsonic | **the same files** | `hyper` has its own rules for bodies, reuse and errors, and the clients compare ours with Node |
-| HTTP/2 | nghttp2 ≥ 1.69 | **`libnghttp2-sys`**, which has nghttp2 1.68.1 as C sources and declares all 29 functions that the Mojo files use | `h2` can be driven by our loop: it needs only the traits `AsyncRead` and `AsyncWrite` of `tokio`, no reactor. But it has no frames for ALTSVC and ORIGIN and no settings beyond the known ones, and it keeps streams and sessions in its own form, while `node:http2` shows their states. |
+| HTTP/2 | nghttp2 ≥ 1.69 | **nghttp2 1.72.0** built from the packaged C sources | `h2` can be driven by our loop: it needs only the traits `AsyncRead` and `AsyncWrite` of `tokio`, no reactor. But it has no frames for ALTSVC and ORIGIN and no settings beyond the known ones, and it keeps streams and sessions in its own form, while `node:http2` shows their states. |
 | resolver | c-ares ≥ 1.34 | **`c-ares`** 13, which finds the library of the system or builds its own copy. It has a callback for each descriptor. | `hickory-proto` reads and writes messages without input and output. Servers, repetition, TCP after a cut answer and the settings of the system would have to be written. `hickory-resolver` brings `tokio`. |
 | zlib | libz | **`libz-sys`** | `flate2` does not give the strategy and the level of memory, which are options of `node:zlib`. `libz-rs-sys` has the functions of libz written in Rust and could take the place of `libz-sys` without other changes. |
 | Brotli | libbrotli | **`brotli`**, written in Rust, with streams and parameters | |
@@ -167,7 +167,7 @@ No exported name may silently require Linux.
 **What has to be tried first**, in this order, because it could change a choice:
 
 1. `openssl` with a memory `BIO` on our loop: a handshake, a large body in both directions, and a close while a task waits.
-2. The reason for nghttp2 1.69 on Mojo. The crate has 1.68.1. If a function or a correction of 1.69 is needed, the library has to declare the functions itself and use the nghttp2 of the system.
+2. Build the packaged nghttp2 sources with `build.rs` and compare the shared HTTP/2 clients on both hosts.
 3. `c-ares`: its callback and `ares_process_fd` with descriptors of our poller, and closing a query.
 4. The time to build with all features. OpenSSL is taken from the system, the C sources of nghttp2, zstd and c-ares are compiled.
 
@@ -211,7 +211,7 @@ No exported name may silently require Linux.
 | `crypto` | 658 | 1 | 1,666 | as it is; 70 external functions, handles may change | `openssl` |
 | `tls`, `https` | 1,254 | 2 | 272 | as it is | `openssl` |
 | `http` | 2,302 | 2 | 89 | as it is | the clock and the pool of connections |
-| `http2` | 1,830 | 1 | 455 | as it is | `libnghttp2-sys` |
+| `http2` | 1,830 | 1 | 455 | as it is | nghttp2 from source |
 | `zlib` | 663 | 1 | 515 | as it is | `libz-sys`, `brotli`, `zstd-safe` |
 
 Rust needs less text than Mojo for files, processes, handles and lists of bytes, and about the same for TLS, keys and ICU. We expect 12,000 to 15,000 lines for the native part of both, the shared files counted once.

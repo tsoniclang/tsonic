@@ -29,7 +29,7 @@ for each mode. A passing default run alone cannot establish full coverage.
 | `support/client.mjs` | building and running a client of an installed library, section 8 | the clients |
 | `support/command.mjs` | the command, built once, and packages that it builds | |
 | `support/emission.mjs` | every accepted case with its outputs, or why there is none | Rust |
-| `support/handbook.mjs` | examples of the handbook on this target | the examples |
+| Shared `scripts/handbook.mjs` | examples of the handbook on this target | the examples |
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
 | `support/miri.mjs` | runs a program in Miri with one of its models | |
@@ -183,7 +183,7 @@ Every build and every program runs with a limit for memory (8 GB), without swap,
 
 ## 9. Handbook examples
 
-The shared compiler owns the handbook. Its checker with `--target=rust` calls `test/support/handbook.mjs`, which builds many examples as one crate as in section 3, and a program that prints or has its own commands in a folder of its own.
+The shared compiler owns the handbook. Run `scripts/handbook.mjs --target=rust`. Its `scripts/handbook-native.mjs` driver uses the selected Rust command and Cargo to build the clients.
 
 ## 10. Combinations and lifetimes
 

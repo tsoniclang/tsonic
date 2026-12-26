@@ -36,13 +36,22 @@ belong to their libraries.
 
 **Build boundary.** The user sets up Cargo and owns Cargo.toml. Tsonic build writes target files, prints the next command and stops. The user invokes Cargo to fetch, compile, run or publish. Tsonic forwards no options and may invoke platform tools only to inspect imported types.
 
-**Installation.** [Part 7](lld/07-command.md#distribution) describes the shared `tsonic` launcher and the planned `@tsonic/rust` backend on npm. The launcher runs the native command for `targets: ["rust"]`. Node 26.13.1 on Linux x64 builds the initial compiler. The finished native binary and its output run without Node. npm installs all Tsonic libraries. Cargo builds the output and resolves the Rust runtime and native dependencies. A Tsonic package with native Rust code also supplies a crate referenced by path from the project manifest.
+**Installation.** [Part 7](lld/07-command.md#distribution) describes the shared `tsonic` launcher and the `@tsonic/rust` backend on npm. The launcher runs the native command for `targets: ["rust"]`. Node 26.13.1 on Linux x64 builds the initial compiler. The finished native binary and its output run without Node. npm installs all Tsonic libraries. Cargo builds the output and resolves the Rust runtime and native dependencies. A Tsonic package with native Rust code also supplies a crate referenced by path from the project manifest.
 
 **Version.** Rust 1.98.1, edition 2024. Rust promises that a later stable compiler accepts the same source, so the output is built with this version or a later one. The tests run with the pinned version. The reader of crates depends on the number of a format that changes ([part 6](lld/06-libraries.md#3-reading)), so it accepts only the versions that it knows. The output uses no unstable feature. It is a part of the crate of the user and so has the edition of their manifest. Another edition than 2024 is refused with RUST_VERSION before anything is written: the editions differ in when a temporary value ends, and the output has one form. Only signature inspection needs an unstable option. On a cache miss Rustdoc can run build scripts and procedural macros even during `check`. The backend starts no tool in a program without Rust imports or native files.
 
 The language is described in the [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/README.md) of the shared compiler. "Part 14 of the specification" is its low-level design with this number, and "part 4" alone is a part of this design. Ids such as R9 are rows of the [measurements](measurements.md).
 
 ## 2. From Program to the native program
+
+The Rust backend borrows [rows and layouts](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/00-core-and-program.md#7-program)
+from `Program`. A [`Kind`](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/01-source-to-signatures.md#6-types)
+identifies a position in the shared type vocabulary. Use its queries for
+numeric domains and library families.
+
+Native callers use the [selected functions and public types](lld/01-output.md#6-names)
+through the library root and its `types` module. The [library reader](lld/06-libraries.md)
+reuses cached rustdoc results for unchanged Cargo inputs.
 
     Program -> exports and reach -> links -> layout -> names -> emit -> tree -> printer -> modules of Rust -> cargo build -> program
 
@@ -58,7 +67,7 @@ The language is described in the [specification](https://github.com/tsoniclang/t
 | reading crates | `libraries` | descriptions and links | [6](lld/06-libraries.md) |
 | the command line | `command` | | [7](lld/07-command.md) |
 
-The [tests](lld/08-tests.md) are part 8.
+The [tests](lld/08-tests.md) are part 8. [Part 9](lld/09-kernels.md) covers refusal of a GPU import.
 
     export function half(a: mut<int32>): int32 {        pub fn half(a: &mut i32) -> i32 {
         a = a / 2;                                           *a = *a / 2;
@@ -166,13 +175,17 @@ A refusal has a code, a reason, a remedy and, where a source caused it, a site. 
 | signatures of a crate can be read only with an unstable option (R18) | `RUSTC_BOOTSTRAP=1` for this one reading. A Rust whose format is not known is refused with RUST_VERSION if the program imports a crate. |
 | macros have no signature | they are left out of descriptions |
 
-The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. Linux ARM64 is next. The measurements cover Linux x64 prototypes only. Neither host has a completed backend yet.
+The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. Linux ARM64 is next. The prototype measurements cover Linux x64 only. Each host requires its own release checks.
 
 ## 6. State
 
 The backend is in development. The shared compiler resolves `Promise<T>` to `Task<T>`. The same Rust representation and closing rules apply.
 A [background call](lld/05-tasks-and-threads.md) transfers its task to the thread's loop.
 A named task that needs closing must run its finalizers before the future is dropped. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) lists the remaining implementation and verification steps, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
+
+The [worker provider](https://github.com/tsoniclang/node-rust/blob/main/docs/HLD.md#workers)
+transfers a port with its unread input, queued writes and attached descriptors.
+On macOS it holds the descriptors until the receipt pipe reaches EOF.
 
 ## 7. Target access
 

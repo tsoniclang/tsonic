@@ -339,7 +339,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         client.mjs            clients of installed libraries (not written yet)
         command.mjs           the command, built once (not written yet)
         emission.mjs          every accepted case with its output
-        handbook.mjs          examples of the handbook (not written yet)
         heap.rs               the allocator that counts
         join.mjs              many cases as one crate
         miri.mjs              runs in Miri
@@ -443,18 +442,18 @@ One `Tree` for each output module: rows that refer to each other by position, li
 
 ## 6. Names
 
-This section specifies the planned public layout. Section 9 records the current numeric names.
+[Section 9](#9-files-of-a-build) defines the public names and the
+private names of generated files. A caller uses `library::weigh` for the
+selected function `weigh` and `library::types::Row` for its public
+record type `Row`. For an ordinary record with a field `grams`, the
+caller can use `Row::new(41)` and read `*row.get_grams()`. A class
+with an invariant comes from an exported function. Its fields remain
+private. Keep numeric module and instance positions inside the crate.
 
-- **The spelling of the program stays.** A function `makeValue` is `makeValue` in Rust.
-- **Reserved words** are written `r#type`. These are the words that Rust uses and those that it keeps for later, `gen` among them. `crate`, `self`, `Self` and `super` cannot be written so and get a `_` at their end. A name of TypeScript with `$` has `_S_` in its place, because no identifier of Rust has this character.
-- A name that is taken gets a number: `value_1`. An overloaded function gets one after the first, because Rust has no overloads. A closed instance of a generic function is a function of its own: `first`, `first_1`.
-- **Methods, constructors, static functions and constants of a class** are in its impl block, so their names are apart from those of the module: `Math::PI`, `Circle::area`. A constructor is `Circle::new`, and a second one `Circle::new_1`. A field and a method can have the same name in Rust.
-- **Names of Rust.** A name of the program can hide one of the prelude, such as `Vec` or `Option`. Generated code then writes the full path, `::std::vec::Vec`, in this module.
-- **Between modules.** `selection/names` gives every function and constant of a module its name before any module is written. The printer gives the definition exactly this name and moves everything else out of its way.
-- **A function without a name in the source**, such as one made by `code`, gets the name of the function that contains it, with a number.
-- **Records, unions and function types** have no name in the source. They are in `tsonic_types.rs` ([section 9](#9-files-of-a-build)): `Record_1`, `Union_1`, `Union_1_Loan`, `Function_1`, numbered in the order of `types()`. A comment above each has its type as the source writes it.
-- **Modules** stand side by side in the crate. The name of one is that of its package and its path with `_` between them: `src/text/shared.ts` of the package `app` is `app_text_shared`. **Reason:** Rust has one name for a file `text.rs` and a folder `text`, whose names could then collide with those of the classes. The files keep their folders. If two modules get the same name, because the packages are called `a_b` and `a` or because two versions of one package are in the program, the later one gets a number, and so does its folder.
-- **The module of the language**, which has `Indexed` and has an empty path in `Program`, is `tsonic_language`.
+Write a Rust keyword as a raw identifier, for example `r#type`. Encode
+`crate`, `self`, `Self`, `super`, `_`, invalid identifiers and names with
+the reserved prefix `ts0_` as `ts0_` followed by the decimal Unicode
+scalar values, each ending in an underscore.
 
 ## 7. Runtime
 
@@ -540,7 +539,7 @@ Every step before `emit` is finished for the whole program first. If one of them
       main.rs or lib.rs               the attributes of the crate, its modules, the start or exports
       manifest.json                   versions, files, exports and package identities
       tsonic_types.rs                 records, unions and function types, only if there are any
-      tsonic_program/<package>/<path>.rs     one file for each module of the program
+      tsonic_program/m<module-id>.rs  one file for each module of the program
 
 Generated modules use `tsonic_program/m<module-id>.rs`, functions `f<instance-id>` and the authored function name at the library root. The manifest records aliases and source names. The in-memory export also carries printed input types for test clients. Qualify colliding function names by module path. Numeric identifiers remain private to one emission. Keep `tsonic_types` private. Keep generated types under `types` to isolate their names from entry functions, native modules and the prelude. Expose only types reached from selected signatures. Qualify colliding names by module path. Use Rust raw identifiers for keywords. Use exported type aliases in source order. Expose sequences as aliases of the synchronous or asynchronous runtime type. Anonymous records, unions, sequences and function types take the shared structural code (eight characters, extended on collision). Record name, kind, parts and origin in the manifest. A class is opaque and comes from exported functions. An interface exposes its trait. Give ordinary records a field constructor and named read accessors. Keep storage private and preserve the adapter for every loan and planned release. Never construct raw loan storage through a safe public method.
 

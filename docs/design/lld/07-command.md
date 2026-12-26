@@ -2,6 +2,10 @@
 
 What `tsonic-rust` adds to the command line of the shared compiler. [Part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md) of the specification has the commands, the messages, the rounds in which sources are found, the rules for the output folder and the interface `Target`. The rules for packages are in [part 13](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md).
 
+Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
+Its single ordered set includes every installation path and the resolved
+package folder, even when several paths identify the same installation.
+
 ## 1. Files
 
 | File | Owns | Excludes |
