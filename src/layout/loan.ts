@@ -6,6 +6,7 @@ import type { Slot } from "@core/storage/slot";
 import type { Reference } from "../tree/expression.js";
 import { Type } from "../tree/type.js";
 import { kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
+import { scalarName } from "./shape.js";
 import { tagged } from "./union.js";
 
 export function loan(program: Program, id: TypeId, read: boolean): boolean {
@@ -16,14 +17,14 @@ export function loan(program: Program, id: TypeId, read: boolean): boolean {
 // to the temporary descriptor would outlive the callee's activation.
 export function carried(program: Program, type: TypeId, read: boolean): boolean {
     const kind = program.types.kind(type);
-    return kind.same(kindSlice) || (read && (kind.same(kindCallable) || kind.same(kindInterface)));
+    return kind.same(kindSlice) || (read && (kind.same(kindCallable) || kind.same(kindInterface) || scalarName(kind) !== null));
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean): Type {
     if (read && type.union) return new Type("UnionLoan");
     let result = type;
     result.borrowed = read && type.keyword === "Binding";
-    result.address = !result.borrowed && !type.view && !ownedResult;
+    result.address = !(read && type.scalar) && !result.borrowed && !type.view && !ownedResult;
     return result;
 }
 

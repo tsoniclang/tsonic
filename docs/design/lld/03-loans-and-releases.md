@@ -79,7 +79,15 @@ Materialize an owner only on a checked copy. A move between retained
 unions consumes the source once before selecting the destination arm.
 Lent constants share the same stable cells as projected module constants.
 
-A lent union uses an arm descriptor and the actual payload address. A lent
+A read of a Boolean or numeric scalar has no observable identity. Keep
+formal in parameters, but carry the scalar itself through local read slots,
+results, captures and read fields. Mutable loans still name the actual
+place. When widening one such scalar, save its bits in the address word
+of the arm descriptor. A scalar projection reads either those bits or the
+scalar at the stable payload address of an entire lent union. No reference
+to a returned temporary crosses a call.
+
+Other lent arms use an arm descriptor and the actual payload address. A lent
 interface or callable arm also carries its dispatch id. A slice additionally
 has a count. A whole mutable union loan instead points at the tag and
 payload storage together. Mutable narrowing inside an arm names that

@@ -46,7 +46,10 @@ export function widenValue(shapes: Shapes, rows: BodyRows, operation: Widen): As
     if (access.read()) {
         if (!is<Reference>(source)) return null;
         if (tagged(program, operation.to)) {
-            if (!tagged(program, operation.from)) source.arm = armTag(program, operation.from);
+            if (!tagged(program, operation.from)) {
+                source.arm = armTag(program, operation.from);
+                source.scalarArm = armType(shapes, operation.from).scalar;
+            }
             else if (source.constant) source.lend = true;
             return new Assign(operation.result.position, move(source));
         }
@@ -57,7 +60,7 @@ export function widenValue(shapes: Shapes, rows: BodyRows, operation: Widen): As
             source.fields.add(new Member("a", armTag(program, operation.to)));
         } else source.fields.add(projection(arm));
         let narrow = new Assign(operation.result.position, move(source));
-        narrow.bind = arm.keyword !== "Binding";
+        narrow.bind = !arm.scalar && arm.keyword !== "Binding";
         return move(narrow);
     }
     if (!access.owned()) return null;

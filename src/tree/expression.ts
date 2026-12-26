@@ -20,6 +20,7 @@ export class Member implements ImplicitlyCopyable {
 export class Reference {
     descriptor: boolean;
     lend: boolean;
+    scalarArm: boolean;
     arm: uint32 | null;
     materialize: uint32 | null;
     constant: boolean;
@@ -29,7 +30,7 @@ export class Reference {
     address: boolean;
     take: boolean;
     retain: boolean;
-    constructor(slot: uint32) { this.descriptor = false; this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.borrowed = false;
+    constructor(slot: uint32) { this.descriptor = false; this.scalarArm = false; this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.borrowed = false;
         this.address = false; this.take = false; this.retain = false; }
 }
 

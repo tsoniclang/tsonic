@@ -22,7 +22,7 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
         const body = program.rows.closures.at(row.body).code.body.captures;
         const input = program.rows.closures.at(row.body).code.body.rows.pool.at<Slot>(body, i);
         const field = program.rows.closures.at(row.body).code.body.rows.slots.at(input);
-        const byValue = field.content.read() && slot.type.keyword === "Binding";
+        const byValue = field.content.read() && (slot.type.scalar || slot.type.keyword === "Binding");
         const loan = !byValue && !field.content.owned() && !slot.type.view && slot.type.keyword !== "UnionLoan";
         closure.captures.add(new CaptureValue(source, loan, field.content.owned() && slot.type.storage()));
     }

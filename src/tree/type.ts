@@ -4,6 +4,7 @@ export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
     runner: string;
     item: string;
+    scalar: boolean;
     union: boolean;
     block: boolean;
     inlineStorage: string;
@@ -40,6 +41,7 @@ export class Type implements ImplicitlyCopyable {
         this.textKey = false;
         this.retained = false;
         this.moveOnly = false;
+        this.scalar = false;
         this.union = false;
         this.block = false;
         this.inlineStorage = "";

@@ -11,7 +11,23 @@ import { opaqueValue, fieldAt, ownStruct, inlineCount, nativeHandle, platformOwn
 import { className } from "../layout/platform.js";
 import { produces, kindList, kindUInt8, kindError, kindString, kindSlice } from "@types/domains/domains";
 import { unmanaged, arrayArguments, argumentsOf, bufferResult, range, direct } from "./generic.js";
-import { mutableFields, outcome, passage } from "./arguments.js";
+import { transport, mutableFields, outcome, passage } from "./arguments.js";
+
+// The verifier has already proved the lifetime and effect of every
+// origin. Require a published source before erasing the read to its bits.
+function scalarLoan(program: Program, row: External): boolean {
+    const sig = row.signature;
+    if (!sig.content.read()) return false;
+    const scalar = transport(program, sig.result);
+    if (scalar === null || !scalar.scalar) return false;
+    const origins = program.types.binding(sig.origins);
+    const offset: uint32 = sig.receiver ? 1 : 0;
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const input = origins.at(i).parameter;
+        if (input === null ? !sig.receiver : input + offset >= sig.inputs.count) return false;
+    }
+    return origins.count() !== 0;
+}
 
 export function plainAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
     if (!link.supported) return null;
@@ -28,7 +44,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     const generic = width !== null || row.application.actuals.count !== 0 ||
         (owner !== null && program.types.argumentCount(owner) !== 0);
     const textLoan = method && owner !== null && platformOwner(program, owner) && sig.content.read() && program.types.kind(sig.result).same(kindString);
-    if (!sig.content.owned() && !textLoan && !(generic && program.types.kind(sig.result).same(kindSlice))) return null;
+    if (!sig.content.owned() && !textLoan && !scalarLoan(program, row) && !(generic && program.types.kind(sig.result).same(kindSlice))) return null;
     let args = argumentsOf(program, layout, row);
     if (args === null) return null;
     const element = owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1 ?

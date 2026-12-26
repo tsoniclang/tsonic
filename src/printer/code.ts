@@ -51,7 +51,7 @@ function reference(symbols: Symbols, value: Reference): string {
         }
         const type = member.armType;
         if (member.name === "payload" && type !== null) {
-            name += type.keyword === "Binding" ? ".Bound" : `.As<${typeName(type)}>()`;
+            name += type.keyword === "Binding" ? ".Bound" : type.scalar ? `.Read<${typeName(type)}>()` : `.As<${typeName(type)}>()`;
             continue;
         }
         const index = member.index;
@@ -74,6 +74,7 @@ function reference(symbols: Symbols, value: Reference): string {
         if (position !== null) name += `${position}`;
     }
     const arm = value.arm;
+    if (arm !== null && value.scalarArm) return `UnionLoan.Scalar(${arm}U, ${name})`;
     if (arm !== null) return `UnionLoan.Of(${arm}U, in ${name})`;
     if (value.lend) return `UnionLoan.Of(${name}.Tag, in ${name}.Data)`;
     const materialize = value.materialize;

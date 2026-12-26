@@ -197,7 +197,7 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
         const part = item.fields[i];
         if (!part.copyMethod()) continue;
         reachesTail = true;
-        const source = loan ? `loan.As<${typeName(part)}>()` : `Data.a${arm}`;
+        const source = loan ? (part.scalar ? `loan.Read<${typeName(part)}>()` : `loan.As<${typeName(part)}>()`) : `Data.a${arm}`;
         const copy = part.storage() ? ".Copy()" : "";
         lines.add(`            case ${arm}U: result.Data.a${arm} = ${source}${copy}; break;`);
     }

@@ -39,7 +39,8 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
         return value;
     }
     if (kind.same(kindBFloat16)) {
-        const type = new Type("BFloat");
+        let type = new Type("BFloat");
+        type.scalar = true;
         return new Transport(type, type, 0, "float");
     }
     if (kind.same(kindUnknown)) {
@@ -276,7 +277,7 @@ class Forms {
                     this.issue = this.error(program, field.type, "Export an owned field or a scalar read.");
                     return false;
                 }
-                part.mode = "loan";
+                if (!part.type.scalar) part.mode = "loan";
                 slotCopy.exportOnly = true;
             }
             if (part.exportOnly) slotCopy.exportOnly = true;

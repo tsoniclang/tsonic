@@ -8,9 +8,7 @@ rule. [Our packages](../../libraries.md) use this same interface.
 
 ## 1. Native files
 
-A local operation needs three files.
-
-`src/text/render.ts`
+A local operation needs three files. The declaration is `src/text/render.ts`.
 
     export declare function width(value: string): uint32;
 
@@ -568,6 +566,8 @@ uses the ordinary array conversion, including methods of native owners.
 
 ## Synchronous span inputs
 
+For a native read result with verified input origins, receive a supported
+Boolean or numeric scalar by value and use the scalar read rule of part 3.
 For a read loan of text or a byte list, allow a native source signature
 to choose `ReadOnlySpan<char>` or `ReadOnlySpan<byte>` when the operation
 is synchronous, the parameter has `escapes: "no"` and it is not retained.

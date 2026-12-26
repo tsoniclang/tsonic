@@ -22,7 +22,8 @@ export function converted(input: Transport, name: string): string {
     if (input.type.view && input.conversion === "TextArrays") return `TextArrays.Export(${name})`;
     if (input.type.view) return `${name}.${input.conversion}()`;
     if (input.armIndex === 0) return keyword === "Text" ? `Text.Export(${name})` : input.conversion + name;
-    const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
+    const read = input.scalar.scalar ? "Read" : "As";
+    const arm = input.type.keyword === "UnionLoan" ? `${name}.${read}<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
     if (input.scalar.block) return `(${name}.Tag == 0 ? null : ${input.conversion}.Export(${arm}))`;
     if (keyword === "Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
     if (keyword === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;

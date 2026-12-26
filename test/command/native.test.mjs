@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 
 function invoke(cwd, action, status) {
@@ -35,4 +35,27 @@ export function main(): void {
     assert.match(types, /global::stamp\.Stamp/);
     supplier("public struct Stamp { public string Name; }");
     assert.match(invoke(cwd, "check", 1), /stamp\.ts:1:.*CSHARP_LINK.*unmanaged struct/);
+});
+
+test("a provider scalar read keeps its verified origin through forwarding", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "native scalar "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/Loan.ts"), "export declare function id(x: int32): borrow<int32, x>;");
+    writeFileSync(join(cwd,"src/Loan.rules.json"), JSON.stringify({
+        id: { thread: "any", requires: "nothing", fails: false, inputs: [{ escapes: "result" }] }
+    }));
+    writeFileSync(join(cwd,"src/Loan.cs"), "public static class Loan { public static int id(int x) => x; }");
+    writeFileSync(join(cwd,"src/main.ts"), `import { id } from "./Loan";
+function forward(x: int32): borrow<int32, x> { return id(x); }
+export function main(): void {
+    const x: int32 = 42;
+    if (forward(x) !== x) throw new Error("wrong read");
+}`);
+    invoke(cwd, "build", 0);
+    const adapter = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const report = execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000,encoding:"utf8"});
+    assert.doesNotMatch(report,/warning [A-Z]+[0-9]+/);
+    assert.match(adapter, /static int N[0-9]+\(/);
+    assert.doesNotMatch(adapter, /Address\.Of\(in .*\.id\(/);
 });
