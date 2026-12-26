@@ -57,6 +57,10 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 
 The Tsonic build writes `start.mojo`, generated modules, `tsonic_runtime` and `manifest.json`. The next command, printed by the build, names the import directory with `-I` and the executable with `-o`. Run it from the project folder while the [native files](libraries.md) are still there. Running `app` needs no Node installation. Keep any shared libraries used by the program available at run time.
 
+## Distribute the executable
+
+An executable built with Mojo includes or depends on runtime files from Modular. When you distribute it, follow [Modular’s terms](https://www.modular.com/legal/max-license) and include a readable copy of the terms that came with your installed version of Mojo.
+
 ## Change the settings
 
 To put the generated files in `build/native`, use these settings. Use that path in both places in the `mojo build` line. The executable can live outside the generated directory.
