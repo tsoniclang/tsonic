@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { commandPackage } from "../../scripts/command-package.mjs";
-import { manifest, roots, version } from "../../libraries/tool.mjs";
+import { application, documentation, manifest, roots, version } from "../../libraries/tool.mjs";
 
 function fields(toml) {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-manifest-"));
@@ -341,4 +341,28 @@ test("native Text distinguishes a shared read from a consumed handle", async () 
     write("src/main.ts", 'import { put } from "./path"; export function main(): void { put("old", "new"); }');
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
+});
+
+test("fresh Rustdoc output shares Cargo intermediates only within the same graph", () => {
+    const folder = mkdtempSync(join(tmpdir(), "rustdoc reuse "));
+    const write = project(folder);
+    write("math/build.rs", "fn main() {}");
+    const build = join(folder, "target/tsonic/read/build");
+    const inspect = () => {
+        const result = documentation(folder, "calc");
+        assert.equal(result[0], "");
+        return result;
+    };
+    assert.ok(inspect().includes("twice"));
+    const initial = readdirSync(build);
+    assert.equal(initial.length, 1);
+    assert.ok(inspect().includes("twice"));
+    write("src/helper.rs", "pub fn direct(n: i32) -> i32 { calc::twice(n) }");
+    const probe = application(folder, ["helper", "src/helper.rs"]);
+    assert.equal(probe[0], "");
+    assert.ok(probe.includes("direct"));
+    assert.deepEqual(readdirSync(build), initial);
+    write("math/src/lib.rs", "pub fn changed() {}");
+    assert.ok(inspect().includes("changed"));
+    assert.equal(readdirSync(build).length, 2);
 });

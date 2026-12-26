@@ -265,6 +265,23 @@ fn hashes(files: &[PathBuf]) -> Checked<Vec<String>> {
     files.iter().map(|file| Ok(digest(fs::read(file)?))).collect()
 }
 
+// Keep the documentation itself local to this invocation. Cargo owns
+// freshness and locking for the intermediates below the graph directory.
+fn intermediates(root: &Path, graph: &Json, compiler: &str, triple: &str) -> Checked<String> {
+    let mut files = Sources::default();
+    for pkg in array(&graph["packages"])? {
+        if !pkg["source"].is_null() { continue; }
+        let dir = Path::new(string(&pkg["manifest_path"])?).parent().ok_or("Missing package directory")?;
+        if dir != root { files.directory(dir)?; }
+    }
+    let lock = Path::new(string(&graph["workspace_root"])?).join("Cargo.lock");
+    let key = (compiler, triple, digest(fs::read(lock)?), &graph["resolve"], files.entries);
+    let dir = root.join("target/tsonic/read/build").join(digest(serde_json::to_vec(&key)?));
+    let location = path(&dir)?;
+    if location.contains(['{', '}']) { return Ok(String::new()); }
+    Ok(format!("build.build-dir={}", serde_json::to_string(location)?))
+}
+
 pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
@@ -298,8 +315,11 @@ pub fn application(folder: &str, modules: &Vec<Text>) -> Vec<Text> {
         if dependencies(&metadata(work, &triple)?, work)? != dependencies(&graph, &root)? {
             return Err("Native probe does not reproduce the locked dependency graph".into());
         }
-        run(work, "cargo", &["rustdoc", "--lib", "--locked", "--offline", "--target", &triple,
-            "--target-dir", path(work)?, "--", "-Z", "unstable-options", "--output-format", "json"], true)?;
+        let config = intermediates(&root, &graph, &compiler, &triple)?;
+        let mut args = vec!["rustdoc", "--lib", "--locked", "--offline", "--target", &triple];
+        if !config.is_empty() { args.extend(["--config", &config]); }
+        args.extend(["--target-dir", path(work)?, "--", "-Z", "unstable-options", "--output-format", "json"]);
+        run(work, "cargo", &args, true)?;
         if hashes(&files)? != before { return Err("Native inputs changed".into()); }
         let data = fs::read_to_string(work.join(&triple).join("doc/tsonic_probe.json"))?;
         let key = digest(json!([compiler, triple, before, lines]).to_string());
@@ -408,6 +428,8 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
         fs::create_dir_all(&base)?;
         let work = tempfile::Builder::new().prefix("inspection-").tempdir_in(&base)?;
         let mut args = vec!["rustdoc", "--locked", "--offline", "--package", id, "--lib"];
+        let config = intermediates(root, &graph, compiler, triple)?;
+        if !config.is_empty() { args.extend(["--config", &config]); }
         let enabled = features.join(",");
         if array(&graph["workspace_members"])?.contains(&pkg["id"]) {
             args.push("--no-default-features");

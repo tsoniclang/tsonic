@@ -76,6 +76,15 @@ the user's permissions even during `check`.
   unresolved declaration gives RUST_LINK, an unsupported signature format
   gives RUST_VERSION. Never fall back to an older answer.
 
+Cargo may reuse its own intermediate build products between library inspection
+and the application probe. Set `build.build-dir` under
+`target/tsonic/read/build`, partitioned by compiler, target, lock contents,
+resolved graph and path dependency file contents. Cargo applies its own
+fingerprints and locking within that directory. Each inspection still has
+a fresh `--target-dir` for Rustdoc output. No intermediate grants permission
+to reuse a signature. A project path containing braces bypasses this setting
+because Cargo expands path templates.
+
 For example, the library inspection includes the following arguments.
 
     RUSTC_BOOTSTRAP=1 cargo rustdoc --lib --package <id> --locked --offline --target-dir target/tsonic/read -- -Z unstable-options --output-format json

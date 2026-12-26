@@ -136,6 +136,22 @@ function snapshot(graph, selected, compiler, target) {
     return { key, files: [...state.files.keys()], reusable: state.reusable, checksum };
 }
 
+// Only Cargo's intermediate artifacts are shared. Every inspection still
+// writes Rustdoc JSON to its own empty target directory.
+function intermediates(folder, graph, compiler, target) {
+    const root = realpathSync(folder);
+    const state = { files: new Map(), reusable: true };
+    for (const pkg of graph.packages) {
+        if (pkg.source !== null || dirname(pkg.manifest_path) === root) continue;
+        sources(dirname(pkg.manifest_path), state);
+    }
+    const lock = digest(readFileSync(join(graph.workspace_root, "Cargo.lock")));
+    const graphId = digest(JSON.stringify([compiler, target, lock, graph.resolve, [...state.files]]));
+    const dir = join(root, "target/tsonic/read/build", graphId);
+    if (/[{}]/.test(dir)) return [];
+    return ["--config", "build.build-dir=" + JSON.stringify(dir)];
+}
+
 function inspect(folder, alias, compiler, target) {
     const graph = metadata(folder, target);
     const selected = resolveEdge(graph, folder, alias);
@@ -148,7 +164,7 @@ function inspect(folder, alias, compiler, target) {
     else {
         mkdirSync(base, { recursive: true });
         const work = mkdtempSync(join(base, "inspection-"));
-        run(folder, "cargo", ["rustdoc", "--locked", "--offline", "--package", pkg.id, "--lib",
+        run(folder, "cargo", ["rustdoc", ...intermediates(folder, graph, compiler, target), "--locked", "--offline", "--package", pkg.id, "--lib",
             ...graph.workspace_members.includes(pkg.id) ? featureArgs(features) : [], "--target", target, "--target-dir", work, "--", "-Z", "unstable-options", "--output-format", "json"], true);
         text = readFileSync(join(work, target, "doc", lib.name + ".json"), "utf8");
         const after = snapshot(metadata(folder, target), selected, compiler, target);
@@ -340,7 +356,7 @@ export function application(folder, modules) {
         const probe = metadata(work, target);
         if (JSON.stringify(dependencies(probe, work)) !== JSON.stringify(dependencies(graph, folder)))
             throw Error("Native probe does not reproduce the locked dependency graph");
-        run(work, "cargo", ["rustdoc", "--lib", "--locked", "--offline", "--target", target,
+        run(work, "cargo", ["rustdoc", ...intermediates(folder, graph, compiler, target), "--lib", "--locked", "--offline", "--target", target,
             "--target-dir", work, "--", "-Z", "unstable-options", "--output-format", "json"], true);
         if (files.some((file, i) => digest(readFileSync(file)) !== before[i])) throw Error("Native inputs changed");
         const text = readFileSync(join(work, target, "doc/tsonic_probe.json"), "utf8");
