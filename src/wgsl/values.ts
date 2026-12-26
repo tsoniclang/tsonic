@@ -1,17 +1,20 @@
+import { appendText, createText, finishText } from "../platform/unicode.js";
+import type { Types } from "./types.js";
+import { kindUnion } from "../types/domains/domains.js";
 import { InputSlot, type Slot } from "../core/storage/slot.js";
 import { mutablePassing } from "../types/rows/type-rows.js";
 import type { Verified } from "../core/bodies/verified.js";
 import { concat, decimal } from "./tree.js";
 import { Id } from "../base/identity/id.js";
 import type { BodyRows } from "../core/bodies/body.js";
-import { type Constant, type ConstantId, AbsentConstant, ScalarConstant } from "../core/storage/constant.js";
+import { type Constant, type ConstantId, AbsentConstant, AggregateConstant, FilledConstant, ScalarConstant } from "../core/storage/constant.js";
 import type { ModuleConstantKey } from "../core/storage/key.js";
 import { stepType, ArmStep, ElementStep, FieldStep, type Operand, type PlaceId, TargetStep, type Taken } from "../core/storage/place.js";
 import { type borrow, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { Program } from "../program/rows/program.js";
 import type { TypeId } from "../types/rows/type-rows.js";
-import { literal } from "./numbers.js";
+import { literal, scalar } from "./numbers.js";
 
 export class Address implements ImplicitlyCopyable {
     readonly text: string;
@@ -27,12 +30,14 @@ export function arm(program: Program, union: TypeId, type: TypeId): uint32 | nul
 }
 
 export class Values {
+    readonly types: borrow<Types, types>;
     readonly program: borrow<Program, program>;
     readonly code: borrow<Verified, code>;
     readonly rows: borrow<BodyRows, code>;
     loans: List<Address>;
     flush: List<string>;
-    constructor(program: Program, code: Verified) {
+    constructor(program: Program, code: Verified, types: Types) {
+        this.types = types;
         this.code = code;
         const rows: borrow<BodyRows> = code.body.rows;
         this.program = program;
@@ -51,8 +56,48 @@ export class Values {
     constant(id: ConstantId): string | null {
         const row = this.program.rows.constants.at(id);
         if (is<AbsentConstant>(row)) return "0u";
-        if (!is<ScalarConstant>(row)) return null;
-        return literal(row.value.kind, row.value.bits.low);
+        if (is<ScalarConstant>(row)) {
+            const name = scalar(row.value.kind);
+            if (name === null || (name === "f32" && !this.types.profile.exactFloat)) return null;
+            return literal(row.value.kind, row.value.bits.low);
+        }
+        if (is<FilledConstant>(row)) {
+            const name = this.types.name(row.type);
+            if (name === null) return null;
+            if (row.changes.count === 0) return concat(name, "()");
+            const count = this.program.types.size(this.program.types.extent(row.type));
+            if (count === null || count > this.types.profile.budget) return null;
+            const part = this.types.name(this.program.types.argument(row.type, 0));
+            if (part === null) return null;
+            let args = createText();
+            let next: uint32 = 0;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                let value = concat(part, "()");
+                if (next < row.changes.count) {
+                    const change = this.program.rows.changes.at(this.program.rows.pool.at(row.changes, next));
+                    if (change.position === i) {
+                        const item = this.constant(change.value);
+                        if (item === null) return null;
+                        value = item;
+                        next += 1;
+                    }
+                }
+                if (i !== 0) appendText(args, ", ");
+                appendText(args, value);
+            }
+            return concat(name, concat("(", concat(finishText(args), ")")));
+        }
+        if (!is<AggregateConstant>(row) || this.program.types.kind(row.type).same(kindUnion)) return null;
+        const name = this.types.name(row.type);
+        if (name === null) return null;
+        let args = createText();
+        for (let i: uint32 = 0; i < row.components.count; i += 1) {
+            const value = this.constant(this.program.rows.pool.at(row.components, i));
+            if (value === null) return null;
+            if (i !== 0) appendText(args, ", ");
+            appendText(args, value);
+        }
+        return concat(name, concat("(", concat(finishText(args), ")")));
     }
 
     taken(value: Taken): string | null {
@@ -68,14 +113,21 @@ export class Values {
     place(id: PlaceId): Address | null {
         const path = this.rows.places.at(id);
         const root = path.root;
+        let text = "";
+        let valid = "";
+        let type = path.type;
         if (is<Id<ModuleConstantKey>>(root)) {
-            const item = this.constant(this.program.rows.moduleConstants.at(root).value);
-            return item === null || path.steps.count !== 0 ? null : new Address(item, "");
+            const entry = this.program.rows.moduleConstants.at(root);
+            type = entry.type;
+            const item = this.constant(entry.value);
+            if (item === null) return null;
+            text = item;
+        } else {
+            const base = rowAt(this.loans, root.position);
+            text = base.text;
+            valid = base.valid;
+            type = this.rows.slots.at(root).type;
         }
-        const base = rowAt(this.loans, root.position);
-        let text = base.text;
-        let valid = base.valid;
-        let type = this.rows.slots.at(root).type;
         for (let i: uint32 = 0; i < path.steps.count; i += 1) {
             const step = this.rows.steps.at(this.rows.pool.at(path.steps, i));
             if (is<FieldStep>(step)) text = concat(text, concat(".f", decimal(step.position)));

@@ -147,3 +147,28 @@ export function unary(row: Unary, kind: Kind, value: string): Calculation | null
     const min = width === 32 ? "bitcast<i32>(2147483648u)" : width === 16 ? "-32768i" : "-128i";
     return new Calculation(expression, concat(value, name === "u32" ? " != 0u" : concat(" == ", min)), "overflow");
 }
+
+// Each multiplication is checked at the source width. The final bit needs no square.
+function product(type: string, width: uint32, square: boolean, exact: boolean): string {
+    const left = square ? "base" : "acc";
+    const factor = "base";
+    const wide = concat("(", concat(left, concat(" * ", concat(factor, ")"))));
+    const value = narrow(type, width, wide);
+    const assign = concat(left, concat(" = ", concat(value, ";")));
+    if (!exact) return assign;
+    const bad = width === 32 ? overflow("*", type, left, factor, wide) : concat(value, concat(" != ", wide));
+    return concat("if (", concat(bad, concat(") { failed = true; break; } ", assign)));
+}
+
+export function power(row: Arithmetic, kind: Kind, a: string, b: string): string | null {
+    const type = scalar(kind);
+    if (type === null || type === "f32") return null;
+    const width = bits(kind);
+    const exact = row.policy.same(modeChecked);
+    let text = concat("{ var base = ", concat(a, concat("; var exponent = ", concat(b, "; "))));
+    text = concat(text, concat("var acc = ", concat(type, "(1); var failed = false;")));
+    text = concat(text, "loop { if (exponent == 0u) { break; } if ((exponent & 1u) == 1u) { ");
+    text = concat(text, product(type, width, false, exact));
+    text = concat(text, " } exponent = exponent >> 1u; if (exponent == 0u) { break; } ");
+    return concat(text, concat(product(type, width, true, exact), " }"));
+}

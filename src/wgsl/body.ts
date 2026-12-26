@@ -1,3 +1,4 @@
+import { opPower } from "../syntax/tokens/operators.js";
 import { filled } from "../core/bodies/fillers.js";
 import { kindString } from "../types/domains/domains.js";
 import type { Program } from "../program/rows/program.js";
@@ -23,7 +24,7 @@ import type { KernelLaunch } from "../program/rows/kernels.js";
 import { mutablePassing, ownedPassing } from "../types/rows/type-rows.js";
 import type { Profile } from "./profile.js";
 import { Faults } from "./faults.js";
-import { arithmetic, type Calculation, conversion, unary, relation } from "./numbers.js";
+import { arithmetic, type Calculation, conversion, power, unary, relation } from "./numbers.js";
 import { Expression, Location, Restriction, Tree } from "./tree.js";
 import type { Types } from "./types.js";
 import { Address, arm, Values } from "./values.js";
@@ -126,7 +127,7 @@ export class Routine {
     }
 
     private statements(this: mut<Routine>, code: Verified, types: Types, faults: mut<Faults>): boolean {
-        let values = new Values(types.program, code);
+        let values = new Values(types.program, code, types);
         if (!this.block(code.body.root, values, types, faults)) return false;
         this.tree.line(null, "}");
         return this.tree.failure === null;
@@ -367,6 +368,16 @@ export class Routine {
         if (a === null || b === null) return false;
         if (is<Compare>(op)) {
             this.tree.assign(at, target, new Expression(name, concat(concat(concat(concat(concat(concat("(", a), " "), relation(op.relation)), " "), b), ")")));
+            return true;
+        }
+        if (op.operator.same(opPower)) {
+            const code = power(op, kind, a, b);
+            if (code === null) return false;
+            this.tree.line(at, code);
+            this.tree.line(at, "if (failed) {");
+            faults.note(this.tree, at, "overflow");
+            this.tree.line(at, concat(target, concat(" = ", concat(name, "(); } else {"))));
+            this.tree.line(at, concat(target, " = acc; } }"));
             return true;
         }
         return this.calculate(at, target, name, arithmetic(op, kind, a, b), faults);
