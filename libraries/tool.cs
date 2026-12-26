@@ -3,7 +3,7 @@ using System.IO;
 
 public static class backend_libraries_tool
 {
-    private static readonly string Folder = AppContext.BaseDirectory;
+    private static readonly string Folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "share", "tsonic-csharp"));
 
     public static string runtime()
     {

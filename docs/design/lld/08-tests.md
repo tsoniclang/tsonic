@@ -122,16 +122,16 @@ compiler id, host, exact inputs and per-case result.
 
 The shared `src/platform/catalog.ts` owns exactly eleven declaration
 modules. Use its signatures, forwards, ownership, ids and digests. The
-following planned host files under `platform/` provide the native operations.
+following host files under `platform/` provide the native operations.
 A module with only forwards has no separate implementation. Where an
 operation is already a target runtime primitive, call it directly.
 
 | File | Duty |
 | --- | --- |
-| `core.cs`, `choice.cs`, `list.cs` | Core values, discriminated choices and compiler storage. |
-| `names.cs`, `words.cs` | Compiler name tables, numbered words and their sanctioned operations. |
-| `input.cs`, `utf8.cs`, `strings.cs` | Input bytes, strict decoding under limits and UTF-16 offsets. |
-| `unicode.cs`, `ieee.cs`, `wide.cs` | Unicode and exact floating and wide operations in the catalog. |
+| `core.ts`, `choice.ts`, `list.ts` | Core values, discriminated choices and compiler storage. |
+| `names.ts`, `words.ts` | Compiler name tables, numbered words and their sanctioned operations. |
+| `input.ts`, `utf8.ts`, `strings.ts` | Input bytes, strict decoding under limits and UTF-16 offsets. |
+| `unicode.ts`, `ieee.cs`, `wide.cs` | Unicode and exact floating and wide operations in the catalog. |
 
 Build compiler sources, emitter, command, platform and reader from one
 recorded set of inputs. The shared command also imports `node:fs`, `node:path` and `node:process`.

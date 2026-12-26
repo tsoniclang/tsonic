@@ -344,13 +344,13 @@ this list against the checkout in both directions.
       wide.ts
       words.ts
     scripts/
-      binaries.mjs (not written yet)
+      binaries.mjs
       build.mjs
       command-package.mjs
-      native-command.mjs (not written yet)
+      native-command.mjs
       pattern-data.mjs
       pattern-reader.mjs
-      target.mjs (not written yet)
+      target.mjs
       unicode.mjs
     test/
       architecture/
@@ -360,6 +360,7 @@ this list against the checkout in both directions.
         cases.test.mjs (not written yet)
       command/
         command.test.mjs
+        installation.test.mjs
         contract.test.mjs (not written yet)
       cost/
         Measure.cs

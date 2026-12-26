@@ -168,7 +168,7 @@ errors are launcher errors before Tsonic checks source.
 
 ## 5. Distribution
 
-The shared launcher's platform table selects `@tsonic/csharp-linux-x64`
+The planned shared launcher selection covers `@tsonic/csharp-linux-x64`
 (Linux x64, glibc) or `@tsonic/csharp-darwin-arm64` (macOS, Apple silicon).
 Linux ARM64 is planned. Add it only after host validation and a new row in
 the same table. No Intel macOS package. The package `@tsonic/csharp` names
@@ -190,7 +190,22 @@ emitter and command for a working host compiler. Build the same inputs again
 with this target and publish the command with NativeAOT. The new command
 must reproduce its generated C# sources and diagnostics from the same
 inputs. [Part 8](08-tests.md) defines comparison, packing and installation
-checks. No native binary is claimed to exist here.
+checks. No native binary is claimed to exist here. The local launcher currently
+enables only Linux x64. macOS arm64 requires shared launcher enablement and
+host validation.
+
+Run `node scripts/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
+with an absolute bootstrap entry and the real node provider. This maintainer
+script prepares the reader once, emits into three fresh projects, compares
+the full output trees and invokes the SDK separately for each generation.
+The application command never runs the SDK. The native installation has
+`bin/tsonic-csharp` and `share/tsonic-csharp/{runtime,version}`.
+Use `node scripts/binaries.mjs INSTALL NOTICES FRESH_DIRECTORY` with the
+shared launcher checkout, matching versions, the combined LICENSE and
+NOTICE-dotnet.txt for the linked distribution. The script stages the two
+local archives with the shared release functions. Publication is separate.
+The draft backend version, provider availability and host-specific notices
+are release prerequisites.
 
 ### Editor files in the installation
 

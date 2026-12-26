@@ -268,3 +268,15 @@ no declared fields use Foreign, including nullable returns. Borrowed inputs
 expect a class implementing IDisposable in the local native supplier.
 Owned inputs, member calls and owners defined only by another module still
 need adapters. The private platform type-check covers signatures only.
+
+### Command preparation in slices 9 and 10
+
+The generation and archive scripts are written. They have not been run.
+A prepared reader, real node-csharp provider, matching package versions
+and notices, and permission for native builds are required for release
+evidence. The generation comparison covers sources and manifest. Compare
+diagnostics with the common cases in a separate step. Set
+TSONIC_CSHARP_INSTALL to the native install root for the installation case.
+For the JS bootstrap, TSONIC_CSHARP_RUNTIME points to the prepared runtime
+including its reader. With no override the bootstrap uses source runtime
+files and refuses dynamic patterns until prepared.
