@@ -44,7 +44,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         class.ts              the struct of a class or a record: fields, what is derived
         constant.ts           where a constant is (not written yet)
         device.ts             host packing from shared WGSL layouts (not written yet)
-        environment.ts        the environment of each closure: in the frame or in a block (not written yet)
+        environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               the form of each loan, and which types contain one
         raising.ts            which operations and bodies can end with an error (not written yet)
@@ -120,7 +120,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           variable.ts           where the variable of each slot is declared, and whether it changes (not written yet)
         types/                native types, function values and interfaces
           arrow.ts              the code of an arrow
-          environment.ts        the struct of what an arrow has captured, and its two ends (not written yet)
+          environment.ts        the struct of what an arrow has captured, and its two ends
           interface.ts          the trait of an interface and its impl for each class (not written yet)
           struct.ts             the struct of a class or a record with its release
           typing.ts             the type of Rust for a value, a loan, an input and a function value

@@ -23,7 +23,7 @@ export class Flags {
         this.plan = new ReleaseFlags(code, lists, null);
         this.names = new IdList<Binding>();
         for (let i: uint32 = 0; i < this.plan.count(); i += 1) {
-            this.names.append(tree.bindings.add(new Binding("live", false)));
+            this.names.append(tree.bindings.add(new Binding("live", false, null)));
         }
     }
 

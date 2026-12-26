@@ -1,6 +1,6 @@
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
-import type { Slot } from "@core/storage/slot";
+import { CaptureSlot, type Slot } from "@core/storage/slot";
 import { Address, Method } from "../../tree/expression.js";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Write } from "@core/operations/transfer";
@@ -163,6 +163,8 @@ export class Ending {
 }
 
 function projected(code: Verified, place: PlaceId): boolean {
+    const root = code.body.rows.places.at(place).root;
+    if (is<Id<Slot>>(root) && is<CaptureSlot>(code.body.rows.slots.at(root).role)) return true;
     const steps = code.body.rows.places.at(place).steps;
     for (let i: uint32 = 0; i < steps.count; i += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(steps, i));

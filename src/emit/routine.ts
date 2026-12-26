@@ -5,7 +5,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { Origin } from "@core/storage/origin";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
-import { InputSlot, type Slot } from "@core/storage/slot";
+import { CaptureSlot, InputSlot, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
@@ -16,11 +16,14 @@ import { manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
 import { constructed } from "../selection/constructors.js";
 import { closureName, functionName } from "../selection/names.js";
-import { Binding } from "../tree/binding.js";
+import { Closures } from "./operations/closure.js";
+import { environment } from "./types/environment.js";
+import { environmentName } from "../layout/environment.js";
+import { Binding, Member } from "../tree/binding.js";
 import { Routine } from "../tree/routine.js";
 import { Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { Parameter } from "../tree/type.js";
+import { Type, Parameter } from "../tree/type.js";
 import { Writer } from "./body.js";
 import { Frame } from "./frame/frame.js";
 
@@ -30,7 +33,10 @@ class Source {
     readonly origin: Origin;
     readonly code: borrow<Verified, code>;
 
-    constructor(name: string, signature: CallSignature, origin: Origin, code: Verified) {
+    readonly captures: string | null;
+
+    constructor(name: string, signature: CallSignature, origin: Origin, code: Verified, captures: string | null) {
+        this.captures = captures;
         this.name = name;
         this.signature = signature;
         this.origin = origin;
@@ -42,14 +48,16 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
     if (is<Id<InstanceKey>>(id)) {
         const row = program.rows.instances.at(id);
         if (row.form.waits || row.form.yields) return unsupported("RUST", "suspending body", siteOf(program, row.origin));
-        const source = new Source(functionName(id), row.signature, row.origin, row.code);
+        const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
         return write(tree, program, source, layout);
     }
     const row = program.rows.closures.at(id);
-    if (row.form.waits || row.form.yields || row.code.body.captures.count !== 0) {
-        return unsupported("RUST", "suspending or capturing arrow", siteOf(program, row.origin));
+    if (row.form.waits || row.form.yields) return unsupported("RUST", "suspending arrow", siteOf(program, row.origin));
+    const name = row.code.body.captures.count === 0 ? null : environmentName(id);
+    if (name !== null && !environment(tree, new Forms(program, layout), id)) {
+        return unsupported("RUST", "capture representation or cleanup", siteOf(program, row.origin));
     }
-    const source = new Source(closureName(id), row.signature, row.origin, row.code);
+    const source = new Source(closureName(id), row.signature, row.origin, row.code, name);
     return write(tree, program, source, layout);
 }
 
@@ -59,16 +67,30 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const result = contentType(tree, forms, instance.signature.result, instance.signature.content, false);
     if (result === null) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
-    const frame = new Frame(tree.bindings.count(), constructed(body));
     const manual = manualSlots(instance.code, layout.releasing);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
+    const name = instance.captures;
+    let receiver: Id<Binding> | null = null;
+    if (name !== null) {
+        const id = tree.bindings.add(new Binding("environment", false, null));
+        const record = tree.types.add(new Type(name, null, null, null));
+        inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
+        receiver = id;
+    }
+    const frame = new Frame(tree.bindings.count(), constructed(body));
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const type = contentType(tree, forms, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
         const special = manual.at(i) !== 0;
-        const binding = tree.bindings.add(new Binding(null, special));
+        const role = slot.role;
+        if (is<CaptureSlot>(role)) {
+            if (receiver === null || special) return unsupported("RUST", "conditional capture storage", place);
+            tree.bindings.add(new Binding(null, false, new Member(receiver, role.position)));
+            continue;
+        }
+        const binding = tree.bindings.add(new Binding(null, special, null));
         if (frame.building(new Id<Slot>(i))) continue;
         const variable = new Parameter(binding, type);
         if (special) statements.append(tree.addStatement(new Storage(variable, is<InputSlot>(slot.role))));
@@ -82,7 +104,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
     const ending = new Ending(tree, instance.code, frame, program, layout);
-    const writer = new Writer(frame, move(ending));
+    const closures = new Closures(tree, frame, instance.code, statements);
+    const writer = new Writer(frame, move(ending), move(closures));
     writer.ending.flags.declare(tree, instance.code, rootScope(), statements);
     const refused = writer.write(tree, program, instance.code, body.root, statements);
     if (refused !== null) return refused;

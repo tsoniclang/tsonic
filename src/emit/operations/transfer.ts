@@ -38,6 +38,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     const root = path.root;
+    if (is<Move>(row) && is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).capture !== null) return null;
     const selected = tree.expressions.at(variable);
     if (is<Move>(row) && (is<Payload>(selected) || is<Extract>(selected))) {
         let owner = is<Extract>(selected) ? selected.value : selected.owner;

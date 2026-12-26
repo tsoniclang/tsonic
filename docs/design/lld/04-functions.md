@@ -179,12 +179,16 @@ Each function type of the output has a name in `tsonic_types.rs`:
 - **Why not `dyn FnMut`.** A changing closure needs `&mut self`. A function value can be called through a loan for reading, copied as a loan, and lie in several loans at once, while its captures are pointers to what it changes. A receiver of `dyn` can only be a reference or a `Box`, and either would promise more than the program does. The receiver `*mut Self` is not stable in Rust.
 - **A declared function as a value** gets a small function with the environment as an input that it does not use. `emit/adapters/plain` writes the adapter in the promoted table. That of a function of a library has the conversions of a direct call.
   A declared function or a captureless arrow uses `Function::plain`.
-  Its code table holds the call pointer, with a null environment.
+  Its code table pairs the call with `nothing` and the environment is null.
   The typed adapter is a noncapturing Rust closure coerced to the
   signature of the table. A known infallible call unwraps the success
-  guaranteed by the verified operation. Capturing tables need the
-  additional release entries shown above.
-- **A loan for reading** is the same two words. The plan of releases says who ends the value. `mut<F>` is a pointer to the variable, because another function can be stored there. A function value has 16 bytes, also in an `Option`.
+  guaranteed by the verified operation. Capturing tables pair that adapter with `end::<Environment>` or
+  `free::<Environment>`. The unsafe constructors require both entries
+  to agree on the erased type and allocation. Rust cannot duplicate the
+  owning handle. An indirect call borrows it and passes the environment
+  pointer once. Recursive and fallible releases need the extended
+  entries shown above and remain refused.
+- **A loan for reading** borrows the two words. The plan of releases says who ends the value. `mut<F>` is a pointer to the variable, because another function can be stored there. A function value has 16 bytes, also in an `Option`.
 - **The environment** is a struct in the module of its closure, with a field for each capture: a value, or a loan as in a field of a class. A field has the name of what it captures, with a number if it is taken. A nested path such as `pixel.name` gives `pixel_name`.
 - **Environment in the frame** of the function that makes it, in a `Space`, if `Stays.inside` of `Program` allows it. In an async function this is a variable like every other, because its future never moves.
 - **Environment in a block** otherwise. "In a block" is always correct.

@@ -45,7 +45,7 @@ export function foreign(tree: mut<Tree>, program: Program, id: ExternalId, links
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return unsupported("RUST", "native argument", site);
-        const name = tree.bindings.add(new Binding(null, false));
+        const name = tree.bindings.add(new Binding(null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         argumentsList.append(tree.expressions.add(new Variable(name)));
     }

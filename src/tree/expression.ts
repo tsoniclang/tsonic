@@ -189,7 +189,7 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Foreign implements ImplicitlyCopyable {
     readonly path: string;
@@ -283,5 +283,19 @@ export class Indirect implements ImplicitlyCopyable {
         this.callee = callee;
         this.inputs = inputs;
         this.fails = fails;
+    }
+}
+
+export class Captured implements ImplicitlyCopyable {
+    readonly entry: FunctionValue;
+    readonly name: string;
+    readonly object: Id<Expression>;
+    readonly local: Id<Binding> | null;
+
+    constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: Id<Binding> | null) {
+        this.entry = entry;
+        this.name = name;
+        this.object = object;
+        this.local = local;
     }
 }
