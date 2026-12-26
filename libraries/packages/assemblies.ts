@@ -1,0 +1,56 @@
+import { Document } from "../document";
+import { Members } from "../metadata/members";
+import { Attributes } from "../metadata/attributes";
+import { forwards } from "../metadata/forwards";
+import { assembly } from "../identity";
+import { content } from "./digest";
+import { image } from "./assets";
+
+export class Assembly {
+    readonly id: string;
+    readonly path: string;
+    readonly framework: boolean;
+    readonly content: string;
+    readonly doc: Document;
+    readonly members: Members;
+    readonly attrs: Attributes;
+    readonly aliases: Map<string, string>;
+    constructor(path: string, trusted: boolean, data: owned<uint8[]>) {
+        this.path = path;
+        this.framework = trusted;
+        this.content = content(data);
+        let doc = new Document(move(data));
+        this.id = assembly(doc, 0);
+        let members = new Members(doc);
+        this.attrs = new Attributes(doc, members);
+        this.aliases = forwards(doc);
+        this.members = move(members);
+        this.doc = move(doc);
+    }
+}
+
+export class Assemblies {
+    rows: Assembly[];
+    remaining: uint32;
+    work: uint32;
+    constructor(bytes: uint32, work: uint32) {
+        this.rows = [];
+        this.remaining = bytes;
+        this.work = work;
+    }
+    add(this: mut<Assemblies>, path: string, trusted: boolean): void {
+        try {
+            let data = image(path, this.remaining);
+            this.remaining -= data.count;
+            let row = new Assembly(path, trusted, move(data));
+            for (const other of this.rows) {
+                if (row.id !== other.id) { continue; }
+                if (row.content !== other.content) { throw new Error("Conflicts with " + other.path); }
+                return;
+            }
+            if (row.doc.count(2) > this.work) { throw new Error("Type index exceeds work limit"); }
+            this.work -= row.doc.count(2);
+            this.rows.add(move(row));
+        } catch (error) { throw new Error(path + ": " + error.message); }
+    }
+}

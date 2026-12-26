@@ -1,0 +1,7 @@
+{
+    "publicToken": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{}]},
+    "image": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{},{}]},
+    "digest": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{"escapes":"no"}]},
+    "pack": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{}]},
+    "assets": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{},{}]}
+}

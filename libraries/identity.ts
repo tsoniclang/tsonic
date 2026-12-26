@@ -1,3 +1,4 @@
+import { publicToken } from "./packages/assets";
 import { Document } from "./document";
 
 export function hex(value: uint32): string {
@@ -16,6 +17,7 @@ export function assembly(doc: Document, reference: uint32): string {
     let key = doc.blob(doc.get(table, row, offset + 5));
     let token = "";
     while (key.at < key.end) { token += hex(key.take()); }
+    if (!token.isEmpty && (doc.get(table, row, offset + 4) & 1) !== 0) { token = publicToken(token); }
     return name + "," + version.join(".") + "," + culture + "," + token;
 }
 
