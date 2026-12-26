@@ -36,12 +36,12 @@ export class Start implements ImplicitlyCopyable {
 export class Gate implements ImplicitlyCopyable {
     readonly site: string | null;
     readonly waits: boolean;
-    readonly loan: boolean;
+    readonly mode: string;
     readonly release: uint32;
-    constructor(site: string | null, waits: boolean, loan: boolean, release: uint32) {
+    constructor(site: string | null, waits: boolean, mode: string, release: uint32) {
         this.site = site;
         this.waits = waits;
-        this.loan = loan;
+        this.mode = mode;
         this.release = release;
     }
 }

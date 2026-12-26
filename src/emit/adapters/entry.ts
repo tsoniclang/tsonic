@@ -3,6 +3,7 @@ import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
 import { type mut, type uint32 } from "@platform/core";
+import { scalarType } from "../../layout/shape.js";
 import { pointer } from "../../layout/loan.js";
 import { placeText } from "../frame/link.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
@@ -20,6 +21,20 @@ function tied(type: Type): Type | null {
     return null;
 }
 
+function optionalLoan(tree: Tree, type: Type): boolean {
+    const inner = type.inner;
+    return type.name === "Option" && inner !== null && tree.types.at(inner).name === "core::ptr::NonNull";
+}
+
+function expose(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Type | null {
+    if (optionalLoan(tree, type)) return new Type(link === 0 ? "optional-ref" : "optional-bound", type.inner, null, null);
+    if (type.name === "&" || type.name === "&mut") return link === 0 ? type : tied(type);
+    if (link === 1) return null;
+    const value = planned ? new Type("tsonic_runtime::Owned", tree.types.add(type), null, null) : type;
+    if (link !== 2) return value;
+    return new Type("tsonic_runtime::Borrowed", tree.types.add(value), null, null);
+}
+
 export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: string): Export | Refusal {
     const instance = forms.program.rows.instances.at(entry.instance);
     const module = moduleName(instance.module);
@@ -32,38 +47,39 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     if (loan && (instance.form.waits || instance.form.yields)) return unsupported("RUST", "suspending loan boundary", site);
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
     const release: uint32 = signature.content.owned() ? forms.layout.releasePolicy(id) : 0;
-    let wrap = starts || loan || release !== 0;
     const result = contentType(tree, forms, id, signature.content, true);
     if (result === null) return unsupported("RUST", "public result type", site);
-    const output = loan ? tied(result) : result;
+    const origins = forms.program.types.binding(signature.origins);
+    const optional = optionalLoan(tree, result);
+    const nested = origins.count() !== 0 && !loan && !optional && scalarType(forms.program.types.kind(id)) === null;
+    const mode = loan ? "loan" : optional ? "optional" : nested ? "bound" : "value";
+    const output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
     if (output === null) return unsupported("RUST", "public dynamic loan", site);
     let linked = zeros(signature.inputs.count);
-    const origins = forms.program.types.binding(signature.origins);
-    if (loan && origins.count() === 0) return unsupported("RUST", "public result without an input origin", site);
-    for (let i: uint32 = 0; loan && i < origins.count(); i += 1) {
+    let wrap = starts || mode !== "value" || release !== 0;
+    if ((loan || optional) && origins.count() === 0) return unsupported("RUST", "public result without an input origin", site);
+    for (let i: uint32 = 0; mode !== "value" && i < origins.count(); i += 1) {
         const origin = origins.at(i);
         const parameter = origin.parameter;
         const offset: uint32 = signature.receiver ? 1 : 0;
         const at: uint32 = parameter === null ? 0 : parameter + offset;
-        if (origin.carried || at >= signature.inputs.count) return unsupported("RUST", "public carried loan", site);
-        linked.replace(at, 1);
+        if (at >= signature.inputs.count) return unsupported("RUST", "public origin position", site);
+        if (origin.carried || linked.at(at) === 0) linked.replace(at, origin.carried ? 2 : 1);
     }
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, i));
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return unsupported("RUST", "public input type", site);
-        const exposed = linked.at(i) === 0 ? type : tied(type);
+        const planned = input.content.owned() && forms.layout.releasing.has(input.type);
+        const exposed = expose(tree, type, linked.at(i), planned);
         if (exposed === null) return unsupported("RUST", "public loan from an erased input", site);
-        if (input.content.owned() && forms.layout.releasing.has(input.type)) {
-            const payload = tree.types.add(exposed);
-            inputs.append(tree.types.add(new Type("tsonic_runtime::Owned", payload, null, null)));
-            wrap = true;
-        } else inputs.append(tree.types.add(exposed));
+        if (planned || optionalLoan(tree, type)) wrap = true;
+        inputs.append(tree.types.add(exposed));
     }
     if (!wrap) return new Export(module, name, alias, null);
     const run = tree.types.run(inputs);
-    const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, loan, release);
+    const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release);
     const boundary = new Boundary(run, output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
     return new Export(module, name, alias, boundary);
 }

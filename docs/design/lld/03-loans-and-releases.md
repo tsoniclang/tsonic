@@ -374,9 +374,17 @@ result and to every input named by that binding, accounting for the
 receiver. Other inputs keep independent elided lifetimes. The root calls
 the internal function once, propagates a failure before dereferencing
 anything, and reborrows the returned pointer for that lifetime. An
-ordinary scalar read represented by a value needs no wrapper. A carried
-origin requires the corresponding lifetime on its containing type.
-Refuse that case while its representation is missing.
+ordinary scalar read represented by a value needs no wrapper. A nullable pointer loan becomes `Option<&'a T>` on both sides of
+the boundary. Convert its present arm to or from `NonNull` in the
+adapter. A result with stored loans uses an opaque
+`Borrowed<'a, T>` with a private value and lifetime marker. A common
+lifetime binds every contributing input. An owned input carrying that
+loan transfers its wrapper inside the adapter. For planned storage
+the nested type is `Borrowed<'a, Owned<T>>`, so dropping the outer
+wrapper releases the owner while the inputs are still live.
+Independent field lifetimes and consumers whose input loans do not
+occur in the result still need closed loan positions from the shared
+program.
 
 For an owned input or result with planned release, the Rust boundary
 uses `tsonic_runtime::Owned<T>`. Store the value and its release function

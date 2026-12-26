@@ -279,3 +279,26 @@ test("Rust callers retain the release obligation until transfer or drop", () => 
     assert.match(root, /unsafe \{ a0\.transfer\(\) \}/);
     assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /pub\(crate\) field0:/);
 });
+
+test("a public nullable loan uses an optional reference", () => {
+    const { project, diagnostic } = emit("export function inner(s: string): borrow<string | null, s> { return s; }");
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /Option<&'a tsonic_runtime::Text>/);
+    assert.match(root, /result.map\(\|pointer\| unsafe \{ pointer.as_ref\(\) \}\)/);
+});
+
+test("a public aggregate with a stored loan retains its provider lifetime", () => {
+    const { project, diagnostic } = emit(`
+        class View {
+            text: borrow<string>;
+            constructor(text: string) { this.text = text; }
+        }
+        export function view(text: string): origins<View, text> { return new View(text); }
+    `);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /<'a>\(a0: &'a tsonic_runtime::Text\)/);
+    assert.match(root, /Borrowed<'a, /);
+    assert.match(root, /Borrowed::bind\(result\)/);
+});

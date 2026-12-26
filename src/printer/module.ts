@@ -126,7 +126,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     const fails = site !== null || row.fails;
     out.text(gate.waits ? "pub async fn " : "pub fn ");
     out.text(item.alias);
-    out.text(gate.loan ? "<'a>(" : "(");
+    out.text(gate.mode !== "value" ? "<'a>(" : "(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
         out.text("a");
@@ -136,9 +136,11 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     }
     out.text(") -> ");
     if (fails) out.text("Result<");
+    if (gate.mode === "bound") out.text("tsonic_runtime::Borrowed<'a, ");
     if (gate.release !== 0) out.text("tsonic_runtime::Owned<");
     printType(out, tree, row.output);
     if (gate.release !== 0) out.text(">");
+    if (gate.mode === "bound") out.text(">");
     if (fails) out.text(", tsonic_runtime::Failure>");
     out.text(" { ");
     if (site !== null && !gate.waits) {
@@ -155,10 +157,13 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
         out.text(").await?; ");
     } else out.text(row.fails ? "?; " : "; ");
     if (fails) out.text("Ok(");
-    if (gate.loan) out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
+    if (gate.mode === "bound") out.text("unsafe { tsonic_runtime::Borrowed::bind(");
+    if (gate.mode === "optional") out.text("result.map(|pointer| unsafe { pointer.as_ref() })");
+    else if (gate.mode === "loan") out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
     else if (gate.release === 2) out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
     else if (gate.release === 1) out.text("tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); Ok(()) })");
     else out.text("result");
+    if (gate.mode === "bound") out.text(") }");
     out.text(fails ? ") }" : " }");
 }
 
@@ -169,11 +174,18 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export, row: Boundary):
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
-        const transfer = tree.types.at(tree.types.item(row.inputs, i)).name === "tsonic_runtime::Owned";
-        if (transfer) out.text("unsafe { ");
+        const type = tree.types.at(tree.types.item(row.inputs, i));
+        const inner = type.inner;
+        const bound = type.name === "tsonic_runtime::Borrowed";
+        const ownedValue = type.name === "tsonic_runtime::Owned" ||
+            (bound && inner !== null && tree.types.at(inner).name === "tsonic_runtime::Owned");
+        if (bound || ownedValue) out.text("unsafe { ");
         out.text("a");
         out.text(decimal(i));
-        if (transfer) out.text(".transfer() }");
+        if (type.name === "optional-ref" || type.name === "optional-bound") out.text(".map(core::ptr::NonNull::from)");
+        if (bound) out.text(".transfer()");
+        if (ownedValue) out.text(".transfer()");
+        if (bound || ownedValue) out.text(" }");
     }
     out.text(")");
 }

@@ -51,3 +51,27 @@ mod constants {
         assert!(std::ptr::eq(NAMES.get(), NAMES.get()));
     }
 }
+
+/// A value with one or more internal loans. The safe interface keeps
+/// those loans alive even if the stored Rust representation is a pointer.
+#[repr(transparent)]
+pub struct Borrowed<'a, T> {
+    value: T,
+    lifetime: std::marker::PhantomData<&'a mut ()>,
+}
+
+impl<'a, T> Borrowed<'a, T> {
+    /// # Safety
+    /// Every internal loan must be valid with its original access for 'a.
+    pub unsafe fn bind(value: T) -> Self {
+        Self { value, lifetime: std::marker::PhantomData }
+    }
+
+    /// # Safety
+    /// The receiving adapter must enforce the same origin contract.
+    pub unsafe fn transfer(self) -> T { self.value }
+}
+
+impl<T> Borrowed<'_, crate::Owned<T>> {
+    pub fn release(self) -> Result<(), crate::Failure> { self.value.release() }
+}

@@ -22,10 +22,18 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         out.text("]");
         return;
     }
+    if ((type.name === "optional-ref" || type.name === "optional-bound") && inner !== null) {
+        const target = tree.types.at(inner).inner;
+        out.text(type.name === "optional-ref" ? "Option<&" : "Option<&'a ");
+        if (target !== null) printType(out, tree, tree.types.at(target));
+        out.text(">");
+        return;
+    }
     out.text(type.name);
     if (inner === null) return;
     const generic = type.name !== "&'a" && type.name !== "&'a mut" && type.name !== "&" && type.name !== "&mut" && type.name !== "*const" && type.name !== "*mut";
     if (type.name === "tsonic_runtime::mutex::Guard") out.text("<'_, ");
+    else if (type.name === "tsonic_runtime::Borrowed") out.text("<'a, ");
     else out.text(generic ? "<" : " ");
     printType(out, tree, tree.types.at(inner));
     const second = type.second;
