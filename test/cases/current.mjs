@@ -49,7 +49,7 @@ export function compiler(api, emit) {
         async emit(project, calls, program) {
             const [instance, module] = project.roots[0];
             const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
-            return await emit(program, root, [...new Set(calls.map(row => row.call))]);
+            return await emit(program, root, [...new Set(calls.map(row => row.call))], project, calls);
         },
         async call(project, calls, program) { return emit === null ? null : callAll(await this.emit(project, calls, program), calls); },
     };
