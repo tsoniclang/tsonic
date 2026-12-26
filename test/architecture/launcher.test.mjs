@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -35,6 +35,11 @@ if (process.env.TEST_WAIT) {
 }
 `);
     stageBinary(binary, key, version, row);
+    const data = JSON.parse(read(join(binary, "package.json")));
+    assert.equal(data.name, targets.get(key) + "-" + suffix(row));
+    assert.deepEqual(data.os, [row.os]);
+    assert.deepEqual(data.cpu, [row.cpu]);
+    assert.deepEqual(data.libc, row.libc ? [row.libc] : undefined);
     return pack(binary, work);
 }
 
@@ -54,6 +59,11 @@ function project(...packages) {
     const optionalDependencies = Object.fromEntries(packages.flatMap(pkg => pkg.binaries));
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies, optionalDependencies }));
     npm(folder, "install");
+    for (const pkg of packages) {
+        for (const [name] of pkg.binaries) {
+            assert.equal(existsSync(join(folder, "node_modules", name)), name === pkg.name + "-" + suffix(host), name);
+        }
+    }
     const installed = join(folder, "node_modules/tsonic");
     const types = JSON.parse(read(join(installed, "package.json"))).types;
     assert.equal(types, "./types/index.d.ts");
@@ -194,8 +204,9 @@ test("one table sets dependency versions, host filters and selection errors", ()
         assert.deepEqual(data.optionalDependencies, Object.fromEntries(hosts.map(row => [name + "-" + suffix(row), version])));
     }
     for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
-    for (const row of [["linux", "arm64", "glibc"], ["linux", "x64", "musl"], ["darwin", "x64"], ["darwin", "arm64"]]) {
-        assert.throws(() => select(...row), /Unsupported host.*linux-x64 glibc\.$/);
+    assert.deepEqual(hosts.map(suffix), ["linux-x64", "darwin-arm64"]);
+    for (const row of [["linux", "arm64", "glibc"], ["linux", "x64", "musl"], ["darwin", "x64"], ["darwin", "arm64", "glibc"]]) {
+        assert.throws(() => select(...row), /Unsupported host.*linux-x64 glibc, darwin-arm64\.$/);
     }
 });
 
