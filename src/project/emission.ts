@@ -1,3 +1,4 @@
+import type { Adapter } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
@@ -42,11 +43,12 @@ export class Exported implements ImplicitlyCopyable {
 }
 
 export class CSharpProject {
+    adapters: Adapter[];
     host: string | null;
     exports: Exported[];
     files: CSharpFile[];
     runtime: string[];
-    constructor(runtime: owned<string[]>) { this.host = null; this.exports = []; this.files = []; this.runtime = move(runtime); }
+    constructor(runtime: owned<string[]>) { this.host = null; this.adapters = []; this.exports = []; this.files = []; this.runtime = move(runtime); }
 }
 
 export class CSharpEmission {
@@ -121,6 +123,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         const problem = publish(project, options, selection, used.tasks);
         if (problem !== null) return refused(problem);
     }
+    // Let the command inspect exactly the transports used by the printer.
+    project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
@@ -151,7 +155,7 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, selection:
 // Quoted source text escapes control characters, so only type references
 // contain this delimiter. Resolve each reference from the same owner table
 // as ordinary calls, without interpreting a package instance identifier.
-function resolveOwners(text: string, owners: Map<uint32, string>): string {
+export function resolveOwners(text: string, owners: Map<uint32, string>): string {
     if (!text.contains("\u0001")) return text;
     let names = new Map<string, string>();
     for (const pair of owners) names.set(`${pair.key}`, pair.value);

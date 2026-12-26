@@ -6,23 +6,109 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-internal static class Fields
+internal sealed class Fields(SemanticModel model, int position)
 {
     static void Main(string[] paths)
     {
         var inputs = paths.Skip(1).Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p));
         var references = Directory.GetFiles(paths[0], "*.dll").Select(p => MetadataReference.CreateFromFile(p));
-        var lines = Console.In.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        var rows = lines.Select(row => row.Split('\t')).ToArray();
-        // Bind both sides in one compilation, including constructed types and aliases.
-        var requests = CSharpSyntaxTree.ParseText("internal class __TsonicFieldQueries {\n" +
-            string.Join("\n", rows.Select((r, i) => $"{r[0]} owner{i}; {r[2]} expected{i};")) + "\n}");
-        var program = CSharpCompilation.Create("Inspection", inputs.Append(requests), references);
-        var model = program.GetSemanticModel(requests);
-        var types = requests.GetRoot().DescendantNodes().OfType<FieldDeclarationSyntax>()
-            .Select(field => model.GetTypeInfo(field.Declaration.Type).Type).ToArray();
-        for (int i = 0; i < rows.Length; i++)
-            Console.WriteLine(Compare(types[i * 2] as INamedTypeSymbol, rows[i], types[i * 2 + 1]));
+        var query = CSharpSyntaxTree.ParseText("internal class __TsonicQueries { void Here() { } }");
+        var program = CSharpCompilation.Create("Inspection", inputs.Append(query), references);
+        var site = query.GetRoot().DescendantNodes().OfType<BlockSyntax>().Single().OpenBraceToken.Span.End;
+        var reader = new Fields(program.GetSemanticModel(query), site);
+        foreach (var line in Console.In.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            Console.WriteLine(reader.Inspect(line.Split('\t')));
+    }
+
+    ITypeSymbol Bind(string text)
+    {
+        if (text == "System.Void" || text == "void") return model.Compilation.GetSpecialType(SpecialType.System_Void);
+        var syntax = SyntaxFactory.ParseTypeName(text.Replace("`1<", "<"));
+        return model.GetSpeculativeTypeInfo(position, syntax, SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
+    }
+
+    string Inspect(string[] row)
+    {
+        if (row[3] is "static" or "instance" or "new") return Operation(row);
+        return Compare(Bind(row[0]) as INamedTypeSymbol, row, Bind(row[2]));
+    }
+
+    static string Show(ITypeSymbol type) =>
+        type?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) ?? "unresolved type";
+
+    static bool Same(ITypeSymbol x, ITypeSymbol y)
+    {
+        if (x == null || y == null || x.TypeKind == TypeKind.Error || y.TypeKind == TypeKind.Error) return false;
+        if (x is INamedTypeSymbol left && y is INamedTypeSymbol right && left.IsTupleType && right.IsTupleType)
+            return left.TupleElements.Length == right.TupleElements.Length &&
+                left.TupleElements.Zip(right.TupleElements).All(pair => Same(pair.First.Type, pair.Second.Type));
+        return SymbolEqualityComparer.Default.Equals(x,y);
+    }
+
+    string Operation(string[] row)
+    {
+        var create = row[3] == "new";
+        var shared = row[3] == "static";
+        var path = create ? null : SyntaxFactory.ParseName(row[1]);
+        var ownerText = path is QualifiedNameSyntax qualified ? qualified.Left.ToString() : row[0];
+        var owner = Bind(ownerText) as INamedTypeSymbol;
+        if (owner == null || owner.TypeKind == TypeKind.Error) return "missing provider type " + ownerText;
+        var method = path is QualifiedNameSyntax member ? member.Right : path as SimpleNameSyntax;
+        var name = create ? ".ctor" : method.Identifier.ValueText;
+        var arguments = method is GenericNameSyntax generic ?
+            generic.TypeArgumentList.Arguments.Select(a => Bind(a.ToString())).ToArray() : Array.Empty<ITypeSymbol>();
+        var candidates = create ? owner.InstanceConstructors : owner.GetMembers(name).OfType<IMethodSymbol>();
+        int best = int.MaxValue;
+        string error = null;
+        foreach (var symbol in candidates)
+        {
+            if (symbol.IsStatic != shared || symbol.Arity != arguments.Length || symbol.DeclaredAccessibility != Accessibility.Public) continue;
+            var selected = arguments.Length == 0 ? symbol : symbol.Construct(arguments);
+            var (cost, issue) = Check(selected, row);
+            if (cost == 0) return "";
+            if (cost >= best) continue;
+            best = cost;
+            error = issue;
+        }
+        if (error != null) return error;
+        // Other source files of a partial class can supply a member. The SDK
+        // compiles those files together when building the provider project.
+        if (owner.DeclaringSyntaxReferences.Any(r => r.GetSyntax() is TypeDeclarationSyntax declaration &&
+            declaration.Modifiers.Any(SyntaxKind.PartialKeyword))) return "";
+        return $"missing public {(shared ? "static" : "instance")} member {ownerText}.{name}";
+    }
+
+    (int, string) Check(IMethodSymbol method, string[] row)
+    {
+        int count = row.Length - 4;
+        if (method.Parameters.Length != count)
+            return (100000 + Math.Abs(method.Parameters.Length - count),
+                $"expected {count} inputs, found {method.Parameters.Length}");
+        int errors = 0;
+        string issue = null;
+        for (int i = 0; i < count; i++)
+        {
+            var input = method.Parameters[i];
+            var expected = row[i + 4];
+            var writable = expected.StartsWith("&", StringComparison.Ordinal);
+            var mode = writable ? input.RefKind == RefKind.Ref : input.RefKind is RefKind.None or RefKind.In;
+            if (expected == "function-pointer" && input.Type.TypeKind == TypeKind.FunctionPointer && mode) continue;
+            var types = expected.TrimStart('&').Split('|').Select(Bind).ToArray();
+            if (mode && types.Any(t => Same(t, input.Type))) continue;
+            string need = string.Join(" or ", types.Select(Show));
+            var prefix = input.RefKind switch { RefKind.Ref => "ref ", RefKind.Out => "out ", _ => "" };
+            issue ??= $"input {i + 1} ({input.Name}) expected {(writable ? "ref " : "")}{need}, found {prefix}{Show(input.Type)}";
+            errors++;
+        }
+        var result = row[3] == "new" ? method.ContainingType : method.ReturnType;
+        var target = Bind(row[2]);
+        if (!Same(target, result) || method.ReturnsByRef || method.ReturnsByRefReadonly)
+        {
+            string prefix = method.ReturnsByRef ? "ref " : method.ReturnsByRefReadonly ? "ref readonly " : "";
+            issue ??= $"result expected {Show(target)}, found {prefix}{Show(result)}";
+            errors++;
+        }
+        return (errors, issue);
     }
 
     static string Compare(INamedTypeSymbol owner, string[] row, ITypeSymbol expected)

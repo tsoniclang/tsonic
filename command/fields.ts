@@ -1,3 +1,7 @@
+import { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
+import type { Adapter, Transport } from "../src/tree/binding";
+import { resolveOwners } from "../src/project/emission";
 import type { Program } from "@program/rows/program";
 import { siteOf, type SourceSite } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
@@ -36,6 +40,47 @@ function spelling(program: Program, names: OutputNames, id: TypeId): string {
     return args.count === 0 ? name : name + "<" + args.join(", ") + ">";
 }
 
+// The transport table has already selected each legal conversion. Preserve
+// its alternatives, tuple nesting and writable modes for symbol comparison.
+function nativeType(adapter: Adapter, slot: Transport): string {
+    const product = slot.product;
+    if (product !== null) {
+        let members: string[] = [];
+        for (const field of adapter.products[product]) members.add(nativeType(adapter, field));
+        return "(" + members.join(", ") + ")";
+    }
+    if (slot.conversion === "TextInput") return "string|System.ReadOnlySpan<char>";
+    if (slot.conversion === "ByteInput") return "byte[]|System.ReadOnlySpan<byte>";
+    if (slot.conversion === "Delegates") return slot.native + "[]";
+    if (slot.conversion === "DelegateRecord") return "System.ValueTuple<" + slot.native + ">";
+    if (slot.conversion === "Fields" || slot.conversion === "ref ") {
+        return slot.native.startsWith("&") ? slot.native : "&" + slot.native;
+    }
+    return slot.native;
+}
+
+function contract(adapter: Adapter, names: OutputNames): string {
+    const instance = adapter.access === "instance";
+    const construct = adapter.name.startsWith("new ");
+    const receiver = instance ? adapter.inputs[0].native : construct ? adapter.result.native : "";
+    let result = nativeType(adapter, adapter.result);
+    if (result === "tuple") {
+        let parts: string[] = [];
+        for (const item of adapter.outputs) parts.add(nativeType(adapter, item.transport));
+        result = "(" + parts.join(", ") + ")";
+    }
+    let fields: string[] = [receiver, adapter.name, result, instance ? "instance" : construct ? "new" : "static"];
+    for (let i: uint32 = instance ? 1 : 0; i < adapter.inputs.count; i += 1) {
+        fields.add(nativeType(adapter, adapter.inputs[i]));
+    }
+    for (const value of adapter.values) fields.add("uint");
+    if (!adapter.elementPolicy.isEmpty) {
+        fields.add("function-pointer");
+        fields.add("function-pointer");
+    }
+    return resolveOwners(fields.join("\t"), names.owners);
+}
+
 export class FieldChecks {
     paths: Set<string>;
     types: TypeId[];
@@ -51,6 +96,16 @@ export class FieldChecks {
         this.rows = [];
         this.sites = [];
         this.labels = [];
+    }
+
+    operations(this: mut<FieldChecks>, program: Program, names: OutputNames, adapters: Adapter[]): void {
+        for (const adapter of adapters) {
+            const row = program.rows.externals.at(new Id<ExternalKey>(adapter.id));
+            if (row.rules.described) continue;
+            this.rows.add(contract(adapter, names));
+            this.sites.add(siteOf(program, row.origin));
+            this.labels.add(row.name);
+        }
     }
 
     private add(this: mut<FieldChecks>, program: Program, names: OutputNames, id: TypeId): void {
@@ -91,7 +146,7 @@ export class FieldChecks {
         const reference = join(join(providers.packRoot, "Microsoft.NETCore.App.Ref", referenceVersion), "ref", targetFramework);
         try {
             const messages = inspectFields(providers.tools, reference, source, paths, this.rows);
-            if (messages.count !== this.rows.count) throw new Error("Incomplete SDK field report.");
+            if (messages.count !== this.rows.count) throw new Error("Incomplete SDK declaration report.");
             let valid = true;
             for (let i: uint32 = 0; i < messages.count; i += 1) {
                 if (messages[i].isEmpty) continue;
@@ -102,7 +157,7 @@ export class FieldChecks {
             return valid;
         } catch (error) {
             const at = this.sites[0];
-            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", "Cannot inspect native fields. " + error.message);
+            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", "Cannot inspect native declarations. " + error.message);
             return false;
         }
     }

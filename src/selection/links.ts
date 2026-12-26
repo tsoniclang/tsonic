@@ -2,7 +2,7 @@ import { appendRow, createList, rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { Supply } from "@program/targets/supply";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import type { OutputNames, Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
@@ -26,7 +26,7 @@ export function selectLinks(program: Program, reach: Reach, layout: mut<Layout>,
         const adapter = plainAdapter(program, layout, external, key.position, link);
         if (adapter === null) {
             const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
-            return unsupported("CSHARP", `native adapter ${external.name}${position} in ${link.source}`, at);
+            return new Refusal("CSHARP_LINK", `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`, siteOf(program, external.origin));
         }
         result.add(move(adapter));
     }

@@ -156,7 +156,7 @@ function bindFile(plan: Plan, providers: mut<Providers>, module: Module, member:
     return new SourceFile("global::" + (space.isEmpty ? "" : space + ".") + bound.owner, path);
 }
 
-export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): boolean {
+export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): FieldChecks | null {
     let checks = new FieldChecks();
     const selection: borrow<Selection> = files.selection;
     const plan: borrow<Plan> = files.plan;
@@ -179,7 +179,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             }
         } catch (error) {
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
-            return false;
+            return null;
         }
     }
     for (const type of bodyValues(program, selection)) {
@@ -195,8 +195,8 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         } catch (error) {
             const at = siteOf(program, row.origin);
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
-            return false;
+            return null;
         }
     }
-    return checks.check(program, names, providers, output);
+    return move(checks);
 }

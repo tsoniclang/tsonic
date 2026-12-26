@@ -541,10 +541,10 @@ with exactly one owner of disposal, including on early close.
 
 ## Native signatures across modules
 
-Bind and check each provider file used by a reached slot or signature,
-including arms and type arguments, even without a call. A copyable value
-with no declared fields is the linked public unmanaged, non-ref-like struct.
-Use a block for positive arrays of unknown stride. Preserve explicit widths.
+Bind provider files from slots, signatures, arms and type arguments even without a call.
+A fieldless copyable value is a public unmanaged, non-ref-like struct. Keep explicit
+widths and block positive arrays of unknown stride. Bind all selected inputs and the
+result to one SDK symbol. Report CSHARP_LINK at the declaration with the differing types.
 
 For a native value constructor read named scalar fields of the returned
 struct in declaration order. Prepare an independent supplier struct for

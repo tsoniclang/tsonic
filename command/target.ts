@@ -97,12 +97,15 @@ export class CSharp implements Target {
         }
         metadata(this.references.modules, options.names);
         const files = new NativeFiles(plan, selection);
-        if (!local(program, files, this.references.providers, options.names, output)) return;
+        let checks = local(program, files, this.references.providers, options.names, output);
+        if (checks === null) return;
         const emission = emitProject(program, options, selection);
         const refused = emission.diagnostic;
         if (refused !== null) report(refused, output);
         const project: borrow<CSharpProject | null> = emission.project;
-        if (project !== null) write(project, this.references, output);
+        if (project === null) return;
+        checks.operations(program, options.names, project.adapters);
+        if (checks.check(program, options.names, this.references.providers, output)) write(project, this.references, output);
     }
 
     setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }
