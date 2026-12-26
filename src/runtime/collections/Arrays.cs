@@ -18,8 +18,8 @@ internal static class Arrays
     internal static T[] Export<T>(ListBlock<T, PlainItems<T>> source) where T : unmanaged =>
         source.Part().ReadOnlySpan().ToArray();
 
-    internal static ListBlock<T, PlainItems<T>>? ImportOptional<T>(T[]? input) where T : unmanaged =>
-        input is null ? null : Import(input);
+    internal static ListBlock<T, PlainItems<T>>? ImportOptional<T>(T[]? input, uint? extent = null) where T : unmanaged =>
+        input is null ? null : Import(input, extent);
 
     internal static ListBlock<T, PlainItems<T>> Import<T>(T[] input, uint? extent = null) where T : unmanaged
     {

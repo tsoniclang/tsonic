@@ -496,3 +496,9 @@ The four focused SDK checks passed, including two same-name providers,
 a missing namespace followed by a valid provider, a fixed record and
 a native value receiver. Use the frozen pair of command and runtime and
 the namespaced providers for the next handbook pass.
+
+The corrected snapshots passed both synchronous file and mixed-package
+timer programs. Native task results now convert nullable arrays and text
+on delivery. The managed handle-array regression passed. The local HTTP
+server then built with no warnings, listened and closed normally. Split
+runtime catalog selection to restore the function size bound.

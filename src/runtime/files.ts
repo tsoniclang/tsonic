@@ -6,8 +6,7 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.managed) files.add("storage/Managed.cs");
     if (used.managed || used.matcher) files.add("storage/Root.cs");
     if (used.foreign) files.add("storage/Foreign.cs");
-    if (used.arrays) files.add("collections/Arrays.cs");
-    if (used.textArrays) files.add("collections/TextArrays.cs");
+    arrays(used, files);
     tasks(used, files);
     patterns(used, files);
     if (used.managed || used.tasks || used.pending || used.bindings || used.numbers || used.faults || used.mutex || used.tables || used.text || used.collections) files.add("Fault.cs");
@@ -93,4 +92,10 @@ function patterns(used: Runtime, files: mut<string[]>): void {
     if (used.replacements) files.add("patterns/PatternMatches.cs");
     if (used.matches) files.add("patterns/PatternIterator.cs");
     if (used.rewrites) files.add("patterns/PatternRewrite.cs");
+}
+
+function arrays(used: Runtime, files: mut<string[]>): void {
+    if (used.managedArrays) files.add("collections/ManagedArrays.cs");
+    if (used.arrays) files.add("collections/Arrays.cs");
+    if (used.textArrays) files.add("collections/TextArrays.cs");
 }

@@ -42,7 +42,18 @@ function ownerName(program: Program, layout: Layout, id: TypeId): string | null 
 
 function array(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (access.mutable()) return null;
-    const part = transport(program, program.types.argument(id, 0));
+    const inner = program.types.argument(id, 0);
+    if (program.types.kind(id).same(kindList) && clrHandle(program, inner)) {
+        const owner = ownerName(program, layout, inner);
+        const list = layout.select(program, id);
+        if (owner === null || list === null) return null;
+        let handles = new Transport(list, managedType(), 0, owner + "[]");
+        handles.conversion = "ManagedArrays";
+        handles.spelling = owner;
+        if (access.read()) handles.mode = "in ";
+        return handles;
+    }
+    const part = transport(program, inner);
     if (part === null || part.keyword === "void") return null;
     const type = layout.select(program, id);
     if (type === null) return null;
@@ -58,12 +69,17 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
     const two = program.types.member(id, 1);
     if (!absence(program, one) && !absence(program, two)) return null;
     const actual = absence(program, one) ? two : one;
-    if (program.types.kind(actual).same(kindList)) {
+    if (program.types.kind(actual).same(kindList) || program.types.kind(actual).same(kindArray) && access.owned()) {
         const list = array(program, layout, actual, access);
         const union = layout.select(program, id);
-        if (list === null || union === null) return null;
+        if (list === null || list.conversion === "ManagedArrays" || union === null) return null;
         let part = new Transport(access.read() ? new Type("UnionLoan") : union, list.type, armTag(program, actual), list.native);
         part.conversion = list.conversion;
+        if (program.types.kind(actual).same(kindArray)) {
+            const count = program.types.size(program.types.extent(actual));
+            if (count === null || list.conversion !== "Arrays") return null;
+            part.extent = count;
+        }
         return part;
     }
     if (platformOwner(program, actual) || clrHandle(program, actual)) {
@@ -164,20 +180,16 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
     }
     if (!program.types.kind(id).same(kindTask)) return passage(program, layout, id, access);
     const inner = program.types.argument(id, 0);
-    if (clrHandle(program, inner) || program.types.kind(inner).same(kindList)) {
-        const data = passage(program, layout, inner, access);
-        const job = layout.select(program, id);
-        if (data === null || job === null) return null;
-        let result = new Transport(job, data.type, 0, "System.Threading.Tasks.Task\u00601<" + data.native + ">");
-        result.conversion = data.conversion;
-        return result;
-    }
-    const scalar = transport(program, inner);
-    if (scalar === null) return null;
-    const type = layout.select(program, id);
-    if (type === null) return null;
-    const suffix = scalar.keyword === "void" ? "" : "\u00601<" + metadata(scalar) + ">";
-    return new Transport(type, scalar, 0, "System.Threading.Tasks.Task" + suffix);
+    if (program.types.kind(inner).same(kindTask) || platformOwner(program, inner)) return null;
+    const data = outcome(program, layout, inner, access);
+    const job = layout.select(program, id);
+    if (data === null || job === null || data.type.view || data.conversion === "Enumerator") return null;
+    const suffix = data.type.keyword === "void" ? "" : "\u00601<" + data.native + ">";
+    let result = new Transport(job, data.type, data.armIndex, "System.Threading.Tasks.Task" + suffix);
+    result.conversion = data.conversion;
+    result.extent = data.extent;
+    result.taskPart = data.scalar;
+    return result;
 }
 
 // An exclusive loan of a class whose fields are all scalar uses a

@@ -548,3 +548,25 @@ For optional arrays distinguish absence from a present empty array in both
 directions. Convert a successful managed task carrying an array or a CLR
 handle on the owning dispatcher. Until delivery the managed result belongs
 to the provider. Abandonment must not construct a native list or root.
+
+A native list of managed handles crosses the boundary as a CLR array.
+Each element receives a separate root when imported. On a failed import
+release all initialized roots. On export copy references into a new array
+without detaching them. This rule also applies after awaiting a native
+task. Only a generic operation with the native storage contract may
+transfer an address and count. A nongeneric method that returns a list
+uses the ordinary array conversion, including methods of native owners.
+
+## Synchronous span inputs
+
+For a read loan of text or a byte list, allow a native source signature
+to choose `ReadOnlySpan<char>` or `ReadOnlySpan<byte>` when the operation
+is synchronous, the parameter has `escapes: "no"` and it is not retained.
+Use the shared result origins and retention rule. A result loan from that
+input excludes this conversion. Text spans count UTF-16 units and list spans
+cover only the live elements. Keep the owner alive for the call. Check the
+CLR length limit before constructing a span. No managed copy is made.
+An ordinary string or byte array parameter still receives an exact copy.
+The C# call resolves the conversion from a stack-only argument. An ambiguous
+overload requires a unique supplier method. Assembly descriptions still
+use the selected metadata signature.

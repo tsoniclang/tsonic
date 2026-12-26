@@ -70,6 +70,9 @@ internal unsafe struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
     }
 
     internal readonly T[] Export() => Part().ReadOnlySpan().ToArray();
+    internal static Fixed<T, Storage>? ImportOptional(T[]? source) =>
+        source is null ? null : Import(source);
+
     internal static Fixed<T, Storage> Import(T[] source)
     {
         ArgumentNullException.ThrowIfNull(source);

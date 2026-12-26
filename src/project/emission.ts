@@ -73,6 +73,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+        if (!program.rows.externals.at(reach.externals.at(i)).rules.effects.independent) used.tasks = true;
+    }
     if (layout.widths.has(0)) used.collections = true;
     for (const row of selection.publications) {
         used.published(row.result);

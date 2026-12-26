@@ -185,6 +185,7 @@ this list against the checkout in both directions.
         catalog.ts
         collections/
           Arrays.cs
+          ManagedArrays.cs
           Entries.cs
           TextArrays.cs
           Items.cs
@@ -381,6 +382,7 @@ this list against the checkout in both directions.
       command/
         command.test.mjs
         installation.test.mjs
+        providers.test.mjs
         contract.test.mjs (not written yet)
       cost/
         Measure.cs

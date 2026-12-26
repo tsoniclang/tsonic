@@ -24,7 +24,8 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     const fields = owner === null || width !== null ? null : mutableFields(program, layout, owner);
     if (fields === null && method && owner !== null && width === null && !nativeHandle(program, owner) && !platformOwner(program, owner)) return null;
 
-    const generic = method || construct || row.application.actuals.count !== 0;
+    const generic = width !== null || row.application.actuals.count !== 0 ||
+        (owner !== null && program.types.argumentCount(owner) !== 0);
     const textLoan = method && owner !== null && platformOwner(program, owner) && sig.content.read() && program.types.kind(sig.result).same(kindString);
     if (!sig.content.owned() && !textLoan && !(generic && program.types.kind(sig.result).same(kindSlice))) return null;
     let args = argumentsOf(program, layout, row);
@@ -71,7 +72,8 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
     const sig = row.signature;
     const owner = row.application.owner;
     const method = sig.receiver;
-    const generic = method || (owner !== null && (inlineCount(program, owner) !== null || row.name === "constructor")) || row.application.actuals.count !== 0;
+    const generic = row.application.actuals.count !== 0 ||
+        (owner !== null && (inlineCount(program, owner) !== null || program.types.argumentCount(owner) !== 0));
     const element = owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1 ?
         program.types.argument(owner, 0) : null;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {

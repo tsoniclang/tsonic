@@ -9,6 +9,7 @@ export class Runtime {
     managed: boolean;
     place: boolean;
     foreign: boolean;
+    managedArrays: boolean;
     arrays: boolean;
     textArrays: boolean;
     imports: boolean;
@@ -49,6 +50,7 @@ export class Runtime {
         this.managed = false;
         this.place = false;
         this.foreign = false;
+        this.managedArrays = false;
         this.arrays = false;
         this.textArrays = false;
         this.imports = false;
@@ -210,29 +212,7 @@ export class Runtime {
     }
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
-        for (const row of tree.adapters) {
-            for (const item of row.outputs) {
-                this.type(item.transport.scalar);
-                if (item.transport.scalar.keyword === "Text") this.boundary = true;
-            }
-            if (row.result.type.runner !== "" && row.result.type.item === "") {
-                this.imports = true;
-                this.boundary = true;
-            }
-            if (row.result.conversion === "Arrays") this.arrays = true;
-            if (row.result.conversion === "TextArrays") this.textArrays = true;
-            this.type(row.result.type);
-            this.type(row.result.scalar);
-            if (row.result.scalar.keyword === "Text" || row.fails) this.boundary = true;
-            for (const input of row.inputs) {
-                if (input.conversion === "Exception") this.message = true;
-                if (input.conversion === "Arrays") this.arrays = true;
-                if (input.conversion === "TextArrays") this.textArrays = true;
-                this.type(input.type);
-                this.type(input.scalar);
-                if (input.scalar.keyword === "Text") this.boundary = true;
-            }
-        }
+        this.adapters(tree);
         if (this.boundary) this.text = true;
         this.pending = tree.steps.count !== 0;
         for (const item of tree.policies) this.type(item.result);
@@ -263,6 +243,39 @@ export class Runtime {
                     if (input !== null) this.operand(input);
                 }
                 if (is<Assign>(item)) this.expression(item.value);
+            }
+        }
+    }
+
+    private adapters(this: mut<Runtime>, tree: Tree): void {
+        for (const row of tree.adapters) {
+            for (const item of row.outputs) {
+                this.type(item.transport.scalar);
+                if (item.transport.scalar.keyword === "Text") this.boundary = true;
+            }
+            if (row.result.type.runner !== "" && row.result.type.item === "") {
+                this.imports = true;
+                this.boundary = true;
+            }
+            if (row.result.conversion === "ManagedArrays") {
+                this.managedArrays = true;
+                this.managed = true;
+            }
+            if (row.result.conversion === "Arrays") this.arrays = true;
+            if (row.result.conversion === "TextArrays") this.textArrays = true;
+            this.type(row.result.type);
+            this.type(row.result.scalar);
+            const part = row.result.taskPart;
+            if (part !== null) this.type(part);
+            if (row.result.scalar.keyword === "Text" || row.fails) this.boundary = true;
+            for (const input of row.inputs) {
+                if (input.conversion === "ManagedArrays") this.managedArrays = true;
+                if (input.conversion === "Exception") this.message = true;
+                if (input.conversion === "Arrays") this.arrays = true;
+                if (input.conversion === "TextArrays") this.textArrays = true;
+                this.type(input.type);
+                this.type(input.scalar);
+                if (input.scalar.keyword === "Text") this.boundary = true;
             }
         }
     }

@@ -297,3 +297,8 @@ faults and exceptions from posted native callbacks. A failing handler gives 7.
 Invoke exit once synchronously before cancellation. Queued provider
 posts cannot execute after cancellation. Direct exit calls exit once
 and terminates immediately, including when called recursively.
+
+A reachable supplier operation requiring the program thread also requires
+the dispatcher in a synchronous entry. A native observer can register work
+without any task being created in source. Use the shared independence fact
+to select the dispatcher and drain the work as for an asynchronous entry.

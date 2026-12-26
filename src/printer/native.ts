@@ -1,4 +1,4 @@
-import type { Adapter, Transport } from "../tree/binding.js";
+import { type Adapter, Transport } from "../tree/binding.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
@@ -13,6 +13,7 @@ export function converted(input: Transport, name: string): string {
     if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") return `TextArrays.Export(${name}.Part())`;
     if (!input.type.inlineStorage.isEmpty) return `${name}.Export()`;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
+    if (input.conversion === "ManagedArrays") return `ManagedArrays.Export<${input.spelling}>(${name})`;
     if (input.type.block) return `${input.conversion}.Export(${name})`;
     if (keyword === "Managed" && input.armIndex === 0) return `((${input.spelling})${name}.Value!)`;
     if (keyword === "Foreign" && input.armIndex === 0) return `${name}.As<${input.native}>()`;
@@ -37,9 +38,11 @@ export function returned(output: Transport, call: string, fails: boolean): strin
     if (output.conversion === "Descriptor") return call;
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
     if (output.type.runner !== "") {
-        const type = output.scalar.keyword;
-        const convert = output.scalar.block ? `static x => ${output.conversion}.Import(x), ` :
-            type === "Managed" ? "static x => Managed.Wrap(x), " : type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
+        const part = output.taskPart ?? output.scalar;
+        let value = new Transport(output.scalar, part, output.armIndex, "");
+        value.conversion = output.conversion;
+        value.extent = output.extent;
+        const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x", fails) + ", ";
         return `${output.type.keyword}.Import(${call}, ${convert}${fails})`;
     }
     if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
@@ -56,7 +59,12 @@ export function returned(output: Transport, call: string, fails: boolean): strin
         const count = extent === null ? "" : `, ${extent}U`;
         return `${output.conversion}.Import(${call}${count})`;
     }
-    if (output.armIndex !== 0 && output.scalar.block) return `${output.type.keyword}.From(${output.conversion}.ImportOptional(${call}))`;
+    if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty) return `${output.type.keyword}.From(${output.scalar.keyword}.ImportOptional(${call}))`;
+    if (output.armIndex !== 0 && output.scalar.block) {
+        const count = output.extent;
+        const extent = count === null ? "" : `, ${count}U`;
+        return `${output.type.keyword}.From(${output.conversion}.ImportOptional(${call}${extent}))`;
+    }
     if (output.scalar.keyword === "Managed") {
         if (output.armIndex === 0) return `Managed.Wrap(${call})`;
         return `${output.type.keyword}.From(Managed.Optional(${call}))`;
