@@ -199,6 +199,7 @@ function runtimeExpression(call: TextCall | MemberCall): string {
     if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
     const inputs = parts.join(", ");
     const name = is<MemberCall>(call) ? operand(call.receiver) : call.owner;
+    if (is<TextCall>(call) && call.replacing !== null) return `Text.Concat([${inputs}], ref v${call.replacing})`;
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
     if (optional !== null && optional.keyword === "byte") return value + ".GetValueOrDefault()";

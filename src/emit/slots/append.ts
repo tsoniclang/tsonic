@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { Nesting } from "@program/reads/nesting";
-import { Binary, Cast, Negated, Reference, type Expression } from "../../tree/expression.js";
+import { Binary, Cast, TextCall, Negated, Reference, type Expression } from "../../tree/expression.js";
 import { Assign, If, Line, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
@@ -59,10 +59,27 @@ function fold(nesting: Nesting, previous: Statement, next: mut<Assign | If>): ui
     return substitute(next.value, slot, read) ? slot : null;
 }
 
+// The next statement installs this join. All parts have been evaluated
+// before Concat runs. Only a bare slot can be addressed without effects.
+function replaceText(previous: mut<Statement>, next: Assign): void {
+    if (!is<Assign>(previous) || !previous.install || !next.install) return;
+    const result: borrow<Reference | null> = previous.target;
+    const target: borrow<Reference | null> = next.target;
+    const read: borrow<Expression> = next.value;
+    if (result === null || target === null || !is<Reference>(read)) return;
+    if (result.fields.count !== 0 || target.fields.count !== 0 || read.fields.count !== 0) return;
+    if (target.constant || target.address || target.descriptor || target.borrowed) return;
+    if (!read.take || read.constant || read.slot !== result.slot || target.slot === result.slot) return;
+    if (is<TextCall>(previous.value) && previous.value.method === "Concat") {
+        previous.value.replacing = target.slot;
+    }
+}
+
 export function append(nesting: Nesting, routine: mut<Routine>, item: owned<Assign | If>): void {
     let count = routine.statements.count;
     while (count !== 0 && is<Line>(routine.statements[count - 1])) count -= 1;
     if (count !== 0) {
+        if (is<Assign>(item)) replaceText(routine.statements[count - 1], item);
         const slot = fold(nesting, routine.statements[count - 1], item);
         if (slot !== null) routine.omitted.add(slot);
     }

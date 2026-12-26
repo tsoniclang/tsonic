@@ -373,3 +373,9 @@ A list header, a loan cell and a weak handle cut layout recursion. A weak
 handle does not own the payload's release. Dispatch on an interface with
 no possible delivery is unreachable after input evaluation. No concrete
 signature can be inferred from an absent implementation.
+
+For adjacent concatenation and replacement of an addressable text slot,
+evaluate all parts first. The concatenation then ends the overwritten
+claim. Reuse the first part's storage only for a unique block at offset
+zero with enough capacity. A saved copy, a slice or a repeated part
+prevents unsafe reuse. A throwing suffix leaves the destination intact.

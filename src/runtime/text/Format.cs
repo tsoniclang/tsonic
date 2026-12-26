@@ -61,6 +61,13 @@ internal unsafe partial struct Text
         }
     }
 
+    internal static Text Concat(ReadOnlySpan<Part> parts, ref Text destination)
+    {
+        // The parts own their text. Other live owners still prevent reuse.
+        destination.End();
+        return Concat(parts);
+    }
+
     internal static Text Concat(ReadOnlySpan<Part> parts)
     {
         ulong total = 0;

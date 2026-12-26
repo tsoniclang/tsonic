@@ -173,3 +173,32 @@ public static class io {
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
+
+test("text replacement keeps aliases and retains the destination on a failing suffix", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "text replacement "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `class Writer {
+    text: string;
+    constructor() { this.text = "left"; }
+    append(this: mut<Writer>, suffix: string): void { this.text += suffix; }
+}
+function fail(): string { throw new Error("suffix"); }
+export function main(): void {
+    let text = "a";
+    text += "b";
+    const saved = text;
+    text = text + text;
+    if (saved !== "ab" || text !== "abab") throw new Error("alias");
+    let writer = new Writer();
+    writer.append(text);
+    try { writer.text += fail(); } catch (error) {
+        if (error.message === "suffix" && writer.text === "leftabab") return;
+    }
+    throw new Error("overwritten");
+}`);
+    invoke(cwd, "build", 0);
+    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    assert.match(code, /Text\.Concat\(\[.*\], ref v\d+\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+});
