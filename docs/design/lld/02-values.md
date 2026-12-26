@@ -398,3 +398,14 @@ by the layout itself. A text supplied by the program cannot name a derive.
 An attribute macro needs a described argument contract. Macros called
 with an exclamation mark and helpers with untyped syntax stay in native
 files. The shared reader reports unknown imports and invalid marker sites.
+
+### Unknown values
+
+Keep a present absent value distinct from an empty Option. Use signed
+128-bit storage for all integer inputs so every uint64 survives. Widen
+floating inputs to f64. For an integer question reject negative zero,
+non-finite values, fractions and out-of-range values. For a floating
+question compare the widened answer with the input, preserving signed
+zero and accepting NaN. A handle retains its native identity through
+a thread-local reference count. Only a native adapter can ask for the
+concrete handle. External class bindings are still required to import one.

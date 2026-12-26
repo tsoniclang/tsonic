@@ -545,3 +545,16 @@ test("reference comparison uses live object identity", () => {
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), /core::ptr::eq\(/);
 });
+
+test("unknown number width and a present absent value", () => {
+    const { project, diagnostic } = emit(`
+        export function recover(x: uint64): float64 | null {
+            return Unknown.from(x).asNumber<float64>();
+        }
+        export function empty(): boolean { return Unknown.from(null).isAbsent(); }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Unknown::number::<f64>/);
+    assert.match(code, /Unknown::absent\(\)/);
+});

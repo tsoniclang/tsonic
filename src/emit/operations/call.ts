@@ -8,6 +8,8 @@ import { pointer } from "../../layout/loan.js";
 import { TextConstant, PatternConstant, AggregateConstant, FilledConstant, type ConstantId } from "@core/storage/constant";
 import type { Slot } from "@core/storage/slot";
 import { sharedFunction } from "../values/shared.js";
+import { builtUnknown } from "@types/builtins/operations";
+import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
@@ -32,40 +34,9 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
+    if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
-    if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
-        const slot = row.result;
-        if (slot === null) return null;
-        args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-        const parts = tree.expressions.run(args);
-        const made = tree.expressions.add(new Builtin("tsonic_runtime::Failure::new", parts, false));
-        return new Assign(frame.name(slot), made);
-    }
-    if (is<BuiltInTarget>(target)) {
-        if (target.operation.same(builtRewrite) || target.operation.same(builtRewriteAll)) {
-            const result = row.result;
-            if (result === null || row.inputs.count !== 3) return null;
-            const values = tree.expressions.run(args);
-            const rewrite = new Rewrite(values, target.operation.same(builtRewriteAll), code.facts.operations.at(id).fails);
-            return new Assign(frame.name(result), tree.expressions.add(rewrite));
-        }
-        const pattern = patternFunction(target.operation, row.inputs.count);
-        const text = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
-        const releasing = ending.inputs.at(id.position) !== 0;
-        const policy: uint32 = ending.exits.shortensThrows(id) ? 2 : releasing ? 1 : 0;
-        const resource = text === null ? sharedFunction(target.operation, releasing, ending.inputs.at(id.position) === 2) : text;
-        const other = resource === null ? mapFunction(program, target, policy) : resource;
-        const name = other === null ? listFunction(program, code, row, target, policy) : other;
-        if (name === null) return null;
-        const fails = target.operation.fails(row.inputs.count);
-        if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-        const values = tree.expressions.run(args);
-        const call = tree.expressions.add(new Builtin(name, values, fails || policy === 2));
-        const slot = row.result;
-        if (slot === null) return new Evaluate(call);
-        return new Assign(frame.name(slot), call);
-    }
     if (is<SlotTarget>(target)) {
         if (row.inputs.count === 0) return null;
         const run = tree.expressions.run(args);
@@ -151,4 +122,53 @@ function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
         if (pointer(program, slot.type, slot.content)) fn = tree.expressions.add(new Load(value));
     }
     return fn;
+}
+
+function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
+    const frame = ending.frame;
+    const operation = code.body.rows.operations.at(id);
+    const row = operation.operation;
+    if (!is<Call>(row)) return null;
+    const target = row.target;
+    let args = argumentsOf(tree, ending, program, code, row);
+    if (args === null) return null;
+    if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
+        const slot = row.result;
+        if (slot === null) return null;
+        args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
+        const parts = tree.expressions.run(args);
+        const made = tree.expressions.add(new Builtin("tsonic_runtime::Failure::new", parts, false));
+        return new Assign(frame.name(slot), made);
+    }
+    if (is<BuiltInTarget>(target)) {
+        if (target.operation.family.same(builtUnknown.family)) {
+            const result = row.result;
+            const op = unknownCall(tree, program, target, args);
+            if (result === null || op === null) return null;
+            return new Assign(frame.name(result), tree.expressions.add(op));
+        }
+        if (target.operation.same(builtRewrite) || target.operation.same(builtRewriteAll)) {
+            const result = row.result;
+            if (result === null || row.inputs.count !== 3) return null;
+            const values = tree.expressions.run(args);
+            const rewrite = new Rewrite(values, target.operation.same(builtRewriteAll), code.facts.operations.at(id).fails);
+            return new Assign(frame.name(result), tree.expressions.add(rewrite));
+        }
+        const pattern = patternFunction(target.operation, row.inputs.count);
+        const text = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
+        const releasing = ending.inputs.at(id.position) !== 0;
+        const policy: uint32 = ending.exits.shortensThrows(id) ? 2 : releasing ? 1 : 0;
+        const resource = text === null ? sharedFunction(target.operation, releasing, ending.inputs.at(id.position) === 2) : text;
+        const other = resource === null ? mapFunction(program, target, policy) : resource;
+        const name = other === null ? listFunction(program, code, row, target, policy) : other;
+        if (name === null) return null;
+        const fails = target.operation.fails(row.inputs.count);
+        if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
+        const values = tree.expressions.run(args);
+        const call = tree.expressions.add(new Builtin(name, values, fails || policy === 2));
+        const slot = row.result;
+        if (slot === null) return new Evaluate(call);
+        return new Assign(frame.name(slot), call);
+    }
+    return null;
 }

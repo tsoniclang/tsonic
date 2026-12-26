@@ -142,7 +142,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           shared.ts             Shared, Weak, Atomic, Mutex
           text.ts               texts from parts, operations on texts
           union.ts              tests of an arm, a value in a wider union
-          unknown.ts            operations of Unknown (not written yet)
+          unknown.ts            operations of Unknown
           view.ts               interface values
       project/                from modules to files
         emission.ts           the order of the steps, and the result
@@ -185,7 +185,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         guard.rs              a call into a crate, whose panic ends the program
         place.rs              the address inside of an Option, elements without a second check, taking and filling a place
         space.rs              a variable that Rust does not follow
-        unknown.rs            values of a library without a type (not written yet)
+        unknown.rs            values of a library without a type
       text/                 text and patterns
         pattern.rs            RegExp, Match and their operations
         pattern_create.rs     new RegExp

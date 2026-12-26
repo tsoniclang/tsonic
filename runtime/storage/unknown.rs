@@ -1,0 +1,138 @@
+use crate::{BF16, F16, Text};
+use std::any::Any;
+use std::rc::Rc;
+
+// Keep the original integer range, including u64 above 2^53. A handle
+// retains its native identity but cannot be queried by Tsonic code.
+#[derive(Clone)]
+pub struct Unknown(Value);
+
+#[derive(Clone)]
+enum Value {
+    Absent,
+    Words(Text),
+    Truth(bool),
+    Integer(i128),
+    Float(f64),
+    Handle(Rc<dyn Any>),
+}
+
+impl Unknown {
+    pub fn absent() -> Self { Self(Value::Absent) }
+    pub fn is_absent(&self) -> bool { matches!(self.0, Value::Absent) }
+
+    pub fn text(&self) -> Option<Text> {
+        if let Value::Words(value) = &self.0 { Some(value.clone()) } else { None }
+    }
+
+    pub fn truth(&self) -> Option<bool> {
+        if let Value::Truth(value) = self.0 { Some(value) } else { None }
+    }
+
+    pub fn handle<T: Any>(value: T) -> Self { Self(Value::Handle(Rc::new(value))) }
+
+    pub fn native<T: Any>(&self) -> Option<&T> {
+        if let Value::Handle(value) = &self.0 { value.downcast_ref() } else { None }
+    }
+
+    fn integer(&self) -> Option<i128> {
+        match self.0 {
+            Value::Integer(n) => Some(n),
+            Value::Float(x) if x.fract() == 0.0 && x.to_bits() != (-0.0f64).to_bits() => {
+                // The saturating extremes of i128 are outside every
+                // requested integer width and fail the subsequent try_from.
+                Some(x as i128)
+            }
+            _ => None,
+        }
+    }
+
+    fn floating(&self) -> Option<f64> {
+        match self.0 {
+            Value::Float(x) => Some(x),
+            Value::Integer(n) if (n as f64) as i128 == n => Some(n as f64),
+            _ => None,
+        }
+    }
+
+    pub fn number<T: Recover>(&self) -> Option<T> { T::recover(self) }
+}
+
+impl From<Text> for Unknown {
+    fn from(value: Text) -> Self { Self(Value::Words(value)) }
+}
+
+impl From<bool> for Unknown {
+    fn from(value: bool) -> Self { Self(Value::Truth(value)) }
+}
+
+pub trait Recover: Sized {
+    fn recover(value: &Unknown) -> Option<Self>;
+}
+
+macro_rules! integer {
+    ($($ty:ty),*) => {$(
+        impl From<$ty> for Unknown {
+            fn from(value: $ty) -> Self { Self(Value::Integer(i128::from(value))) }
+        }
+
+        impl Recover for $ty {
+            fn recover(value: &Unknown) -> Option<Self> {
+                Self::try_from(value.integer()?).ok()
+            }
+        }
+    )*};
+}
+integer!(i8, i16, i32, i64, u8, u16, u32, u64);
+
+macro_rules! floating {
+    ($ty:ty, $narrow:expr, $widen:expr) => {
+        impl From<$ty> for Unknown {
+            fn from(value: $ty) -> Self { Self(Value::Float(($widen)(value))) }
+        }
+
+        impl Recover for $ty {
+            fn recover(value: &Unknown) -> Option<Self> {
+                let x = value.floating()?;
+                let y = ($narrow)(x);
+                (x.is_nan() || ($widen)(y).to_bits() == x.to_bits()).then_some(y)
+            }
+        }
+    };
+}
+
+floating!(f64, std::convert::identity, std::convert::identity);
+floating!(f32, |x: f64| x as f32, f64::from);
+floating!(F16, F16::from, F16::to_f64);
+floating!(BF16, BF16::from, BF16::to_f64);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_only() {
+        assert_eq!(Unknown::from(u64::MAX).number::<u64>(), Some(u64::MAX));
+        assert_eq!(Unknown::from(u64::MAX).number::<f64>(), None);
+        assert_eq!(Unknown::from(16777217i32).number::<f32>(), None);
+        assert_eq!(Unknown::from(257u16).number::<BF16>(), None);
+        assert_eq!(Unknown::from(0.25).number::<F16>(), Some(F16::from(0.25)));
+        let minus = Unknown::from(-0.0f64);
+        assert_eq!(minus.number::<i32>(), None);
+        assert!(minus.number::<f32>().unwrap().is_sign_negative());
+        assert!(Unknown::from(f32::NAN).number::<BF16>().unwrap().to_f64().is_nan());
+        assert_eq!(Unknown::from(f64::INFINITY).number::<i64>(), None);
+        assert_eq!(Unknown::from(3.5).number::<i8>(), None);
+        assert_eq!(Unknown::from(Text::literal("3")).number::<i32>(), None);
+    }
+
+    #[test]
+    fn absence_is_a_value() {
+        let value = Some(Unknown::absent());
+        assert!(value.unwrap().is_absent());
+        let handle = Unknown::handle(String::from("not a text"));
+        let other = handle.clone();
+        assert_eq!(other.text(), None);
+        assert!(std::ptr::eq(handle.native::<String>().unwrap(), other.native::<String>().unwrap()));
+    }
+}

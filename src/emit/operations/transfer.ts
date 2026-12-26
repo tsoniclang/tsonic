@@ -5,7 +5,7 @@ import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindRegExp, kindMatch, kindInterface, kindShared, kindWeak, hasEntries, kindPosition, kindUnion, kindArray, kindError, kindList, kindString } from "@types/domains/domains";
+import { kindUnknown, kindRegExp, kindMatch, kindInterface, kindShared, kindWeak, hasEntries, kindPosition, kindUnion, kindArray, kindError, kindList, kindString } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { Common, Load, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
@@ -44,7 +44,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }
     const kind = program.types.kind(path.type);
-    if (is<Copy>(row) && (kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindShared) || kind.same(kindWeak) || hasEntries(kind) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || kind.same(kindList) || kind.same(kindArray) || kind.same(kindUnion) || program.rows.fieldsOf(path.type) !== null)) {
+    if (is<Copy>(row) && (kind.same(kindUnknown) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindShared) || kind.same(kindWeak) || hasEntries(kind) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || kind.same(kindList) || kind.same(kindArray) || kind.same(kindUnion) || program.rows.fieldsOf(path.type) !== null)) {
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     const root = path.root;
