@@ -84,7 +84,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             value = selected;
         } else if (is<ElementStep>(step)) {
             const index = elementIndex(tree, frame, program, step);
-            const selected = element(tree, new Forms(program, frame.layout), type, value, index, access.write);
+            const selected = element(tree, new Forms(program, frame.layout), type, new Address(value, access.write, false), index);
             if (selected === null) return null;
             value = selected;
         } else return null;
@@ -121,13 +121,13 @@ function elementIndex(tree: mut<Tree>, frame: Frame, program: Program, step: Ele
     return tree.expressions.add(new Variable(frame.name(index)));
 }
 
-function element(tree: mut<Tree>, forms: Forms, type: TypeId, value: Id<Expression>,
-    at: Id<Expression> | null, write: boolean): Id<Expression> | null {
+function element(tree: mut<Tree>, forms: Forms, type: TypeId, owner: Address,
+    at: Id<Expression> | null): Id<Expression> | null {
     if (at === null) return null;
     const kind = forms.program.types.kind(type);
-    if (kind.same(kindList)) return tree.expressions.add(new Element(value, at, write, null));
+    if (kind.same(kindList)) return tree.expressions.add(new Element(owner.place, at, owner.mutable, null));
     if (!kind.same(kindArray) && !kind.same(kindSlice)) return null;
     const item = valueRow(tree, forms, forms.program.types.argument(type, 0));
     if (item === null) return null;
-    return tree.expressions.add(new Element(value, at, write, item));
+    return tree.expressions.add(new Element(owner.place, at, owner.mutable, item));
 }
