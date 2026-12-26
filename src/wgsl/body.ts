@@ -1,6 +1,6 @@
 import { opPower } from "../syntax/tokens/operators.js";
 import { filled } from "../core/bodies/fillers.js";
-import { kindString } from "../types/domains/domains.js";
+import { kindString, kindUnion } from "../types/domains/domains.js";
 import type { Program } from "../program/rows/program.js";
 import { BodyList } from "../program/rows/body-list.js";
 import type { Body } from "../core/bodies/body.js";
@@ -21,7 +21,7 @@ import { InputSlot, type Slot } from "../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import type { KernelLaunch } from "../program/rows/kernels.js";
-import { mutablePassing, ownedPassing } from "../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, type TypeId } from "../types/rows/type-rows.js";
 import type { Profile } from "./profile.js";
 import { Faults } from "./faults.js";
 import { arithmetic, type Calculation, conversion, power, unary, relation } from "./numbers.js";
@@ -305,13 +305,7 @@ export class Routine {
             }
             return true;
         }
-        if (is<Widen>(op)) {
-            const index = arm(types.program, op.to, op.from);
-            const value = values.taken(op.value);
-            if (index === null || value === null) return false;
-            this.tree.line(at, concat(concat(concat(concat(concat(concat(concat(concat(concat(concat("v", decimal(op.result.position)), ".tag = "), decimal(index)), "u; v"), decimal(op.result.position)), ".f"), decimal(index)), " = "), value), ";"));
-            return true;
-        }
+        if (is<Widen>(op)) return this.widen(at, op, values, types);
         if (!is<Begin>(op) && !is<ArrayBuild>(op) && !is<ArrayFill>(op)) return false;
         const destination = is<Begin>(op) ? op.result : is<ArrayBuild>(op) ? op.result : is<ArrayFill>(op) ? op.result : null;
         if (destination === null) return false;
@@ -326,6 +320,36 @@ export class Routine {
             }
         }
         this.tree.assign(at, concat("v", decimal(destination.position)), new Expression(name, concat(concat(concat(name, "("), args), ")")));
+        return true;
+    }
+
+    private widen(this: mut<Routine>, at: Location, op: Widen, values: Values, types: Types): boolean {
+        const value = values.taken(op.value);
+        const name = types.name(op.to);
+        if (value === null || name === null) return false;
+        const target = concat("v", decimal(op.result.position));
+        if (op.from.same(op.to)) {
+            this.tree.assign(at, target, new Expression(name, value));
+            return true;
+        }
+        const program: borrow<Program> = types.program;
+        const tagged = program.types.kind(op.from).same(kindUnion);
+        const count: uint32 = tagged ? program.types.alternativeCount(op.from) : 1;
+        // Materialize before zeroing the destination. Only the active payload is copied.
+        const saved = concat("source", decimal(at.operation));
+        this.tree.line(at, concat("let ", concat(saved, concat(" = ", concat(value, ";")))));
+        this.tree.assign(at, target, new Expression(name, concat(name, "()")));
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const type: TypeId = tagged ? program.types.alternative(op.from, i) : op.from;
+            const index = arm(program, op.to, type);
+            if (index === null) return false;
+            if (tagged) this.tree.line(at, concat("if (", concat(saved, concat(".tag == ", concat(decimal(i), "u) {")))));
+            const payload = tagged ? concat(saved, concat(".f", decimal(i))) : saved;
+            this.tree.line(at, concat(target, concat(".tag = ", concat(decimal(index), "u;"))));
+            const field = concat(target, concat(".f", decimal(index)));
+            this.tree.line(at, concat(field, concat(" = ", concat(payload, ";"))));
+            if (tagged) this.tree.line(at, "}");
+        }
         return true;
     }
 

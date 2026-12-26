@@ -1,5 +1,5 @@
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type owned, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type owned, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { Layouts, type Member } from "./layout.js";
 import type { Binding } from "./memory.js";
@@ -52,10 +52,39 @@ export class Shader {
         if (is<Restriction>(result)) return result;
         const rest = remaining.at(0) - result.length;
         remaining.replace(0, rest);
-        module.variant.fragment = rowCount(this.fragments);
-        appendRow(this.fragments, move(result));
+        const shared = this.fragment(result);
+        if (shared === null) {
+            module.variant.fragment = rowCount(this.fragments);
+            appendRow(this.fragments, move(result));
+        } else module.variant.fragment = shared;
         editRow(this.selection, position).leaf = rowCount(this.leaves);
         appendRow(this.leaves, new Leaf(move(module)));
+        return null;
+    }
+
+    private fragment(value: Fragment): uint32 | null {
+        for (let i: uint32 = 0; i < rowCount(this.fragments); i += 1) {
+            if (rowAt(this.fragments, i).same(value)) return i;
+        }
+        return null;
+    }
+
+    // The provider supplies its available features after the adapter is chosen.
+    choose(features: List<string>): uint32 | null {
+        let index: uint32 = 0;
+        for (let step: uint32 = 0; step < rowCount(this.selection); step += 1) {
+            if (index >= rowCount(this.selection)) return null;
+            const item = rowAt(this.selection, index);
+            const leaf = item.leaf;
+            if (leaf !== null) {
+                const required: borrow<List<string>> = rowAt(this.leaves, leaf).variant.requirements;
+                for (let i: uint32 = 0; i < rowCount(required); i += 1) {
+                    if (!includes(features, rowAt(required, i))) return null;
+                }
+                return leaf;
+            }
+            index = includes(features, item.query) ? item.yes : item.no;
+        }
         return null;
     }
 
@@ -96,4 +125,11 @@ export function translate<V extends Validator>(request: Request, validator: mut<
     const failed = result.select(request, answers, validator, remaining);
     if (failed !== null) return failed;
     return move(result);
+}
+
+function includes(features: List<string>, name: string): boolean {
+    for (let i: uint32 = 0; i < rowCount(features); i += 1) {
+        if (rowAt(features, i) === name) return true;
+    }
+    return false;
 }

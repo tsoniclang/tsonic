@@ -1,3 +1,5 @@
+import { zeros } from "@base/identity/uint32-vector";
+import { KernelPlan } from "@program/rows/kernel-checks";
 import { Id } from "@base/identity/id";
 import { Origin, roleWritten } from "@core/storage/origin";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -107,4 +109,19 @@ export function dispatch(): boolean {
     if (plan === null) return false;
     return plan.threads.x === 2 && plan.threads.y === 1 && plan.groups.x === 5
         && plan.valid(shape, limit, 2) && !plan.valid(shape, limit, 1);
+}
+
+export function guards(): boolean {
+    let plan = new KernelPlan();
+    plan.query("outer", 0);
+    const inner = plan.guard(0, "outer", true);
+    if (inner === null) return false;
+    plan.query("nested", inner);
+    let answers = zeros(2);
+    if (!equal(plan.question(answers), 0)) return false;
+    answers.replace(0, 2);
+    if (plan.question(answers) !== null || plan.enabled(answers, inner)) return false;
+    answers.replace(0, 1);
+    return equal(plan.question(answers), 1) && plan.enabled(answers, inner)
+        && plan.guard(inner, "outer", false) === null;
 }

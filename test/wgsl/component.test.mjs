@@ -10,6 +10,7 @@ test("layout, offset and product limits", () => assert.ok(client.limits()));
 test("views use allocation identity and half-open ranges", () => assert.ok(client.aliases()));
 test("packed neighbours share a binding", () => assert.ok(client.packed()));
 test("implicit grids preserve participation", () => assert.ok(client.dispatch()));
+test("disabled outer paths do not query nested features", () => assert.ok(client.guards()));
 test("ranges and budgets count UTF-8 bytes", () => assert.ok(client.ranges()));
 test("fault notes start at one and the tree preserves failure", () => assert.ok(client.notes()));
 test("signed narrow lanes and contested storage", () => assert.ok(client.lanes()));

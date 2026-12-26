@@ -24,6 +24,18 @@ export class Fragment {
     length: uint32;
     ranges: List<Range>;
     constructor() { this.text = ""; this.length = 0; this.ranges = createList<Range>(); }
+    same(other: Fragment): boolean {
+        if (this.length !== other.length || this.text !== other.text || rowCount(this.ranges) !== rowCount(other.ranges)) return false;
+        for (let i: uint32 = 0; i < rowCount(this.ranges); i += 1) {
+            const a = rowAt(this.ranges, i);
+            const b = rowAt(other.ranges, i);
+            if (a.start !== b.start || a.end !== b.end || a.at.instance !== b.at.instance || a.at.operation !== b.at.operation) return false;
+            const left = a.link;
+            const right = b.link;
+            if (left === null ? right !== null : right === null || left !== right) return false;
+        }
+        return true;
+    }
     locate(offset: uint32): Location | null {
         const span = this.range(offset);
         return span === null ? null : span.at;
