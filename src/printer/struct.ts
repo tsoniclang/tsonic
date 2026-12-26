@@ -10,7 +10,7 @@ import type { Writer } from "./writer.js";
 
 export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     attributes(out, tree, row.attributes, null);
-    if (row.copies) {
+    if (row.form.copies) {
         out.text("#[derive(Clone)]");
         out.line();
     }
@@ -21,6 +21,14 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     if (row.fields.count === 0) {
         out.line();
         out.text("pub empty: u8,");
+    } else if (row.form.identity) {
+        out.line();
+        out.text("pub stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+            out.text(",");
+        }
+        out.text(")>() == 0) as usize],");
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();

@@ -90,6 +90,7 @@ permits each kind of copy. Neither Rust traits nor the library policy
 - **A record** is a struct like a class. One closed record type has one struct in `tsonic_types.rs`, whatever modules use it.
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
 - **A class without fields** has one field `empty: u8`, because otherwise two objects could have the same address.
+- **A reference class with fields** needs distinct addresses even if all its fields have size zero. Rust computes the size of the tuple of field types at compile time. A private-to-the-backend marker array has one byte when that size is zero and zero bytes otherwise. Its element is `MaybeUninit<u8>` so a partial constructor never has to initialize a hidden user field. The marker carries no data or release obligation.
 - **Construction.** `Begin`, the writes of all fields and `Complete` with nothing between them become one struct expression: `Point { x, y }`. `emit/slots/literal` finds this and compares the fields that are written with those of the object. A constructor in which something stands between the writes, such as a call that can fail, fills a `Space`:
 
       let mut this = Space::<Pair>::new();

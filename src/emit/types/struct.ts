@@ -11,11 +11,11 @@ import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, Refusal } from "@program/targets/refusal";
-import { structName } from "../../layout/class.js";
+import { identity, structName } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
-import { NativeAlias, Struct } from "../../tree/item.js";
+import { NativeAlias, Struct, StructForm } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
@@ -73,7 +73,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
         }
         const run = tree.types.run(types);
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
-        tree.items.add(new Struct(structName(type), run, program.copies(type), method, attributes));
+        tree.items.add(new Struct(structName(type), run, new StructForm(program.copies(type), identity(program, type)), method, attributes));
     }
     const reason = globals(tree, typesOf, reach);
     if (reason !== null) return reason;

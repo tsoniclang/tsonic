@@ -55,7 +55,7 @@ export class Closures {
         }
         const name = environmentName(row.body);
         const run = tree.initializers.run(fields);
-        const object = tree.expressions.add(new ObjectValue(name, run));
+        const object = tree.expressions.add(new ObjectValue(name, run, false));
         const number = this.local.at(operation.position);
         const local = number === 0 ? null : new Id<Binding>(number - 1);
         return new Assign(frame.name(row.result), tree.expressions.add(new Captured(value, name, object, local, walks(program, frame.layout.releasing, row.body))));

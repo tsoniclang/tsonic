@@ -167,7 +167,9 @@ export class ObjectValue implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Initializer>;
 
-    constructor(name: string, fields: Run<Initializer>) {
+    readonly identity: boolean;
+    constructor(name: string, fields: Run<Initializer>, identity: boolean) {
+        this.identity = identity;
         this.name = name;
         this.fields = fields;
     }

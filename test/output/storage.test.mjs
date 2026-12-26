@@ -139,3 +139,18 @@ test("recursive constant arms allocate the same blocks as runtime values", () =>
     assert.match(source, /LazyLock/);
     assert.match(source, /Some\(tsonic_runtime::Block::new\(/);
 });
+
+test("zero-length fields preserve a reference class's address stride", () => {
+    const { project, diagnostic } = emit(`
+        @reference class Cell {
+            a: int32[0];
+            constructor() { this.a = []; }
+        }
+        export function different(): boolean {
+            const cells: Cell[] = [new Cell(), new Cell()];
+            return cells[0] !== cells[1];
+        }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /stride: .*size_of::<\(\[i32; 0\],\)>/);
+});

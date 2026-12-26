@@ -87,19 +87,28 @@ export class Cleanup implements ImplicitlyCopyable {
     }
 }
 
+export class StructForm implements ImplicitlyCopyable {
+    readonly copies: boolean;
+    readonly identity: boolean;
+    constructor(copies: boolean, identity: boolean) {
+        this.copies = copies;
+        this.identity = identity;
+    }
+}
+
 export class Struct implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
-    readonly copies: boolean;
+    readonly form: StructForm;
     readonly release: Cleanup | null;
 
-    constructor(name: string, fields: Run<Type>, copies: boolean, release: Cleanup | null, attributes: Run<Mark> | null) {
+    constructor(name: string, fields: Run<Type>, form: StructForm, release: Cleanup | null, attributes: Run<Mark> | null) {
         this.attributes = attributes;
         this.release = release;
         this.name = name;
         this.fields = fields;
-        this.copies = copies;
+        this.form = form;
     }
 }
 
