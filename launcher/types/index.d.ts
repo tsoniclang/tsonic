@@ -36,6 +36,8 @@ interface AsyncGenerator<T, R = void, N = unknown> extends AsyncIterator<T, R, N
 interface PromiseLike<T> {
     then<R = T, E = never>(ok?: (value: T) => R | PromiseLike<R>, fail?: (error: Error) => E | PromiseLike<E>): PromiseLike<R | E>
 }
+type Awaited<T> = T extends null | undefined ? T
+    : T extends PromiseLike<infer Value> ? Awaited<Value> : T
 interface Promise<T> extends PromiseLike<T> {}
 declare const Promise: { new<T>(executor: (resolve: (value: T) => void, reject: (error: Error) => void) => void): Promise<T> }
 type Task<T> = Promise<T>

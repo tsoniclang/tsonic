@@ -66,28 +66,32 @@ function examples(folder, target) {
     return files;
 }
 
-function report(program, files, output) {
+function report(program, files, output, errors, probe) {
     const findings = [];
     const failed = new Set();
-    const totals = {example: 0, sketch: 0, refusal: 0, library: 0};
-    for (const d of ts.getPreEmitDiagnostics(program)) {
+    const totals = {example: 0, sketch: 0, refusal: 0, library: 0, global: 0, launcher: 0, config: 0};
+    for (const d of [...errors, ...ts.getPreEmitDiagnostics(program)]) {
         const name = d.file?.fileName;
         const message = ts.flattenDiagnosticMessageText(d.messageText, " ");
-        assert.ok(name && !name.includes("/launcher/types/"), message);
         const source = files.get(name);
-        const line = d.file.getLineAndCharacterOfPosition(d.start ?? 0).line;
-        const kind = source?.group.kind ?? "library";
+        const line = d.file?.getLineAndCharacterOfPosition(d.start ?? 0).line ?? -1;
+        const kind = errors.includes(d) ? "config" : !name ? "global"
+            : name === probe || name.includes("/launcher/types/") || name.includes("/node_modules/tsonic/types/")
+                ? "launcher" : source?.group.kind ?? "library";
         if (kind === "example") failed.add(name);
         totals[kind]++;
         findings.push({kind, file: source?.page ?? name, line: line + (source?.line ?? 1), code: d.code, message});
     }
-    put(output, JSON.stringify({blocks: files.size, affected: failed.size, totals, findings}, null, 2));
-    console.log("Editor diagnostics", files.size, failed.size, totals, output);
+    const examples = [...files.values()].filter(source => source.group.kind === "example").length;
+    put(output, JSON.stringify({blocks: files.size, examples, affected: failed.size, totals, findings}, null, 2));
+    console.log("Editor diagnostics", files.size, examples, failed.size, totals, output);
+    return findings.filter(d => ["global", "launcher", "config"].includes(d.kind));
 }
 
 test("editor declarations cover handbook sources", () => {
     const temporary = join(root, ".temp");
     mkdirSync(temporary, {recursive: true});
+    const failures = [];
     let count = 0;
     for (const target of ["js", "mojo"]) {
         const folder = mkdtempSync(join(temporary, "editor-" + target + "-"));
@@ -98,12 +102,25 @@ test("editor declarations cover handbook sources", () => {
         const data = settings(target);
         put(config, JSON.stringify(data));
         const parsed = ts.parseJsonConfigFileContent(data, ts.sys, folder, {}, config);
-        assert.equal(parsed.errors.length, 0);
-        const program = ts.createProgram([...files.keys()], parsed.options);
-        report(program, files, join(folder, "diagnostics.json"));
+        // Exercise noLib globals even if the handbook examples change.
+        const probe = join(folder, "src", "globals.ts");
+        put(probe, `
+function* values(): Generator<number> { yield 1; }
+async function* stream(p: Promise<number>): AsyncGenerator<number> {
+    yield await p;
+    yield* values();
+}
+async function consume(p: Promise<number>): Promise<void> {
+    for await (const value of stream(p)) { const n: number = value; }
+}
+`);
+        const program = ts.createProgram([...files.keys(), probe], parsed.options);
+        const errors = report(program, files, join(folder, "diagnostics.json"), parsed.errors, probe);
+        for (const error of errors) failures.push({target, ...error});
         count += files.size;
     }
     assert.ok(count > 0);
+    assert.deepEqual(failures, []);
 });
 
 test("library declarations expose both bodies and omit runtime imports", () => {
