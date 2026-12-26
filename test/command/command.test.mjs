@@ -380,7 +380,7 @@ export function main(): void {
 }`);
     invoke(cwd, "build", 0);
     const text = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
-    assert.match(text, /struct Cell256 \{ \[global::System\.NonSerializedAttribute\(\)\] internal int f256;/);
+    assert.match(text, /struct Cell256 \{ \[global::@System\.@NonSerializedAttribute\(\)\] internal int f256;/);
     assert.match(text, /ref \(\(Cell256\*\)\(data \+ O256\)\)->f256/);
 });
 

@@ -23,16 +23,20 @@ provider. Public library entry files, one per module name, are exempt from the 2
 
 For command and program tests set TSONIC_CSHARP_COMMAND to the absolute command entry printed by the JS bootstrap build. The program tests include native publication and require a dedicated build window.
 
-### Open cases for slices 1–5
+### First test round for slices 1–5
 
-Remove each row when the owning slice handles it and has regression cases.
-Gate unfinished representations at layout selection and unfinished
-operations before printing with `CSHARP_UNSUPPORTED` at the affected use.
-A refusal is temporary. A successful source check does not close a row.
+No implementation rows remain on the initial list. Execution evidence
+is outstanding. Reopen each mismatch at its owning slice. In particular
+run the following with the common cases.
 
-| First affected slice | Case still open | Close in |
-| --- | --- | --- |
-| 2 | SIMD special instructions | 2 |
+* Check the native field, explicit alignment, missing CLR metadata
+  destinations and scalar C ABI cases in `test/command/command.test.mjs`.
+* Check return replacement and release failure across finalizers in
+  `test/programs/owners.test.mjs` and shared `failure/results`.
+* Check unfilled descriptors, pointer copies, allocation growth with wide
+  vectors and saturating arithmetic in `test/programs/memory.test.mjs`.
+  The isolated .NET probes covered pointer copying and release, plus
+  signed and unsigned saturation with unaligned input and partial tails.
 
 After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.
@@ -278,5 +282,6 @@ combine them with the common sources named by TSONIC_LIBRARIES. Both
 packages still require common registration and validation. The current
 global class convention collides for two unrelated index modules linked
 without assembly aliases. Test them separately and together once alias
-support lands. Element layouts requiring separate backing still need a
-flat provider representation.
+support lands. Element layouts requiring separate backing use the physical
+copy and release pair of part 10. Multi-provider fixtures can combine
+pointers with SIMD because their generated supplier names differ.

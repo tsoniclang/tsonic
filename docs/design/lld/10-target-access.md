@@ -111,7 +111,9 @@ the block. Use the physical element policy below for a pointer to a vector. Keep
 Use Vector128 blocks with unaligned full loads and stores and scalar
 tails. Half without native support uses Half arithmetic. Bfloat16
 arithmetic stays in the common source, while comparison widens the
-payload exactly. The integer provider saturates after computing in Int128.
+payload exactly. For saturating integer addition use Vector128.AddSaturate on complete
+hardware-accelerated blocks. For the tail or an unavailable vector
+representation add in Int128 and saturate on conversion back.
 Check the special lane conversions against the already converted argument.
 
 Evaluate arguments once. Preserve masks, signedness, NaNs, negative zero,

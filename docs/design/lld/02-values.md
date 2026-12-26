@@ -42,9 +42,9 @@ allocation with typed ref access at eight-byte rounded offsets from
 `sizeof`. This budget controls placement, not source acceptance. Unions
 store a separately backed arm by its handle. Construction reserves cleared
 storage, copying allocates independent backing, a move clears the old
-handle, and physical release frees after the children. Reject a library
-field marker requiring an actual CLR field on this representation until
-the metadata owner is available. Measure the budget with the large cases.
+handle, and physical release frees after the children. A field-only marker selects a typed storage cell at the same offset,
+as specified in part 10. Explicit alignment above eight bytes also
+selects native backing and its matching aligned release. Measure the budget with the large cases.
 CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
 
 Classify an aggregate by following its owned inline fields and union

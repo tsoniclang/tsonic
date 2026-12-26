@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using Buffer = (nint Address, uint Count);
 
 public static unsafe class whole
@@ -21,7 +22,18 @@ public static unsafe class whole
     public static Buffer limitedSum<T>(Buffer a, Buffer b, byte kind, uint count) where T : unmanaged, IBinaryInteger<T>
     {
         var result = vector.Reserve<T>(count);
-        for (uint i = 0; i < count; ++i)
+        uint i = 0;
+        if (Vector128.IsHardwareAccelerated && Vector128<T>.IsSupported)
+        {
+            uint width = (uint)Vector128<T>.Count;
+            for (; count - i >= width; i += width)
+            {
+                var left = Vector128.Load((T*)a.Address + i);
+                var right = Vector128.Load((T*)b.Address + i);
+                Vector128.AddSaturate(left, right).Store(result + i);
+            }
+        }
+        for (; i < count; ++i)
         {
             var x = Int128.CreateChecked(((T*)a.Address)[i]);
             var y = Int128.CreateChecked(((T*)b.Address)[i]);

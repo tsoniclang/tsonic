@@ -161,3 +161,15 @@ export function main(): void {
     if (rows.slice()[0].get(512) !== 7 || rows.slice()[1].get(0) !== 8) throw new Error("lanes");
 }`, ["simd"]);
 });
+
+test("signed and unsigned saturation across full blocks and tails", () => {
+    client("simd", `import { Vector, saturatingAdd } from "@tsonic/simd";
+export function main(): void {
+    const bottom = new Vector<int8, 17>(-110);
+    const x = saturatingAdd<int8, 17>(bottom, bottom);
+    if (x.get(0) !== -128 || x.get(16) !== -128) throw new Error("low");
+    const top = new Vector<uint16, 19>(60000);
+    const y = saturatingAdd<uint16, 19>(top, top);
+    if (y.get(15) !== 65535 || y.get(18) !== 65535) throw new Error("high");
+}`);
+});
