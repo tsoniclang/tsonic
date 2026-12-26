@@ -9,7 +9,7 @@ can build the host program. It cannot start the kernel.
 | File | Owns | Leaves to others |
 | --- | --- | --- |
 | `src/source/facts.ts`, `external.ts` | statements of a provider and the checked rules | names and implementation of libraries |
-| `bootstrap/statements.mjs`, `command/project/rules.ts` | reading the same fields from a native description | checking the signature |
+| `bootstrap/sources.mjs` (module list), `bootstrap/statements.mjs`, `command/project/rules.ts` | reading the same fields from a native description | checking the signature |
 | `src/signatures/headers/applied.ts`, `src/core/storage/layout.ts`, `src/program/types/layouts.ts` | preserve the checked device facts on applications and class layouts | inferring facts from a native name |
 | `src/signatures/inputs/external.ts`, `types/categories.ts` | application of the facts to operations and types | use of the function at a call |
 | `src/program/rows/kernels.ts`, `program.ts` | closed device instances and launches | choice of an output language |
@@ -64,6 +64,21 @@ types and access, the reachable device instances, the sites that can report
 an error, and features for each selected branch. The body and operation rows
 are shared with verification. Host reach excludes a function used only by a
 launch. A separate ordinary use still contributes its host reach.
+
+## Published tables
+
+`Program.kernels` contains separate `hosts` and `devices` lists. A
+`KernelInstance` names its body by the number in `BodyList` and the list
+of static bindings in force. Its `calls` maps (operation, 0) to a position
+in the same table. The function table holds the closed body of each
+`FixedFunction` and, for a closure, the body and operation of its build.
+A binding maps a formal or capture slot to a function and links to the
+remaining bindings. Zero denotes the empty environment. A `KernelLaunch`
+names its host instance, operation, input, function, device entry and list
+of reached device instances. Its ordered `KernelCapture` rows identify
+the producing function and capture position, source slot, type and site.
+The existing verified body supplies all values. No runtime address or
+target-specific handle is part of a key.
 
 ## Values and actions
 
