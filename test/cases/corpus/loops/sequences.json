@@ -146,7 +146,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
+          "calls": [{"call": "run", "with": [true], "gives": 1, "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": 2, "evaluation": "CONST03"}]
         },
         {
           "name": "generic-items",
@@ -282,7 +282,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [1], "gives": 1}, {"call": "run", "with": [3], "gives": 321}]
+          "calls": [{"call": "run", "with": [1], "gives": 1, "evaluation": "CONST03"}, {"call": "run", "with": [3], "gives": 321, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -303,8 +303,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [true], "gives": 2 },
-            { "call": "run", "with": [false], "gives": 26 }
+            { "call": "run", "with": [true], "gives": 2, "evaluation": "CONST03" },
+            { "call": "run", "with": [false], "gives": 26, "evaluation": "CONST03" }
           ]
         }
       ]

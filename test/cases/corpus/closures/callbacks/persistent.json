@@ -457,7 +457,7 @@
             "export function run(): int32 { return keep(new View(seed)); }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 19}]
+          "calls": [{"call": "run", "gives": 19, "evaluation": "CONST03"}]
         }
       ]
     }

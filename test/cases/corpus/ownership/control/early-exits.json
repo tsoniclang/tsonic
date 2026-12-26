@@ -57,7 +57,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1332 }]
+          "calls": [{ "call": "run", "gives": 1332, "evaluation": "CONST03" }]
         },
         {
           "name": "an-arm-that-is-not-there-releases-nothing",
@@ -72,7 +72,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3323 }]
+          "calls": [{ "call": "run", "gives": 3323, "evaluation": "CONST03" }]
         },
         {
           "name": "finished-on-one-of-two-ways",
@@ -103,7 +103,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 112 }]
+          "calls": [{ "call": "run", "gives": 112, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -124,7 +124,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 142 }]
+          "calls": [{ "call": "run", "gives": 142, "evaluation": "CONST03" }]
         },
         {
           "name": "not-finished",

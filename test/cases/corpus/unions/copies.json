@@ -293,9 +293,9 @@
      ],
      "accepted": ["run"],
      "calls": [
-      { "call": "run", "with": [true, true], "gives": 1 },
-      { "call": "run", "with": [true, false], "gives": 1 },
-      { "call": "run", "with": [false, false], "gives": 0 }
+      { "call": "run", "with": [true, true], "gives": 1, "evaluation": "CONST03" },
+      { "call": "run", "with": [true, false], "gives": 1, "evaluation": "CONST03" },
+      { "call": "run", "with": [false, false], "gives": 0, "evaluation": "CONST03" }
      ]
     },
     {
@@ -323,8 +323,8 @@
      ],
      "accepted": ["run"],
      "calls": [
-      { "call": "run", "with": [true], "gives": 11 },
-      { "call": "run", "with": [false], "gives": 2 }
+      { "call": "run", "with": [true], "gives": 11, "evaluation": "CONST03" },
+      { "call": "run", "with": [false], "gives": 2, "evaluation": "CONST03" }
      ]
     },
     {

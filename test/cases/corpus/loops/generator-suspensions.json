@@ -29,8 +29,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [1], "gives": 1 },
-            { "call": "run", "with": [9], "gives": 134 }
+            { "call": "run", "with": [1], "gives": 1, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 134, "evaluation": "CONST03" }
           ]
         },
         {
@@ -60,8 +60,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [1], "gives": 1 },
-            { "call": "run", "with": [9], "gives": 134 }
+            { "call": "run", "with": [1], "gives": 1, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 134, "evaluation": "CONST03" }
           ]
         },
         {
@@ -91,8 +91,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [1], "gives": 1 },
-            { "call": "run", "with": [9], "gives": 134 }
+            { "call": "run", "with": [1], "gives": 1, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 134, "evaluation": "CONST03" }
           ]
         },
         {
@@ -119,8 +119,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [2], "gives": 172 },
-            { "call": "run", "with": [9], "gives": 1723747 }
+            { "call": "run", "with": [2], "gives": 172, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 1723747, "evaluation": "CONST03" }
           ]
         },
         {
@@ -148,8 +148,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [2], "gives": 172 },
-            { "call": "run", "with": [9], "gives": 1723747 }
+            { "call": "run", "with": [2], "gives": 172, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 1723747, "evaluation": "CONST03" }
           ]
         },
         {
@@ -174,8 +174,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [2], "gives": 172 },
-            { "call": "run", "with": [9], "gives": 172737 }
+            { "call": "run", "with": [2], "gives": 172, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 172737, "evaluation": "CONST03" }
           ]
         },
         {
@@ -205,8 +205,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [1], "gives": 172 },
-            { "call": "run", "with": [9], "gives": 172737 }
+            { "call": "run", "with": [1], "gives": 172, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 172737, "evaluation": "CONST03" }
           ]
         },
         {
@@ -233,8 +233,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [2], "gives": 172837 },
-            { "call": "run", "with": [9], "gives": 172737 }
+            { "call": "run", "with": [2], "gives": 172837, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 172737, "evaluation": "CONST03" }
           ]
         },
         {
@@ -265,8 +265,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [2], "gives": 172837 },
-            { "call": "run", "with": [9], "gives": 172737 }
+            { "call": "run", "with": [2], "gives": 172837, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 172737, "evaluation": "CONST03" }
           ]
         },
         {
@@ -292,9 +292,9 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [0], "gives": 0 },
-            { "call": "run", "with": [3], "gives": 173 },
-            { "call": "run", "with": [9], "gives": 17347 }
+            { "call": "run", "with": [0], "gives": 0, "evaluation": "CONST03" },
+            { "call": "run", "with": [3], "gives": 173, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 17347, "evaluation": "CONST03" }
           ]
         },
         {
@@ -322,9 +322,9 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [0], "gives": 0 },
-            { "call": "run", "with": [3], "gives": 173 },
-            { "call": "run", "with": [9], "gives": 17347 }
+            { "call": "run", "with": [0], "gives": 0, "evaluation": "CONST03" },
+            { "call": "run", "with": [3], "gives": 173, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 17347, "evaluation": "CONST03" }
           ]
         },
         {
@@ -352,9 +352,9 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [0], "gives": 0 },
-            { "call": "run", "with": [3], "gives": 173 },
-            { "call": "run", "with": [9], "gives": 17347 }
+            { "call": "run", "with": [0], "gives": 0, "evaluation": "CONST03" },
+            { "call": "run", "with": [3], "gives": 173, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 17347, "evaluation": "CONST03" }
           ]
         },
         {
@@ -381,9 +381,9 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [0], "gives": 0 },
-            { "call": "run", "with": [3], "gives": 173 },
-            { "call": "run", "with": [9], "gives": 17347 }
+            { "call": "run", "with": [0], "gives": 0, "evaluation": "CONST03" },
+            { "call": "run", "with": [3], "gives": 173, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 17347, "evaluation": "CONST03" }
           ]
         }
       ]

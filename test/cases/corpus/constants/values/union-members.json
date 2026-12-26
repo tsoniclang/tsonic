@@ -87,8 +87,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": ["xyz"], "gives": 2 },
-            { "call": "run", "with": ["abc"], "gives": 0 }
+            { "call": "run", "with": ["xyz"], "gives": 2, "evaluation": "CONST03" },
+            { "call": "run", "with": ["abc"], "gives": 0, "evaluation": "CONST03" }
           ]
         },
         {
@@ -123,8 +123,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": ["a"], "gives": 8 },
-            { "call": "run", "with": ["b"], "gives": 1 }
+            { "call": "run", "with": ["a"], "gives": 8, "evaluation": "CONST03" },
+            { "call": "run", "with": ["b"], "gives": 1, "evaluation": "CONST03" }
           ]
         }
       ]

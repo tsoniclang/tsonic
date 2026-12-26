@@ -36,10 +36,10 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 71},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11}
+            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 71, "evaluation": "CONST03"},
+            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11, "evaluation": "CONST03"}
           ]
         },
         {
@@ -75,10 +75,10 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 71},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11}
+            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 71, "evaluation": "CONST03"},
+            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11, "evaluation": "CONST03"}
           ]
         },
         {
@@ -114,10 +114,10 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 72},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 12},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11}
+            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 72, "evaluation": "CONST03"},
+            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 12, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11, "evaluation": "CONST03"}
           ]
         },
         {
@@ -153,10 +153,10 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 73},
-            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1},
-            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 13},
-            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11}
+            {"call": "run", "with": [false, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 73, "evaluation": "CONST03"},
+            {"call": "run", "with": [false, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 1, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, true, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 13, "evaluation": "CONST03"},
+            {"call": "run", "with": [true, false, "abcccccccccccccccccccccccccccccccccccccc"], "gives": 11, "evaluation": "CONST03"}
           ]
         }
       ]

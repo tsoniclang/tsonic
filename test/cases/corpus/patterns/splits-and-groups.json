@@ -16,21 +16,21 @@
               "with": [
                 "😀"
               ],
-              "gives": "<😀>"
+              "gives": "<😀>", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 "ab"
               ],
-              "gives": "<a><b>"
+              "gives": "<a><b>", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 ""
               ],
-              "gives": ""
+              "gives": "", "evaluation": "CONST03"
             }
           ]
         },
@@ -47,28 +47,28 @@
               "with": [
                 "a, b;c"
               ],
-              "gives": "<a><b><c>"
+              "gives": "<a><b><c>", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 ","
               ],
-              "gives": "<><>"
+              "gives": "<><>", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 ""
               ],
-              "gives": "<>"
+              "gives": "<>", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 "x"
               ],
-              "gives": "<x>"
+              "gives": "<x>", "evaluation": "CONST03"
             }
           ]
         },
@@ -85,7 +85,7 @@
               "with": [
                 "ab"
               ],
-              "gives": "<ab>"
+              "gives": "<ab>", "evaluation": "CONST03"
             }
           ]
         },
@@ -102,7 +102,7 @@
               "with": [
                 "abbc"
               ],
-              "gives": "<a><c>"
+              "gives": "<a><c>", "evaluation": "CONST03"
             }
           ]
         }
@@ -127,14 +127,14 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": ["😀ab", "first", 2], "gives": "ab" },
-            { "call": "run", "with": ["😀ab", "second", 2], "gives": "b" },
-            { "call": "run", "with": ["b", "first", 2], "gives": "absent" },
-            { "call": "run", "with": ["b", "second", 1], "gives": "absent" },
-            { "call": "run", "with": ["ab", "first", 3], "gives": "missing" },
-            { "call": "run", "with": ["ab", "firsts", 2], "gives": "missing" },
-            { "call": "run", "with": ["ab", "other", 1], "gives": "missing" },
-            { "call": "run", "with": ["a", "first", 0], "gives": "none" }
+            { "call": "run", "with": ["😀ab", "first", 2], "gives": "ab", "evaluation": "CONST03" },
+            { "call": "run", "with": ["😀ab", "second", 2], "gives": "b", "evaluation": "CONST03" },
+            { "call": "run", "with": ["b", "first", 2], "gives": "absent", "evaluation": "CONST03" },
+            { "call": "run", "with": ["b", "second", 1], "gives": "absent", "evaluation": "CONST03" },
+            { "call": "run", "with": ["ab", "first", 3], "gives": "missing", "evaluation": "CONST03" },
+            { "call": "run", "with": ["ab", "firsts", 2], "gives": "missing", "evaluation": "CONST03" },
+            { "call": "run", "with": ["ab", "other", 1], "gives": "missing", "evaluation": "CONST03" },
+            { "call": "run", "with": ["a", "first", 0], "gives": "none", "evaluation": "CONST03" }
           ]
         },
         {
@@ -150,14 +150,14 @@
               "with": [
                 "ab"
               ],
-              "gives": "01"
+              "gives": "01", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 "b"
               ],
-              "gives": "none"
+              "gives": "none", "evaluation": "CONST03"
             }
           ]
         },
@@ -174,14 +174,14 @@
               "with": [
                 "b"
               ],
-              "gives": "null"
+              "gives": "null", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 "a"
               ],
-              "gives": "text"
+              "gives": "text", "evaluation": "CONST03"
             }
           ]
         }
@@ -201,15 +201,15 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": ["^\\t\\n\\v\\f\\r\\xaf{1}$", "\t\n\u000b\f\r¯"], "gives": "yes" },
-            { "call": "run", "with": ["^(?<\\u0061>b)\\k<a>$", "bb"], "gives": "yes" },
-            { "call": "run", "with": ["^\\p{gc=Lu}\\p{sc=Greek}\\p{scx=Hira}$", "Aαー"], "gives": "yes" },
-            { "call": "run", "with": ["^[\\0-\\b][a-\\x7a]$", "\ba"], "gives": "yes" },
-            { "call": "run", "with": ["^[a-\\x7a]$", "A"], "gives": "no" },
-            { "call": "run", "with": ["^\\uD800\\u{61}$", "a"], "gives": "no" },
-            { "call": "run", "with": ["^\\uD83D\\uDE00$", "😀"], "gives": "yes" },
-            { "call": "run", "with": ["^\\uD800\\u0061$", "a"], "gives": "no" },
-            { "call": "run", "with": ["[\\xZZ]", "a"], "gives": "invalid" }
+            { "call": "run", "with": ["^\\t\\n\\v\\f\\r\\xaf{1}$", "\t\n\u000b\f\r¯"], "gives": "yes", "evaluation": "CONST03" },
+            { "call": "run", "with": ["^(?<\\u0061>b)\\k<a>$", "bb"], "gives": "yes", "evaluation": "CONST03" },
+            { "call": "run", "with": ["^\\p{gc=Lu}\\p{sc=Greek}\\p{scx=Hira}$", "Aαー"], "gives": "yes", "evaluation": "CONST03" },
+            { "call": "run", "with": ["^[\\0-\\b][a-\\x7a]$", "\ba"], "gives": "yes", "evaluation": "CONST03" },
+            { "call": "run", "with": ["^[a-\\x7a]$", "A"], "gives": "no", "evaluation": "CONST03" },
+            { "call": "run", "with": ["^\\uD800\\u{61}$", "a"], "gives": "no", "evaluation": "CONST03" },
+            { "call": "run", "with": ["^\\uD83D\\uDE00$", "😀"], "gives": "yes", "evaluation": "CONST03" },
+            { "call": "run", "with": ["^\\uD800\\u0061$", "a"], "gives": "no", "evaluation": "CONST03" },
+            { "call": "run", "with": ["[\\xZZ]", "a"], "gives": "invalid", "evaluation": "CONST03" }
           ]
         },
         {
@@ -227,7 +227,7 @@
                 "is",
                 "A\nD"
               ],
-              "gives": "no"
+              "gives": "no", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -236,7 +236,7 @@
                 "is",
                 "A\nc"
               ],
-              "gives": "yes"
+              "gives": "yes", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -245,7 +245,7 @@
                 "",
                 ""
               ],
-              "gives": "yes"
+              "gives": "yes", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -254,7 +254,7 @@
                 "",
                 "b"
               ],
-              "gives": "no"
+              "gives": "no", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -263,7 +263,7 @@
                 "",
                 "a"
               ],
-              "gives": "wrong"
+              "gives": "wrong", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -272,7 +272,7 @@
                 "",
                 "x"
               ],
-              "gives": "wrong"
+              "gives": "wrong", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -281,7 +281,7 @@
                 "",
                 "("
               ],
-              "gives": "wrong"
+              "gives": "wrong", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -290,7 +290,7 @@
                 "g",
                 "a"
               ],
-              "gives": "wrong"
+              "gives": "wrong", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -299,7 +299,7 @@
                 "ii",
                 "a"
               ],
-              "gives": "wrong"
+              "gives": "wrong", "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -308,7 +308,7 @@
                 "",
                 "é"
               ],
-              "gives": "yes"
+              "gives": "yes", "evaluation": "CONST03"
             }
           ]
         }

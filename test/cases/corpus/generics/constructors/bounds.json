@@ -369,7 +369,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 42 }]
+          "calls": [{ "call": "run", "gives": 42, "evaluation": "CODE03" }]
         },
         {
           "name": "another-type-in-a-text",

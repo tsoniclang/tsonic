@@ -57,21 +57,21 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "takeLeaves", "with": [0], "gives": []},
-            {"call": "events", "gives": []},
-            {"call": "takeLeaves", "with": [1], "gives": [1]},
-            {"call": "events", "gives": [11, 1]},
-            {"call": "takeLeaves", "with": [2], "gives": [1, 2]},
-            {"call": "events", "gives": [11, 1, 12, 2, 99]},
-            {"call": "takeNested", "with": [0], "gives": []},
-            {"call": "events", "gives": []},
-            {"call": "takeNested", "with": [1], "gives": [1]},
-            {"call": "events", "gives": [11, 1]},
-            {"call": "takeNested", "with": [2], "gives": [1, 2]},
-            {"call": "events", "gives": [12, 2, 11, 1]},
-            {"call": "takeNested", "with": [3], "gives": [1, 2, 3]},
-            {"call": "events", "gives": [12, 2, 11, 1]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "takeLeaves", "with": [0], "gives": [], "evaluation": "CONST03"},
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "takeLeaves", "with": [1], "gives": [1], "evaluation": "CONST03"},
+            {"call": "events", "gives": [11, 1], "evaluation": "CONST03"},
+            {"call": "takeLeaves", "with": [2], "gives": [1, 2], "evaluation": "CONST03"},
+            {"call": "events", "gives": [11, 1, 12, 2, 99], "evaluation": "CONST03"},
+            {"call": "takeNested", "with": [0], "gives": [], "evaluation": "CONST03"},
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "takeNested", "with": [1], "gives": [1], "evaluation": "CONST03"},
+            {"call": "events", "gives": [11, 1], "evaluation": "CONST03"},
+            {"call": "takeNested", "with": [2], "gives": [1, 2], "evaluation": "CONST03"},
+            {"call": "events", "gives": [12, 2, 11, 1], "evaluation": "CONST03"},
+            {"call": "takeNested", "with": [3], "gives": [1, 2, 3], "evaluation": "CONST03"},
+            {"call": "events", "gives": [12, 2, 11, 1], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -108,7 +108,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [3, 2, 3] }]
+          "calls": [{ "call": "run", "gives": [3, 2, 3], "evaluation": "CONST03" }]
         },
         {
           "name": "a-local-named-self-and-its-neighbours-remain-distinct",
@@ -129,7 +129,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 253 }]
+          "calls": [{ "call": "run", "gives": 253, "evaluation": "CONST03" }]
         }
       ]
     }

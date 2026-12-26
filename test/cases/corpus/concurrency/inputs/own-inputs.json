@@ -13,7 +13,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [{"call": "f", "with": [7, "é"], "gives": 10}]
+          "calls": [{"call": "f", "with": [7, "é"], "gives": 10, "evaluation": "CONST03"}]
         },
         {
           "name": "in-a-loop",

@@ -239,7 +239,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 17}],
+          "calls": [{"call": "run", "gives": 17, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -393,7 +393,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "long enough for the text to own memory!"}],
+          "calls": [{"call": "run", "gives": "long enough for the text to own memory!", "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -510,7 +510,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 8}],
+          "calls": [{"call": "run", "gives": 8, "evaluation": "CONST03"}],
           "turn": true
         }
       ]

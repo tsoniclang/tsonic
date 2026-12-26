@@ -77,7 +77,7 @@
             }
           ],
           "accepted": ["f"],
-          "calls": [{"call": "f", "gives": 1}]
+          "calls": [{"call": "f", "gives": 1, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -464,7 +464,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 4}]
+          "calls": [{"call": "run", "gives": 4, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -590,7 +590,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 21}]
+          "calls": [{"call": "run", "gives": 21, "evaluation": "CONST03"}]
         }
       ]
     }

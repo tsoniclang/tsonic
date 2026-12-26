@@ -92,32 +92,32 @@
             {
               "call": "construct",
               "with": [],
-              "gives": 921
+              "gives": 921, "evaluation": "CONST03"
             },
             {
               "call": "list",
               "with": [],
-              "gives": 921
+              "gives": 921, "evaluation": "CONST03"
             },
             {
               "call": "map",
               "with": [],
-              "gives": 921
+              "gives": 921, "evaluation": "CONST03"
             },
             {
               "call": "record",
               "with": [],
-              "gives": 921
+              "gives": 921, "evaluation": "CONST03"
             },
             {
               "call": "call",
               "with": [],
-              "gives": 921
+              "gives": 921, "evaluation": "CONST03"
             },
             {
               "call": "capture",
               "with": [],
-              "gives": 921
+              "gives": 921, "evaluation": "CONST03"
             }
           ]
         }

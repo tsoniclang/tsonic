@@ -27,7 +27,7 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "waits", "gives": 349},
+            {"call": "waits", "gives": 349, "evaluation": "CONST03"},
             {"call": "arrow", "gives": 39},
             {"call": "behind", "gives": 4}
           ]

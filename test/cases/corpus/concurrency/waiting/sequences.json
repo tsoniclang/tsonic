@@ -16,7 +16,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 1
+              "gives": 1, "evaluation": "CONST03"
             }
           ]
         },
@@ -288,7 +288,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 45}],
+          "calls": [{"call": "run", "gives": 45, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -382,7 +382,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 9}],
+          "calls": [{"call": "run", "gives": 9, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -476,7 +476,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 255}]
+          "calls": [{"call": "run", "gives": 255, "evaluation": "CONST03"}]
         }
       ]
     }

@@ -181,8 +181,8 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "main"},
-            {"call": "events", "gives": [4, 1]}
+            {"call": "main", "evaluation": "CONST03"},
+            {"call": "events", "gives": [4, 1], "evaluation": "CONST03"}
           ],
           "boundary": true
         }

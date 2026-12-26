@@ -35,8 +35,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [1], "gives": 5 },
-            { "call": "run", "with": [3], "gives": 3 }
+            { "call": "run", "with": [1], "gives": 5, "evaluation": "CONST03" },
+            { "call": "run", "with": [3], "gives": 3, "evaluation": "CONST03" }
           ]
         },
         {
@@ -75,7 +75,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "text:text" }]
+          "calls": [{ "call": "run", "gives": "text:text", "evaluation": "CONST03" }]
         },
         {
           "name": "choose-a-module-text",
@@ -129,7 +129,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "this text stays alive after the caller ends:this text stays alive after the caller ends:literal" }]
+          "calls": [{ "call": "run", "gives": "this text stays alive after the caller ends:this text stays alive after the caller ends:literal", "evaluation": "CONST03" }]
         }
       ]
     },

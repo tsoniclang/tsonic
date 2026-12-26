@@ -108,7 +108,7 @@
             "export function run(): int32 { return take(new Shared<P>(new P(4))); }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 45}]
+          "calls": [{"call": "run", "gives": 45, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -398,7 +398,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "f", "with": [8], "gives": 9 }]
+          "calls": [{ "call": "f", "with": [8], "gives": 9, "evaluation": "CONST03" }]
         },
         {
           "name": "function-across-await-2",
@@ -526,7 +526,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 9}]
+          "calls": [{"call": "run", "gives": 9, "evaluation": "CONST03"}]
         }
       ]
     }

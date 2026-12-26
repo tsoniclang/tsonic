@@ -58,7 +58,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 613 }]
+          "calls": [{ "call": "run", "with": [], "gives": 613, "evaluation": "CONST03" }]
         },
         {
           "name": "a-generator-and-a-rest",
@@ -68,7 +68,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 1240 }]
+          "calls": [{ "call": "run", "with": [], "gives": 1240, "evaluation": "CONST03" }]
         },
         {
           "name": "a-map",
@@ -214,7 +214,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 291493 }]
+          "calls": [{ "call": "run", "with": [], "gives": 291493, "evaluation": "CONST03" }]
         }
       ]
     }

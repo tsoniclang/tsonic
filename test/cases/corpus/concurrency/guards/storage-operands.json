@@ -408,7 +408,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 457}]
+          "calls": [{"call": "run", "gives": 457, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -448,7 +448,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": true}]
+          "calls": [{"call": "run", "gives": true, "evaluation": "CONST03"}]
         }
       ]
     }

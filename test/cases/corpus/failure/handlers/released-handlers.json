@@ -156,7 +156,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [5], "gives": 16 }]
+          "calls": [{ "call": "run", "with": [5], "gives": 16, "evaluation": "CONST03" }]
         },
         {
           "name": "sequence-in-a-finalizer",
@@ -168,7 +168,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [5], "gives": 16 }]
+          "calls": [{ "call": "run", "with": [5], "gives": 16, "evaluation": "CONST03" }]
         },
         {
           "name": "return-in-the-handler",
@@ -179,7 +179,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [5], "gives": 6 }]
+          "calls": [{ "call": "run", "with": [5], "gives": 6, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -220,7 +220,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         }
       ]
     }

@@ -11,7 +11,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1 }]
+          "calls": [{ "call": "run", "gives": 1, "evaluation": "CODE03" }]
         },
         {
           "name": "a-bound-that-is-met-in-a-function",
@@ -33,7 +33,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3 }]
+          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
         },
         {
           "name": "a-size-in-a-header-in-a-function",
@@ -55,7 +55,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CODE03" }]
         },
         {
           "name": "a-value-that-is-finished-in-a-function",

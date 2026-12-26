@@ -17,7 +17,7 @@
             "export function run(): int32 { return apply(5); }"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 6 }]
+          "calls": [{ "call": "run", "gives": 6, "evaluation": "CODE03" }]
         },
         {
           "name": "a-record-in-an-arrow-of-a-generic-function",
@@ -33,7 +33,7 @@
             "export function run(): int32 { return apply<int32>(5); }"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 6 }]
+          "calls": [{ "call": "run", "gives": 6, "evaluation": "CODE03" }]
         },
         {
           "name": "a-record-that-is-used",
@@ -49,7 +49,7 @@
             "export function run(): int32 { return apply<int32>(5); }"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 6 }]
+          "calls": [{ "call": "run", "gives": 6, "evaluation": "CODE03" }]
         },
         {
           "name": "a-text-in-two-arrows",
@@ -63,7 +63,7 @@
             "export function run(): string { return go<int32>(); }"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "own" }]
+          "calls": [{ "call": "run", "gives": "own", "evaluation": "CODE03" }]
         }
       ]
     },
@@ -84,7 +84,7 @@
             "export function run(): int32 { const x = new Box(); return 3; }"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3 }]
+          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
         },
         {
           "name": "a-generic-class",
@@ -100,7 +100,7 @@
             "export function run(): int32 { const x = new Box<int32>(); return 3; }"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3 }]
+          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
         }
       ]
     },
@@ -377,7 +377,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 14}]
+          "calls": [{"call": "run", "gives": 14, "evaluation": "CONST03"}]
         }
       ]
     }

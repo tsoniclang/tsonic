@@ -36,17 +36,17 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "moved", "gives": 5},
-            {"call": "events", "gives": [9, 4, 3, 5, 2, 1]},
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "moved", "gives": 5, "evaluation": "CONST03"},
+            {"call": "events", "gives": [9, 4, 3, 5, 2, 1], "evaluation": "CONST03"},
             {"call": "copied", "gives": 272},
             {"call": "bytes", "gives": "2345645123"},
-            {"call": "inserted", "with": [1], "gives": 3},
-            {"call": "events", "gives": [9, 2, 3, 1]},
-            {"call": "inserted", "with": [3], "throws": "The index is out of range"},
-            {"call": "events", "gives": [3, 2, 1]},
+            {"call": "inserted", "with": [1], "gives": 3, "evaluation": "CONST03"},
+            {"call": "events", "gives": [9, 2, 3, 1], "evaluation": "CONST03"},
+            {"call": "inserted", "with": [3], "throws": "The index is out of range", "evaluation": "CONST03"},
+            {"call": "events", "gives": [3, 2, 1], "evaluation": "CONST03"},
             {"call": "replaced", "with": ["banana", "$1"], "gives": "b$1n$1n$1b$&n$&n$&b-n-n-"},
-            {"call": "events", "gives": []}
+            {"call": "events", "gives": [], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -76,13 +76,13 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "last", "gives": 2},
-            {"call": "events", "gives": [8, 9, 2, 1]},
-            {"call": "dropped"},
-            {"call": "events", "gives": [2, 9, 1]},
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "last", "gives": 2, "evaluation": "CONST03"},
+            {"call": "events", "gives": [8, 9, 2, 1], "evaluation": "CONST03"},
+            {"call": "dropped", "evaluation": "CONST03"},
+            {"call": "events", "gives": [2, 9, 1], "evaluation": "CONST03"},
             {"call": "none", "gives": true},
-            {"call": "events", "gives": []}
+            {"call": "events", "gives": [], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -187,9 +187,9 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "found", "with": ["empty"], "gives": "empty"},
-            {"call": "found", "with": ["text"], "gives": "a"},
-            {"call": "found", "with": ["none"], "gives": "missing"}
+            {"call": "found", "with": ["empty"], "gives": "empty", "evaluation": "CONST03"},
+            {"call": "found", "with": ["text"], "gives": "a", "evaluation": "CONST03"},
+            {"call": "found", "with": ["none"], "gives": "missing", "evaluation": "CONST03"}
           ]
         }
       ]
@@ -303,7 +303,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": [2, 1]}]
+          "calls": [{"call": "run", "gives": [2, 1], "evaluation": "CONST03"}]
         },
         {
           "name": "cleared-map",
@@ -321,7 +321,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": [1, 2]}]
+          "calls": [{"call": "run", "gives": [1, 2], "evaluation": "CONST03"}]
         },
         {
           "name": "cleared-nested",
@@ -338,7 +338,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": [4, 3]}]
+          "calls": [{"call": "run", "gives": [4, 3], "evaluation": "CONST03"}]
         },
         {
           "name": "cleared-other-module",
@@ -365,7 +365,7 @@
             ] }
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 65 }]
+          "calls": [{ "call": "run", "gives": 65, "evaluation": "CONST03" }]
         },
         {
           "name": "cleared-only-use",
@@ -377,7 +377,7 @@
             "export function run(items: mut<Item[]>): int32[] { items.clear(); return notes(); }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": [], "with": [[]]}]
+          "calls": [{"call": "run", "gives": [], "with": [[]], "evaluation": "CONST03"}]
         }
       ]
     }

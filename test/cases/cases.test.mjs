@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { evaluationProblems } from "./evaluation.mjs";
 import { current } from "./current.mjs";
 import { formOf } from "./comparison/forms.mjs";
 import { intended, reasonOf } from "./comparison/intended.mjs";
@@ -149,6 +150,22 @@ test("every case has the outcome that it says", async () => {
         if (result !== "agrees") wrong.push(name + " " + result + " " + differences.join("; "));
     }
     assert.deepEqual(wrong, []);
+});
+
+test("every call gives its answer in the interpreter or its exact refusal at the requesting constant", t => {
+    const wrong = [];
+    let evaluated = 0, refused = 0;
+    for (const [name, content] of cases) {
+        if (!content.calls) continue;
+        for (const call of content.calls) {
+            if (call.evaluation === undefined) evaluated++;
+            else refused++;
+        }
+        for (const problem of evaluationProblems(content)) wrong.push(name + " " + problem);
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(evaluated > 1400, evaluated + " calls");
+    t.diagnostic(`${evaluated} calls evaluated, ${refused} refused at compile time`);
 });
 
 test("generated programs use the pending list and have exactly one answer per call", async () => {

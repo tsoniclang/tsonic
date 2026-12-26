@@ -59,7 +59,7 @@
           "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims; export function run(): boolean { return p.test(\"A\"); }"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/smi; export function run(): boolean { return p.test(\"A\"); }", "form": true}],
           "roots": [["app", "p.t.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": true}]
+          "calls": [{"call": "run", "gives": true, "evaluation": "CONST03"}]
         },
         {
           "name": "different-pattern-text",

@@ -193,7 +193,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 4132 }]
+          "calls": [{ "call": "run", "with": [], "gives": 4132, "evaluation": "CONST03" }]
         },
         {
           "name": "a-default-before-a-missing-position",
@@ -205,7 +205,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 100 }]
+          "calls": [{ "call": "run", "with": [], "gives": 100, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -344,7 +344,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 231 }]
+          "calls": [{ "call": "run", "with": [], "gives": 231, "evaluation": "CONST03" }]
         },
         {
           "name": "a-later-value-fails-after-a-loan",
@@ -490,7 +490,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2317564 }]
+          "calls": [{ "call": "run", "with": [], "gives": 2317564, "evaluation": "CONST03" }]
         },
         {
           "name": "a-gap-in-front-that-is-there",

@@ -110,7 +110,7 @@
             "function settle(x: owned<Tx | K>): void { if (is<Tx>(x)) move(x).end(); }",
             "export function run(): int32 { const log = new Shared<Log>(new Log()); settle(new K(log)); settle(new Tx()); return log.value.n.load(); }"
           ],
-          "calls": [{ "call": "run", "with": [], "gives": 1 }],
+          "calls": [{ "call": "run", "with": [], "gives": 1, "evaluation": "CONST03" }],
           "library": true,
           "accepted": true
         },
@@ -123,7 +123,7 @@
             "function settle(x: owned<Tx | K | null>): void { if (is<Tx>(x)) { move(x).end(); return; } if (x === null) return; }",
             "export function run(): int32 { const log = new Shared<Log>(new Log()); settle(new K(log)); settle(null); return log.value.n.load(); }"
           ],
-          "calls": [{ "call": "run", "with": [], "gives": 1 }],
+          "calls": [{ "call": "run", "with": [], "gives": 1, "evaluation": "CONST03" }],
           "library": true,
           "accepted": true
         },
@@ -157,7 +157,7 @@
             "function take(k: owned<K>): void {}",
             "export function run(c: boolean): int32 { const log = new Shared<Log>(new Log()); settle(new K(log), c); return log.value.n.load(); }"
           ],
-          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 1 }],
+          "calls": [{ "call": "run", "with": [true], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }],
           "library": true,
           "accepted": true
         },
@@ -178,7 +178,7 @@
             "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop close(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 1); } }",
             "export function run(): int32 { const log = new Shared<Log>(new Log()); let x: Tx | K = new K(log); if (is<Tx>(x)) move(x).end(); else { x = new K(log); x = new Tx(); move(x).end(); } return log.value.n.load(); }"
           ],
-          "calls": [{ "call": "run", "with": [], "gives": 2 }],
+          "calls": [{ "call": "run", "with": [], "gives": 2, "evaluation": "CONST03" }],
           "library": true,
           "accepted": true
         },
@@ -254,7 +254,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
+          "calls": [{"call": "run", "with": [true], "gives": 1, "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": 2, "evaluation": "CONST03"}]
         }
       ]
     },

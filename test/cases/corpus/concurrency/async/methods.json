@@ -107,7 +107,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "a-result-of-the-wrong-type",
@@ -172,7 +172,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 2}]
+          "calls": [{"call": "run", "gives": 2, "evaluation": "CONST03"}]
         },
         {
           "name": "an-owned-receiver-that-is-not-sendable",

@@ -20,7 +20,7 @@
           ],
           "library": true,
           "accepted": ["rows", "run"],
-          "calls": [{"call": "run", "gives": 9}]
+          "calls": [{"call": "run", "gives": 9, "evaluation": "CONST03"}]
         },
         {
           "name": "another-result",
@@ -181,7 +181,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "a-classic-loop",
@@ -265,7 +265,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "a-list-is-lent-by-an-outer-loop",
@@ -398,7 +398,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 12}]
+          "calls": [{"call": "run", "gives": 12, "evaluation": "CONST03"}]
         }
       ]
     }

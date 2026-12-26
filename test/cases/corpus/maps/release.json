@@ -29,7 +29,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+          "calls": [{ "call": "run", "with": [], "gives": 12, "evaluation": "CONST03" }]
         },
         {
           "name": "the-order",
@@ -44,10 +44,10 @@
           "library": true,
           "accepted": ["clear", "leave", "change", "replace"],
           "calls": [
-            { "call": "clear", "with": [], "gives": 321 },
-            { "call": "leave", "with": [], "gives": 231 },
-            { "call": "change", "with": [], "gives": 1243 },
-            { "call": "replace", "with": [], "gives": 71 }
+            { "call": "clear", "with": [], "gives": 321, "evaluation": "CONST03" },
+            { "call": "leave", "with": [], "gives": 231, "evaluation": "CONST03" },
+            { "call": "change", "with": [], "gives": 1243, "evaluation": "CONST03" },
+            { "call": "replace", "with": [], "gives": 71, "evaluation": "CONST03" }
           ]
         },
         {

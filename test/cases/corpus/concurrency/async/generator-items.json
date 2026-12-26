@@ -35,7 +35,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run"}]
+          "calls": [{"call": "run", "evaluation": "CONST03"}]
         },
         {
           "name": "it-need-not-be-sendable",
@@ -123,7 +123,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run"}]
+          "calls": [{"call": "run", "evaluation": "CONST03"}]
         },
         {
           "name": "it-is-not-a-constant",
@@ -154,7 +154,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "a-task-of-an-open-type",

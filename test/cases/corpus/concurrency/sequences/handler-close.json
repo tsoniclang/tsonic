@@ -41,7 +41,7 @@
                 false,
                 false
               ],
-              "gives": 13
+              "gives": 13, "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -49,7 +49,7 @@
                 true,
                 false
               ],
-              "gives": 123
+              "gives": 123, "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -57,7 +57,7 @@
                 false,
                 true
               ],
-              "gives": 13
+              "gives": 13, "evaluation": "CONST03"
             }
           ]
         },
@@ -99,7 +99,7 @@
                 false,
                 false
               ],
-              "gives": 13
+              "gives": 13, "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -107,7 +107,7 @@
                 true,
                 false
               ],
-              "gives": 123
+              "gives": 123, "evaluation": "CONST03"
             },
             {
               "call": "run",
@@ -115,7 +115,7 @@
                 false,
                 true
               ],
-              "gives": 13
+              "gives": 13, "evaluation": "CONST03"
             }
           ]
         }
@@ -170,28 +170,28 @@
               "with": [
                 0
               ],
-              "gives": 3
+              "gives": 3, "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 1
               ],
-              "gives": 13
+              "gives": 13, "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 2
               ],
-              "gives": 413
+              "gives": 413, "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 3
               ],
-              "gives": 4153
+              "gives": 4153, "evaluation": "CONST03"
             }
           ]
         }

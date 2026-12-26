@@ -179,7 +179,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 4213 }]
+          "calls": [{ "call": "run", "gives": 4213, "evaluation": "CONST03" }]
         },
         {
           "name": "a-part-that-never-arrives",
@@ -224,7 +224,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 321 }]
+          "calls": [{ "call": "run", "gives": 321, "evaluation": "CONST03" }]
         },
         {
           "name": "elements-with-a-loan",

@@ -19,7 +19,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [], "gives": 21}]
+          "calls": [{"call": "run", "with": [], "gives": 21, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -87,7 +87,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [], "gives": true}]
+          "calls": [{"call": "run", "with": [], "gives": true, "evaluation": "CONST03"}]
         }
       ]
     }

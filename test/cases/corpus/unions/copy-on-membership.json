@@ -51,8 +51,8 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "go", "with": [0], "gives": "x none none "},
-            {"call": "go", "with": [1], "gives": "other none none "}
+            {"call": "go", "with": [0], "gives": "x none none ", "evaluation": "CONST03"},
+            {"call": "go", "with": [1], "gives": "other none none ", "evaluation": "CONST03"}
           ]
         }
       ]

@@ -136,7 +136,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 321}]
+          "calls": [{"call": "run", "gives": 321, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -203,7 +203,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 334}, {"call": "run", "with": [false], "gives": 634}]
+          "calls": [{"call": "run", "with": [true], "gives": 334, "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": 634, "evaluation": "CONST03"}]
         }
       ]
     }

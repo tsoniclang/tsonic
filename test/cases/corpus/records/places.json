@@ -190,7 +190,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 1243 }]
+          "calls": [{ "call": "run", "with": [], "gives": 1243, "evaluation": "CONST03" }]
         },
         {
           "name": "the-same-name-twice",

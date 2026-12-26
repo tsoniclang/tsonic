@@ -33,17 +33,17 @@
           "accepted": true,
           "calls": [
             {"call": "narrow", "with": [0], "gives": 7},
-            {"call": "narrow", "with": [1], "gives": 1},
-            {"call": "narrow", "with": [2], "gives": 2},
-            {"call": "events", "gives": [1, 2]},
+            {"call": "narrow", "with": [1], "gives": 1, "evaluation": "CONST03"},
+            {"call": "narrow", "with": [2], "gives": 2, "evaluation": "CONST03"},
+            {"call": "events", "gives": [1, 2], "evaluation": "CONST03"},
             {"call": "other", "with": [0], "gives": 0},
-            {"call": "other", "with": [1], "gives": 1},
-            {"call": "other", "with": [2], "gives": 0},
-            {"call": "events", "gives": [1, 2]},
+            {"call": "other", "with": [1], "gives": 1, "evaluation": "CONST03"},
+            {"call": "other", "with": [2], "gives": 0, "evaluation": "CONST03"},
+            {"call": "events", "gives": [1, 2], "evaluation": "CONST03"},
             {"call": "reads", "with": [0], "gives": 7},
-            {"call": "reads", "with": [1], "gives": 1},
-            {"call": "reads", "with": [2], "gives": 2},
-            {"call": "events", "gives": [1, 2]}
+            {"call": "reads", "with": [1], "gives": 1, "evaluation": "CONST03"},
+            {"call": "reads", "with": [2], "gives": 2, "evaluation": "CONST03"},
+            {"call": "events", "gives": [1, 2], "evaluation": "CONST03"}
           ],
           "boundary": true
         }

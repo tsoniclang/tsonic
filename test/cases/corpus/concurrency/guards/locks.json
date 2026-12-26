@@ -83,7 +83,7 @@
             "export function run(): boolean { const w = weak(); return w.upgrade() === null; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": true}]
+          "calls": [{"call": "run", "gives": true, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -288,7 +288,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 5}]
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         }
       ]
     }

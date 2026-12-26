@@ -31,10 +31,10 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "methods", "gives": 17},
-            {"call": "arrows", "gives": 10},
-            {"call": "events", "gives": [2, 6]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "methods", "gives": 17, "evaluation": "CONST03"},
+            {"call": "arrows", "gives": 10, "evaluation": "CONST03"},
+            {"call": "events", "gives": [2, 6], "evaluation": "CONST03"}
           ],
           "boundary": true
         }

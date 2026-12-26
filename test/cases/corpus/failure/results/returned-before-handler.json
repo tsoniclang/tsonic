@@ -23,7 +23,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": "b3" }]
+          "calls": [{ "call": "run", "with": [], "gives": "b3", "evaluation": "CONST03" }]
         },
         {
           "name": "sequence-in-a-loop",
@@ -34,7 +34,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+          "calls": [{ "call": "run", "with": [], "gives": 5, "evaluation": "CONST03" }]
         }
       ]
     }

@@ -22,7 +22,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [1, 3] }]
+          "calls": [{ "call": "run", "gives": [1, 3], "evaluation": "CONST03" }]
         },
         {
           "name": "field-named-self-in-a-record-with-owners",

@@ -236,8 +236,8 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [2], "gives": [6, 6, 4] },
-            { "call": "run", "with": [9], "gives": [13, 13, 4] }
+            { "call": "run", "with": [2], "gives": [6, 6, 4], "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": [13, 13, 4], "evaluation": "CONST03" }
           ]
         },
         {

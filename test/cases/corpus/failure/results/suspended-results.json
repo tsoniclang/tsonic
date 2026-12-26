@@ -39,7 +39,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 213 }]
+          "calls": [{ "call": "run", "with": [], "gives": 213, "evaluation": "CONST03" }]
         },
         {
           "name": "sequence-double",
@@ -77,7 +77,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2413 }]
+          "calls": [{ "call": "run", "with": [], "gives": 2413, "evaluation": "CONST03" }]
         },
         {
           "name": "sequence-inside",
@@ -115,7 +115,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 213 }]
+          "calls": [{ "call": "run", "with": [], "gives": 213, "evaluation": "CONST03" }]
         }
       ]
     }

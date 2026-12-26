@@ -45,7 +45,7 @@
     {
       "rule": "a float has a float",
       "cases": [
-        {"name":"types","library":true,"source":"export function run(): int32 { const x: float64 = 3; const y: float32 = 2; const a: float64 = 2 ** 0.5; const b = 2 ** x; const c = x ** 2; const d: float32 = y ** 2; return 1; }","accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"types","library":true,"source":"export function run(): int32 { const x: float64 = 3; const y: float32 = 2; const a: float64 = 2 ** 0.5; const b = 2 ** x; const c = x ** 2; const d: float32 = y ** 2; return 1; }","accepted":["run"],"calls":[{"call":"run","gives":1, "evaluation": "CONST03"}]},
         {"name":"integer-root","library":true,"source":"export function run(): float64 { const r = 2 ** 0.5; return r; }","refused":[{"code":"NUM01","at":"0.5","start":48,"end":51,"related":[{"at":"2","start":43,"end":44}],"reason":"An integer has a uint32 as its exponent. For a float write 2.0 instead of 2."}]},
         {"name":"integer-exponent","library":true,"source":"export function run(): float64 { const n: int32 = 2; const x: float64 = 2; return x ** n; }","refused":[{"code":"BODY03","at":"n","start":87,"end":88,"related":[{"at":"x","start":82,"end":83}]}]},
         {"name":"required-constant","library":true,"source":["const y: float64 = 2 ** 10;","export function run(): int32 { return 1; }"],"refused":[{"code":"CONST03","at":"y","start":6,"end":7,"related":[{"at":"2 ** 10","start":19,"end":26}]}]}
@@ -65,7 +65,7 @@
       "rule": "a type parameter is an integer or a float",
       "cases": [
         {"name":"integer","library":true,"source":["function p<T extends int32 | uint8>(x: T): T { return x ** 2; }","export function run(): int32 { return p<int32>(300) + int32(p<uint8>(20)); }"],"accepted":["run"],"calls":[{"call":"run","gives":90144}]},
-        {"name":"float","library":true,"source":["function p<T extends float32 | float64>(x: T): T { return x ** 2; }","export function run(): int32 { const a = p<float64>(3); return 1; }"],"accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"float","library":true,"source":["function p<T extends float32 | float64>(x: T): T { return x ** 2; }","export function run(): int32 { const a = p<float64>(3); return 1; }"],"accepted":["run"],"calls":[{"call":"run","gives":1, "evaluation": "CONST03"}]},
         {"name":"both","library":true,"source":["function p<T extends int32 | float64>(x: T): T { return x ** 2; }","export function run(): int32 { return 1; }"],"refused":[{"code":"BODY03","at":"x","start":56,"end":57,"reason":"The exponent is a uint32 for an integer and a float for a float. Name only one of the two kinds in the bound."}]}
       ]
     }

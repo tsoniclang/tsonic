@@ -44,9 +44,9 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "run", "gives": true},
-            {"call": "events", "gives": [8, 42, 9, 7]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "run", "gives": true, "evaluation": "CONST03"},
+            {"call": "events", "gives": [8, 42, 9, 7], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -106,9 +106,9 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "run", "gives": true},
-            {"call": "events", "gives": [5, 3, 2, 1, 9, 3, 2, 1]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "run", "gives": true, "evaluation": "CONST03"},
+            {"call": "events", "gives": [5, 3, 2, 1, 9, 3, 2, 1], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -161,9 +161,9 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "run", "gives": true},
-            {"call": "events", "gives": [8, 5]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "run", "gives": true, "evaluation": "CONST03"},
+            {"call": "events", "gives": [8, 5], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -189,7 +189,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [43], "gives": 43 }]
+          "calls": [{ "call": "run", "with": [43], "gives": 43, "evaluation": "CONST03" }]
         }
       ]
     }

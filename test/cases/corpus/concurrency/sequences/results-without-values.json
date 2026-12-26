@@ -119,7 +119,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "throws": "none"}]
+          "calls": [{"call": "run", "throws": "none", "evaluation": "CONST03"}]
         },
         {
           "name": "async-function-of-a-class-with-a-field-gives-an-error",

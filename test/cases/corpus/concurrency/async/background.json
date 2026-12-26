@@ -16,8 +16,8 @@
           "library": true, "turn": true, "boundary": true,
           "accepted": ["run"],
           "calls": [
-            { "call": "run", "with": [true], "gives": [1, 2, 3, 4] },
-            { "call": "run", "with": [false], "gives": [1, 2, 5, 4] }
+            { "call": "run", "with": [true], "gives": [1, 2, 3, 4], "evaluation": "CONST03" },
+            { "call": "run", "with": [false], "gives": [1, 2, 5, 4], "evaluation": "CONST03" }
           ]
         },
         {
@@ -35,7 +35,7 @@
           ],
           "library": true, "turn": true, "boundary": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 12 }]
+          "calls": [{ "call": "run", "gives": 12, "evaluation": "CONST03" }]
         }
       ]
     }

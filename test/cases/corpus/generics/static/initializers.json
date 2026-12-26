@@ -73,7 +73,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{"call": "read", "with": [0], "gives": 8}, {"call": "read", "with": [5], "gives": 13}]
+          "calls": [{"call": "read", "with": [0], "gives": 8, "evaluation": "CONST03"}, {"call": "read", "with": [5], "gives": 13, "evaluation": "CONST03"}]
         },
         {
           "name": "inside-a-method",

@@ -43,21 +43,21 @@
               "with": [
                 0
               ],
-              "gives": "caught:outer:step"
+              "gives": "caught:outer:step", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 1
               ],
-              "gives": "caught:outer:after"
+              "gives": "caught:outer:after", "evaluation": "CONST03"
             },
             {
               "call": "run",
               "with": [
                 2
               ],
-              "gives": "returned"
+              "gives": "returned", "evaluation": "CONST03"
             }
           ]
         }
