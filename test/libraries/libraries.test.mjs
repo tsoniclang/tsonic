@@ -74,18 +74,22 @@ export function main(): void {
     }
     if (!found || library.references.count === 0) { throw new Error("missing method or array"); }
     const schema = "System.ComponentModel.DataAnnotations.Schema";
-    const text: string[] = ["string"];
-    const number: string[] = ["int32"];
-    const table = reader.marker(schema, "Table", text);
-    const column = reader.marker(schema, "Column", text);
+    const tables = reader.marker(schema, "Table");
+    const columns = reader.marker(schema, "Column");
     reader.assemblies.add(files[3], true);
-    const a = reader.marker("System.ComponentModel", "DefaultValue", text);
-    const b = reader.marker("System.ComponentModel", "DefaultValue", number);
-    if (a.id === b.id) { throw new Error("same-arity overloads"); }
-    if (table.sites !== 4 || column.sites !== 384 || column.parameters[0] !== "string") {
+    const choices = reader.marker("System.ComponentModel", "DefaultValue");
+    let first = "";
+    let second = "";
+    for (const choice of choices) {
+        const item = choice.describe("DefaultValue");
+        if (item.text === "export declare function DefaultValue(value: string): void;") { first = item.id; }
+        if (item.text === "export declare function DefaultValue(value: int32): void;") { second = item.id; }
+    }
+    if (first.isEmpty || second.isEmpty || first === second) { throw new Error("same-arity overloads"); }
+    if (tables[0].sites !== 4 || columns[0].sites !== 384 || tables[0].parameters[0] !== "string") {
         throw new Error("wrong usage");
     }
-    const description = column.describe("Column");
+    const description = columns[0].describe("Column");
     if (description.facts.count < 4) { throw new Error("named arguments"); }
     let native = new Native();
     const link = native.bind("app", "text/render", "src/text/render.cs", "width");

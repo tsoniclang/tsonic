@@ -1,4 +1,4 @@
-import { Marker } from "./markers";
+import { Marker, constructors } from "./markers";
 import { Assemblies, Assembly } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
 import { Item } from "./links";
@@ -125,13 +125,12 @@ function selected(names: string[], name: string): boolean {
 export class Reader {
     assemblies: Assemblies;
     constructor(bytes: uint32, work: uint32) { this.assemblies = new Assemblies(bytes, work); }
-    marker(space: string, name: string, inputs: string[]): Marker {
+    marker(space: string, name: string): Marker[] {
         const path = space + "." + name + "Attribute";
         const index = locate(this.assemblies, path);
         if (index === null) { throw new Error("Missing attribute " + path); }
         const source: borrow<Assembly> = this.assemblies.rows[index];
-        const row = source.members.names.get(path) ?? 0;
-        return new Marker(source, path, row, inputs);
+        return constructors(source, path);
     }
     open(this: mut<Reader>, inputs: Inputs): void {
         for (let i: uint32 = 0; i < inputs.files.count; i += 1) { this.assemblies.add(inputs.files[i], i < inputs.trusted); }
@@ -143,7 +142,16 @@ export class Reader {
             try {
                 const path = resolve(this.assemblies, requested);
                 const index = locate(this.assemblies, path);
-                if (index === null) { throw new Error("Missing public type " + path); }
+                if (index === null) {
+                    const attribute = path + "Attribute";
+                    const actual = locate(this.assemblies, attribute);
+                    if (actual === null) { throw new Error("Missing public type " + path); }
+                    const choices = this.marker(space, name);
+                    for (const marker of choices) { lib.items.add(marker.describe(name)); }
+                    lib.files.add(this.assemblies.rows[actual].path);
+                    lib.content += this.assemblies.rows[actual].content;
+                    continue;
+                }
                 const cost = this.assemblies.rows[index].doc.count(6);
                 if (cost > this.assemblies.work) { throw new Error("Member work budget exhausted"); }
                 this.assemblies.work -= cost;
