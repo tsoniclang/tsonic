@@ -1,6 +1,6 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { symlinkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -174,6 +174,15 @@ test("the installed provider requires its actual file-scoped namespace", () => {
     write("// provider documentation\n/* license */ namespace /* section */ provider ;");
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], { cwd, timeout: 30000 });
+    const alias = join(mkdtempSync(join(tmpdir(),"linked parent ")), "app");
+    symlinkSync(cwd,alias,"dir");
+    const generated = path => readFileSync(join(cwd,"out/csharp",path),"utf8");
+    const first = generated("manifest.json");
+    const sources = JSON.parse(first).files.filter(path => path.startsWith("generated/"));
+    const text = sources.map(generated);
+    invoke(alias,"build",0);
+    assert.equal(generated("manifest.json"), first);
+    assert.deepEqual(sources.map(generated),text);
     write("/*\nnamespace provider;\n*/\nnamespace other;");
     const problem = invoke(cwd, "build", 1);
     assert.match(problem, /CSHARP_LINK/);
