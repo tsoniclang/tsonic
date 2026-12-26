@@ -591,5 +591,6 @@ one generator and left another by break. Long division and remainder by
 two used the C# operators and the variable divisor kept its zero failure.
 
 Build 55 passed the focused Linux Release check for a named union read,
-its narrowed record arm, a field argument and an explicit copy. Check the
-combined text, row release and shared source changes on the next freeze.
+its narrowed record arm, a field argument and an explicit copy. Build 57 passed
+the same check with the updated text and row releases, buffer growth
+and shared compiler b48422e00. The managed timing run is separate.

@@ -1,6 +1,6 @@
 # 7. Command, settings and installation
 
-The public command is `tsonic`. The launcher selects the planned C# backend
+The public command is `tsonic`. The launcher selects the C# backend
 with `tsonic build csharp` or the project's targets. `tsonic-csharp` is its native executable.
 The shared [command](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md)
 owns the arguments, project, diagnostics and replacement of output. The npm
@@ -266,6 +266,22 @@ the IEEE payloads. Numbers in the generated program still use the target
 rules in part 2. The native reader uses System.Text.Json only for package
 metadata and SDK restore files. Runtime assets and version live beside the
 command. The compiler has no dependency on the working directory for them.
+
+### Preparing and checking a command
+
+For the JavaScript bootstrap, set `TSONIC_CSHARP_RUNTIME` to a prepared
+runtime tree including the pattern reader. Without it the development
+command reads the source runtime and refuses a dynamic pattern if the
+reader is missing. Check the native source set separately with
+`node scripts/build.mjs check --platform`. This checks the catalog's
+signatures. Generation comparison must still check every source and the
+manifest, and the common cases must compare diagnostics.
+
+Set `TSONIC_CSHARP_INSTALL` to a fresh native installation for the
+installed-command case. Use the actual restored framework and runtime packs
+for notices on each host. Check the compiler executable's native dependencies
+on a clean host before shipping it. Copying the runtime source tree does
+not install a provider's native library for the compiler or the user.
 
 ## Apple silicon dependency
 
