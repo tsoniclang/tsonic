@@ -5,7 +5,7 @@ import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";
-import { type AllowedValue, fits, Requires, Residual, subjectWhole, sameKind, type Statement } from "./facts.js";
+import { type AllowedValue, fits, MarkerFact, Requires, Residual, subjectWhole, sameKind, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
 // How a declaration stands in the text of its module.
@@ -50,6 +50,8 @@ export class Item {
 
     count(): uint32 { return rowCount(this.statements); }
     at(position: uint32): Statement { return rowAt(this.statements, position); }
+
+    marker(): boolean { return this.count() !== 0 && is<MarkerFact>(this.at(0).fact); }
 
     // The only rule that the author can give to a function with a checked body.
     obligation(): string | null {

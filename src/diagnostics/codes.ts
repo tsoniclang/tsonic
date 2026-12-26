@@ -167,3 +167,6 @@ export const issueKERNEL03 = new DiagnosticCode("KERNEL03", 177);
 export const issueKERNEL04 = new DiagnosticCode("KERNEL04", 178);
 export const issueKERNEL05 = new DiagnosticCode("KERNEL05", 179);
 export const issueKERNEL06 = new DiagnosticCode("KERNEL06", 180);
+export const issueATTR01 = new DiagnosticCode("ATTR01", 181);
+export const issueATTR02 = new DiagnosticCode("ATTR02", 182);
+export const issueATTR03 = new DiagnosticCode("ATTR03", 183);

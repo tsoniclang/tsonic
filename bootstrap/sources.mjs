@@ -50,6 +50,7 @@ export const sources = [
     "program/evaluation/outcomes.ts", "program/rows/outline.ts", "program/targets/outside.ts", "program/applications/pending.ts", "program/types/placement.ts", "program/evaluation/prerequisites.ts",
     "program/evaluation/private.ts", "program/rows/program.ts", "program/loans/promises.ts", "program/targets/reach.ts", "program/reads/read-rule.ts", "program/targets/refusal.ts", "program/targets/regions.ts",
     "program/targets/releases.ts", "program/targets/releasing.ts", "program/targets/reliances.ts", "program/templates/remaining.ts", "program/templates/requests.ts",
+    "program/assembly/arguments.ts", "program/assembly/attributes.ts", "program/assembly/subjects.ts",
     "program/assembly/functions.ts", "program/assembly/kernels.ts",
     "program/assembly/rounds.ts", "program/search/search.ts", "program/targets/shared-owners.ts", "program/applications/sites.ts", "program/reads/slot-access.ts",
     "program/templates/sources.ts", "program/targets/stays.ts", "program/targets/supply.ts", "program/applications/targets.ts", "program/templates/templates.ts", "program/applications/translation.ts",

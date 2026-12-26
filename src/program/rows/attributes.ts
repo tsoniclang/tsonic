@@ -80,11 +80,15 @@ export class Inputs implements ImplicitlyCopyable {
 export class Attributes {
     private requests: List<Attribute>;
     private direct: PairIndex;
+    private parameters: PairIndex;
+    private marked: PairIndex;
     private argumentsList: List<AttributeArgument>;
 
     constructor() {
         this.requests = createList<Attribute>();
         this.direct = new PairIndex();
+        this.parameters = new PairIndex();
+        this.marked = new PairIndex();
         this.argumentsList = createList<AttributeArgument>();
     }
 
@@ -108,6 +112,13 @@ export class Attributes {
         return index === null ? null : this.at(index);
     }
 
+    parameter(subject: Origin, position: uint32, marker: CoreMarker): Attribute | null {
+        const slot = this.parameters.lookup(subject.node.position, position);
+        if (slot === null) return null;
+        const index = this.marked.lookup(slot, marker.index);
+        return index === null ? null : this.at(index);
+    }
+
     argument(request: Attribute, index: uint32): AttributeArgument {
         if (index >= request.count) throw new Error("No such attribute argument");
         return rowAt(this.argumentsList, request.first + index);
@@ -124,6 +135,11 @@ export class Attributes {
         const core = request.core;
         const index = this.count();
         if (core !== null && request.member === "") this.direct.insert(request.subject.node.position, core.index, index);
+        if (core !== null && request.parameter !== null) {
+            const next = this.parameters.count();
+            const slot = this.parameters.insert(request.subject.node.position, request.parameter, next);
+            this.marked.insert(slot ?? next, core.index, index);
+        }
         appendRow(this.requests, request);
     }
 }

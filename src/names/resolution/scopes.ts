@@ -3,7 +3,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { issueCONST03 } from "../../diagnostics/codes.js";
+import { issueATTR01, issueATTR02, issueCONST03 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
 import { chargeBinding } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -24,11 +24,11 @@ import { type Declaration, type DeclarationId, beside, exported, nameId, spellin
 import { hasParts } from "../declarations/destructuring.js";
 import { stateLanguage } from "../declarations/language.js";
 import { parameters, takesRest, typeParameterCount } from "../bindings/inputs.js";
-import { Links } from "../modules/links.js";
+import { Links, MissingMember } from "../modules/links.js";
 import { Declarations, type OperatorGroup } from "../bindings/members.js";
 import { Resolution } from "../modules/resolution.js";
 import { Resolver } from "./resolve-names.js";
-import { BinderValue, ConstantValue, DeclaredType, Family, TypeBinder, firstSource, type InputSource, type StaticInput, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+import { BinderValue, ConstantValue, DeclaredType, Family, NamespaceValue, TypeBinder, firstSource, type InputSource, type StaticInput, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
 
@@ -194,6 +194,27 @@ export class Bindings {
     captureCount(arrow: NodeId): uint32 { return this.rows.captures.count(arrow); }
 
     capture(arrow: NodeId, index: uint32): CaptureUse { return this.rows.captures.at(arrow, index); }
+
+    // A directive stands between declarations and has only the scope of its module.
+    private atModule(site: NodeId): ValueBinding | null {
+        const data = this.tree.production(site);
+        if (!is<Identifier>(data)) return null;
+        const name = this.tree.nameId(site, data);
+        const value = this.symbols.value(this.declared.heads, name, false);
+        if (value !== null || this.symbols.broken(name, false) || this.symbols.importedType(name) !== null) return value;
+        const language = this.declared.heads.language(this.tree, spelling(this.tree, site));
+        return language === null ? null : language.value;
+    }
+
+    attributeValue(site: NodeId): ValueBinding | null {
+        const data = this.tree.production(site);
+        if (!is<Member>(data)) return this.atModule(site);
+        const space = this.atModule(data.receiver.of(site));
+        if (!is<NamespaceValue>(space) || space.typeOnly) return null;
+        const name = spelling(this.tree, data.name.of(site));
+        const found = this.symbols.member(this.tree, this.declared.heads, space.module, name);
+        return found === null || is<MissingMember>(found) ? null : found.value;
+    }
 
     family(name: NameId): Family | null {
         const value = this.symbols.value(this.declared.heads, name, false);
@@ -455,6 +476,17 @@ export class Bindings {
 
     requireValue(node: NodeId, reports: mut<Reports>): ValueBinding | null {
         const value = this.value(node);
+        if (is<CoreDeclaration>(value) && (value.isDirective() || value.marker() !== null)) {
+            reports.report(Finding.plain(value.isDirective() ? issueATTR01 : issueATTR02, this.tree.span(node), null));
+            return null;
+        }
+        if (is<Family>(value)) {
+            const slot = this.tree.items.placed(this.definition(value.first).position);
+            if (slot !== null && this.tree.items.at(slot).marker()) {
+                reports.report(Finding.plain(issueATTR02, this.tree.span(node), null));
+                return null;
+            }
+        }
         // The finding about a name behind a module is there already.
         if (value === null && !this.pointed(node)) return missingValue(this.tree, this.symbols, this.declared.heads, node, reports);
         return value;

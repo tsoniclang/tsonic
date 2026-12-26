@@ -7,7 +7,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallRule, DeviceOperation, ExternalRules, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
-    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
+    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
     subjectWhole, Writes, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -52,6 +52,11 @@ class Whole {
             const row = item.at(position);
             const fact = row.fact;
             if (!row.subject.same(subjectWhole)) continue;
+            if (is<MarkerFact>(fact) && fact.key === "markerSite") {
+                this.fails = false;
+                this.requires = new Requires(null);
+                this.independent = true;
+            }
             if (is<DeviceFact>(fact)) {
                 if (fact.name === "device") this.device = fact.value === "yes";
                 else if (fact.name === "deviceRole") this.role = fact.value;
@@ -326,6 +331,20 @@ function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint3
     return true;
 }
 
+// A marker describes one constant signature. It cannot also state facts about a runtime operation.
+function markerSignature(item: Item, head: ExternalHead, types: Types, arity: uint32): boolean {
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        if (is<MarkerFact>(item.at(i).fact) !== item.marker()) return false;
+    }
+    if (!item.marker()) return true;
+    if (item.place.start === null || head.owner !== null || arity !== 0 || !types.kind(types.resultType(head.signature)).same(kindVoid)) return false;
+    for (let i: uint32 = 0; i < types.parameterCount(head.signature); i += 1) {
+        const kind = types.kind(types.parameterType(head.signature, i));
+        if (!kind.same(kindString) && !kind.same(kindBoolean) && !kind.numeric()) return false;
+    }
+    return true;
+}
+
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
@@ -349,7 +368,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
     const arity = typeParameterCount(syntax, node);
     if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
-        || !deviceRule(whole, head, types, arity)
+        || !markerSignature(item, head, types, arity) || !deviceRule(whole, head, types, arity)
         || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
         return null;

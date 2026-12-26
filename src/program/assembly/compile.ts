@@ -1,3 +1,4 @@
+import { checkedAttributes } from "./attributes.js";
 import { checkDevices } from "./device.js";
 import { Id } from "../../base/identity/id.js";
 import { Constants, Remains } from "../evaluation/constants.js";
@@ -173,6 +174,9 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
     let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
+    const attributes = checkedAttributes(bindings, program.rows, reports);
+    if (attributes === null) return null;
+    program.attributes = move(attributes);
     const kernels = prepareKernels(program, bindings, reports);
     if (kernels === null) return null;
     program.kernels = move(kernels);

@@ -7,6 +7,9 @@ const condition = value => typeof value === "string" ? [value, null] : ["text", 
 const wholeFacts = ["fails", "ends", "reenters", "device", "encoded", "deviceRole", "devicePlace", "deviceFeature", "category", "identity", "release", "sendable", "shareable"];
 
 function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...whole }) {
+    for (const site of whole.markerSite ?? []) yield ["stateFact", id, "whole", 0, "markerSite", site];
+    for (const field of whole.markerNamed ?? []) yield ["stateFact", id, "whole", 0, "markerNamed", field];
+    if (whole.markerRepeatable !== undefined) yield ["stateFact", id, "whole", 0, "markerRepeatable", word(whole.markerRepeatable)];
     for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
     for (const [i, { takes }] of types.entries()) if (takes !== undefined) yield ["stateFact", id, "type", i, "takes", takes];
     if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
