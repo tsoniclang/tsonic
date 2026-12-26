@@ -72,11 +72,7 @@ export function printModule(tree: Tree, root: boolean): string {
         else if (is<Enumeration | LoanEnum>(item)) enumeration(out, tree, item);
         else if (is<Struct>(item)) structure(out, tree, item);
         else if (is<Module>(item)) {
-            out.text("#[path = \"");
-            out.text(item.path);
-            out.text("\"] mod ");
-            out.text(item.name);
-            out.text(";");
+            childModule(out, item);
         } else if (is<Start>(item)) {
             out.text("fn main() -> std::process::ExitCode {");
             out.depth += 1;
@@ -213,4 +209,16 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     out.text("unsafe { tsonic_runtime::Fixed::new(");
     expression(out, tree, row.value);
     out.text(row.lazy ? ") });" : ") };");
+}
+
+function childModule(out: mut<Writer>, item: Module): void {
+    // Deprecation is for users of the public API. Internal helpers
+    // must be able to construct and use the deprecated item.
+    out.text("#[allow(deprecated)]");
+    out.line();
+    out.text("#[path = \"");
+    out.text(item.path);
+    out.text("\"] mod ");
+    out.text(item.name);
+    out.text(";");
 }

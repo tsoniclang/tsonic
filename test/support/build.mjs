@@ -55,10 +55,10 @@ export function execute(cwd, tool, args, env = {}) {
     return child;
 }
 
-export function build(folder, release) {
+export function build(folder, release, name = "application") {
     const profile = release ? ["--release"] : [];
-    const built = execute(folder, "cargo", ["build", "--quiet", "--offline", ...profile]);
+    const built = execute(folder, "cargo", ["build", "--keep-going", "--quiet", "--offline", ...profile]);
     assert.equal(built.status, 0, built.stderr);
     assert.equal(built.stderr, "");
-    return join(target(folder), release ? "release" : "debug", "application");
+    return join(target(folder), release ? "release" : "debug", name);
 }

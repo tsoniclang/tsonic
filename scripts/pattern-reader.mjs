@@ -70,17 +70,22 @@ function combine(project, native) {
     const root = parts.get("lib.rs");
     if (!root) throw new Error("The pattern reader must be a library");
     parts.delete("lib.rs");
+    // include! cannot carry crate attributes. Scope the emitted lint
+    // settings to the generated modules and their entry wrapper.
+    const settings = [...root.matchAll(/^#!\[allow\(.*\)\]$/gm)]
+        .map(([attribute]) => attribute.replace("#!", "#")).join("\n") + "\n";
     const modules = root.replace(/^#!\[allow\(.*\)\]$/gm, "")
+        .replace(/^pub fn /gm, () => settings + "pub fn ")
         .replace(/^#\[path = "([^"]+)"\] mod (\w+);$/gm, (_, path, name) => {
             const text = parts.get(path);
             if (!text) throw new Error("Missing generated module " + path);
             parts.delete(path);
-            return "mod " + name + " {\n" + text + "\n}";
+            return settings + "mod " + name + " {\n" + text + "\n}";
         });
     if (parts.size) throw new Error("Unlinked reader files " + [...parts.keys()].join(", "));
     const [entry] = project.manifest.exports;
     if (entry?.name !== "patternMistake" || entry.waits) throw new Error("Unexpected reader signature");
-    return "mod pattern_native {\n" + native + "\n}\n" + modules +
+    return "#[allow(dead_code)]\nmod pattern_native {\n" + native + "\n}\n" + modules +
         "\npub(crate) fn pattern_mistake(text: &Text, flags: &Text) -> Result<Option<Text>, Failure> {\n    " +
         (entry.fails ? entry.symbol + "(text, flags)" : "Ok(" + entry.symbol + "(text, flags))") + "\n}\n";
 }

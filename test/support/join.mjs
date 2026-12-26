@@ -3,11 +3,11 @@ import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execute } from "./build.mjs";
+import { build, execute } from "./build.mjs";
 import { invocation } from "./emission.mjs";
 
 const heap = fileURLToPath(new URL("./heap.rs", import.meta.url));
-const runtime = fileURLToPath(new URL("../../runtime", import.meta.url));
+const runtime = process.env.TSONIC_RUST_TEST_RUNTIME ?? fileURLToPath(new URL("../../runtime", import.meta.url));
 
 // Each case is its own crate. The batch links all clients to one runtime.
 // Prefix the response for each call so a void result has an explicit record.
@@ -56,6 +56,9 @@ impl Answer for tsonic_runtime::Text {
 impl<T: Answer> Answer for Option<T> {
     fn json(&self) -> String { self.as_ref().map_or_else(|| String::from("null"), Answer::json) }
 }
+impl<T> Answer for tsonic_runtime::Empty<T> {
+    fn json(&self) -> String { String::from("[]") }
+}
 impl<T: Answer, const N: usize> Answer for [T; N] {
     fn json(&self) -> String { format!("[{}]", self.iter().map(Answer::json).collect::<Vec<_>>().join(",")) }
 }
@@ -73,8 +76,10 @@ function client(folder, row) {
         mkdirSync(dirname(path), { recursive: true });
         let text = file.text;
         if (file.path === "lib.rs") {
+            if (row.output.support) text += "\nmod boundary {\n" + row.output.support + "\n}\n";
             const warm = row.output.files.flatMap(file => file.statics)
                 .map(name => `    std::sync::LazyLock::force(&${name});`);
+            if (row.output.support) warm.push("    boundary::prepare();");
             const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + "\n    });");
             text += support + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n";
         }
@@ -82,7 +87,7 @@ function client(folder, row) {
     }
 }
 
-function batch(rows) {
+function batch(rows, release) {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-calls-"));
     const dependencies = [];
     const lines = [];
@@ -112,7 +117,7 @@ fn main() {
     ${lines.join("\n    ")}
 }
 `);
-    const run = execute(folder, "cargo", ["run", "--offline", "--quiet"]);
+    const run = execute(folder, build(folder, release, "calls"), []);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.stderr, "");
     const answers = run.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
@@ -120,8 +125,8 @@ fn main() {
     return rows.map(row => answers.splice(0, row.calls.length));
 }
 
-export function runAll(rows) {
+export function runAll(rows, release = false) {
     const results = [];
-    for (let i = 0; i < rows.length; i += 32) results.push(...batch(rows.slice(i, i + 32)));
+    for (let i = 0; i < rows.length; i += 32) results.push(...batch(rows.slice(i, i + 32), release));
     return results;
 }

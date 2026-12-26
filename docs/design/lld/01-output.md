@@ -323,8 +323,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         adapter.mjs           entries and links of the shared tests
         boundary/             native operations of the shared cases
           boundary.rust.ts    links for the shared driver (not written yet)
-          callbacks.rs        test callbacks (not written yet)
-          operations.rs       native test operations (not written yet)
+          links.mjs           select native test declarations by shared identity
+          native.rs           native operations and callbacks for the shared tests
           unknown.rs          opaque test values (not written yet)
         build.mjs             cargo and rustc with limits
         client.mjs            clients of installed libraries (not written yet)

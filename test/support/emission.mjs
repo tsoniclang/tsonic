@@ -16,6 +16,10 @@ function literal(value, type) {
     if (type === "tsonic_runtime::Text") return "tsonic_runtime::Text::literal(" + string(value) + ")";
     if (type === "bool") return String(value);
     if (type.startsWith("Option<")) return value === null ? "None" : "Some(" + literal(value, type.slice(7, -1)) + ")";
+    if (type.startsWith("tsonic_runtime::Empty<")) {
+        assert.deepEqual(value, []);
+        return "tsonic_runtime::Empty::new()";
+    }
     const fixed = type.match(/^\[(.+); (\d+)\]$/);
     if (fixed) {
         assert.equal(value.length, Number(fixed[2]));
@@ -38,6 +42,6 @@ export function invocation(project, call) {
     assert.equal(values.length, entry.types.length);
     const run = entry.symbol + "(" + values.map((v, i) => literal(v, entry.types[i])).join(", ") + ")";
     if (entry.waits) return "    match tsonic_runtime::start::finish(" + run + ") { Ok(value) => answer(value), Err(error) => failed(error) }";
-    if (!entry.fails) return "    answer(" + run + ");";
-    return "    match " + run + " { Ok(value) => answer(value), Err(error) => failed(error) }";
+    const result = entry.fails ? run : "Ok(" + run + ")";
+    return "    match tsonic_runtime::start::enter(|| " + result + ") { Ok(value) => answer(value), Err(error) => failed(error) }";
 }
