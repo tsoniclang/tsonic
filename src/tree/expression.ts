@@ -173,4 +173,14 @@ export class Receiver implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Expression = Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+
+export class Foreign implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly inputs: Run<Expression>;
+
+    constructor(path: string, inputs: Run<Expression>) {
+        this.path = path;
+        this.inputs = inputs;
+    }
+}

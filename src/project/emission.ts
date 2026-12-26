@@ -2,7 +2,8 @@ import { is, move, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { foreign } from "../emit/adapters/foreign.js";
+import { Refusal } from "@program/targets/refusal";
 import { emitTypes } from "../emit/types/struct.js";
 import { Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
@@ -45,16 +46,16 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return refused(entries);
     const reach = new Reach(program, entries);
-    if (reach.externals.count() !== 0) {
-        const site = siteOf(program, rowAt(reach.origins, 0));
-        return refused(unsupported("RUST", "native function", site));
-    }
     const layout = new Layout(program);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();
     let exports = createList<RustExport>();
     let root = new Tree();
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+        const reason = foreign(root, program, reach.externals.at(i), options.links);
+        if (reason !== null) return refused(reason);
+    }
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
         const tree = emitModule(program, file, layout);

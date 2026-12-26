@@ -300,6 +300,16 @@ source. These operations have no failing edge.
 
 ## 11. Functions of the interface
 
+**Slice 2.** The first explicit links accept synchronous paths such as
+`native::tick`. Supply `direct` for each input and the result, including
+unit. Use `none` for a plain Rust return or `failure` for a Rust result
+whose error is the runtime Failure. A plain return can implement a
+fallible declaration. The reverse gives RUST_LINK. A reachable operation
+without a link currently gives RUST_UNSUPPORTED until the reader and
+native files are available. The command supplies no implicit links.
+An external input reports `value`, `&` or `&mut` and the Rust type name.
+An empty type name denotes an unavailable conversion.
+
 **Backend.** The functions of `src/index.ts` are those of `tsonic-mojo`, with these differences:
 
 | Function | Rust |

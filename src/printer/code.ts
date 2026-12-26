@@ -1,7 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import { Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -50,7 +50,10 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         expression(out, tree, row.right);
         out.text(")");
     } else {
-        if (is<Builtin>(row)) out.text(row.path);
+        if (is<Foreign>(row)) {
+            out.text("tsonic_runtime::native(|| ");
+            out.text(row.path);
+        } else if (is<Builtin>(row)) out.text(row.path);
         else {
             out.text("crate::");
             out.text(row.module);
@@ -63,7 +66,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
             expression(out, tree, tree.expressions.item(row.inputs, i));
         }
         out.text(")");
-        if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
+        if (is<Foreign>(row)) out.text(")");
+        else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
     }
 }
 

@@ -1,3 +1,5 @@
+import type { List } from "@platform/list";
+import { type ExternalSite, type ExternalType, externalSites, externalTypes } from "./selection/native.js";
 import { invalidRange, isUint32, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { emitProject, type RustEmission } from "./project/emission.js";
@@ -13,3 +15,18 @@ export function selectEntry(options: mut<RustOptions>, entry: uint32): void {
     options.select(entry);
 }
 export function emitRust(program: Program, options: RustOptions): RustEmission { return emitProject(program, options); }
+
+export function externals(program: Program): List<ExternalSite> { return externalSites(program); }
+export function externalClasses(program: Program): List<ExternalType> { return externalTypes(program); }
+
+export function linkFunction(options: mut<RustOptions>, id: string, path: string): void {
+    options.links.begin(id, path);
+}
+
+export function linkValue(options: mut<RustOptions>, conversion: string): void {
+    options.links.value(conversion);
+}
+
+export function linkNeeds(options: mut<RustOptions>, error: string, waits: boolean): void {
+    options.links.finish(error, waits);
+}

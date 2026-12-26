@@ -61,10 +61,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         constructors.ts       which functions are constructors, and of which struct
         exports.ts            the functions that a caller of the output can use
         kernels.ts            selections of host and device instances and native limits (not written yet)
-        links.ts              external operations and what implements them (not written yet)
+        links.ts              external operations and what implements them
         modules.ts            which module becomes which file, and its name in the crate
         names.ts              the name of each function and constant in its module or class
-        native.ts             native files and how the output names them (not written yet)
+        native.ts             native files and how the output names them
         options.ts            what the caller selects
         structs.ts            which classes, records, unions and function types the output has, and in which file
         taken.ts              the names that are taken in several places
@@ -75,7 +75,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         adapters/             calling the runtime and native code
           apply.ts              calls of functions of the runtime (not written yet)
           callback.ts           ordinary native callback, with the selected Fn bound (not written yet)
-          foreign.ts            the call of a function of a library, with its conversions (not written yet)
+          foreign.ts            the call of a function of a library, with its conversions
           kernel.ts             submissions and the values of captures (not written yet)
           plain.ts              a declared function or a native one as a function value (not written yet)
         control/              control flow and suspension
@@ -173,7 +173,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         shared.rs             Shared and Weak (not written yet)
       storage/              addresses and representation
         function.rs           function values (not written yet)
-        guard.rs              a call into a crate, whose panic ends the program (not written yet)
+        guard.rs              a call into a crate, whose panic ends the program
         place.rs              the address inside of an Option, elements without a second check, taking and filling a place
         space.rs              a variable that Rust does not follow
         unknown.rs            values of a library without a type (not written yet)
@@ -259,7 +259,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       output/
         output.test.mjs
       selection/
-        selection.test.mjs (not written yet)
+        selection.test.mjs
       runtime/
         runtime.test.mjs
       cases/

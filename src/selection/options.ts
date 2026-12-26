@@ -1,3 +1,4 @@
+import { Links } from "./links.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
@@ -6,8 +7,10 @@ import type { Entry } from "@program/rows/boundary";
 // What the caller selects. For an application the list of entries is empty.
 export class RustOptions {
     entries: IdList<Entry>;
+    links: Links;
 
     constructor() {
+        this.links = new Links();
         this.entries = new IdList<Entry>();
     }
 

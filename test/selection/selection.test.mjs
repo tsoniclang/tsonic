@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as api from "@tsonic/rust";
+import { shared } from "../support/adapter.mjs";
+
+const { build } = await shared("current.mjs");
+const { limits } = await shared("read.mjs");
+
+function input(module, text) {
+    const path = module + ".ts";
+    return { instance: "app", module, logical: path, path, text, bytes: Buffer.from(text) };
+}
+
+function example() {
+    const edge = input("edge", "export declare function tick(): int32;");
+    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [] };
+    edge.named = [{ name: "tick", id: "edge#tick", facts }];
+    const entry = input("entry", 'import { tick } from "./edge"; export function run(): int32 { return tick(); }');
+    const project = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+    const checked = api.checkSource(build(api, project));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    return { program: checked.program, options };
+}
+
+test("the native link uses the declaration identity and guards the synchronous call", () => {
+    const { program, options } = example();
+    const [site] = api.externals(program);
+    assert.equal(site.id, "edge#tick");
+    assert.equal(site.result.type, "i32");
+    assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_UNSUPPORTED");
+    api.linkFunction(options, site.id, "native::tick");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "none", false);
+    const { project, diagnostic } = api.emitRust(program, options);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.find(row => row.path === "lib.rs").text, /tsonic_runtime::native\(\|\| native::tick\(\)\)/);
+});
+
+test("wrong conversion count, path and effect fail at the declaration", () => {
+    for (const [path, count, error] of [["native::tick", 0, "none"], ["tick()", 1, "none"], ["tick", 1, "failure"]]) {
+        const { program, options } = example();
+        api.linkFunction(options, "edge#tick", path);
+        if (count) api.linkValue(options, "direct");
+        api.linkNeeds(options, error, false);
+        const { diagnostic, project } = api.emitRust(program, options);
+        assert.equal(project, null);
+        assert.equal(diagnostic.code, "RUST_LINK");
+        assert.ok(diagnostic.site);
+    }
+});

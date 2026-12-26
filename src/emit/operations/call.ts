@@ -2,16 +2,17 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
+import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
 import type { Slot } from "@core/storage/slot";
 import { listFunction } from "./list.js";
 import { builtError } from "@types/builtins/operations";
 import { BuiltInTarget, Call } from "@core/operations/call";
-import type { InstanceKey } from "@core/storage/key";
+import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
-import { functionName } from "../../selection/names.js";
+import { externalName, functionName } from "../../selection/names.js";
 import { Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -53,6 +54,15 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
         return new Assign(frame.name(slot), call);
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        const path = concat("crate::", externalName(target));
+        const values = tree.expressions.run(args);
+        const fails = program.rows.externals.at(target).rules.effects.mayFail;
+        const native = tree.expressions.add(new Builtin(path, values, fails));
+        const slot = row.result;
+        if (slot === null) return new Evaluate(native);
+        return new Assign(frame.name(slot), native);
     }
     if (!is<Id<InstanceKey>>(target)) return null;
     const instance = program.rows.instances.at(target);
