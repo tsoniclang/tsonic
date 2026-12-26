@@ -300,6 +300,11 @@ directly, a parameter or class by its grant, a record by its fields, and
 a fixed array by its element type. Use the same charged, nonrecursive walk
 as for copy requirements, visiting each distinct composite once. A union
 does not satisfy this property. No transfer permission follows from it.
+Before origin inference, `signatures/inputs/numeric-bounds` marks every
+parameter with this requirement, including in an intersection, as unable
+to carry a loan. The same fact applies after formation. An open Plain
+parameter cannot denote absence, a union or a value containing loans.
+Its release cannot run a hook or fail.
 
 `signatures/types/capabilities` collects the class claim before checking
 the fields, independently of any copy claim. Identity and release hooks
@@ -334,7 +339,7 @@ module forms requires it on both sides.
 | signatures/relations/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/types/capabilities | Declared capabilities, plain storage, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
-| signatures/inputs/numeric-bounds | Form the numeric types of a bound that is a union, before the layouts, and mark the parameter as one without a loan | reporting a union that is no such bound |
+| signatures/inputs/numeric-bounds | Before forming layouts, find numeric bounds and Plain requirements and mark these parameters as having no loans | reporting a union that is no such bound |
 | signatures/relations/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/contracts/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/contracts/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |

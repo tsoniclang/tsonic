@@ -27,6 +27,17 @@
           "calls": [{"call": "run", "gives": 7}]
         },
         {
+          "name": "no-origin-through-plain-result",
+          "source": [
+            "function use<T extends Plain>(left: T, right: T, result: owned<T>): T { return move(result); }",
+            "function take<T extends Copyable & Plain>(left: T, right: T): T { return copy(right); }",
+            "export function run(): int32 { return use<int32>(1, 2, take<int32>(3, 4)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
           "name": "not-plain-truth",
           "source": "function need<T extends Plain>():void{}export function main():void{need<boolean>();}",
           "refused": [{"code": "BOUND01", "at": "boolean", "start": 72, "end": 79, "related": [{"at": "T extends Plain", "start": 14, "end": 29}]}]
