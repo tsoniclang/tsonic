@@ -37,6 +37,26 @@ pub fn native_future<F: Future>(future: F) -> impl Future<Output = Result<F::Out
     Guarded(ManuallyDrop::new(future))
 }
 
+// Only owned iterators can cross this boundary. The frame owns the
+// iterator until exhaustion or close, including before the first next.
+pub fn native_iterator<I, T>(iterator: I, convert: fn(I::Item) -> T) -> crate::sequence::Sequence<T>
+where
+    I: Iterator + 'static,
+    T: 'static,
+{
+    let mut guard = Guarded(ManuallyDrop::new(iterator));
+    // Items remains in this frame and give is its only suspension.
+    unsafe {
+        crate::sequence::sequence(move |items| async move {
+            items.check()?;
+            while let Some(value) = native(|| guard.0.next()) {
+                items.give(native(|| convert(value))).await?;
+            }
+            Ok(())
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,6 +80,18 @@ mod tests {
             assert!(matches!(result, Poll::Ready(Err(error)) if error.closing));
         }
         assert!(dropped.get());
+    }
+
+    #[test]
+    fn iterator_steps_only_when_requested() {
+        let count = std::rc::Rc::new(std::cell::Cell::new(0));
+        let steps = count.clone();
+        let iter = (0..10).inspect(move |_| steps.set(steps.get() + 1));
+        let mut sequence = native_iterator(iter, |item| item + 5);
+        assert_eq!(count.get(), 0);
+        assert_eq!(sequence.next().unwrap(), Some(5));
+        sequence.close().unwrap();
+        assert_eq!(count.get(), 1);
     }
 
     #[test]

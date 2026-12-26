@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { pattern } from "./enum.js";
-import { TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -16,7 +16,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Lent>(row)) expression(out, tree, row.value);
+    if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
+    else if (is<Lent>(row)) expression(out, tree, row.value);
     else if (is<Global>(row)) {
         out.text(row.local ? "(*self::VALUE_" : "(*crate::tsonic_types::VALUE_");
         out.text(decimal(row.index));
@@ -428,4 +429,40 @@ function taskResult(out: mut<Writer>, release: uint32, place: string): void {
     else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
     quote(out, place);
     out.text(")");
+}
+
+function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
+    if (is<Tuple>(row)) {
+        out.text("(");
+        for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+            expression(out, tree, tree.expressions.item(row.parts, i));
+            out.text(", ");
+        }
+        out.text(")");
+    } else if (is<NativeField>(row)) {
+        expression(out, tree, row.source);
+        out.text(".");
+        out.text(row.range ? (row.position === 0 ? "start" : "end") : decimal(row.position));
+    } else {
+        const name = binding(tree, row.local);
+        if (row.kind === "product") {
+            out.text("{ let ");
+            out.text(name);
+            out.text(" = ");
+            expression(out, tree, row.source);
+            out.text("; ");
+            expression(out, tree, row.body);
+            out.text(" }");
+            return;
+        }
+        const iterator = row.kind === "iterator";
+        out.text(iterator ? "tsonic_runtime::native_iterator(" : "(");
+        expression(out, tree, row.source);
+        if (iterator) out.text(", |");
+        else out.text(row.kind === "vec" ? ").into_iter().map(|" : ").map(|");
+        out.text(name);
+        out.text("| ");
+        expression(out, tree, row.body);
+        out.text(row.kind === "vec" ? ").collect::<Vec<_>>()" : ")");
+    }
 }

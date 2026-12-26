@@ -242,7 +242,7 @@ export class Global implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
@@ -439,5 +439,36 @@ export class Common implements ImplicitlyCopyable {
         this.owner = owner;
         this.fields = fields;
         this.write = write;
+    }
+}
+
+// Bind a native value once before projecting its parts or mapping its elements.
+export class Converted implements ImplicitlyCopyable {
+    readonly source: Id<Expression>;
+    readonly local: Id<Binding>;
+    readonly kind: string;
+    readonly body: Id<Expression>;
+
+    constructor(source: Id<Expression>, local: Id<Binding>, kind: string, body: Id<Expression>) {
+        this.source = source;
+        this.local = local;
+        this.kind = kind;
+        this.body = body;
+    }
+}
+
+export class Tuple implements ImplicitlyCopyable {
+    readonly parts: Run<Expression>;
+    constructor(parts: Run<Expression>) { this.parts = parts; }
+}
+
+export class NativeField implements ImplicitlyCopyable {
+    readonly source: Id<Expression>;
+    readonly position: uint32;
+    readonly range: boolean;
+    constructor(source: Id<Expression>, position: uint32, range: boolean) {
+        this.source = source;
+        this.position = position;
+        this.range = range;
     }
 }

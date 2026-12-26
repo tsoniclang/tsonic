@@ -82,7 +82,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           apply.ts              calls of functions of the runtime (not written yet)
           callback.ts           ordinary native callback, with the selected Fn bound (not written yet)
           entry.ts              bind the lifetimes of public results
-          foreign.ts            the call of a function of a library, with its conversions
+          foreign.ts            native calls and nested element, tuple and range conversions
           kernel.ts             submissions and the values of captures (not written yet)
           plain.ts              a declared function or a native one as a function value
         control/              control flow and suspension
@@ -183,7 +183,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         steps.rs              the stack of pending releases
       storage/              addresses and representation
         function.rs           function values
-        guard.rs              a call into a crate, whose panic ends the program
+        guard.rs              guard native calls, future polls, iterator steps and destruction
         place.rs              the address inside of an Option, elements without a second check, taking and filling a place
         space.rs              a variable that Rust does not follow
         unknown.rs            values of a library without a type
@@ -455,7 +455,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `place` | `inside` for an `Option`; `at` and `at_mut` for an element that is checked already; `take`, `fill` and `exchange` for a place that Rust does not follow | |
 | `space` | `Space`: storage of a variable that is empty on some ways | |
 | `function` | `Function`, `Code`: a function value; `Held`: one that a crate owns | `fault` |
-| `guard` | `native`: a call into a crate, whose panic ends the program; `Sent`: a value whose way to another thread is proved; `Fixed`: a constant that Rust would not take as `static` | |
+| `guard` | `native`: guard native calls, future polls, iterator steps and destruction; `Sent`: a value whose way to another thread is proved; `Fixed`: a constant that Rust would not take as `static` | |
 | `unknown` | `Unknown` and its questions | `text` |
 | `number` | conversions with a check, checked arithmetic, powers, shifts | `fault` |
 | `small` | scalar formats with 16 bits | |

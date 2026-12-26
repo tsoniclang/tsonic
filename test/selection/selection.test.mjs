@@ -140,3 +140,18 @@ test("a reached native class has exactly one Rust type path", () => {
     api.linkClass(options, "edge#Pair", "native::Other");
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
 });
+
+test("nested native containers convert each owned element exactly once", () => {
+    const root = nativeExample("export declare function texts(): (string | null)[];",
+        "export function run(): (string | null)[] { return texts(); }", "texts", ["vec(option(string))"], false);
+    assert.equal(root.split("native::texts()").length, 2);
+    assert.match(root, /into_iter\(\)\.map\(\|.*\.map\(\|.*Text::from/);
+});
+
+test("a range binds its source before assigning named record fields", () => {
+    const root = nativeExample("export declare function bounds(): { start: uint64, end: uint64 };",
+        "export function run(): uint64 { return bounds().start; }", "bounds", ["range(usize)"], false);
+    assert.equal(root.split("native::bounds()").length, 2);
+    assert.match(root, /\.start.*as u64/);
+    assert.match(root, /\.end.*as u64/);
+});
