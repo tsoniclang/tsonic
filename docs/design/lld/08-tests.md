@@ -95,9 +95,10 @@ compiler id, host, exact inputs and per-case result.
   and iteration. Supply truncated metadata, two versions of one type and
   a changed implementation with the same signature. Check a clean restore,
   missing restore, cold and reused assembly, one input newer, removed input,
-  custom project, a native error with its exact path and line, repeated
-  check, SDK substitution between check and publish and a project that
-  requires zero external commands. Compare every refusal with its code,
+  custom project, a missing import and a stale assembly. Require the
+  exact build instruction, repeated check and SDK substitution between
+  check and publish. Assert zero tool invocations on all command paths.
+  Compare every refusal with its code,
   sentence, path and UTF-16 location through both commands. Verify the
   previous output survives failures.
 * Exercise real package clients, the full signature inventory, callback

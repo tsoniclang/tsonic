@@ -26,6 +26,11 @@ Add this group immediately before the closing Project tag.
       <Compile Include="src/**/*.cs" />
     </ItemGroup>
 
+For local native files also add this import before the closing Project
+tag to record the build inputs. The target ships in the npm package.
+
+    <Import Project="node_modules/@tsonic/csharp/Tsonic.Native.targets" />
+
 Class1.cs is outside that input set and can be removed. Keep the generated
 output outside src. For a different source root, adjust the glob. Keep SDK
 intermediates and dependencies outside it. Then run these commands.
@@ -33,15 +38,13 @@ intermediates and dependencies outside it. Then run these commands.
     npm init -y
     npm install --save-dev tsonic @tsonic/csharp
     npx tsonic new
-    dotnet restore app.csproj
+    dotnet build app.csproj -c Release
     npx tsonic check
     npx tsonic build
     dotnet publish out/csharp/Tsonic.Program.csproj -c Release -o out/csharp/publish
     ./out/csharp/publish/Tsonic.Program
 
-With several backends installed, use `npx tsonic new csharp`. Both `check` and `build`
-compile a reached native C# library automatically if needed. They never
-compile the generated program.
+With several backends installed, use `npx tsonic new csharp`. Neither command invokes the SDK.
 A project with no native files or package dependencies may omit the root
 project and the restore. Direct framework imports use the SDK reference pack.
 The SDK builds and publishes on the host. Cross-compilation is outside this plan.
@@ -94,7 +97,7 @@ platform options. No compiler switch grants trust to native code.
 | `manifest.ts` | Supply C# manifest fields with the shared command JSON functions. |
 | `settings.ts` | `configure` uses shared `Fields` for project. The shared command reads exports, provides JSON writing and owns output. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
-| `native.ts` | Inspect reached native inputs and run the SDK for a missing or stale library. |
+| `native.ts` | Inspect native build evidence and diagnose missing or stale inputs. |
 | `Tsonic.Native.targets` | Record the inspected native build inputs and library identity under `obj/tsonic/`. Include this file with the compiler. |
 | `links.ts` | Translate member and native file references into backend links by declaration id. |
 | `build.ts` | Quote the SDK invocation from project kind and destination. |
@@ -117,20 +120,15 @@ Only the generated output project belongs to the backend.
    Preserve asset-read failures with their originating project for this diagnosis.
 3. The shared compiler checks and closes the program. For an application
    or selected entries, `emit` asks for the reached native declarations. If
-   a reached project has no current assembly, run exactly
-   `dotnet build <project> -c Release --no-restore` once for that project,
-   from its folder, before linking. Missing restore inputs give CSHARP_PROJECT
-   with `dotnet restore <project>`. A failed C# build ends the command.
-   Pass the SDK diagnostics through with file and line unchanged, once.
-   The shared command owns the streams and failure status. This needs the
-   proposed common tool-failure result. `Output.fail` denotes an internal
-   error and cannot stand for invalid C# supplied by the user. Recheck inputs
-   before using the assembly. Verify links and create the entire
+   a reached project has no current assembly or matching build record,
+   issue CSHARP_PROJECT with the affected path, cause and
+   `dotnet build <project> -c Release` for the user. A restore alone is
+   sufficient only for dependencies without local compilation.
+   Verify links and create the entire
    [project](01-output.md) in memory. Declare all input files read privately
-   with `output.uses`. With no reached native project a program starts no tool.
+   with `output.uses`. Never invoke platform tools.
 4. `check` validates the same destination and drops the generated files.
-   Only the native build can write its own intermediates and library or
-   run MSBuild tasks, analyzers and source generators, even during `check`. A source-only
+   A source-only
    library checks all its modules without emission. Its `build` exits 2.
    Otherwise `build` replaces the marked folder using shared staging and
    recovery. Never update selected files in place. A refusal leaves the old

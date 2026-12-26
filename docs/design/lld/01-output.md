@@ -89,7 +89,7 @@ this list against the checkout in both directions.
           flags.ts
           handler.ts
           release.ts
-          step.ts (not written yet)
+          step.ts
           stepped.ts (not written yet)
         routine.ts (not written yet)
         slots/
@@ -110,7 +110,7 @@ this list against the checkout in both directions.
           interface.ts (not written yet)
           struct.ts
           typing.ts (not written yet)
-          variant.ts (not written yet)
+          variant.ts
         values/
           arm.ts (not written yet)
           array.ts (not written yet)
@@ -120,7 +120,7 @@ this list against the checkout in both directions.
           place.ts
           shared.ts
           text.ts (not written yet)
-          union.ts (not written yet)
+          union.ts
           unknown.ts (not written yet)
           view.ts (not written yet)
       index.ts
@@ -139,7 +139,7 @@ this list against the checkout in both directions.
         step.ts (not written yet)
         struct.ts (not written yet)
         thread.ts (not written yet)
-        union.ts (not written yet)
+        union.ts
         view.ts (not written yet)
       printer/
         code.ts
@@ -250,7 +250,6 @@ this list against the checkout in both directions.
       manifest.ts
       Tsonic.Native.targets (not written yet)
       build.ts
-      create.ts
       describe.ts
       links.ts (not written yet)
       main.ts

@@ -55,9 +55,8 @@ operation during construction uses the temporary unsupported code only.
   full. Retain explicit conversion, visible alias and mutation behavior.
 * Growth beyond a `uint32` count exhausts storage and ends the program.
   Exempt one public entry file per library module from the 20-unit count.
-* Parts 13 and 21 still describe a separate CIL target and manual native
-  build in places. The agreed command refreshes the user's native library
-  only at emission and needs a way to return the SDK's diagnostics verbatim.
+* Parts 13 and 21 require user-built native inputs. The command reads
+  metadata and reports missing or stale builds with the exact remedy.
 * Part 14 requires agreement with platform overload selection. A metadata
   reader without the SDK compiler in the checking process needs an exact
   supported subset and separate validation against the SDK. Do not guess

@@ -15,7 +15,7 @@ or target restriction to get a compiler build through.
 **Prerequisites for self-build.** Compile early projects with a working
 host. Before slice 9 make the `node:fs`, `node:path` and `node:process`
 operations used by the shared command available from the ordinary C#
-provider, together with the native build invocation used by this target.
+provider.
 Check transitive dependencies and required contracts at that point.
 Slice 10 completes their public scope. No compiler-only replacement
 provider. Public library entry files, one per module name, are exempt from the 20-unit limit.
@@ -33,7 +33,7 @@ For command and program tests set TSONIC_CSHARP_COMMAND to the absolute command 
 | 5. Functions and shared state | Closed generic and evaluator outputs, function constants and environments, interfaces, shared and weak owners, mutexes and atomics. | Exercise repeated mutable calls, indirect releases, interface loans in unions, hidden `Indexed`, thread contention and weak upgrade. No open target survives. |
 | 6. Tasks and sequences | Native runtime async, dispatcher, close, live loans, native completion, generators, advances, background calls and workers. | Execute early and late completion, immediate close at each suspension, nested failure, wait races, worker exit and deep chains. Measure fast path and allocation under NativeAOT. |
 | 7. Patterns | Embed the shared grammar and versioned data, implement the target matcher, replacement and lazy matches. | Compare matches, captures, positions, flags, refusals and seeded cases. A client without patterns links no matcher. |
-| 8. Assemblies and packages | Pack discovery, PE and CLI metadata, descriptions, overloads, guarantees, generated project references, assembly refresh, native facts, exported library and hosted dispatcher. | Prove exact resolution on compiled fixtures. Restore and install a package. Compare cold, warm and stale native inputs and an SDK failure. Consume a library from C#. Reject changed implementation bytes at publish. |
+| 8. Assemblies and packages | Pack discovery, PE and CLI metadata, descriptions, overloads, guarantees, generated project references, assembly verification, native facts, exported library and hosted dispatcher. | Prove exact resolution on compiled fixtures. Restore and install a package. Compare cold, warm and stale native inputs and missing build evidence. Consume a library from C#. Reject changed implementation bytes at publish. |
 | 9. Self-build | Complete the private catalog, filesystem and command host, comparison harness and compiler bootstrapping. | Generations 1–3 match byte for byte. Run the catalog and common corpus on generated compilers. Isolate every defect found. |
 | 10. Installation and libraries | Platform archives and launchers, npm libraries with native project references, reference inventory, local service fixtures and common clients. Start with portable modules, then stateful providers and full projects. | A clean install and standalone compiler on both hosts, real NativeAOT clients, matching signatures, documented platform limitations and complete evidence for each supported module. |
 | 11. Kernels | Host and device tables, shared WGSL component, data encoding, guarded features, native package, queues, memory and algorithms. Keep matrix units separate until the common decision. | Check all KERNEL refusals, validate shaders, run transfers, synchronization, faults, aliases, recording and numerical results on hardware. Document feature and device limits. No simulation counted as hardware. |

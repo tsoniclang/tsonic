@@ -36,9 +36,8 @@ The host must supply a non-null `string`. Enable nullable metadata on the
 library. A Tsonic read input that the checker treats as a loan must have
 `"escapes": "no"` or a result origin. See the facts below.
 
-Restore the root project with `dotnet restore app.csproj`. Both
-`npx tsonic check` and `npx tsonic build` build the native library when
-needed. The SDK compiles .cs files in place.
+Build the root library with `dotnet build app.csproj -c Release`
+after [setup](07-command.md). Neither command starts an SDK tool.
 Use `plan.native` for the physical path. The rules file shares the native
 file's stem. A target-specific module `render.csharp.ts` has the same logical
 id as `render.ts`. No assembly refers back to the program that will be generated.
@@ -108,7 +107,7 @@ id as `render.ts`. No assembly refers back to the program that will be generated
 
 ## 3. Build identity
 
-The command imports Tsonic.Native.targets for the native build to record the native build inputs and output
+The user imports Tsonic.Native.targets to record native build inputs and output
 at `obj/tsonic/native.json` after a successful Release build. Its MSBuild
 target lists the project, imports, settings affecting compilation, effective
 source set with digests, target framework, reference and implementation
@@ -122,21 +121,17 @@ output, outside the program's output folder.
 For a conventional restore alone use the assets graph and pinned framework
 pack. For a native build use the record to establish every input. A portable PDB
 alone cannot establish imports, build properties or source generators.
-When a project lacks the record, supply `Tsonic.Native.targets` for the
-inspection build through the SDK's import mechanism, leaving the project
-unchanged. Require the same evidence before use of a custom build. Check all reached native paths. A changed
-source, rules or provider requires a fresh Tsonic check. An unchanged method
-signature alone is insufficient. After reach is known, a missing or stale
-native assembly triggers the
-[one SDK build](07-command.md) of that library. A current one is reused.
-Changes to a file set, contents, versions, options or a newer input invalidate
-reuse. If the post-build sources and evidence disagree, stop with
-CSHARP_PROJECT. Third-party NuGet assemblies are checked against their supplied
+Require the same evidence for custom builds. Check all reached paths.
+Changed sources, rules or providers require a fresh Tsonic check. When
+the assembly or record is missing, a build input is newer or the digests
+or input set disagree, report CSHARP_PROJECT with the required import
+if missing and the [user build command](07-command.md). Never start it.
+Third-party NuGet assemblies are checked against their supplied
 metadata. No rebuild occurs inside a NuGet installation. The SDK may run
 code from the project during its build. The metadata reader runs none.
 
 [Part 1](01-output.md) rechecks the exact selected assembly and package
-contents during SDK compilation. This keeps the identity check of rule B8 under automatic refresh. Reference assemblies and
+contents during SDK compilation. This keeps the identity check of rule B8. Reference assemblies and
 runtime implementations are separate inputs and can differ by design.
 
 ## 4. Description and boundary types
