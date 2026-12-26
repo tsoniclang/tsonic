@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { hosts, suffix, targets } from "./program.mjs";
+import { hosts, machine, suffix, targets } from "./program.mjs";
 
 function base(target, version) {
     const name = targets.get(target);
@@ -54,7 +54,7 @@ export function pack(source, destination) {
 export const binaryLicense = "SEE LICENSE IN LICENSE";
 const runtime = ["KGENCompilerRTShared", "AsyncRTRuntimeGlobals", "MSupportGlobals", "LLVMSupport"];
 
-const readme = "This package contains Mojo runtime files by Modular Inc. under the terms in NOTICE-Modular-terms.txt, and Tsonic is neither a product of Modular nor endorsed by it.\n";
+const attribution = "This package contains Mojo runtime files by Modular Inc. under the terms in NOTICE-Modular-terms.txt, and Tsonic is neither a product of Modular nor endorsed by it.\n";
 const license = `Tsonic's own code is licensed under the MIT License below.
 The four shared libraries in lib and the parts of the Mojo runtime linked
 into the executable remain subject to the Modular terms in NOTICE-Modular-terms.txt.
@@ -79,9 +79,12 @@ export function distribution(library, texts, snapshot) {
     const data = JSON.parse(readFileSync(join(folder, "info/index.json"), "utf8"));
     assert.equal(data.name, "mojo-compiler");
     assert.equal(data.version, pin[1]);
+    const darwin = machine().os === "darwin";
+    assert.equal(data.subdir, darwin ? "osx-arm64" : "linux-64");
     const files = new Map();
     for (const part of runtime) {
-        const file = "lib" + part + ".so";
+        const extension = darwin && part !== "AsyncRTRuntimeGlobals" ? ".dylib" : ".so";
+        const file = "lib" + part + extension;
         files.set("lib/" + file, join(library, file));
     }
     for (const [original, name] of notices) files.set(name, join(texts, original));
@@ -92,7 +95,6 @@ export function includeDistribution(binary, files, source, frontend) {
     mkdirSync(join(binary, "lib"));
     for (const [path, original] of files) copyFileSync(original, join(binary, path));
     copyFileSync(join(frontend, "spec/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
-    writeFileSync(join(binary, "README.md"), readme);
     writeFileSync(join(binary, "LICENSE"), license + readFileSync(join(source, "LICENSE"), "utf8"));
 }
 
@@ -102,7 +104,7 @@ export function verifyDistribution(binary, files) {
     assert.equal(JSON.parse(text("package.json")).license, binaryLicense);
     assert.ok(text("LICENSE").startsWith(license + "MIT License"));
     assert.ok(text("NOTICE-frontend.md").includes("MIT License"));
-    assert.equal(text("README.md"), readme);
+    assert.ok(text("README.md").includes(attribution), "Expected the Modular attribution and disclaimer");
     const hashes = {};
     for (const [path, original] of files) {
         const expected = digest(original);

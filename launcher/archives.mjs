@@ -1,7 +1,7 @@
 // Usage: node launcher/archives.mjs SNAPSHOT JS_INSTALL MOJO_INSTALL RUNTIME_LIB NOTICE_DIR
 // SNAPSHOT has tsonic, tsonic-js, tsonic-mojo, node-js, node-mojo, globals-js, globals-mojo and libs.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
@@ -15,7 +15,6 @@ assert.equal(inputs.length, 5, "Expected snapshot, JS and Mojo installs, platfor
 const [root, js, mojo, library, notices] = inputs;
 assert.ok(js || mojo, "Expected at least one native installation");
 const host = machine();
-assert.equal(suffix(host), "linux-x64");
 const launcher = join(root, "tsonic/launcher");
 const json = path => JSON.parse(readFileSync(path, "utf8"));
 const manifest = folder => json(join(folder, "package.json"));
@@ -30,10 +29,30 @@ const env = { PATH: process.env.PATH, HOME: homedir(), LC_ALL: "C" };
 const release = distribution(library, notices, root);
 const run = (cwd, file, args) => execFileSync(file, args, { cwd, env, encoding: "utf8", maxBuffer: 16 << 20 });
 
+function searchPaths(folder, executable) {
+    const load = run(folder, "otool", ["-l", executable]);
+    return [...load.matchAll(/cmd LC_RPATH\s+cmdsize \d+\s+path (.+) \(offset \d+\)/g)].map(row => row[1]);
+}
+
+const local = "@executable_path/../lib";
+
+function relocate(folder, executable) {
+    if (host.os === "darwin") {
+        const paths = searchPaths(folder, executable);
+        assert.equal(paths.length, 1);
+        assert.ok(paths[0].startsWith("/"), paths[0]);
+        run(folder, "install_name_tool", ["-rpath", paths[0], local, executable]);
+        run(folder, "codesign", ["--force", "--sign", "-", "--timestamp=none", executable]);
+    } else {
+        run(folder, "patchelf", ["--set-rpath", "$ORIGIN/../lib", executable]);
+        assert.equal(run(folder, "patchelf", ["--print-rpath", executable]).trim(), "$ORIGIN/../lib");
+    }
+}
+
 function stage(key, project, installation) {
     const source = join(root, project);
     assert.equal(manifest(source).version, version);
-    const backend = join(work, key), binary = join(work, key + "-linux-x64");
+    const backend = join(work, key), binary = join(work, key + "-" + suffix(host));
     stageBackend(backend, key, version);
     const program = "tsonic-" + key, executable = join(binary, "bin", program);
     const share = join(installation, "share", program);
@@ -47,9 +66,12 @@ function stage(key, project, installation) {
         cpSync(join(share, "node_modules/typescript"), join(binary, "node_modules/typescript"), { recursive: true });
     }
     includeDistribution(binary, release, source, join(root, "tsonic"));
-    run(binary, "patchelf", ["--set-rpath", "$ORIGIN/../lib", executable]);
-    assert.equal(run(binary, "patchelf", ["--print-rpath", executable]).trim(), "$ORIGIN/../lib");
+    relocate(binary, executable);
     stageBinary(binary, key, version, host);
+    for (const folder of [backend, binary]) {
+        const name = basename(manifest(folder).name);
+        copyFileSync(join(launcher, "readmes", name + ".md"), join(folder, "README.md"));
+    }
     return [backend, binary];
 }
 
@@ -141,17 +163,14 @@ function expectedFiles(source, folder, data) {
         assert.equal(data.types, "./types/index.d.ts");
         return always.concat("README.md", "start.mjs", "program.mjs", "settings.mjs", "types/index.d.ts");
     }
-    if (data.optionalDependencies) return always.concat("program.mjs");
+    if (data.optionalDependencies) return always.concat("README.md", "program.mjs");
     const names = files(join(source, "src")).map(name => "src/" + name);
     if (data.files.includes("pixi.toml")) names.push("pixi.toml");
     for (const name of files(join(source, "types"))) names.push("types/" + name);
     return always.concat("README.md", "tsonic.json", names);
 }
 
-function checkRuntime(folder, data, names) {
-    const program = resolve(folder, data.exports["./compiler"]);
-    const hashes = verifyDistribution(folder, release);
-    writeFileSync(join(work, basename(program) + ".runtime.json"), JSON.stringify(hashes, null, 2) + "\n");
+function checkLinux(folder, program) {
     const links = run(folder, "ldd", [program]).split("\n");
     for (const path of release.keys()) {
         if (!path.startsWith("lib/")) continue;
@@ -160,6 +179,33 @@ function checkRuntime(folder, data, names) {
         assert.ok(line?.includes(" => /"), file);
         assert.equal(realpathSync(line.split(" => ")[1].split(" (")[0]), join(folder, "lib", file));
     }
+}
+
+function checkDarwin(folder, program) {
+    assert.deepEqual(searchPaths(folder, program), [local]);
+    const child = spawnSync(program, ["--version"], {
+        cwd: folder, env: { ...env, DYLD_PRINT_LIBRARIES: "1" }, encoding: "utf8",
+    });
+    assert.ifError(child.error);
+    assert.equal(child.status, 0, child.stderr);
+    const lines = child.stderr.split("\n");
+    const libraries = [...release.keys()].filter(path => path.startsWith("lib/")).map(path => join(folder, path));
+    for (const file of libraries) {
+        assert.ok(lines.some(line => line.startsWith("dyld[") && line.endsWith(" " + file)), file);
+    }
+    for (const file of [program, ...libraries]) {
+        assert.equal(run(folder, "lipo", ["-archs", file]).trim(), "arm64", file);
+        assert.match(run(folder, "otool", ["-l", file]), /cmd LC_BUILD_VERSION\s+cmdsize \d+\s+platform 1\s+minos 11\.0\s/, file);
+        run(folder, "codesign", ["--verify", "--strict", file]);
+    }
+}
+
+function checkRuntime(folder, data, names) {
+    const program = resolve(folder, data.exports["./compiler"]);
+    const hashes = verifyDistribution(folder, release);
+    writeFileSync(join(work, basename(program) + ".runtime.json"), JSON.stringify(hashes, null, 2) + "\n");
+    if (host.os === "darwin") checkDarwin(folder, program);
+    else checkLinux(folder, program);
     if (basename(program) === "tsonic-js") {
         for (const file of ["LICENSE.txt", "ThirdPartyNoticeText.txt", "lib/typescript.js"]) {
             assert.ok(names.has("node_modules/typescript/" + file), file);
@@ -181,6 +227,7 @@ function archive(source) {
     const names = new Set(packed.files.map(file => file.path));
     assert.deepEqual([...names].sort(), expectedFiles(source, folder, data).sort(), data.name);
     for (const file of packed.files) inspect(file, folder);
+    assert.ok(readFileSync(join(folder, "README.md")).equals(readFileSync(join(source, "README.md"))), data.name);
     if (data.exports?.["./compiler"]) checkRuntime(folder, data, names);
     const row = [data.name, data.version, packed.entryCount, packed.size, packed.unpackedSize, packed.integrity];
     console.log(row.slice(0, 5).join("\t"));
