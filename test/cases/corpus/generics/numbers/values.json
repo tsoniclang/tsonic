@@ -4,6 +4,32 @@
       "rule": "each type keeps its own rule",
       "cases": [
         {
+          "name": "test-of-open-local",
+          "source": [
+            "function limit<T extends int8 | uint8>(): T {",
+            "    const zero: T = 0; const mask: T = ~zero;",
+            "    return mask < zero ? mask >>> 1 : mask;",
+            "}",
+            "export function run(): int32[] { return [int32(limit<int8>()), int32(limit<uint8>())]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [127, 255] }]
+        },
+        {
+          "name": "boolean-depends-on-open-local",
+          "source": [
+            "function negative<T extends int8 | uint8>(): boolean {",
+            "    const zero: T = 0; const signed = ~zero < zero;",
+            "    return signed ? true : false;",
+            "}",
+            "export function run(): boolean[] { return [negative<uint8>(), negative<int8>()]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [false, true] }]
+        },
+        {
           "name": "bits-of-integers",
           "source": [
             "function f<T extends int8 | int32>(x: T, y: T): T { return x & y | x ^ y; }",
