@@ -32,16 +32,53 @@ export class Expression implements ImplicitlyCopyable {
     constructor(type: string, text: string) { this.type = type; this.text = text; }
 }
 
+export class Local implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly type: string;
+    constructor(name: string, type: string) { this.name = name; this.type = type; }
+}
+
+export class Store implements ImplicitlyCopyable {
+    readonly target: string;
+    readonly value: Expression;
+    constructor(target: string, value: Expression) { this.target = target; this.value = value; }
+}
+
+export class FunctionHead implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly parameters: string;
+    readonly result: string;
+    constructor(name: string, parameters: string, result: string) {
+        this.name = name;
+        this.parameters = parameters;
+        this.result = result;
+    }
+}
+
+export class Invocation implements ImplicitlyCopyable {
+    readonly result: string;
+    readonly callee: string;
+    readonly argumentsText: string;
+    constructor(result: string, callee: string, argumentsText: string) {
+        this.result = result;
+        this.callee = callee;
+        this.argumentsText = argumentsText;
+    }
+}
+
+export class Line implements ImplicitlyCopyable {
+    readonly text: string;
+    constructor(text: string) { this.text = text; }
+}
+
+export type Action = Local | Store | FunctionHead | Invocation | Line;
+
 export class Statement implements ImplicitlyCopyable {
     readonly at: Location | null;
-    readonly prefix: string;
-    readonly value: Expression | null;
-    readonly suffix: string;
-    constructor(at: Location | null, prefix: string, value: Expression | null, suffix: string) {
+    readonly action: Action;
+    constructor(at: Location | null, action: Action) {
         this.at = at;
-        this.prefix = prefix;
-        this.value = value;
-        this.suffix = suffix;
+        this.action = action;
     }
 }
 
@@ -63,10 +100,10 @@ export class Tree {
         appendRow(this.rows, row);
     }
     line(this: mut<Tree>, at: Location | null, text: string): void {
-        this.add(new Statement(at, text, null, ""));
+        this.add(new Statement(at, new Line(text)));
     }
     assign(this: mut<Tree>, at: Location, target: string, value: Expression): void {
-        this.add(new Statement(at, concat(target, " = "), value, ";"));
+        this.add(new Statement(at, new Store(target, value)));
     }
 }
 

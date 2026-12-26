@@ -25,7 +25,7 @@ import { mutablePassing, ownedPassing } from "../types/rows/type-rows.js";
 import type { Profile } from "./profile.js";
 import { Faults } from "./faults.js";
 import { arithmetic, type Calculation, conversion, power, unary, relation } from "./numbers.js";
-import { Expression, Location, Restriction, Tree } from "./tree.js";
+import { Expression, FunctionHead, Invocation, Local, Location, Restriction, Statement, Tree } from "./tree.js";
 import type { Types } from "./types.js";
 import { Address, arm, Values } from "./values.js";
 
@@ -76,8 +76,7 @@ export class Routine {
         if (result !== null && !result.content.same(ownedPassing)) return false;
         const output = result === null ? "" : types.register(result.type);
         if (output === null) return false;
-        const suffix = output === "" ? "" : concat(" -> ", output);
-        this.tree.line(null, concat(concat(concat(concat(concat(concat("fn device", decimal(this.instance)), "("), parameters), ")"), suffix), " {"));
+        this.tree.add(new Statement(null, new FunctionHead(concat("device", decimal(this.instance)), parameters, output)));
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
             if (locals.at(i) === 0) continue;
             const slot = rows.slots.at(new Id<Slot>(i));
@@ -85,7 +84,7 @@ export class Routine {
             if (is<InputSlot>(slot.role) && slot.content.same(mutablePassing)) continue;
             const name = types.slot(this.instance, new Id<Slot>(i), slot.type, program);
             if (name === null || name === "" || (name === "f32" && !this.profile.exactFloat)) return false;
-            this.tree.line(null, concat(concat(concat(concat("var v", decimal(i)), ": "), name), ";"));
+            this.tree.add(new Statement(null, new Local(concat("v", decimal(i)), name)));
         }
         for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
             const input = rows.pool.at(body.inputs, i);
@@ -400,7 +399,7 @@ export class Routine {
         const device = rowAt(values.program.kernels.devices, this.instance);
         const external = externalOfTarget(call.target);
         const result = call.result;
-        const prefix = result === null ? "" : concat(concat("v", decimal(result.position)), " = ");
+        const target = result === null ? "" : concat("v", decimal(result.position));
         let callee = "";
         let site = false;
         if (external === null) {
@@ -420,7 +419,7 @@ export class Routine {
                 else {
                     const answer = this.launch.plan.answer(this.answers, literal);
                     if (answer === null) return false;
-                    this.tree.line(at, concat(prefix, (answer ? "true;" : "false;")));
+                    if (target !== "") this.tree.assign(at, target, new Expression("bool", answer ? "true" : "false"));
                 }
                 return true;
             }
@@ -444,7 +443,7 @@ export class Routine {
         if (args === null) return false;
         let actual = args;
         if (site) actual = concat(args, concat(args === "" ? "" : ", ", concat(decimal(faults.register(at, "native")), "u")));
-        this.tree.line(at, concat(prefix, concat(callee, concat("(", concat(actual, ");")))));
+        this.tree.add(new Statement(at, new Invocation(target, callee, actual)));
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             const input = values.rows.taken.at(values.rows.pool.at(call.inputs, i));
             if (!is<Id<Slot>>(input) || !values.rows.slots.at(input).content.same(mutablePassing)) continue;

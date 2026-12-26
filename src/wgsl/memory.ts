@@ -66,10 +66,20 @@ export class Binding implements ImplicitlyCopyable {
         const load = this.writable ? concat(concat("atomicLoad(&", name), "[i])") : concat(name, "[i]");
         const read = concat(concat(concat(concat("fn read_", name), "(p:u32, mask:u32) -> u32 {\n  let i = p >> 2u;\n  return ("), load), " >> ((p & 3u) * 8u)) & mask;\n}");
         if (!this.writable) return read;
-        return concat(read, concat(concat(concat(concat(concat(concat("\nfn write_", name), "(p:u32, mask:u32, value:u32) {\n  let i = p >> 2u;\n  let shift = (p & 3u) * 8u;\n  var old = atomicLoad(&"), name), "[i]);\n  loop {\n    let next = (old & ~(mask << shift)) | ((value & mask) << shift);\n    let result = atomicCompareExchangeWeak(&"), name), "[i], old, next);\n    if (result.exchanged) { break; }\n    old = result.old_value;\n  }\n}"));
+        const update = concat("exchange_", name);
+        let body = concat(read, concat("\nfn ", update));
+        body = concat(body, "(p:u32, mask:u32, value:u32, compare:bool, expected:u32) -> u32 {\n");
+        body = concat(body, "  let i = p >> 2u; let shift = (p & 3u) * 8u;\n");
+        body = concat(body, concat("  var old = atomicLoad(&", concat(name, "[i]);\n")));
+        body = concat(body, "  loop {\n    let lane = (old >> shift) & mask;\n");
+        body = concat(body, "    if (compare && lane != (expected & mask)) { return lane; }\n");
+        body = concat(body, "    let next = (old & ~(mask << shift)) | ((value & mask) << shift);\n");
+        body = concat(body, concat("    let result = atomicCompareExchangeWeak(&", concat(name, "[i], old, next);\n")));
+        body = concat(body, "    if (result.exchanged) { return lane; }\n    old = result.old_value;\n  }\n}");
+        body = concat(body, concat("\nfn write_", concat(name, "(p:u32, mask:u32, value:u32) {\n")));
+        return concat(body, concat("  _ = ", concat(update, "(p, mask, value, false, 0u);\n}")));
     }
 }
-
 
 // Each selected view points into one binding, even when disjoint lanes share a word.
 export class Region implements ImplicitlyCopyable {
@@ -157,4 +167,9 @@ export function grid(size: Shape, preferred: Shape): Dispatch | null {
     const y = divisor(size.y, preferred.y);
     const z = divisor(size.z, preferred.z);
     return new Dispatch(new Shape(size.x / x, size.y / y, size.z / z), new Shape(x, y, z));
+}
+
+// A native group barrier link uses both memory domains in the same uniform call.
+export function groupBarrier(symbol: string): string {
+    return concat("fn ", concat(symbol, "() { storageBarrier(); workgroupBarrier(); }"));
 }

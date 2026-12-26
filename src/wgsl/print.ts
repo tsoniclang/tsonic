@@ -1,5 +1,5 @@
-import { concat } from "./tree.js";
-import { type ImplicitlyCopyable, move, type uint32 } from "../platform/core.js";
+import { type Action, concat, FunctionHead, Invocation, Local, Store } from "./tree.js";
+import { type ImplicitlyCopyable, is, move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
 import { unitWidth, width8 } from "../platform/text.js";
@@ -32,6 +32,21 @@ export class Fragment {
     }
 }
 
+function render(action: Action): string {
+    if (is<Local>(action)) return concat("var ", concat(action.name, concat(": ", concat(action.type, ";"))));
+    if (is<Store>(action)) return concat(action.target, concat(" = ", concat(action.value.text, ";")));
+    if (is<FunctionHead>(action)) {
+        const result = action.result === "" ? "" : concat(" -> ", action.result);
+        const signature = concat(action.name, concat("(", concat(action.parameters, ")")));
+        return concat("fn ", concat(signature, concat(result, " {")));
+    }
+    if (is<Invocation>(action)) {
+        const prefix = action.result === "" ? "" : concat(action.result, " = ");
+        return concat(prefix, concat(action.callee, concat("(", concat(action.argumentsText, ");"))));
+    }
+    return action.text;
+}
+
 export function print(tree: Tree, budget: uint32): Fragment | Restriction {
     const failed = tree.failure;
     if (failed !== null) return failed;
@@ -39,8 +54,7 @@ export function print(tree: Tree, budget: uint32): Fragment | Restriction {
     let text = createText();
     for (let i: uint32 = 0; i < rowCount(tree.rows); i += 1) {
         const row = rowAt(tree.rows, i);
-        const value = row.value;
-        const line = concat(concat(concat(row.prefix, (value === null ? "" : value.text)), row.suffix), "\n");
+        const line = concat(render(row.action), "\n");
         const start = result.length;
         let pos: uint32 = 0;
         while (pos < unitLength(line)) {

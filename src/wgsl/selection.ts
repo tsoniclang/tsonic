@@ -88,7 +88,6 @@ export class Module {
 
     private visit(this: mut<Module>, request: Request, answers: Uint32Vector, index: uint32): Restriction | null {
         if (this.visited.at(index) === 2) return null;
-        if (this.visited.at(index) === 1) return limitation("Selected recursive device call");
         this.visited.replace(index, 1);
         const program: borrow<Program> = request.program;
         const device = rowAt(program.kernels.devices, index);
