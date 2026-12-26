@@ -210,15 +210,19 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
 }
 
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
-    out.text("(match ");
+    out.text(row.copy ? "(match &" : "(match ");
     expression(out, tree, row.value);
     out.text(" { ");
     for (let i: uint32 = 0; i < row.tags.count; i += 2) {
         pattern(out, tree.tags.at(tree.tags.item(row.tags, i)), true);
         out.text(" => ");
-        pattern(out, tree.tags.at(tree.tags.item(row.tags, i + 1)), true);
+        const target = tree.tags.at(tree.tags.item(row.tags, i + 1));
+        if (row.copy && target.path !== "") out.text("{ let payload = (*payload).clone(); ");
+        pattern(out, target, true);
+        if (row.copy && target.path !== "") out.text(" }");
         out.text(", ");
     }
+    if (row.partial) out.text("_ => unreachable!(\"excluded union arm\"), ");
     out.text("})");
 }
 

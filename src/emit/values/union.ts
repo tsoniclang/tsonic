@@ -71,13 +71,42 @@ function tag(program: Program, union: TypeId, arm: TypeId): Tag {
     return new Tag(armPath(union, arm), nullable(program, union));
 }
 
+// The storage type can have more arms than the value that reaches
+// this operation. Only name variants which exist in the destination.
+function contains(program: Program, type: TypeId, member: TypeId): boolean {
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        if (program.types.member(type, i).same(member)) return true;
+    }
+    return false;
+}
+
 function remap(tree: mut<Tree>, program: Program, row: Widen, value: Id<Expression>): Id<Expression> {
     let pairs = new IdList<Tag>();
+    let partial = false;
     for (let i: uint32 = 0; i < program.types.memberCount(row.from); i += 1) {
         const member = program.types.member(row.from, i);
+        if (!contains(program, row.to, member)) {
+            partial = true;
+            continue;
+        }
         pairs.append(tree.tags.add(tag(program, row.from, member)));
         pairs.append(tree.tags.add(tag(program, row.to, member)));
     }
     const tags = tree.tags.run(pairs);
-    return tree.expressions.add(new Remap(value, tags));
+    return tree.expressions.add(new Remap(value, tags, false, partial));
+}
+
+// A verified Copy may follow a test which excluded a noncopyable member.
+// The complete storage type must not acquire Clone just for that case.
+export function copyUnion(tree: mut<Tree>, program: Program, type: TypeId, value: Id<Expression>): Id<Expression> {
+    let pairs = new IdList<Tag>();
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const member = program.types.member(type, i);
+        if (!absence(program, member) && !program.copies(member)) continue;
+        const arm = tree.tags.add(tag(program, type, member));
+        pairs.append(arm);
+        pairs.append(arm);
+    }
+    const tags = tree.tags.run(pairs);
+    return tree.expressions.add(new Remap(value, tags, true, true));
 }

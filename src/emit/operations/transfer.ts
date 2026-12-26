@@ -4,13 +4,14 @@ import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindUnknown, kindRegExp, kindMatch, kindInterface, kindShared, kindWeak, hasEntries, kindPosition, kindUnion, kindArray, kindError, kindList, kindString } from "@types/domains/domains";
+import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { Common, Load, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
+import { copyUnion } from "../values/union.js";
 import { Access, place } from "../values/place.js";
 
 export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Store | null {
@@ -34,7 +35,12 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }
     const kind = program.types.kind(path.type);
-    if (is<Copy>(row) && (kind.same(kindUnknown) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindShared) || kind.same(kindWeak) || hasEntries(kind) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || kind.same(kindList) || kind.same(kindArray) || kind.same(kindUnion) || program.rows.fieldsOf(path.type) !== null)) {
+    if (is<Copy>(row)) {
+        const slot = code.body.rows.slots.at(row.result);
+        if (!slot.content.owned() || kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) {
+            return new Assign(result, variable);
+        }
+        if (kind.same(kindUnion) && !program.copies(path.type)) return new Assign(result, copyUnion(tree, program, path.type, variable));
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     const root = path.root;

@@ -46,3 +46,26 @@ export function pair(i: uint32, j: uint32): int32 { return row[i] + row[j]; }`);
     assert.equal(text.match(/vec!\[/g)?.length, 1);
     assert.match(text, /crate::tsonic_types::VALUE_\d+\.get\(\)/);
 });
+
+test("a narrowed copy does not require Clone on an excluded mutable loan", () => {
+    const { project, diagnostic } = emit(`
+class Edit {
+    v: mut<int32, v>;
+    constructor(v: mut<int32>) { this.v = v; }
+}
+type Member = string | int32 | Edit;
+function plain(m: Member): string | int32 {
+    if (is<Edit>(m)) return 0;
+    return copy(m);
+}
+export function go(flag: boolean): int32 {
+    let x: int32 = 7;
+    let e = new Edit(x);
+    const r = flag ? plain(e) : plain(42);
+    return is<int32>(r) ? r : 0;
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /let payload = \(\*payload\)\.clone\(\)/);
+    assert.match(text, /unreachable!\("excluded union arm"\)/);
+});

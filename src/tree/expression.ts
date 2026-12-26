@@ -318,7 +318,12 @@ export class Remap implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly tags: Run<Tag>;
 
-    constructor(value: Id<Expression>, tags: Run<Tag>) {
+    readonly copy: boolean;
+    readonly partial: boolean;
+
+    constructor(value: Id<Expression>, tags: Run<Tag>, copy: boolean, partial: boolean) {
+        this.copy = copy;
+        this.partial = partial;
         this.value = value;
         this.tags = tags;
     }
