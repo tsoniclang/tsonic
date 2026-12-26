@@ -42,12 +42,11 @@ pub fn whole<T>(items: &[T]) -> *const [T] { items }
 pub fn whole_mut<T>(items: &mut [T]) -> *mut [T] { items }
 
 pub fn from<'a, T>(items: &'a [T], start: u32, place: &'static str) -> Result<&'a [T], Failure> {
-    part(items, start, length(items), place)
+    items.get(start as usize..).ok_or_else(|| fault::bounds(place))
 }
 
 pub fn from_mut<'a, T>(items: &'a mut [T], start: u32, place: &'static str) -> Result<&'a mut [T], Failure> {
-    let end = length(items);
-    part_mut(items, start, end, place)
+    items.get_mut(start as usize..).ok_or_else(|| fault::bounds(place))
 }
 
 pub fn split<T>(items: &[T], at: u32, place: &'static str) -> Result<(*const [T], *const [T]), Failure> {

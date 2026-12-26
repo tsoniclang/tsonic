@@ -1,3 +1,5 @@
+import { passage } from "../control/finalizer.js";
+import { IdList } from "@base/identity/list";
 import type { Outline } from "@program/rows/outline";
 import type { Program } from "@program/rows/program";
 import type { OperationId } from "@core/operations/operation";
@@ -8,10 +10,10 @@ import type { ScopeExit } from "@core/bodies/release";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { failure } from "@program/targets/exits";
-import { ByFlag, type Continuation, Release, type ReleaseStep } from "@core/bodies/release";
+import { ByFlag, type Continuation, type ReleaseList, Release, type ReleaseStep } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import type { Slot } from "@core/storage/slot";
-import { is, move, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Releasing } from "@program/targets/releasing";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -34,11 +36,18 @@ export function manualSlots(code: Verified, releasing: Releasing, outline: Outli
     }
     // Do not fold field writes across a release, a scope exit or any
     // intervening operation. Keep the verified places live in Space.
+    let delayed = new IdList<ReleaseList>();
     let barriers = zeros(code.body.rows.operations.count());
     for (let i: uint32 = 0; i < code.facts.exits.count(); i += 1) {
         const exit = code.facts.exits.at(new Id<ScopeExit>(i));
-        if (exit.releases !== null) barriers.replace(exit.edge.operation.position, 1);
+        const list = exit.releases;
+        if (list === null) continue;
+        barriers.replace(exit.edge.operation.position, 1);
+        if (code.facts.continuations.count() === 0) continue;
+        const first = passage(outline, code, exit.edge, null);
+        if (!first.includes(outline, exit.scope)) delayed.append(list);
     }
+    delayedOwners(code, delayed, manual);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.rows.operations.at(id).operation;
         if (!is<Begin>(op)) continue;
@@ -80,4 +89,29 @@ function contiguous(code: Verified, outline: Outline, start: OperationId, count:
         current = next;
     }
     return false;
+}
+
+// Rust cannot correlate the saved route number with an earlier move.
+// Only storage released after crossing a finalizer needs this treatment.
+function delayedOwners(code: Verified, work: mut<IdList<ReleaseList>>, manual: mut<Uint32Vector>): void {
+    if (work.count() === 0) return;
+    let seen = zeros(code.facts.lists.count());
+    for (let i: uint32 = 0; i < work.count(); i += 1) {
+        const id = work.at(i);
+        if (seen.at(id.position) !== 0) continue;
+        seen.replace(id.position, 1);
+        const list = code.facts.lists.at(id);
+        const rest = list.rest;
+        if (rest !== null) work.append(rest);
+        const step = code.facts.releases.at(list.step);
+        if (is<Release>(step)) {
+            const root = code.body.rows.places.at(step.place).root;
+            if (is<Id<Slot>>(root)) manual.replace(root.position, 1);
+        } else {
+            const first = step.first;
+            const second = step.second;
+            if (first !== null) work.append(first);
+            if (second !== null) work.append(second);
+        }
+    }
 }

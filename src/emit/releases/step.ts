@@ -14,10 +14,12 @@ export function schedule(tree: mut<Tree>, program: Program, releases: Releasing,
     const group = releases.group(type);
     const fields = program.rows.fieldsOf(type);
     const cleanup = program.rows.cleanup(type);
-    if (group === null || fields === null || cleanup === null) return false;
+    if (group === null || fields === null) return false;
     let used = zeros(fields.count);
     let parts = new IdList<Statement>();
-    for (let i = cleanup.parts.count; i !== 0; i -= 1) {
+    const count: uint32 = cleanup === null ? 0 : cleanup.parts.count;
+    for (let i = count; i !== 0; i -= 1) {
+        if (cleanup === null) return false;
         const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i - 1));
         if (!is<FieldPart>(part)) return false;
         used.replace(part.position, 1);
@@ -27,7 +29,13 @@ export function schedule(tree: mut<Tree>, program: Program, releases: Releasing,
         parts.append(tree.addStatement(new Defer(part.position, method)));
     }
     for (let i = fields.count; i !== 0; i -= 1) {
-        if (used.at(i - 1) === 0) out.append(tree.addStatement(new Defer(i - 1, "native")));
+        if (used.at(i - 1) !== 0) continue;
+        // A plain field can close a Rust storage cycle even when there
+        // is no language cleanup for it. Never recurse through a loan.
+        const field = program.rows.fields.at(program.rows.pool.at(fields, i - 1));
+        const child = releases.group(field.type);
+        const visit = field.content.owned() && child !== null && child === group;
+        out.append(tree.addStatement(new Defer(i - 1, visit ? "visit" : "native")));
     }
     for (let i: uint32 = 0; i < parts.count(); i += 1) out.append(parts.at(i));
     return true;

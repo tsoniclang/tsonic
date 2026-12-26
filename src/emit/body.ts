@@ -105,7 +105,7 @@ export class Writer {
                 const end = this.ending.write(tree, program, code, id, action);
                 if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
-                if (is<Call>(op) && !code.facts.operations.at(id).completes) {
+                if ((is<Call>(op) || is<Choose>(op) || is<Bound>(op)) && !code.facts.operations.at(id).completes) {
                     const stop = noSuccess(tree);
                     out.append(tree.addStatement(stop));
                 }

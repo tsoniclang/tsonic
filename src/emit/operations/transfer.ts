@@ -1,3 +1,5 @@
+import type { Constant } from "@core/storage/constant";
+import { ConstantRead, readConstant } from "./argument.js";
 import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
@@ -22,10 +24,14 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const variable = place(tree, frame, program, code, new Access(id, write, view));
     if (variable === null) return null;
     if (is<Write>(row)) {
-        const value = taken(tree, frame, program, row.value);
+        const root = path.root;
+        const input = row.value;
+        const loan = is<Id<Slot>>(root) && path.steps.count === 0 && code.body.rows.slots.at(root).content.read();
+        const value = loan && is<Id<Constant>>(input)
+            ? readConstant(tree, frame, program, new ConstantRead(path.type, input, false))
+            : taken(tree, frame, program, input);
         if (value === null) return null;
         const object = frame.object;
-        const root = path.root;
         if (object !== null && is<Id<Slot>>(root) && root.same(object) && path.steps.count === 1) return new Initialize(variable, value);
         if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) return new Initialize(variable, value);
         return new Store(variable, value);

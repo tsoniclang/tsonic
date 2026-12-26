@@ -1,3 +1,4 @@
+import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
@@ -64,18 +65,40 @@ export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: 
     if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, new Forms(program, frame.layout), at.id);
     if (is<BuiltInTarget>(target)) {
         if (!target.operation.inputs.at(at.index).read()) return constant(tree, new Forms(program, frame.layout), at.id);
-    } else {
-        const input = parameter(program, code, at);
-        if (input === null || input.content.mutable()) return null;
-        if (input.content.owned()) return constant(tree, new Forms(program, frame.layout), at.id);
-        if (program.types.kind(input.type).same(kindUnion)) {
-            const owner = stable(tree, new Forms(program, frame.layout), at.id);
-            if (owner === null) return null;
-            return lendUnion(tree, frame, program, input.type, owner);
-        }
-        if (!pointer(program, input.type, input.content, frame.layout)) return constant(tree, new Forms(program, frame.layout), at.id);
+        return addressOfConstant(tree, frame, program, at.id, !at.waits);
     }
-    const place = stable(tree, new Forms(program, frame.layout), at.id);
+    const input = parameter(program, code, at);
+    if (input === null || input.content.mutable()) return null;
+    if (input.content.owned()) return constant(tree, new Forms(program, frame.layout), at.id);
+    return readConstant(tree, frame, program, new ConstantRead(input.type, at.id, !at.waits));
+}
+
+export class ConstantRead implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly id: ConstantId;
+    readonly reference: boolean;
+
+    constructor(type: TypeId, id: ConstantId, reference: boolean) {
+        this.type = type;
+        this.id = id;
+        this.reference = reference;
+    }
+}
+
+// A read slot and an input both lend the same stable constant. Only the
+// immediate call ABI expects a Rust reference instead of a stored pointer.
+export function readConstant(tree: mut<Tree>, frame: Frame, program: Program, read: ConstantRead): Id<Expression> | null {
+    if (program.types.kind(read.type).same(kindUnion)) {
+        const owner = stable(tree, new Forms(program, frame.layout), read.id);
+        if (owner === null) return null;
+        return lendUnion(tree, frame, program, read.type, owner);
+    }
+    if (!pointer(program, read.type, readPassing, frame.layout)) return constant(tree, new Forms(program, frame.layout), read.id);
+    return addressOfConstant(tree, frame, program, read.id, read.reference);
+}
+
+function addressOfConstant(tree: mut<Tree>, frame: Frame, program: Program, id: ConstantId, reference: boolean): Id<Expression> | null {
+    const place = stable(tree, new Forms(program, frame.layout), id);
     if (place === null) return null;
-    return tree.expressions.add(new Address(place, false, !at.waits));
+    return tree.expressions.add(new Address(place, false, reference));
 }

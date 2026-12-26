@@ -85,13 +85,13 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
 function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach: Reach, type: TypeId): Cleanup | Refusal | null {
     if (!layout.releasing.has(type)) return null;
     const cleanup = program.rows.cleanup(type);
-    if (cleanup === null) return null;
+    if (cleanup === null && layout.releasing.group(type) === null) return null;
     const row = program.rows.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.releasing.group(type) !== null;
     let body = new IdList<Statement>();
     const receiver = tree.expressions.add(new Receiver(recursive));
-    const hook = cleanup.hook;
+    const hook = cleanup === null ? null : cleanup.hook;
     if (hook !== null) {
         if (reach.instances.at(hook.position) === 0) return null;
         const instance = program.rows.instances.at(hook);
@@ -105,6 +105,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach:
         if (!schedule(tree, program, layout.releasing, type, body)) return unsupported("RUST", "recursive field release", site);
         return new Cleanup(tree.block(body), layout.releasing.throws(type), true);
     }
+    if (cleanup === null) return null;
     for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
         const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
         if (!is<FieldPart>(part)) return unsupported("RUST", "non-field release", site);
