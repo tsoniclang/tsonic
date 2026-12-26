@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { hosts, machine, suffix, targets } from "./program.mjs";
-import { archiveName, binaryLicense, distribution, includeDistribution, libraries, packageNames, readInventory, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
+import { archiveName, binaryLicense, distribution, files, includeDistribution, libraries, packageNames, readInventory, runtimeSources, stageNative, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
 
 function combine(inputs, output) {
     const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"));
@@ -95,77 +95,6 @@ function relocate(folder, executable) {
         run(folder, "patchelf", ["--set-rpath", "$ORIGIN/../lib", executable]);
         assert.equal(run(folder, "patchelf", ["--print-rpath", executable]).trim(), "$ORIGIN/../lib");
     }
-}
-
-// Runtime sources must match the snapshot. A reader is generated separately
-// during each build. Only its declared outputs enter the package.
-function runtimeSources(key, input) {
-    const rust = key === "rust";
-    const project = join(root, "tsonic-" + key, rust ? "runtime" : "src/runtime");
-    const names = files(project).filter(file => file.endsWith(rust ? ".rs" : ".cs"));
-    if (rust) names.push("Cargo.toml");
-    for (const file of names) {
-        assert.ok(readFileSync(join(project, file)).equals(readFileSync(join(input, file))), file);
-    }
-    if (rust) {
-        const cargo = readFileSync(join(input, "Cargo.toml"), "utf8");
-        const section = cargo.split(/^\[package\]\s*$/m)[1]?.split(/^\[/m)[0];
-        assert.match(section, /^name\s*=\s*"tsonic_runtime"\s*$/m);
-        assert.equal(section.match(/^version\s*=\s*"([^"]+)"/m)?.[1], version);
-        names.push("pattern_reader.rs");
-    } else {
-        const list = "reader/files.txt";
-        const used = readFileSync(join(input, list), "utf8").trim().split(/\r?\n/);
-        assert.ok(used.includes("reader/Bridge.cs") && used.includes("reader/Exports.cs"), list);
-        for (const file of used) {
-            if (/^reader\/[\w.-]+\.cs$/.test(file)) names.push(file);
-            else assert.ok(names.includes(file), file);
-        }
-        names.push(list);
-    }
-    assert.equal(new Set(names).size, names.length, key);
-    for (const file of names) assert.ok(readFileSync(join(input, file)).length, file);
-    return names;
-}
-
-function copyRuntime(key, input, output) {
-    for (const file of runtimeSources(key, input)) {
-        const target = join(output, file);
-        mkdirSync(dirname(target), { recursive: true });
-        copyFileSync(join(input, file), target);
-    }
-}
-
-function nativeStage(key, installation) {
-    const program = "tsonic-" + key;
-    assert.equal(manifest(join(root, program)).version, version);
-    const backend = join(work, key), binary = join(work, key + "-" + suffix(host));
-    stageBackend(backend, key, version);
-    const path = join("bin", program);
-    mkdirSync(join(binary, "bin"), {recursive:true});
-    copyFileSync(join(installation, path), join(binary, path));
-    if (key === "rust") {
-        const crate = join(installation, "runtime");
-        copyRuntime(key, crate, join(backend, "runtime"));
-        const data = manifest(backend);
-        data.files.push("runtime");
-        writeFileSync(join(backend, "package.json"), JSON.stringify(data, null, 2) + "\n");
-    } else {
-        const share = join("share", program);
-        assert.equal(readFileSync(join(installation, share, "version"), "utf8").trim(), version);
-        copyRuntime(key, join(installation, share, "runtime"), join(binary, share, "runtime"));
-        copyFileSync(join(installation, share, "version"), join(binary, share, "version"));
-    }
-    for (const file of ["LICENSE", key === "rust" ? "NOTICE-rust.txt" : "NOTICE-dotnet.txt"]) {
-        assert.ok(readFileSync(join(installation,file),"utf8").trim());
-        copyFileSync(join(installation,file), join(binary,file));
-    }
-    copyFileSync(join(root, "tsonic/spec/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
-    stageBinary(binary, key, version, host);
-    const descriptions = join(launcher, "readmes", key);
-    copyFileSync(join(descriptions,"backend.md"), join(backend,"README.md"));
-    copyFileSync(join(descriptions,suffix(host) + ".md"), join(binary,"README.md"));
-    return [backend, binary];
 }
 
 function stage(key, project, installation) {
@@ -299,12 +228,6 @@ function inspect(file, folder) {
     }
 }
 
-function files(directory) {
-    return readdirSync(directory, { recursive: true, withFileTypes: true })
-        .filter(entry => entry.isFile())
-        .map(entry => relative(directory, join(entry.parentPath, entry.name)));
-}
-
 // Require precisely the runtime sources shipped by the installer. The pattern
 // reader is generated from the shared compiler, so only its filename is fixed.
 function binaryFiles(source, folder, program) {
@@ -312,7 +235,7 @@ function binaryFiles(source, folder, program) {
         const names = ["bin/" + program, "NOTICE-frontend.md", "README.md"];
         if (program === "tsonic-rust") return names.concat("NOTICE-rust.txt");
         const prefix = "share/tsonic-csharp/";
-        const runtime = runtimeSources("csharp", join(folder, prefix, "runtime"));
+        const runtime = runtimeSources("csharp", join(root, "tsonic-csharp"), join(folder, prefix, "runtime"));
         return names.concat("NOTICE-dotnet.txt", prefix + "version", runtime.map(f => prefix + "runtime/" + f));
     }
     const base = "share/" + program + "/";
@@ -357,7 +280,7 @@ function expectedFiles(source, folder, data) {
         return always.concat("README.md", "start.mjs", "program.mjs", "settings.mjs", "types/index.d.ts");
     }
     if (data.name === "@tsonic/rust") {
-        const crate = runtimeSources("rust", join(folder, "runtime"));
+        const crate = runtimeSources("rust", join(root, "tsonic-rust"), join(folder, "runtime"));
         return always.concat("README.md", "program.mjs", crate.map(f => "runtime/" + f));
     }
     if (data.optionalDependencies) return always.concat("README.md", "program.mjs");
@@ -460,8 +383,9 @@ function archive(source) {
 const sources = [launcher];
 if (js) sources.push(...stage("js", "tsonic-js", js));
 if (mojo) sources.push(...stage("mojo", "tsonic-mojo", mojo));
-if (cs) sources.push(...nativeStage("csharp",cs));
-if (rs) sources.push(...nativeStage("rust",rs));
+for (const [key, installation] of [["csharp", cs], ["rust", rs]]) {
+    if (installation) sources.push(...stageNative(key, join(root, "tsonic-" + key), installation, installation, work));
+}
 const keys = [...targets.keys()].filter(key => ({ js, mojo, csharp: cs, rust: rs })[key]);
 for (const name of libraries(keys)) sources.push(stageLibrary(name));
 assert.deepEqual(sources.map(folder => manifest(folder).name).sort(), packageNames([host], keys).sort());

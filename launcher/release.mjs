@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { hosts, machine, suffix, targets } from "./program.mjs";
 
 function base(target, version) {
@@ -41,6 +41,98 @@ export function stageBinary(folder, target, version, host) {
         ...data, ...bundled, name, license: binaryLicense, os: [host.os], cpu: [host.cpu], libc: host.libc ? [host.libc] : undefined,
         files: [path, "share", "lib", "NOTICE*"], exports: { "./compiler": "./" + path },
     });
+}
+
+const manifest = folder => JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+
+export function files(directory) {
+    return readdirSync(directory, { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => relative(directory, join(entry.parentPath, entry.name)));
+}
+
+// Runtime sources must match the snapshot. A reader is generated separately
+// during each build. Only its declared outputs enter the package.
+export function runtimeSources(key, source, input) {
+    assert.ok(key === "rust" || key === "csharp");
+    const rust = key === "rust";
+    const project = join(source, rust ? "runtime" : "src/runtime");
+    const names = files(project).filter(file => file.endsWith(rust ? ".rs" : ".cs"));
+    if (rust) names.push("Cargo.toml");
+    for (const file of names) {
+        assert.ok(readFileSync(join(project, file)).equals(readFileSync(join(input, file))), file);
+    }
+    if (rust) {
+        const cargo = readFileSync(join(input, "Cargo.toml"), "utf8");
+        const section = cargo.split(/^\[package\]\s*$/m)[1]?.split(/^\[/m)[0];
+        assert.match(section, /^name\s*=\s*"tsonic_runtime"\s*$/m);
+        assert.equal(section.match(/^version\s*=\s*"([^"]+)"/m)?.[1], manifest(source).version);
+        names.push("pattern_reader.rs");
+    } else {
+        const list = "reader/files.txt";
+        const used = readFileSync(join(input, list), "utf8").trim().split(/\r?\n/);
+        assert.ok(used.includes("reader/Bridge.cs") && used.includes("reader/Exports.cs"), list);
+        for (const file of used) {
+            if (/^reader\/[\w.-]+\.cs$/.test(file)) names.push(file);
+            else assert.ok(names.includes(file), file);
+        }
+        names.push(list);
+    }
+    assert.equal(new Set(names).size, names.length, key);
+    for (const file of names) assert.ok(readFileSync(join(input, file)).length, file);
+    return names;
+}
+
+function copyRuntime(key, source, input, output) {
+    for (const file of runtimeSources(key, source, input)) {
+        const target = join(output, file);
+        mkdirSync(dirname(target), { recursive: true });
+        copyFileSync(join(input, file), target);
+    }
+}
+
+// A complete snapshot and either target's local command use the same inventory.
+export function stageNative(key, source, installation, notices, work) {
+    assert.ok(key === "rust" || key === "csharp");
+    const launcher = import.meta.dirname, host = machine();
+    const { version } = manifest(launcher);
+    const program = "tsonic-" + key;
+    assert.equal(manifest(source).version, version);
+    const backend = join(work, key), binary = join(work, key + "-" + suffix(host));
+    stageBackend(backend, key, version);
+    const path = join("bin", program);
+    mkdirSync(join(binary, "bin"), {recursive:true});
+    copyFileSync(join(installation, path), join(binary, path));
+    if (key === "rust") {
+        const crate = join(installation, "runtime");
+        copyRuntime(key, source, crate, join(backend, "runtime"));
+        const data = manifest(backend);
+        data.files.push("runtime");
+        writeFileSync(join(backend, "package.json"), JSON.stringify(data, null, 2) + "\n");
+    } else {
+        const share = join("share", program);
+        assert.equal(readFileSync(join(installation, share, "version"), "utf8").trim(), version);
+        copyRuntime(key, source, join(installation, share, "runtime"), join(binary, share, "runtime"));
+        copyFileSync(join(installation, share, "version"), join(binary, share, "version"));
+    }
+    for (const file of ["LICENSE", key === "rust" ? "NOTICE-rust.txt" : "NOTICE-dotnet.txt"]) {
+        assert.ok(readFileSync(join(notices, file),"utf8").trim());
+        copyFileSync(join(notices, file), join(binary, file));
+    }
+    copyFileSync(join(launcher, "../spec/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
+    stageBinary(binary, key, version, host);
+    const descriptions = join(launcher, "readmes", key);
+    copyFileSync(join(descriptions, "backend.md"), join(backend, "README.md"));
+    copyFileSync(join(descriptions, suffix(host) + ".md"), join(binary, "README.md"));
+    return [backend, binary];
+}
+
+export function nativeArchives(key, source, args) {
+    if (args.length !== 3) throw new Error("Expected INSTALL NOTICES FRESH_DIRECTORY");
+    const [installation, notices, destination] = args.map(path => resolve(path));
+    mkdirSync(destination);
+    const folders = stageNative(key, source, installation, notices, destination);
+    for (const folder of folders) console.log(pack(folder, destination));
 }
 
 // Make an archive from the exact file list used at installation.
