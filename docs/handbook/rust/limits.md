@@ -50,8 +50,10 @@ The compiler checks the requested location. A `cname` changes the
 exported symbol and uses the C calling convention. It does not make an
 arbitrary Rust value suitable for a C caller.
 
-The available GPU package does not list Rust as a target. Use a CPU
-implementation in a [target-specific file](../modules/targets.md).
+Rust rejects [GPU imports](../gpu/first.md) at compile time. Importing
+`gpu:core` without a provider gives `RUST_LINK`. Keep GPU imports in
+a [Mojo-specific file](../modules/targets.md) and supply a CPU
+implementation in the common file.
 
 ## Read a refusal
 

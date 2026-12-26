@@ -247,20 +247,18 @@ native callback has no such condition, give its call as the cause and
 continue the trace at its caller. Each call site appears once. A varying
 argument that does not affect control is permitted, as in a reduction.
 
-## WGSL targets
+## Target support
 
-The `tsonic` package owns one optional WGSL component for all targets
-that choose to translate device entries to WGSL ([part 26](26-wgsl.md)).
-It consumes checked device entries and owns their common translation,
-shader layout, typed shader representation, validation, printing and
-mapping diagnostics to source. It reports operations that WGSL cannot
-express faithfully. The host target supplies the provider capabilities
-and owns native bindings, resource lifetimes, packaging and launch.
+The GPU package declares Mojo and JavaScript as its targets. Both use
+the shared kernel checks. Mojo emits device code and runs it on supported
+Linux hardware. JavaScript emits the host program and omits device code.
+The JavaScript provider returns `null` from `Gpu.first()` and an empty
+list from `Gpu.all()` after the caller awaits the result.
 
-Kernel legality and the published program stay independent of WGSL.
-Targets that do not emit WGSL need neither this component nor its
-restrictions. A missing device at run time does not excuse an invalid
-translation.
+C# and Rust reject an import from the GPU package during library
+resolution. The application must select a source file without that
+import to build for either target. No target substitutes CPU execution
+for a kernel.
 
 ## Tests
 
@@ -269,5 +267,6 @@ functions, one function used by the CPU and the device, fixed aggregates,
 the two outcomes of a feature test and an unavailable required feature.
 Check each refusal with its position and caller, including the same operation
 through a helper, conflicting uses of one name and divergence before a
-barrier. Run the shared cases on both commands. The native target checks
-launch, capture by value, checked errors, synchronization and reuse.
+barrier. Run the shared cases on JavaScript and Mojo. Verify empty device
+discovery on JavaScript and the import refusal on C# and Rust. On Mojo,
+check launch, capture by value, checked errors, synchronization and reuse.

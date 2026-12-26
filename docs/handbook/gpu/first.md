@@ -22,12 +22,9 @@ pixi add "max-core==26.8.0"
 
 Install the GPU library with `npm install @tsonic/gpu` in your project folder. The library supplies `gpu:core`, `gpu:math` and `gpu:algorithms`.
 
-For the [JavaScript backend](../javascript/build.md), install `@tsonic/gpu` with npm. This target checks the same kernel code. It reports no devices. The application decides what to do when a device is absent.
+[JavaScript](../javascript/build.md) compiles the examples and checks the kernels. On this target, `await Gpu.first()` returns `null` and `await Gpu.all()` returns an empty list. The program below reports the missing device before it allocates a buffer.
 
-The JavaScript implementation of `gpu:core` reports no device. The
-package has no C# or Rust implementation. To share the rest of the
-application, put the GPU imports in a Mojo-specific file and provide
-a CPU implementation in the [common file](../modules/targets.md).
+[C#](../csharp/limits.md) and [Rust](../rust/limits.md) reject GPU imports at compile time. A device check inside the program cannot prevent this error. To share a project, keep the GPU imports in a [Mojo-specific file](../modules/targets.md) and supply a CPU implementation in the common file.
 
 ## Multiply each number by three
 

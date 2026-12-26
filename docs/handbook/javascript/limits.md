@@ -97,7 +97,7 @@ export function main(): void {
 
 A timer or open socket can keep Node running after `main` returns. A pending promise alone cannot. Node reports an uncaught error and a stack trace on standard error and exits with status 1.
 
-On this backend [GPU discovery](../gpu/first.md) gives no device. The compiler still checks the kernel. Choose a host calculation explicitly when no device is present.
+The compiler checks [GPU kernels](../gpu/first.md). On JavaScript, `await Gpu.first()` returns `null` and `await Gpu.all()` returns an empty list. Choose a host calculation explicitly when no device is present.
 
 ## Read an error from the JavaScript target
 

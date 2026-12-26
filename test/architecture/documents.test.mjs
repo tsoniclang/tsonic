@@ -64,7 +64,6 @@ test("names that are gone stand only in the list of differences", () => {
 const lanePages = new Set([
     join("spec", "current", "GPU.md"),
     join("spec", "current", "lld", "25-kernels.md"),
-    join("spec", "current", "lld", "26-wgsl.md"),
     join("docs", "handbook", "gpu", "groups.md"),
     join("docs", "handbook", "gpu", "values.md"),
 ]);

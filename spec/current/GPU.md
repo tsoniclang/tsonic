@@ -2,7 +2,7 @@
 
 A kernel is an ordinary synchronous function or arrow. It takes one position value and returns `void`. A library operation identifies a kernel input in its [external contract](BOUNDARIES.md). For example, the position type in `gpu:core` is `At`. Only a run supplies a position. There is no kernel keyword or special meaning for a library name.
 
-The compiler checks the kernel and its callees on every target. An application can build on a host without a device. Its library reports that discovery found none. The 0.3.0 macOS arm64 distribution has no GPU execution backend. A target that cannot emit a requested kernel must diagnose it. A kernel is never silently run on the CPU. The [handbook](../../docs/handbook/gpu/first.md) gives the library operations.
+Mojo runs kernels on supported Linux hardware. The 0.3.0 macOS arm64 distribution has no GPU execution backend. JavaScript checks the same kernels at compile time. On JavaScript, `await Gpu.first()` returns `null` and `await Gpu.all()` returns an empty list. C# and Rust reject GPU package imports at compile time. No target runs a kernel on the CPU. The [handbook](../../docs/handbook/gpu/first.md) describes device discovery and project setup.
 
 ## Threads, groups and runs
 

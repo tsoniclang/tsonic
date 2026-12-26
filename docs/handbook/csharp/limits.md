@@ -49,9 +49,10 @@ the native symbol. A normal managed call uses the managed method.
 See [attributes](../compile-time/attributes.md) for placement and
 deprecation messages.
 
-C# has no GPU provider. An import of `gpu:core` fails with `LINK07`
-when there is no installed provider. Keep a CPU implementation in a
-[target-specific file](../modules/targets.md).
+C# rejects [GPU imports](../gpu/first.md) at compile time. Importing
+`gpu:core` without a provider gives `LINK07`. Keep GPU imports in
+a [Mojo-specific file](../modules/targets.md) and supply a CPU
+implementation in the common file.
 
 ## Read a refusal
 

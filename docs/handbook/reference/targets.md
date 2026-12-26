@@ -25,7 +25,7 @@ A project can share its source and select more than one backend.
 | Shared language rules | [Conditions on calls](../modules/unsafe.md), [attribute placement](../compile-time/attributes.md), ownership and the effect of `--test` on [indexed access](../collections/unchecked.md) |
 | All four targets | [Unfilled storage](../collections/unfilled.md) and [CPU vectors](../collections/simd.md). The JavaScript implementation works one element at a time. |
 | Mojo, C# and Rust | Raw addresses and allocators in `@tsonic/pointers`. See the setup for [Mojo](../mojo/pointers.md), [C#](../csharp/pointers.md) and [Rust](../rust/pointers.md). |
-| Mojo | [GPU execution](../gpu/first.md) on compatible Linux hardware. The JavaScript library reports no device. The GPU package does not supply a C# or Rust implementation. |
+| Mojo | [GPU execution](../gpu/first.md) on compatible Linux hardware. JavaScript checks the kernels and reports no devices. C# and Rust reject GPU imports at compile time. |
 
 An attribute may request a native facility. Check that the selected
 target can supply it even when its placement is valid.

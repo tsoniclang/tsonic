@@ -34,7 +34,7 @@ export function preferLocal(): string {
 }
 ```
 
-The [GPU library](../gpu/first.md) submits kernels on systems with a suitable device. Check the device and its features before choosing a computation.
+Only Mojo can run [GPU kernels](../gpu/first.md), on a supported Linux system with a compatible device. Check the device and its features before choosing a computation.
 
 ## Read a refusal
 

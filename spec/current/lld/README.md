@@ -30,7 +30,6 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
 | 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
 | 25 | kernels and device instances | [25-kernels.md](25-kernels.md) | shared checks, Mojo device execution on supported Linux hardware |
-| 26 | optional WGSL translation for C# and Rust | [26-wgsl.md](26-wgsl.md) | designed |
 | 27 | declaration and member attributes | [27-attributes.md](target-access/27-attributes.md) | shared checks, native support depends on the marker and target |
 | 28 | one access without a bounds check | [28-access.md](target-access/28-access.md) | JavaScript and Mojo, checked again with `--test` |
 | 29 | vectors on the processor | [29-simd.md](target-access/29-simd.md) | JavaScript and Mojo |
