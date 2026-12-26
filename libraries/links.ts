@@ -20,6 +20,8 @@ export class Link {
     bounds: string[];
     inputs: string[];
     names: string[];
+    parameters: string[];
+    arguments: string[];
     result: string;
     error: string;
     waits: boolean;
@@ -32,6 +34,8 @@ export class Link {
         this.bounds = [];
         this.inputs = [];
         this.names = [];
+        this.parameters = [];
+        this.arguments = [];
         this.result = "";
         this.error = "none";
         this.waits = false;
@@ -45,6 +49,8 @@ export class Link {
         for (const value of this.bounds) { link.bounds.add(value); }
         for (const value of this.inputs) { link.inputs.add(value); }
         for (const value of this.names) { link.names.add(value); }
+        for (const value of this.parameters) { link.parameters.add(value); }
+        for (const value of this.arguments) { link.arguments.add(value); }
         link.result = this.result;
         link.error = this.error;
         link.waits = this.waits;

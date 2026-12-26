@@ -49,6 +49,9 @@ pub fn bits(a: &mut [u8], b: usize) -> Option<u8> { a.get(b).copied() }
 pub fn direct(v: Vec<String>) -> Vec<String> { v }
 pub fn numbers(a: [i32; 3]) -> (i32, bool) { (a[0], true) }
 pub fn iter() -> impl Iterator<Item=i32> { 0..2 }
+pub fn values(items: &[i32]) -> impl Iterator<Item=i32> + use<> { 0..items.len() as i32 }
+pub fn captures<'a>(items: &'a [i32]) -> impl Iterator<Item=i32> + use<'a> { items.iter().copied() }
+pub fn types<T>(items: &[T]) -> impl Iterator<Item=i32> + use<T> { 0..items.len() as i32 }
 pub fn retained(items: &[i32]) -> impl Iterator<Item=i32> { items.iter().copied() }
 pub fn independent(items: &[i32]) -> impl Iterator<Item=i32> + 'static { 0..items.len() as i32 }
 pub async fn later() -> i32 { 1 }
@@ -144,7 +147,8 @@ test("application probe reads only selected native files and leaves the manifest
 // Run the reader as a Tsonic client. The installed JS command reads only these modules.
 const client = `
 import { Reader } from "./describe";
-import { Declaration, compare } from "./native";
+import { Declaration, compare, closeLink } from "./native";
+import { Link } from "./links";
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string"];
     const fs = reader.select(".", "std::fs", requested);
@@ -173,16 +177,37 @@ export function main(): void {
         declarations.add(item.text);
         if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
         if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
+        if (item.name === "take") {
+            let none: string[] = [];
+            if (closeLink(item.link, none).error.isEmpty) { throw new Error("missing T"); }
+            for (const type of ["int32", "string"]) {
+                const conversion = type === "string" ? "string" : "direct";
+                const input = type === "string" ? "owned<string>" : "int32";
+                let wanted = new Declaration(item.path, 0, type, false, false);
+                wanted.substitute("T", type);
+                wanted.input("value", input);
+                if (compare(lib, wanted).error.isEmpty) { throw new Error("missing Clone"); }
+                wanted.bounds.add(type + ":core::clone::Clone");
+                const matched = compare(lib, wanted);
+                const closed: borrow<Link | null> = matched.link;
+                if (closed === null) { throw new Error(matched.error); }
+                if (closed.arguments[0] !== type || closed.result !== type || closed.inputs[0] !== input ||
+                    closed.conversions[0] !== conversion || closed.conversions[1] !== conversion ||
+                    closed.bounds[0] !== wanted.bounds[0]) { throw new Error("closed " + type); }
+            }
+            if (item.link.result !== "T" || item.link.arguments.count !== 0) { throw new Error("changed template"); }
+        }
         if (item.name === "twice") {
             const link = reader.find(item.id);
             if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
         }
     }
     for (const row of lib.omissions) { omitted.add(row.name); }
-    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable", "retained"]) {
+    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
         if (!omitted.has(name)) { throw new Error(name); }
     }
     for (const text of [
+        "export declare function take<T extends Copyable>(x: owned<T>): T;",
         "export declare function width(x: Slice<uint8>): uint64;",
         "export declare function copied(x: int32): int32;",
         "export declare function missing(): void;",
@@ -202,6 +227,8 @@ export function main(): void {
         "export declare function read(p: string): string;",
         "export declare function bits(a: mut<Slice<uint8>>, b: uint64): uint8 | null;",
         "export declare function iter(): Sequence<int32>;",
+        "export declare function values(items: Slice<int32>): Sequence<int32>;",
+        "export declare function types<T>(items: Slice<T>): Sequence<int32>;",
         "export declare function independent(items: Slice<int32>): Sequence<int32>;",
         "export declare function as_view(x: Pair): origins<View, x>;",
         "sequence(this: owned<Counter>): Sequence<int32>;",

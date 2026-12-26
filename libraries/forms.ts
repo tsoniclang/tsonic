@@ -104,6 +104,16 @@ export class Forms {
             let independent = false;
             for (const bound of j.children(row)) {
                 if (j.field(bound, "outlives") === "'static") { independent = true; continue; }
+                const captures = j.get(bound, "use");
+                if (captures !== 0) {
+                    if (side !== "result" || j.kind(captures) !== "array") { return missing("invalid capture list"); }
+                    let typesOnly = true;
+                    for (const capture of j.children(captures)) {
+                        if (j.field(capture, "param").isEmpty) { typesOnly = false; }
+                    }
+                    if (typesOnly) { independent = true; }
+                    continue;
+                }
                 const trait = traitOf(j, bound);
                 if (path !== 0 || trait === 0) { return missing("compound impl Trait bound"); }
                 path = trait;
