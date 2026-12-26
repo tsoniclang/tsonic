@@ -273,6 +273,7 @@ const left = [
     ]],
     ["A task runs only at run time.", [
         "generics/instances/origins:conditional-origin-async-plain",
+        "generics/static/initializers:in-an-async-function",
         "ownership/transfers/open-ownership:release-an-unobserved-task-of-a-plain-value",
         "failure/handlers/released-handlers:a-release-enters-a-handler-that-throws-again",
         "failure/handlers/released-handlers:a-drop-may-catch-the-release-failure",
