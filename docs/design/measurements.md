@@ -126,7 +126,16 @@ A closed task goes on once more with a mark in its head. The innermost wait then
 
 Miri finds nothing undefined in either model.
 
-The mark has to stay on an error that a finalizer raises during closing, because it passes the handlers further out as well. The failure therefore carries the mark. This was not part of the trial.
+**The mark on an error.** An error that a finalizer raises during closing has to pass the handlers further out as well, so the failure has a field for the mark beside its text. At the end of a finalizer the new error takes the mark of the failure that waits: `x.after(pending.closing())`. A handler inside of the finalizer still catches as always.
+
+| Tried, with the order and the error that the specification asks for | |
+| --- | --- |
+| a `finally` that fails inside of a `try` with a `catch`, body closed | the `catch` is passed, the outer `finally` runs, the error arrives at the one who closes |
+| the same body, not closed | the `catch` gets the error |
+| the same body as a started task that another body waits for inside of a `try` | the `catch` of the waiting body is passed too |
+| a sequence whose `finally` fails, in a loop inside of a `try`, body closed | the `catch` around the loop is passed |
+
+The one who closes gets the error without the mark, because for it the error is an ordinary one. `Failure` with a pointer to the text and the mark has 16 bytes, and so has `Result<i32, Failure>`. Both programs of this trial are defined for Miri in either model.
 
 A future that is only dropped releases its locals, but it runs no `finally` and gives no error. So this is allowed only for a body that has nothing to release and no finalizer.
 
@@ -160,7 +169,16 @@ A direct `await f()` needs no block: the future of `f` stands in the future of i
 | frame if an input of 128 bytes goes through 1, 2, 3, 4 levels | 320, 456, 592, 728 |
 | frame of the deepest of 200 levels, each with a text and two calls | 12,848 |
 
-A large input is stored again at each level. Rust does not remove these copies. A function that contains itself needs a block for the call that closes the circle.
+A large input is stored again at each level. Rust does not remove these copies. Since the caller waits, the input can go down as a pointer to the place where the caller has it, and the callee takes the value out of that place or releases it there. An input of 144 bytes through 4 levels, where one level also keeps it in a variable:
+
+| | frame, bytes | ns for each call, one turn |
+| --- | ---: | ---: |
+| as a value | 816 | 43 |
+| as a pointer | 424 | 25 |
+
+Miri accepts it in both models. A started task gets the value itself, because its caller goes on.
+
+A function that contains itself needs a block for the call that closes the circle.
 
 ### R10. Sequences
 
