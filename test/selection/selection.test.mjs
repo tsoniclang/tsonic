@@ -97,7 +97,7 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
 
 function nativeExample(declaration, entryText, name, conversions, waits) {
     const edge = input("edge", declaration);
-    const facts = { fails: false, thread: "program", requires: "nothing", inputs: conversions.slice(1).map(() => ({})) };
+    const facts = { fails: false, thread: "program", requires: "nothing", inputs: conversions.slice(0, -1).map(() => conversions.at(-1) === "borrow" ? { escapes: "result" } : {}) };
     edge.named = [{ name, id: "edge#" + name, facts }];
     const entry = input("entry", 'import { ' + name + ' } from "./edge"; ' + entryText);
     const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));

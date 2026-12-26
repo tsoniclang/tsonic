@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as api from "@tsonic/rust";
+import { sourceProject } from "../support/adapter.mjs";
 import { emit } from "./source.mjs";
 
 for (const conditional of [false, true]) {
@@ -33,7 +35,7 @@ interface Read { number(): int32; other(x: int32): boolean; }
 export function use(x: Read): int32 { return x.number(); }`);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
-    assert.match(diagnostic.message, /interface delivery/);
+    assert.match(diagnostic.message, /interface delivery for use parameter x/);
 });
 
 test("two runtime reads borrow the same module list", () => {
@@ -130,9 +132,10 @@ test("a library may start tasks after checking its caller's loop", () => {
 
 test("recursive constant arms allocate the same blocks as runtime values", () => {
     const { project, diagnostic } = emit(`
-        type Link = { n: int32, next: Link | null };
-        const head: Link = { n: 1, next: { n: 2, next: null } };
-        export function first(): int32 { return head.n; }
+        @reference class Node { child: Link | null; constructor() { this.child = null; } }
+        class Link { next: Node | null; constructor() { this.next = null; } }
+        const head: Link | null = new Link();
+        export function first(): boolean { return head === null; }
     `);
     assert.equal(diagnostic, null);
     const source = project.files.find(file => file.path === "tsonic_types.rs").text;
@@ -152,7 +155,7 @@ test("zero-length fields preserve a reference class's address stride", () => {
         }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /stride: .*size_of::<\(\[i32; 0\],\)>/);
+    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /stride: .*size_of::<\(tsonic_runtime::Empty<i32>,\)>/);
 });
 
 for (const [operation, body, call] of [
@@ -472,4 +475,32 @@ export function answer(): int32 {
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /Result<core::convert::Infallible, tsonic_runtime::Failure>/);
     assert.match(text, /break 'catch\d+ error;[\s\S]*?unreachable!\(\)/);
+});
+
+test("equal structural records keep separate deprecation labels", () => {
+    const { project, diagnostic } = emit(`
+attr(deprecated("replace"), { total: deprecated("old field") });
+type Old = { total: int32 };
+type New = { total: int32 };
+export function run(value: Old): New { return value; }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /\/\/ deprecated "Old" "replace"/);
+    assert.match(code, /\/\/ deprecated "Old.total" "old field"/);
+    assert.doesNotMatch(code, /deprecated "New|#\[deprecated/);
+});
+
+test("the program rejects duplicate exported symbols across library roots", () => {
+    const source = sourceProject(false);
+    for (const name of ["one", "two"]) {
+        const file = name + ".ts";
+        const declaration = 'attr(cname("shared_name")); export function ' + name + '(): int32 { return 1; }';
+        api.addModule(source, name, file, Buffer.from(declaration));
+        api.addRoot(source, name, file);
+    }
+    const checked = api.checkSource(source);
+    assert.equal(checked.program, null);
+    const [issue] = checked.diagnostics;
+    assert.equal(issue.code, "ATTR03");
+    assert.deepEqual(new Set([issue.site.instance, issue.related[0].instance]), new Set(["one", "two"]));
 });

@@ -67,9 +67,8 @@ test("constructors initialize storage before moving the result", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /pub struct T\d+/);
-    assert.match(code, /Space::<.*>::new/);
-    assert.match(code, /\.field0\).write\(/);
-    assert.match(code, /\.read\(\)/);
+    assert.match(code, /part(\d+) = _v\d+;[\s\S]*field0: part\1\b/);
+    assert.doesNotMatch(code, /Space::</);
 });
 
 test("hook cleanup follows both the normal and error edges", () => {
@@ -125,9 +124,8 @@ test("failed construction releases only initialized fields", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    const branch = code.match(/Err\(error\) => \{([^}]+)\}/)?.[1];
-    assert.match(branch, /core::mem::drop\(.*field0.*read\(\)/);
-    assert.doesNotMatch(branch, /field1/);
+    assert.match(code, /let mut part(\d+): tsonic_runtime::Text;[\s\S]*part\1 = [^;]+;[\s\S]*divide[^;]+\?;[\s\S]*field0: part\1\b/);
+    assert.doesNotMatch(code, /Space::</);
 });
 
 test("a handler consumes failures of calls and throws, with rethrow to the outer handler", () => {
@@ -205,7 +203,7 @@ test("nullable scalars use Option and test the discriminant before projection", 
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<i32>/);
     assert.match(code, /\.is_(none|some)\(\)/);
-    assert.match(code, /\.as_ref\(\)\.unwrap\(\)/);
+    assert.match(code, /\.is_(none|some)\(\)[\s\S]*\.unwrap\(\)/);
 });
 
 test("a tagged scalar and text union has named Rust payloads", () => {
@@ -326,7 +324,9 @@ type B = { active: boolean, count: int32 };
 export function size(row: A | B): int32 { return row.count; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /field\d+: ref part, \.\./);
+    for (const field of ["field0", "field1"]) {
+        assert.ok(code.includes("=> &(*arm.as_ptr())." + field));
+    }
 });
 
 test("an immediate wait uses the caller frame and propagates the result", () => {

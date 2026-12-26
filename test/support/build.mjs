@@ -48,7 +48,7 @@ function target(folder) {
 export function execute(cwd, tool, args, env = {}) {
     const child = spawnSync(tool, args, {
         cwd, encoding: "utf8", timeout: 120_000,
-        env: { ...process.env, CARGO_BUILD_JOBS: "1", CARGO_TARGET_DIR: target(cwd), ...env },
+        env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "1", CARGO_TARGET_DIR: target(cwd), ...env },
     });
     if (child.error) throw child.error;
     assert.equal(child.signal, null, child.stderr);
