@@ -12,7 +12,7 @@ function effects(item: mut<Item>, input: Form, position: uint32, receiver: boole
     if (conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {
-        item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
+        if (!receiver) item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
         if (escapes) { item.facts.add(new Fact(subject, position, "escapes", "result", "")); }
     }
     if (!input.callback.isEmpty) {

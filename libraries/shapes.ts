@@ -1,3 +1,4 @@
+import { family } from "./bounds";
 import { Document } from "./document";
 import { Forms, Form, inputText, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
@@ -181,6 +182,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     if (doc.json.key(inner) === "enum") { if (!opaque(doc, home.item)) { variants(lib, doc, home, type); } }
     else { fields(lib, forms, home, type, copy); }
     members(lib, doc, homes, home, type);
+    iterator(lib, forms, home, type);
 }
 
 function constant(item: mut<Item>, forms: Forms, row: uint32): void {
@@ -332,5 +334,33 @@ export function wrappers(lib: mut<Library>): void {
         field.text = "private _holds: T[];";
         lib.add(move(item));
         lib.add(move(field));
+    }
+}
+
+function iterator(lib: mut<Library>, forms: Forms, home: Home, type: string): void {
+    const j: borrow<Json> = forms.doc.json;
+    const inner = forms.doc.inner(home.item);
+    for (const id of j.children(j.get(inner, "impls"))) {
+        const impl = forms.doc.inner(forms.doc.item(j.text(id)));
+        if (family(nativePath(forms.doc, j.get(impl, "trait"))) !== "Iterator") { continue; }
+        if (j.kind(j.get(impl, "blanket_impl")) !== "null" || j.field(impl, "is_negative") === "true") { continue; }
+        for (const ref of j.children(j.get(impl, "items"))) {
+            const row = forms.doc.item(j.text(ref));
+            if (j.field(row, "name") !== "Item") { continue; }
+            const element = forms.read(j.get(forms.doc.inner(row), "type"), "inner");
+            let item = new Item(lib.instance, "sequence", home.path + "#sequence", lib.instance + "::" + home.path);
+            item.reason = element.error;
+            item.link.path = home.path;
+            item.link.receiver = true;
+            item.link.inputs.add("owned<" + type + ">");
+            item.link.names.add("this");
+            item.link.result = "Sequence<" + element.text + ">";
+            item.link.conversions.add("direct");
+            item.link.conversions.add("iterator(" + element.conversion + ")");
+            item.text = "sequence(this: owned<" + type + ">): " + item.link.result + ";";
+            item.operation(false);
+            lib.add(move(item));
+            return;
+        }
     }
 }

@@ -184,7 +184,26 @@ export class Forms {
             parameters.add(part.text);
         }
         const suffix = parameters.count === 0 ? "" : "<" + parameters.join(", ") + ">";
-        return direct(spelling(local) + suffix, false);
+        return this.ownerForm(row, spelling(local) + suffix, side);
+    }
+
+    private ownerForm(row: uint32, text: string, side: string): Form {
+        const j: borrow<Json> = this.doc.json;
+        const args = j.get(j.get(row, "args"), "angle_bracketed");
+        let origin = "";
+        for (const arg of j.children(j.get(args, "args"))) {
+            if (j.get(arg, "lifetime") === 0) { continue; }
+            if (side !== "result") { return missing("an owner loan requires an explicit origin"); }
+            const source = this.loans.origin(j.field(arg, "lifetime"));
+            if (source.isEmpty || !origin.isEmpty && source !== origin) { return missing("ambiguous stored loan origin"); }
+            origin = source;
+        }
+        let result = direct(text, false);
+        if (!origin.isEmpty) {
+            result.origin = origin;
+            result.text = "origins<" + text + ", " + origin + ">";
+        }
+        return move(result);
     }
 
     private errorMode(type: uint32): string {

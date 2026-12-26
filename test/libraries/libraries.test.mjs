@@ -16,6 +16,10 @@ pub mod child { pub fn pick(x: &super::Pair) -> i32 { x.left } }
 pub fn take<T: Clone>(x: T) -> T { x }
 pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
 pub struct Pair { pub left: i32, pub right: i32 }
+pub struct View<'a> { item: &'a Pair }
+pub fn as_view<'a>(x: &'a Pair) -> View<'a> { View { item: x } }
+pub struct Counter(i32);
+impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<i32> { None } }
 impl Pair { pub fn first(&self) -> i32 { self.left } }
 pub fn same(x: &Pair) -> &Pair { x }
 pub fn repeated<'a>(x: &'a Pair, _y: &'a Pair) -> &'a Pair { x }
@@ -121,6 +125,16 @@ test("application probe reads only selected native files and leaves the manifest
 const client = `
 import { Reader } from "./describe";
 import { Declaration, compare } from "./native";
+function compareStandard(reader: mut<Reader>): string {
+    const requested: string[] = ["read_to_string"];
+    const fs = reader.select(".", "std::fs", requested);
+    if (!fs.error.isEmpty) { throw new Error(fs.error); }
+    for (const item of fs.items) {
+        if (item.text === "export declare function read_to_string(path: string): string;") { return item.link.error; }
+    }
+    return "";
+}
+
 export function main(): void {
     let reader = new Reader();
     const lib = reader.read(".", "calc");
@@ -154,6 +168,8 @@ export function main(): void {
         "export declare function read(p: string): string;",
         "export declare function bits(a: mut<Slice<uint8>>, b: uint64): uint8 | null;",
         "export declare function iter(): Sequence<int32>;",
+        "export declare function as_view(x: Pair): origins<View, x>;",
+        "sequence(this: owned<Counter>): Sequence<int32>;",
         "export declare function later(): Task<int32>;",
         "export type Alias = Pair;",
         "export const SIZE: int32 = 4;",
@@ -161,6 +177,7 @@ export function main(): void {
     ]) {
         if (!declarations.has(text)) { throw new Error(text); }
     }
+    if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
     let wanted = new Declaration("calc::twice", 0, "int32", false, false);
     wanted.input("n", "int32");
     const found = compare(lib, wanted);
