@@ -403,3 +403,13 @@ test("case-insensitive literal keeps the folding flag", () => {
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), /literal\("k", false, false, true\)/);
 });
+
+test("runtime pattern construction calls the staged shared reader", () => {
+    const { project, diagnostic } = emit(`
+        export function has(source: string, flags: string, value: string): boolean {
+            return new RegExp(source, flags).test(value);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), /tsonic_runtime::create_pattern\(.*main\.ts:\d+:\d+"\)\?/);
+});

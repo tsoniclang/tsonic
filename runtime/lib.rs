@@ -74,3 +74,5 @@ mod pattern_search;
 pub mod pattern;
 #[path = "text/pattern_matches.rs"]
 pub mod pattern_matches;
+#[path = "text/pattern_create.rs"]
+mod pattern_create;

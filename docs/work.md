@@ -81,7 +81,7 @@ round waits for this list to empty and for permission to use the machine.
 | 4 | Multi-part text extensions and list extension at a write. Fallible collection cleanup closes with slice 2. Compare shortest formatting with R26. |
 | 5 | Moves out of captures and conditional capture storage, interface deliveries without a class, through slices or through projected loans, independent copy policies, recursive or fallible payload releases. |
 | 6 | Finish protected generator close, library task boundaries, external waits and event delivery. |
-| 7 | Pattern engine, Unicode data, dynamic creation through the shared reader and operation coverage. |
+| 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
 | 1 and 4 | Consume one unchecked access and retain the corresponding test check. Cover list, slice and array. Device lowering belongs to part 9. |
 | 1 and 8 | Emit the four common attributes and consume imported attributes agreed with the crate reader. |
 | 1 and 4 | CPU vector layouts and operations, including masks, lane semantics, CPU dispatch and cost comparisons. |
@@ -198,7 +198,10 @@ The links come from the test support, as the shared adapter gives them. The read
 | Files | `runtime/text/{pattern,pattern_create,pattern_matches,pattern_search,pattern_steps}`; `emit/values/pattern`; `scripts/pattern-reader` |
 | Proof | the shared list of patterns, texts and expected results from Node; the proofs of [part 4](design/lld/04-functions.md#14-tests) for patterns |
 
-`pattern_reader.rs` is the first part of the shared compiler that this backend compiles. Until this slice the first pattern of a program is refused with its place.
+`pattern_reader.rs` is the first part of the shared compiler that this backend compiles. Run `node scripts/build.mjs --runtime` to stage the complete crate under
+`dist/runtime`. Package that crate at `runtime/`. The checkout runtime
+alone supports literals. Dynamic construction requires the generated
+reader. A reader diagnostic stops staging and must block packaging.
 
 ### Slice 8: crates and native files
 

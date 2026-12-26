@@ -16,6 +16,10 @@ impl RegExp {
     // Only the shared reader may validate the source. This constructor is
     // used by generated literal initializers after the target capability check.
     pub fn literal(source: &'static str, lines: bool, dot_all: bool, fold: bool) -> Self {
+        Self::from_checked(source, lines, dot_all, fold)
+    }
+
+    pub(crate) fn from_checked(source: &str, lines: bool, dot_all: bool, fold: bool) -> Self {
         Self(pattern_steps::compile(source, lines, dot_all, fold).into())
     }
 

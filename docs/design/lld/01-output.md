@@ -181,7 +181,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         unknown.rs            values of a library without a type (not written yet)
       text/                 text and patterns
         pattern.rs            RegExp, Match and their operations
-        pattern_create.rs     new RegExp (not written yet)
+        pattern_create.rs     new RegExp
         pattern_matches.rs    the sequence of findAll
         pattern_search.rs     the search of a pattern in a text
         pattern_steps.rs      from the text of a pattern to its steps
@@ -214,23 +214,23 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     compiler/
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
-      choice.ts               one of two values (not written yet)
-      core.ts                 failures of the compiler itself (not written yet)
+      choice.ts               one of two values
+      core.ts                 failures of the compiler itself
       ieee.ts                 the bits of a float (not written yet)
       ieee.rs                 its native file (not written yet)
       ieee.rules.json         the statements about it (not written yet)
-      input.ts                the bytes of a file (not written yet)
-      list.ts                 a list with rows (not written yet)
-      names.ts                numbers for texts (not written yet)
-      strings.ts              units and characters of a text (not written yet)
-      strings.rs              its native file (not written yet)
-      strings.rules.json      the statements about it (not written yet)
-      unicode.ts              building a text (not written yet)
-      utf8.ts                 a text from bytes (not written yet)
+      input.ts                the bytes of a file
+      list.ts                 a list with rows
+      names.ts                numbers for texts
+      strings.ts              units and characters of a text
+      strings.rs              its native file
+      strings.rules.json      the statements about it
+      unicode.ts              building a text
+      utf8.ts                 a text from bytes
       wide.ts                 whole numbers of any size (not written yet)
       wide.rs                 its native file (not written yet)
       wide.rules.json         the statements about it (not written yet)
-      words.ts                a hash of two words (not written yet)
+      words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file (not written yet)
         format.ts               numbers as text (not written yet)
@@ -242,7 +242,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project (not written yet)
       native-command.mjs      the finished command as a crate (not written yet)
-      pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler (not written yet)
+      pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
       unicode.mjs             writes unicode.rs from the tables of the shared compiler

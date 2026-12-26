@@ -11,14 +11,14 @@ import { patternFunction } from "../values/pattern.js";
 import { textFunction } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction } from "./list.js";
-import { builtError } from "@types/builtins/operations";
+import { builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { type Target, SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { externalName, functionName } from "../../selection/names.js";
-import { Dispatch, Indirect, Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Rewrite, Dispatch, Indirect, Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -42,6 +42,13 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         return new Assign(frame.name(slot), made);
     }
     if (is<BuiltInTarget>(target)) {
+        if (target.operation.same(builtRewrite) || target.operation.same(builtRewriteAll)) {
+            const result = row.result;
+            if (result === null || row.inputs.count !== 3) return null;
+            const values = tree.expressions.run(args);
+            const rewrite = new Rewrite(values, target.operation.same(builtRewriteAll), code.facts.operations.at(id).fails);
+            return new Assign(frame.name(result), tree.expressions.add(rewrite));
+        }
         const pattern = patternFunction(target.operation, row.inputs.count);
         const text = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
         const releasing = ending.inputs.at(id.position) !== 0;

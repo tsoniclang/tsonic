@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { type Constant, type ConstantId, PatternConstant } from "@core/storage/constant";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { type BuiltIn, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtDivide,
+import { type BuiltIn, builtRegExp, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtDivide,
     builtMatchText, builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd,
     builtNamed, builtNamedStart, builtNamedEnd } from "@types/builtins/operations";
 import { type Expression, PatternValue } from "../../tree/expression.js";
@@ -40,6 +40,7 @@ export function patterns(root: mut<Tree>, tree: Tree, program: Program): void {
 }
 
 export function patternFunction(op: BuiltIn, count: uint32): string | null {
+    if (op.same(builtRegExp)) return "tsonic_runtime::create_pattern";
     if (op.same(builtTest)) return "tsonic_runtime::pattern::test";
     if (op.same(builtMatch)) return count === 2 ? "tsonic_runtime::pattern::search" : "tsonic_runtime::pattern::search_from";
     if (op.same(builtMatches)) return "tsonic_runtime::pattern_matches::matches";
