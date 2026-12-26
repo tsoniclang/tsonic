@@ -33,10 +33,9 @@ How an import finds its module, and how one program has different files for diff
 All languages share one folder. The files of a target stand beside the files that they belong to, not in a folder of their own.
 
     tsonic.json                 the settings of Tsonic, for every target
-    package.json                only for JavaScript
+    package.json                npm dependencies for every target
     app.csproj                  only for .NET
     pixi.toml                   only for Mojo
-    recipe.yaml                 for building a conda package for Mojo
     Cargo.toml                  only for Rust
     src/
         main.ts
@@ -58,7 +57,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | P3 | Versions of libraries are in the file that the platform has for them: `package.json`, `.csproj`, `pixi.toml`, `Cargo.toml`. A Tsonic source and `tsonic.json` never contain a version of a library. |
 | P4 | `name.<target>.ts` belongs to a target if `<target>` is in the list. Any other name with a point, such as `name.test.ts`, is an ordinary module. |
 | P5 | The project files of the platforms stand in the root of the package, and each tool reads its own. A build writes only below `out/<target>` and where the tool of the platform puts its own files. |
-| P6 | A library is written for all its targets in Tsonic alone, or it is for exactly one target. So a library with more than one target has no file of a target and no native file, and one that needs a platform is a library of its own for each platform. They can have the same `name`. Only an application can have files for several targets. |
+| P6 | A library for several targets shares its Tsonic modules and rules across them. A common module may declare operations with one native implementation for each target. Each target checks the implementation it uses and reports a missing implementation at the declaration. Only an application or a library for one target can have a target-specific Tsonic source file. |
 
 **Configuration.** `tsonic.json` in the root of the package. Everything has a default, and the project can change it:
 
@@ -253,7 +252,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - `node:` alone, an empty part, `.` and `..` in a name are LINK07.
 - A module in `internal` belongs to the library, but another package cannot import it: that is LINK07, and the target is not asked, also from another version of the same package. The entry is written like the name behind that of the library, `fs/stats` for `node:fs/stats`. Inside of the package nothing changes, and a module that can be imported can pass on what a private one declares. What it does not pass on is like a declaration without `export`: its values can be used, its name cannot.
 - A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on. When `names/modules/paths` first records a library name, it supplies the final refusal for a reserved name. Discovery never opens a request for it. The finding at the name has the reason given by `source/project`, also for an ambient module. Other imports are still asked for. A relative path names a file of the package, so this rule does not apply to it.
-- **Two owners.** For each package its own direct libraries count. If two of them cover the same name, for example `acme` and `acme/db`, or `node:` and `node:fs`, that is LINK02 before the check, whether or not each of them has the module. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
+- **Two owners.** Count direct dependencies that cover the name and list the selected target. Two such libraries give LINK02 before looking for a module, even when one name is longer. If only libraries for other targets cover the name, report LINK07 with that reason. Never retry the platform lookup. An application can install two providers of `node:` when one covers JavaScript and the other Mojo. Two packages in one program can use different versions of a library.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. **One name has one meaning:** a target says which names are its own, and none of them belongs to a library of ours. For every other name the import is LINK07 with what has to be installed. So `node:fs` is the library that covers `node:` on every target, JavaScript included, and `"fs"` is Node's own module, on JavaScript only.
 
@@ -268,13 +267,15 @@ An import without an owner is LINK07 with the reason, for example "no installed 
 
 **One name, several libraries.** Everyone can publish a library with any name, also with one that another library has. The project decides by installing one of them. So a library for .NET and one for Mojo can both be `acme`, and somebody else can replace either. The code that imports `acme` does not change.
 
-**Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. A package that is written in Tsonic alone contains the same sources everywhere. One for a single target is only in the package manager of that platform. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
+**Where Tsonic packages come from.** On every target install Tsonic packages with npm. They carry `package.json`, `tsonic.json`, the sources, rules and native files, and the project files of the platforms they use. One archive covers every target listed in its settings. The npm name and version identify the installation. The `name` in `tsonic.json` determines which imports it covers.
 
-**Installed packages on C#.** Read direct dependencies from the requesting project's restored NuGet graph. A Tsonic package has `tsonic.json` at its root and its sources, rules and native identities at the declared paths. Read declarations from compile assets and keep runtime identities separately for verification. Use ordinary source resolution before CLR namespace lookup.
+**Installed packages on C#.** The native project file of a Tsonic package describes its .NET dependencies. Read native dependencies from the restored NuGet graph, declarations from compile assets and runtime identities separately for verification. Resolve Tsonic imports before CLR namespace lookup.
 
-**Installed packages on Rust.** The program lists direct dependencies in its root `Cargo.toml`. Read names, versions, features and folders with locked offline `cargo metadata`, even for installed Tsonic source. A native library includes `src` and `tsonic.json` and names `src/native.rs` as its crate root. For pure multi-target source use an empty `lib.rs` outside `src` (P6). Reading Tsonic sources alone needs no Rustdoc.
+**Installed packages on Rust.** The native project file of a Tsonic package is its `Cargo.toml`. Read native crates, versions, features and folders with locked offline `cargo metadata`. A native library names `src/native.rs` as its crate root. Reading Tsonic sources alone needs no Rustdoc.
 
-**Installed packages on Mojo.** A library author uses `rattler-build` and `recipe.yaml` to make a conda package. The recipe supplies the dependencies for the package. It installs the source tree and `tsonic.json` under `share/tsonic/<package>`. A program lists its direct dependencies in `pixi.toml`. The target reads the installed names, versions and dependencies from the records in `conda-meta`. Building a program needs neither a recipe nor another platform's package metadata.
+**Direct dependencies.** The shared command reads `dependencies`, `optionalDependencies` and `peerDependencies` of the requesting package, plus `devDependencies` for the project itself. For each name, take its first installation under `node_modules` in that folder or its ancestors. Use the real folder and its package name and version. A hoisted library still needs a direct dependency. A package without `tsonic.json` supplies no Tsonic modules.
+
+**Installed packages on Mojo.** Pixi supplies Mojo and its native libraries. A Tsonic library names its native dependencies in its own `pixi.toml`. The target checks the installed versions in the application environment for all reached libraries and reports missing or incompatible packages together, with one `pixi add` command. Mojo reads the native files in their installed npm folders through the relative links of [part 21](21-command.md#5-what-a-target-gives).
 
 **Installed packages on JavaScript.** The JavaScript backend reads the types of an installed npm package. A program can import the package directly. It can use every declaration that the reader can express in Tsonic. At the use of a declaration it cannot express, the compiler reports `LINK10` with the reason. A native file can wrap that operation. The name `fs` asks for the platform module. The name `node:fs` asks for a Tsonic library that supplies `node:`, normally `@tsonic/node-js`. The same distinction holds for all `node:` names.
 
@@ -329,9 +330,9 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 | Target | Before: install libraries | 1. `tsonic-<target> build` writes | 2. The tool of the platform |
 | --- | --- | --- | --- |
 | js | `npm install` | modules in `out/js` | none, Node runs them |
-| csharp | `dotnet restore` | C# source and a project file in `out/csharp` | `dotnet publish` with NativeAOT for an application or `dotnet build` for a managed library |
-| mojo | `pixi install` | Mojo modules in `out/mojo` | `mojo build` |
-| rust | `cargo fetch` | modules in `out/rust` named as the program or library by the root `Cargo.toml` | `cargo build` |
+| csharp | `npm install` and `dotnet restore` | C# source and a project file in `out/csharp` | `dotnet publish` with NativeAOT for an application or `dotnet build` for a managed library |
+| mojo | `npm install` and `pixi install` | Mojo modules in `out/mojo` | `mojo build` |
+| rust | `npm install` and `cargo fetch` | modules in `out/rust` named as the program or library by the root `Cargo.toml` | `cargo build` |
 
 | Rule | |
 | --- | --- |
@@ -413,13 +414,13 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 **Choices:** one compiler per target, with a common launcher and separate tools for building the generated code; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-The settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; a program can import a platform library or package directly and use a native wrapper where needed. What either does while loaded or called is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+The settings are in `tsonic.json`; Tsonic packages come from npm on every target; a program can import a platform library or package directly and use a native wrapper where needed. What either does while loaded or called is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 A target accepts every form of name that is natural on its platform (N4), except those of [section 6](#6-finding-a-library-name) that a library of ours covers.
 
-The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
+The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; a shared library can implement its declarations in each native language; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-An application can have files for one target, and so can a library that is made for one target only. A library for several targets cannot (P6), in its own folder and where it is installed.
+Applications and libraries for one target may use target-specific Tsonic files. P6 permits native implementations beside the shared modules of a library for several targets.
 
 ## 11. The first build
 

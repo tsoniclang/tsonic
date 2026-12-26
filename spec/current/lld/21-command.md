@@ -65,7 +65,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | SET02 | a field that is not known, or one that is there twice |
 | SET03 | a field that is missing or has a wrong value |
 | FILE01 | the package is not made for this target |
-| FILE02 | a library for several targets has a file, a rules file or a native file for one of them (P6) |
+| FILE02 | a library for several targets has a Tsonic source file for just one of them (P6) |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
 
@@ -88,6 +88,8 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             sources.ts          reading files
             files.ts            the file of a module
             libraries.ts        finding a name
+            metadata.ts         JSON data from a package manager or platform
+            npm.ts              direct dependencies in node_modules
         project/
             collect.ts          the rounds
             question.ts         the names for the target
@@ -120,6 +122,8 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
 | `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package, FILE02 | library names |
+| `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings, rules, interpretation of fields |
+| `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the names that no Tsonic library covers | the answer |
@@ -210,7 +214,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | Function | Called | Gives |
 | --- | --- | --- |
 | `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
-| `installed` | once for each package that asks for a name | the direct dependencies as rows `Installed`: the text that identifies the installed instance, and its folder. The target reads the file of the platform for this, for example `package.json`. It does not say which of them are Tsonic libraries: the command finds a `tsonic.json` or none. |
+| `installed` | once for each package that asks for a name | The target calls `package/npm` with the requesting folder and whether it is the project. Each `Installed` contains the real folder and its name and version followed by the project-relative path when nonempty. The command looks for `tsonic.json`. |
 | `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `created` | in `new` | the files of the platform |
@@ -243,13 +247,13 @@ The package of the command is the instance `project`. One round answers every op
 | | none | `answerMissing` |
 | a name that a Tsonic library covers | its module | the module as above if it is new, then `mapModule` |
 | | the library has no such module, has it in `internal`, or is not made for the target | `answerUnknown` with this reason |
-| a name that several of them cover | | `answerSeveral` with their names, so the frontend reports LINK02. No module is looked for. |
+| a name that several of them cover for this target | | `answerSeveral` with their names, so the frontend reports LINK02. No module is looked for. |
 | another name | | none in this round |
 
 - **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
-- **A library for several targets** has no file of a target (P6). For each of its modules the command looks for a rules file and for the native file, whose place is the pattern `native` with the ending of the target. FILE02 names the one that is there.
+- **A library for several targets** uses shared Tsonic modules and rules (P6). A target-specific Tsonic file gives FILE02. Each backend checks the corresponding native implementation during emission.
 - **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
-- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`.
+- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic package folders whose modules were reached. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 
