@@ -24,8 +24,16 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(" }");
 }
 
-export function printModule(tree: Tree): string {
+export function printModule(tree: Tree, root: boolean): string {
     let out = new Writer();
+    if (root) {
+        out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
+        out.line();
+        out.text("#![allow(unused_mut, unused_variables, unused_assignments, unused_labels, unused_unsafe, unused_parens)]");
+        out.line();
+        out.text("#![allow(dead_code, unreachable_code, unused_must_use, unsafe_op_in_unsafe_fn)]");
+        out.line();
+    }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<Struct>(item)) structure(out, tree, item);

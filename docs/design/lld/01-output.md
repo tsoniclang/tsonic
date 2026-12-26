@@ -265,8 +265,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       cases/
         cases.test.mjs (not written yet)
       programs/
-        programs.test.mjs (not written yet)
-        memory.test.mjs (not written yet)
+        programs.test.mjs
+        memory.test.mjs
       libraries/
         libraries.test.mjs (not written yet)
       command/
@@ -285,16 +285,16 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           callbacks.rs        test callbacks (not written yet)
           operations.rs       native test operations (not written yet)
           unknown.rs          opaque test values (not written yet)
-        build.mjs             cargo and rustc with limits (not written yet)
+        build.mjs             cargo and rustc with limits
         client.mjs            clients of installed libraries (not written yet)
         command.mjs           the command, built once (not written yet)
         emission.mjs          every accepted case with its output (not written yet)
         handbook.mjs          examples of the handbook (not written yet)
         heap.rs               the allocator that counts (not written yet)
         join.mjs              many cases as one crate (not written yet)
-        miri.mjs              runs in Miri (not written yet)
+        miri.mjs              runs in Miri
         patterns.mjs          patterns and what Node finds (not written yet)
-        program.mjs           compiles the sources of a folder (not written yet)
+        program.mjs           compiles the sources of a folder
 
 A file is split by its subjects and not at a number of lines. `unicode.rs` is generated and has its data in few long rows.
 

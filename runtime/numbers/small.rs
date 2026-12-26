@@ -76,6 +76,10 @@ macro_rules! small {
         impl $ty {
             pub const fn from_bits(bits: u16) -> Self { Self(bits) }
             pub const fn to_bits(self) -> u16 { self.0 }
+            pub fn powf(self, exponent: Self) -> Self {
+                Self::from(self.to_f64().powf(exponent.to_f64()))
+            }
+
             pub fn to_f64(self) -> f64 { widen(self.0, $width) }
         }
         impl From<f64> for $ty {
@@ -128,6 +132,13 @@ mod tests {
         assert_eq!(F16::from(2f64.powi(-25)).to_bits(), 0);
         assert_eq!(BF16::from(2f64.powi(-133)).to_bits(), 1);
         assert_eq!(BF16::from((1u64 << 63) + (1u64 << 55) + 1).to_bits(), 0x5f01);
+    }
+
+    #[test]
+    fn powers() {
+        assert_eq!(F16::from(4f64).powf(F16::from(0.5f64)).to_f64(), 2.0);
+        assert_eq!(BF16::from(-2f64).powf(BF16::from(3f64)).to_f64(), -8.0);
+        assert!(F16::from(-4f64).powf(F16::from(0.5f64)).to_f64().is_nan());
     }
 
     #[test]

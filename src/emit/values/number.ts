@@ -29,7 +29,6 @@ export function arithmetic(row: Arithmetic): BinaryOperator | null {
     if (op.same(opBitOr)) return new BinaryOperator("|", false);
     if (op.same(opBitXor)) return new BinaryOperator("^", false);
     if (op.same(opPower)) {
-        if (small(row.domain)) return null;
         return new BinaryOperator(whole ? "wrapping_pow" : "powf", true);
     }
     if (op.same(opShiftLeft)) return new BinaryOperator("wrapping_shl", true);
