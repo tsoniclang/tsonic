@@ -6,7 +6,7 @@ import { work, policy } from "./work.js";
 import { type Expression, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
-import { typeName, local } from "./types.js";
+import { typeName, localsByType } from "./types.js";
 import { type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, IfReleaseFailed, Wait, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
@@ -54,9 +54,7 @@ function method(lines: mut<string[]>, row: Routine): void {
 }
 
 function locals(lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
-    for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
-        if (!row.omitted.has(slot) && !row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
-    }
+    localsByType(lines, row, inputs);
     for (const id of row.environments) lines.add(`        E${id} storage${id} = default;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
