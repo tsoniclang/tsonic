@@ -5,7 +5,7 @@ function orders(first, second) {
     return [first + second, second + first];
 }
 
-export function checkOverloads(client, check, accepted) {
+function overloadSelectionTests(client, check, accepted) {
     test("domain, exact match and a later dominant signature win in either order", () => {
         for (const signatures of orders(
             "function pick(n:int16):boolean{return true;}",
@@ -43,7 +43,9 @@ export function checkOverloads(client, check, accepted) {
         assert.equal(result.program, null);
         assert.deepEqual(result.diagnostics.map(d => d.code), ["CALL02"]);
     });
+}
 
+function overloadSpecializationTests(client, check, accepted) {
     test("specialization keeps the open winner while the same closed call has a tie", () => {
         for (const family of orders(
             'function describe<T>(value:T):string{return "generic";}',
@@ -70,4 +72,9 @@ export function checkOverloads(client, check, accepted) {
         assert.equal(result.program, null);
         assert.deepEqual(result.diagnostics.map(d => d.code), ["CALL04"]);
     });
+}
+
+export function checkOverloads(client, check, accepted) {
+    overloadSelectionTests(client, check, accepted);
+    overloadSpecializationTests(client, check, accepted);
 }

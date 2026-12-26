@@ -40,7 +40,7 @@ export function state(api, project, rows) {
 export function stateFacts(api, project, id, facts) { state(api, project, statementsOf(id, facts)); }
 
 // The functions of a file that have no body: `named` has the id, the name and the facts of each.
-export function nameAll(api, project, instance, module, text, named) {
+export function nameAll(api, project, { instance, module }, text, named) {
     api.nameItems(project, instance, module, text);
     for (const { id, name } of named) api.nameItem(project, name, id);
     for (const { id, facts } of named) stateFacts(api, project, id, facts);

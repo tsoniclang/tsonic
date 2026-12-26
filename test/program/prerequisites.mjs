@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 const dim = "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}";
 
-export function checkPrerequisites(client, check, accepted) {
+function prerequisiteModuleTests(client, check, accepted) {
     test("a forward alias and an inferred input use one declaration across modules", () => {
         const program = accepted(check({
             "entry.ts": `
@@ -32,7 +32,9 @@ export function checkPrerequisites(client, check, accepted) {
         assert.equal(client().moduleConstantCount(program), 1);
         assert.equal(client().constantCount(program), 2);
     });
+}
 
+function prerequisiteDependencyTests(check, accepted) {
     test("different methods share a required constant only within the same class application", () => {
         // The loop fits once within 500 steps. Two evaluations exceed the budget.
         for (const [declaration, read] of [
@@ -80,7 +82,9 @@ export function checkPrerequisites(client, check, accepted) {
             if (code === "CONST04") assert.deepEqual(result.diagnostics[0].related.map(r => r.start), [text.indexOf("1 / 0")]);
         }
     });
+}
 
+function prerequisiteBudgetTests(check) {
     test("a refusal while evaluating a header input stops publication", () => {
         const text = `${dim} type A = Dim<size>; const size: uint32 = 2 + 2; export function run(): void {}`;
         const result = check({ "entry.ts": text }, { steps: 0 });
@@ -88,4 +92,10 @@ export function checkPrerequisites(client, check, accepted) {
         assert.deepEqual(result.diagnostics, []);
         assert.equal(result.limit.dimension, "evaluationSteps");
     });
+}
+
+export function checkPrerequisites(client, check, accepted) {
+    prerequisiteModuleTests(client, check, accepted);
+    prerequisiteDependencyTests(check, accepted);
+    prerequisiteBudgetTests(check);
 }

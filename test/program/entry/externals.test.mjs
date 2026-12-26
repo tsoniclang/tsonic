@@ -17,7 +17,7 @@ function rowsOf(native, inputs, entry) {
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(native));
-    nameAll(api, project, "app", "native.ts", native, Object.entries(inputs).map(([name, inputs]) =>
+    nameAll(api, project, { instance: "app", module: "native.ts" }, native, Object.entries(inputs).map(([name, inputs]) =>
         ({ id: "native#" + name, name, facts: { ...whole, inputs } })));
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);

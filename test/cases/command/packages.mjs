@@ -33,7 +33,8 @@ function help(name, handbook) {
 > https://tsonic.org/handbook/${handbook}/build/`;
 }
 
-const scenarios = ({ name, version, handbook, next }, setup = help(name, handbook)) => `== the name of the program
+function runningScenarios(name, version, next, setup) {
+    return `== the name of the program
 $ --version
 > tsonic-${name} ${version}
 = 0
@@ -84,7 +85,11 @@ $ build
 > Wrote built/${name}
 > ${next.replaceAll("out/", "built/")}
 = 0
+`;
+}
 
+function libraryAndFailureScenarios(name, next, setup) {
+    return `
 == a new library is checked
 $ new --library acme
 > Wrote tsonic.json
@@ -112,3 +117,6 @@ $ @run
 ...
 = 1
 `;
+}
+
+const scenarios = ({ name, version, handbook, next }, setup = help(name, handbook)) => runningScenarios(name, version, next, setup) + libraryAndFailureScenarios(name, next, setup);

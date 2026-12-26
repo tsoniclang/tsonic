@@ -37,7 +37,7 @@ test("each function without a body has the one link with its id, and two or none
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from('import { one, two, three } from "./native.js"; export function run(): int32 { return one() + two() + three(); }'));
     api.addModule(project, "app", "native.ts", Buffer.from(text));
-    nameAll(api, project, "app", "native.ts", text, ["one", "two", "three"].map(name => ({ id: "native#" + name, name, facts: { fails: false, thread: "any", requires: "nothing" } })));
+    nameAll(api, project, { instance: "app", module: "native.ts" }, text, ["one", "two", "three"].map(name => ({ id: "native#" + name, name, facts: { fails: false, thread: "any", requires: "nothing" } })));
     api.addRoot(project, "app", "entry.ts");
     const { program, diagnostics } = api.checkSource(project);
     assert.deepEqual([...diagnostics].map(row => [row.code, row.site.start, row.reason]), []);
@@ -66,39 +66,14 @@ test("in every shared case each exit has its list, once with and once without a 
     assert.ok(bodies > 5000, String(bodies));
 });
 
-// Inspect the compiler's release edges here. Immediate cleanup of the waiting task is observed on Mojo.
-test("only the precise release of a known function loses the failure edge", () => {
-    let checked = 0;
-    const local = "(): void => { look(xs); }";
-    const bind = `const f = ${local};`;
-    const replacement = `let f = ${local};
-        let g = move((): void => {
-            f();
-            const ys: Task<void>[] = [start()];
-            f = move((): void => { look(ys); });
-        });
-        g();`;
-    const chain = `${bind} const g = move((): void => { keep(f); }); const h = move((): void => { keep(g); }); h();`;
-    for (const [name, owner, fails, body, helper = ""] of [
-        ["known", "f", false, `${bind} f();`],
-        ["constant", "f", false, "const f = plain; f();", "function plain(): void {}"],
-        ["nested", "g", false, `${bind} const g = move((): void => { f(); }); g();`],
-        ["three", "h", false, chain, "function keep(f: () => void): void {}"],
-        ["owned", "f", false, "const n = new Shared<int32>(5); const f = move((): void => { read(n); }); f();", "function read(n: Shared<int32>): void {}"],
-        ["changed", "g", true, replacement],
-        ["choice", "f", true, `const a = ${local}; const b = ${local}; const f = flag ? move(a) : move(b); f();`],
-        ["field", "h", true, `const h: Box = { f: ${local} }; h.f();`, "type Box = { f: () => void };"],
-        ["list", "fs", true, `const fs: (() => void)[] = [${local}];`],
-        ["input", "f", true, `take(${local});`, "function take(f: owned<() => void>): void { f(); }"],
-        ["replaced", "f", true, `let f = ${local}; f(); f = ${local}; f();`],
-    ]) {
-        const second = name === "changed" ? "" : `
+function checkFailureCase(api, [name, owner, fails, body, helper = ""]) {
+    const second = name === "changed" ? "" : `
             function second(): void {
                 const ys: Task<void>[] = [start()];
                 const g = move((): void => { look(ys); });
                 g();
             }`;
-        const source = `
+    const source = `
             import { later } from "./turn";
             async function start(): Task<void> { try { await later(); } finally { throw new Error("x"); } }
             function look(xs: Task<void>[]): void {}
@@ -113,18 +88,47 @@ test("only the precise release of a known function loses the failure edge", () =
                 catch { return 1; }
                 return 0;
             }`;
-        const { program, diagnostics } = api.checkSource(build(api, projectOf({ source, turn: true, library: true })));
-        assert.deepEqual(diagnostics, [], name);
-        assert.ok(program, name);
-        const ends = [...api.endings(program)];
-        const check = (body, variable, failing) => {
-            const observed = ends.filter(row => row.body === body && row.owner === variable);
-            assert.ok(observed.length > 0, name + " " + body + " " + variable);
-            for (const row of observed) assert.equal(row.fails, failing, name + " " + variable);
-        };
-        check(name === "input" ? "take" : "first", owner, fails);
-        if (second) check("second", "g", true);
-        if (name === "choice") for (const variable of ["a", "b"]) check("first", variable, false);
+    const { program, diagnostics } = api.checkSource(build(api, projectOf({ source, turn: true, library: true })));
+    assert.deepEqual(diagnostics, [], name);
+    assert.ok(program, name);
+    const ends = [...api.endings(program)];
+    const check = (body, variable, failing) => {
+        const observed = ends.filter(row => row.body === body && row.owner === variable);
+        assert.ok(observed.length > 0, name + " " + body + " " + variable);
+        for (const row of observed) assert.equal(row.fails, failing, name + " " + variable);
+    };
+    check(name === "input" ? "take" : "first", owner, fails);
+    if (second) check("second", "g", true);
+    if (name === "choice") for (const variable of ["a", "b"]) check("first", variable, false);
+}
+
+// Inspect the compiler's release edges here. Immediate cleanup of the waiting task is observed on Mojo.
+test("only the precise release of a known function loses the failure edge", () => {
+    let checked = 0;
+    const local = "(): void => { look(xs); }";
+    const bind = `const f = ${local};`;
+    const replacement = `let f = ${local};
+        let g = move((): void => {
+            f();
+            const ys: Task<void>[] = [start()];
+            f = move((): void => { look(ys); });
+        });
+        g();`;
+    const chain = `${bind} const g = move((): void => { keep(f); }); const h = move((): void => { keep(g); }); h();`;
+    for (const row of [
+        ["known", "f", false, `${bind} f();`],
+        ["constant", "f", false, "const f = plain; f();", "function plain(): void {}"],
+        ["nested", "g", false, `${bind} const g = move((): void => { f(); }); g();`],
+        ["three", "h", false, chain, "function keep(f: () => void): void {}"],
+        ["owned", "f", false, "const n = new Shared<int32>(5); const f = move((): void => { read(n); }); f();", "function read(n: Shared<int32>): void {}"],
+        ["changed", "g", true, replacement],
+        ["choice", "f", true, `const a = ${local}; const b = ${local}; const f = flag ? move(a) : move(b); f();`],
+        ["field", "h", true, `const h: Box = { f: ${local} }; h.f();`, "type Box = { f: () => void };"],
+        ["list", "fs", true, `const fs: (() => void)[] = [${local}];`],
+        ["input", "f", true, `take(${local});`, "function take(f: owned<() => void>): void { f(); }"],
+        ["replaced", "f", true, `let f = ${local}; f(); f = ${local}; f();`],
+    ]) {
+        checkFailureCase(api, row);
         checked += 1;
     }
     assert.equal(checked, 11);

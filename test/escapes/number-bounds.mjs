@@ -126,6 +126,26 @@ function chooser(seed) {
     return most => { state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0; return state % most; };
 }
 
+function randomFunctions(members, bodies) {
+    const lines = [show];
+    const inner = (text, suffix) => text.replace(/\bf([01])\(/g, `f$1${suffix}(`);
+    bodies.forEach((body, i) => {
+        lines.push(`function f${i}<T extends ${members.join(" | ")}>(x: T, y: T, n: uint32): T { ${body} }`);
+        for (const type of members) lines.push(written(`function f${i}_${type}(x: T, y: T, n: uint32): T { ${inner(settled(body, type), "_" + type)} }`, type));
+    });
+    const calls = [];
+    for (const type of members) {
+        const one = (name, called) => `try { ${name} = show(${called}(x, y, 3)); } catch { ${name} = "error"; }`;
+        for (const i of [0, 1]) {
+            lines.push(`function t${i}_${type}(xs: Slice<${type}>): string { let out = ""; for (const x of xs) { for (const y of xs) { let a = ""; let b = ""; ${one("a", `f${i}`)} ${one("b", `f${i}_${type}`)}
+                if (a !== b) out += \`[f${i} ${type}: \${a} and \${b}]\`; } } return out; }`);
+            calls.push(`    out += t${i}_${type}(${type}s);`);
+        }
+    }
+    const given = members.map(type => `    const ${type}s: ${type}[] = [${values(type).slice(0, 7).join(", ")}];`);
+    return { lines, calls, given };
+}
+
 export function random(seed) {
     const next = chooser(seed), pick = list => list[next(list.length)];
     const members = types.filter(() => next(10) < 3);
@@ -174,22 +194,7 @@ export function random(seed) {
     const block = depth => Array.from({ length: 1 + next(3) }, () => statement(depth)).join(" ");
     const start = pick(small.length === 0 ? ["x"] : small);
     const bodies = [0, 1].map(() => `if (n === 0) return y; let z = x; let sum: T = ${start}; ${block(3)} ${block(2)} return sum;`);
-    const lines = [show];
-    const inner = (text, suffix) => text.replace(/\bf([01])\(/g, `f$1${suffix}(`);
-    bodies.forEach((body, i) => {
-        lines.push(`function f${i}<T extends ${members.join(" | ")}>(x: T, y: T, n: uint32): T { ${body} }`);
-        for (const type of members) lines.push(written(`function f${i}_${type}(x: T, y: T, n: uint32): T { ${inner(settled(body, type), "_" + type)} }`, type));
-    });
-    const calls = [];
-    for (const type of members) {
-        const one = (name, called) => `try { ${name} = show(${called}(x, y, 3)); } catch { ${name} = "error"; }`;
-        for (const i of [0, 1]) {
-            lines.push(`function t${i}_${type}(xs: Slice<${type}>): string { let out = ""; for (const x of xs) { for (const y of xs) { let a = ""; let b = ""; ${one("a", `f${i}`)} ${one("b", `f${i}_${type}`)}
-                if (a !== b) out += \`[f${i} ${type}: \${a} and \${b}]\`; } } return out; }`);
-            calls.push(`    out += t${i}_${type}(${type}s);`);
-        }
-    }
-    const given = members.map(type => `    const ${type}s: ${type}[] = [${values(type).slice(0, 7).join(", ")}];`);
+    const { lines, calls, given } = randomFunctions(members, bodies);
     return { name: `seed ${seed}: ${members.join(" | ")}`, source: `${lines.join("\n")}\nexport function run(): string {\n    let out = "";\n${given.join("\n")}\n${calls.join("\n")}\n    return out;\n}\n` };
 }
 

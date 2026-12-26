@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-export function checkInference(client, check, accepted) {
+function inferenceDomainTests(client, check, accepted) {
     test("typed arguments set the domain of earlier and later literals", () => {
         const program = accepted(check({ "entry.ts": `
             function take<T>(a: T, b: T): void {}
@@ -27,7 +27,9 @@ export function checkInference(client, check, accepted) {
                 [["CALL06", text.indexOf(pair) + pair.indexOf(", ") + 2, text.indexOf("b: T")]]);
         }
     });
+}
 
+function inferenceEquationTests(client, check, accepted) {
     test("a nominal input and its nested array supply both type and static equations", () => {
         const files = { "entry.ts": `
             class Box<T> {}
@@ -65,4 +67,9 @@ export function checkInference(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
             [["CALL06", text.indexOf("recur()"), text.indexOf("T>")]]);
     });
+}
+
+export function checkInference(client, check, accepted) {
+    inferenceDomainTests(client, check, accepted);
+    inferenceEquationTests(client, check, accepted);
 }

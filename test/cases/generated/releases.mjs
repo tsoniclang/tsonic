@@ -119,15 +119,15 @@ class Programs {
         const [first, second, next] = [type.value(), type.value(), type.value()], one = `(${type.text})[]`, map = `Map<int32, ${type.text}>`;
         const both = `[${first.text}, ${second.text}]`, all = [...second.order, ...first.order];
         const owned = ["", ""], given = [`, y: owned<${type.text}>`, ", move(y)", `, ${next.text}`];
-        const row = (input, start, body, now, later, more = owned) => ({ input, start, body, now, later, more });
+        const row = (input, start, body, { now, later }, more = owned) => ({ input, start, body, now, later, more });
         return [
-            () => row(one, both, "x.clear();", all, []),
-            () => row(one, both, "x.remove(0);", first.order, second.order),
-            () => row(one, both, "x[1] = move(y);", second.order, [...next.order, ...first.order], given),
-            () => row(type.text, first.text, "x = move(y);", first.order, next.order, given),
-            () => row(map, this.map(type.text, [first.text, second.text]), "x.clear();", all, []),
-            () => row(map, this.map(type.text, [first.text, second.text]), "x.set(0, move(y));", first.order, [...second.order, ...next.order], given),
-            () => row(type.text, first.text, "const n = 1;", first.order, [], null),
+            () => row(one, both, "x.clear();", { now: all, later: [] }),
+            () => row(one, both, "x.remove(0);", { now: first.order, later: second.order }),
+            () => row(one, both, "x[1] = move(y);", { now: second.order, later: [...next.order, ...first.order] }, given),
+            () => row(type.text, first.text, "x = move(y);", { now: first.order, later: next.order }, given),
+            () => row(map, this.map(type.text, [first.text, second.text]), "x.clear();", { now: all, later: [] }),
+            () => row(map, this.map(type.text, [first.text, second.text]), "x.set(0, move(y));", { now: first.order, later: [...second.order, ...next.order] }, given),
+            () => row(type.text, first.text, "const n = 1;", { now: first.order, later: [] }, null),
         ][this.below(7)]();
     }
 }

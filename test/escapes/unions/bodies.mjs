@@ -54,6 +54,21 @@ export function random(seed) {
     return count => { at = Math.imul(at, 1103515245) + 12345 >>> 0; return (at >>> 9) % count; };
 }
 
+function declaration(bodies, env, own, say) {
+    const x = `v${bodies.locals++}`, [text, arms] = bodies.value(env, x);
+    say(`let ${x}: ${bodies.how.type} = ${text};`);
+    own.push(x);
+    return env.set(x, arms);
+}
+
+function assignment(bodies, env, out, say) {
+    const x = bodies.one([...env.keys()]);
+    if (bodies.careful()) bodies.finish(env, x, out);
+    const [text, arms] = bodies.value(env, x);
+    say(`${x} = ${text};`);
+    return env.set(x, arms);
+}
+
 class Bodies {
     constructor(pick, how, fixture) {
         this.fixture = fixture;
@@ -158,19 +173,8 @@ class Bodies {
         const here = this.here(env), inner = depth > 0, kind = this.regions && (env.size === 0 || this.pick(2) === 0) ? this.one(leaving) : this.pick(36);
         const say = (...parts) => { out.push(node("statement", ...parts)); return env; };
         const arm = (at, to = how) => at === null ? [node("block", "{ }"), null] : this.block(at, depth - 1, to);
-        if (kind < 2 && this.locals < 4) {
-            const x = `v${this.locals++}`, [text, arms] = this.value(env, x);
-            say(`let ${x}: ${this.how.type} = ${text};`);
-            own.push(x);
-            return env.set(x, arms);
-        }
-        if (kind < 8 && env.size > 0) {
-            const x = this.one([...env.keys()]);
-            if (this.careful()) this.finish(env, x, out);
-            const [text, arms] = this.value(env, x);
-            say(`${x} = ${text};`);
-            return env.set(x, arms);
-        }
+        if (kind < 2 && this.locals < 4) return declaration(this, env, own, say);
+        if (kind < 8 && env.size > 0) return assignment(this, env, out, say);
         if (kind < 14 && inner && (here.length > 0 || env.size === 0)) {
             const condition = this.condition(env, this.pick(3)), loop = this.pick(6) === 0, [yes, no] = this.ways(env, condition);
             if (yes === null || no === null) return env;

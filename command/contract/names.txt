@@ -1,0 +1,355 @@
+== functions without a body have a file with rules
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"], "native": "{target}/{path}" }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+$ check
+! src/native.ts:1:1 X02 The native file is missing.
+= 1
+-- src/x/native.native
+code
+$ check
+> Checked 2 modules
+= 0
+
+== a file with rules has mistakes in its fields
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.rules.json
+{
+    "half": {
+        "fails": "no",
+        "thread": { "input": -1 },
+        "requires": "luck",
+        "color": 1,
+        "inputs": [{ "writes": ["none"], "calls": ["never"], "values": [[]] }, 3]
+    }
+}
+$ check
+! src/native.rules.json:3:9 SET03 The field half.fails has to be true or false.
+! src/native.rules.json:4:9 SET03 The field thread is any, program or an object with the number of an input.
+! src/native.rules.json:5:9 SET03 The field requires is nothing, minimum or an object with the field text.
+! src/native.rules.json:6:9 SET02 The field half.color is not known.
+! src/native.rules.json:7:22 SET03 The field writes has two values: after success and after an error.
+! src/native.rules.json:7:52 SET03 This cannot stand in the field calls.
+! src/native.rules.json:7:73 SET03 A value is a text, a number, true or false.
+! src/native.rules.json:7:80 SET03 The rules of an input are an object.
+= 1
+
+== the rules of a function in the result are stated
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half()(() => {}); }
+-- src/native.ts
+export declare function half(): (work: () => void) => void;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "result": [{ "accepts": "native", "calls": ["during"] }] } }
+-- src/native.native
+code
+$ check
+> Checked 2 modules
+= 0
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
+$ check
+! src/main.ts:2:32 LINK10 "half" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. nothing says how a function that its result gets is called
+= 1
+
+== the rules of a function in the result have mistakes
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}],
+    "result": [{ "accepts": "all", "calls": ["never"], "keeps": true }, 3] } }
+$ check
+! src/native.rules.json:2:29 SET03 The field accepts cannot be all.
+! src/native.rules.json:2:46 SET03 This cannot stand in the field calls.
+! src/native.rules.json:2:56 SET02 The field keeps is not known.
+! src/native.rules.json:2:73 SET03 The rules of an input of the result are an object.
+= 1
+
+== number lists keep fractional exponents and all the digits of an integer
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); half(1.5); }
+-- src/native.ts
+export declare function half(value: float64): void;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": [3, 1.5e0] }] } }
+-- src/native.native
+code
+$ check
+> Checked 2 modules
+= 0
+-- src/native.ts
+export declare function half(value: uint64): void;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": [18446744073709551615] }] } }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(18446744073709551615); }
+$ check
+> Checked 2 modules
+= 0
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(18446744073709551614); }
+$ check
+! src/main.ts:2:37 EXTERNAL03 This input needs a value from its list that is known without running a function.
+!   related src/native.ts:1:30
+= 1
+
+== a module is one with and without its ending, and from every folder
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { one } from "./a/b";
+import { one as two } from "./a/b.ts";
+import { one as three } from "./a/b.js";
+import { up } from "./a/c";
+export function main(): void { one(); two(); three(); up(); }
+-- src/a/b.ts
+export function one(): int32 { return 1; }
+-- src/a/c.ts
+import { one } from "../a/b";
+export function up(): int32 { return one(); }
+$ check
+> Checked 3 modules
+= 0
+
+== a path without a file
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { a } from "./none";
+import { b } from "./folder";
+export function main(): void {}
+-- src/folder/index.ts
+export function b(): void {}
+$ check
+! src/main.ts:1:19 LINK01 "./none" The module path does not resolve to an available source.
+! src/main.ts:2:19 LINK01 "./folder" The module path does not resolve to an available source. A folder is no module. Write ./folder/index.ts.
+= 1
+
+== a rule for a name that the module does not have
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.native
+half
+-- src/native.rules.json
+{
+    "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] },
+    "hlaf": { "fails": false }
+}
+$ check
+! src/native.rules.json:3:5 IN10 The module has no declaration without a body for this name. If it has several, the types of the inputs belong to the name, as in size(string).
+= 1
+
+== a mistake in a source comes before the question to the target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { a } from "./a";
+import { b } from "nothing";
+export function main(): void {}
+-- src/a.ts
+export function a( {
+$ check
+! src/a.ts:2:1 SYN03 expected BindingName found End The next token does not match the required syntax.
+= 1
+
+== a name of a library ends in a path of names
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { a } from "acme/";
+import { b } from "acme//index";
+import { c } from "acme/../index";
+import { d } from "acme/./index";
+import { e } from "acmes";
+export function main(): void {}
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"] }
+-- packages/words/src/index.ts
+export function one(): int32 { return 1; }
+$ check
+! src/main.ts:1:19 LINK07 "acme/" No installed library and no library of the target has this name. The platform x has no acme/.
+! src/main.ts:2:19 LINK07 "acme//index" No installed library and no library of the target has this name. The library words@1 has no module with such a name.
+! src/main.ts:3:19 LINK07 "acme/../index" No installed library and no library of the target has this name. The library words@1 has no module with such a name.
+! src/main.ts:4:19 LINK07 "acme/./index" No installed library and no library of the target has this name. The library words@1 has no module with such a name.
+! src/main.ts:5:19 LINK07 "acmes" No installed library and no library of the target has this name. The platform x has no acmes.
+= 1
+
+== what the target left out has the types or the kinds of its inputs
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { pick } from "lib:math";
+export function main(): void {
+    pick(true);
+    pick("a", 1.5, true);
+}
+$ check
+! src/main.ts:4:5 LINK10 "pick" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. Three values cannot be picked.
+= 1
+-- src/main.ts
+import { pick } from "lib:math";
+export function main(): void {
+    pick("a", () => {});
+}
+$ check
+! src/main.ts:3:5 LINK10 "pick" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. A function cannot pick.
+= 1
+-- src/main.ts
+import { pick } from "lib:math";
+export function main(): void {
+    pick(true, () => {});
+}
+$ check
+! src/main.ts:3:5 CALL02 expected 1 found 2 No signature accepts this number of arguments, or an array has another number of elements.
+!   related lib:math:3:25
+= 1
+
+== a limit has the places that led to it
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+function deep(n: int32): int32 {
+    return deep(n) + 1;
+}
+export function main(): void { const x = comptime(deep(1)); }
+$ check
+! The budget for evaluationFrames is exceeded during constant: 256 used, 1 requested, 256 allowed.
+!   at src/main.ts:2:12, 255 times
+!   at src/main.ts:4:51
+!   at src/main.ts:4:42
+= 1
+
+== a limit in a text of code has the place in the text
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void { code<() => int32>({ text: "() => absent + missing", types: [] })(); }
+$ check --diagnostics 1
+! The budget for diagnostics is exceeded during BIND04: 1 used, 1 requested, 1 allowed.
+!   at src/main.ts:1:32
+!     in the text of this `code`, at 15:
+!     | () => absent + missing
+!     |                ^^^^^^^
+= 1
+
+== a module that only its own package can import
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { two, Kept } from "acme";
+function size(kept: Kept): int32 { return kept.size; }
+export function main(): void { two(); size(new Kept()); }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["deep/secret"] }
+-- packages/words/src/index.ts
+import { one } from "./deep/secret";
+export { Kept } from "./deep/secret";
+export function two(): int32 { return one() + 1; }
+-- packages/words/src/deep/secret.ts
+export class Kept { readonly size: int32; constructor() { this.size = 1; } }
+export function one(): int32 { return 1; }
+$ check
+> Checked 3 modules
+= 0
+-- src/main.ts
+import { one } from "acme/deep/secret";
+export function main(): void { one(); }
+$ check
+! src/main.ts:1:21 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+-- src/main.ts
+import * as secret from "acme/deep/secret";
+export { one } from "acme/deep/secret";
+export function main(): void { secret.one(); }
+$ check
+! src/main.ts:1:25 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+! src/main.ts:2:21 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+-- src/main.ts
+export function main(): void { one(); }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"],
+  "ambient": ["acme/deep/secret"] }
+$ check
+! tsonic.json:2:15 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+
+== another version of a package is another package for its modules
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@2 packages/new
+-- src/main.ts
+import { two } from "acme";
+export function main(): void { two(); }
+-- packages/new/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["deep/secret"] }
+-- packages/new/installed
+words@1 ../words
+-- packages/new/src/index.ts
+import { one } from "acme/deep/secret";
+export function two(): int32 { return one(); }
+-- packages/new/src/deep/secret.ts
+export function one(): int32 { return 1; }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["deep/secret"] }
+-- packages/words/src/index.ts
+import { one } from "./deep/secret";
+export { Kept } from "./deep/secret";
+export function two(): int32 { return one() + 1; }
+-- packages/words/src/deep/secret.ts
+export class Kept { readonly size: int32; constructor() { this.size = 1; } }
+export function one(): int32 { return 1; }
+$ check
+! packages/new/src/index.ts:1:21 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+
+== a library names a module that it does not have as its own
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["secret"] }
+-- packages/words/src/index.ts
+export function one(): int32 { return 1; }
+$ check
+! packages/words/tsonic.json:1:50 SET03 There is no file for the module secret.ts.
+= 1

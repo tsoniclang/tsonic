@@ -21,7 +21,7 @@ function compile(text, { client = api, native = null, named = [], library = fals
     client.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (native !== null) {
         client.addModule(project, "app", "native.ts", Buffer.from(native));
-        nameAll(client, project, "app", "native.ts", native, named);
+        nameAll(client, project, { instance: "app", module: "native.ts" }, native, named);
     }
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);

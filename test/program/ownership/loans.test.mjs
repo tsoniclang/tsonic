@@ -17,7 +17,7 @@ function compile(text, native = null) {
     if (native !== null) {
         api.addModule(project, "app", "native.ts", Buffer.from(native));
         const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
-        nameAll(api, project, "app", "native.ts", native, [{ id: "native#pass", name: "pass", facts }]);
+        nameAll(api, project, { instance: "app", module: "native.ts" }, native, [{ id: "native#pass", name: "pass", facts }]);
     }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);

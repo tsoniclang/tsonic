@@ -113,7 +113,7 @@ const callers = [
 const owner = text => text.replaceAll("return 8;", "return new R(l, 6);").replaceAll("return 5;", "return new R(l, 7);").replaceAll("return n;", "return new R(l, 4);");
 const number = text => text.replaceAll("const r = new R(l, 6); ", "");
 
-function text(lead, [, place], what, caller, owned, fixture) {
+function text(lead, { place, what, caller, owned }, fixture) {
     const { inputs = "", given = "", before = "", after = "", more = "", waits = false } = what;
     const kind = waits ? "async " : "", prefix = waits ? "await " : "", type = owned ? "R" : "int32", result = waits ? `Task<${type}>` : type;
     const give = owned ? owner : number, use = call => owned ? `look(${call})` : call;
@@ -145,7 +145,8 @@ export function* programs(every = 1, from = 0, fixture) {
         if (caller.hook && place[0] === "finalizer") continue;
         count += 1;
         if (count % every !== from) continue;
+        const context = { place: place[1], what, caller, owned };
         yield { name: [what.name, place[0], caller.name, name, owned ? "owner" : "number"].join(" / "), native: what.native === true, runs: !what.native && !caller.thread,
-            released: text(lead, place, what, caller, owned, fixture), thrown: text(twin, place, what, caller, owned, fixture) };
+            released: text(lead, context, fixture), thrown: text(twin, context, fixture) };
     }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-export function checkTemplates(client, check, accepted) {
+function templateExportTests(client, check, accepted) {
     test("an exported template has no runtime entry but its source is checked even when unused", () => {
         const text = "export function marker<T>(): int32 { return 11; }";
         const program = accepted(check({ "entry.ts": text }, { instances: 0 }));
@@ -36,7 +36,9 @@ export function checkTemplates(client, check, accepted) {
             assert.equal(result.limit.used, 6);
         }
     });
+}
 
+function templateClassTests(client, check, accepted) {
     test("two class applications have independent constructors, stored fields and methods", () => {
         const files = { "entry.ts": `
             class Box<T extends ImplicitlyCopyable> {
@@ -85,7 +87,9 @@ export function checkTemplates(client, check, accepted) {
                 [["BOUND01", text.indexOf("<Item>") + 1, text.indexOf("T extends")]]);
         }
     });
+}
 
+function templateStaticArgumentTests(client, check, accepted) {
     test("a generic fixed index is checked against each concrete extent at the source index", () => {
         const source = (length) => `
             function first<N extends comptime<uint32>>(a: int32[N]): int32 { return a[0]; }
@@ -129,7 +133,9 @@ export function checkTemplates(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
             [["CALL02", text.indexOf("[1, 2]"), text.indexOf("relay<3>"), 3, 2]]);
     });
+}
 
+function templateOwnershipTests(check, accepted) {
     test("only an owned type parameter that can be copied never has to be finished", () => {
         for (const bound of ["Copyable", "ImplicitlyCopyable"]) {
             accepted(check({ "entry.ts": `export function discard<T extends ${bound}>(x: owned<T>): void {}` }));
@@ -178,7 +184,9 @@ export function checkTemplates(client, check, accepted) {
                 [["LOCAL01", text.indexOf("<n>") + 1, text.indexOf("n = uint32")]]);
         }
     });
+}
 
+function templateArithmeticTests(check, accepted) {
     test("an applied count is checked through arithmetic and the diagnostic retains both origins", () => {
         const source = (n, operation) => `
             function scale<N extends comptime<uint32>>(v: int32): int32 {
@@ -209,7 +217,9 @@ export function checkTemplates(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
             [["INDEX01", text.indexOf("N - 1"), [text.indexOf("a[N"), text.indexOf("last<0>")], 0, 4294967295]]);
     });
+}
 
+function templateOpenBooleanTests(check, accepted) {
     test("open Boolean evidence keeps both edges and a closed index checks its actual value", () => {
         const files = (index) => ({ "entry.ts": `
             function get<B extends comptime<boolean>, N extends comptime<uint32>>(a: int32[4]): int32 {
@@ -237,4 +247,13 @@ export function checkTemplates(client, check, accepted) {
         assert.equal(open.program, null);
         assert.deepEqual(open.diagnostics.map(d => d.code), ["LOCAL01"]);
     });
+}
+
+export function checkTemplates(client, check, accepted) {
+    templateExportTests(client, check, accepted);
+    templateClassTests(client, check, accepted);
+    templateStaticArgumentTests(client, check, accepted);
+    templateOwnershipTests(check, accepted);
+    templateArithmeticTests(check, accepted);
+    templateOpenBooleanTests(check, accepted);
 }
