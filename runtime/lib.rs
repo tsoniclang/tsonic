@@ -62,3 +62,7 @@ pub mod function;
 mod turns;
 #[path = "async/sequence.rs"]
 pub mod sequence;
+#[path = "async/inbox.rs"]
+mod inbox;
+#[path = "async/task.rs"]
+pub mod task;

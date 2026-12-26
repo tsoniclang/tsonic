@@ -1,72 +1,171 @@
-// The root future stays on this thread. Only the wake token crosses threads.
-use crate::{Failure, Text};
+use crate::{Failure, Text, inbox::Inbox};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::pin;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::task::{Context, Poll, Wake, Waker};
-use std::thread::{self, Thread};
+use std::task::{Context, Poll, Waker};
 
-struct Ready {
-    thread: Thread,
-    tokens: std::sync::atomic::AtomicUsize,
-    signal: AtomicBool,
+pub(crate) trait Runnable {
+    fn step(&self, cx: &mut Context<'_>) -> bool;
+    fn finish(&self) -> Result<(), Failure>;
 }
 
-struct Token(Arc<Ready>);
+thread_local! {
+    static CURRENT: RefCell<Weak<Loop>> = const { RefCell::new(Weak::new()) };
+}
 
-impl Drop for Token {
-    fn drop(&mut self) {
-        if self.0.tokens.fetch_sub(1, Ordering::Release) == 1 {
-            self.0.thread.unpark();
+pub(crate) struct Loop {
+    inbox: Arc<Inbox>,
+    next: Cell<usize>,
+    polling: RefCell<Option<(usize, Waker)>>,
+    tasks: RefCell<HashMap<usize, Weak<dyn Runnable>>>,
+    detached: RefCell<HashMap<usize, Rc<dyn Runnable>>>,
+}
+
+impl Loop {
+    pub fn current(place: &'static str) -> Result<Rc<Self>, Failure> {
+        CURRENT
+            .with_borrow(Weak::upgrade)
+            .ok_or_else(|| Failure::new(Text::literal("This thread runs no tasks"), place))
+    }
+
+    fn install() -> Result<Rc<Self>, Failure> {
+        let turns = Rc::new(Self {
+            inbox: Inbox::new(),
+            next: Cell::new(1),
+            polling: RefCell::new(None),
+            tasks: RefCell::new(HashMap::new()),
+            detached: RefCell::new(HashMap::new()),
+        });
+        CURRENT.with_borrow_mut(|slot| {
+            if slot.upgrade().is_some() {
+                return Err(Failure::new(
+                    Text::literal("This thread already runs tasks"),
+                    "main",
+                ));
+            }
+            *slot = Rc::downgrade(&turns);
+            Ok(turns)
+        })
+    }
+
+    pub fn register(&self, task: Rc<dyn Runnable>) -> usize {
+        let id = self.next.get();
+        self.next
+            .set(id.checked_add(1).unwrap_or_else(|| std::process::abort()));
+        self.tasks.borrow_mut().insert(id, Rc::downgrade(&task));
+        self.step(id, &*task);
+        id
+    }
+
+    // A local waiter is a dependency, not an external wake source. A
+    // combinator that supplies a different waker must receive that wake.
+    pub fn waiter(&self, cx: &Context<'_>) -> Waiter {
+        if let Some((id, current)) = self.polling.borrow().as_ref() {
+            if current.will_wake(cx.waker()) {
+                return Waiter::Local(self.inbox.clone(), *id);
+            }
+        }
+        Waiter::Other(cx.waker().clone())
+    }
+
+    fn poll<T>(&self, id: usize, action: impl FnOnce(&mut Context<'_>) -> T) -> T {
+        let waker = self.inbox.waker(id);
+        let previous = self.polling.replace(Some((id, waker.clone())));
+        let answer = action(&mut Context::from_waker(&waker));
+        self.polling.replace(previous);
+        answer
+    }
+
+    fn step(&self, id: usize, task: &dyn Runnable) -> bool {
+        let done = self.poll(id, |cx| task.step(cx));
+        if done {
+            self.forget(id);
+        }
+        done
+    }
+
+    pub fn forget(&self, id: usize) {
+        self.tasks.borrow_mut().remove(&id);
+    }
+
+    pub fn detach(&self, id: usize, task: Rc<dyn Runnable>) {
+        self.detached.borrow_mut().insert(id, task);
+        if !self.tasks.borrow().contains_key(&id) {
+            self.inbox.send(id);
+        }
+    }
+
+    fn turn(&self, id: usize) -> Result<(), Failure> {
+        let active = self.tasks.borrow().get(&id).and_then(Weak::upgrade);
+        if let Some(task) = active {
+            if !self.step(id, &*task) {
+                return Ok(());
+            }
+        }
+        let owner = self.detached.borrow_mut().remove(&id);
+        if let Some(owner) = owner {
+            owner.finish()?;
+        }
+        Ok(())
+    }
+
+    fn drain(&self, mut error: Failure) -> Failure {
+        loop {
+            let id = self.detached.borrow().keys().next().copied();
+            let Some(id) = id else { return error };
+            let owner = self.detached.borrow_mut().remove(&id).unwrap();
+            self.forget(id);
+            if let Err(next) = owner.finish() {
+                error = next;
+            }
+        }
+    }
+
+    fn run<T>(&self, entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+        let mut entry = pin!(entry);
+        let mut output = None;
+        let mut id = 0;
+        loop {
+            if id == 0 && output.is_none() {
+                if let Poll::Ready(result) = self.poll(0, |cx| entry.as_mut().poll(cx)) {
+                    output = Some(result?);
+                }
+            } else if id != 0 {
+                self.turn(id)?;
+            }
+            if self.detached.borrow().is_empty() {
+                if let Some(value) = output.take() {
+                    return Ok(value);
+                }
+            }
+            id = self.inbox.next().ok_or_else(|| {
+                Failure::new(Text::literal("No task can wake this thread"), "main")
+            })?;
         }
     }
 }
 
-impl Wake for Token {
-    fn wake(self: Arc<Self>) {
-        self.wake_by_ref();
-    }
+pub(crate) enum Waiter {
+    Local(Arc<Inbox>, usize),
+    Other(Waker),
+}
 
-    fn wake_by_ref(self: &Arc<Self>) {
-        if !self.0.signal.swap(true, Ordering::Release) {
-            self.0.thread.unpark();
+impl Waiter {
+    pub fn wake(self) {
+        match self {
+            Self::Local(inbox, id) => inbox.send(id),
+            Self::Other(waker) => waker.wake(),
         }
     }
 }
 
 pub fn drive<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
-    let mut entry = pin!(entry);
-    let ready = Arc::new(Ready {
-        thread: thread::current(),
-        tokens: std::sync::atomic::AtomicUsize::new(0),
-        signal: AtomicBool::new(false),
-    });
-    loop {
-        ready.tokens.fetch_add(1, Ordering::Relaxed);
-        let waker = Waker::from(Arc::new(Token(ready.clone())));
-        let poll = entry.as_mut().poll(&mut Context::from_waker(&waker));
-        drop(waker);
-        match poll {
-            Poll::Ready(result) => return result,
-            Poll::Pending => {
-                while !ready.signal.swap(false, Ordering::Acquire) {
-                    if ready.tokens.load(Ordering::Acquire) == 0 {
-                        if ready.signal.swap(false, Ordering::Acquire) {
-                            break;
-                        }
-                        return Err(Failure::new(
-                            Text::literal("No task can wake this thread"),
-                            "main",
-                        ));
-                    }
-                    thread::park();
-                }
-            }
-        }
-    }
+    let turns = Loop::install()?;
+    turns.run(entry).map_err(|error| turns.drain(error))
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

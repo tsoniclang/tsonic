@@ -149,12 +149,12 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       fault.rs              the error of the language
       async/                tasks, the loop and threads
         events.rs             the two hooks of the first thread (not written yet)
-        inbox.rs              what arrives from other threads, and the lock (not written yet)
+        inbox.rs              what arrives from other threads, and the lock
         poller.rs             waiting for descriptors (not written yet)
         pool.rs               the threads for blocking work (not written yet)
         sequence.rs           sequences and async sequences
         start.rs              an entry from its call to the exit code
-        task.rs               the block of a task: start, wake, result, close (not written yet)
+        task.rs               the block of a task: start, wake, result, close
         times.rs              the times that are waited for (not written yet)
         turns.rs              the loop of a thread
         wait.rs               what a native file can wait for (not written yet)
