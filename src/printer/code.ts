@@ -1,6 +1,6 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
-import { Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -11,6 +11,7 @@ import type { Writer } from "./writer.js";
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
     if (is<Literal>(row)) out.text(numberText(row));
+    else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
     else if (is<Template>(row)) {
         out.text("tsonic_runtime::template(format_args!(\"");
@@ -81,5 +82,20 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
             expression(out, tree, tree.expressions.item(row.elements, i));
         }
         out.text("]");
+    }
+}
+
+function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void {
+    out.text(is<Minus>(row) ? "(-" : "(");
+    expression(out, tree, row.value);
+    if (is<Cast>(row)) {
+        out.text(" as ");
+        out.text(row.type);
+    }
+    out.text(")");
+    if (is<Method>(row)) {
+        out.text(".");
+        out.text(row.name);
+        out.text("()");
     }
 }

@@ -114,4 +114,29 @@ export class Vector implements ImplicitlyCopyable {
     constructor(elements: Run<Expression>) { this.elements = elements; }
 }
 
-export type Expression = Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class Cast implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly type: string;
+
+    constructor(value: Id<Expression>, type: string) {
+        this.value = value;
+        this.type = type;
+    }
+}
+
+export class Method implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly name: string;
+
+    constructor(value: Id<Expression>, name: string) {
+        this.value = value;
+        this.name = name;
+    }
+}
+
+export class Minus implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) { this.value = value; }
+}
+
+export type Expression = Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;

@@ -42,7 +42,7 @@ test("checked operations carry the source and propagate errors", () => {
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].fails, true);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /exact_divide\(.*main\.ts:1:\d+"\)\?/);
+    assert.match(code, /divide::<true>\(.*main\.ts:1:\d+"\)\?/);
 });
 
 test("templates count and format parts without treating source braces as syntax", () => {

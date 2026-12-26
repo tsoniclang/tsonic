@@ -13,7 +13,7 @@ pub fn shift(count: u32, width: u32, place: &'static str) -> Result<u32, Failure
 }
 
 macro_rules! integer {
-    ($ty:ident) => {
+    ($ty:ident, $unsigned:ident) => {
         pub mod $ty {
             use super::*;
 
@@ -25,17 +25,9 @@ macro_rules! integer {
                 else { Err(fault::conversion(place)) }
             }
 
-            pub fn exact_divide(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
-                divide(a, b, true, place)
-            }
-
-            pub fn wrapping_divide(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
-                divide(a, b, false, place)
-            }
-
-            pub fn divide(a: $ty, b: $ty, exact: bool, place: &'static str) -> Result<$ty, Failure> {
+            pub fn divide<const EXACT: bool>(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
                 if b == 0 { return Err(fault::divisor(place)); }
-                if exact { checked(a.checked_div(b), place) } else { Ok(a.wrapping_div(b)) }
+                if EXACT { checked(a.checked_div(b), place) } else { Ok(a.wrapping_div(b)) }
             }
 
             pub fn remainder(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
@@ -43,23 +35,31 @@ macro_rules! integer {
                 Ok(a.wrapping_rem(b))
             }
 
-            pub fn left(a: $ty, count: u32, exact: bool, place: &'static str) -> Result<$ty, Failure> {
+            pub fn right(a: $ty, count: u32, place: &'static str) -> Result<$ty, Failure> {
+                Ok(a.wrapping_shr(shift(count, $ty::BITS, place)?))
+            }
+
+            pub fn unsigned_right(a: $ty, count: u32, place: &'static str) -> Result<$ty, Failure> {
+                Ok((a as $unsigned).wrapping_shr(shift(count, $ty::BITS, place)?) as $ty)
+            }
+
+            pub fn left<const EXACT: bool>(a: $ty, count: u32, place: &'static str) -> Result<$ty, Failure> {
                 let result = a.wrapping_shl(shift(count, $ty::BITS, place)?);
-                if exact && result.wrapping_shr(count) != a { return Err(fault::overflow(place)); }
+                if EXACT && result.wrapping_shr(count) != a { return Err(fault::overflow(place)); }
                 Ok(result)
             }
         }
     };
 }
 
-integer!(u8);
-integer!(u16);
-integer!(u32);
-integer!(u64);
-integer!(i8);
-integer!(i16);
-integer!(i32);
-integer!(i64);
+integer!(u8, u8);
+integer!(u16, u16);
+integer!(u32, u32);
+integer!(u64, u64);
+integer!(i8, u8);
+integer!(i16, u16);
+integer!(i32, u32);
+integer!(i64, u64);
 
 #[cfg(test)]
 mod tests {
@@ -68,11 +68,14 @@ mod tests {
     #[test]
     fn integer_edges() {
         assert_eq!(i8::remainder(-128, -1, "").unwrap(), 0);
-        assert_eq!(i8::divide(-128, -1, false, "").unwrap(), -128);
-        assert!(i8::divide(-128, -1, true, "").is_err());
-        assert!(i8::left(64, 1, true, "").is_err());
-        assert_eq!(i8::left(-64, 1, true, "").unwrap(), -128);
-        assert!(u8::left(0, 8, false, "").is_err());
+        assert_eq!(i8::divide::<false>(-128, -1, "").unwrap(), -128);
+        assert!(i8::divide::<true>(-128, -1, "").is_err());
+        assert!(i8::left::<true>(64, 1, "").is_err());
+        assert_eq!(i8::left::<true>(-64, 1, "").unwrap(), -128);
+        assert!(u8::left::<false>(0, 8, "").is_err());
+        assert_eq!(i8::unsigned_right(-2, 1, "").unwrap(), 127);
+        assert_eq!(i8::right(-2, 1, "").unwrap(), -1);
+        assert!(i8::unsigned_right(1, 8, "").is_err());
         assert_eq!(u32::from_float(-0.5, "").unwrap(), 0);
         assert!(u64::from_float(18446744073709551616.0, "").is_err());
         assert!(i64::from_float(f64::NAN, "").is_err());

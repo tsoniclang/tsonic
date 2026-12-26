@@ -2,7 +2,7 @@ import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { ArrayBuild, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
-import { Arithmetic, Bound, Compare, Not } from "@core/operations/compute";
+import { Arithmetic, Bound, Compare, Convert, Not, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
@@ -55,7 +55,7 @@ export class Writer {
         if (is<Join>(op)) return join(tree, this.frame, program, code, op);
         if (is<Call>(op)) return call(tree, this.frame, program, code, id);
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op) || is<Write>(op)) return transfer(tree, this.frame, program, code, op);
-        if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op)) return compute(tree, this.frame, program, code, id);
+        if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
         if (is<Leave>(op)) {
             const exit = op.exit;
             if (is<BreakExit>(exit)) return new Jump(exit.loop.position, false);
