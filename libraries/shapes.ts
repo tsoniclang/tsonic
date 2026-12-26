@@ -178,6 +178,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     const sync = implementsTrait(doc, inner, "core::marker::Sync");
     item.whole("sendable", send);
     item.whole("shareable", sync);
+    if (item.equality) item.link.traits.add("core::cmp::PartialEq");
     if (copy) item.link.traits.add("core::marker::Copy");
     if (copy || implementsTrait(doc, inner, "core::clone::Clone") === "yes") item.link.traits.add("core::clone::Clone");
     if (send === "yes") item.link.traits.add("core::marker::Send");

@@ -120,6 +120,9 @@ export function checkArguments(program: Program, layout: Layout, reach: Reach, s
         if (row === null) continue;
         const external = row.form.external;
         if (external === null) continue;
+        if (row.form.compares && !bounds.conforms(external, "core::cmp::PartialEq")) {
+            return new Refusal("RUST_LINK", concat(row.name, " requires Rust PartialEq for native identity"), siteOf(program, row.origin));
+        }
         // An explicit native declaration supplies the semantics of the
         // copy. The representation must also implement the operation.
         if (program.copies(type) && !bounds.conforms(external, "core::clone::Clone") &&

@@ -3,11 +3,12 @@ import type { Verified } from "@core/bodies/verified";
 import { Arithmetic, Compare, Convert, Not, Unary } from "@core/operations/compute";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Id } from "@base/identity/id";
+import type { Place } from "@core/storage/place";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { compareIdentity, PlainSubject, positions, relationEqual, relationLess, relationLessEqual,
     relationGreater, relationGreaterEqual, type Relation } from "@types/domains/operators";
-import { Address, Builtin, TextValue, type Expression, Binary, Negated } from "../../tree/expression.js";
+import { Load, Address, Builtin, TextValue, type Expression, Binary, Negated } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -41,10 +42,13 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
         const subject = row.subject;
         if (is<PlainSubject>(subject) && subject.same(compareIdentity)) {
             let inputs = new IdList<Expression>();
-            inputs.append(left);
-            inputs.append(right);
+            const lhs = row.left;
+            const layout = is<Id<Place>>(lhs) ? program.rows.classLayout(code.body.rows.places.at(lhs).type) : null;
+            const native = layout !== null && layout.form.external !== null;
+            inputs.append(native ? reference(tree, left) : left);
+            inputs.append(native ? reference(tree, right) : right);
             const run = tree.expressions.run(inputs);
-            const equal = tree.expressions.add(new Builtin("core::ptr::eq", run, false));
+            const equal = tree.expressions.add(new Builtin(native ? "core::cmp::PartialEq::eq" : "core::ptr::eq", run, false));
             const value = row.relation.same(relationEqual) ? equal : tree.expressions.add(new Negated(equal));
             return new Assign(frame.name(row.result), value);
         }
@@ -82,4 +86,9 @@ function ordered(tree: mut<Tree>, order: Relation, left: Id<Expression>, right: 
     args.append(tree.expressions.add(new TextValue(site, false)));
     const run = tree.expressions.run(args);
     return tree.expressions.add(new Builtin(positionFunction(order), run, true));
+}
+
+function reference(tree: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
+    const value = tree.expressions.add(new Load(pointer));
+    return tree.expressions.add(new Address(value, false, true));
 }
