@@ -275,3 +275,7 @@ read. Preserve the checked index and all surrounding failure edges. Any
 other operation, hook, escape or indirect invocation keeps the full call.
 A non-owning union result still crosses by value. The CLR can inline its
 construction and remove the aggregate when the caller tests its tag.
+
+## Generated code, runtime and providers
+
+No unsafe type declarations. Mark only a declaration whose signature needs a pointer, or the smallest statement block containing the pointer operation. C# has no unsafe expression modifier. Where a signature requires unsafe, keep safe computation outside the pointer primitive. Each remaining unchecked operation states the proof that permits it on the adjacent line. A call to Unsafe or MemoryMarshal requires the same review even where the C# grammar permits it in a safe scope.

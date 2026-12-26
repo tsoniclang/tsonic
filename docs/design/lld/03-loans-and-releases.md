@@ -307,3 +307,9 @@ When an in-place release can fail, select its failure exit only after a
 release actually failed. A successful close must leave the enclosing
 failure-only region unselected. A deferred release still needs its
 selector before control transfers to the enclosing finalizer.
+
+## Places and loans
+
+The emitter consumes the verified place, loan and control-flow rows. Omit declarations with no emitted use. For a transient place operate on the original receiver, field or element. Preserve the selected address across later evaluations that may change its base. Evaluate every receiver, index, check and right-hand side exactly once in the specified order. A discarded binding may still evaluate, check, fail or clean up. Never discard those operations.
+
+Declare a scoped ref or ref readonly at its defining operation where that operation dominates its uses in one legal C# scope. Respect labels, handlers, loops, readonly access, suspension and last use. Do not use a dummy owner. A retained loan uses the existing proven stable location. A byref with several incoming definitions may require a declaration before control flow. A null byref sentinel may remain only when no earlier legal initialization exists and every read is dominated by a real binding. A sentinel is never read, returned, captured or used as a place.

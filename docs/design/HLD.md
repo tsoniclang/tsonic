@@ -194,3 +194,7 @@ types. Package preparation supplies declarations for each provider and
 shared `new` supplies project settings as described in [part 7](lld/07-command.md).
 Editor types do not establish ownership or prove a target capability.
 See [work remaining](../work.md) for current implementation limits.
+
+## Native storage and safety
+
+The target uses checked C# operations wherever they implement the required lifetime, error, order and cost. A native allocation owns its initialized prefix. A view never acquires that ownership. Transfers, partial construction and cleanup end the same claims at the same program points on CoreCLR and NativeAOT. Neither GC timing nor pool retention determines language release.

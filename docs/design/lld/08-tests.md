@@ -222,3 +222,7 @@ unimplemented cases fail this test. These tests require the full build budget.
 
 Run the shared `scripts/handbook.mjs --target=csharp` for handbook
 examples. It uses `scripts/handbook-native.mjs` with the C# command.
+
+## Acceptance
+
+Count type modifiers, member modifiers, unsafe blocks, Unsafe calls and unchecked memory operations separately. Require before/after output and fault tests including source location, overflow boundaries, aliases, moves, cancellation, callbacks and drop order. Review optimized JIT and NativeAOT paths per supported architecture. Reject an alternative with added allocations, GC work, changed release or repeatable time cost. Record the reason at each retained operation. A test failure never selects a second lowering.

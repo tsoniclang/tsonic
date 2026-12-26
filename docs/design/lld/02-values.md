@@ -467,3 +467,11 @@ active retained payload directly into a fresh value. For a copy or
 materialization of a loan, start with one empty result, fill its selected
 field and set the tag after the field is ready. A move-only arm
 cannot be copied and the scalar path needs no field operations.
+
+## Storage and bounds
+
+Keep the full unsigned count in list, slice and text storage. Use Span<T> or ReadOnlySpan<T> for a synchronous, contiguous, layout-compatible range whose length fits Int32. A view ends before the underlying address can move or be released. Where an existing traversal admits chunks, advance by the consumed count without splitting a scalar or changing the order of effects. A retained range, an address that crosses suspension and an unmanaged field cannot contain a span or managed reference.
+
+Use the actual inline carrier for constant extents. Index the carrier directly where its concrete type, address stability and C# escape scope permit this. Do not copy a readonly receiver to obtain a mutable reference. Zero extent, a generic storage parameter and wide backing retain their representations. Use no allocator, pool, boxing or pin to manufacture a temporary local reference.
+
+A Core Bound is evaluated at its source site, with the original unsigned index and logical count. There is one observable check. Failure throws Fault(Messages.Bounds) at that site before any later effect. An access proved in range or dominated by that bound consumes the proof. Preserve the two endpoint checks and reversed-range failure for subranges. Use a platform check alone only when it yields that failure with the same location, recovery and cost. When an explicit guard and indexed operation are adjacent, use the checked indexer if optimized code has one range branch on both supported compilation paths. Otherwise keep the proof and the minimal unchecked access. Never catch an exception from an index expression, callback or right-hand side as a bounds failure.

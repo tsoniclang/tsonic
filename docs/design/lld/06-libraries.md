@@ -598,3 +598,7 @@ owners transfers each element into the checked list policy. On failure
 release the imported prefix and dispose the unclaimed suffix. A nullable
 string callback argument uses a nullable CLR string. Keep its imported
 text alive through invocation and pass the checked tag or the absent loan.
+
+## Native address lifetime
+
+Pin onlyfor the synchronous operation that consumes the address. Keep the exact native calling convention, width, alignment, signed length limits, callback lifetime and keepalive. Check buffer lengths and overflow before crossing the ABI. Preserve all cleanup and writebacks on success and failure. A function pointer passed with an element policy keeps its typed ABI. Dynamic code generation, managed delegate substitution and copied storage are not substitutes for a static NativeAOT entry point.
