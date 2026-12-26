@@ -1,10 +1,12 @@
-import { CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    text: boolean;
+    literals: Map<uint32, string>;
     collections: boolean;
     numbers: boolean;
     faults: boolean;
@@ -13,6 +15,8 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.text = false;
+        this.literals = new Map<uint32, string>();
         this.collections = false;
         this.numbers = false;
         this.faults = false;
@@ -22,6 +26,7 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword === "Text") this.text = true;
         if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
         if (type.block || type.view) this.collections = true;
@@ -30,10 +35,16 @@ export class Runtime {
     }
 
     private operand(this: mut<Runtime>, item: Operand): void {
+        if (is<TextLiteral>(item)) {
+            this.text = true;
+            this.literals.set(item.id, item.value);
+        }
         if (is<Literal>(item)) this.type(item.type);
     }
 
     private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<TextLiteral>(value)) this.operand(value);
+        if (is<TextCall>(value)) this.text = true;
         if (is<CollectionCall>(value)) this.collections = true;
         if (is<Literal>(value)) this.type(value.type);
         if (is<NumericCall>(value) && value.method.name !== "Pow") this.numbers = true;
@@ -46,7 +57,7 @@ export class Runtime {
             if (value.exact) this.numbers = true;
             this.operand(value.value);
         }
-        if (is<Invoke>(value)) for (const input of value.arguments) this.operand(input);
+        if (is<Invoke>(value) || is<TextCall>(value) || is<CollectionCall>(value)) for (const input of value.arguments) this.operand(input);
     }
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {

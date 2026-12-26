@@ -4,7 +4,8 @@ import type { BodyRows } from "@core/bodies/body";
 import { wholeSlot } from "@core/bodies/fillers";
 import { test, widenValue } from "../values/union.js";
 import { Test } from "@core/operations/compute";
-import { Begin, Widen } from "@core/operations/build";
+import { joinText } from "../values/text.js";
+import { Join, Begin, Widen } from "@core/operations/build";
 import type { Operation } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
@@ -16,6 +17,7 @@ import { begin } from "./build.js";
 import { compute } from "./compute.js";
 
 export function transfer(program: Program, rows: BodyRows, row: Operation): Assign | null {
+    if (is<Join>(row)) return joinText(program, rows, row);
     if (is<Test>(row)) return test(program, rows, row);
     if (is<Widen>(row)) return widenValue(program, rows, row);
     if (is<Begin>(row)) return begin(program, row);
@@ -40,7 +42,10 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         const bind = !result.content.owned() && !program.types.kind(result.type).same(kindSlice);
         const install = !bind && storage(program, result.type);
         if (bind && !is<Reference>(value)) return null;
-        if (install && is<Reference>(value)) value.take = true;
+        if (install && is<Reference>(value)) {
+            value.retain = is<Copy>(row);
+            value.take = !value.retain;
+        }
         let assign = new Assign(row.result.position, move(value));
         assign.bind = bind;
         assign.install = install;

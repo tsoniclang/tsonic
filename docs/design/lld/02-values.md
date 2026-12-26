@@ -203,7 +203,12 @@ the view directly. No view owns or frees its backing block.
 
 ## 6. Text, positions and maps
 
-A text points to immutable, well-formed UTF-16 with a length. Count and
+A text points to immutable, well-formed UTF-16 with a length.
+Data0.cs holds static read-only values for reached literals. Literal
+storage lives for the process. Dynamic blocks use atomic counts. Transfer
+clears the old owner, copying keeps the block, and a last release frees it.
+A join consumes its already evaluated inputs and may reuse a uniquely
+owned prefix with enough room. Grow geometrically for repeated extension. Count and
 advance whole scalars even across surrogate pairs. Compare scalar numbers,
 without normalization. Count bytes by strict UTF-8 encoding and characters
 by scalar iteration. `fromCode` and `fromBytes` return absence for invalid

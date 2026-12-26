@@ -5,7 +5,7 @@ export class Type implements ImplicitlyCopyable {
     block: boolean;
     view: boolean;
     smallElement: boolean;
-    storage(): boolean { return this.indirect || this.block; }
+    storage(): boolean { return this.indirect || this.block || this.keyword === "Text"; }
     indirect: boolean;
     address: boolean;
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }

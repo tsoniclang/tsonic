@@ -1,7 +1,11 @@
 import type { BodyRows } from "@core/bodies/body";
-import type { Unpack } from "@core/operations/parts";
-import { Member, Reference } from "../../tree/expression.js";
-import { Assign } from "../../tree/statement.js";
+import type { Program } from "@program/rows/program";
+import { Type } from "../../tree/type.js";
+import { sequenceType } from "../../layout/shape.js";
+import { armTag } from "../../layout/union.js";
+import type { UnpackList, Unpack } from "@core/operations/parts";
+import { OptionalElement, CollectionCall, Literal, Member, Reference } from "../../tree/expression.js";
+import { Assign, ReleaseValue } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
 export function unpack(rows: BodyRows, operation: Unpack, routine: mut<Routine>): void {
@@ -11,4 +15,52 @@ export function unpack(rows: BodyRows, operation: Unpack, routine: mut<Routine>)
         value.fields.add(new Member("f", i));
         routine.statements.add(new Assign(slot.position, move(value)));
     }
+}
+
+function range(destination: uint32, source: uint32, start: uint32, end: uint32, routine: mut<Routine>): void {
+    if (start >= end) return;
+    let append = new CollectionCall(destination, "", "Range");
+    append.arguments.add(new Reference(source));
+    append.arguments.add(new Literal(new Type("uint"), 0, start));
+    append.arguments.add(new Literal(new Type("uint"), 0, end));
+    routine.statements.add(new Assign(null, move(append)));
+}
+
+function clear(slot: uint32, routine: mut<Routine>): void {
+    routine.statements.add(new ReleaseValue(new Reference(slot), null, true));
+}
+
+export function unpackList(program: Program, rows: BodyRows, row: UnpackList, routine: mut<Routine>): boolean {
+    const type = rows.slots.at(row.value).type;
+    const form = sequenceType(program, type);
+    if (form === null || !form.block) return false;
+    const slot = row.value.position;
+    const count = row.count;
+    const skipped = row.others.skipped;
+    const tail = row.others.tail;
+    if (count !== null) routine.statements.add(new Assign(count.position, new CollectionCall(slot, "", "Count")));
+    if (skipped !== null) clear(skipped.position, routine);
+    const element = program.types.argument(type, 0);
+    let start: uint32 = 0;
+    for (let i: uint32 = 0; i < row.named.count; i += 1) {
+        const named = rows.elements.at(rows.pool.at(row.named, i));
+        if (skipped !== null) range(skipped.position, slot, start, named.position, routine);
+        start = named.position + 1;
+        const target = named.slot.position;
+        if (count === null || rows.slots.at(named.slot).type.same(element)) {
+            let at = new CollectionCall(slot, "", "At");
+            at.arguments.add(new Literal(new Type("uint"), 0, named.position));
+            routine.statements.add(new Assign(target, move(at)));
+        } else {
+            const result = routine.slots[target].type;
+            routine.statements.add(new Assign(target, new OptionalElement(slot, named.position, result, armTag(program, element))));
+        }
+    }
+    if (skipped !== null) range(skipped.position, slot, start, tail === null ? 4294967295 : row.width, routine);
+    if (tail !== null) {
+        clear(tail.position, routine);
+        range(tail.position, slot, row.width, 4294967295, routine);
+    }
+    clear(slot, routine);
+    return true;
 }

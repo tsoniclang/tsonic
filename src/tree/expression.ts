@@ -18,7 +18,8 @@ export class Reference {
     fields: Member[];
     address: boolean;
     take: boolean;
-    constructor(slot: uint32) { this.slot = slot; this.fields = []; this.address = false; this.take = false; }
+    retain: boolean;
+    constructor(slot: uint32) { this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
 }
 
 export class Literal implements ImplicitlyCopyable {
@@ -33,13 +34,14 @@ export class Literal implements ImplicitlyCopyable {
     }
 }
 
-export type Operand = Reference | Literal | Aggregate;
+export type Operand = TextLiteral | Reference | Literal | Aggregate;
 
 export class Binary {
     readonly left: Operand;
     readonly operator: string;
     readonly right: Operand;
     readonly cast: Type | null;
+    text: boolean;
     exact: boolean;
 
     constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
@@ -48,6 +50,7 @@ export class Binary {
         this.right = move(right);
         this.cast = cast;
         this.exact = false;
+        this.text = false;
     }
 }
 
@@ -78,7 +81,7 @@ export class Allocate implements ImplicitlyCopyable {
     constructor(type: Type) { this.type = type; }
 }
 
-export type Expression = CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -156,6 +159,38 @@ export class CollectionCall {
     constructor(slot: uint32 | null, owner: string, method: string) {
         this.slot = slot;
         this.owner = owner;
+        this.method = method;
+        this.arguments = [];
+    }
+}
+
+// A Pop removes one item only on the present branch. A named element reads its position.
+export class OptionalElement implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly index: uint32 | null;
+    readonly type: Type;
+    readonly tag: uint32;
+    constructor(source: uint32, index: uint32 | null, type: Type, tag: uint32) {
+        this.source = source;
+        this.index = index;
+        this.type = type;
+        this.tag = tag;
+    }
+}
+
+export class TextLiteral implements ImplicitlyCopyable {
+    readonly id: uint32;
+    readonly value: string;
+    constructor(id: uint32, value: string) {
+        this.id = id;
+        this.value = value;
+    }
+}
+
+export class TextCall {
+    readonly method: string;
+    arguments: Operand[];
+    constructor(method: string) {
         this.method = method;
         this.arguments = [];
     }

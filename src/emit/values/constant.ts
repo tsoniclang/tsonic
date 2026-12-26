@@ -1,15 +1,16 @@
 import type { BodyRows } from "@core/bodies/body";
 import { armTag, tagged } from "../../layout/union.js";
-import { AbsentConstant, AggregateConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
+import { TextConstant, AbsentConstant, AggregateConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import { FieldStep, type Place } from "@core/storage/place";
 import type { Program } from "@program/rows/program";
 import { ownStruct } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { Aggregate, Literal, type Operand } from "../../tree/expression.js";
+import { TextLiteral, Aggregate, Literal, type Operand } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 
 export function constantOperand(program: Program, id: ConstantId): Operand | null {
     const row = program.rows.constants.at(id);
+    if (is<TextConstant>(row)) return new TextLiteral(id.position, row.value);
     if (is<AbsentConstant>(row)) return new Literal(new Type("byte"), 0, 0);
     if (is<ScalarConstant>(row)) {
         const type = plainType(row.value.kind);

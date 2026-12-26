@@ -92,5 +92,30 @@ internal unsafe struct ListBlock<T> where T : unmanaged
         count = size;
     }
 
+    internal void DiscardLast()
+    {
+        if (count != 0) --count;
+    }
+
+    internal void Range(in ListBlock<T> source, uint first, uint end)
+    {
+        uint limit = Math.Min(end, source.count);
+        if (first < limit) Append(0, source.Part(first, limit));
+    }
+
+    internal void Append(uint remaining, Slice<T> source)
+    {
+        ulong needed = (ulong)count + source.Count() + remaining;
+        if (needed > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        Reserve((uint)needed);
+        for (uint i = 0; i < source.Count(); ++i) data[count++] = source.At(i);
+    }
+
+    internal void AppendOwned(uint remaining, ListBlock<T> source)
+    {
+        try { Append(remaining, source.Part()); }
+        finally { source.End(); }
+    }
+
     internal void Clear() => count = 0;
 }

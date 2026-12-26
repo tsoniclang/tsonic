@@ -9,7 +9,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { blockKind, sequenceType, plainType } from "./shape.js";
+import { nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -25,7 +25,7 @@ export class Layout {
             if (row.form.reference) own.replace(row.type.position, 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            if (blockKind(program.types.kind(new Id<TypeRow>(i)))) own.replace(i, 1);
+            if (nativeBlock(program.types.kind(new Id<TypeRow>(i)))) own.replace(i, 1);
         }
         this.releasing = new Releasing(program, new BodyList(program), own);
         this.done = new Set<uint32>();
@@ -65,7 +65,7 @@ export class Layout {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
-            if (part === null || part.block || part.view || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
+            if (part === null || part.block || part.keyword === "Text" || part.view || part.keyword === "Fault" || (field.content.owned() && part.indirect)) return false;
         }
         return true;
     }

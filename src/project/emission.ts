@@ -1,5 +1,6 @@
 import { runtimeFiles } from "../runtime/files.js";
 import { Runtime } from "../runtime/catalog.js";
+import { textData } from "../printer/words.js";
 import { messages } from "./messages.js";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -53,6 +54,7 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     let used = new Runtime();
     used.include(tree, types);
     let project = new CSharpProject(runtimeFiles(used));
+    if (used.literals.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals)));
     if (used.numbers || used.collections) project.files.add(messages());
     project.files.add(startModule(main.position));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));

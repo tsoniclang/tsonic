@@ -165,3 +165,36 @@ test("list mutation and lending use the same storage", () => {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("a copied text keeps its prefix as another owner grows", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp text "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    let value = "𐀀" + "β";
+    const old = value;
+    value += "tail";
+    while (value.characterCount !== 6 || old.byteCount !== 6 || !value.endsWith("tail") || old === value) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});
+
+test("spread, pop, skipped elements and a short rest", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp rest "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    const source: int32[] = [1, 2];
+    let values: int32[] = [...source, 3];
+    const last = values.pop();
+    const [first, , third, ...tail] = move(values);
+    while (source.count !== 2 || last !== 3 || first !== 1 || third !== null || tail.count !== 0) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

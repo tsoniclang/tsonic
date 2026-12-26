@@ -119,7 +119,7 @@ this list against the checkout in both directions.
           pattern.ts (not written yet)
           place.ts
           shared.ts
-          text.ts (not written yet)
+          text.ts
           union.ts
           unknown.ts (not written yet)
           view.ts (not written yet)
@@ -198,7 +198,7 @@ this list against the checkout in both directions.
           Object.cs
           Pending.cs (not written yet)
           Root.cs (not written yet)
-          TextBlock.cs (not written yet)
+          TextBlock.cs
         text/
           Case.cs (not written yet)
           Encoding.cs (not written yet)
@@ -210,8 +210,8 @@ this list against the checkout in both directions.
           PatternSearch.cs (not written yet)
           PatternSteps.cs (not written yet)
           Position.cs (not written yet)
-          Search.cs (not written yet)
-          Text.cs (not written yet)
+          Search.cs
+          Text.cs
           Unicode.cs (not written yet)
       selection/
         arguments.ts (not written yet)

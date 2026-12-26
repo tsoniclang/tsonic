@@ -18,3 +18,10 @@ export function quoted(value: string): string {
     }
     return "\"" + parts.join("") + "\"";
 }
+
+export function textData(literals: Map<uint32, string>): string {
+    let lines: string[] = ["namespace Tsonic.Generated;", "internal static class Data", "{"];
+    for (const entry of literals) lines.add(`    internal static readonly Text S${entry.key} = Text.Literal(${quoted(entry.value)});`);
+    lines.add("}");
+    return lines.join("\n") + "\n";
+}

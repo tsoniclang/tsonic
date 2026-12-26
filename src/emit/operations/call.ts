@@ -1,3 +1,4 @@
+import { textCall } from "../values/text.js";
 import { listCall } from "./list.js";
 import { kindSlice } from "@types/domains/domains";
 import { storage } from "../../layout/shape.js";
@@ -16,7 +17,11 @@ import { whole } from "../slots/operand.js";
 export function call(program: Program, rows: BodyRows, operation: Call): Assign | null {
     const target = operation.target;
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return createError(program, rows, operation);
-    if (is<BuiltInTarget>(target)) return listCall(program, rows, operation, target.operation);
+    if (is<BuiltInTarget>(target)) {
+        const text = textCall(program, rows, operation, target.operation);
+        if (text !== null) return move(text);
+        return listCall(program, rows, operation, target.operation);
+    }
     if (!is<Id<InstanceKey>>(target)) return null;
     const signature = program.rows.instances.at(target).signature;
     let invoke = new Invoke(target.position);

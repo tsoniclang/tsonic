@@ -1,9 +1,10 @@
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
+    if (is<TextLiteral>(value)) return `Data.S${value.id}`;
     if (is<Aggregate>(value)) {
         const tag = value.tag;
         if (tag !== null) return tagged(value.type, tag, operand(value.items[0]));
@@ -23,10 +24,21 @@ export function operand(value: Operand): string {
         const position = member.position;
         if (position !== null) name += `${position}`;
     }
+    if (value.retain) return name + ".Copy()";
     return value.take ? name + ".Take()" : name;
 }
 
 export function expression(value: Expression): string {
+    if (is<TextLiteral>(value)) return operand(value);
+    if (is<TextCall>(value)) return textExpression(value);
+    if (is<OptionalElement>(value)) {
+        const source = `v${value.source}`;
+        const index = value.index;
+        const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
+        const name = index === null ? "Remove" : "At";
+        const present = tagged(value.type, value.tag, `${source}.${name}(${at})`);
+        return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
+    }
     if (is<CollectionCall>(value)) {
         const slot = value.slot;
         const receiver = slot === null ? value.owner : `v${slot}`;
@@ -45,40 +57,12 @@ export function expression(value: Expression): string {
     if (is<Allocate>(value)) return `Owner<${value.type.keyword}>.Create()`;
     if (is<Failure>(value)) return `new Fault(${quoted(value.message)})`;
     if (is<NumericCall>(value)) return numericCall(value);
-    if (is<Cast>(value)) {
-        const name = value.type.keyword;
-        const inner = operand(value.value);
-        const via = value.via;
-        const source = via === "" ? inner : `(${via})(${inner})`;
-        if (value.type.small()) {
-            const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
-            return rounded(value.type, argument);
-        }
-        let input = value.exact ? "Number.Read(" + source + ")" : source;
-        if (value.symbol === "-" && name === "ulong") input = "0UL - " + input;
-        else input = value.symbol + input;
-        const mode = value.exact ? "checked" : "unchecked";
-        return `${mode}((${name})(${input}))`;
-    }
+    if (is<Cast>(value)) return castExpression(value);
     if (is<DefaultValue>(value)) return "default";
     if (is<Reference>(value)) return operand(value);
     if (is<Literal>(value)) return numberText(value);
     if (is<Negated>(value)) return "!" + operand(value.value);
-    if (is<Binary>(value)) {
-        const first = operand(value.left);
-        if (value.operator === "same" || value.operator === "different") {
-            const prefix = value.operator === "same" ? "" : "!";
-            return `${prefix}${first}.Same(${operand(value.right)})`;
-        }
-        const left = value.exact ? "Number.Read(" + first + ")" : first;
-        const inner = `(${left} ${value.operator} ${operand(value.right)})`;
-        const cast = value.cast;
-        if (cast !== null && cast.small()) {
-            return rounded(cast, `(double)(${first}) ${value.operator} (double)(${operand(value.right)})`);
-        }
-        const mode = value.exact ? "checked" : "unchecked";
-        return cast === null ? inner : `${mode}((${cast.keyword})${inner})`;
-    }
+    if (is<Binary>(value)) return binaryExpression(value);
     if (is<Invoke>(value)) {
         let args: string[] = [];
         for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
@@ -128,4 +112,44 @@ function widening(row: Widening): string {
     }
     arms.add("_ => throw new global::System.Diagnostics.UnreachableException()");
     return `(${source}.Tag switch { ${arms.join(", ")} })`;
+}
+
+function textExpression(call: TextCall): string {
+    let parts: string[] = [];
+    for (const argument of call.arguments) parts.add(operand(argument));
+    const inputs = parts.join(", ");
+    return call.method === "Concat" ? `Text.Concat([${inputs}])` : `Text.${call.method}(${inputs})`;
+}
+
+function castExpression(value: Cast): string {
+    const name = value.type.keyword;
+    const inner = operand(value.value);
+    const via = value.via;
+    const source = via === "" ? inner : `(${via})(${inner})`;
+    if (value.type.small()) {
+        const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
+        return rounded(value.type, argument);
+    }
+    let input = value.exact ? "Number.Read(" + source + ")" : source;
+    if (value.symbol === "-" && name === "ulong") input = "0UL - " + input;
+    else input = value.symbol + input;
+    const mode = value.exact ? "checked" : "unchecked";
+    return `${mode}((${name})(${input}))`;
+}
+
+function binaryExpression(value: Binary): string {
+    const first = operand(value.left);
+    if (value.text) return `(Text.Compare(${first}, ${operand(value.right)}) ${value.operator} 0)`;
+    if (value.operator === "same" || value.operator === "different") {
+        const prefix = value.operator === "same" ? "" : "!";
+        return `${prefix}${first}.Same(${operand(value.right)})`;
+    }
+    const left = value.exact ? "Number.Read(" + first + ")" : first;
+    const inner = `(${left} ${value.operator} ${operand(value.right)})`;
+    const cast = value.cast;
+    if (cast !== null && cast.small()) {
+        return rounded(cast, `(double)(${first}) ${value.operator} (double)(${operand(value.right)})`);
+    }
+    const mode = value.exact ? "checked" : "unchecked";
+    return cast === null ? inner : `${mode}((${cast.keyword})${inner})`;
 }

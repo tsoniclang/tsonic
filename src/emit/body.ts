@@ -17,8 +17,8 @@ import type { Routine } from "../tree/routine.js";
 import { Try, Catch, Guard, Finalize, Raise, Unreachable, Else, End, If, Jump, Label, Line } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
-import { Unpack } from "@core/operations/parts";
-import { unpack } from "./operations/parts.js";
+import { UnpackList, Unpack } from "@core/operations/parts";
+import { unpackList, unpack } from "./operations/parts.js";
 import type { ScopeId } from "@core/storage/marks";
 import { wayCompleted, wayLeft, wayYes, wayNo, wayFailed } from "@core/bodies/edge";
 import type { Frame } from "./frame/frame.js";
@@ -98,6 +98,10 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         return unsupported("CSHARP", "slice split", siteOf(program, row.origin));
     }
     if (is<Bound>(operation) && !operation.fails) return null;
+    if (is<UnpackList>(operation)) {
+        if (unpackList(program, rows, operation, routine)) return null;
+        return unsupported("CSHARP", "list pattern", siteOf(program, row.origin));
+    }
     if (is<Unpack>(operation)) {
         unpack(rows, operation, routine);
         return null;

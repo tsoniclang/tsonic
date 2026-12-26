@@ -5,16 +5,20 @@ import type { Bound } from "@core/operations/compute";
 import type { Split } from "@core/operations/split";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
-import { type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange,
+import { type BuiltIn, builtAppend, builtAppendOwned, builtPop, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange,
     builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import { sequenceType } from "../../layout/shape.js";
-import { CollectionCall, Literal } from "../../tree/expression.js";
+import { armTag } from "../../layout/union.js";
+import { CollectionCall, Literal, OptionalElement, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { operand, whole } from "../slots/operand.js";
 
 function method(built: BuiltIn): string | null {
+    if (built.same(builtAppend)) return "Append";
+    if (built.same(builtAppendOwned)) return "AppendOwned";
+    if (built.same(builtPop)) return "Pop";
     if (built.same(builtCount)) return "Count";
     if (built.same(builtAdd)) return "Add";
     if (built.same(builtClear)) return "Clear";
@@ -32,10 +36,18 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
     if (name === null || row.inputs.count === 0) return null;
     const source = rows.taken.at(rows.pool.at(row.inputs, 0));
     if (!is<Id<Slot>>(source) || sequenceType(program, rows.slots.at(source).type) === null) return null;
+    if (built.same(builtPop)) {
+        const slot = row.result;
+        if (slot === null) return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
+        const element = program.types.argument(rows.slots.at(source).type, 0);
+        const result = new Type(`T${rows.slots.at(slot).type.position}`);
+        return new Assign(slot.position, new OptionalElement(source.position, null, result, armTag(program, element)));
+    }
     let call = new CollectionCall(source.position, "", name);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
-        const value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
+        let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
         if (value === null) return null;
+        if (i === 2 && built.same(builtAppendOwned) && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));
     }
     const result = row.result;
