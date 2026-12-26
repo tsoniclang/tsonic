@@ -91,8 +91,8 @@ Use a slice for a checked view with a tracked origin.
 
 ```ts
 export interface Allocator<T extends Plain> {
-    allocate(this: mut<this>, count: uint32): Pointer<T>;
-    release(this: mut<this>, first: Pointer<T>, count: uint32): void;
+    allocate(count: uint32): Pointer<T>;
+    release(first: Pointer<T>, count: uint32): void;
 }
 ```
 
@@ -108,12 +108,13 @@ ignores release can supply the method without any condition. The
 rules for suppliers and calls belong to [part 14](14-descriptions.md).
 
 `Heap<T>` is the system heap. `AllocatedList<T, A>` and
-`AllocatedBox<T, A>` take an owned `A extends Allocator<T>` at
-construction. Acknowledge that it meets this contract, including its
-release behavior. A failed allocation cannot invalidate an existing
+`AllocatedBox<T, A>` take a reading loan of `A extends Allocator<T>`
+at construction. Their `borrow<A, allocator>` fields keep that loan
+through the last release. Several containers can use one allocator.
+Acknowledge that it meets this contract, including its release behavior. A failed allocation cannot invalidate an existing
 block. Releasing a valid block must work once. No user code runs
 between a successful allocation and installing the block. Only the
-two owning containers store an allocator. Ordinary lists and classes
+two owning containers store a loan of an allocator. Ordinary lists and classes
 keep their usual representation.
 
 The list starts empty. `reserve(n)` grows to at least n. `add(value)`
@@ -124,8 +125,13 @@ and release the old allocation with its original capacity. A loan from
 owner. It prevents growth or destruction while in use. The box owns
 one initialized element including a value of a plain class. Its
 `read` and `write` operate on that element. Each owner releases its
-final allocation once before releasing the allocator. No closure or
-per-block dispatch table is required.
+final allocation once before ending the loan. No closure or per-block
+dispatch table is required.
+
+An arena can put its position behind a `Pointer<uint32>` in the same block
+as the elements. The arena author establishes that updates never overlap.
+A raw pointer prevents sending the arena or sharing it across threads.
+The client and the direct comparison interleave two lists in one arena.
 
 ## 5. Files and checks
 
