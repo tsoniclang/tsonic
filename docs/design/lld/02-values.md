@@ -66,6 +66,11 @@ including cells with a release policy. Start empty arrays without a seed.
 The zero tag denotes null. For a nested zero array, fill with independent
 copies of its seed and end the seed once. A sparse replacement ends the
 displaced value and installs the new claim without copying it.
+
+For list construction and growth, fill only the added range. The exact
+`PlainItems<T>` policy permits Span.Fill in windows of at most Int32.MaxValue
+elements. Other policies copy each seed in order, even if release is empty.
+Shrinking uses the existing reverse release order.
 A lent constant can supply a result that outlives the call. Collect its id
 from the lowered references after method emission, deduplicate with module
 constants and give it one permanent native cell. Handle a closed union by

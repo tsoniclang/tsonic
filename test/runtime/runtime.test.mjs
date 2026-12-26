@@ -42,6 +42,13 @@ test("reserve preserves items and exchange checks both indexes before mutation",
     run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
+readonly struct Counting : Items<int>
+{
+    internal static int Copies;
+    public static bool Releases => false;
+    public static int Copy(int x) { ++Copies; return x; }
+    public static void End(ref int value) {}
+}
 class Probe
 {
     static void Main()
@@ -64,6 +71,14 @@ class Probe
         list.Part(1).At(0) = 6;
         if (list.Remove(1) != 6) throw new Exception();
         list.Resize(10, 8);
+        list.Resize(3, 42);
+        list.Resize(10, 8);
+        for (uint i = 1; i < 10; ++i) if (list.At(i) != 8) throw new Exception("suffix");
+        var counted = ListBlock<int, Counting>.Filled(2, 1);
+        counted.Resize(5, 4);
+        counted.Resize(1, 0);
+        if (Counting.Copies != 5 || counted.At(0) != 1) throw new Exception("copy policy");
+        counted.End();
         var moved = list.Take();
         list.End();
         if (list.HasStorage || !moved.HasStorage) throw new Exception();

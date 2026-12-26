@@ -63,7 +63,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         var result = Create(size);
         try
         {
-            unsafe { for (uint i = 0; i < size; ++i) result.data[i] = Policy.Copy(seed); }
+            result.Fill(0, size, seed);
             return result;
         }
         finally { Policy.End(ref seed); }
@@ -205,8 +205,26 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     {
         Reserve(size);
         if (count > size) Trim(size);
-        unsafe { for (uint i = count; i < size; ++i) data[i] = Policy.Copy(value); }
+        Fill(count, size, value);
         count = size;
+    }
+
+    private readonly void Fill(uint first, uint limit, T value)
+    {
+        if (typeof(Policy) != typeof(PlainItems<T>))
+        {
+            unsafe { for (uint i = first; i < limit; ++i) data[i] = Policy.Copy(value); }
+            return;
+        }
+        // Reserve or Create covers the whole range, including the uninitialized suffix.
+        while (first < limit)
+        {
+            int length = (int)Math.Min(limit - first, int.MaxValue);
+            Span<T> window;
+            unsafe { window = new Span<T>(data + first, length); }
+            window.Fill(value);
+            first += (uint)length;
+        }
     }
 
     // The pending release keeps the allocation live until this slot ends.
