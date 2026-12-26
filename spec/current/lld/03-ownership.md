@@ -190,7 +190,7 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | one is `Empty` | the fields that can be there, in reverse order of arrival. No hook. |
 | all can be there, some are `Maybe` | `Either` with the flag of the first such field in order of declaration; each side is decided again with this field `Full` or `Empty` |
 
-**Terminal methods.** The body of a `@finish` method has its receiver as an ordinary owned object. It cannot be moved as a whole (FINISH03, typing). On an edge out of the root scope the hook does not run and the object itself owes nothing: its fields are released one by one, in reverse order of declaration. A field that must be finished has to be `Empty` there, otherwise it is FINISH02. Every other field that can be missing is a hole as usual, so it is MOVE02. This is the behaviour of 0.2.0.
+**Terminal methods.** The body of a `@finish` method has its receiver as an ordinary owned object. It cannot be moved as a whole (FINISH03, typing). On an edge out of the root scope the hook does not run and the object itself owes nothing: its fields are released one by one, in reverse order of declaration. A field that must be finished has to be `Empty` there, otherwise it is FINISH02. Both the effect walk and the ownership check use the declared finish duty of an owned field, so moving a finish arm of a union leaves the other arms subject to release and any error from that release reaches the caller. Every other field that can be missing is a hole as usual, so it is MOVE02. This is the behaviour of 0.2.0.
 
 **Where a finding is.**
 

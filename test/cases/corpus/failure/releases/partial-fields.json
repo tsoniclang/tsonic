@@ -61,5 +61,43 @@
         }
       ]
     }
+,
+    {
+      "rule": "Finishing one arm leaves a failing release on the other arm visible to the caller",
+      "cases": [
+        {
+          "name": "failure-after-a-conditional-finish",
+          "boundary": true,
+          "source": [
+            "import { started } from \"./boundary\";",
+            "function* pending(): Sequence<int32> { try { yield 1; } finally { throw new Error(\"closed\"); } }",
+            "class File { @finish close(this: owned<File>): void {} }",
+            "class Reader { @drop end(this: mut<Reader>): void { const items = started(pending()); } }",
+            "class Holder {",
+            "    value: File | Reader | null;",
+            "    constructor(which: int32) {",
+            "        if (which === 0) this.value = null;",
+            "        else if (which === 1) this.value = new File();",
+            "        else this.value = new Reader();",
+            "    }",
+            "    @finish end(this: owned<Holder>): void { if (is<File>(this.value)) move(this.value).close(); }",
+            "}",
+            "export function run(which: int32): int32 {",
+            "    let n: int32 = 0;",
+            "    try { const h = new Holder(which); move(h).end(); n = 88; }",
+            "    catch { n = 99; }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 88 },
+            { "call": "run", "with": [1], "gives": 88 },
+            { "call": "run", "with": [2], "gives": 99, "evaluation": "CONST03" }
+          ]
+        }
+      ]
+    }
   ]
 }

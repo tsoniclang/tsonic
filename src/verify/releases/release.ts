@@ -242,7 +242,7 @@ function ending(records: mut<Records>, held: Holdings, object: SubjectId, call: 
     let list = new IdList<ListRow>();
     for (let position = records.subjects.fieldCount(object); position > 0; position -= 1) {
         const field = records.subjects.field(object, position - 1);
-        const finished = records.subjects.duty(field).same(dutyFinish);
+        const finished = records.subjects.finishes(field);
         if (finished || whole(stateOf(records.subjects, held, field))) list.append(owner(records, held, field, call));
         else lost(records, field, call);
     }
