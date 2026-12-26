@@ -41,7 +41,23 @@ export class OutputSlot implements ImplicitlyCopyable {
     }
 }
 
+// The shape of a delegate returned by a provider. Its inputs cross
+// from Tsonic into CLR, in the same direction as an external call.
+export class DelegateCall {
+    readonly id: uint32;
+    readonly type: string;
+    readonly result: Transport;
+    inputs: Transport[];
+    constructor(id: uint32, type: string, result: Transport) {
+        this.id = id;
+        this.type = type;
+        this.result = result;
+        this.inputs = [];
+    }
+}
+
 export class Adapter {
+    delegates: DelegateCall[];
     outputs: OutputSlot[];
     readonly id: uint32;
     readonly name: string;
@@ -61,6 +77,7 @@ export class Adapter {
         this.exclusive = false;
         this.elementPolicy = "";
         this.outputs = [];
+        this.delegates = [];
         this.inputs = [];
         this.values = [];
     }

@@ -121,6 +121,12 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
     const name = slot === null ? `D${row.id}` : `I${row.id}_${slot}`;
     lines.add(`    private static ${output} ${name}(${parameters.join(", ")})`);
     lines.add("    {");
+    if (row.managed) {
+        const tail = args.count === 0 ? "" : ", " + args.join(", ");
+        const invoke = `InvokeDelegate${row.id}(target${tail});`;
+        const action = output === "void" ? invoke + " return;" : "return " + invoke;
+        lines.add(`        if (target.Key == Binding.DelegateTag) { ${action} }`);
+    }
     const single = row.targets.count + row.adapters.count === 1;
     if (!single) {
         lines.add("        switch (target.Key)");

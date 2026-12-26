@@ -24,6 +24,7 @@ export class Dispatch {
     targets: uint32[];
     adapters: uint32[];
     environments: Set<uint32>;
+    managed: boolean;
 
     constructor(id: uint32, result: Type) {
         this.slot = null;
@@ -34,6 +35,7 @@ export class Dispatch {
         this.targets = [];
         this.adapters = [];
         this.environments = new Set<uint32>();
+        this.managed = false;
     }
 }
 

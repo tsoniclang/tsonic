@@ -32,7 +32,7 @@ export function adapter(api) {
         for (const id of api.externalIds(program)) {
             if (!id.startsWith("boundary#") && id !== "turn#later") continue;
             const name = id.split("#")[1].split("(")[0].split(".").at(-1);
-            api.supplySource(program, options, id, "CaseProvider", name);
+            api.supplySerialSource(program, options, id, "CaseProvider", name);
         }
         for (const position of positions) api.selectEntry(options, position);
         return api.emitCSharp(program, options);

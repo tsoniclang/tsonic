@@ -239,6 +239,7 @@ this list against the checkout in both directions.
           TextItems.cs
           Unicode.cs
       selection/
+        delegate.ts
         publication.ts
         attributes.ts
         properties.ts

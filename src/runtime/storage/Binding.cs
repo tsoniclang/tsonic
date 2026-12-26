@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
@@ -6,6 +7,7 @@ namespace Tsonic.Generated;
 internal unsafe struct Binding : PendingAction
 {
     internal const ulong NativeTag = 1UL << 32;
+    internal const ulong DelegateTag = 2UL << 32;
     internal readonly ulong Key;
     internal readonly uint Target => (uint)Key;
     internal uint Length;
@@ -21,6 +23,35 @@ internal unsafe struct Binding : PendingAction
     internal Binding(uint target) { Key = target; }
     private Binding(ulong key) { Key = key; }
     internal static Binding Native(uint external) => new(NativeTag | external);
+
+    // An owned delegate whose target implements IDisposable transfers
+    // disposal to the binding. The handle is not an address into the GC heap.
+    internal static Binding Import(System.Delegate function)
+    {
+        System.ArgumentNullException.ThrowIfNull(function);
+        if (function.Target is CallbackOwner owner && function.GetInvocationList().Length == 1)
+            return owner.Transfer();
+        var handle = GCHandle.Alloc(function);
+        try
+        {
+            var value = Allocation.Create<GCHandle>(1);
+            *value = handle;
+            return new Binding(DelegateTag) { payload = value, finish = &ReleaseDelegate, allocated = true };
+        }
+        catch { handle.Free(); throw; }
+    }
+
+    internal readonly T Function<T>() where T : System.Delegate => (T)Data<GCHandle>().Target!;
+
+    private static void ReleaseDelegate(ref Pending pending)
+    {
+        ref var handle = ref pending.Data<GCHandle>();
+        var function = (System.Delegate)handle.Target!;
+        handle.Free();
+        pending.Pop();
+        try { (function.Target as System.IDisposable)?.Dispose(); }
+        catch (Fault error) { pending.Error = error; }
+    }
     internal readonly ref T Data<T>() where T : unmanaged => ref *(T*)payload;
 
     internal static Binding Borrow<T>(uint delivery, in T value) where T : unmanaged =>
@@ -125,6 +156,14 @@ internal abstract class CallbackOwner(Binding value, bool owns) : System.IDispos
     {
         if (thread != System.Environment.CurrentManagedThreadId)
             throw new System.InvalidOperationException("Callback requires the program thread");
+    }
+    internal Binding Transfer()
+    {
+        CheckThread();
+        if (!owns || detached || active != 0)
+            throw new System.InvalidOperationException("Callback cannot transfer its binding");
+        detached = true;
+        return binding.Take();
     }
     protected void Enter()
     {

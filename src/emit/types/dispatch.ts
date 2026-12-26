@@ -58,13 +58,40 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
             tree.dispatches.add(move(row));
         }
     }
-    for (const adapter of tree.adapters) for (const input of adapter.inputs) {
-        const id = input.callback;
-        if (id === null || !done.add(`D${id}`)) continue;
+    return providers(program, layout, choices, tree, done);
+}
+
+function providers(program: Program, layout: mut<Layout>, choices: Alternatives, tree: mut<Tree>, done: mut<Set<string>>): Refusal | null {
+    let ids = new Set<uint32>();
+    let imported = new Set<uint32>();
+    for (const adapter of tree.adapters) {
+        for (const input of adapter.inputs) {
+            const id = input.callback;
+            if (id === null) continue;
+            if (input.conversion !== "Method") ids.add(id);
+            else if (done.add(`I${id}_0`)) {
+                const method = delivery(program, layout, choices, id, 0);
+                if (method === null) return unsupported("CSHARP", "callback delivery", null);
+                tree.dispatches.add(move(method));
+            }
+        }
+        for (const delegate of adapter.delegates) {
+            imported.add(delegate.id);
+            for (const input of delegate.inputs) {
+                const id = input.callback;
+                if (id !== null) ids.add(id);
+            }
+        }
+    }
+    for (const id of ids) {
+        if (!done.add(`D${id}`)) continue;
         let call = signature(program, layout, id);
         if (call === null) return unsupported("CSHARP", "callback signature", null);
         alternatives(program, choices, call, id);
         tree.dispatches.add(move(call));
+    }
+    for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
+        if (tree.dispatches[i].slot === null && imported.has(tree.dispatches[i].id)) tree.dispatches[i].managed = true;
     }
     return null;
 }

@@ -44,5 +44,7 @@ export function inlineCount(program: Program, type: TypeId): uint32 | null {
 export function ownStruct(program: Program, type: TypeId): boolean {
     const layout = program.rows.classLayout(type);
     if (layout === null) return program.rows.recordLayout(type) !== null;
+    const category = layout.form.category;
+    if (category !== null && category.called("value") && layout.fields.count !== 0 && inlineCount(program, type) === null) return true;
     return layout.form.external === null && layout.form.category === null && !layout.form.device;
 }

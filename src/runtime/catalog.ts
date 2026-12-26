@@ -211,7 +211,7 @@ export class Runtime {
                 this.type(item.transport.scalar);
                 if (item.transport.scalar.keyword === "Text") this.boundary = true;
             }
-            if (row.result.type.runner !== "") {
+            if (row.result.type.runner !== "" && row.result.type.item === "") {
                 this.imports = true;
                 this.boundary = true;
             }

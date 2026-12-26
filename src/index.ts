@@ -34,13 +34,17 @@ export function externalIds(program: Program): string[] {
     return move(result);
 }
 
-export function supplySource(program: Program, options: mut<CSharpOptions>, key: string, owner: string, member: string): void {
+// This embedding contract requires callbacks on the current program
+// thread only. It is not evidence for any other file or assembly.
+export function supplySerialSource(program: Program, options: mut<CSharpOptions>, key: string, owner: string, member: string): void {
     const path = qualified(owner);
     if (path === null || !identifier(member)) invalidRange("Invalid source binding");
     for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
         const row = program.rows.externals.at(new Id<ExternalKey>(i));
         if (row.rules.id !== key) continue;
+        const index = options.names.suppliers.count;
         supply(options.names, row, path, owner + ".cs", member);
+        options.names.suppliers[index].serialCallbacks = true;
         return;
     }
     invalidRange("Unknown external ID");

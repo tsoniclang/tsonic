@@ -452,3 +452,9 @@ After binding by external ID, 75/90 boundary calls passed on the SDK.
 45/47 additional boundary sources compiled. The shared timer cases also
 passed after rebinding. The remaining 15 calls require more complete
 native callback, record, interface and sequence adapters.
+
+The next SDK group brought the boundary total to 88 of 90 passing.
+All 47 internal boundary sources compiled. Interface delivery, receiver
+text loans, native tuples, sequences and returned delegate calls ran.
+The two remaining callback records await a rerun after distinguishing
+automatic field cleanup from a user release hook.

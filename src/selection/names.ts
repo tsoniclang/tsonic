@@ -14,6 +14,7 @@ export class Supplier {
     access: string;
     instance: boolean;
     exclusive: boolean;
+    serialCallbacks: boolean;
     owner: string;
     omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
@@ -28,6 +29,7 @@ export class Supplier {
         this.access = "method";
         this.instance = false;
         this.exclusive = false;
+        this.serialCallbacks = false;
         this.owner = "";
         this.omitted = 0;
     }

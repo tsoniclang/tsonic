@@ -3,6 +3,7 @@ import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
     if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
+    if (input.conversion === "Enumerator") return `${name}.Publish()`;
     if (input.type.keyword === "BFloat") return `(float)(double)${name}`;
     if (input.conversion === "Descriptor") return name;
     const keyword = input.scalar.keyword;
@@ -22,6 +23,10 @@ export function converted(input: Transport, name: string): string {
 
 export function returned(output: Transport, call: string, fails: boolean): string {
     if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
+    if (output.conversion === "TextLoan") return `a0.Borrow(${call})`;
+    if (output.conversion === "DelegateRecord") return `new ${output.type.keyword} { f0 = Binding.Import(${call}.Item1) }`;
+    if (output.conversion === "Delegate") return `Binding.Import(${call})`;
+    if (output.conversion === "Enumerator") return `${output.type.keyword}.Import(${call})`;
     if (output.type.keyword === "BFloat") return `SmallFloat.ToBFloat((double)${call})`;
     if (output.conversion === "Descriptor") return call;
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
@@ -64,7 +69,22 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
     for (const input of row.inputs) if (transfer(input)) any = true;
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
+        if (input.conversion === "Fields") {
+            inputs.add(`ref fields${i}`);
+            continue;
+        }
         const callback = input.callback;
+        if (callback !== null && input.conversion === "Delegates") {
+            before.add(`var calls${i} = new ${input.native}[checked((int)a${i}.Count())];`);
+            before.add(`for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(a${i}.At(j).Take(), true).Invoke;`);
+            inputs.add(`calls${i}`);
+            continue;
+        }
+        if (callback !== null && input.conversion === "DelegateRecord") {
+            before.add(`using var cb${i} = new Callback${callback}(a${i}.f0.Take(), true);`);
+            inputs.add(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
+            continue;
+        }
         if (callback !== null) {
             const own = input.retained;
             const binding = own ? `a${i}.Take()` : `a${i}`;
@@ -142,15 +162,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         inputs[0] = "receiver";
         cleanup.add("if (loaded) a0.Set(Managed.Wrap(receiver));");
     }
-    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
-        const slot = row.outputs[i];
-        if (!slot.returned) inputs.insert(slot.position, `out ${outType(slot.transport)} out${i}`);
-    }
-    for (const number of row.values) inputs.add(`${number}U`);
-    if (!row.elementPolicy.isEmpty) {
-        inputs.add(`&StoredItems<${row.elementPolicy}>.Copy`);
-        inputs.add(`&StoredItems<${row.elementPolicy}>.End`);
-    }
+    additional(row, inputs);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         const type = typeName(input.type);
@@ -166,6 +178,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     const modifier = row.elementPolicy.isEmpty ? "" : "unsafe ";
     lines.add(`    private static ${modifier}${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
+    writebacks(lines, row, cleanup);
     if (row.exclusive) {
         lines.add(`        ${row.inputs[0].spelling} receiver = default;`);
         lines.add("        bool loaded = false;");
@@ -189,4 +202,29 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         if (!expression.isEmpty) lines.add(`        ${statement};`);
     }
     lines.add("    }");
+}
+
+function writebacks(lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>): void {
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        if (input.conversion !== "Fields") continue;
+        lines.add(`        ${input.native} fields${i} = default;`);
+        const names = input.spelling.split(",");
+        for (let f: uint32 = 0; f < names.count; f += 1) {
+            lines.add(`        fields${i}.@${names[f]} = a${i}.f${f};`);
+            cleanup.add(`a${i}.f${f} = fields${i}.@${names[f]};`);
+        }
+    }
+}
+
+function additional(row: Adapter, inputs: mut<string[]>): void {
+    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
+        const slot = row.outputs[i];
+        if (!slot.returned) inputs.insert(slot.position, `out ${outType(slot.transport)} out${i}`);
+    }
+    for (const number of row.values) inputs.add(`${number}U`);
+    if (!row.elementPolicy.isEmpty) {
+        inputs.add(`&StoredItems<${row.elementPolicy}>.Copy`);
+        inputs.add(`&StoredItems<${row.elementPolicy}>.End`);
+    }
 }

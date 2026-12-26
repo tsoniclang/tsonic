@@ -1,7 +1,8 @@
+import { delegateName } from "./delegate.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { kindString, kindSlice, kindArray, kindStaticValue, kindList, kindUInt32 } from "@types/domains/domains";
+import { kindCallable, kindString, kindSlice, kindArray, kindStaticValue, kindList, kindUInt32 } from "@types/domains/domains";
 import { backedElement, wide } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
@@ -36,6 +37,12 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
             if (!value.kind.same(kindUInt32)) return null;
             args.values.add(value.bits.low);
         } else {
+            if (program.types.kind(id).same(kindCallable)) {
+                const name = delegateName(program, id);
+                if (name === null) return null;
+                args.types.add(name);
+                continue;
+            }
             if (program.types.kind(id).same(kindString) && row.application.owner === null) {
                 args.types.add("string");
                 continue;

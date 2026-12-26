@@ -1,3 +1,5 @@
+import { returned, converted } from "./native.js";
+import type { DelegateCall } from "../tree/binding.js";
 import type { Dispatch, Tree } from "../tree/tree.js";
 
 function managed(keyword: string): string {
@@ -25,7 +27,8 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
             releases.add(`                } finally { t${i}.End(); }`);
         }
     }
-    const call = `D${row.id}(${values.join(", ")})`;
+    const method = row.slot === null ? `D${row.id}` : `I${row.id}_0`;
+    const call = `${method}(${values.join(", ")})`;
     if (row.result.keyword === "Text") {
         lines.add(`                var result = ${call};`);
         lines.add("                try { return Text.Export(result); } finally { result.End(); }");
@@ -41,10 +44,56 @@ export function callbacks(lines: mut<string[]>, tree: Tree): void {
         const id = slot.callback;
         if (id !== null) ids.add(id);
     }
+    let emitted = new Set<uint32>();
+    for (const adapter of tree.adapters) for (const call of adapter.delegates) {
+        if (!emitted.add(call.id)) continue;
+        for (const input of call.inputs) {
+            const id = input.callback;
+            if (id !== null) ids.add(id);
+        }
+        receive(lines, call);
+    }
     for (const row of tree.dispatches) {
-        if (row.slot !== null || !ids.has(row.id)) continue;
+        if ((row.slot !== null && row.slot !== 0) || !ids.has(row.id)) continue;
         lines.add(`    private sealed class Callback${row.id}(Binding value, bool owns) : CallbackOwner(value, owns) {`);
         invocation(lines, row);
         lines.add("    }");
     }
+}
+
+function receive(lines: mut<string[]>, call: DelegateCall): void {
+    let signature: string[] = ["Binding target"];
+    let values: string[] = [];
+    let prepare: string[] = [];
+    let releases: string[] = [];
+    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+        const input = call.inputs[i];
+        signature.add(`${input.mode}${input.type.keyword} a${i}`);
+        const id = input.callback;
+        if (id === null) {
+            values.add(converted(input, `a${i}`));
+        } else {
+            const prefix = input.retained ? "" : "using ";
+            const value = input.retained ? `a${i}.Take()` : `a${i}`;
+            prepare.add(`${prefix}var cb${i} = new Callback${id}(${value}, ${input.retained});`);
+            values.add(`new ${input.native}(cb${i}.Invoke)`);
+        }
+        if (input.type.storage() && input.mode === "") releases.add(`a${i}.End();`);
+    }
+    const output = call.result.type.keyword;
+    lines.add(`    private static ${output} InvokeDelegate${call.id}(${signature.join(", ")}) {`);
+    lines.add("        try {");
+    for (const step of prepare) lines.add("            " + step);
+    const invoke = `target.Function<${call.type}>()(${values.join(", ")})`;
+    const expression = returned(call.result, invoke, true);
+    lines.add(`            ${output === "void" ? "" : "return "}${expression};`);
+    lines.add("        } catch (global::System.Exception e) when (e is not (Fault or global::System.OutOfMemoryException)) {");
+    lines.add("            throw new Fault(e.Message);");
+    lines.add("        }");
+    if (releases.count !== 0) {
+        lines.add("        finally {");
+        for (let i = releases.count; i !== 0; i -= 1) lines.add("            " + releases[i - 1]);
+        lines.add("        }");
+    }
+    lines.add("    }");
 }

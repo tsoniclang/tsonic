@@ -492,3 +492,21 @@ and detaches as the adapter exits. A delayed target takes the owned
 environment. Its provider detaches it through IDisposable. Release the
 environment only after the final active invocation returns. No assembly
 callback gains permission from a file provider's contract.
+
+A source registered by supplySerialSource promises to invoke callbacks
+serially on the program thread, even where the source rules permit
+overlap. An ordinary supplier cannot rely on that promise. An owned
+returned delegate has a managed root and a typed invocation arm.
+Returning an owned callback target transfers its original binding once.
+Reject transfer of a borrowed, detached or executing target. A one-field
+callback product without a user release hook uses ValueTuple of that
+delegate. A borrowed single-method interface uses its closed delivery
+and the same thread and lifetime checks as a borrowed function.
+A native value result with two through seven fields uses a tuple in
+field order, applying each field's own import conversion.
+
+An IDisposable receiver owns the stable native Text cells for its
+immutable borrowed string results. Reuse equal snapshots by ordinal
+comparison. End them at receiver disposal or detachment. The shared
+loan limits their use. A scalar sequence can cross through IEnumerator
+with exactly one owner of disposal, including on early close.

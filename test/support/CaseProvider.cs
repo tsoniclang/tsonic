@@ -12,6 +12,18 @@ internal static class CaseProvider
     private static readonly Dictionary<string, object?> values = new();
 
     internal static async Task later() => await Task.Yield();
+    internal struct Tx { internal int id; }
+    internal static void reset(ref Tx tx) => tx.id++;
+    internal static (int, string?) point(int x) => (x, null);
+    internal static IEnumerator<int> started(IEnumerator<int> items)
+    {
+        try
+        {
+            if (!items.MoveNext()) throw new Exception("Expected a yield before release");
+            return items;
+        }
+        catch { items.Dispose(); throw; }
+    }
     internal static void record(int n) => log.Add(n);
     internal static int[] notes()
     {
@@ -69,6 +81,13 @@ internal static class CaseProvider
     {
         internal T get<T>(T input) => input;
     }
+    internal sealed class It<T> : IDisposable where T : unmanaged
+    {
+        internal T? next() => null;
+        internal string name() => "empty";
+        public void Dispose() {}
+    }
+
     internal sealed class Deque<T> : IDisposable where T : unmanaged
     {
         private readonly Stack<T> items = new();
@@ -97,7 +116,36 @@ internal static class CaseProvider
     private static Func<int>? saved;
     internal static int apply(Func<int> call) => call();
     internal static void twice(Action call) { call(); call(); }
-    internal static string[] map(string[] items, Func<string,string> callback) => Array.ConvertAll(items, x => callback(x));
+    internal static string[] map(string[] items, Func<string,string> callback)
+    {
+        try { return Array.ConvertAll(items, x => callback(x)); }
+        finally { (callback.Target as IDisposable)?.Dispose(); }
+    }
+    internal static void each(Action[] calls)
+    {
+        try { foreach (Action call in calls) call(); }
+        finally
+        {
+            for (int i = calls.Length; i != 0;)
+                (calls[--i].Target as IDisposable)?.Dispose();
+        }
+    }
+    internal static int invoke<T>(T callback) where T : Delegate => ((Func<int>)(Delegate)callback)();
+    private static void consume(Action call)
+    {
+        try { call(); }
+        finally { (call.Target as IDisposable)?.Dispose(); }
+    }
+    internal static Action<Action> forward() => consume;
+    internal static Action<int,Action> consumer() => (n, next) => { record(n); consume(next); };
+    internal static Action<T,Action> consumer<T>() => (n, next) => { record((int)(object)n!); consume(next); };
+    internal static Func<Action,Action<Action>> nested() => outer => { outer(); return consume; };
+    private sealed class Saved(Action action) : IDisposable
+    {
+        internal string Invoke() { action(); return "called"; }
+        public void Dispose() => (action.Target as IDisposable)?.Dispose();
+    }
+    internal static Func<string> laterCall(Action action) => new Saved(action).Invoke;
     internal static void keep(Func<int> call)
     {
         var previous = saved;

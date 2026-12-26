@@ -1,9 +1,8 @@
 import type { Program } from "@program/rows/program";
-import { kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
+import { kindSequence, kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
-import { nativeHandle, platformOwner } from "../layout/class.js";
-import { direct } from "./generic.js";
+import { ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
 import { identifier } from "./names.js";
 import { armType, managedType, clrHandle, plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
@@ -66,9 +65,9 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         return new Transport(access.read() ? new Type("UnionLoan") : type, foreignType(), armTag(program, actual), owner);
     }
     const plain = transport(program, actual);
-    const other = plain === null ? direct(program, layout, actual, access) : null;
-    const scalar = other === null ? plain : other.type;
-    if (scalar === null || scalar.keyword === "void") return null;
+    if (plain === null && (!ownStruct(program, actual) || program.rows.cleanup(actual) !== null)) return null;
+    const scalar = plain ?? layout.select(program, actual);
+    if (scalar === null || scalar.keyword === "void" || (plain === null && scalar.storage())) return null;
     const type = layout.select(program, id);
     if (type === null) return null;
     const name = scalar.keyword === "Text" ? "System.String" : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
@@ -93,6 +92,15 @@ function span(program: Program, layout: mut<Layout>, id: TypeId, access: Passing
 }
 
 export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    if (program.types.kind(id).same(kindSequence) && access.owned()) {
+        const scalar = transport(program, program.types.argument(id, 0));
+        if (scalar === null || scalar.storage() || scalar.keyword === "void") return null;
+        const type = layout.select(program, id);
+        if (type === null) return null;
+        let result = new Transport(type, scalar, 0, `global::System.Collections.Generic.IEnumerator<${scalar.keyword}>`);
+        result.conversion = "Enumerator";
+        return result;
+    }
     if (program.types.kind(id).same(kindList)) return array(program, layout, id, access);
     if (program.types.kind(id).same(kindUnknown) || clrHandle(program, id)) {
         const name = program.types.kind(id).same(kindUnknown) ? "object?" : ownerName(program, layout, id);
@@ -144,4 +152,27 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
     if (type === null) return null;
     const suffix = scalar.keyword === "void" ? "" : "\u00601<" + metadata(scalar) + ">";
     return new Transport(type, scalar, 0, "System.Threading.Tasks.Task" + suffix);
+}
+
+// An exclusive loan of a class whose fields are all scalar uses a
+// provider value passed by ref. No hook or ownership travels with it.
+export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
+    const row = program.rows.classLayout(id);
+    if (row === null || row.form.reference || row.form.category !== null || row.fields.count === 0) return null;
+    const owner = ownerName(program, layout, id);
+    if (owner === null) return null;
+    const type = layout.select(program, id);
+    if (type === null || type.separate) return null;
+    let fields: string[] = [];
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = fieldAt(program, id, i);
+        const part = transport(program, field.type);
+        if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) return null;
+        fields.add(field.name);
+    }
+    let slot = new Transport(type, type, 0, owner);
+    slot.mode = "ref ";
+    slot.spelling = fields.join(",");
+    slot.conversion = "Fields";
+    return slot;
 }
