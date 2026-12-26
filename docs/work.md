@@ -33,19 +33,23 @@ A refusal is temporary. A successful source check does not close a row.
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
 | 2 | Constants containing owned object fields and loans of anonymous aggregate literals | 2 |
-| 2 | Large inline layouts and recursive graphs through containers or erased owners | 3 |
+| 2 | Large inline layouts | 3 |
 | 3 | Throwing recursive cleanup, pending values replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 3 | Widening involving indirect or borrowed aggregate fields and mixed user cleanup | 3 |
 | 3 | Loans and element views inside aggregates that also own native storage | 3 |
-| 4 | Lists and fixed arrays of elements with hooks, indirect owners and mixed aggregates | 4 |
-| 4 | Maps with values requiring user cleanup, composite lookups and failing replacement | 4 |
+| 4 | Recursive containers, unpack of hooked elements, mixed aggregates and failing element release | 4 |
+| 4 | Recursive map values, composite lookups and failing replacement | 4 |
 | 5 | External function values, owned captures with user hooks, managed captures and throwing environments | 5 |
 | 5 | Interface payloads with release actions, consuming receivers, returned interface loans, slice deliveries and implicit iteration | 5 |
-| 5 | Shared and mutex payloads beyond scalars and text, including failing destruction | 5 |
+| 5 | Recursive shared owners, mixed payloads and failing destruction | 5 |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
-| 2 | `decorate` output and library attribute metadata from the reader | 2 with reader integration before the first round |
+| 2 | `attr` output and library attribute metadata from the reader | 2 with reader integration before the first round |
 | 3 | Unfilled storage, pointers and allocator pairing | 3 |
 | 4 | Single unchecked access and checked test mode | 4 with device evidence in 11 |
+
+Take recursive lists and maps first in slice 4. Then handle erased
+captures, interface boxes and finally shared payloads in slice 5.
+All must use bounded stack space across a mixed chain.
 
 Freeze current results first. Follow [part 10](design/lld/10-target-access.md)
 as shared contracts arrive. The first test round includes the paired cost suite in part 8 and covers closed cases in slices 1–5. Report an unfinished cost case as blocked, with the compiler diagnostic. Its gate is all

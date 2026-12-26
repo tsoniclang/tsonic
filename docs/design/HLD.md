@@ -85,7 +85,7 @@ generated code in a single project. Only the user owns project files.
   distinguish an unchecked access from a checked one. Test builds retain the
   check. Ownership, lifetime and thread requirements remain in force.
   A C# `unsafe` block only enables the target implementation.
-* `decorate` carries compile-time metadata for a declaration and its members.
+* `attr` precedes its subject and carries only compile-time metadata.
   Readers supply library attributes. CPU vectors use closed fixed layouts.
   Unfilled storage, pointers and custom allocators need the corresponding
   shared permission. All four additions are planned for this release.

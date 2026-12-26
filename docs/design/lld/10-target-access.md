@@ -26,12 +26,25 @@ Never execute an invalid unchecked address in a release comparison.
 
 ## 2. Declaration metadata
 
-`decorate(silu, inline)` and
-`decorate(User, Table("users"), { name: Column("user_name") })` immediately
-follow their declaration in the same file. Shared binding consumes the
-statement and associates each member by identity. The closed program contains
-no call to `decorate`. Only `@reference`, `@drop` and `@finish` use `@`.
-There are no per-loop hints.
+`attr` precedes the next declaration or statement. The subject is
+implicit. A run of attributes has one subject, with comments permitted
+between them. The optional last object names class members or function
+parameters. No attribute statement goes inside a class body.
+
+```ts
+attr(inline);
+export function square(x: float32): float32 { return x * x; }
+
+attr(align(64));
+attr(Table("users"), { name: Column("user_name") });
+export class User { name: string; constructor(name: string) { this.name = name; } }
+```
+
+Shared binding associates each marker by identity. A missing or inapplicable
+subject is an error at the marker. Functions, classes and records are eligible.
+A loop needs a real target marker. C# introduces none here. The closed
+program contains no call to `attr`. Only `@reference`, `@drop` and
+`@finish` use `@`.
 
 | Requested effect | C# output and limit |
 | --- | --- |
@@ -41,7 +54,7 @@ There are no per-loop hints.
 | `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. A renamed managed method does not create a native symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
-The C# reader contract proposed to the handbook owner includes assembly
+The C# reader contract agreed with the handbook owner includes assembly
 and declaring type, constructor signature, attribute destinations, multiplicity,
 writable named arguments and their types. Resolve through provider references.
 Use the shared typed constant arguments and emit fully qualified C# metadata,
@@ -50,7 +63,7 @@ Never instantiate an attribute during translation, load user code or match a
 short name. Preserve demand through trimming for the explicitly exposed
 declaration. Check type and field attributes in assembly metadata, conflicting
 applications, repeated closed generic instantiations, foreign libraries,
-unrepresentable placements and absence of runtime decoration calls.
+unrepresentable placements and absence of runtime attribute calls.
 
 ## 3. CPU vectors
 
