@@ -1,0 +1,84 @@
+import { Cursor } from "./bytes";
+import { Document } from "../document";
+import { qualified } from "../identity";
+
+export class Type {
+    name: string;
+    args: Type[];
+    reference: boolean;
+    value: boolean;
+    definition: uint32;
+    constructor(name: string) {
+        this.name = name;
+        this.args = [];
+        this.reference = false;
+        this.value = false;
+        this.definition = 0;
+    }
+
+    native(): string {
+        let types: string[] = [];
+        for (const arg of this.args) { types.add(arg.native()); }
+        return (this.reference ? "&" : "") + this.name + (types.count === 0 ? "" : "<" + types.join(",") + ">");
+    }
+}
+
+export function named(doc: Document, id: uint32): string {
+    if (id === 0) { return ""; }
+    if ((id & 3) === 0) { return qualified(doc, 2, id >> 2); }
+    if ((id & 3) === 1) { return qualified(doc, 1, id >> 2); }
+    return "";
+}
+
+export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type {
+    if (depth > 48) { throw new Error("Signature nesting limit"); }
+    const tag = cursor.take();
+    const primitive: string[] = ["", "Void", "Boolean", "Char", "SByte", "Byte", "Int16", "UInt16",
+        "Int32", "UInt32", "Int64", "UInt64", "Single", "Double", "String"];
+    if (tag > 0 && tag < primitive.count) { return new Type("System." + primitive[tag]); }
+    if (tag === 24 || tag === 25) { return new Type(tag === 24 ? "System.IntPtr" : "System.UIntPtr"); }
+    if (tag === 28) { return new Type("System.Object"); }
+    if (tag === 19 || tag === 30) { return new Type((tag === 19 ? "T" : "M") + `${cursor.number()}`); }
+    if (tag === 16) {
+        let ref = decode(doc, cursor, depth + 1);
+        ref.reference = true;
+        return move(ref);
+    }
+    if (tag === 29) {
+        let array = new Type("Array");
+        array.args.add(decode(doc, cursor, depth + 1));
+        return move(array);
+    }
+    if (tag === 32) { cursor.number(); return decode(doc, cursor, depth + 1); }
+    if (tag !== 17 && tag !== 18 && tag !== 21) { throw new Error(`Unsupported signature element ${tag}`); }
+    const kind = tag === 21 ? cursor.take() : tag;
+    const id = cursor.number();
+    const name = named(doc, id);
+    if (name.isEmpty) { throw new Error("Unsupported type specification"); }
+    let result = new Type(name);
+    result.definition = id;
+    result.value = kind === 17;
+    if (tag === 21) {
+        const count = cursor.number();
+        for (let i: uint32 = 0; i < count; i += 1) { result.args.add(decode(doc, cursor, depth + 1)); }
+    }
+    return move(result);
+}
+
+export class Signature {
+    readonly convention: uint32;
+    readonly generic: uint32;
+    readonly result: Type;
+    inputs: Type[];
+    constructor(doc: Document, method: uint32) {
+        let cursor = doc.blob(doc.get(6, method, 4));
+        this.convention = cursor.take();
+        if ((this.convention & 15) !== 0) { throw new Error("Unsupported calling convention"); }
+        this.generic = (this.convention & 16) === 0 ? 0 : cursor.number();
+        const count = cursor.number();
+        this.result = decode(doc, cursor, 0);
+        this.inputs = [];
+        for (let i: uint32 = 0; i < count; i += 1) { this.inputs.add(decode(doc, cursor, 0)); }
+        if (cursor.at !== cursor.end) { throw new Error("Trailing method signature"); }
+    }
+}
