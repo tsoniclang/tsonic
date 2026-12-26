@@ -255,7 +255,10 @@ the view directly. No view owns or frees its backing block.
   count. Exceeding the representable count exhausts storage and ends the program.
 * `T[]` is one owner of a pointer, unsigned count and capacity. Grow in one
   allocation per reserve, computing byte size at native width. Move existing
-  elements without copying ownership or running hooks. `clear` retains
+  elements without copying ownership or running hooks. Reallocation
+  invalidates old addresses. Initialize reserved slots before increasing
+  the live count. Keep initial counted construction zeroed for cleanup
+  of a partially filled result. `clear` retains
   capacity. `resize` shrinks from the end or gives each new place an
   independent copy. `add`, `insert` and `append` consume inputs in Core order.
   Use the count given by lowering for spread. A borrowed spread copies only

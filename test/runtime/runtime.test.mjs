@@ -252,12 +252,16 @@ class Program {
     static void Main() {
         ListBlock<int,Failing> list = default;
         list.Add(1); list.Add(2);
+        list.Reserve(256);
+        if (Failing.order != 0) throw new Exception();
         try { list.Clear(); throw new Exception(); }
         catch (Fault e) when (e.Message == "1") {}
         if (list.Count() != 0 || Failing.order != 21) throw new Exception();
         list.End();
         MapBlock<int,int,ScalarKey<int>,Failing> table = default;
         table.Put(1, 3); table.Put(2, 4);
+        table.Reserve(256);
+        if (Failing.order != 21) throw new Exception();
         try { table.Put(1, 5); throw new Exception(); }
         catch (Fault e) when (e.Message == "3") {}
         if (table.ValueAt(table.Require(1)) != 5) throw new Exception();

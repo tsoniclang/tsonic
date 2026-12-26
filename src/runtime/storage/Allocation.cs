@@ -9,11 +9,21 @@ internal static unsafe class Allocation
     internal static T* Create<T>(nuint count, bool clear = true) where T : unmanaged
     {
         if (count == 0) return null;
+        return Allocate<T>(null, count, clear);
+    }
+
+    // Growth transfers a live prefix without retaining its elements.
+    // The caller fills new slots before making them visible.
+    internal static T* Grow<T>(T* previous, nuint count) where T : unmanaged =>
+        Allocate(previous, count, false);
+
+    private static T* Allocate<T>(T* previous, nuint count, bool clear) where T : unmanaged
+    {
         nuint width = (nuint)sizeof(T);
         if (count > nuint.MaxValue / width) Environment.FailFast("Tsonic storage exhausted");
         try
         {
-            void* memory = clear ? NativeMemory.AllocZeroed(count, width) : NativeMemory.Alloc(count, width);
+            void* memory = clear ? NativeMemory.AllocZeroed(count, width) : NativeMemory.Realloc(previous, count * width);
             if (memory == null) Environment.FailFast("Tsonic storage exhausted");
             return (T*)memory;
         }

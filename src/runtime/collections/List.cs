@@ -139,11 +139,7 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
     internal void Reserve(uint size)
     {
         if (size <= capacity) return;
-        T* storage = Allocation.Create<T>(size);
-        ulong bytes = (ulong)sizeof(T) * count;
-        if (bytes != 0) Buffer.MemoryCopy(data, storage, bytes, bytes);
-        Allocation.Free(data);
-        data = storage;
+        data = Allocation.Grow(data, size);
         capacity = size;
     }
 

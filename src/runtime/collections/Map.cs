@@ -136,6 +136,13 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
     {
         for (uint i = 0; i < used; ++i)
             if (entries[i].Live) heads[Bucket(entries[i].Hash)] = 0;
+        Reindex();
+    }
+
+    // Each survivor moves to its own slot or an earlier one. Insert sets
+    // both links before the new entry becomes visible.
+    private void Reindex()
+    {
         uint end = used;
         used = 0;
         for (uint i = 0; i < end; ++i)
@@ -145,16 +152,11 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
     internal void Reserve(uint size)
     {
         if (size <= capacity) return;
-        var previous = entries;
-        uint end = used;
-        entries = Allocation.Create<MapEntry<K, V>>(size);
+        entries = Allocation.Grow(entries, size);
         Allocation.Free(heads);
         heads = Allocation.Create<uint>(size);
-        used = 0;
         capacity = size;
-        for (uint i = 0; i < end; ++i)
-            if (previous[i].Live) Insert(previous[i]);
-        Allocation.Free(previous);
+        Reindex();
     }
 
     private void Grow()

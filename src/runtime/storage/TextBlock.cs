@@ -29,8 +29,7 @@ internal unsafe struct TextBlock
     internal static TextBlock* Resize(TextBlock* block, uint capacity)
     {
         nuint bytes = (nuint)sizeof(TextBlock) + (nuint)capacity * sizeof(char);
-        try { block = (TextBlock*)System.Runtime.InteropServices.NativeMemory.Realloc(block, bytes); }
-        catch (OutOfMemoryException error) { Environment.FailFast("Tsonic storage exhausted", error); throw; }
+        block = (TextBlock*)Allocation.Grow((byte*)block, bytes);
         block->Capacity = capacity;
         block->Data = (char*)(block + 1);
         return block;
