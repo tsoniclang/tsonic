@@ -116,7 +116,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     if (is<ClosureBuild>(operation)) {
         if (environment(frame.plan, id, operation, routine)) return null;
-        return unsupported("CSHARP", "captured value with a release hook or managed field", siteOf(program, row.origin));
+        return unsupported("CSHARP", "mutable capture of an error", siteOf(program, row.origin));
     }
     if (is<ArrayBuild>(operation) || is<ArrayFill>(operation)) {
         if (array(program, rows, operation, routine)) return null;

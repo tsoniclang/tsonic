@@ -8,6 +8,7 @@ import type { TypeRow } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { armType } from "../../layout/shape.js";
+import { ReleaseValue } from "../../tree/statement.js";
 import { Member, Reference } from "../../tree/expression.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
@@ -24,6 +25,12 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         while (i !== 0) {
             i -= 1;
             const field = body.rows.slots.at(new Id<Slot>(row.captures[i]));
+            if (row.slots[row.captures[i]].type.keyword === "Fault") {
+                let root = new Reference(0);
+                root.fields.add(new Member("f", i));
+                end.statements.add(new ReleaseValue(move(root), null, true));
+                continue;
+            }
             if (!field.content.owned() || !layout.releasing.has(field.type)) continue;
             if (layout.releasing.throws(field.type)) end.collecting = true;
             let place = new Reference(0);

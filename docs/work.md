@@ -34,7 +34,7 @@ A refusal is temporary. A successful source check does not close a row.
 | --- | --- | --- |
 | 2 | Large reference payloads and CLR member attributes on separately backed values | 3 |
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
-| 5 | Managed captures | 5 |
+| 5 | Mutable error captures and nested managed fields | 5 |
 | 5 | Implicit iteration and owned slice deliveries | 5 |
 | 5 | Mixed payloads with managed fields | 5 |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |

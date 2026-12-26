@@ -433,3 +433,15 @@ export async function main(): Task<void> {
     if (first !== "old" || second !== "new") throw new Error("result");
 }`);
 });
+
+test("a caught error is readable from a captured function during a wait", () => {
+    run(`async function tick(): Task<void> {}
+export async function main(): Task<void> {
+    try { throw new Error("captured"); }
+    catch (error) {
+        const get = (): string => error.message;
+        await tick();
+        if (get() !== "captured") throw new Error("lost");
+    }
+}`);
+});

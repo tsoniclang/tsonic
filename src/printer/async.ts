@@ -34,7 +34,7 @@ function fields(lines: mut<string[]>, row: Routine): void {
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
-        const suffix = slot.mode === "" ? "" : ".Value";
+        const suffix = slot.type.keyword === "Fault" ? ".Value.Item" : slot.mode === "" ? "" : ".Value";
         lines.add(`        private ref ${typeName(slot.type)} v${index} => ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
 }

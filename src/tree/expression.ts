@@ -288,7 +288,9 @@ export class CaptureValue implements ImplicitlyCopyable {
     readonly source: uint32;
     readonly loan: boolean;
     readonly take: boolean;
-    constructor(source: uint32, loan: boolean, take: boolean) {
+    readonly fault: boolean;
+    constructor(source: uint32, loan: boolean, take: boolean, fault: boolean) {
+        this.fault = fault;
         this.source = source;
         this.loan = loan;
         this.take = take;

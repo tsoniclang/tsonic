@@ -6,6 +6,7 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.arrays) files.add("collections/Arrays.cs");
     if (used.textArrays) files.add("collections/TextArrays.cs");
     tasks(used, files);
+    if (used.matcher || used.faultRoot) files.add("storage/Root.cs");
     patterns(used, files);
     if (used.tasks || used.pending || used.bindings || used.numbers || used.faults || used.mutex || used.tables || used.text || used.collections) files.add("Fault.cs");
     if (used.numbers) files.add("numbers/Number.cs");
@@ -80,7 +81,6 @@ function tasks(used: Runtime, files: mut<string[]>): void {
 
 function patterns(used: Runtime, files: mut<string[]>): void {
     if (!used.matcher) return;
-    files.add("storage/Root.cs");
     files.add("patterns/Pattern.cs");
     files.add("patterns/PatternCreate.cs");
     files.add("patterns/PatternData.cs");

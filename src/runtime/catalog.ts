@@ -10,6 +10,7 @@ export class Runtime {
     textArrays: boolean;
     imports: boolean;
     boundary: boolean;
+    faultRoot: boolean;
     reader: boolean;
     matcher: boolean;
     replacements: boolean;
@@ -48,6 +49,7 @@ export class Runtime {
         this.textArrays = false;
         this.imports = false;
         this.boundary = false;
+        this.faultRoot = false;
         this.reader = false;
         this.matcher = false;
         this.replacements = false;
@@ -225,6 +227,9 @@ export class Runtime {
             for (const field of type.fields) this.type(field);
         }
         for (const method of tree.methods) {
+            for (const index of method.captures) {
+                if (method.slots[index].type.keyword === "Fault") this.faultRoot = true;
+            }
             if (method.fallible) this.faults = true;
             this.type(method.result);
             const outcome = method.outcome;

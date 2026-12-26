@@ -13,6 +13,12 @@ emit/module orders declarations. emit/body and emit/routine construct methods. e
 
 ## 2. Method boundary
 
+A captured error uses a native root to a managed cell. Take a fresh
+managed reference to the cell's field at each use. The environment's
+release steps free the root even for a read loan, since the environment
+owns the bridge. A mutable loan of the original error slot still needs an
+addressable shared cell and remains refused.
+
 A function value carries a body or external key. Use bit 32 of the
 descriptor key for the external domain so every 32-bit position remains
 available. Native constants have no environment. Known calls go directly

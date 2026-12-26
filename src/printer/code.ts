@@ -232,7 +232,7 @@ function environment(value: Environment): string {
     for (let i: uint32 = 0; i < value.captures.count; i += 1) {
         const capture = value.captures[i];
         const slot = `v${capture.source}`;
-        const input = capture.loan ? `Address.Of(in ${slot})` : capture.take ? slot + ".Take()" : slot;
+        const input = capture.fault ? `new Root<Fault.Cell>(new Fault.Cell(${slot}))` : capture.loan ? `Address.Of(in ${slot})` : capture.take ? slot + ".Take()" : slot;
         fields.add(`f${i} = ${input}`);
     }
     const data = `new E${value.method} { ${fields.join(", ")} }`;

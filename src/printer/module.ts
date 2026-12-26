@@ -43,7 +43,7 @@ function locals(lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
         const index = row.captures[i];
         const slot = row.slots[index];
         const access = slot.mode === "in " ? "ref readonly" : "ref";
-        const suffix = slot.mode === "" ? "" : ".Value";
+        const suffix = slot.type.keyword === "Fault" ? ".Value.Item" : slot.mode === "" ? "" : ".Value";
         lines.add(`        ${access} ${typeName(slot.type)} v${index} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
 }
@@ -141,7 +141,7 @@ function environment(lines: mut<string[]>, row: Routine): void {
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const slot = row.slots[row.captures[i]];
         const type = typeName(slot.type);
-        const field = slot.mode === "" ? type : `Address<${type}>`;
+        const field = type === "Fault" ? "Root<Fault.Cell>" : slot.mode === "" ? type : `Address<${type}>`;
         lines.add(`        internal ${field} f${i};`);
     }
     lines.add("    }");
