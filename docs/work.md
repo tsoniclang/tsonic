@@ -35,7 +35,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 2 | Large reference payloads and CLR member attributes on separately backed values | 3 |
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 2 | SIMD widths beyond the initial inline budget and special instructions | 2 |
-| 2 | `attr` on structural aliases and CLR constructors, stronger alignment, native symbols and class-only destinations | 2 with reader integration before the first round |
+| 2 | `attr` on structural aliases and CLR constructors, stronger alignment, additional native ABI shapes and class-only destinations | 2 with reader integration before the first round |
 | 3 | Composite plain layouts requiring separate backing and provider integration | 3 |
 
 After recursive lists and maps in slice 4, handle erased
@@ -62,8 +62,7 @@ program behavior.
 ### Current implementation limits for target access
 
 C# consumes `Bound.check(test)` and typed attribute requests. Only alignment
-one is implemented. Stronger alignment and every `cname` need placement or
-export work and get `CSHARP_UNSUPPORTED`. Reader-backed attributes currently
+one is implemented. Stronger alignment and unsupported `cname` signatures receive `CSHARP_UNSUPPORTED`. The numeric library ABI stub is written. Reader-backed attributes currently
 require representable C# identifiers, constants and CLR destinations.
 Structural aliases and their members lack distinct CLR metadata owners.
 Generated constructors are methods and generated class layouts are structs.

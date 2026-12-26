@@ -4,6 +4,7 @@ import type { Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
 export class Routine {
+    symbol: string | null;
     element: uint32 | null;
     elementBinding: boolean;
     readonly method: uint32;
@@ -24,6 +25,7 @@ export class Routine {
     statements: Statement[];
 
     constructor(method: uint32, result: Type) {
+        this.symbol = null;
         this.element = null;
         this.elementBinding = false;
         this.method = method;

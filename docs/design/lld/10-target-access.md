@@ -54,7 +54,7 @@ program contains no call to `attr`. Only `@reference`, `@drop` and
 | `inline` | Emit `MethodImpl(MethodImplOptions.AggressiveInlining)` on the designated method. It requests inlining. The optimizer controls actual substitution. |
 | `deprecated` | Keep shared use diagnostics. Encode supported obsolescence metadata on the exposed declaration. Use an escaped single-line comment with the subject and message for parameters, structural aliases and their members. Never attach metadata to unrelated identical layouts. |
 | `align` | Check the required power of two, stride, offsets and every placement. Use matching aligned allocation and free for native backing. Packing alone cannot guarantee alignment. Refuse placements without a proof. |
-| `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. A renamed managed method does not create a native symbol. |
+| `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. Emit a separate UnmanagedCallersOnly entry using the C calling convention. Require a selected library function, synchronous and nonfailing, taking integer or float32/64 values and returning one such value or void. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
 Use part 27 `Program.attributes` with the source subject origin and place,

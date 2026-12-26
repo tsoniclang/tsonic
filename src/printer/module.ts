@@ -11,7 +11,22 @@ import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
+function nativeSymbol(lines: mut<string[]>, row: Routine, name: string): void {
+    let parameters: string[] = [];
+    let args: string[] = [];
+    for (const id of row.inputs) {
+        const slot = row.slots[id];
+        parameters.add(`${typeName(slot.type)} v${id}`);
+        args.add(`${slot.mode}v${id}`);
+    }
+    lines.add(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);
+    lines.add("        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]");
+    lines.add(`    public static ${typeName(row.result)} Symbol${row.method}(${parameters.join(", ")}) => F${row.method}(${args.join(", ")});`);
+}
+
 function method(lines: mut<string[]>, row: Routine): void {
+    const symbol = row.symbol;
+    if (symbol !== null) nativeSymbol(lines, row, symbol);
     let args: string[] = [];
     let inputs = new Set<uint32>();
     if (row.captures.count !== 0) {

@@ -2,7 +2,7 @@ import { identifier, qualified } from "./names.js";
 import { needsAddress } from "./properties.js";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
-import { type Attribute as Request, attrField, attrClass, attrRecord, attrParameter, attrConstructor, attrAlign, attrInline, attrDeprecated } from "@program/rows/attributes";
+import { type Attribute as Request, attrField, attrClass, attrRecord, attrParameter, attrConstructor, attrAlign, attrCname, attrInline, attrDeprecated } from "@program/rows/attributes";
 import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
@@ -42,6 +42,38 @@ function build(program: Program, options: CSharpOptions, row: Request, index: ui
         }
     }
     return move(result);
+}
+
+function scalarAbi(name: string): boolean {
+    return name === "sbyte" || name === "byte" || name === "short" || name === "ushort" ||
+        name === "int" || name === "uint" || name === "long" || name === "ulong" ||
+        name === "float" || name === "double";
+}
+
+// Only a selected library entry survives a NativeAOT library publish.
+// A C caller has neither an exception channel nor a dispatcher.
+function symbol(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
+    if (program.main !== null) return false;
+    const text = program.attributes.text(row);
+    for (const method of tree.methods) if (method.symbol === text) return false;
+    for (let i: uint32 = 0; i < options.entries.count(); i += 1) {
+        const entry = program.rows.entries.at(options.entries.at(i));
+        const instance = program.rows.instances.at(entry.instance);
+        if (!instance.origin.node.same(row.subject.node)) continue;
+        if (instance.code.facts.fails || instance.form.waits || instance.form.yields) return false;
+        for (let n: uint32 = 0; n < tree.methods.count; n += 1) {
+            if (tree.methods[n].method !== entry.instance.position) continue;
+            const result = tree.methods[n].result;
+            if (result.keyword !== "void" && !scalarAbi(result.keyword)) return false;
+            for (const slot of tree.methods[n].inputs) {
+                const input = tree.methods[n].slots[slot];
+                if (input.mode === "ref " || !scalarAbi(input.type.keyword)) return false;
+            }
+            tree.methods[n].symbol = text;
+            return true;
+        }
+    }
+    return false;
 }
 
 function methods(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
@@ -107,6 +139,10 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
         const core = row.core;
+        if (core !== null && core.same(attrCname)) {
+            if (symbol(program, options, row, tree)) continue;
+            return unsupported("CSHARP", "cname needs a selected nonfailing synchronous numeric library entry", siteOf(program, row.site));
+        }
         if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;
         const member = row.place.same(attrField) && !row.member.isEmpty;
         if (core !== null && core.same(attrDeprecated) && (member || row.place.same(attrRecord) || row.place.same(attrParameter))) {

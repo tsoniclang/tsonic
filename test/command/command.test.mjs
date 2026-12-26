@@ -249,3 +249,23 @@ export function main(): void {
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("cname emits a separate unmanaged stub for a nonfailing library function", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"csharp symbol "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const project = join(cwd,"Example.csproj");
+    writeFileSync(project,readFileSync(project,"utf8").replace(">Exe<",">Library<"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({
+        targets:{csharp:{exports:{"src/main.ts":["twice"]}}}
+    }));
+    const file = join(cwd,"src/main.ts");
+    writeFileSync(file,'attr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }');
+    invoke(cwd,"build",0);
+    const module = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    assert.match(module,/UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
+    assert.match(module,/CallConvCdecl/);
+    assert.match(module,/public static int Symbol\d+\(int v\d+\) => F\d+\(/);
+    writeFileSync(file,'attr(cname("twice_text")); export function twice(n: string): string { return n + n; }');
+    assert.match(invoke(cwd,"build",1),/CSHARP_UNSUPPORTED/);
+});
