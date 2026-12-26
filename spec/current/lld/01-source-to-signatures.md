@@ -53,7 +53,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | source/cursor | Offsets in bytes of UTF-8 and in units of the platform, and line starts. Restore all three from a mark | token classification |
 | source/position | `Lines`, where the lines of a text begin; `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
 | source/limits | Source bounds, analysis bounds and evaluation bounds in the public record | spending a limit |
-| source/external | The one contract of an external operation: `ExternalRules(id, effects, parameters)` | who stated it |
+| source/external | The contract of an external operation, with its conditions and reasons for refusal in `OperationSupport`, and the device facts of an external class in `DeviceClass` | who stated it |
 
 | File | Owns | Excludes |
 | --- | --- | --- |

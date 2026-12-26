@@ -61,13 +61,37 @@ test("names that are gone stand only in the list of differences", () => {
     assert.deepEqual(found, []);
 });
 
+const lanePages = new Set([
+    join("spec", "current", "GPU.md"),
+    join("spec", "current", "lld", "25-kernels.md"),
+    join("spec", "current", "lld", "26-wgsl.md"),
+    join("docs", "handbook", "gpu", "groups.md"),
+    join("docs", "handbook", "gpu", "values.md"),
+]);
+
+// Mask only hardware terminology. A note about a work lane on the same line must still fail.
+function prose(page, line) {
+    const text = line.replace(/`[^`]*`/g, "");
+    if (!lanePages.has(page)) return text;
+    return text.replace(/\b(?:wave[. ]lane|thread position, lane|lane(?= per \[wave\])|a thread's place in it is its lane)\b/gi, "")
+        .replace(/\b(?:lane operations|lanes in index order|tail lanes|active lanes and subgroup size|narrow lanes)\b/gi, "")
+        .replace(/\b(?:participating lanes receive|values in preceding lanes|lanes satisfy the condition|bit per lane|value from one lane)\b/gi, "")
+        .replace(/for the current lane\b/g, match => line.includes("`at.wave.lane`") ? "" : match);
+}
+
 // The pages say what holds and what is built. Who decided it, when, and in which piece of work is in the history of the repository.
 // The policy of the workspace is about work.
 test("no page tells how the work on it was done", () => {
     const work = /\b(Codex|Jeswin|[AB]-\d{2,4}|[Ll]anes?|[Dd]rafts?|[Ee]stimates? of|estimated by|([Tt]his|next) PR|([Pp]roposed|[Aa]pproved|[Aa]greed|[Dd]ecided) (by [A-Z]|with [A-Z]|on \d)|before the clean-up)\b/;
     for (const note of ["agreed with X on 2026-12-23", "(A-478)", "Estimate of X", "not part of this PR", "the draft"]) assert.match(note, work);
+    for (const page of lanePages) {
+        assert.doesNotMatch(prose(page, "A wave lane may differ."), work);
+        assert.match(prose(page, "A wave lane may differ. Assign this to another lane."), work);
+        assert.match(prose(page, "Use two lanes for review."), work);
+    }
+    assert.match(prose("README.md", "A wave lane may differ."), work);
     const found = pages.filter(page => page !== join("docs", "architecture", "workspace-agent-policy.md"))
-        .flatMap(page => readFileSync(join(root, page), "utf8").split("\n").filter(line => work.test(line.replace(/`[^`]*`/g, "")))
+        .flatMap(page => readFileSync(join(root, page), "utf8").split("\n").filter(line => work.test(prose(page, line)))
             .map(line => `${page}: ${line.slice(0, 120)}`));
     assert.deepEqual(found, []);
 });

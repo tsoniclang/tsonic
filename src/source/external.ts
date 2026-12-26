@@ -76,6 +76,17 @@ export class ParameterRule {
     }
 }
 
+// Present only when a class can occur on the device.
+export class DeviceClass implements ImplicitlyCopyable {
+    readonly encoded: boolean;
+    readonly feature: string | null;
+
+    constructor(encoded: boolean, feature: string | null) {
+        this.encoded = encoded;
+        this.feature = feature;
+    }
+}
+
 export class DeviceOperation implements ImplicitlyCopyable {
     readonly role: string | null;
     readonly feature: string | null;
@@ -85,6 +96,16 @@ export class DeviceOperation implements ImplicitlyCopyable {
         this.role = role;
         this.feature = feature;
         this.place = place;
+    }
+}
+
+export class OperationSupport implements ImplicitlyCopyable {
+    readonly condition: string | null;
+    readonly unsupported: string | null;
+
+    constructor(condition: string | null, unsupported: string | null) {
+        this.condition = condition;
+        this.unsupported = unsupported;
     }
 }
 
@@ -101,19 +122,20 @@ export class OperationRule implements ImplicitlyCopyable {
 
     readonly device: DeviceOperation | null;
 
-    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, condition: string | null, unsupported: string | null,
-        device: DeviceOperation | null) {
+    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, support: OperationSupport, device: DeviceOperation | null) {
         this.device = device;
         this.mayFail = mayFail;
         this.ends = ends;
         this.independent = independent;
-        this.condition = condition;
-        this.unsupported = unsupported;
+        this.condition = support.condition;
+        this.unsupported = support.unsupported;
     }
 
-    refused(reason: string): OperationRule {
-        return new OperationRule(this.mayFail, this.ends, this.independent, this.condition, reason, this.device);
+    applied(ends: boolean | null, reason: string | null): OperationRule {
+        return new OperationRule(this.mayFail, ends, this.independent, new OperationSupport(this.condition, reason), this.device);
     }
+
+    refused(reason: string): OperationRule { return this.applied(this.ends, reason); }
 }
 
 // The calls of the functions that come to one place of the result.

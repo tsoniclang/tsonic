@@ -542,7 +542,7 @@ A reader can also describe a class for the types that the library names, as one 
 | source/items | the ids of a project with their names and statements, what was left out, and where the text of each id begins, for the `item` of an IN10 | the meaning of a statement |
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
 | typing/calls/omissions | whether a call could mean something that was left out | the choice of an overload |
-| signatures/types/categories | the category of each class of a library, whether its head and its fields agree | layout |
+| signatures/types/categories | the category of each library class, whether its head and fields agree, and its device representation when one is declared | layout |
 | signatures/relations/crossing | which types a library can be given for a type parameter | functions as inputs: `signatures/descriptions/callbacks` |
 | typing/bodies/forwarding | the body of a method of a library that supplies an interface | |
 | signatures/headers/applied | the contract of one application, from that of the declaration and the types that are given | the statements |

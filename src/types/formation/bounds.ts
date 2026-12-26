@@ -3,8 +3,8 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../../platfor
 import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { NumberSet } from "../builtins/open-numbers.js";
-import { type TypeId, type TypeRow } from "../rows/type-rows.js";
-import { Error, type mut, type uint32 } from "../../platform/core.js";
+import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
+import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
 // The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
@@ -80,6 +80,13 @@ export class TypeBounds {
     plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
         if (slot !== null && this.numbers(owner, slot) !== null) return true;
         return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
+    }
+
+    // A type parameter or its application, if a value of any type can be there.
+    arbitrary(type: TypeRow): boolean {
+        if (!type.kind().open()) return false;
+        const shape = type.shape;
+        return !is<Variable>(shape) || shape.asked || !this.plainBound(shape.declaration, shape.position);
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {

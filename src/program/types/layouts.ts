@@ -398,8 +398,7 @@ export class Layouts {
         const fields = this.fields(headers, type, parts, rows);
         const category = header.rule === null ? null : header.rule.category;
         const form = new ClassForm(header.reference, category, header.compares(), this.external(owner),
-            header.rule !== null && header.rule.device, header.rule !== null && header.rule.encoded,
-            header.rule === null ? null : header.rule.deviceFeature);
+            header.rule === null ? null : header.rule.device);
         const layout = new ClassLayout(origin, type, text, form, fields);
         rows.addClass(layout);
         if (this.releasesValue(type)) {

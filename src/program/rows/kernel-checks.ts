@@ -17,31 +17,31 @@ export class FeatureTest implements ImplicitlyCopyable {
 
 // Only calls with literal operands and choices decided by the device need a row.
 export class KernelChecks {
-    private operations: PairIndex;
+    private byOperation: PairIndex;
     private literals: List<string>;
     private choices: List<FeatureTest>;
 
     constructor() {
-        this.operations = new PairIndex();
+        this.byOperation = new PairIndex();
         this.literals = createList<string>();
         this.choices = createList<FeatureTest>();
     }
 
     noteLiteral(this: mut<KernelChecks>, operation: OperationId, value: string): void {
-        if (this.operations.insert(operation.position, 0, rowCount(this.literals)) === null) appendRow(this.literals, value);
+        if (this.byOperation.insert(operation.position, 0, rowCount(this.literals)) === null) appendRow(this.literals, value);
     }
 
     literal(operation: OperationId): string | null {
-        const index = this.operations.lookup(operation.position, 0);
+        const index = this.byOperation.lookup(operation.position, 0);
         return index === null ? null : rowAt(this.literals, index);
     }
 
     noteChoice(this: mut<KernelChecks>, operation: OperationId, test: FeatureTest): void {
-        if (this.operations.insert(operation.position, 1, rowCount(this.choices)) === null) appendRow(this.choices, test);
+        if (this.byOperation.insert(operation.position, 1, rowCount(this.choices)) === null) appendRow(this.choices, test);
     }
 
     choice(operation: OperationId): FeatureTest | null {
-        const index = this.operations.lookup(operation.position, 1);
+        const index = this.byOperation.lookup(operation.position, 1);
         return index === null ? null : rowAt(this.choices, index);
     }
 }

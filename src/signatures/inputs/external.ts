@@ -5,7 +5,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { CallRule, DeviceOperation, ExternalRules, InputRules, OperationRule, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
+import { CallRule, DeviceOperation, ExternalRules, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
@@ -381,7 +381,8 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (!valid || places === null) return null;
     const condition = requires.condition;
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place) : null;
-    const effects = new OperationRule(whole.fails, ends, independent, is<Residual>(condition) ? condition.text : null, unsupported, device);
+    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported);
+    const effects = new OperationRule(whole.fails, ends, independent, support, device);
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), new InputRules(move(rules), move(places)));
 }
 

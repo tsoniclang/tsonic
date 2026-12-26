@@ -14,14 +14,14 @@ can build the host program. It cannot start the kernel.
 | `src/signatures/inputs/external.ts`, `types/categories.ts` | application of the facts to operations and types | use of the function at a call |
 | `src/core/bodies/inputs.ts` | the place behind a read of its root slot, separate from reads of element indices | interpreting a device field |
 | `src/core/bodies/fillers.ts` | whether an input or capture stays unchanged at a use | selecting the static function |
-| `src/program/rows/kernels.ts`, `program.ts` | closed device instances and launches | choice of an output language |
-| `src/program/assembly/kernels.ts` | preparation after verification and before publication | parsing or lowering a second body |
-| `src/program/assembly/functions.ts` | binding a function and its captures at a call | target dispatch |
-| `src/program/assembly/device.ts` | admissible forms, access and required features at a use | the capabilities of the installed hardware |
-| `src/program/rows/kernel-checks.ts` | checked device literals and choices, launch guards, required features and uses of captured storage | checking the source |
-| `src/program/assembly/features.ts` | type and operation requirements and the guards under which a device needs them | runtime availability |
-| `src/program/assembly/storage.ts` | the captured source of a device access through parameters and field projections | checking two runtime handles for aliasing |
-| `src/program/assembly/uniformity.ts` | value and control dependencies of barriers through calls and loops | runtime synchronization |
+| program/rows/kernels | closed device instances and launches | choice of an output language |
+| program/assembly/kernels | preparation after verification and before publication | parsing or lowering a second body |
+| program/assembly/functions | binding a function and its captures at a call | target dispatch |
+| program/assembly/device | admissible forms, access and required features at a use | the capabilities of the installed hardware |
+| program/rows/kernel-checks | checked device literals and choices, launch guards, required features and uses of captured storage | checking the source |
+| program/assembly/features | type and operation requirements and the guards under which a device needs them | runtime availability |
+| program/assembly/storage | the captured source of a device access through parameters and field projections | checking two runtime handles for aliasing |
+| program/assembly/uniformity | value and control dependencies of barriers through calls and loops | runtime synchronization |
 | `src/program/targets/reach.ts` | roots needed by host output | discovering device calls again |
 | `src/diagnostics/codes.ts`, `command/output/messages.ts` | numbers and explanations | deciding which uses are allowed |
 

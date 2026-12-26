@@ -112,12 +112,7 @@ export class Types {
     // The numeric types of a type parameter that has them as its bound.
     openNumbers(type: TypeId): NumberSet | null { return this.kind(type).numeric() ? null : this.numbers(type); }
 
-    // A type parameter or its application, if a value of any type can be there.
-    arbitrary(type: TypeId): boolean {
-        if (!this.kind(type).open()) return false;
-        const shape = this.at(type).shape;
-        return !is<Variable>(shape) || shape.asked || !this.bounds.plainBound(shape.declaration, shape.position);
-    }
+    arbitrary(type: TypeId): boolean { return this.bounds.arbitrary(this.at(type)); }
 
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
         const index = this.count();

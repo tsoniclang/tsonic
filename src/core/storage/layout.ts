@@ -2,6 +2,7 @@ import { insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface
     kindWeak, produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
+import type { DeviceClass } from "../../source/external.js";
 import type { Category } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
 import type { Run } from "./run.js";
@@ -53,10 +54,10 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly encoded: boolean;
     readonly deviceFeature: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: boolean, encoded: boolean, deviceFeature: string | null) {
-        this.deviceFeature = deviceFeature;
-        this.device = device;
-        this.encoded = encoded;
+    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: DeviceClass | null) {
+        this.deviceFeature = device === null ? null : device.feature;
+        this.device = device !== null;
+        this.encoded = device !== null && device.encoded;
         this.reference = reference;
         this.category = category;
         this.compares = compares;

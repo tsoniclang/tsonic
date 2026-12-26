@@ -11,6 +11,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Identity, ofClass, Released, subjectType } from "../../source/facts.js";
+import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import { Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -29,14 +30,10 @@ export class ClassRule implements ImplicitlyCopyable {
     // The platform cannot release a value, so somebody has to give it to an operation that takes it.
     readonly finish: boolean;
 
-    readonly device: boolean;
-    readonly encoded: boolean;
-    readonly deviceFeature: string | null;
+    readonly device: DeviceClass | null;
 
-    constructor(category: Category, identity: boolean, finish: boolean, device: boolean, encoded: boolean, deviceFeature: string | null) {
-        this.deviceFeature = deviceFeature;
+    constructor(category: Category, identity: boolean, finish: boolean, device: DeviceClass | null) {
         this.device = device;
-        this.encoded = encoded;
         this.category = category;
         this.identity = identity;
         this.finish = finish;
@@ -92,7 +89,8 @@ export function ruleOf(bindings: Bindings, owner: DeclarationId): ClassRule | nu
     const facts = new Stated(syntax.items.at(position));
     const category = facts.category;
     if (category === null) return null;
-    return new ClassRule(category, facts.identity, facts.release !== null && facts.release.finish, facts.device, facts.encoded, facts.feature);
+    return new ClassRule(category, facts.identity, facts.release !== null && facts.release.finish,
+        facts.device ? new DeviceClass(facts.encoded, facts.feature) : null);
 }
 
 // The statements about the class and its head agree. Its members have rules of their own.
@@ -196,7 +194,7 @@ function checkFields(bindings: Bindings, types: Types, annotations: Annotations,
         const place = itemOf(syntax, node);
         const said: uint32 = place === null ? 0 : syntax.items.at(place).count();
         const variable = types.kind(type).same(kindVariable) && types.variable(type).declaration.same(owner);
-        if (said === 0 || (rule.device && uniformField(syntax, node))) {
+        if (said === 0 || (rule.device !== null && uniformField(syntax, node))) {
             if (!rule.copied() || variable || plain(bindings, types, type)) continue;
         }
         if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) return false;
