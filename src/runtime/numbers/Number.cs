@@ -6,6 +6,7 @@ internal static class Number
 {
     internal static T Read<T>(T value) where T : unmanaged => value;
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static T Divide<T>(T value, T divisor, bool exact, bool remainder)
         where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
     {
