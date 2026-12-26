@@ -191,3 +191,9 @@ remain outside this interface.
 The [Rust representations](lld/02-values.md#target-access) are planned for
 this pull request. The shared rows and library descriptor are dependencies.
 The first corpus run must include all four subjects.
+
+Add Rust to `@tsonic/simd`, `@tsonic/memory` and `@tsonic/pointers` when
+their Rust native files ship. Stage the files under `libraries/packages`
+until the package change. Each package owns its native representation.
+The backend binds ordinary declarations and conditions. It does not
+recognize a package by name or duplicate its checked operations.

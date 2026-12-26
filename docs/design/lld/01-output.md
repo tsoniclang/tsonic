@@ -194,7 +194,17 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         text.rs               the form of a text, copies, comparison, extension in place
         unicode.rs            tables of Unicode 17.0
         words.rs              trim, upper, lower, counts, bytes, characters
-    libraries/                reading crates, beside src
+    libraries/                reading crates and staging native package sources
+      packages/
+        memory/
+          src/
+            index.rs          unfilled lists and arrays
+        pointers/
+          src/
+            index.rs          plain addresses and heap blocks
+        simd/
+          src/
+            vector.rs         CPU vector operations (not written yet)
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node

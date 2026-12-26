@@ -82,10 +82,10 @@ round waits for this list to empty and for permission to use the machine.
 | 5 | Moves out of captures and conditional capture storage, interface deliveries without a class, through slices or through projected loans, independent copy policies, recursive or fallible payload releases. |
 | 6 | Finish protected generator close, library task boundaries, external waits and event delivery. |
 | 7 | Exercise the staged shared reader and compare all pattern operations with the shared corpus. |
-| 1 and 4 | Consume one unchecked access and retain the corresponding test check. Cover list, slice and array. Device lowering belongs to part 9. |
-| 1 and 8 | Emit the four common attributes and consume imported attributes agreed with the crate reader. |
+| 1 and 4 | Audit the emitted Bound.check(test) paths for list, slice and array writes and reads. Device lowering belongs to part 9. |
+| 1 and 8 | Check record alias identity and duplicate exported symbols across closed declarations. |
 | 1 and 4 | CPU vector layouts and operations, including masks, lane semantics, CPU dispatch and cost comparisons. |
-| 2 and 4 | Uninitialized storage, raw pointer operations and selected allocators with partial release and Miri coverage. |
+| 2 and 4 | Link the staged memory and pointer adapters and check selected allocators with partial release and Miri coverage. |
 
 ### Slice 1: from the command to a program
 
