@@ -10,7 +10,8 @@ spec: ["HLD.md", "lld/13-modules.md", "lld/16-our-libraries.md", "lld/24-native-
 | --- | --- | --- |
 | JavaScript | ES modules for Node, with an application entry point or selected library functions | [Install and run](../start/install.md) |
 | Mojo | Mojo modules that `mojo build` compiles to a native program | [Install with Pixi](../start/install.md#install-the-mojo-target-with-pixi) |
-| .NET | The [design for CIL](https://github.com/tsoniclang/tsonic-cil) describes a separate target. This handbook has no .NET build instructions. | [Target design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md) |
+| C# | At the design stage | [C# target](https://github.com/tsoniclang/tsonic-csharp) |
+| Rust | At the design stage | [Rust target](https://github.com/tsoniclang/tsonic-rust) |
 
 The JavaScript compiler for Tsonic 0.3.0 requires Node 26 starting at 26.13.1. The JavaScript target supports Node. Browsers have not been tested. The Mojo target uses Mojo 1.3.0 on Linux x86-64 with glibc 2.38 or later. Check the [module list](../libraries/modules.md) before choosing a platform for a project.
 

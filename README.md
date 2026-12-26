@@ -60,7 +60,7 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
 | [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |
 
-The JavaScript examples use `@tsonic/javascript` 0.3.0. The .NET target is still at the design stage.
+The JavaScript examples use `@tsonic/javascript` 0.3.0. Targets for C# and Rust are at the design stage.
 
 This repository has these folders:
 

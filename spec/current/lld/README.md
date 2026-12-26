@@ -32,7 +32,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) | built |
 | | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | built |
 
-The [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md), [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md) and [.NET](https://github.com/tsoniclang/tsonic-cil) backends each describe the scope of their implementations.
+The [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md) and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md) backends each describe the scope of their implementations.
 
 ## Compiler modules
 
