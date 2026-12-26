@@ -25,6 +25,10 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>): string 
             if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} f${i} { get; set; }`);
             else field(lines, item.fields[i], `f${i}`, prefix, "");
         }
+        if (!item.type.separate && item.alignment > 1) {
+            const width = item.alignment === 8 ? "ulong" : item.alignment === 4 ? "uint" : "ushort";
+            lines.add(`    private ${width} alignment;`);
+        }
         if (stored) {
             const name = item.type.keyword;
             lines.add(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
@@ -104,7 +108,9 @@ function backing(lines: mut<string[]>, item: Struct): void {
         } else lines.add(`    ${prefix}internal readonly ref ${type} f${i} => ref *(${type}*)(data + O${i});`);
     }
     if (item.type.indirect) lines.add(`    internal static nuint Bytes => O${item.fields.count};`);
-    else lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);
+    else if (item.alignment > 8) {
+        lines.add(`    public ${item.type.keyword}() => data = (byte*)Allocation.Object(O${item.fields.count}, ${item.alignment}U);`);
+    } else lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);
 }
 
 function recordStorage(lines: mut<string[]>, item: Struct): void {
@@ -133,7 +139,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
         n -= 1;
         if (item.fields[n].storage()) lines.add(`        f${n}.End();`);
     }
-    if (item.type.separate) lines.add("        Allocation.Free(data);");
+    if (item.type.separate) lines.add(item.alignment > 8 ? "        Allocation.FreeObject(data);" : "        Allocation.Free(data);");
     lines.add("        this = default;");
     lines.add("    }");
 }

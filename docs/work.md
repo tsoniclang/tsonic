@@ -33,7 +33,6 @@ A refusal is temporary. A successful source check does not close a row.
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
 | 2 | SIMD special instructions and flat provider access to separately backed lanes | 2 |
-| 2 | `attr` on structural aliases and CLR constructors, remaining inline alignment, additional native ABI shapes and class-only destinations | 2 with reader integration before the first round |
 | 3 | Composite plain layouts requiring separate backing and provider integration | 3 |
 
 After recursive lists and maps in slice 4, handle erased
@@ -59,10 +58,10 @@ program behavior.
 
 ### Current implementation limits for target access
 
-C# consumes `Bound.check(test)` and typed attribute requests. Reference payloads accept explicit alignment. Unproved inline alignment and unsupported `cname` signatures receive `CSHARP_UNSUPPORTED`. The numeric library ABI stub is written. Reader-backed attributes currently
+C# consumes `Bound.check(test)` and typed attribute requests. Class payloads accept explicit alignment. The C ABI accepts integer, boolean and float32/64 arguments and results, plus void results. Signatures without a defined C representation receive `CSHARP_UNSUPPORTED`. Reader-backed attributes currently
 require representable C# identifiers, constants and CLR destinations.
 Structural aliases and their members lack distinct CLR metadata owners.
-Generated constructors are methods and generated class layouts are structs.
+Generated constructors are methods and generated class layouts are structs. Part 27 requires a marker-site refusal when the requested metadata owner is absent. The command regressions cover aliases, constructor-only and class-only destinations.
 A property-only request fails where an address is needed. Deprecation
 survives erasure as an escaped comment. `@tsonic/simd`, `@tsonic/memory`
 and `@tsonic/pointers` lack installed C# targets. The reader must report

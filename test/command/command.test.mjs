@@ -266,6 +266,10 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
     assert.match(module,/UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
     assert.match(module,/CallConvCdecl/);
     assert.match(module,/public static int Symbol\d+\(int v\d+\) => F\d+\(/);
+    writeFileSync(file,'attr(cname("invert")); export function twice(n: boolean): boolean { return !n; }');
+    invoke(cwd,"build",0);
+    assert.match(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"),
+        /public static byte Symbol\d+\(byte v\d+\) => F\d+\(v\d+ != 0\) \? \(byte\)1 : \(byte\)0;/);
     writeFileSync(file,'attr(cname("twice_text")); export function twice(n: string): string { return n + n; }');
     assert.match(invoke(cwd,"build",1),/CSHARP_UNSUPPORTED/);
 });
@@ -378,4 +382,42 @@ export function main(): void {
     const text = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
     assert.match(text, /struct Cell256 \{ \[global::System\.NonSerializedAttribute\(\)\] internal int f256;/);
     assert.match(text, /ref \(\(Cell256\*\)\(data \+ O256\)\)->f256/);
+});
+
+test("alignment uses a sequential field or an independently aligned payload", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp alignment "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `attr(align(8));
+class Small { n: int32; constructor(n: int32) { this.n = n; } }
+attr(align(64));
+class Row { n: int32; constructor(n: int32) { this.n = n; } }
+export function main(): void {
+    const small = new Small(7);
+    const row = new Row(small.n);
+    let next = copy(row);
+    next.n = 42;
+    if (row.n !== 7 || next.n !== 42) throw new Error("copy");
+}`);
+    invoke(cwd, "build", 0);
+    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    assert.match(types, /private ulong alignment;/);
+    assert.match(types, /Allocation\.Object\(O1, 64U\)/);
+    assert.match(types, /Allocation\.FreeObject\(data\)/);
+});
+
+test("requests without a distinct CLR destination fail at the marker", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp marker destination "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    const file = join(cwd, "src/main.ts");
+    for (const [marker, body] of [
+        ["Description", 'attr(Description("alias")); type A = { n: int32 }; export function main(): void { const a: A = { n: 1 }; }'],
+        ["Description", 'attr({ constructor: Description("ctor") }); class A { constructor() {} } export function main(): void { const a = new A(); }'],
+        ["DefaultProperty", 'attr(DefaultProperty("n")); class A { n: int32; constructor() { this.n = 1; } } export function main(): void { const a = new A(); }'],
+    ]) {
+        writeFileSync(file, `import { ${marker} } from "System.ComponentModel";\n${body}`);
+        assert.match(invoke(cwd,"build",1), /CSHARP_UNSUPPORTED/);
+    }
 });

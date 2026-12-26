@@ -30,7 +30,7 @@ internal static unsafe class Allocation
         nuint alignment = requested < 8 ? 8u : requested;
         nuint mask = alignment - 1;
         if (bytes > nuint.MaxValue - mask) Environment.FailFast("Tsonic storage exhausted");
-        nuint size = (bytes + mask) & ~mask;
+        nuint size = bytes == 0 ? alignment : (bytes + mask) & ~mask;
         try
         {
             void* memory = NativeMemory.AlignedAlloc(size, alignment);

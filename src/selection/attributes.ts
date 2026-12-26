@@ -45,7 +45,7 @@ function build(program: Program, options: CSharpOptions, row: Request, index: ui
 }
 
 function scalarAbi(name: string): boolean {
-    return name === "sbyte" || name === "byte" || name === "short" || name === "ushort" ||
+    return name === "bool" || name === "sbyte" || name === "byte" || name === "short" || name === "ushort" ||
         name === "int" || name === "uint" || name === "long" || name === "ulong" ||
         name === "float" || name === "double";
 }
@@ -147,7 +147,11 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
         } else if (!source.origin.node.same(row.subject.node)) continue;
         const marker = row.core;
         if (marker !== null && marker.same(attrAlign)) {
-            if (!source.form.reference && !aligned(types[i], program.attributes.alignment(row))) return false;
+            const bytes = program.attributes.alignment(row);
+            if (!source.form.reference && !aligned(types[i], bytes)) {
+                if (bytes > 8 && !types[i].type.separate) return false;
+                types[i].alignment = bytes;
+            }
             continue;
         }
         const result = build(program, options, row, index);
@@ -163,7 +167,7 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
         const core = row.core;
         if (core !== null && core.same(attrCname)) {
             if (symbol(program, options, row, tree)) continue;
-            return unsupported("CSHARP", "cname needs a selected nonfailing synchronous numeric library entry", siteOf(program, row.site));
+            return unsupported("CSHARP", "cname needs a selected nonfailing synchronous scalar library entry", siteOf(program, row.site));
         }
         if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;
         const member = row.place.same(attrField) && !row.member.isEmpty;

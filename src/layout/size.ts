@@ -1,3 +1,4 @@
+import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindUnion } from "@types/domains/domains";
@@ -9,7 +10,10 @@ import { fieldAt, ownStruct } from "./class.js";
 const inlinePlaces: uint32 = 256;
 
 export function separate(program: Program, root: TypeId): boolean {
-    return !program.rows.shared(root) && largePayload(program, root);
+    if (program.rows.shared(root)) return false;
+    const source = program.rows.classLayout(root);
+    const marker = source === null ? null : program.attributes.find(source.origin, attrAlign);
+    return (marker !== null && program.attributes.alignment(marker) > 8) || largePayload(program, root);
 }
 
 export function largePayload(program: Program, root: TypeId): boolean {
