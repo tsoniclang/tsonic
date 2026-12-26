@@ -14,26 +14,39 @@ spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
 | --- | --- |
 | `npx tsonic build` writes the selected output and stops. | Compile the generated source with `mojo build`. |
 
-Use a fresh folder with [the tools for Mojo](build.md). A library provides functions to another program. There is no starting function called `main`.
+Create a folder called `postage` with [the tools for Mojo](build.md). A library provides functions to another program. There is no starting function called `main`.
 
-Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents.
+Save this file as `src/main.ts`. It charges 75 cents per box and a single handling fee of 25 cents.
+
+The library also returns a record and provides a task for a price quote.
 
 ```ts sketch
 export function charge(boxes: uint32): uint32 {
     return checked(boxes * 75 + 25);
 }
+
+export async function quote(boxes: uint32): Task<uint32> {
+    return charge(boxes);
+}
+
+export type Row = { grams: uint32 };
+export type Label = Row;
+
+export function weigh(): Row {
+    return { grams: 31 };
+}
 ```
 
 ## Select the function
 
-In `tsonic.json`, omit the application entry and name the functions the host will call. The source declaration makes `charge` available to other Tsonic files. This table also selects it for the host.
+In `tsonic.json`, omit the application entry and name the functions the host will call. The source declaration makes `charge` available to other Tsonic files. The table makes all three functions callable from Mojo.
 
 ```json
 {
     "name": "postage",
     "targets": {
         "mojo": {
-            "exports": { "src/postage.ts": ["charge"] }
+            "exports": { "src/main.ts": ["charge", "quote", "weigh"] }
         }
     }
 }
@@ -44,8 +57,11 @@ In `tsonic.json`, omit the application entry and name the functions the host wil
 Run the commands in the project folder after preparing the [platform dependencies](libraries.md).
 
 ```sh
-npx tsonic check
-npx tsonic build
+pixi run npx tsonic check
+pixi run npx tsonic build
 ```
 
-Import the generated module from the output directory. A library has no application entry to start. Read `out/mojo/manifest.json` for the [host call](embedding.md). The `checked` calculation can fail, so the caller must handle overflow.
+Open `out/mojo/manifest.json`. For a library `start` is null.
+The `exports` table gives the module and symbol for each function.
+In `types`, look for `Row` and its alias `Label`. The [Mojo caller](embedding.md)
+imports those names and handles the failure from `charge`.

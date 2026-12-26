@@ -24,20 +24,33 @@ npm install --save-dev tsonic @tsonic/csharp
 dotnet restore
 ```
 
-Create `src/postage.ts`. Postage costs 75 cents per box plus a single
+Create `src/main.ts`. Postage costs 75 cents per box plus a single
 25-cent handling fee. A total outside the range of `uint32` is an error.
+
+The function `weigh` takes a record. The caller can ask for a price
+synchronously with `charge` or await `quote`.
 
 ```ts sketch
 export function charge(boxes: uint32): uint32 {
     return checked(boxes * 75 + 25);
+}
+
+export async function quote(boxes: uint32): Task<uint32> {
+    return charge(boxes);
+}
+
+export type Row = { grams: uint32 };
+
+export function weigh(row: Row): uint32 {
+    return row.grams;
 }
 ```
 
 ## Select the function
 
 Save these settings as `tsonic.json`. A Tsonic `export` lets other
-Tsonic files import `charge`. The `exports` setting also makes it
-callable from C#. Use a path relative to the package root. Do not
+Tsonic files import each declaration. The `exports` setting selects
+functions for calls from C#. Use a path relative to the package root. Do not
 set `main` in a library.
 
 ```json
@@ -45,7 +58,7 @@ set `main` in a library.
     "name": "postage",
     "targets": {
         "csharp": {
-            "exports": { "src/postage.ts": ["charge"] }
+            "exports": { "src/main.ts": ["charge", "quote", "weigh"] }
         }
     }
 }
@@ -60,11 +73,11 @@ dotnet build -c Release
 ```
 
 Open `out/csharp/manifest.json`. For a library `start` is null.
-Find the `type` and `method` of `charge` in `exports`.
-Use the generated type name in the manifest. The compiler uses
-`Tsonic.Exports.Package_…` for generated exports. The separate
-[package namespace](native-files.md#derive-the-package-namespace)
-applies to native C# files you write.
+The `exports` row for `weigh` gives its declaring `type` and `method`.
+It belongs to `main` in the generated `Tsonic.Exports.Package_…`
+namespace. The [package namespace](native-files.md#derive-the-package-namespace)
+for native files you write is separate.
 
-The function can fail and completes synchronously, so `fails` is
-`true` and `waits` is `false`. Next, [call it from C#](embedding.md).
+The `types` row for `Row` gives the field name and its CLR type.
+The [C# caller](embedding.md) reads the namespace and dispatcher name
+from this manifest.

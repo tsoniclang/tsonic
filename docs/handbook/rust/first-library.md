@@ -30,20 +30,42 @@ cargo add --path node_modules/@tsonic/rust/runtime
 cargo fetch
 ```
 
-Create `src/postage.ts`. Postage costs 75 cents per box plus a single
+Create `src/main.ts`. Postage costs 75 cents per box plus a single
 25-cent handling fee. A total outside the range of `uint32` is an error.
+
+The library also returns a record and consumes an implementation
+of the `Sink` interface.
 
 ```ts sketch
 export function charge(boxes: uint32): uint32 {
     return checked(boxes * 75 + 25);
+}
+
+export async function quote(boxes: uint32): Task<uint32> {
+    return charge(boxes);
+}
+
+export type Row = { grams: uint32 };
+export type Label = Row;
+
+export function weigh(row: Row): Label {
+    return { grams: row.grams };
+}
+
+export interface Sink {
+    take(this: owned<this>): int32;
+}
+
+export function consume(sink: owned<Sink>): int32 {
+    return move(sink).take();
 }
 ```
 
 ## Select the function
 
 Save these settings as `tsonic.json`. A Tsonic `export` lets other
-Tsonic files import `charge`. The `exports` setting also makes it
-callable from Rust. Use a path relative to the package root. Do not
+Tsonic files import each declaration. The `exports` setting selects
+functions for calls from Rust. Use a path relative to the package root. Do not
 set `main` in a library.
 
 ```json
@@ -51,7 +73,7 @@ set `main` in a library.
     "name": "postage",
     "targets": {
         "rust": {
-            "exports": { "src/postage.ts": ["charge"] }
+            "exports": { "src/main.ts": ["charge", "quote", "weigh", "consume"] }
         }
     }
 }
@@ -66,6 +88,9 @@ cargo build --release
 ```
 
 Open `out/rust/manifest.json`. For a library `start` names `lib.rs`.
-Find the `symbol` of `charge` in `exports`.
-The function can fail and completes synchronously, so `fails` is
-`true` and `waits` is `false`. Next, [call it from Rust](embedding.md).
+Under `exports`, find `charge` and `quote`. Each `symbol` is the
+function name you can use from another crate. Both can fail. Only
+`quote` has `waits` set to `true`.
+
+The `types` table gives `Row` with the alias `Label` and the interface
+`Sink`. Next, [call these functions from Rust](embedding.md).

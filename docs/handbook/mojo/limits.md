@@ -36,6 +36,25 @@ export function preferLocal(): string {
 
 Only Mojo can run [GPU kernels](../gpu/first.md), on a supported Linux system with a compatible device. Check the device and its features before choosing a computation.
 
+## Use a public type
+
+The [library caller](embedding.md) imports a function from the module
+in `exports` and a record from the module in `types`. Classes and
+interfaces keep their names in the defining module. For a record,
+union, callable or sequence look in `tsonic_types`. The first exported
+alias in the selected modules gives it a name. With `export type Row = …`,
+import `Row`. Additional aliases denote the same type.
+
+An unnamed record gets `Record_` and a code derived from its structure.
+The code normally has eight hex digits and can extend on collision.
+Selecting an unrelated function leaves the name unchanged. Check the
+manifest for qualified names when modules define the same name.
+
+Supply writable storage for a mutable parameter. Give up access when
+transferring ownership. A returned loan can keep the source in use
+after the call. Check its [declared origin](../ownership/origins.md)
+before changing or releasing that source.
+
 ## Use native attributes
 
 A structural record alias has no separate layout for `align`.

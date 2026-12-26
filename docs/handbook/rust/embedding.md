@@ -6,44 +6,67 @@ spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
 
 ## Find the function
 
-Build the [postage library](first-library.md). From the `postage` folder
-create a second package alongside it.
+Build the [postage library](first-library.md). Create a caller alongside
+it and give both crates the [same runtime](build.md#3-connect-the-runtime).
+Run these commands from the `postage` directory.
 
 ```sh
 cargo new --bin ../caller
 cd ../caller
 cargo add --path ../postage
+cargo add --path ../postage/node_modules/@tsonic/rust/runtime
 ```
 
-The caller’s root package controls the release profile. The example
-uses Cargo’s defaults. The [panic setting](build.md#3-connect-the-runtime)
-is optional.
-
-In `../postage/out/rust/manifest.json`, find the `exports` row with
-`name` equal to `charge`. This one-function example uses `entry_0`.
-Read `symbol` again after changing the selection. The Cargo dependency
-name gives the first part of the Rust path.
+The caller imports the crate as `library`. The `symbol` of `weigh` in
+`../postage/out/rust/manifest.json` gives the path `library::weigh`.
+The record is `library::types::Row`. Use the manifest when two modules
+export functions with the same name. Their paths include a qualifier.
 
 ## Match the arguments
 
-A `uint32` input becomes a `u32`. A synchronous checked calculation
-returns a `Result` whose error is a `tsonic_runtime::Failure`.
+`Row::new(31)` sets the one field. The function reads `&input` and
+returns another record of the same shape. `Label` is a second name for
+`Row`. The getter `get_grams()` returns a reference to the field.
+
 Replace `src/main.rs` in the caller with this program.
 
 ```rust
-use postage::entry_0 as charge;
+use postage as library;
+use library::types::{Label, Row, Sink};
+use tsonic_runtime::{Failure, Owned};
 
-fn main() {
-    match charge(4u32) {
-        Ok(cents) => println!("{cents}"),
-        Err(error) => panic!("{error}"),
-    }
-    match charge(u32::MAX) {
-        Err(_) => println!("overflow"),
-        Ok(_) => panic!("Expected an overflow"),
-    }
+struct Value(i32);
+
+impl Sink for Value {
+    fn call_0(self: Box<Self>) -> Result<i32, Failure> { Ok(self.0) }
+    fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
+}
+
+fn main() -> std::process::ExitCode {
+    tsonic_runtime::start::run_task(async {
+        let input = Row::new(31);
+        let output: Label = library::weigh(&input);
+        println!("{}", output.get_grams());
+        println!("{}", library::quote(4).await?);
+        match library::charge(u32::MAX) {
+            Err(_) => println!("overflow"),
+            Ok(_) => panic!("Expected an overflow"),
+        }
+        let sink: Box<dyn Sink> = Box::new(Value(42));
+        println!("{}", library::consume(Owned::new(sink, |s| s.end()))?);
+        Ok(())
+    })
 }
 ```
+
+## Implement an interface
+
+The library exports `consume`, which takes ownership of a `Sink`.
+The manifest lists its method as `call_0`. Check the generated trait
+for the receiver, result and cleanup signature. The Rust implementation
+above consumes the box and returns its integer. The `end` method handles
+release without a call. Supply that cleanup to `Owned::new` and give
+the wrapper to `consume` once.
 
 ## Check the result
 
@@ -51,58 +74,22 @@ fn main() {
 cargo run --release
 ```
 
-The first call returns 325 cents. The second call overflows during
-multiplication. Both results reach the caller.
+The caller prints the weight and price. It handles the multiplication
+overflow as an `Err` and prints the value from the Rust implementation.
 
 ```text
+31
 325
 overflow
+42
 ```
 
 ## Call a library with tasks
 
-Check the generated declaration for references and lifetime parameters.
-A returned loan can live only as long as its source. Keep the runtime’s
-`Owned` or `Borrowed` wrapper where the public signature uses it.
-
-A `waits` entry needs the Tsonic loop. At the outer edge of the Rust
-application use `tsonic_runtime::start::finish` to drive the future to a
-result. For a synchronous entry that starts work, use
-`tsonic_runtime::start::enter` around the call. Give the caller a direct
-dependency on the [same runtime](build.md#3-connect-the-runtime) if it
-names these functions.
-
-Add this function to `postage/src/postage.ts`.
-
-```ts sketch
-export async function quote(boxes: uint32): Task<uint32> {
-    return charge(boxes);
-}
-```
-
-Change the selection in `postage/tsonic.json` to
-`"exports": { "src/postage.ts": ["charge", "quote"] }`. Rebuild the
-library. Check the `quote` row in the manifest. In this example the
-symbol is `entry_1` and both `waits` and `fails` are true.
-
-From `caller`, add the runtime used to build `postage`.
-
-```sh
-cargo add --path ../postage/node_modules/@tsonic/rust/runtime
-```
-
-Replace `src/main.rs` with this caller.
-
-```rust
-use postage::entry_1 as quote;
-use tsonic_runtime::start::finish;
-
-fn main() {
-    match finish(quote(4u32)) {
-        Ok(cents) => println!("{cents}"),
-        Err(error) => panic!("{error}"),
-    }
-}
-```
-
-Run `cargo run --release` again. The program prints `325`.
+`run_task` drives the Tsonic loop and converts the outer result into an
+exit code. Inside the loop, `library::quote(4).await?` waits for the
+price and propagates failure. The synchronous `charge` needs only a
+match on its result. Use `tsonic_runtime::start::finish` to drive one
+future at the outer edge, or `tsonic_runtime::start::enter` for a
+synchronous call that starts work. Keep the [input lifetimes and cleanup
+rules](limits.md#return-a-value-or-a-failure) from the generated signature.

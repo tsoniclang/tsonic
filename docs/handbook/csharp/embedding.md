@@ -6,9 +6,8 @@ spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
 
 ## Find the function
 
-Build the [postage library](first-library.md). From the `postage` folder
-create a second SDK project alongside it. The library project should
-never compile the caller’s `Program.cs`.
+Build the [postage library](first-library.md). Create a console project
+alongside it. From the `postage` folder run these commands.
 
 ```sh
 dotnet new console -n caller -o ../caller -f net11.0
@@ -16,40 +15,53 @@ cd ../caller
 dotnet add reference ../postage/postage.csproj
 ```
 
-Read the type and method from the library manifest. This command writes
-a C# alias for the type so you can call `Fees.charge` in the example.
+The generated method is `main.weigh`. Its full namespace depends on the
+library identity. This script reads it from `manifest.json` and writes
+three C# aliases in `Fees.cs`. The name `Fees` stands for `main`, `Row`
+for the generated record and `Driver` for the dispatcher host.
 
 ```sh
 node -e '
 const m = require("../postage/out/csharp/manifest.json");
-const row = m.exports.find(x => x.name === "charge");
-if (row.method !== "charge") { throw Error(row.method); }
-console.log("global using Fees = global::" + row.type + ";");
+const owner = m.exports.find(e => e.name === "weigh").type;
+const space = owner.slice(0, owner.lastIndexOf("."));
+console.log("global using Fees = global::" + owner + ";");
+console.log("global using Row = global::" + space + ".Row;");
+console.log("global using Driver = global::" + m.host + ";");
 ' > Fees.cs
 ```
 
-Run it again if the library identity or the exports change. For several
-files with a function of the same name, also match the `module` field.
-The complete signatures are in `out/csharp/generated/Exports.cs`.
+Run the script again after changing the package identity or exports.
+If several modules export `weigh`, also match `module` to `main.ts`.
+Use the `type` and `method` from that row. A collision can make the
+compiler qualify the module name with its path. Check the public
+signatures in `out/csharp/generated/Exports.cs`.
 
 ## Match the arguments
 
-The Tsonic `uint32` input becomes a C# `uint`. A synchronous operation
-that can fail can throw an exception in C#. Replace the caller’s
-`Program.cs` with the following code.
+The declaration `export type Row = { grams: uint32 }` gives the public
+struct its name. Set its `grams` field with a C# `uint`. Replace
+`Program.cs` with this caller.
 
 ```csharp
-Console.WriteLine(Fees.charge(4u));
-try
+using System;
+
+Driver.Run(async () =>
 {
-    Fees.charge(uint.MaxValue);
-}
-catch (Exception)
-{
-    Console.WriteLine("overflow");
-    return;
-}
-throw new Exception("Expected an overflow");
+    var parcel = new Row { grams = 31u };
+    Console.WriteLine(Fees.weigh(parcel));
+    Console.WriteLine(await Fees.quote(4u));
+    try
+    {
+        Fees.charge(uint.MaxValue);
+    }
+    catch (Exception)
+    {
+        Console.WriteLine("overflow");
+        return;
+    }
+    throw new Exception("Expected an overflow");
+});
 ```
 
 ## Check the result
@@ -58,57 +70,22 @@ throw new Exception("Expected an overflow");
 dotnet run -c Release
 ```
 
-The first call returns 325 cents. The second call overflows during
-multiplication. The caller prints these lines.
+The parcel weighs 31 grams. Four boxes cost 325 cents. The last count
+overflows during multiplication, so the synchronous method throws.
 
 ```text
+31
 325
 overflow
 ```
 
 ## Call a library with tasks
 
-When `host` in the manifest names a type, call its static `Run` method
-with a function returning `Task`. Make the library calls inside that
-function. The host runs the dispatcher for the duration of the call.
-Await methods marked `waits`. Blocking the dispatcher on `.Result`
-can prevent completion.
+Use the `host` from the manifest for a library that needs the dispatcher.
+`Driver.Run` keeps it running while the delegate awaits `Fees.quote`.
+A row with `waits` set to `true` returns a task. Even when `fails` is
+`false` for the call itself, the task can fail when awaited. Blocking
+on `.Result` can prevent completion.
 
-Add this function to `postage/src/postage.ts`.
-
-```ts sketch
-export async function quote(boxes: uint32): Task<uint32> {
-    return charge(boxes);
-}
-```
-
-Change the selection in `postage/tsonic.json` to
-`"exports": { "src/postage.ts": ["charge", "quote"] }`. Rebuild the
-library. The new row has `waits` set to `true`. From `caller`, update
-`Fees.cs` to include the type named by `host`.
-
-```sh
-node -e '
-const m = require("../postage/out/csharp/manifest.json");
-const row = m.exports.find(x => x.name === "quote");
-console.log("global using Fees = global::" + row.type + ";");
-console.log("global using Driver = global::" + m.host + ";");
-' > Fees.cs
-```
-
-Replace `Program.cs` with this caller.
-
-```csharp
-Driver.Run(async () =>
-{
-    Console.WriteLine(await Fees.quote(4u));
-});
-```
-
-Run `dotnet run -c Release` again. The program prints `325`.
-
-Use the public parameter types in `Exports.cs`. Pass a writable
-variable for a `ref` parameter. A method returning a task cannot keep
-a CLR `ref` input across a wait. If a Tsonic function returns borrowed
-text, the caller receives a copy as a .NET `string`.
-See [platform limits](limits.md#check-the-boundary).
+See the [managed boundary](limits.md#check-the-boundary) for spans,
+copied results, collections and handles that require disposal.

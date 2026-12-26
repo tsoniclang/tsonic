@@ -25,6 +25,27 @@ alive and observe any restriction on mutation. Do not extract an
 address to extend a lifetime. A generated signature can use a runtime
 wrapper around values that carry loans or require cleanup.
 
+## Use a public type
+
+Find a selected function under the library crate and its generated
+types under `library::types`. A Rust keyword can require a raw identifier
+such as `r#type`. Use the path in the manifest when names collide.
+Keep `tsonic_types` and numbered implementation modules private.
+
+The first exported alias in the selected modules gives a structural
+type its name. With `export type Row = …`, use `library::types::Row`.
+Another alias for that shape names the same type. An unnamed record
+gets `Record_` followed by eight hex digits derived from its structure.
+A collision can extend the code. Selecting an unrelated function
+leaves the name unchanged.
+
+Use `Row::new` and named getters on an ordinary record. A getter such
+as `row.get_grams()` borrows its field. Construct an opaque class with
+an exported factory. Sequences have aliases for their runtime types.
+For an interface, implement the [public trait](embedding.md#implement-an-interface)
+and follow its ownership and release signatures. Keep any `Owned`
+or `Borrowed` wrapper shown in the declaration.
+
 ## Wait for work
 
 An application starts its own thread loop. For a library, see

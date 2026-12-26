@@ -20,23 +20,53 @@ innermost wait and runs the necessary cleanup.
 
 ## Check the boundary
 
+Look in `out/csharp/generated/Exports.cs` for the public signature.
+The [caller](embedding.md) obtains the namespace from the declaring
+type of `main.weigh`. The first exported alias of a record in the
+selected modules gives its CLR name. With `export type Row = …` the
+caller uses `Row`. Additional names appear in `types[].aliases` in
+the manifest. Without an alias, a record name starts with `Record_`
+and a code derived from the structure. The code normally has eight
+hex digits and can extend on collision. Unrelated exports leave it
+unchanged.
+
 | Tsonic | C# caller |
 | --- | --- |
-| `int32`, `uint32` | `int`, `uint` |
-| `string` | `string`. The .NET `Length` counts UTF-16 code units. |
-| A supported list or fixed array | Use the array type in the generated signature. |
-| A writable parameter | Pass a variable by `ref`. The update must finish before the call returns. |
-| `Task<T>` | Await the public `Task<T>` after converting the result type. |
-| A failure | A synchronous call can throw. A task can fail when awaited. |
+| Numbers, `boolean`, bounded index | Use the corresponding scalar. `int32` and `uint32` become `int` and `uint`. The wrapper checks the index bound. |
+| `string`, optional value, `unknown` | Text copies to `string`. Absence uses `null`. An unknown value uses `object`. |
+| Arrays, lists and data records | Arrays and generated structs copy their contents. The wrapper checks fixed lengths and writes back changes. |
+| A union with distinct CLR arm types | Pass the active value as `object`. The wrapper copies that arm. |
+| `Slice<T>` or `mut<Slice<T>>` input | A synchronous call with compatible storage that keeps no loan takes `ReadOnlySpan<T>` or `Span<T>`. Otherwise use an array. The wrapper keeps the copy until completion and writes mutable elements back. |
+| A read result | The wrapper copies a scalar, string or supported small data value before releasing its inputs. Return an owned value for a mutable result. |
+| `Map<K,V>`, `Set<T>` | Read and owned inputs use `IReadOnlyDictionary<K,V>` and `IReadOnlySet<T>`. Mutable inputs use `ref Dictionary<K,V>` and `ref HashSet<T>`. Results use `Dictionary<K,V>` and `HashSet<T>`. |
+| `Sequence<T>`, `AsyncSequence<T>` | Results use `IEnumerable<T>` and `IAsyncEnumerable<T>`. Each step copies an item. A `foreach` or `await foreach` closes the cursor on exit. When driving it by hand, use `Dispose` or `DisposeAsync`. Supply an array for input. |
+| `Error` | `System.Exception` carries the message in either direction. A synchronous failure can throw. A task can fail when awaited. |
+| `Task<T>` | Await the returned `Task<T>`. A call that borrows inputs can keep them through completion. Await a task before passing its value as input. |
+| A callback or a single-method interface | Use a delegate for an immediate callback or a consuming method. Return data in place of a callable result. |
 
-A public method can return borrowed text. The caller receives a
-`string` copied before the source is released. A returned record can
-also contain a borrowed scalar, which the caller gets by value.
-Such a record can only cross this boundary as a result. For other
-loans, return an owned value or make a copy where the type permits it.
+Maps and sets copy entries in enumeration order. CLR collections give
+no ordering guarantee here. Export an array when the order matters.
 
-A callback used only during a call can borrow a delegate. An interface
-with a single consuming method can take ownership of the delegate.
+### Transfer a handle
+
+A class marked `@reference` can cross the boundary as a direct input
+or as a top-level owned result. Get its sealed handle from an exported
+function and call other exported functions to use it. Keep reference
+fields inside Tsonic.
+
+A borrow lasts through the call, including any pending work. An owned
+input transfers the object. Access through the old handle then throws
+`ObjectDisposedException`. Returning that same owner can make the same
+handle usable again. Dispose a live owner with `using` or `Dispose()`.
+Repeated disposal releases it only once. No finalizer runs user cleanup.
+
+### Change an unsupported signature
+
+If `CSHARP_EXPORT` identifies a type inside a parameter or result,
+change that part of the public signature. Expose operations on an
+owning handle for `Shared`, `Weak`, `Atomic` and `Mutex`. For `Position`,
+`RegExp` and `Match`, expose offsets, pattern text or matched data.
+Represent absence with a nullable value. A bare `null` has no public type.
 
 An exported `async` function can accept a `ref` parameter if the
 compiler can prove that the function completes without suspending.
