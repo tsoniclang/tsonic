@@ -1,0 +1,148 @@
+# C# implementation plan
+
+## 1. Starting point
+
+This branch has [trials](design/measurements.md) and a [design](design/HLD.md).
+No slice below claims executable target support. The first decision is
+whether to use native storage for lists, texts and objects. The layout,
+loan and interop slices depend on it. Record the decision and reconcile
+shared part 17 before making the representation permanent.
+
+Do each slice as a complete change, including its cases. Run the checks
+at the end of the slice. Keep a failure as a small reproducible case.
+Use the shared compiler for language decisions. A missing shared fact
+goes back to its owner, with an example. Update the affected design before
+dependent code. No project recognition, second verifier, per-case waiver
+or target restriction to get a compiler build through.
+
+**Prerequisites for self-build.** Compile early projects with a working
+host. Before slice 9 make the `node:fs`, `node:path` and `node:process`
+operations used by the shared command available from the ordinary C#
+provider, together with the native build invocation used by this target.
+Check transitive dependencies and required contracts at that point.
+Slice 10 completes their public scope. No compiler-only replacement
+provider. Settle the 28-entry Node layout in [libraries §2](libraries.md)
+before laying out that package.
+
+## 2. Slices
+
+| Slice | Build together | Evidence to finish |
+| --- | --- | --- |
+| 1. First project | `src/index.ts`, selection, minimal tree, printer and SDK output, shared command target, no dependencies. Static methods, simple locals, primitives, source locations, branches and application entry. | A checked program, a shared source finding and one temporary unsupported refusal. Build and run a native application from another directory. No SDK invocation by either command on an application without native files. |
+| 2. Values and control | Closed layouts, records, value and reference classes, constants, fields, constructors, typed dispatch of arithmetic and conversion, short circuit, labeled loops, returns and errors. Start memory accounting and region emission together. | Compare ordered effects, half precision boundaries, negative zero, unchecked arithmetic, powers, shifts and nested handlers. Show correct abandonment of a partly initialized instance. |
+| 3. Loans and releases | Stable storage, loan propagation, release groups, physical ends, overwritten places, tagged and collapsed unions, widening, flags, pending results, user hooks, explicit completion. | No stale address after growth or collection, no doubled claim at a merge, last failure wins and all releases complete. Run the recursive release and large-value evidence of parts 2–3. |
+| 4. Collections and text | Fixed arrays, lists, slices, destructuring, lookup and iteration, map and set order, UTF-16, positions, Unicode, number text and interpolation. | Cover empty and large extents, split boundaries, changed elements, ignored gaps, case expansion, precision and order. Compare interop allocation and release costs with the trial and ordinary C#. |
+| 5. Functions and shared state | Closed generic and evaluator outputs, function constants and environments, interfaces, shared and weak owners, mutexes and atomics. | Exercise repeated mutable calls, indirect releases, interface loans in unions, hidden `Indexed`, thread contention and weak upgrade. No open target survives. |
+| 6. Tasks and sequences | Native runtime async, dispatcher, close, live loans, native completion, generators, advances, background calls and workers. | Execute early and late completion, immediate close at each suspension, nested failure, wait races, worker exit and deep chains. Measure fast path and allocation under NativeAOT. |
+| 7. Patterns | Embed the shared grammar and versioned data, implement the target matcher, replacement and lazy matches. | Compare matches, captures, positions, flags, refusals and seeded cases. A client without patterns links no matcher. |
+| 8. Assemblies and packages | Pack discovery, PE and CLI metadata, descriptions, overloads, guarantees, generated project references, assembly refresh, native facts, exported library and hosted dispatcher. | Prove exact resolution on compiled fixtures. Restore and install a package. Compare cold, warm and stale native inputs and an SDK failure. Consume a library from C#. Reject changed implementation bytes at publish. |
+| 9. Self-build | Complete the private catalog, filesystem and command host, comparison harness and compiler bootstrapping. | Generations 1–3 match byte for byte. Run the catalog and common corpus on generated compilers. Isolate every defect found. |
+| 10. Installation and libraries | Platform archives and launchers, NuGet packages, reference inventory, local service fixtures and common clients. Start with portable modules, then stateful providers and full projects. | A clean install and standalone compiler on both hosts, real NativeAOT clients, matching signatures, documented platform limitations and complete evidence for each supported module. |
+| 11. Kernels | Host and device tables, shader representation, data encoding, guarded features, native package, queues, memory and algorithms. Keep matrix units separate until the common decision. | Check all KERNEL refusals, validate shaders, run transfers, synchronization, faults, aliases, recording and numerical results on hardware. Document feature and device limits. No simulation counted as hardware. |
+| 12. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No CSHARP_UNSUPPORTED or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
+
+Use `npm test` as the future local entry for the checks in [part 8](design/lld/08-tests.md).
+Keep ordinary package commands usable outside the repository. The SDK
+owns native publish. Check release archive and application contents
+independently. A compiler that can compile its own sources can still
+miscompile a program.
+
+## 3. Work that can use a finished model
+
+**Easy** means a bounded port or test with a matching declaration, a
+finished model and an independent expected result. **Hard** means a
+decision about representation, concurrency, ownership, error ordering,
+availability, system calls or other new behavior. Start easy work only
+after the named base exists and a reviewer has checked it. Before the
+first native assignment the implementer must finish and review one C#
+module with its rules, tests and installed client. No finished C#
+provider exists today. The proposed first model is `js:number`.
+Do not assign unproved native patterns as routine translation.
+
+Use the reference scope and the Tsonic module at the same public path.
+The planning inventory used the following revisions. Refresh the pins
+together at implementation. Never copy a native Mojo representation.
+
+| Key | Finished portable source | Reference clients relative to `contract/cases/` |
+| --- | --- | --- |
+| G | `globals-mojo/src` at `cad4ee7` | `globals-js` at `bb6d1ed` |
+| N | `node-mojo/src` at `2630f5a` | `node-js` at `27036d6` |
+
+The groups below give declaration, operation, client and model for each
+easy handoff. Every other path stays with the hard group of its public
+module. A partial assignment never counts as a finished module.
+
+| Easy module or limited subtask | Declaration and operation | Cases and finished model |
+| --- | --- | --- |
+| `js:clone` | G `clone.ts`, `structuredClone<T extends Copyable>(value: T): T` uses `copy(value)`. | `clone/host-copy.ts`, G `clone.ts`. Include nested independent fields. |
+| `js:base64` | G `base64.ts`, `atob(data: string): string`, `btoa(data: string): string`. Use reviewed `text/base64` for Latin-1. | `base64/latin1.ts`, G `base64.ts`. Include a rejected non-Latin-1 input. |
+| `js:uri` | G `uri.ts`, all encode/decode, component and legacy string forms. Use `uri/component.ts` and the reviewed scalar and percent helpers. | `uri/{address,encode,decode}.ts`, G `uri.ts`. Check reserved escapes and malformed text. |
+| `js:globals` | G `globals.ts`, named re-exports only. No extra native calls. | `globals/{calc,csv,history,host-conversions,pipeline,repository,scene}.ts` and `core/`. G `globals.ts` after all owners exist. |
+| `node:assert` synchronous subset, `node:assert/strict` forwarding | N `assert.ts`, `assert(value: boolean): void` and overloads. Conditions, language errors and re-exports in `assert/strict.ts`. | `assert/{overloads,synchronous}.ts`, N `assert.ts` and `assert/strict.ts`. Wait for the async owner before forwarding rejection helpers. |
+| `node:path`, `node:path/posix`, `node:path/win32` | N `path.ts`, `path/posix.ts`, `path/win32.ts`, including `join(...parts: Slice<string>): string`. Lexical operations, `path/{parts,lexical,glob}` and reviewed `workingFolder`. | `path/` including `host-variants.ts`, `variadic.ts`, `relative-equal.ts`. N `path.ts` and submodules. Preserve roots and drive letters. |
+| `node:querystring` | N `querystring.ts`, `parse(text: string): QueryString` and option overloads. Reuse the query entry and component operations. | `querystring/{options,percent,values}.ts`, N `querystring.ts`. Check order, malformed escapes and duplicates. |
+| `node:tty` | N `tty.ts`, `isatty(fd: int32): boolean` and re-exports of process streams. Call reviewed `process/native.isTerminal` using Unix `isatty`. | `tty/standard.ts`, N `tty.ts`. Descriptor handling and streams must already be proved. |
+| `js:number` predicates only | G `number.ts`, `nativeIsFinite` and `nativeIsNaN`, each `(value: float64): boolean`. Use `double.IsFinite` and `double.IsNaN`. | `number/parsing.ts` plus finite, infinities, both zeros and NaN. G `number.ts` with `number.mojo` for the contract. Reviewer writes the first C# version. |
+| `js:math` selected calls only | G `math.ts`, `nativeAbs`, `nativeCeil`, `nativeFloor`, `nativeTrunc`, `nativeSqrt`, each `(x: float64): float64`. Use `System.Math.Abs`, `Ceiling`, `Floor`, `Truncate`, `Sqrt`. | `math/{operations,roots-and-rounding,limits}.ts` and direct edge cases. G `math.ts` and the finished C# predicates. Keep the separate rounding rule. |
+| `@tsonic/json` unchanged-source packaging | `libs/json/src/index.ts`, `parse<T>` and both `stringify<T>` forms. Include the same four private helpers and manifest. | `libs/json/test/{cases,refused}`, the existing `libs/json` distribution and one reviewed C# source package. No conversion edit. |
+
+Every handoff reports files, old and new declaration inventory, installed
+client, result and remaining difference. Any changed contract, missing
+platform guarantee, dependency request or nontrivial behavior returns
+to the reviewer. Start no new callback, allocator, event loop or data
+conversion from an easy assignment.
+
+## 4. Hard library work
+
+Each row is **hard**, including native companions, internal helpers,
+platform fixtures and the client cases exercising these behaviors.
+The [library plan](libraries.md) names files, dependencies and choices.
+The easy subsets above are the only exceptions.
+
+| Modules | Why the owner must design and review the cases |
+| --- | --- |
+| `js:number`, `js:math` | Parsing, signed zeros, tie direction, domain limits and native precision. |
+| `js:text`, `js:date`, `js:intl`, `js:url` | Partial sequences, calendars and zones, ICU data, normalization and mutating views. |
+| `js:console`, `js:events`, `js:abort`, `js:performance`, `js:timers` | State, output order, reentry, callback removal and timing. |
+| `js:crypto`, `js:streams`, `js:fetch`, `js:websocket` | Native services, buffer ownership, pressure, cancellation and protocol lifecycle. |
+| `node:assert`, `node:assert/strict` rejection behavior | Failure capture and task ownership. |
+| `node:buffer`, `node:string_decoder`, `node:url`, `node:util` | Shared storage, truncation, fatal or replacement decoding, parsed state and formatting. |
+| `node:console`, `node:events`, `node:perf_hooks`, `node:os`, `node:process` | Output, subscription, machine and process state, signals, descriptors and terminal ownership. |
+| `node:fs`, `node:fs/promises`, `node:child_process`, `node:readline`, `node:readline/promises` | Native resources, races, split reads, pipe close and process exit. |
+| `node:stream`, `node:stream/consumers`, `node:stream/promises`, `node:timers`, `node:timers/promises`, `node:worker_threads` | Pending work, cancellation, lifecycle, cross-thread delivery and messages. |
+| `node:dns`, `node:dns/promises`, `node:dgram`, `node:net`, `node:tls` | Real resolver, datagrams, connection and shutdown behavior, certificate and host differences. |
+| `node:http`, `node:https`, `node:http2` | Ordered events, server and client state, abort, stream reuse, multiplexing and sessions. |
+| `node:crypto`, `node:zlib` | Native handles, options, long-lived incremental state, transforms and final checks. |
+| `@tsonic/json` behavior and generated readers | Ownership in generated code, precision, whole-document syntax and type rejection. |
+| `gpu:core`, `gpu:math`, `gpu:algorithms` | Device representation, guard and alias evidence, synchronization, hardware and numerical tests. |
+
+## 5. Test assignments
+
+The filenames below refer to [part 8 §1](design/lld/08-tests.md).
+Each label covers the whole listed group unless narrowed explicitly.
+
+| Group | Easy after a reviewed model | Hard |
+| --- | --- | --- |
+| `structure` | File count and inventory fixtures for `files`. | Import graph, catalog evidence and implementation of all checks. |
+| `cases`, `support` | Additional input rows with independently specified outcomes. | Adapter, calls, boundaries, evidence comparison, pending accounting, drivers and failure reporting. |
+| `output` | Names and manifest fixtures, stable paths and keyword samples. | Tree validation, assembly references, source lines, relocation, actual debugger results. |
+| `values` | Fixed integer tables, literal limits, simple record reads, count, empty collection and ordinary text examples. | Numeric reference, floating and Unicode edges, storage, mutable aggregates, order, full pattern and differential tests. |
+| `ownership` | None. | All places, moves, storage, regions, unwind and recursive groups. |
+| `functions` | Simple direct constructors and positive overload calls. | Indirect calls, closures, captures, interfaces, evaluation, dispatch and argument effects. |
+| `tasks` | None. | All thread, close, background, native, sequence and guard cases. |
+| `libraries` | Simple names, installed import and known missing export after the reader works. | Metadata, fact comparison, native, packages, conversion, callbacks and exports. |
+| `command` | Template files, simple settings and known messages checked against shared cases. | Shared integration, stale inputs, builds, native errors, races and recovery. |
+| `release` | Run already validated example lists with unchanged expectations. | Self-build, installation, handbook comparison, whole projects, archive reuse and cost. |
+| `device` | None. | Every selection, shader, launch, memory, error, queue and algorithm test. |
+| Provider `contract` | Only the clients in §3. | All clients in §4, integration programs, subscription and process fixtures, reference comparison. |
+| Provider `native` and `install` | Only unchanged pure-source packaging in §3. | Real package restore, system calls, managed state, native evidence, lifetime and multi-host coverage. |
+
+## 6. Design checks at each boundary
+
+Keep the [coverage map](design/coverage.md) and [decisions](decisions.md)
+current at each slice. Check for a shared owner before introducing any
+target query. Reuse a native API only once its semantics and cost are
+known. Remove superseded paths in the same slice. Check that documentation,
+actual codes, examples, paths and installation instructions agree. An
+unproved language change is an owner question. A test result alone
+cannot settle it.

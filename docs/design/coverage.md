@@ -1,0 +1,69 @@
+# C# and the shared specification
+
+Design cross-check on 26 December 2026 against
+[the GPU branch at 10b3575b7](https://github.com/tsoniclang/tsonic/tree/10b3575b7d708dbb36c68d05aa09c5f2314d20a3/spec/current).
+The [high-level design](HLD.md) gives the division of responsibility.
+This table identifies the owner of each behavior and the evidence to
+collect. It is a design review. Implementation and test evidence are
+still outstanding.
+
+## Shared boundaries
+
+`LANGUAGE` and `VALUES` fix source behavior. `OWNERSHIP`, `RESOURCES`
+and `GENERICS` fix what can be passed, kept, instantiated, finished or
+released. `BOUNDARIES` and the shared HLD identify the layer that may
+decide each question. `TESTING` gives the required witnesses. An existing
+source refusal stays with the shared compiler. A CLR constraint on a
+valid program needs an evidenced target refusal at a use. A missing
+operation during construction uses the temporary unsupported code only.
+
+## Low-level design
+
+| Shared part | What is already known | Where C# acts and what to demonstrate |
+| --- | --- | --- |
+| 00 Core and Program | Operation, place, reach, effects, live slots, exits and program roots | [1](lld/01-output.md), [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md). Visit each reached operation in order. Honor `completes`, `spare`, `spares`, per-place checks and `Background`. |
+| 01 Source to signatures | Valid names, headers, private members, signatures, origins, capabilities and limits | [1](lld/01-output.md), [6](lld/06-libraries.md), [7](lld/07-command.md). Hand descriptions to the common check. Escape names in C#. Preserve origins and visibility. |
+| 02 Functions | Place actions, parameters, receiver, selected overloads, operators, returns and loop destinations | [2](lld/02-values.md), [4](lld/04-functions.md). Test default, rest, mutable and owned arguments, labeled jumps, arithmetic shifts, power and constructors. |
+| 03 Ownership | Legal use, persistent storage, transfer, incomplete construction and release facts | [3](lld/03-loans-and-releases.md). Use stable projections and exact end lists. Test partially moved values, updates, failure of cleanup and visible identity. |
+| 04 Unions | Closed alternatives, absence, tests, remaining arms and narrowing | [2](lld/02-values.md), [3](lld/03-loans-and-releases.md). Distinguish absence from empty or zero payload. Check lent callable and interface arms and collapsed cases. |
+| 05 Generics | Template proofs, claims, defaults, higher-order and associated arguments, static and type arguments, inferred inputs, extents and closed instances | [4](lld/04-functions.md), [6](lld/06-libraries.md). Resolve instance ids once, including operator and interface requirements. Check CLR constraints separately. |
+| 06 Closures | Capture places, access, mutation, call target and retention | [4](lld/04-functions.md), [6](lld/06-libraries.md). Preserve a saved callee, exclusive mutation and environment lifetime. Test nested and retained callbacks. |
+| 07 Evaluation | Requested expressions, constants, static arguments, proofs and evaluation limits | [2](lld/02-values.md), [4](lld/04-functions.md). Preserve exact bits including sparse fixed arrays. Calls outside required evaluation keep their effects. |
+| 08 Failure | Possible failures, handlers, finalizers, continuation and pending result | [3](lld/03-loans-and-releases.md). Test errors observed only through cleanup, discarded returns, capture of message and last release failure. |
+| 09 Concurrency | Suspension facts, retention, send and share, background transfer, thread and closing edges | [5](lld/05-tasks-and-threads.md). Check at real waits, cross-thread arrival, reentry, weak upgrade and terminal release. |
+| 10 Self-build | Private platform declarations and generational comparison | [8](lld/08-tests.md). Run the catalog, compare three generated projects and verify the standalone backend. |
+| 11 Interface | Project, source ids, compiler demand and answer protocol, diagnostics and immutable result | [1](lld/01-output.md), [6](lld/06-libraries.md), [7](lld/07-command.md). Preserve module and package identity, missing answers and UTF-16 source coordinates. |
+| 12 Cases | Inputs, outcomes, runner, generated programs and whole-project comparison | [8](lld/08-tests.md). Provide the target adapter. Include every case and the shared comparison logic. |
+| 13 Modules | File selection, import names, headers, re-exports, access, reach and package rules | [6](lld/06-libraries.md), [7](lld/07-command.md). Map NuGet direct dependencies, inspect reached native files, check package grouping and output isolation. |
+| 14 Descriptions | Declared facts for operations and types, native obligations, omissions and preconditions | [6](lld/06-libraries.md). Inspect real metadata. Verify selected overload and assembly, implicit uses, callbacks, spans, options, tuples and records of outputs. |
+| 15 Iteration and async | `Indexed`, sequences, async entry and arrows, background statements, `Unknown` and error text | [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md), [6](lld/06-libraries.md). Check close before first use, step failure, nested tasks and exact unboxing. |
+| 16 Libraries | `js:`, `node:`, ordinary providers, ambient resolution and export limits | [Libraries](../libraries.md). Compare both scopes, direct and ambient clients, JSON as a package and deliberate platform differences. |
+| 17 Arrays | Extents, `Index`, growable and fixed storage, parts, exchange, spread and split | [2](lld/02-values.md), [6](lld/06-libraries.md). Test capacity, mixed ownership, bounds and visible array identity. Full managed-array transfer needs the decision below. |
+| 18 Text and maps | Unicode, positions, number formatting, parsing, key types, absence and collection order | [2](lld/02-values.md). Check supplementary characters, joining, changed order after reinsertion and absence versus stored null. |
+| 19 Regular expressions | Valid grammar, flags and match contract | [4](lld/04-functions.md). Shared reader, platform matcher and independent corpus, including lookbehind, zero width and capture reset. |
+| 20 Records and patterns | Canonical fields, declared layouts, `has`, matched arms and written destructuring order | [2](lld/02-values.md), [4](lld/04-functions.md). One closed struct, direct or selected field access, list tails, skipped items, loop patterns and lowered switches. |
+| 21 Command | Shared words, fields, report, file ownership and replacement | [7](lld/07-command.md). Check both commands, installed prerequisites, assembly freshness, source-only projects and the printed SDK step. |
+| 22 AST | Quotations, typed inspection, splice and required execution | [4](lld/04-functions.md). Check expanded origins and constants. A published `Quoted` is a compiler defect. |
+| 23 Code | Checked construction, generated function and origin, bound names | [4](lld/04-functions.md). Use reached closed bodies. Exercise generated JSON readers. No runtime compiler. |
+| 24 Native targets | Shared reach, outside suppliers, calls, lifetime, release, ownership, Unicode and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
+| 25 Kernels | Device legality, binding, uniformity, fixed functions, captures, guards, access paths and element checks | [9](lld/09-kernels.md). Validate shader restrictions, dynamic aliases, first error, later use of failed projections, device reuse and host-only selection. |
+
+## Outstanding alignment
+
+* Shared part 17 describes a managed array as list backing. The proposed
+  native representation requires a copy to an exact CLR array even when
+  full. Retain explicit conversion, visible alias and mutation behavior.
+* Parts 13 and 16 require a common layout decision for the 28 top-level
+  `node:` modules under the 20-unit limit. Collection counts are `uint32`.
+  A program that grows beyond that needs the common overflow policy.
+* Parts 13 and 21 still describe a separate CIL target and manual native
+  build in places. The agreed command refreshes the user's native library
+  only at emission and needs a way to return the SDK's diagnostics verbatim.
+* Part 14 requires agreement with platform overload selection. A metadata
+  reader without the SDK compiler in the checking process needs an exact
+  supported subset and separate validation against the SDK. Do not guess
+  at a binding the metadata cannot establish.
+* Immediate close has to be documented for C# alongside the rules for
+  other targets. No shared relaxation is needed. Device limitations and
+  optional capabilities belong to the provider. The [decision record](../decisions.md)
+  distinguishes project choices still awaiting review.
