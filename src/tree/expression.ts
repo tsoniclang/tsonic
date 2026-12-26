@@ -60,12 +60,14 @@ export class Negated {
 }
 
 export class Invoke {
+    direct: boolean;
     callee: Operand | null;
     readonly method: uint32;
     arguments: Operand[];
     modes: string[];
     address: boolean;
     constructor(method: uint32) {
+        this.direct = true;
         this.callee = null;
         this.method = method;
         this.arguments = [];
@@ -83,7 +85,7 @@ export class Allocate implements ImplicitlyCopyable {
     constructor(type: Type) { this.type = type; }
 }
 
-export type Expression = CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = Environment | CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -221,5 +223,27 @@ export class CreateHandle {
     constructor(type: Type, value: owned<Operand>) {
         this.type = type;
         this.value = move(value);
+    }
+}
+
+export class CaptureValue implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly loan: boolean;
+    readonly take: boolean;
+    constructor(source: uint32, loan: boolean, take: boolean) {
+        this.source = source;
+        this.loan = loan;
+        this.take = take;
+    }
+}
+
+export class Environment {
+    readonly method: uint32;
+    readonly local: boolean;
+    captures: CaptureValue[];
+    constructor(method: uint32, local: boolean) {
+        this.method = method;
+        this.local = local;
+        this.captures = [];
     }
 }

@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { CreateHandle, MemberCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { Environment, CreateHandle, MemberCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
@@ -30,6 +30,7 @@ export function operand(value: Operand): string {
 }
 
 export function expression(value: Expression): string {
+    if (is<Environment>(value)) return environment(value);
     if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(value.value)}, ${value.type.cross ? "true" : "false"})`;
     if (is<TextLiteral>(value)) return operand(value);
     if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(value);
@@ -70,7 +71,7 @@ export function expression(value: Expression): string {
         const callee: borrow<Operand | null> = value.callee;
         if (callee !== null) args.add(operand(callee));
         for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
-        const call = `${callee === null ? "F" : "D"}${value.method}(${args.join(", ")})`;
+        const call = `${value.direct ? "F" : "D"}${value.method}(${args.join(", ")})`;
         return value.address ? call + ".Value" : call;
     }
     throw new Error("Invalid C# expression");
@@ -164,4 +165,18 @@ function binaryExpression(value: Binary): string {
     }
     const mode = value.exact ? "checked" : "unchecked";
     return cast === null ? inner : `${mode}((${cast.keyword})${inner})`;
+}
+
+function environment(value: Environment): string {
+    if (value.captures.count === 0) return `new Binding(${value.method}U)`;
+    let fields: string[] = [];
+    for (let i: uint32 = 0; i < value.captures.count; i += 1) {
+        const capture = value.captures[i];
+        const slot = `v${capture.source}`;
+        const input = capture.loan ? `Address.Of(in ${slot})` : capture.take ? slot + ".Take()" : slot;
+        fields.add(`f${i} = ${input}`);
+    }
+    const data = `new E${value.method} { ${fields.join(", ")} }`;
+    if (value.local) return `Binding.Local(${value.method}U, ref storage${value.method}, ${data})`;
+    return `Binding.Create(${value.method}U, ${data})`;
 }

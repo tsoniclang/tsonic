@@ -61,7 +61,7 @@ export function dispatch(program: Program, layout: mut<Layout>, reach: Reach, tr
         for (const item of method.statements) {
             if (!is<Assign>(item)) continue;
             const value: borrow<Expression> = item.value;
-            if (!is<Invoke>(value) || value.callee === null || done.has(value.method)) continue;
+            if (!is<Invoke>(value) || value.direct || done.has(value.method)) continue;
             let row = signature(program, layout, value.method);
             if (row === null || !choices.has(value.method)) {
                 const count = program.rows.instances.count();
@@ -69,7 +69,11 @@ export function dispatch(program: Program, layout: mut<Layout>, reach: Reach, tr
                     program.rows.closures.at(new Id<ClosureKey>(method.method - count)).origin;
                 return unsupported("CSHARP", "function value alternatives", siteOf(program, at));
             }
-            for (const target of choices[value.method]) row.targets.add(target);
+            const bodies = new BodyList(program);
+            for (const target of choices[value.method]) {
+                if (bodies.code(program, target).body.captures.count !== 0) row.environments.add(target);
+                row.targets.add(target);
+            }
             done.add(value.method);
             tree.dispatches.add(move(row));
         }

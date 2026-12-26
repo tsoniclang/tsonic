@@ -14,7 +14,7 @@ export function constantOperand(program: Program, id: ConstantId): Operand | nul
     const row = program.rows.constants.at(id);
     if (is<CallableConstant>(row)) {
         const target = row.target;
-        return is<Id<InstanceKey>>(target) ? new Literal(new Type("uint"), 0, target.position) : null;
+        return is<Id<InstanceKey>>(target) ? new Literal(new Type("Binding"), 0, target.position) : null;
     }
     if (is<TextConstant>(row)) return new TextLiteral(id.position, row.value);
     if (is<AbsentConstant>(row)) return new Literal(new Type("byte"), 0, 0);

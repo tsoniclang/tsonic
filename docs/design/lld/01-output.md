@@ -107,7 +107,7 @@ this list against the checkout in both directions.
         types/
           dispatch.ts
           arrow.ts (not written yet)
-          environment.ts (not written yet)
+          environment.ts
           interface.ts (not written yet)
           struct.ts
           typing.ts (not written yet)
@@ -196,6 +196,7 @@ this list against the checkout in both directions.
           Uncaught.cs (not written yet)
         storage/
           Allocation.cs
+          Binding.cs
           Cell.cs
           Object.cs
           Pending.cs (not written yet)

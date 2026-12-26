@@ -65,7 +65,7 @@ export class Layout {
                 const arm = program.types.member(type, i);
                 if (name.retained && this.releasing.has(arm) && !nativeBlock(program.types.kind(arm))) return null;
                 const part = this.select(program, arm);
-                if (part === null || part.handle === "Guard" || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
+                if (part === null || part.keyword === "Binding" || part.handle === "Guard" || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);

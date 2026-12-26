@@ -7,6 +7,10 @@ import { statement } from "./statement.js";
 function method(lines: mut<string[]>, row: Routine): void {
     let args: string[] = [];
     let inputs = new Set<uint32>();
+    if (row.captures.count !== 0) {
+        environment(lines, row);
+        args.add("Binding context");
+    }
     for (const id of row.inputs) {
         inputs.add(id);
         args.add(`${row.slots[id].mode}${typeName(row.slots[id].type)} v${id}`);
@@ -14,7 +18,15 @@ function method(lines: mut<string[]>, row: Routine): void {
     lines.add(`    internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
     lines.add("    {");
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
-        if (!inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
+        if (!row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
+    }
+    for (const id of row.environments) lines.add(`        E${id} storage${id} = default;`);
+    for (let i: uint32 = 0; i < row.captures.count; i += 1) {
+        const index = row.captures[i];
+        const slot = row.slots[index];
+        const access = slot.mode === "in " ? "ref readonly" : "ref";
+        const suffix = slot.mode === "" ? "" : ".Value";
+        lines.add(`        ${access} ${typeName(slot.type)} v${index} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
@@ -38,7 +50,7 @@ export function printModule(tree: Tree): string {
 }
 
 function dispatch(lines: mut<string[]>, row: Dispatch): void {
-    let parameters: string[] = ["uint target"];
+    let parameters: string[] = ["Binding target"];
     let args: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
@@ -48,14 +60,37 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
     const output = typeName(row.result);
     lines.add(`    private static ${output} D${row.id}(${parameters.join(", ")})`);
     lines.add("    {");
-    lines.add("        switch (target)");
+    lines.add("        switch (target.Target)");
     lines.add("        {");
     for (const method of row.targets) {
-        const call = `F${method}(${args.join(", ")});`;
+        const prefix = row.environments.has(method) ? (args.count === 0 ? "target" : "target, ") : "";
+        const call = `F${method}(${prefix}${args.join(", ")});`;
         const action = output === "void" ? call + " return;" : "return " + call;
         lines.add(`            case ${method}U: ${action}`);
     }
     lines.add("            default: throw new global::System.InvalidOperationException();");
+    lines.add("        }");
+    lines.add("    }");
+}
+
+function environment(lines: mut<string[]>, row: Routine): void {
+    const name = `E${row.method}`;
+    lines.add(`    private struct ${name} : EnvironmentEnd<${name}>`);
+    lines.add("    {");
+    for (let i: uint32 = 0; i < row.captures.count; i += 1) {
+        const slot = row.slots[row.captures[i]];
+        const type = typeName(slot.type);
+        const field = slot.mode === "" ? type : `Address<${type}>`;
+        lines.add(`        internal ${field} f${i};`);
+    }
+    lines.add(`        public static void End(ref ${name} value)`);
+    lines.add("        {");
+    let count = row.captures.count;
+    while (count !== 0) {
+        count -= 1;
+        const slot = row.slots[row.captures[count]];
+        if (slot.mode === "" && slot.type.storage()) lines.add(`            value.f${count}.End();`);
+    }
     lines.add("        }");
     lines.add("    }");
 }

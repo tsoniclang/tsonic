@@ -6,7 +6,8 @@ import { array } from "./values/array.js";
 import { bound, split } from "./operations/list.js";
 import { Split } from "@core/operations/split";
 import { Bound } from "@core/operations/compute";
-import { ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
+import { environment } from "./types/environment.js";
+import { ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
@@ -89,6 +90,10 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const rows: borrow<BodyRows> = frame.plan.code.body.rows;
     const row = rows.operations.at(id);
     const operation = row.operation;
+    if (is<ClosureBuild>(operation)) {
+        if (environment(frame.plan, id, operation, routine)) return null;
+        return unsupported("CSHARP", "captured value with a release hook or managed field", siteOf(program, row.origin));
+    }
     if (is<ArrayBuild>(operation) || is<ArrayFill>(operation)) {
         if (array(program, rows, operation, routine)) return null;
         return unsupported("CSHARP", "array construction", siteOf(program, row.origin));

@@ -40,6 +40,11 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
     }
+    for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+        const slot = body.rows.pool.at<Slot>(body.captures, i).position;
+        routine.captures.add(slot);
+        routine.slots[slot].captured = true;
+    }
     const plan = new Plan(program, instance.code, layout);
     const missing = releaseIssue(plan);
     if (missing !== null) return unsupported("CSHARP", missing, at);

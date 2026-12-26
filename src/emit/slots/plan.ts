@@ -1,3 +1,5 @@
+import { ClosureBuild } from "@core/operations/build";
+import { Stays } from "@program/targets/stays";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
 import { Outline } from "@program/rows/outline";
@@ -11,6 +13,7 @@ import type { Layout } from "../../layout/layout.js";
 export class Plan {
     readonly program: borrow<Program, program>;
     readonly code: borrow<Verified, code>;
+    readonly localEnvironments: Set<uint32>;
     readonly outline: Outline;
     readonly releases: Releases;
     readonly exits: Exits;
@@ -20,6 +23,7 @@ export class Plan {
     constructor(program: Program, code: Verified, layout: Layout) {
         this.program = program;
         this.code = code;
+        this.localEnvironments = localEnvironments(code);
         const outline = new Outline(code.body);
         // A plain shell is already covered by the storage finally of its slot.
         const kept = zeros(code.facts.releases.count());
@@ -31,4 +35,16 @@ export class Plan {
         this.outline = move(outline);
         this.releases = move(releases);
     }
+}
+
+function localEnvironments(code: Verified): Set<uint32> {
+    let result = new Set<uint32>();
+    let stays: Stays | null = null;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const row = code.body.rows.operations.at(id).operation;
+        if (!is<ClosureBuild>(row) || row.captures.count === 0) continue;
+        if (stays === null) stays = new Stays(code.body);
+        if (stays.inside(id)) result.add(id.position);
+    }
+    return move(result);
 }

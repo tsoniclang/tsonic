@@ -142,6 +142,14 @@ whole ownership distinct during assembly. Repeated calls see the same
 mutable captures. A call requiring exclusion borrows the actual environment
 for change. Never copy it to a delegate target to obtain mutability.
 
+The unmanaged `Binding` descriptor holds the shared body number, a
+payload pointer and a managed function pointer for release. A call borrows
+the descriptor. Each generated environment has one field per capture.
+Use `Address<T>` for loans and the slot representation for owned values.
+Bind capture slots by reference on entry. Exclude them from the ordinary
+local storage finalizer. Only the descriptor's last owner ends the fields,
+in reverse order. The allocated form frees its block in a finally clause.
+
 Use shared `Stays` to place a bounded environment in stable caller storage
 where permitted. Use owned storage for an escaping environment. Its end
 runs the capture actions, including their failure path, then frees storage.

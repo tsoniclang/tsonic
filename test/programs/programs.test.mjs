@@ -341,3 +341,25 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("a local arrow borrows its variable and an escaping arrow keeps its own copy", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp captures "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function saved(x: int32): () => int32 {
+    return move(() => x);
+}
+export function main(): void {
+    let count: int32 = 0;
+    let increment = () => { count += 1; };
+    increment();
+    increment();
+    const read = saved(count);
+    count += 2;
+    while (read() !== 2 || count !== 4) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

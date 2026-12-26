@@ -1,10 +1,11 @@
-import { CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { Environment, CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    bindings: boolean;
     shared: boolean;
     atomic: boolean;
     mutex: boolean;
@@ -27,6 +28,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.bindings = false;
         this.shared = false;
         this.atomic = false;
         this.mutex = false;
@@ -50,6 +52,7 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword === "Binding") this.bindings = true;
         if (type.keyword === "Position") {
             this.positions = true;
             this.text = true;
@@ -83,6 +86,10 @@ export class Runtime {
     }
 
     private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<Environment>(value)) {
+            this.bindings = true;
+            for (const field of value.captures) if (field.loan) this.addresses = true;
+        }
         if (is<CreateHandle>(value)) this.operand(value.value);
         if (is<TextLiteral>(value)) this.operand(value);
         if (is<TextCall>(value)) {

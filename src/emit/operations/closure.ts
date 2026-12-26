@@ -23,7 +23,8 @@ export function valueCall(program: Program, rows: BodyRows, operation: Call, tar
     const bodies = new BodyList(program);
     const method = is<Id<ClosureKey>>(known) ? bodies.closure(known) : known === null ? type.position : known.position;
     let invoke = new Invoke(method);
-    if (known === null) {
+    invoke.direct = known !== null;
+    if (known === null || (is<Id<ClosureKey>>(known) && program.rows.closures.at(known).code.body.captures.count !== 0)) {
         const value = whole(program, callee);
         if (value === null) return null;
         invoke.callee = move(value);

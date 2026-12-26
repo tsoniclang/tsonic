@@ -11,7 +11,7 @@ export class Type implements ImplicitlyCopyable {
     table: boolean;
     textKey: boolean;
     retained: boolean;
-    storage(): boolean { return this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
+    storage(): boolean { return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
     indirect: boolean;
     address: boolean;
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }

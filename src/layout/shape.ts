@@ -5,7 +5,8 @@ import { type Kind, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, k
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
-    if (kind.same(kindCallable) || kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
+    if (kind.same(kindCallable)) return new Type("Binding");
+    if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
     if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
@@ -29,7 +30,7 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
 export function storage(program: Program, type: TypeId): boolean {
     return program.rows.shared(type) || retainedVariant(program, type) || nativeBlock(program.types.kind(type));
@@ -39,7 +40,7 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
     const part = plainType(program.types.kind(program.types.argument(type, 0)));
-    if (part === null || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
+    if (part === null || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
     const text = part.keyword === "Text";
     const policy = text ? "TextItems" : `PlainItems<${part.keyword}>`;
@@ -66,7 +67,7 @@ export function tableType(program: Program, type: TypeId): Type | null {
     if (!kind.same(kindMap) && !kind.same(kindSet)) return null;
     const key = plainType(program.types.kind(program.types.argument(type, 0)));
     const value = kind.same(kindSet) ? new Type("byte") : plainType(program.types.kind(program.types.argument(type, 1)));
-    if (key === null || value === null || value.keyword === "Position" || value.keyword === "Fault" || value.keyword === "void") return null;
+    if (key === null || value === null || value.keyword === "Binding" || value.keyword === "Position" || value.keyword === "Fault" || value.keyword === "void") return null;
     const text = key.keyword === "Text";
     const policy = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
     const items = value.keyword === "Text" ? "TextItems" : `PlainItems<${value.keyword}>`;
@@ -92,7 +93,7 @@ export function handleType(program: Program, type: TypeId): Type | null {
     const name = handleName(kind);
     if (name === "") return null;
     const part = plainType(program.types.kind(program.types.argument(type, 0)));
-    if (part === null || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
+    if (part === null || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
     const text = part.keyword === "Text";
     const policy = text ? "TextItems" : `PlainItems<${part.keyword}>`;
     const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${policy}`;

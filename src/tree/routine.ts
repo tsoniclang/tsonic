@@ -7,6 +7,8 @@ export class Routine {
     readonly result: Type;
     flags: uint32[];
     selectors: uint32[];
+    captures: uint32[];
+    environments: uint32[];
     inputs: uint32[];
     slots: Variable[];
     statements: Statement[];
@@ -17,6 +19,8 @@ export class Routine {
         this.flags = [];
         this.selectors = [];
         this.inputs = [];
+        this.captures = [];
+        this.environments = [];
         this.slots = [];
         this.statements = [];
     }
@@ -25,13 +29,15 @@ export class Routine {
 export class Variable implements ImplicitlyCopyable {
     readonly type: Type;
     readonly mode: string;
+    captured: boolean;
     readonly scope: uint32;
 
     constructor(type: Type, mode: string, scope: uint32) {
         this.type = type;
         this.mode = mode;
         this.scope = scope;
+        this.captured = false;
     }
 
-    storage(scope: uint32): boolean { return this.scope === scope && this.mode === "" && this.type.storage(); }
+    storage(scope: uint32): boolean { return !this.captured && this.scope === scope && this.mode === "" && this.type.storage(); }
 }
