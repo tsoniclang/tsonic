@@ -2,7 +2,7 @@
 
 What is to be written, in which order, and how it is checked. The design does not depend on this page, which goes away when the work ends.
 
-No code exists. It begins when the design is approved.
+Implementation proceeds in the order below. Tests accompany each slice and run after approval.
 
 ## 1. How the work goes on
 
@@ -30,7 +30,7 @@ No code exists. It begins when the design is approved.
 | 8 | the reader of crates, native files, `Unknown` | 4,500 | 44 | 3,813 | 6 |
 | 9 | the compiler builds itself | 910 | | | 1 to 5, 7, 8 |
 | 10 | distribution and libraries | in their repositories | | | 8, 9 |
-| 11 | GPU program selection, storage and shader, native provider, hardware proof | estimate after provider decision | | | 1–6, 8, GPU package |
+| 11 | GPU program selection, storage and shader, native provider, hardware proof | estimate during slice 11 | | | 1–6, 8, GPU package |
 
 - **The lines** are estimates from the Mojo backend ([section 4](#4-what-can-be-taken-from-the-mojo-backend)), without tests.
 - **The cases** were counted by looking for the words of each part in the sources of the cases, and each case counts for the last slice that it needs. The exact lists come from the run at the end of a slice. A slice ends when nothing waits that belongs to it, not at a number.
@@ -213,7 +213,7 @@ Linux ARM64 as a later addition to the shared table.
 ### Slice 11: GPU
 
 The [device design](design/lld/09-kernels.md) belongs to this design
-round. Implementation needs the reviewed provider decision. Keep all
+round. The first provider is wgpu with WGSL. Keep all
 files in the inventory of parts 1 and 9.
 
 1. Consume kernel instances, call sites and capture plans. Test shared

@@ -7,11 +7,11 @@ The shared compiler owns kernel legality, including programs for hosts
 without a GPU. Rust owns representation, device source and native linking.
 The installed library owns devices, memory, submission and waits.
 
-The proposed first provider uses the Rust crate [wgpu](https://docs.rs/wgpu/latest/wgpu/)
+The first provider uses the Rust crate [wgpu](https://docs.rs/wgpu/latest/wgpu/)
 and [WGSL](https://www.w3.org/TR/WGSL/) compute shaders. This keeps native
 Rust queues and buffers on the host and uses one shader representation on
 Linux and macOS. It has real limits (§8). No Rust GPU implementation or
-hardware result is claimed. The choice of provider is subject to review.
+hardware result is claimed. Use RUST_KERNEL for operations the provider cannot represent.
 
 A host application without a GPU link needs no graphics crate, shader
 compiler, driver or device. CPU uses of vector and math functions are
@@ -333,7 +333,7 @@ provider. A source acknowledgement of a barrier cannot waive mandatory
 WGSL validation. Prefer a uniformly structured expression where equivalent.
 If no equivalent shader validates, report the limitation at the barrier.
 Do not advertise complete GPU coverage while any required operation lacks
-a representation. Cross-group fences and floating-point guarantees both require provider review.
+a representation. Cross-group fences and floating-point guarantees require RUST_KERNEL where the provider cannot uphold them.
 
 Exercise the first program with `[1, 2, 3, 4]` and a captured factor of
 three. Verify `[3, 6, 9, 12]`, order and a CPU change after submission.

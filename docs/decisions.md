@@ -38,11 +38,12 @@ shared LLD chapters to those sections.
 | 2026-12-26 | Keep Rustdoc and the .NET native project build under the same inspection rule. Neither runs the generated application compiler. Platform tools and caches remain separate. | [6 §3](design/lld/06-libraries.md#3-reading), [7 §4](design/lld/07-command.md#4-check-and-build) |
 | 2026-12-26 | Compare the Rust column with the other targets during documentation. Leave cross-target implementation review and product changes for separate assignments. | [HLD §2](design/HLD.md#2-from-program-to-the-native-program), [work §7](work.md#7-shared-specification) |
 
-## Proposals requiring review
+## Implementation decisions
 
-| Date | Proposed decision and reason | Design |
+| Date | Rule | Design |
 | --- | --- | --- |
-| 2026-12-26 | Evaluate wgpu and WGSL first for Rust on both hosts. Require a faithful native route for cross-group synchronization and the language's floating guarantees before declaring full support. Preserve RUST_KERNEL at a proven platform limit. | [9 §§6–8](design/lld/09-kernels.md) |
-| 2026-12-26 | Settle the common outcome for growth past a representable `uint32` count. Native containers can exceed that range. A wrapping count would invalidate checked access. | [2 §6](design/lld/02-values.md#6-lists-and-slices) |
-| 2026-12-26 | Reconcile public package entry paths with the 20-unit rule under shared module resolution. Preserve the public spellings on every target. | [libraries §2](libraries.md#2-the-crate-of-a-library) |
+| 2026-12-26 | Use wgpu and WGSL first for Rust on both hosts. Require a faithful native route for cross-group synchronization and the language's floating guarantees before declaring full support. Preserve RUST_KERNEL at a proven platform limit. | [9 §§6–8](design/lld/09-kernels.md) |
+| 2026-12-26 | End the process as exhausted storage on growth past a representable `uint32` count. Native containers can exceed that range. A wrapping count would invalidate checked access. | [2 §6](design/lld/02-values.md#6-lists-and-slices) |
+| 2026-12-26 | Exclude one public entry file per library module from the 20-unit count. Preserve the public spellings on every target. | [libraries §2](libraries.md#2-the-crate-of-a-library) |
 | 2026-12-26 | Check toolchain and Rustdoc versions, native library choices and host availability against the first working builds. No prototype proves coverage on both hosts. | [HLD §§1,5](design/HLD.md), [libraries §4](libraries.md#4-what-stands-behind-the-native-part) |
+| 2026-12-26 | Promise<T> means Task<T> at every use. | [5](design/lld/05-tasks-and-threads.md) |

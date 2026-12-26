@@ -28,6 +28,8 @@ The body is an `async fn` of Rust. Rust cuts it into states, keeps what lives ac
 
 An operation that waits and is not reached has no output.
 
+The shared compiler accepts `Promise<T>` as another spelling of `Task<T>`. Both use one task implementation.
+
 ## 2. The frame
 
 The future that Rust makes of a body is its **frame**.

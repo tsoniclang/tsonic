@@ -2,7 +2,7 @@
 
 The backend of Tsonic for Rust. It turns a checked program into a crate, which `cargo build` makes into a native program.
 
-This repository contains the Rust design. Implementation has not started.
+This repository contains the Rust design. Implementation is in progress.
 
 - [Design](docs/design/HLD.md)
 - [Shared specification coverage](docs/design/coverage.md)

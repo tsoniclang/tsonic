@@ -25,11 +25,10 @@ For Rust, native first means:
 
 **Device code.** [Part 9](lld/09-kernels.md) uses the shared kernel graph.
 Only selected native providers supply devices. Rust produces host code and
-a shader for each selected device form. The proposed provider uses wgpu.
+a shader for each selected device form. The first provider uses wgpu.
 A launch snapshots values and retains resources through completion.
 A checked device fault is reported at a wait. A host-only program pays
-nothing for device support. Cross-group fences and precise floating arithmetic remain
-open provider requirements. The shader path needs no language syntax of its own.
+nothing for device support. Report RUST_KERNEL when a cross-group fence or precise floating operation cannot be implemented. The shader path needs no language syntax of its own.
 
 **Capabilities and numbers.** Plain storage is independent of copying.
 Use the verified copy or move even for a type whose Rust bits can be
@@ -174,4 +173,4 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 
 ## 6. State
 
-The design is written. No code exists. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON and device libraries. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
+The backend is in development. The shared compiler resolves Promise<T> to Task<T>. The same Rust representation and closing rules apply. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON and device libraries. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.

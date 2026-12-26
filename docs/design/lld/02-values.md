@@ -171,7 +171,7 @@ A list is `Vec<T>`. A slice is always a loan in the checked program, and has the
 - `at` reads the address of the elements from the `Vec` and adds the index. No reference to all elements is made while a loan of one of them lives, because for one model of Rust that ends the loan (R2, rule 3).
 - **The checks are ours**, because the language gives an error for a wrong index and Rust gives a panic. An index that is proved costs nothing, and one with our check about 10 percent (R11).
 - **Extending a list in its place.** `xs = [...xs, x]` becomes `push` under the conditions that `emit/slots/append` checks: the first part is a copy of the whole place that is written afterwards, nobody else uses this copy, and nothing between them can reach the place. They are those of [part 2 of the Mojo design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/02-values.md#6-lists-and-slices), and the file has the same decisions. Rust controls the growth factor.
-- A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. Keep the count representable before a growth, including append, and at native entry. Never truncate it. The common outcome for exhausting that range needs a specification decision before implementing growth.
+- A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. Keep the count representable before a growth, including append, and at native entry. Never truncate it. Exceeding this range is exhausted storage. End the process without a catchable error.
 
 ## 7. Text and positions
 

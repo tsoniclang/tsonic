@@ -69,10 +69,7 @@ second authority.
 Split a long module into files by responsibility under its own subject,
 preserving its public entry and imports. Apply the limits of part 1 to
 every authored file and folder. Shared part 13 requires 28
-distinct public root files for the present `node:` scope alone. This conflicts with the
-unit limit. Settle the public file layout with the shared owner before
-the port. Do not change public names or teach this backend to search
-directories.
+distinct public root files for the present `node:` scope alone. One public entry per module name is exempt from the 20-unit count. Internal modules count normally.
 
 **Groups of dependencies are features of Cargo.** A program that only needs `node:path` should not have to build OpenSSL:
 
