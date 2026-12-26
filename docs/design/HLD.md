@@ -44,7 +44,7 @@ section 2 of the trials when the owner supplies a stable location.
 | `src/runtime/` | Target services used by emitted code, in C# except shared data and pattern grammar | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
 | `src/project/` | SDK files, reference checks, manifest and generated entry | [1](lld/01-output.md) |
 | `platform/` | The shared compiler's private host primitives for this target | [8. Tests and self-build](lld/08-tests.md) |
-| `src/device/` | Device source and host launch adapters for checked device instances | [9. Kernels](lld/09-kernels.md) |
+| `src/emit/adapters/kernel.ts` | Host launch adapters using shared WGSL for checked device instances | [9. Kernels](lld/09-kernels.md) |
 | `test/` and `scripts/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
 
 Only `command` imports both `libraries` and `src`. Neither imports the other.

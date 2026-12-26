@@ -44,15 +44,330 @@ CLR limits and exact SDK member binding belong here.
 
 ## 2. Files
 
-Each name in this table is a `.ts` module under `src/`.
+The import order is tree, runtime, printer, layout, selection, emit, project.
+Only the last four consume checked program facts. The command uses index.ts.
+createOptions, selectEntry, selectExports and selectLinks prepare emission.
+Layout and OutputNames describe closed representations and bindings.
+emitProject orders emitModule and startModule. emitTypes precedes instanceBody
+and writeStatements within each module. printModule renders a Tree.
+Directories appear with their first files. The architecture test checks
+this list against the checkout in both directions.
 
-| Folder | Modules |
-| --- | --- |
-| Root | `index` exposes `emitCSharp`, `options` holds typed inputs and links, `result` defines a project or a refusal. |
-| `selection/` | `entries` selects roots, `exports` checks the public surface, `links` matches supply, `native` checks each closed link, `names` allocates identifiers, `units` partitions output, `runtime` selects runtime files, `refusal` owns C# diagnostic sentences. |
-| `tree/` | `unit` for namespaces and declarations, `type` for type references and modifiers, `member` for signatures and fields, `expression` for typed expressions, `statement` for statements and regions, `site` for source intervals, `validate` for complete references and legal nesting. |
-| `printer/` | `unit`, `member`, `type`, `expression` and `statement` print their matching rows. `literal` escapes constants, `line` emits source directives, `writer` indents and joins lines. |
-| `project/` | `build` orders selection through assembly, `files` collects paths, `sdk` writes project settings and explicit items, `references` fixes input paths and aliases, `checks` generates SDK input checks, `manifest` builds ordered data, `xml` escapes MSBuild and XML values. |
+    src/
+      emit/
+        adapters/
+          apply.ts (not written yet)
+          callback.ts (not written yet)
+          foreign.ts (not written yet)
+          kernel.ts (not written yet)
+          plain.ts (not written yet)
+        body.ts (not written yet)
+        control/
+          control.ts (not written yet)
+          finalizer.ts (not written yet)
+          jump.ts (not written yet)
+          part.ts (not written yet)
+          scope.ts (not written yet)
+          suspend.ts (not written yet)
+        frame/
+          expression.ts (not written yet)
+          frame.ts (not written yet)
+          link.ts (not written yet)
+          source.ts (not written yet)
+        module.ts (not written yet)
+        operations/
+          build.ts (not written yet)
+          call.ts (not written yet)
+          closure.ts (not written yet)
+          compute.ts (not written yet)
+          list.ts (not written yet)
+          map.ts (not written yet)
+          parts.ts (not written yet)
+          transfer.ts (not written yet)
+        releases/
+          ending.ts (not written yet)
+          flags.ts (not written yet)
+          handler.ts (not written yet)
+          release.ts (not written yet)
+          step.ts (not written yet)
+          stepped.ts (not written yet)
+        routine.ts (not written yet)
+        slots/
+          append.ts (not written yet)
+          incoming.ts (not written yet)
+          level.ts (not written yet)
+          literal.ts (not written yet)
+          mention.ts (not written yet)
+          moved.ts (not written yet)
+          operand.ts (not written yet)
+          plan.ts (not written yet)
+          space.ts (not written yet)
+          store.ts (not written yet)
+          variable.ts (not written yet)
+        types/
+          arrow.ts (not written yet)
+          environment.ts (not written yet)
+          interface.ts (not written yet)
+          struct.ts (not written yet)
+          typing.ts (not written yet)
+          variant.ts (not written yet)
+        values/
+          arm.ts (not written yet)
+          array.ts (not written yet)
+          constant.ts (not written yet)
+          number.ts (not written yet)
+          pattern.ts (not written yet)
+          place.ts (not written yet)
+          shared.ts (not written yet)
+          text.ts (not written yet)
+          union.ts (not written yet)
+          unknown.ts (not written yet)
+          view.ts (not written yet)
+      index.ts (not written yet)
+      layout/
+        box.ts (not written yet)
+        class.ts (not written yet)
+        constant.ts (not written yet)
+        device.ts (not written yet)
+        environment.ts (not written yet)
+        layout.ts (not written yet)
+        loan.ts (not written yet)
+        raising.ts (not written yet)
+        release.ts (not written yet)
+        shape.ts (not written yet)
+        size.ts (not written yet)
+        step.ts (not written yet)
+        struct.ts (not written yet)
+        thread.ts (not written yet)
+        union.ts (not written yet)
+        view.ts (not written yet)
+      printer/
+        code.ts (not written yet)
+        line.ts (not written yet)
+        module.ts (not written yet)
+        names.ts (not written yet)
+        numbers.ts (not written yet)
+        statement.ts (not written yet)
+        strength.ts (not written yet)
+        struct.ts (not written yet)
+        types.ts (not written yet)
+        words.ts (not written yet)
+        writer.ts (not written yet)
+      project/
+        checks.ts (not written yet)
+        emission.ts (not written yet)
+        files.ts (not written yet)
+        manifest.ts (not written yet)
+        references.ts (not written yet)
+        sdk.ts (not written yet)
+        start.ts (not written yet)
+        xml.ts (not written yet)
+      runtime/
+        Fault.cs (not written yet)
+        async/
+          AsyncSequence.cs (not written yet)
+          Background.cs (not written yet)
+          Closed.cs (not written yet)
+          Events.cs (not written yet)
+          Host.cs (not written yet)
+          Loop.cs (not written yet)
+          Native.cs (not written yet)
+          Outcome.cs (not written yet)
+          Sequence.cs (not written yet)
+          Task.cs (not written yet)
+          Wait.cs (not written yet)
+        catalog.ts (not written yet)
+        collections/
+          Entries.cs (not written yet)
+          List.cs (not written yet)
+          Map.cs (not written yet)
+          Set.cs (not written yet)
+          Slice.cs (not written yet)
+        files.ts (not written yet)
+        numbers/
+          Number.cs (not written yet)
+          NumberText.cs (not written yet)
+          SmallFloat.cs (not written yet)
+        sharing/
+          Atomic.cs (not written yet)
+          Block.cs (not written yet)
+          Count.cs (not written yet)
+          Entry.cs (not written yet)
+          Mutex.cs (not written yet)
+          Shared.cs (not written yet)
+          Uncaught.cs (not written yet)
+        storage/
+          Block.cs (not written yet)
+          Cell.cs (not written yet)
+          Object.cs (not written yet)
+          Pending.cs (not written yet)
+          Root.cs (not written yet)
+          TextBlock.cs (not written yet)
+        text/
+          Case.cs (not written yet)
+          Encoding.cs (not written yet)
+          Format.cs (not written yet)
+          Parse.cs (not written yet)
+          Pattern.cs (not written yet)
+          PatternCreate.cs (not written yet)
+          PatternMatches.cs (not written yet)
+          PatternSearch.cs (not written yet)
+          PatternSteps.cs (not written yet)
+          Position.cs (not written yet)
+          Search.cs (not written yet)
+          Text.cs (not written yet)
+          Unicode.cs (not written yet)
+      selection/
+        arguments.ts (not written yet)
+        closures.ts (not written yet)
+        constructors.ts (not written yet)
+        diagnostic.ts (not written yet)
+        exports.ts (not written yet)
+        kernels.ts (not written yet)
+        links.ts (not written yet)
+        modules.ts (not written yet)
+        names.ts (not written yet)
+        native.ts (not written yet)
+        options.ts (not written yet)
+        structs.ts (not written yet)
+        taken.ts (not written yet)
+      tree/
+        binding.ts (not written yet)
+        block.ts (not written yet)
+        expression.ts (not written yet)
+        intrinsic.ts (not written yet)
+        item.ts (not written yet)
+        literal.ts (not written yet)
+        operator.ts (not written yet)
+        precedence.ts (not written yet)
+        routine.ts (not written yet)
+        rows.ts (not written yet)
+        run.ts (not written yet)
+        statement.ts (not written yet)
+        tree.ts (not written yet)
+        type.ts (not written yet)
+    command/
+      Tsonic.Native.targets (not written yet)
+      build.ts (not written yet)
+      create.ts (not written yet)
+      describe.ts (not written yet)
+      links.ts (not written yet)
+      main.ts (not written yet)
+      native.ts (not written yet)
+      settings.ts (not written yet)
+      target.ts (not written yet)
+    compiler/
+      target.d.ts (not written yet)
+    libraries/
+      bytes.mjs
+      bytes.rules.json
+      bytes.ts
+      callbacks.ts (not written yet)
+      describe.ts (not written yet)
+      document.ts (not written yet)
+      find.ts (not written yet)
+      forms.ts (not written yet)
+      guarantees.ts (not written yet)
+      homes.ts (not written yet)
+      identity.ts (not written yet)
+      interfaces.ts (not written yet)
+      iteration.ts (not written yet)
+      links.ts (not written yet)
+      metadata/
+        attributes.ts (not written yet)
+        bytes.ts (not written yet)
+        forwards.ts (not written yet)
+        image.ts (not written yet)
+        members.ts (not written yet)
+        signatures.ts (not written yet)
+        streams.ts (not written yet)
+        tables.ts (not written yet)
+      native.ts (not written yet)
+      overloads.ts (not written yet)
+      packages/
+        assemblies.ts (not written yet)
+        assets.ts (not written yet)
+        digest.ts (not written yet)
+        installed.ts (not written yet)
+        record.ts (not written yet)
+        sdk.ts (not written yet)
+      reasons.ts (not written yet)
+      signatures.ts (not written yet)
+    platform/
+      backend/
+        bytes.ts (not written yet)
+        format.cs (not written yet)
+        format.rules.json (not written yet)
+        format.ts (not written yet)
+      choice.ts (not written yet)
+      core.ts (not written yet)
+      ieee.cs (not written yet)
+      ieee.rules.json (not written yet)
+      ieee.ts (not written yet)
+      input.ts (not written yet)
+      list.ts (not written yet)
+      names.ts (not written yet)
+      strings.cs (not written yet)
+      strings.rules.json (not written yet)
+      strings.ts (not written yet)
+      unicode.ts (not written yet)
+      utf8.ts (not written yet)
+      wide.cs (not written yet)
+      wide.rules.json (not written yet)
+      wide.ts (not written yet)
+      words.ts (not written yet)
+    scripts/
+      binaries.mjs (not written yet)
+      build.mjs
+      command-package.mjs (not written yet)
+      native-command.mjs (not written yet)
+      pattern-reader.mjs (not written yet)
+      target-sources.mjs (not written yet)
+      target.mjs (not written yet)
+      unicode.mjs (not written yet)
+    test/
+      architecture/
+        rules.ts
+        structure.test.mjs
+      cases/
+        cases.test.mjs (not written yet)
+      command/
+        command.test.mjs (not written yet)
+        contract.test.mjs (not written yet)
+      cost/
+        cost.test.mjs (not written yet)
+      kernels/
+        kernels.test.mjs (not written yet)
+      libraries/
+        libraries.test.mjs (not written yet)
+      output/
+        output.test.mjs (not written yet)
+      programs/
+        memory.test.mjs (not written yet)
+        programs.test.mjs (not written yet)
+      runtime/
+        runtime.test.mjs (not written yet)
+      selection/
+        selection.test.mjs (not written yet)
+      self/
+        self.test.mjs (not written yet)
+      support/
+        adapter.mjs (not written yet)
+        boundary/
+          boundary.csharp.ts (not written yet)
+          callbacks.cs (not written yet)
+          operations.cs (not written yet)
+          unknown.cs (not written yet)
+        build.mjs (not written yet)
+        client.mjs (not written yet)
+        command.mjs (not written yet)
+        emission.mjs (not written yet)
+        handbook.mjs (not written yet)
+        heap.cs (not written yet)
+        join.mjs (not written yet)
+        native.mjs (not written yet)
+        patterns.mjs (not written yet)
+        program.mjs (not written yet)
 
 The tree is a small C# vocabulary. No Core node or token string asking the
 printer to choose a language action survives in it. Types distinguish named,

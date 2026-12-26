@@ -299,7 +299,7 @@ depend only on the shared public reader interface and platform services.
 | Root | `describe` answers one question, `identity` builds keys, `reasons` owns omissions, `links` records closed conversions, `native` matches compiled declarations, `guarantees` records versioned framework evidence. |
 | `packages/` | `sdk` selects packs, `assets` reads restored targets, `installed` returns direct edges, `record` checks build inputs, `assemblies` resolves identities, `digest` computes content ids. |
 | `metadata/` | `bytes` bounds reads, `image` maps sections, `streams` indexes heaps, `tables` owns row widths, `signatures` decodes types, `attributes` decodes evidence, `forwards` follows aliases, `members` indexes visibility. |
-| `forms/` | `names`, `types`, `generics`, `nullability`, `members`, `overloads`, `references`, `callbacks`, `interfaces`, `iteration` each own the corresponding conversion above. |
+| Root | find and homes locate bindings, document indexes the assembly, forms translates type names, generics and nullability, signatures decodes callable shapes, overloads selects members, callbacks, interfaces and iteration describe their respective projections. |
 
 The command translates results into the shared replies for missing modules,
 described modules, items, referenced types, facts and omitted names. Link

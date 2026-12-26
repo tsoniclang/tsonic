@@ -11,24 +11,24 @@ hardware coverage remain open. There is no C# device result yet. The
 first implementation of the common contract runs on Mojo.
 
 The shared compiler publishes all device legality and instance decisions.
-The backend writes device code for those instances and launch adapters for
-the host. The package owns discovery, buffers, queue and pipeline operations,
-feature answers and calls to the driver. No target recognizes a module or
-operation by spelling. The shader files in §2 describe responsibility for
-this proposal. If Rust selects WGSL too, share the shader tree, printing,
-validation and common translations in one optional Tsonic component.
+An optional component of tsonic shared with Rust owns WGSL translation,
+shader trees, validation, hidden note operations and printing. The following
+device code requirements apply to that component. C# packages its output,
+binds the host ABI and emits launches. The GPU package owns discovery,
+buffers, queues, pipelines and driver operations.
 Keep provider bindings, SDK packaging and host emission here. Do not
 introduce WGSL types or provider names into the shared Core. No graphics dependency for an application without
 a device link. CPU vector and math calls are ordinary host calls.
 
 ## 2. Files
 
+selection/kernels selects requests. layout/device consumes the returned
+binding layout. emit/adapters/kernel creates launch adapters.
+The package supplies Kernel.cs, Encoding.cs and Site.cs under libs/gpu/src/csharp
+for host launch arguments, binding encodings and fault sites.
+
 | Folder | Files and responsibility |
 | --- | --- |
-| `src/device/` | `selection.ts` enumerates published instances, `bindings.ts` reads fixed data, `layout.ts` plans fields and bindings, `variants.ts` selects feature fragments, `calls.ts` resolves device links, `body.ts` writes operations, `control.ts` structured branches, `places.ts` buffer and local addressing, `checks.ts` guarded actions and sites, `launch.ts` generates C# adapters, `files.ts` names resources. |
-| `src/tree/device/` | `module.ts`, `type.ts`, `function.ts`, `statement.ts`, `expression.ts` describe typed shader output, `validate.ts` checks WGSL restrictions. |
-| `src/printer/device/` | `module.ts`, `type.ts`, `function.ts`, `statement.ts`, `expression.ts` render that vocabulary with stable symbols and explicit precedence. |
-| `src/runtime/device/` | `Kernel.cs` defines the closed launch argument, `Encoding.cs` writes checked bytes and bindings, `Site.cs` maps numerical faults, `noted.wgsl` implements the hidden note operation. |
 | `libs/gpu/src/` | Planned `native.cs` binds launches, `memory.cs` owns native handles, limits and transfer, `device.cs` binds device operations, `transfer.cs` implements staging and copies, `shape.cs` maps grids, `schedule.cs` binds marks and replay, `math.cs` provides native math where needed. Keep `core.ts`, `buffer.ts`, `small.ts`, host wrappers, static types and algorithms common. |
 | `libs/gpu/src/csharp/` | `WebGpu.cs` contains the native declarations, `Device.cs` owns discovery and loss, `Pipeline.cs` validates and caches a variant, `Queue.cs` submits and retires, `Mark.cs` waits and times, `Record.cs` replays, `Storage.cs` holds allocation lifetimes, `Copy.cs` handles mapping and staging, `Errors.cs` consumes notes. |
 | `libs/gpu/src/shaders/` | `position.wgsl`, `memory.wgsl`, `atomic.wgsl`, `group.wgsl`, `wave.wgsl`, `vector.wgsl`, `math.wgsl` supply checked native device links where supported. |

@@ -11,24 +11,9 @@ including `.ts`, `.rules.json` and `.cs`, count as one. Use subject folders,
 including under `test/`. Do not split a large source into numbered parts.
 Generated program files are output. Splitting those follows part 1.
 
-| Folder | Files and duty |
-| --- | --- |
-| `scripts/` | `build.mjs` assembles the compiler project, `generations.mjs` runs the self-build, `test.mjs` orders gates, `pack.mjs` prepares local archives, `install.mjs` exercises clean projects, `measure.mjs` records cost, `unicode.mjs` selects the common generated data. |
-| `scripts/platform/` | `catalog.mjs` reads the shared declarations, `verify.mjs` checks names, facts and digests, `sources.mjs` collects the chosen host implementation. |
-| `test/support/` | `folder.mjs` isolates projects, `sdk.mjs` runs SDK and native tools, `process.mjs` captures results, `archive.mjs` compares inputs and outputs, `case.mjs` adapts projects. |
-| `test/structure/` | `files.test.mjs`, `layers.test.mjs`, `catalog.test.mjs` check limits, inventories, dependencies and the platform contract. |
-| `test/cases/` | `target.mjs` implements the shared adapter, `calls.mjs` generates typed calls, `boundary.cs` supplies fixture links, `run.test.mjs` exercises the corpus, `pending.mjs` lists pending names during construction only. |
-| `test/output/` | `tree.test.mjs`, `names.test.mjs`, `project.test.mjs`, `manifest.test.mjs`, `lines.test.mjs` check output and the generated project. |
-| `test/values/` | `numbers.test.mjs`, `aggregates.test.mjs`, `arrays.test.mjs`, `collections.test.mjs`, `text.test.mjs`, `patterns.test.mjs` compare operations with independent results. |
-| `test/ownership/` | `places.test.mjs`, `moves.test.mjs`, `storage.test.mjs`, `regions.test.mjs`, `unwind.test.mjs`, `recursive.test.mjs` exercise the native allocation proposal. |
-| `test/functions/` | `calls.test.mjs`, `closures.test.mjs`, `interfaces.test.mjs`, `evaluation.test.mjs` check selection, lifetime, staging and source sites. |
-| `test/tasks/` | `thread.test.mjs`, `close.test.mjs`, `background.test.mjs`, `native.test.mjs`, `sequence.test.mjs`, `guards.test.mjs` check real thread and wait behavior. |
-| `test/libraries/` | `metadata.test.mjs`, `contracts.test.mjs`, `native.test.mjs`, `packages.test.mjs`, `exports.test.mjs` exercise real assemblies and hosted calls. |
-| `test/command/` | `create.test.mjs`, `settings.test.mjs`, `build.test.mjs`, `diagnostics.test.mjs`, `recovery.test.mjs` cover both commands and output recovery. |
-| `test/release/` | `generations.test.mjs`, `install.test.mjs`, `handbook.test.mjs`, `projects.test.mjs`, `cost.test.mjs` own the final evidence. |
-| `test/device/` | `selection.test.mjs`, `shader.test.mjs`, `launch.test.mjs`, `memory.test.mjs`, `errors.test.mjs`, `queues.test.mjs`, `algorithms.test.mjs` cover part 9. |
+See [part 1](01-output.md) for the inventory. Tests of storage and scheduling live under runtime and programs. The support folder holds the shared adapter, external caller and boundary fixtures.
 
-The structure tests compare the file lists here and in parts 1–7 and 9 to
+The structure tests compare the file list in part 1 to
 the checkout. Count private helpers. Check the import graph, including
 re-exports. Keep `tree` independent of source selection. `printer` reads
 only its tree and formatting helpers. Selection and layout read checked

@@ -5,14 +5,11 @@
 Each file in an emitter folder has the ending `.ts`. The pattern service
 is needed only for a program that uses patterns.
 
+emit/module orders declarations. emit/body and emit/routine construct methods. emit/control owns branching and jumps, emit/operations dispatches checked operations, emit/adapters owns calls across boundaries and emit/values constructs expressions.
+
 | Folder | Units |
 | --- | --- |
-| `src/emit/` | `module` visits closed declarations, `body` creates a method context, `operation` dispatches Core, `operand` loads a supplied value or constant, `origin` attaches locations. |
-| `src/emit/control/` | `branch`, `loop` and `leave` own their respective jumps. Part 3 owns regions and handlers. |
-| `src/emit/values/` | `compute` implements domains and policies, `test` discriminants, `construct` initialization, `array` fixed elements, `unpack` patterns, `union` widening, `join` formatting. |
-| `src/emit/calls/` | `signature` fixes parameter passing, `arguments` stages arguments, `call` routes targets, `closure` creates environments, `function` calls through a value, `interface` implements deliveries, `native` calls a bound member, `callback` adapts an incoming call, `export` writes a public entry. |
-| `src/emit/builtins/` | `operation` dispatches by operation id. `array`, `list`, `map`, `set`, `text`, `position`, `pattern`, `match`, `unknown`, `error` and `shared` select runtime services by closed type. |
-| `src/runtime/patterns/` | `Pattern.cs` holds immutable compiled data, `reader.ts` adapts the shared reader, `Compile.cs` builds instructions, `Match.cs` owns ranges, `Search.cs` owns starts, `Run.cs` executes instructions, `Repeat.cs` counts repetitions, `Group.cs` restores captures, `Sets.cs` selects Unicode data and `Replace.cs` handles consumers. |
+| src/runtime/text/ | Pattern.cs holds immutable data. PatternCreate.cs builds instructions. PatternMatches.cs manages captures and replacement, PatternSearch.cs chooses starts, PatternSteps.cs handles execution and repetition, Unicode.cs selects tables. |
 
 ## 2. Method boundary
 

@@ -6,13 +6,11 @@ The shared compiler owns every legal access and each release of a language
 value. This layer assigns stable storage and implements the checked edges.
 It assumes the [native memory model](02-values.md).
 
+layout/loan and layout/release supply storage decisions to emit/slots and emit/releases. emit/control/scope wraps exits and emit/releases/handler implements failure routing.
+
 | Folder | Files |
 | --- | --- |
-| `src/layout/` | `loans.ts` propagates physical needs over LoanFlow, `locations.ts` selects stable places, `release.ts` marks types and storage steps, `groups.ts` selects recursive release groups. |
-| `src/emit/slots/` | `variables.ts` scopes slots, `addresses.ts` projects places, `loans.ts` lends them, `cells.ts` stabilizes a location, `storage.ts` ends physical storage. |
-| `src/emit/releases/` | `plan.ts` binds shared analyses, `flags.ts` applies edge changes, `region.ts` emits numbered regions, `list.ts` emits ordered steps, `value.ts` ends one type, `recursive.ts` emits iterative dispatch, `lost.ts` implements abandoned results. |
-| `src/emit/control/` | `scope.ts` wraps exits, `protect.ts` emits source handlers and finalizers, `pending.ts` stores their continuations. |
-| `src/runtime/control/` | `Fault.cs` owns the captured failure, `Closed.cs` represents immediate close, `Pending.cs` holds deferred release work. |
+| src/runtime/ | Fault.cs holds the failure, async/Closed.cs signals close and storage/Pending.cs queues deferred releases. |
 
 ## 2. Places
 

@@ -15,14 +15,14 @@ allocations contain no untracked GC reference. Record layout by the order in
 `recordLayout` and class layout by the order in `classLayout`. Expression
 order is independent of field order.
 
+Layout determines size, shape, boxing, unions and views. The modules in src/emit/types turn these decisions into declarations. Constants use emit/values/constant.
+
 | Folder | Files |
 | --- | --- |
-| `src/layout/` | `types.ts` selects representation, `size.ts` computes extent and alignment, `fields.ts` assigns offsets, `alternatives.ts` gives tags and conversions, `arrays.ts` chooses fixed storage, `storage.ts` supplies physical copy and end needs. |
-| `src/emit/types/` | `declarations.ts` creates closed types, `constants.ts` initializes values, `copy.ts` emits copies, `payload.ts` projects alternatives. |
-| `src/runtime/memory/` | `Block.cs` owns aligned allocation, `Root.cs` retains managed objects, `Cell.cs` owns stable storage, `TextBlock.cs` retains immutable characters. |
-| `src/runtime/values/` | `List.cs`, `Slice.cs`, `Entries.cs`, `Map.cs`, `Set.cs` own the corresponding storage and operations. `Entries` is shared by map and set. |
+| `src/runtime/storage/` | `Block.cs` owns aligned allocation, `Root.cs` retains managed objects, `Cell.cs` owns stable storage, `TextBlock.cs` retains immutable characters. |
+| `src/runtime/collections/` | `List.cs`, `Slice.cs`, `Entries.cs`, `Map.cs`, `Set.cs` own the corresponding storage and operations. `Entries` is shared by map and set. |
 | `src/runtime/text/` | `Text.cs` owns scalar access and construction, `Position.cs` checked offsets, `Encoding.cs` strict UTF-8 and UTF-16, `Search.cs` search and replacement, `Case.cs` default mappings, `Format.cs` interpolation and `Parse.cs` number grammar. |
-| `src/runtime/numbers/` | `Arithmetic.cs` for integer edge cases, `Conversion.cs` for exact conversion, `SmallFloat.cs` for the two 16-bit formats, `DecimalDigits.cs` for shortest round trips. |
+| src/runtime/numbers/ | Number.cs implements edge cases and conversions, SmallFloat.cs handles half formats and NumberText.cs produces shortest round trips. |
 
 Use the platform ABI's natural alignment for native fields, including
 pointer fields, and explicit padding when a generated view spans fields.

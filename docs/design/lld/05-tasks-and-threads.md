@@ -9,11 +9,12 @@ runtime keep execution state, exception regions and continuations. No
 source-to-source coroutine pass over task bodies. Recheck suspension,
 thread and cleanup behavior when changing the SDK.
 
+emit/control/suspend writes suspension from the verified live set. emit/routine constructs the method and emit/frame holds continuation storage.
+
 | Folder | Files |
 | --- | --- |
-| `src/emit/async/` | `method.ts` writes async methods, `live.ts` anchors crossing storage, `await.ts` consumes a task, `background.ts` hands it off, `producer.ts` selects iterator form, `advance.ts` handles loop edges, `yield.ts` hands over an item, `close.ts` emits closing paths, `entry.ts` wraps the program and exports. |
-| `src/runtime/async/` | `Loop.cs` owns the dispatch thread and ready work, `Wake.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `TaskOwner.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Host.cs` exposes the managed dispatcher scope, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
-| `src/runtime/threads/` | `Shared.cs` manages strong and weak counts, `Atomic.cs` implements loads and stores, `Mutex.cs` owns lock and guard, `Entry.cs` starts and ends a worker, `Uncaught.cs` runs the thread's error hook. |
+| `src/runtime/async/` | `Loop.cs` owns the dispatch thread and ready work, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Host.cs` exposes the managed dispatcher scope, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
+| `src/runtime/sharing/` | `Shared.cs` manages strong and weak counts, `Atomic.cs` implements loads and stores, `Mutex.cs` owns lock and guard, `Entry.cs` starts and ends a worker, `Uncaught.cs` runs the thread's error hook. |
 
 Part 3 owns the `Closed` signal and cleanup paths. The release of an owner
 is a language event. Garbage collection and an eventual cancellation request

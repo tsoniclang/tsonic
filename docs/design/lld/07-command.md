@@ -72,16 +72,14 @@ platform options. No compiler switch grants trust to native code.
 | File in `command/` | Owns |
 | --- | --- |
 | `main.ts` | Create one target per run. Hand words to shared `run`, return its status. |
-| `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, ending `.cs`. Route each phase. |
-| `settings.ts` | `configure` uses shared `Fields` for project and exports. Leave output to the command. |
+| `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, ending `.cs`. Route each phase and deliver emission to Output. |
+| `settings.ts` | `configure` uses shared `Fields` for project. The shared command reads exports, serializes the manifest and owns output. |
 | `create.ts` | `created` supplies the platform project and editor file. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
 | `native.ts` | Inspect reached native inputs and run the SDK for a missing or stale library. |
 | `Tsonic.Native.targets` | Record the inspected native build inputs and library identity under `obj/tsonic/`. Include this file with the compiler. |
 | `links.ts` | Translate member and native file references into backend links by declaration id. |
-| `emit.ts` | Select entries, call `emitCSharp`, give its files or refusal to `Output`. |
-| `manifest.ts` | Serialize the project manifest in declared order with shared JSON quoting rules. |
-| `next.ts` | Quote the SDK invocation from project kind and destination. |
+| `build.ts` | Quote the SDK invocation from project kind and destination. |
 
 Only `command` joins the reader and emitter. `input` transfers the owned byte
 array to `InputBytes`. `new` uses the shared rules for `tsonic.json`,
