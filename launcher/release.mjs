@@ -1,7 +1,9 @@
 // Prepare local package directories. No install scripts or publication.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { hosts, suffix, targets } from "./program.mjs";
 
 function base(target, version) {
@@ -36,7 +38,7 @@ export function stageBinary(folder, target, version, host) {
         bundleDependencies: ["typescript"],
     } : {};
     write(folder, {
-        ...data, ...bundled, name, os: [host.os], cpu: [host.cpu], libc: host.libc ? [host.libc] : undefined,
+        ...data, ...bundled, name, license: "SEE LICENSE IN LICENSE", os: [host.os], cpu: [host.cpu], libc: host.libc ? [host.libc] : undefined,
         files: [path, "share", "lib", "NOTICE*"], exports: { "./compiler": "./" + path },
     });
 }
@@ -47,4 +49,61 @@ export function pack(source, destination) {
         cwd: source, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });
     return join(destination, JSON.parse(result)[0].filename);
+}
+
+export const runtime = ["KGENCompilerRTShared", "AsyncRTRuntimeGlobals", "MSupportGlobals", "LLVMSupport"];
+
+const readme = "This package contains Mojo runtime files by Modular Inc. under the terms in NOTICE-Modular-terms.txt, and Tsonic is neither a product of Modular nor endorsed by it.\n";
+const license = `Tsonic's own code is licensed under the MIT License below.
+The four shared libraries in lib and the parts of the Mojo runtime linked
+into the executable remain subject to the Modular terms in NOTICE-Modular-terms.txt.
+Third-party terms are reproduced in NOTICE-Modular-third-party.txt.
+See NOTICE-frontend.md for the Tsonic frontend licence.
+
+`;
+const notices = [
+    ["MAX_LICENSE", "NOTICE-Modular-terms.txt"],
+    ["Third-Party-Notices", "NOTICE-Modular-third-party.txt"],
+];
+const digest = path => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+// Require the solver's own installation of mojo-compiler and the matching notice directory.
+export function distribution(library, texts, version) {
+    const folder = resolve(library, "..");
+    assert.equal(resolve(folder, "lib"), library);
+    assert.equal(resolve(folder, "info/licenses"), texts);
+    const data = JSON.parse(readFileSync(join(folder, "info/index.json"), "utf8"));
+    assert.equal(data.name, "mojo-compiler");
+    assert.equal(data.version, version);
+    const files = new Map();
+    for (const part of runtime) {
+        const file = "lib" + part + ".so";
+        files.set("lib/" + file, join(library, file));
+    }
+    for (const [original, name] of notices) files.set(name, join(texts, original));
+    return files;
+}
+
+export function includeDistribution(binary, files, source, frontend) {
+    mkdirSync(join(binary, "lib"));
+    for (const [path, original] of files) copyFileSync(original, join(binary, path));
+    copyFileSync(join(frontend, "spec/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
+    writeFileSync(join(binary, "README.md"), readme);
+    writeFileSync(join(binary, "LICENSE"), license + readFileSync(join(source, "LICENSE"), "utf8"));
+}
+
+// Used on the extracted tarball and again on the files npm installs.
+export function verifyDistribution(binary, files) {
+    const text = file => readFileSync(join(binary, file), "utf8");
+    assert.equal(JSON.parse(text("package.json")).license, "SEE LICENSE IN LICENSE");
+    assert.ok(text("LICENSE").startsWith(license + "MIT License"));
+    assert.ok(text("NOTICE-frontend.md").includes("MIT License"));
+    assert.equal(text("README.md"), readme);
+    const hashes = {};
+    for (const [path, original] of files) {
+        const expected = digest(original);
+        assert.equal(digest(join(binary, path)), expected, path);
+        hashes[path] = expected;
+    }
+    return hashes;
 }

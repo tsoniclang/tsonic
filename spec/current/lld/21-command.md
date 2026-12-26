@@ -429,8 +429,20 @@ release preparation with both installations before publication.
 Keep the JavaScript reader's TypeScript package as an
 npm bundled dependency of its binary so npm includes it and its notices.
 The two compilers carry a copy of Modular's terms and third-party notices,
-the frontend licence and their own licences. Copy runtime objects unchanged
-and set the compiler's search path to `$ORIGIN/../lib`.
+the frontend licence and their own licences. Use `SEE LICENSE IN LICENSE`
+for the two binary packages. The licence distinguishes Tsonic’s MIT code,
+the four files in `lib` and linked Mojo runtime code under the terms in
+`NOTICE-Modular-terms.txt`, and the third-party notices. Each binary README
+names Modular Inc. and disclaims product affiliation and endorsement.
+The launcher, backend wrappers and Tsonic libraries stay MIT.
+
+Use the four shared libraries and both notices from the same installed
+`mojo-compiler` release used for the build. Set the Tsonic executable’s
+search path to `$ORIGIN/../lib`. Never change the library objects. Compare
+their SHA-256 hashes and the notices with that package at packing time
+and after the clean installation. Reject unexpected files, including
+Modular sources, packaged Mojo modules or platform tools. Only Tsonic’s
+own runtime sources go into Mojo output.
 
 Compare each archive with its offline npm dry run, including file sizes,
 modes and unpacked size. Reject machine paths, development files and
