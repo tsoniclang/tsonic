@@ -185,3 +185,14 @@ Use repeated trials on a recorded host. Compare equivalent ordinary C#,
 the alternatives in the trials and earlier generated code. Keep
 interoperation and setup costs visible. Never infer speed on an untested
 machine or approve a storage policy from one run.
+
+## Bootstrap during construction
+
+`npm run check` assembles the command with the shared portable inputs and
+checks it on the current JS host. `npm run build` emits that command
+in an isolated folder and prints its entry path. Set `TSONIC_WORKSPACE`
+to the parent of the host, JavaScript and node-js checkouts to use an
+existing host installation. The initial native input adapter consists of
+`libraries/bytes.ts`, `bytes.rules.json` and `bytes.mjs`. Its byte list
+is already the representation of InputBytes on this host. This bootstrap
+does not establish a C# self-build.
