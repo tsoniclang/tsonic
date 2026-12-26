@@ -291,7 +291,9 @@ export class Trait implements ImplicitlyCopyable {
 export class PublicName implements ImplicitlyCopyable {
     readonly target: string;
     readonly name: string;
-    constructor(target: string, name: string) {
+    readonly representation: Type | null;
+    constructor(target: string, name: string, representation: Type | null) {
+        this.representation = representation;
         this.target = target;
         this.name = name;
     }

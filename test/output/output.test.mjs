@@ -468,7 +468,7 @@ test("a public loan binds only the provider named in its result", () => {
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /first<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
     assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
-    assert.match(root, /\(a0, a1\)\?; Ok\(unsafe \{ &\*result \}\)/);
+    assert.match(root, /\(a0, a1\)\?; ::core::result::Result::Ok\(unsafe \{ &\*result \}\)/);
 });
 
 test("text extension keeps the suffix ahead of the exclusive reference", () => {

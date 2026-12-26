@@ -155,3 +155,15 @@ export function read(value:Box):int32 {return value.n;}`));
         assert.ok(exports[path + "::read"].endsWith("::types::" + path + "::Box"), JSON.stringify(exports));
     }
 });
+
+test("public sequences use aliases of the runtime type", () => {
+    const {project, diagnostic} = emit(`
+export type Steps = Sequence<int32>;
+export function* values(): Steps {yield 1;}
+export async function* later(): AsyncSequence<int32> {yield 2;}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(f => f.path === "lib.rs").text;
+    assert.match(text, /pub type Steps = tsonic_runtime::sequence::Sequence<i32>;/);
+    assert.match(text, /pub type Sequence_[a-f0-9]{8} = tsonic_runtime::sequence::AsyncSequence<i32>;/);
+    assert.equal(project.manifest.types.filter(e => e.category === "sequence").length, 2);
+});

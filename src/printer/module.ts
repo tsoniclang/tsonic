@@ -170,12 +170,12 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         quote(out, site);
         out.text(").await?; ");
     } else out.text(row.fails ? "?; " : "; ");
-    if (fails) out.text("Ok(");
+    if (fails) out.text("::core::result::Result::Ok(");
     if (gate.mode === "bound") out.text("unsafe { tsonic_runtime::Borrowed::bind(");
     if (gate.mode === "optional") out.text("result.map(|pointer| unsafe { pointer.as_ref() })");
     else if (gate.mode === "loan") out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
     else if (gate.release === 2) out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
-    else if (gate.release === 1) out.text("tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); Ok(()) })");
+    else if (gate.release === 1) out.text("tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); ::core::result::Result::Ok(()) })");
     else out.text("result");
     if (gate.mode === "bound") out.text(") }");
     out.text(fails ? ") }" : " }");
@@ -264,10 +264,19 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
         } else {
             if (item !== null) exported(out, tree, item, name);
             else {
-                out.text("#[allow(deprecated)] pub use crate::tsonic_types::");
-                out.text(tree.publicNames.row(index).target);
-                out.text(" as ");
-                out.text(name);
+                const row = tree.publicNames.row(index);
+                const representation = row.representation;
+                if (representation !== null) {
+                    out.text("pub type ");
+                    out.text(name);
+                    out.text(" = ");
+                    printType(out, tree, representation);
+                } else {
+                    out.text("#[allow(deprecated)] pub use crate::tsonic_types::");
+                    out.text(row.target);
+                    out.text(" as ");
+                    out.text(name);
+                }
                 out.text(";");
             }
             out.line();

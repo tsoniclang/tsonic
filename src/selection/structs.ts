@@ -31,24 +31,23 @@ export class OutputStructs {
     private native: List<string>;
 
     exposed: uint32;
+    sequences: IdList<TypeRow>;
+    private projecting: boolean;
 
     constructor(program: Program, reach: Reach, entries: List<Entry> | null) {
         this.exposed = 0;
+        this.sequences = new IdList<TypeRow>();
+        this.projecting = entries !== null && program.main === null;
         this.native = createList<string>();
         this.deliveries = new IdList<DeliveryKey>();
         let seen = zeros(program.rows.deliveries.count());
         this.types = new IdList<TypeRow>();
         this.known = zeros(program.types.count());
         if (entries !== null && program.main === null) {
-            for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-                const signature = program.rows.instances.at(rowAt(entries, i).instance).signature;
-                this.add(program, signature.result);
-                for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-                    this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
-                }
-            }
+            this.seed(program, entries);
             this.expand(program, true);
         }
+        this.projecting = false;
         this.exposed = this.types.count();
         const bodies = new BodyList(program);
         let operands = new Operands();
@@ -89,6 +88,16 @@ export class OutputStructs {
             }
         }
         this.expand(program, false);
+    }
+
+    private seed(this: mut<OutputStructs>, program: Program, entries: List<Entry>): void {
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+            const signature = program.rows.instances.at(rowAt(entries, i).instance).signature;
+            this.add(program, signature.result);
+            for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
+                this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
+            }
+        }
     }
 
     resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>): Refusal | null {
@@ -173,8 +182,13 @@ export class OutputStructs {
             if (arm !== null) id = arm;
             else if (program.types.kind(id).same(kindShared) || program.types.kind(id).same(kindWeak)
                 || program.types.kind(id).same(kindGuard) || program.types.kind(id).same(kindMutex)) id = program.types.argument(id, 0);
-            else if (program.types.kind(id).same(kindTask) || program.types.kind(id).same(kindSequence)
-                || program.types.kind(id).same(kindAsyncSequence) || program.types.kind(id).same(kindSet)) id = program.types.argument(id, 0);
+            else if (program.types.kind(id).same(kindSequence) || program.types.kind(id).same(kindAsyncSequence)) {
+                if (this.projecting && this.known.at(id.position) === 0) {
+                    this.known.replace(id.position, 1);
+                    this.sequences.append(id);
+                }
+                id = program.types.argument(id, 0);
+            } else if (program.types.kind(id).same(kindTask) || program.types.kind(id).same(kindSet)) id = program.types.argument(id, 0);
             else if (program.types.kind(id).same(kindList) || program.types.kind(id).same(kindArray) || program.types.kind(id).same(kindSlice)) id = program.types.argument(id, 0);
             else break;
         }

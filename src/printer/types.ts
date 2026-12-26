@@ -41,6 +41,7 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         return;
     }
     const name = type.name === "borrowed-local" ? "tsonic_runtime::Borrowed" : type.name;
+    if (out.surface && sequenceAlias(out, tree, type)) return;
     const spelling = out.surface ? published(tree, name) : name;
     out.text(spelling);
     if (inner === null) return;
@@ -81,4 +82,20 @@ function published(tree: Tree, name: string): string {
         if (name === concat("(dyn ", concat(path, " + 'static)"))) return concat("(dyn crate::types::", concat(row.name, " + 'static)"));
     }
     return name;
+}
+
+function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
+    const inner = type.inner;
+    if (inner === null) return false;
+    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
+        const row = tree.publicNames.row(i);
+        const value = row.representation;
+        if (value === null || value.name !== type.name) continue;
+        const element = value.inner;
+        if (element !== null && element.same(inner)) {
+            out.text(concat("crate::types::", row.name));
+            return true;
+        }
+    }
+    return false;
 }

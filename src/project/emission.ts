@@ -1,6 +1,5 @@
 import { TypeNames } from "@program/targets/type-names";
-import { publicIdentifier, qualified } from "../selection/names.js";
-import { exposeTypes } from "./exposure.js";
+import { exposeTypes, Spellings } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
@@ -98,13 +97,15 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         appendRow(manifest.files, "tsonic_types.rs");
         appendRow(files, new RustFile("tsonic_types.rs", printModule(types, false), "tsonic_types::", types));
     }
-    if (structs.exposed !== 0) manifest.types = exposeTypes(root, program, structs, layout, new TypeNames(program, entries));
+    if (structs.exposed !== 0 || structs.sequences.count() !== 0) manifest.types = exposeTypes(root, program, structs, layout, new TypeNames(program, entries));
     const main = program.main;
     if (main !== null) root.items.add(startModule(program, main, layout.needsLoop(main.position)));
     else {
+        let functions = new Spellings();
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) functions.add(rowAt(entries, i).name);
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            const alias = entryAlias(program, entries, entry);
+            const alias = functions.get(entry.name, program.rows.modules.at(entry.root).name);
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return refused(item);
             root.items.add(item);
@@ -162,16 +163,4 @@ function describe(tree: Tree, program: Program, entry: Entry, item: Export): Rus
         appendRow(row.types, writer.finish());
     }
     return move(row);
-}
-
-
-function entryAlias(program: Program, entries: List<Entry>, entry: Entry): string {
-    for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-        const other = rowAt(entries, i);
-        if (other.name === entry.name && other.root.position !== entry.root.position) {
-            const path = program.rows.modules.at(entry.root).name;
-            return qualified(path, entry.name);
-        }
-    }
-    return publicIdentifier(entry.name);
 }
