@@ -1,0 +1,117 @@
+# 27. Attributes
+
+An attribute asks the target to describe or represent a declaration in a
+particular way. A directive has no execution, value, calls, effects,
+ownership transfers or cleanup. The three language annotations remain
+`@reference`, `@drop` and `@finish`.
+
+## Files
+
+| File | Owns | Leaves to others |
+| --- | --- | --- |
+| `syntax/declarations/declarations` | reading a module directive as a call | deciding its subject |
+| `names/declarations/core`, `names/resolution/resolve-names` | identity of a language marker and refusal of its use as a value | the marker's argument |
+| `source/facts`, `source/items`, `signatures/inputs/external` | marker facts and consistency of the reader's item | platform metadata |
+| program/assembly/attributes | the subject of consecutive directives and the checked markers | evaluation of module constants |
+| program/assembly/subjects | declaration and member positions, suggestions for unknown names | marker signatures |
+| program/assembly/arguments | scalar and text arguments of attributes, including named ones | target constructors |
+| program/rows/attributes | the requests and lookup by the origin of a closed declaration | emission |
+
+## Source
+
+```ts
+attr(inline);
+attr(deprecated("Use twice instead."));
+export function double(x: int32): int32 { return x + x; }
+```
+
+```ts
+import { Table, Column } from "System.ComponentModel.DataAnnotations.Schema";
+attr(align(64));
+attr(Table("users"), { name: Column("user_name") });
+export class User {
+    name: string;
+    constructor(name: string) { this.name = name; }
+}
+```
+
+The next declaration or statement in the same file is the subject of the
+entire run. Comments and whitespace may intervene. Use the ordinary call,
+object, array and literal syntax of [part 22](22-ast.md). An item at module
+level with the spelling `attr` must resolve to the core binding. Inside a
+body a user's own function of this name has the ordinary meaning of a call.
+A loop needs a marker that its target supports. No target supplies one.
+Report ATTR01 at a directive without a suitable subject, including a
+directive inside a function. There is no directive statement inside a class.
+
+Each argument requests a marker. One last object can instead map names to
+markers or nonempty arrays of markers. A name denotes an explicit class
+member, including `constructor`, a record field or a written function
+parameter. Reject an inherited or ambiguous member, a computed or repeated
+key, a spread, an empty directive or a marker that cannot apply. For an
+unknown name include the nearest spelling. Report ATTR02 at the bad name or
+marker and relate the first occurrence for a duplicate.
+
+## Markers
+
+| Marker | Place and obligation |
+| --- | --- |
+| `inline` | Function or method. Request inlining. The optimizer decides which calls it can inline. |
+| `align(n)` | Class or record. Require a positive power of two in bytes fitting uint32. Native targets prove the alignment for each placement and stride. |
+| `cname(s)` | Single nongeneric function. Require a unique portable identifier. The target checks the calling convention and symbol availability. |
+| `deprecated(s)` | Declaration, member or parameter. Supply a message to tooling and the target's deprecation facility. |
+
+Report ATTR03 for invalid arguments or a duplicate symbol. Resolve literals
+in the specified domain. Read constants from the ordinary evaluator's table.
+Require a closed value. A reader or a target must never execute a marker to
+obtain a contract, invoke its constructor or infer effects from its name.
+A marker cannot stand for a value, call, safety proof or language annotation.
+
+## Described markers
+
+Use [the declaration interface](11-interface.md) to describe an imported
+marker. The item is a single exported external function with no inputs,
+type parameters or result value. Its id identifies the marker across
+imports and aliases. For each fact use `stateFact` with subject `whole`
+and position zero. These facts constitute the whole description.
+
+| Fact | Value |
+| --- | --- |
+| `markerSite` | One of `function`, `class`, `record`, `constructor`, `method`, `field`, `parameter`. Give one fact per permitted place. |
+| `markerRepeatable` | `yes` or `no`, default `no`. |
+| `markerInput` | A positional argument kind. The order is the order of these facts. |
+| `markerNamed` | A writable named argument as `name:kind`. Names are distinct. |
+
+A kind is `string`, `boolean` or a numeric type. A marker with named
+arguments takes the supplied names in a final object in its own call.
+Each positional argument is required. Names may be omitted. The reader
+retains the target identity at that id, such as the assembly, declaring
+type and constructor row for C# or a path for Rust. No native name alone
+establishes a marker. Ordinary module and import checks apply.
+
+## Publication
+
+`Program.attributes` has `count()`, `at(index)` and
+`find(subject, marker)` for a core marker on the given origin.
+A row carries `declaration`, `subject` (the origin of the function, class
+or field), `site` (the marker origin), `place`, `member` (the field name of
+a record or a parameter name), `parameter` (its written index or null),
+`marker` (core name or item id), `library` and constant arguments.
+`text()` gives the text of a core request and `alignment()` its byte count.
+The same source identity covers all closed instances. Structural records
+do not grant their alias's requests to every equal layout. A target unable
+to preserve that distinction must refuse the request.
+
+A target reports a marker it cannot implement at its site, naming the
+target and marker. JavaScript accepts `inline` and `align` without output,
+emits escaped deprecation documentation and refuses `cname`. No target may
+change a layout behind a loan or expose release flags as data.
+
+## Cases
+
+Exercise stacking, an intervening declaration, a body, no following
+declaration, an imported alias, shadowing, named places and wrong names.
+Check the first occurrence of a duplicate, bad constants, a duplicate
+symbol and a marker used as a value. Check unchanged results, effects
+and cleanup, including a generic call. Targets check their output and
+their refusals separately.

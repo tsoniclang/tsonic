@@ -601,3 +601,8 @@ Finding them took less than 0.1 s. The time of the check itself is not measured.
 | 494 | 34 | 314 |
 
 "Works" means that it was built and that the link names an export. Of the 494, 7 are in the types and not in the installed Node, for example `StatsFs` of `fs`.
+
+## Attributes
+
+A marker item uses only the [facts of part 27](27-attributes.md#described-markers).
+Its import supplies a name for a directive. It provides no callable operation.
