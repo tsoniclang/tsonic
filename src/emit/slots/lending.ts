@@ -6,8 +6,9 @@ import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
 import { Borrow, Copy } from "@core/operations/transfer";
 import type { InstanceKey } from "@core/storage/key";
-import { ArmStep, FieldStep, TargetStep } from "@core/storage/place";
+import { type PlaceId, ArmStep, FieldStep, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
+import type { Operation } from "@core/operations/operation";
 import { Inputs } from "@core/bodies/inputs";
 import { wholeSlot } from "@core/bodies/fillers";
 import { Compare, Test } from "@core/operations/compute";
@@ -28,12 +29,12 @@ function identity(program: Program, id: TypeId): boolean {
 
 // A value projection only. Do not follow mutable aliases, handles, indices,
 // captures or static roots. The caller checks both late reads and cleanups.
-function projection(program: Program, code: Verified, copy: Copy): boolean {
-    const field = code.body.rows.places.at(copy.place);
+function projection(program: Program, code: Verified, place: PlaceId): boolean {
+    const field = code.body.rows.places.at(place);
     const root = field.root;
     if (!is<Id<Slot>>(root) || field.steps.count === 0 || field.steps.count > 2) return false;
     const slot = code.body.rows.slots.at(root);
-    if (copy.written || slot.content.mutable() || identity(program, slot.type)) return false;
+    if (slot.content.mutable() || identity(program, slot.type)) return false;
     if (field.steps.count === 2 && !is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, 0)))) return false;
     const last = code.body.rows.steps.at(code.body.rows.pool.at(field.steps, field.steps.count - 1));
     if (!is<FieldStep | ArmStep>(last)) return false;
@@ -42,7 +43,7 @@ function projection(program: Program, code: Verified, copy: Copy): boolean {
     return kind.same(kindString) || kind.same(kindRecord) || kind.same(kindUnion) || (kind.same(kindNominal) && !identity(program, field.type));
 }
 
-// Only verified direct synchronous scalar calls with a single nested loan use. Read inputs
+// Only verified direct synchronous scalar calls with a temporary loan. Read inputs
 // cannot retain a loan in an owned scalar result or write through another
 // argument. Indirect and native calls have separate lifetime contracts.
 function scalarReader(program: Program, code: Verified, call: Call, loan: Borrow): boolean {
@@ -67,13 +68,37 @@ function scalarReader(program: Program, code: Verified, call: Call, loan: Borrow
 
 // Only a read input is stable for a whole invocation. A derived constant
 // may in turn supply a narrowed arm. Do not extend an owned root's lifetime.
-function stable(plan: Plan, copy: Copy, routine: Routine): boolean {
+function readInput(rows: BodyRows, root: Id<Slot>): boolean {
+    const source = rows.slots.at(root);
+    return is<InputSlot>(source.role) && source.content.read();
+}
+
+// An explicit loan can introduce a named descriptor instead of a copy.
+// Follow only one direct projection and a single constant initializer.
+function remember(plan: Plan, loans: mut<Set<uint32>>, op: Borrow | Write): void {
+    const rows: borrow<BodyRows> = plan.code.body.rows;
+    if (is<Borrow>(op)) {
+        if (!op.access.read() || !isTemporary(rows.slots.at(op.result))) return;
+        const root = rows.places.at(op.place).root;
+        if (is<Id<Slot>>(root) && readInput(rows, root) && projection(plan.program, plan.code, op.place)) {
+            loans.add(op.result.position);
+        }
+        return;
+    }
+    const value = op.value;
+    if (!is<Id<Slot>>(value) || !loans.has(value.position)) return;
+    const name = wholeSlot(rows, op.place);
+    if (name === null) return;
+    const slot = rows.slots.at(name);
+    const role = slot.role;
+    if (is<SlotUse>(role) && role.same(constantSlot) && slot.content.read()) loans.add(name.position);
+}
+
+function stable(plan: Plan, copy: Copy, routine: Routine, loans: Set<uint32>): boolean {
     const rows: borrow<BodyRows> = plan.code.body.rows;
     const root = rows.places.at(copy.place).root;
-    if (!is<Id<Slot>>(root) || !projection(plan.program, plan.code, copy)) return false;
-    const source = rows.slots.at(root);
-    const role = source.role;
-    if (!routine.lent.has(root.position) && !(is<InputSlot>(role) && source.content.read())) return false;
+    if (copy.written || !is<Id<Slot>>(root) || !projection(plan.program, plan.code, copy.place)) return false;
+    if (!routine.lent.has(root.position) && !loans.has(root.position) && !readInput(rows, root)) return false;
     const result = rows.slots.at(copy.result);
     if (!isTemporary(result) || plan.program.rows.cleanup(result.type) !== null) return false;
     const type = routine.slots[copy.result.position].type;
@@ -87,8 +112,18 @@ function readers(plan: Plan): Set<uint32> {
     const code: borrow<Verified> = plan.code;
     let loans = new Map<uint32, Borrow>();
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.rows.operations.at(id).operation;
-        if (is<Borrow>(op) && op.access.read() && plan.nesting.nests(op.result)) loans.set(op.result.position, op);
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+        if (is<Borrow>(op) && op.access.read() && isTemporary(code.body.rows.slots.at(op.result))) {
+            // Rebinding the existing ref does not move a read. A temporary
+            // consumed by the very next call stays in place even when the
+            // shared late-read rule cannot nest the argument expression.
+            const next = plan.outline.following(code.body.rows, id);
+            if (next !== null && code.reached(next)) {
+                const call: borrow<Operation> = code.body.rows.operations.at(next).operation;
+                if (is<Call>(call) && scalarReader(plan.program, code, call, op)) result.add(op.result.position);
+            }
+            if (plan.nesting.nests(op.result)) loans.set(op.result.position, op);
+        }
         if (!is<Call>(op)) continue;
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             const input = code.body.rows.taken.at(code.body.rows.pool.at(op.inputs, i));
@@ -110,7 +145,7 @@ class Uses {
         const calls = readers(plan);
         let inputs = new Inputs();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const op = code.body.rows.operations.at(id).operation;
+            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
             if (is<Copy | Test | Compare>(op)) continue;
             if (is<Borrow>(op) && calls.has(op.result.position)) continue;
             if (is<Write>(op)) {
@@ -142,9 +177,11 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
     if (routine.outcome !== null) return;
     const code: borrow<Verified> = plan.code;
     let uses: Uses | null = null;
+    let loans = new Set<uint32>();
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.rows.operations.at(id).operation;
-        if (!is<Copy>(op) || !stable(plan, op, routine)) continue;
+        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+        if (is<Borrow | Write>(op)) remember(plan, loans, op);
+        if (!is<Copy>(op) || !stable(plan, op, routine, loans)) continue;
         if (uses === null) uses = new Uses(plan);
         const index = op.result.position;
         if (uses.blocked.has(index)) continue;

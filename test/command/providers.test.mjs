@@ -385,3 +385,38 @@ export function main(): void {
     assert.doesNotMatch(code,/Owner\.Create<Slots>|Interrupted/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
+
+test("explicit union loans pass either narrowed arm directly to a scalar reader", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "loan arguments "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), `class A implements ImplicitlyCopyable {
+    readonly name: string;
+    constructor(value: string) { this.name = value; }
+    same(other: A): boolean { return this.name === other.name; }
+}
+class Kind implements ImplicitlyCopyable {
+    readonly subject: A | boolean;
+    constructor(subject: A | boolean) { this.subject = subject; }
+    same(other: Kind): boolean {
+        const left: borrow<A | boolean> = this.subject;
+        const right: borrow<A | boolean> = other.subject;
+        if (is<A>(left)) return is<A>(right) && left.same(right);
+        return is<boolean>(right) && left === right;
+    }
+}
+export function main(): void {
+    const a = new Kind(new A("a"));
+    const b = new Kind(new A("b"));
+    if (a.same(b)) throw new Error("bad");
+}`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    const reader = code.split("internal static bool ").find(body => body.split("\n    }")[0].includes(".Tag is"));
+    assert.ok(reader);
+    const method = reader.split("\n    }")[0];
+    assert.equal(method.match(/ = ref v\d+\.As<T\d+>\(\);/g)?.length,2);
+    assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});
