@@ -7,8 +7,9 @@ spec: ["lld/21-command.md", "lld/13-modules.md", "lld/16-our-libraries.md"]
 ## Install the command
 
 The `tsonic` script starts the installed native compiler for the target you select.
-The 0.3.0 distribution covers JavaScript and Mojo. The C# and Rust instructions
-describe their planned packages.
+The 0.3.0 npm release covers JavaScript and Mojo. The C# and Rust pages describe targets under development. Their setup commands require the corresponding development packages.
+
+If you used `tsonic@0.0.84` or `@tsonic/javascript@0.2.0`, start with a new project. Port the source by hand and recreate the settings. The new compiler does not accept those earlier projects.
 
 Use the linked setup for your platform. Run `npm init -y` before installing Tsonic if there is no `package.json`.
 
@@ -48,7 +49,7 @@ For a different target follow the instructions for [Mojo](../mojo/build.md), [C#
 
 ## Check the installation
 
-Each backend lists its binary packages as optional dependencies. npm selects the one that fits the operating system, processor and, on Linux, system C library. There is no download step in an install script. Commit the lock file. After switching machines install the dependencies on the new machine.
+Each backend lists its binary packages as optional dependencies. npm selects the one that fits the operating system, processor and, on Linux, system C library. There is no download step in an install script. The backend and its platform package must have the same version. Commit the lock file. If those versions differ, restore the locked dependencies with `npm ci --include=optional`. After switching machines install the dependencies on the new machine.
 
 If the command names a missing backend, install that package in this project. If it names a missing platform binary after `npm install --omit=optional`, restore the optional dependencies.
 

@@ -6,6 +6,8 @@ spec: ["HLD.md", "lld/13-modules.md", "lld/21-command.md"]
 
 ## Choose a target
 
+JavaScript and Mojo are the two targets in the 0.3.0 npm release. C# and Rust are under development. Install the backends you select for each command.
+
 | Target | Key | Default output | Next step |
 | --- | --- | --- | --- |
 | [JavaScript](../javascript/build.md) | `js` | ES modules in `out/js` | Run with Node |

@@ -55,4 +55,12 @@ export function histogram(
 }
 ```
 
-The operations `add`, `subtract`, `min`, `max`, `and`, `or`, `xor`, `exchange` and `compareExchange` perform an indivisible update and return the previous value. They work on `int32` and `uint32`. Check [features](errors.md#check-a-feature) for other number types.
+The operations `add`, `subtract`, `min`, `max`, `and`, `or`, `xor`, `exchange` and `compareExchange` perform an indivisible update and return the previous value. Choose the element type before allocating the buffer.
+
+| Element type | Atomic operations | Required features |
+| --- | --- | --- |
+| `int32`, `uint32` | All the operations above | No additional feature |
+| `int64`, `uint64` | All the operations above | `int64` and `atomic64` |
+| `float32` | All except `and`, `or` and `xor` | `atomicFloat` |
+
+A call on another element type, such as an atomic addition on `float16`, gives `KERNEL02`. A supported operation on a device without the required [feature](errors.md#check-a-feature) fails at launch. Ordinary loads and stores do not require an atomic feature.

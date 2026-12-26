@@ -111,6 +111,14 @@ export function weights(
 }
 ```
 
+## Keep input and output storage separate
+
+A helper can select a buffer from a captured record, fixed array or union. For example, a kernel can read one field of `bodies` and write to `out` in the example above. Passing the same storage for both can make a read race a write. The compiler follows the buffer through helpers and their return values. When only the actual handles can establish whether the storage overlaps, the launch checks them.
+
+An index known at compilation identifies one element of a fixed array. A runtime index can select any element, so keep the output separate from every possible input. A union selection identifies the selected arm. Mutually exclusive [feature choices](errors.md#check-a-feature) are checked separately.
+
+If the compiler cannot trace a storage argument back to a capture, it reports `KERNEL02`. Pass the buffer into the kernel from the host. A native device helper that returns an unrelated handle cannot establish where its storage came from.
+
 ## Keep host operations outside
 
 Kernels can use local variables, fixed arrays, records, value classes, unions, ordinary conditions, loops and early returns. A return must still respect [group barriers](groups.md). Interface bounds are available when the concrete operation can be selected statically.
