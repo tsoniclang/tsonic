@@ -304,7 +304,7 @@ The adapter invokes the native function under the panic guard while its input lo
 | `tsonic_runtime::wait` | What it does |
 | --- | --- |
 | `readable(descriptor)?`, `writable(descriptor)?` | ends when `read` or `write` would not wait, and also when the other side has closed or there is an error, which the next call then reports |
-| `interrupt(descriptor)?` | ends both waits for this descriptor in the next turn. A waiter checks its state again. |
+| `interrupt(descriptor)?` | Detaches both keys immediately and wakes the old registrations on the next turn. A waiter checks its state again. Old dispatch or cancellation cannot remove a replacement. |
 | `sleep(duration)?` | ends after this time |
 | `work(f)?` | runs `f` on a thread of the pool and gives its result. `f` and the result are `Send`, which Rust checks. |
 | `answer::<T>()?` | a `Sender<T>` for another thread and a future for its value. A sender that goes away gives the error `The operation ended without a result`. |

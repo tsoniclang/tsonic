@@ -178,7 +178,10 @@ impl Poller {
 
     fn remove(&self, owner: &Loop, id: usize) {
         let Some(entry) = self.entries.borrow_mut().remove(&id) else { return };
-        self.keys.borrow_mut().remove(&entry.key);
+        {
+            let mut keys = self.keys.borrow_mut();
+            if keys.get(&entry.key) == Some(&id) { keys.remove(&entry.key); }
+        }
         let kernel = owner.inbox.kernel().expect("registered descriptor");
         if let Err(error) = kernel.change(entry.fd.as_raw_fd(), entry.key.1, id, false) {
             owner.unhandled(failure(error));
@@ -194,10 +197,11 @@ impl Poller {
     }
 
     pub fn fire(&self, owner: &Loop, id: usize) -> Result<(), Failure> {
-        let handler = self.entries.borrow().get(&id).map(|entry| entry.handler.clone());
-        let Some(handler) = handler else { return Ok(()) };
+        let current = self.entries.borrow().get(&id).map(|entry| (entry.key, entry.handler.clone()));
+        let Some((key, handler)) = current else { return Ok(()) };
         let result = crate::native(|| handler.borrow_mut()());
-        if !matches!(result, Ok(true)) { self.remove(owner, id); }
+        let registered = self.keys.borrow().get(&key) == Some(&id);
+        if !registered || !matches!(result, Ok(true)) { self.remove(owner, id); }
         result.map(drop)
     }
 }
@@ -225,7 +229,7 @@ pub fn watch(
 pub fn interrupt(fd: RawFd) -> Result<(), Failure> {
     let owner = Loop::current("interrupt")?;
     for write in [false, true] {
-        if let Some(&id) = owner.poller.keys.borrow().get(&(fd, write)) {
+        if let Some(id) = owner.poller.keys.borrow_mut().remove(&(fd, write)) {
             owner.poller.interrupted.borrow_mut().push_back(id);
         }
     }
@@ -267,6 +271,26 @@ mod tests {
             let pending = wait::readable(fd)?;
             interrupt(fd)?;
             pending.await
+        }).unwrap();
+    }
+
+    #[test]
+    fn interrupt_frees_both_keys_before_dispatch() {
+        let (a, _b) = UnixStream::pair().unwrap();
+        let fd = a.as_raw_fd();
+        wait::finish(async {
+            let old = wait::readable(fd)?;
+            let write = wait::writable(fd)?;
+            interrupt(fd)?;
+            let next = wait::readable(fd)?;
+            let next_write = wait::writable(fd)?;
+            drop(write);
+            assert!(wait::writable(fd).is_err());
+            old.await?;
+            assert!(wait::readable(fd).is_err());
+            interrupt(fd)?;
+            next.await?;
+            next_write.await
         }).unwrap();
     }
 
