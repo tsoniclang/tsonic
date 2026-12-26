@@ -67,7 +67,7 @@ and NaN. An arithmetic operation rounds at its own width. For the two short form
 instruction where its rounding and exceptional cases agree. Otherwise
 use integer significands with guard and sticky bits (quotient and
 remainder for division). [Part 4](04-functions.md#12-numbers) owns
-operator selection. [Part 9](09-kernels.md) covers device storage.
+operator selection.
 
 **Plain.** Use the shared capability check. Numbers, records of plain
 fields and fixed arrays of plain elements qualify, even for a length of
@@ -276,7 +276,7 @@ A weak owner contributes no strong count.
 
 The counts are atomic unless `SharedOwners` of `Program` proves for the whole program that no owner of this block leaves its thread. That a type is not `Sendable` is no such proof. The type is `Shared<T, Plain>` or `Shared<T, Atomic>`.
 
-**`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, the two operations in shared part 9. A truth value is an `AtomicBool`. Only integers and booleans are admitted. Device atomics are separate operations in part 9. A loan for reading is enough for a change, as in the language.
+**`Atomic`** is the type of `std` for the number, with `SeqCst` for `load` and `store`, the two operations in shared part 9. A truth value is an `AtomicBool`. Only integers and booleans are admitted. A loan for reading is enough for a change, as in the language.
 
 **`Mutex`.** The lock is that of `std` and is beside the value, with the number of the thread that has it. `std` marks a lock as poisoned only when a panic leaves the function that has it. No panic leaves a function of the program, so the mark is never set and is not asked for. A second attempt of the same thread finds its own number and gives the failure of the language. A guard holds a native `MutexGuard` and a reference to the owner number.
 Its planned release clears that number before the native guard unlocks.
@@ -360,7 +360,7 @@ reparse source in the Rust backend.
 
 | Shared decision | Rust output and owner |
 | --- | --- |
-| One unchecked read or write, as in `unsafe(() => values[i])` or `unsafe(() => values[i] = x)` | `emit/values/place` consumes the flag of this projection alone. Use the existing typed base and index temporaries. Apply pointer arithmetic to the element base, including a slice's offset, once. Skip only that bounds comparison in a normal build. Test output follows the ordinary checked path, including its source place. Preserve validation of conversions, prior projections, the right side, hooks on a replaced element and all loan rules. Device buffers use the matching device operation in part 9. Never dereference a device address on the host. |
+| One unchecked read or write, as in `unsafe(() => values[i])` or `unsafe(() => values[i] = x)` | `emit/values/place` consumes the flag of this projection alone. Use the existing typed base and index temporaries. Apply pointer arithmetic to the element base, including a slice's offset, once. Skip only that bounds comparison in a normal build. Test output follows the ordinary checked path, including its source place. Preserve validation of conversions, prior projections, the right side, hooks on a replaced element and all loan rules. |
 | `attr(inline);` or a class with field attributes | `emit/routine` and the type emitter attach selected attributes to the declaration item. The printer writes `#[inline]`, `#[repr(align(N))]`, `#[unsafe(export_name = "...")]` on a single ABI-compatible boundary, and `#[deprecated]` with its message. Shared assembly rejects duplicate symbols across roots. Rust checks target alignment limits, layout conflicts, reserved names and representable ABI before output. Do not silently change a calling convention. |
 | Imported attribute | The reader supplies the bound crate identity, path, allowed sites and typed arguments. Select the crate through the ordinary library link. Print a Rust attribute from validated components only. Unknown, incompatible, unsafe or unsupported descriptors require a source refusal. No text interpolation or macro expansion during inspection. |
 | CPU SIMD | The native Packed binding carries the closed lane type and count. Use a transparent array with scalar alignment. The library processes complete f32 and f64 blocks using SSE2 or NEON, then a scalar tail. Integer operations use wrapping primitives. The short float fallback rounds each product and sum. The package selects the reduction. Native `Packed.ordered` folds lanes left to right from zero with `T::accumulate`. The fallback in `src/vector.ts` adds in that same order. Preserve the order even for vectorized products. Conversions and division stay in package source. Use stable `core::arch` operations where supported by the CPU features guaranteed by the selected platform. For optional features dispatch outside inner loops to a compatible implementation. A fixed array of lanes is a portable representation where the operation has the same result. Preserve lane order, masks, overflow, NaNs, signed zero and alignment. No wider load across an allocation boundary. The shared vector source checks lane, gather and shuffle positions. The native lane and indexed load functions consume those preconditions directly. Repeated positions keep their order. Zero positions cause no read. Instructions specific to one CPU use explicit library links. |

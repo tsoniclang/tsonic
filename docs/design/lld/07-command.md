@@ -97,7 +97,7 @@ No flags pass through. Only inspection of imported types may run platform tools.
 | `installed` | the shared npm reader resolves Tsonic dependencies from each importing folder. Use the selected package identity, version, content and folder. The Rust reader looks up native dependencies only. |
 | `describe` | checks the manifest and reads imported crate signatures on demand ([part 6](06-libraries.md#3-reading)) |
 | `setup`, `handbook` | instructions and the folder `rust`. The shared command appends the handbook URL once. |
-| `emit` | reads the native files that the program reaches, compares them with their declarations, and gives the links, the backend, the files of the output. `output.uses` names what was read: `Cargo.toml`, `Cargo.lock` when used, rule and native files, and any provider shader source read for this build. |
+| `emit` | reads the native files that the program reaches, compares them with their declarations, and gives the links, the backend, the files of the output. `output.uses` names what was read: `Cargo.toml`, `Cargo.lock` when used, rule files and native files. |
 
 - **Versions.** Check edition 2024 and the exact `tsonic_runtime` dependency against the project manifest. Reject an incompatible declared `rust-version`. When the target needs the Rust tools, check their availability, `rustc -V` against the pinned minimum and Rustdoc's answer against the known formats. A program without Rust imports or native files starts no tool. Cargo checks the installed compiler when it builds the output. No version probe is needed for launcher help or version. A global failure in `describe` uses `answer.refuse` once at `tsonic.json`, including with no imports. A later failure of a native link uses `output.refuseAt` at the declaration. Report the required and observed versions and the remedy.
 - **`check`** performs the same work as `build` through emission and checks the output location. Only the Cargo inspection cache below `target/tsonic/read` can be written by the target. On a cache miss, Rustdoc can execute build scripts and procedural macros of imported crates and dependencies, even during `check`. No separate preparation step is needed.
@@ -122,7 +122,6 @@ No flags pass through. Only inspection of imported types may run platform tools.
 | `runtime` | the version of `tsonic_runtime` |
 | `files` | the files of the output |
 | `packages` | name, version and checksum of each crate that was described, in the order in which they were read |
-| `kernels` | only with device output, the source files, locations, entry and bindings of [part 9](09-kernels.md) |
 
 The shared command reads exports and formats JSON strings and lists. Rust supplies the fields in this order. The Node bootstrap uses `smol-toml` to parse Cargo settings in process. The native command uses Rust TOML parsing. Both pass fields to `libraries/cargo` for the version checks.
 
@@ -228,7 +227,7 @@ Follow [part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld
 The launcher supplies `types/index.d.ts`. Use only `tsonic` in
 `compilerOptions.types`, with no ambient platform libraries. Use no emit,
 bundler resolution and the Rust suffix first. Map `node:*`, `js:*`,
-`gpu:*` and package subpaths to the actual installed declarations, with
+and package subpaths to the actual installed declarations, with
 source fallback for unpackaged projects. Keep user settings intact.
 
 Run shared `scripts/editor.mjs` at packaging. Preserve paths and suffixes

@@ -241,7 +241,7 @@ A link has the path of the function, one conversion for each input and the resul
   of its map closure. Owned parameters take the converted value instead.
   The callback must return `Result<T, tsonic_runtime::Failure>` to carry
   a failure across this boundary.
-- For `passes`, preserve the original failure through the closure and the enclosing call. Under shared part 14 a use with `accepts: "no"`, a cross-thread callback, missing thread information or overlapping calls that may mutate is LINK10, even when taking the function as a value. Keep unused declarations harmless. Apply the contract to nested callbacks and callbacks reached through results. `accepts: "kernel"` has its own path in [part 9](09-kernels.md).
+- For `passes`, preserve the original failure through the closure and the enclosing call. Under shared part 14 a use with `accepts: "no"`, a cross-thread callback, missing thread information or overlapping calls that may mutate is LINK10, even when taking the function as a value. Keep unused declarations harmless. Apply the contract to nested callbacks and callbacks reached through results.
 - **An owned function** moves into the closure as `Held(f)`, a type of the runtime whose `Drop` releases the value when the crate drops the closure. An error of this release has no caller and goes to `unhandled` ([part 5](05-tasks-and-threads.md#11-an-entry-that-waits)).
 - A panic in the crate while a function of the program is running ends at the `native` around the outer call. A function of the program itself never panics.
 
@@ -287,7 +287,7 @@ An application can.
 
   A function that is not reached needs no feature. So a program that imports only `node:path` can leave out OpenSSL.
 - **Reading.** The signatures of the library are read from its own crate, with the features that are on. Those of an application come from a crate in `target/tsonic/read/native` that has only the lines with `#[path]` and the dependencies of the application. R20 measured 0.3 s for each prototype. The reader consumes the results as in section 3.
-- **Comparison.** Resolve native fields by the names on the checked layout, including renamed fields and uniform facts on readonly device fields. `native` compares each declaration with the function of the same name: the receiver, number of inputs, modes, closed argument forms, lifetimes, bounds, result and failure channel. Compare the declared effects with the selected native contract and keep the source site. A difference, a missing file or a missing function is RUST_LINK at the declaration.
+- **Comparison.** Resolve native fields by the names on the checked layout, including renamed fields. `native` compares each declaration with the function of the same name: the receiver, number of inputs, modes, closed argument forms, lifetimes, bounds, result and failure channel. Compare the declared effects with the selected native contract and keep the source site. A difference, a missing file or a missing function is RUST_LINK at the declaration.
 
   | Declaration | Function |
   | --- | --- |
@@ -300,7 +300,6 @@ An application can.
   | `AsyncSequence<T>` | `impl Stream`-like type of the runtime: a struct with `async fn next(&mut self) -> Result<Option<T>, E>` |
   | `f: (n: int32) => void` | `impl FnMut(i32) -> Result<(), Failure>` |
   | type parameter `T` | a type parameter with bounds from section 7 |
-  | input with `accepts: "kernel"` | a concrete launch value with the provider contract of part 9 |
 
 - **Two functions with one name** in Tsonic are `fill` and `fill_1` in Rust.
   Use `External.overload` in source order, counting unused declarations.
@@ -363,7 +362,6 @@ An empty type name denotes an unavailable conversion.
 | `linkActual(options, site, position, trait)` | require the trait of this type argument of a closed function |
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
-| `linkDevice(options, id, implementation)` | attach the provider link of part 9, including its validated shader source, device symbol and layout contract. Use that same id for host and device views. |
 | `linkNeeds(options, error, completion)` | The immediate error conversion precedes task creation. A null completion denotes a synchronous result. Otherwise apply the completion conversion after the wait. Each conversion can be `none`. |
 | `linkField(options, id, source, native)` | a public field of an external value class, with both its source and Rust names |
 | `linkCloneOn(options, id, position)` | Each listed type argument must provide Clone for a conditional Clone implementation. Check the closed application. A specialized impl proves nothing about other applications. |

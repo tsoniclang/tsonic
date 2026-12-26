@@ -36,7 +36,6 @@ The tests run after a piece of work is written, not after each change.
 | contract | the shared cases of the command with the invented target, and with the real one | the command on Node |
 | command | what the command writes and says | runs it in packages |
 | self | the compiler that Rust built compiles itself, and its output is that of the compiler on Node, byte for byte | only with `TSONIC_SELF=1` |
-| kernels | shared legality, submissions, WGSL, fault and wait behaviour, capability matrix | [part 9](09-kernels.md#8-refusals-and-proof) |
 | cost | time and blocks against Rust written by hand | section 6 |
 
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
@@ -67,21 +66,7 @@ value, conversions from exact integers, and ties in shortest text.
 Cover negative fractional to unsigned conversion, minimum remainder by
 −1 under `checked`, reserve on a nonempty list and zero-length arrays
 with non-plain elements. Exercise static functions forwarded through
-two calls, native field renaming and more than one function input in a
-device call. Use part 9 for target-specific device failures.
-
-**Device acceptance.** Follow the common testing plan G01–G06. G01
-covers snapshots, handles and ordinary calls of the same helper. G02
-checks forwarding, query arms and constant requirements. G03 separates
-storage from copying. G04 checks faults and alias checks. G05 covers
-uniformity and the scope of a direct acknowledgement, without executing
-an invalid barrier. G06 includes `numbers/conversions/small-floats.json`,
-literal fitting, exact integer sources and text round trips. Prove
-shared legality on every host. Record hardware observations separately.
-Read `modules/kernels/{captures,calls,features,storage,barriers}.json`
-from the shared corpus, including conflicting paths through calls and
-the site of a native callback invoking a barrier. Compare the origin and
-related sites on rejections as well as the codes.
+two calls and native field renaming. Check compile-time rejection of GPU package imports.
 
 **Release traces.** In a partial constructor, a failed later argument,
 a replacement, a shrink and a return across a finalizer, log exactly

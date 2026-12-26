@@ -25,12 +25,7 @@ For Rust, native first means:
 | errors | `Result` |
 | calls | functions of Rust with references as inputs |
 
-**Device code proposal pending Jeswin’s decision.** [Part 9](lld/09-kernels.md) uses the shared kernel graph.
-Only selected native providers supply devices. Rust produces host code and
-a shader for each selected device form. The proposed provider uses wgpu.
-A launch snapshots values and retains resources through completion.
-A checked device fault is reported at a wait. A host-only program pays
-nothing for device support. Report RUST_KERNEL when a cross-group fence or required device operation cannot be implemented. The shader path needs no language syntax of its own.
+Rust refuses imports of the GPU package at compile time. Use Mojo for GPU execution.
 
 **Capabilities and numbers.** Plain storage is independent of copying.
 Use the verified copy or move even for a type whose Rust bits can be
@@ -39,7 +34,7 @@ Arithmetic uses native operations at the selected width. The shared
 specification fixes conversions and number text. Portable rounding APIs
 belong to their libraries.
 
-**Native callbacks.** Use the actual `Fn`, `FnMut` or `FnOnce` bound for a callback the shared contract permits. Only the argument at a native call is wrapped in a closure of Rust. An input accepting a kernel takes the concrete launch value instead. The function representation and the release plan are independent of native use. [Part 4](lld/04-functions.md#6-function-values) defines the values and [part 6](lld/06-libraries.md#8-native-files) the link.
+**Native callbacks.** Use the actual `Fn`, `FnMut` or `FnOnce` bound for a callback the shared contract permits. Only the argument at a native call is wrapped in a closure of Rust. The function representation and the release plan are independent of native use. [Part 4](lld/04-functions.md#6-function-values) defines the values and [part 6](lld/06-libraries.md#8-native-files) the link.
 
 **Build boundary.** The user sets up Cargo and owns Cargo.toml. Tsonic build writes target files, prints the next command and stops. The user invokes Cargo to fetch, compile, run or publish. Tsonic forwards no options and may invoke platform tools only to inspect imported types.
 
@@ -65,7 +60,7 @@ The language is described in the [specification](https://github.com/tsoniclang/t
 | reading crates | `libraries` | descriptions and links | [6](lld/06-libraries.md) |
 | the command line | `command` | | [7](lld/07-command.md) |
 
-The [tests](lld/08-tests.md) are part 8. [Part 9](lld/09-kernels.md) extends the same selection, layout, emission and printer layers for device output.
+The [tests](lld/08-tests.md) are part 8.
 
     export function half(a: mut<int32>): int32 {        pub unsafe fn half(a: &mut i32) -> i32 {
         a = a / 2;                                           *a = *a / 2;
@@ -160,7 +155,6 @@ A refusal has a code, a reason, a remedy and, where a source caused it, a site. 
 | RUST_LINK | an external operation has no link or two, a crate was not fetched or its signatures cannot be read, a native file does not have the declared function or belongs to a feature that is off, or a type lacks a trait that a parameter of a library needs | `libraries/native`, `selection/links` |
 | RUST_EXPORT | the selection has no function or two functions have one name in one module | `selection/exports` |
 | RUST_VERSION | a required Rust tool is missing or too old, a declared version is incompatible, a signature format is unknown, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
-| RUST_KERNEL | a selected device operation has no faithful shader form, such as a recursive call or a cross-group fence on WGSL. Name the native limitation and the offending call. | `selection/kernels` |
 | RUST_ATTRIBUTE | unsupported marker, layout requirement or C boundary | `layout/attributes`, `emit/routine` |
 | RUST_UNSUPPORTED | something that this target does not have yet. No finished version uses it. | `Refusal` of the shared compiler |
 
@@ -180,7 +174,7 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 
 The backend is in development. The shared compiler resolves `Promise<T>` to `Task<T>`. The same Rust representation and closing rules apply.
 A [background call](lld/05-tasks-and-threads.md) transfers its task to the thread's loop.
-A named task that needs closing must run its finalizers before the future is dropped. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON and device libraries. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
+A named task that needs closing must run its finalizers before the future is dropped. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
 
 ## 7. Target access
 

@@ -1,6 +1,6 @@
 # Libraries
 
-npm supplies `@tsonic/node-rust` and `@tsonic/globals-rust` for `node:` and `js:`. Section 8 covers the common JSON and GPU packages. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
+npm supplies `@tsonic/node-rust` and `@tsonic/globals-rust` for `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
 
 The crates below are candidates. Versions, licenses, features and functions were read from the crates. None was tried with our loop yet.
 
@@ -243,28 +243,6 @@ arguments as on other targets. Emit their ordinary closed bodies.
 Compare the library's `test/cases` and `test/refused`, including malformed
 input, missing fields, nested records, escaping and invalid type arguments.
 The compiler's private readers for settings and Rustdoc data are unrelated.
-
-**GPU proposal pending Jeswin’s decision.** The proposed provider would use the single `@tsonic/gpu` source package from `libs/gpu`,
-with the import prefix `gpu:`. Under this proposal npm would deliver the Rust crate, common modules,
-`*.rules.json`, native declarations and shader sources together. List the
-native files of [part 9](design/lld/09-kernels.md#7-native-package) in
-the package. Keep the provider dependency in this crate. A CPU program
-without that dependency uses no adapter, shader compiler or GPU runtime.
-
-| Common file | Public surface or internal role |
-| --- | --- |
-| `src/core.ts` | `gpu:core`, discovery, queues and launches. |
-| `src/buffer.ts`, `src/memory.ts`, `src/transfer.ts` | Buffer, room and staging operations, waits, ownership and queue dependencies. |
-| `src/native.ts`, `src/shape.ts`, `src/device.ts` | Kernel inputs, grids, position, storage, cells, groups and waves. |
-| Planned `src/vector.ts` and `src/math.ts` | CPU vector and math implementations plus declared device operations. Keep `Float8` and `Int4x2` as library conversion types. |
-| Planned `src/algorithms.ts` | Re-export the shared kernels of `src/algorithms/{map,reduce,scan,filter,sort,matrix}.ts`. Include zip with map, sum/min/max with reduce and multiply/transpose with matrix. |
-
-The common package owns these public names. Follow its final file split
-when taking the sources. Keep algorithms in Tsonic. A generic algorithm
-that implicitly copies an element requires `Plain & ImplicitlyCopyable`.
-A hardware matrix extension is outside this wave. Keep ordinary matrix
-operations available without it. Test CPU math without a device and
-verify GPU results on real hardware before claiming support.
 
 ### Process environment
 

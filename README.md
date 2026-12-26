@@ -9,7 +9,6 @@ This repository contains the Rust design. Implementation is in progress.
 - [Command, settings and installation](docs/design/lld/07-command.md)
 - [Shared specification coverage](docs/design/coverage.md)
 - [Decisions](docs/decisions.md)
-- [GPU plan](docs/design/lld/09-kernels.md)
 - [Work](docs/work.md)
 - [Libraries](docs/libraries.md)
 - [Measurements](docs/design/measurements.md)

@@ -167,8 +167,7 @@ A checked element projection carries its closed `Bound` operation in
 `ElementStep(index, bound)`. The host failure edge exits before any
 address computation. Keep the link when forming the place even across
 a move or a later use of the loan. An absent bound can reflect a proof
-in the program. A device continues on failure and therefore keeps the
-outcome as well, as described in [part 9](09-kernels.md#6-device-execution-and-failure).
+in the program.
 
 ## 6. Moves, stores and exchange
 

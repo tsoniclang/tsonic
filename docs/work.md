@@ -30,7 +30,6 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 | 8 | the reader of crates, native files, `Unknown` | 4,500 | 44 | 3,813 | 6 |
 | 9 | the compiler builds itself | 910 | | | 1 to 5, 7, 8 |
 | 10 | distribution and libraries | in their repositories | | | 8, 9 |
-| 11 | GPU program selection, storage and shader, native provider, hardware proof | estimate during slice 11 | | | 1–6, 8, GPU package |
 
 - **The lines** are planning estimates ([section 4](#4-sources-and-estimates)), without tests.
 - **The cases** were counted by looking for the words of each part in the sources of the cases, and each case counts for the last slice that it needs. The exact lists come from the run at the end of a slice. A slice ends when nothing waits that belongs to it, not at a number.
@@ -88,7 +87,7 @@ refusal belongs in the pending list.
 | 1 and 8 | Record alias labels and duplicate symbols across independent library roots passed. Distinct aligned record aliases still require shared identity. |
 | 1 and 4 | Link staged CPU vectors and compare lane semantics, native blocks and costs on both hosts. |
 | 2 and 4 | Link staged memory and pointer adapters and check selected allocators with partial release and Miri coverage. |
-| 9–11 | Measurements, packaging on the supported hosts, library integration and the GPU provider and hardware tests remain separate rounds. |
+| 9–10 | Measurements, packaging on the supported hosts and library integration remain separate rounds. |
 
 ### Slice 1: from the command to a program
 
@@ -98,7 +97,7 @@ refusal belongs in the pending list.
 | `src/tree`, `src/printer` | everything except `enum` |
 | `runtime` | `Cargo.toml`, `lib.rs`, `src/runtime/catalog`, `fault`, `storage/place`, `storage/space`, `text/text`, `numbers/{number,small}`, `collections/list`, `collections/slice` with the check, `async/start` with `plain` |
 | `src/layout` | `layout`, `class`, `shape`, `loan`, `raising`, `release` |
-| `src/selection` | everything except `links`, `native`, `closures`, `arguments` and `kernels`. An external function is refused with RUST_UNSUPPORTED. |
+| `src/selection` | everything except `links`, `native`, `closures` and `arguments`. An external function is refused with RUST_UNSUPPORTED. |
 | `src/emit` | `body`, `module`, `routine`; `frame`; `slots`; `control/{control,jump,part,scope}`; `operations/{build,call,compute,list,transfer}`; `releases/{ending,flags,handler,release}`; `types/{struct,typing}`; `values/{array,constant,number,place,text}` |
 | `src/project`, `command` | everything. `installed` gives an empty list, and `describe` checks only the versions. |
 | `scripts` | `build`, `target`, `target-sources` |
@@ -246,24 +245,6 @@ generated code and errors with its contract programs. Verify both first
 hosts from installed packages including an offline second check. Retain
 Linux ARM64 as a later addition to the shared table.
 
-### Slice 11: GPU
-
-The [device design](design/lld/09-kernels.md) belongs to this design
-round. Implementation awaits Jeswin’s decision on the proposed wgpu provider with WGSL. Keep all
-files in the inventory of parts 1 and 9.
-
-1. Consume kernel instances, call sites and capture plans. Test shared
-   findings, closed function parameters, host and device uses of a body,
-   declaration links and refusal of unsupported device operations.
-2. Consume shared WGSL shader types, packing, structured operations, source positions
-   and fault notes. Prove byte layout including subranges, no crossing
-   of adjacent values on writes and uniform progress after an error.
-3. Link the common package. Exercise discovery with and without a device,
-   feature and alias checks, transfers, queues, replay and CPU math.
-4. On actual adapters check the algorithms and compare with an independent
-   result. Require evidence for each claimed extension, including fault
-   recovery. A machine without an adapter cannot close this slice.
-
 ## 3. Building the compiler for distribution
 
 Build the native executable for the npm packages on each supported host. The current estimate is about 277,000 generated lines. A generated program of 267,000 lines needs 45 s and 2.3 GB in one crate with the defaults of Cargo (R25). The limit that we set is 4 GB.
@@ -282,7 +263,7 @@ Implement the Rust backend against the shared Tsonic specification, the
 checked program and the Rust platform contracts. Use the shared compiler
 and JavaScript project conventions where a platform choice is unnecessary.
 Write the native runtime, client programs and platform bindings in Rust.
-Use W3C WebGPU and WGSL specifications for the device contract. Exclude
+Exclude
 Modular material, including Mojo sources, libraries, documentation and
 generated output, from implementation inputs.
 
@@ -421,7 +402,6 @@ failure decision goes back to the reviewer.
 | `node-rust` | `network`, `net`, `dgram`, `dns`, `crypto`, `tls`, `https`, `http`, `http2` and `zlib` need protocol, cancellation, compression, memory and TLS review. Include `programs/`. |
 | Both providers | All native support, including the implementation behind `tty` and `path`, signature comparisons, common source checks and multigroup native clients. Internal files follow their owning subject. |
 | `@tsonic/json` | `index`, `generate`, `path`, `reader`, `writer`, support, cases and refusals. Generated expressions and diagnostics must agree. |
-| `@tsonic/gpu` | `core`, `buffer`, `device`, `memory`, `shape`, `native`, `transfer`, `vector`, `math`, `algorithms` and each part 9 native file and group. Includes feature selection, device errors and synchronization. |
 
 ### Backend test groups
 
@@ -435,7 +415,7 @@ look repetitive the following groups each establish a separate guarantee.
 | `runtime`, `programs`, `memory` | Hard. Native code, safety proofs, traces, shutdown and both Miri models. |
 | `cases` | Hard. One adapter for all corpus groups in §2, also `limits`, generated sets and new shared groups. Never specialize expectations by target. |
 | `libraries`, `contract`, `command` | Hard. Crate identity, lifetimes, offline inspection, installation and write boundaries. |
-| `self`, `cost`, `kernels` | Hard. Reproducibility, measurements and actual adapter evidence. |
+| `self`, `cost` | Hard. Reproducibility and measurements. |
 
 The backend’s `libraries/` reader and every module of the native runtime
 are hard. The easy work above is on library surfaces with settled cases.

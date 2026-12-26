@@ -48,7 +48,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         box.ts                types that contain themselves, and which arm of a union is in a block
         class.ts              the struct of a class or a record: fields, what is derived
         constant.ts           where a constant is (not written yet)
-        device.ts             host packing from shared WGSL layouts (not written yet)
         environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               the form of each loan, and which types contain one
@@ -65,7 +64,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         closures.ts           the names of the arrows and of their environments (not written yet)
         constructors.ts       which functions are constructors, and of which struct
         exports.ts            the functions that a caller of the output can use
-        kernels.ts            selections of host and device instances and native limits (not written yet)
         links.ts              external operations and what implements them
         modules.ts            which module becomes which file, and its name in the crate
         names.ts              the name of each function and constant in its module or class
@@ -84,7 +82,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           conversion.ts         shared native element, tuple and range conversions
           entry.ts              bind the lifetimes of public results
           foreign.ts            native calls and callback selection
-          kernel.ts             submissions and the values of captures (not written yet)
           plain.ts              a declared function or a native one as a function value
         control/              control flow and suspension
           control.ts            branches and loops (not written yet)
@@ -317,8 +314,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           main.ts
           hand.rs
         cost.test.mjs
-      kernels/
-        kernels.test.mjs (not written yet)
       support/
         adapter.mjs           entries and links of the shared tests
         boundary/             native operations of the shared cases
@@ -362,15 +357,14 @@ Keep the interface names `createOptions`, `selectEntry`, `selectExports`,
 responsibilities as the other backends. Rust labels implement jumps in
 `emit/control/jump`. Grouping equal failure lists belongs to
 `emit/releases/handler`. `layout/box` decides recursive indirection.
-The resulting representation is still `Block`. Rust and C# share the
-device module boundaries in part 9. Rust-specific code includes crate
+The resulting representation is still `Block`. Rust-specific code includes crate
 roots, borrowing, traits, explicit lifetimes and Cargo discovery.
+
 
 ## 3. What is read from Program
 
 | Question | Answer in Program | Read by |
 | --- | --- | --- |
-| device-only bodies, static inputs, launch edges, guarded requirements, capture paths | `kernels`, `KernelPlan`, `KernelChecks` | `selection/kernels`, shared WGSL component, `emit/adapters/kernel` |
 | functions, closures, their inputs, results, slots | `instances`, `closure`, signatures | `emit/body`, `emit/frame/source` |
 | operations and blocks, in their order | core, `written`, `Outline` | `emit` |
 | whether an operation can be reached | `reached` | `emit/frame/source` |
@@ -505,7 +499,6 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | --- | --- | --- |
 | `options` | what the caller selects: an application or a library, exports, links | whether it is valid |
 | `exports` | the functions that a caller of the output can use and refusals with `RUST_EXPORT` | |
-| `kernels` | checked launches, provider links and shader refusals | computing device reach |
 | `links` | exactly one link for each external operation that is reached, with the same package, content and form, and refusals with `RUST_LINK` | calling it |
 | `native` | the module of each native file in the output | its contents |
 | `modules` | the path of each output module, its name in the crate, and what is defined in it | names inside |
@@ -517,7 +510,6 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 - **Files for a target** (`name.rust.ts`), private modules (`internal`), ambient modules and installed Tsonic packages are finished in the shared compiler and its command. `Program` has only the module that is in force. The key of a module says which file it came from, and `site` gives that file for a message. The path of the output has the logical name, without `.rust`.
 - **A link** has the path of the function in its crate, a conversion for each input and the result, and what the call needs ([part 6](06-libraries.md#7-links-and-calls)).
 
-A launch adds the device links selected in [part 9](09-kernels.md). Device-only code has no host body. The codes are in [section 5 of the HLD](../HLD.md#5-limits-and-refusals).
 
 ## 9. Files of a build
 
@@ -531,7 +523,6 @@ Every step before `emit` is finished for the whole program first. If one of them
       .tsonic                         the marker of the shared command
       main.rs or lib.rs               the attributes of the crate, its modules, the start or exports
       manifest.json                   versions, files, exports and package identities
-      kernels/<launch>/<part>.wgsl    selected device code only, part 9
       tsonic_types.rs                 records, unions and function types, only if there are any
       tsonic_program/<package>/<path>.rs     one file for each module of the program
 

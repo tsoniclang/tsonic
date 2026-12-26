@@ -93,7 +93,6 @@ An operation that `spares` names has no output, and neither has one that is not 
 | `ast<F>` parameters | erased by the shared compiler. The other arguments retain their places and order. |
 | `code` | the checked generated instance with its source origin |
 | `Plain`, `typefn<[Plain]>` | a checked capability with no implicit loan, release duty or copy permission |
-| fixed kernel functions | use the host and device tables in [part 9](09-kernels.md) |
 
 The shared compiler closes Tsonic generics. The Rust runtime, native library calls and lifetime parameters at exported boundaries still use Rust generics.
 
