@@ -36,5 +36,8 @@ in valid Tsonic programs. These are common examples.
 | `let [a, b]: mut<Slice<T>> = list.split(i)` | Incompatible types | Tsonic applies the annotation to each half. TypeScript applies it to the pair. |
 | `for (const item of rows)` on an `Indexed<T>` class | Missing iterator | Tsonic uses `count()` and `at(i)`. TypeScript looks for a JavaScript iterator. |
 
-Installed Tsonic packages supply a declaration for each overload. The
-duplicate implementation diagnostic can still occur in your own code.
+Installed Tsonic packages supply a declaration for each public overload.
+If a class also has a private constructor for an internal handle, the
+editor sees only the public ways to construct it. A class with only a
+private constructor still has no public constructor. The duplicate
+implementation diagnostic can still occur in your own code.

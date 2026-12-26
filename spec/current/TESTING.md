@@ -246,7 +246,8 @@ The shared cases cover type rules, captures and calls on every backend. Verify d
   block, a failed store, a partial fill and an allocator that records releases.
   Check the import failure where raw addresses are unavailable.
 - Check [editor declarations](lld/21-command.md) from installed archives.
-  Preserve overloads. Count false errors separately from intended refusals
+  Preserve public overloads and check that private construction remains closed.
+  Count false errors separately from intended refusals
   and confirm that editing an editor declaration cannot alter compilation.
 
 ## Integrated witness F03
