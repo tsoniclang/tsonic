@@ -122,3 +122,12 @@ fn contextual_and_expanding_case() {
     assert_eq!(lower(&Text::literal("Σ ΟΣ ΟΣ'Α Ο'Σ İ")).as_str(), "σ ος οσ'α ο'ς i\u{307}");
     assert_eq!(trim(&Text::literal("\u{85}\u{feff} \u{3000}")).as_str(), "\u{feff}");
 }
+
+pub fn extend(suffix: Text, target: &mut Text) { target.extend(suffix.as_str()); }
+
+#[test]
+fn suffix_can_share_the_old_allocation() {
+    let mut value = Text::from("λ");
+    extend(value.clone(), &mut value);
+    assert_eq!(value.as_str(), "λλ");
+}

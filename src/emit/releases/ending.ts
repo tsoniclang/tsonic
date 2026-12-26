@@ -21,6 +21,7 @@ import { Exits } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
 import { Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
+import { uses } from "../frame/source.js";
 import { keptStorage } from "../slots/space.js";
 import { Frame } from "../frame/frame.js";
 import { Access, place } from "../values/place.js";
@@ -34,10 +35,12 @@ export class Ending {
 
     readonly flags: Flags;
     readonly native: Uint32Vector;
+    readonly uses: Uint32Vector;
     readonly inputs: Uint32Vector;
 
     constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, layout: Layout) {
         this.frame = frame;
+        this.uses = uses(code);
         this.inputs = releasedInputs(program, code, layout.releasing);
         const kept = keptStorage(code, frame, tree);
         const lists = new Releases(code, layout.releasing, kept);

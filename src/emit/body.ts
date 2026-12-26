@@ -16,6 +16,7 @@ import { is, move, type owned, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
+import { extension } from "./slots/append.js";
 import { literal } from "./slots/literal.js";
 import { Method, Variable } from "../tree/expression.js";
 import { Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
@@ -49,6 +50,14 @@ export class Writer {
             if (!code.reached(id)) break;
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
+            if (is<Copy>(op)) {
+                const append = extension(tree, this.ending, program, code, new Block(block.first + i, block.count - i));
+                if (append !== null) {
+                    out.append(tree.addStatement(append.statement));
+                    i += append.count - 1;
+                    continue;
+                }
+            }
             if (is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.fails)) {
                 if (!this.ending.needed(id)) continue;
                 const end = this.ending.write(tree, program, code, id, null);

@@ -89,7 +89,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           expression.ts         short names for making rows of the tree (not written yet)
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
-          source.ts             the body that is translated, with the answers about its slots (not written yet)
+          source.ts             the body that is translated, with the answers about its slots
         operations/           operations of the checked body
           build.ts              classes, records, absence (not written yet)
           call.ts               calls: inputs, results, errors
@@ -107,7 +107,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           step.ts               the steps of a release of any depth (not written yet)
           stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
-          append.ts             which joins and spreads extend their first place at its write (not written yet)
+          append.ts             which joins and spreads extend their first place at its write
           incoming.ts           the inputs of a function and their names (not written yet)
           level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
           literal.ts            objects that are written with all fields at once

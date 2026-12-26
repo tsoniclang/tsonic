@@ -196,7 +196,12 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 | `characterCount` | `chars().count()` |
 | `slice(p)`, `slice(p, q)` | the check of the positions, then a new text of these bytes |
 
-**Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. Which joins are such an extension is found by `emit/slots/append`, with the same conditions as for lists.
+**Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. The emitter recognizes a copy of the held place, a text suffix,
+a two-part join and a store to the same place. Both removed temporaries
+must be single-use. Preserve the suffix before taking the mutable
+reference. Keep the ordinary join if a branch, release, call or flag
+change intervenes. When a moved list is spread into an empty destination
+without a buffer, transfer its allocation and reserve remaining space.
 
 **`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16` and `at16` are functions of `runtime/text/position`.
 

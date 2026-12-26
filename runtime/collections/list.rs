@@ -82,6 +82,11 @@ fn spread<T>(items: &mut Vec<T>, now: usize, later: u32) {
 }
 
 pub fn spread_list<T>(items: &mut Vec<T>, later: u32, mut values: Vec<T>) {
+    if items.is_empty() && items.capacity() == 0 {
+        grow(&mut values, later as usize);
+        *items = values;
+        return;
+    }
     spread(items, values.len(), later);
     items.append(&mut values);
 }
@@ -135,4 +140,14 @@ pub fn clear_releasing<T: crate::Release>(items: &mut Vec<T>) {
 pub fn resize_releasing<T: crate::Release + Clone>(items: &mut Vec<T>, length: u32, value: &T) {
     while items.len() > length as usize { items.pop().unwrap().release(); }
     resize(items, length, value);
+}
+
+#[test]
+fn transferred_list_keeps_its_allocation() {
+    let source = vec![1u8, 2, 3];
+    let address = source.as_ptr();
+    let mut target = Vec::new();
+    spread_list(&mut target, 0, source);
+    assert_eq!(target.as_ptr(), address);
+    assert_eq!(target, [1, 2, 3]);
 }
