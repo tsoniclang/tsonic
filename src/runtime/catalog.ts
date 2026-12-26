@@ -183,7 +183,7 @@ export class Runtime {
             this.text = true;
             if (value.method === "Upper" || value.method === "Lower") this.letters = true;
             if (value.method.startsWith("Parse")) this.parse = true;
-            if (value.method === "Concat") this.format = true;
+            if (value.method === "Concat" || value.method === "Extend") this.format = true;
             if (value.method === "ToBytes" || value.method === "FromBytes") {
                 this.encoding = true;
                 this.collections = true;

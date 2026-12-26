@@ -256,7 +256,7 @@ export async function main(): Task<void> {
 }`);
     invoke(cwd,"build",0);
     const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
-    assert.match(code,/private static int R\d+\([\s\S]*?v\d+ = R\d+\(/);
+    assert.match(code,/private static int Ready\d+\([\s\S]*?v\d+ = Ready\d+\(/);
     assert.match(code,/await v\d+\.Wait\(this\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });

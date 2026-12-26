@@ -88,7 +88,7 @@ export function invocation(value: Invoke, immediate: boolean): string {
     if (callee !== null) args.add(operand(callee));
     for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
     const slot = value.slot;
-    const name = slot === null ? `${immediate ? "R" : value.native ? "N" : value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
+    const name = slot === null ? `${immediate ? "Ready" : value.native ? "N" : value.direct ? "F" : "D"}${value.method}` : `I${value.method}_${slot}`;
     const call = `${name}(${args.join(", ")})`;
     return value.address ? call + ".Value" : call;
 }
@@ -193,10 +193,24 @@ function textInput(value: Operand): boolean {
     return is<TextLiteral>(value) || (is<Reference>(value) && value.take);
 }
 
+function integerText(call: TextCall, at: uint32): string {
+    let before: string[] = [];
+    let after: string[] = [];
+    for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
+        if (i < at) before.add(operand(call.arguments[i]));
+        if (i > at) after.add(operand(call.arguments[i]));
+    }
+    return `Text.Integer([${before.join(", ")}], ${operand(call.arguments[at])}, [${after.join(", ")}])`;
+}
+
 function runtimeExpression(call: TextCall | MemberCall): string {
+    if (is<TextCall>(call) && call.integerAt !== null) return integerText(call, call.integerAt);
     if (is<TextCall>(call) && call.method === "Concat" && call.replacing !== null
         && call.arguments.count === 2 && textInput(call.arguments[0]) && textInput(call.arguments[1])) {
         return `Text.Append(${operand(call.arguments[0])}, ${operand(call.arguments[1])}, ref v${call.replacing})`;
+    }
+    if (is<TextCall>(call) && call.method === "Extend") {
+        return `Text.Extend(${operand(call.arguments[0])}, ref ${operand(call.arguments[1])})`;
     }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.count; i += 1) {

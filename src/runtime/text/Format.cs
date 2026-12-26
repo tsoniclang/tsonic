@@ -61,6 +61,35 @@ internal unsafe partial struct Text
         }
     }
 
+    internal static Text Integer(ReadOnlySpan<Text> before, int value, ReadOnlySpan<Text> after)
+    {
+        uint magnitude = value < 0 ? (uint)-(long)value : (uint)value;
+        int digits = value < 0 ? 2 : 1;
+        for (; magnitude >= 10; magnitude /= 10) ++digits;
+        ulong units = (uint)digits;
+        foreach (ref readonly Text item in before) units += item.units;
+        foreach (ref readonly Text item in after) units += item.units;
+        if (units > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        var result = new Text { block = TextBlock.Create((uint)units, false), units = (uint)units };
+        char* next = WriteTexts(result.Data, before);
+        if (!value.TryFormat(new Span<char>(next, digits), out int written, default, CultureInfo.InvariantCulture)
+            || written != digits) throw new System.Diagnostics.UnreachableException();
+        WriteTexts(next + digits, after);
+        return result;
+    }
+
+    private static char* WriteTexts(char* next, ReadOnlySpan<Text> texts)
+    {
+        foreach (ref readonly Text item in texts)
+        {
+            ulong bytes = (ulong)item.units * sizeof(char);
+            if (bytes != 0) Buffer.MemoryCopy(item.Data, next, bytes, bytes);
+            next += item.units;
+            TextBlock.Release(item.block);
+        }
+        return next;
+    }
+
     internal static Text Single(Part part)
     {
         if (part.Source.block != null) return part.Source;
@@ -74,24 +103,40 @@ internal unsafe partial struct Text
     internal static Text Append(Text prefix, Text suffix, ref Text destination)
     {
         destination.End();
-        ulong total = (ulong)prefix.units + suffix.units;
-        if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        if (total == 0) return default;
-        if (prefix.first != 0 || !TextBlock.Unique(prefix.block) || prefix.block->Capacity < total)
-        {
-            uint reserve = (uint)Math.Min(uint.MaxValue, Math.Max(total, (ulong)prefix.units * 2));
-            var next = TextBlock.Create(reserve, false);
-            ulong bytes = (ulong)prefix.units * sizeof(char);
-            if (bytes != 0) Buffer.MemoryCopy(prefix.Data, next->Data, bytes, bytes);
-            TextBlock.Release(prefix.block);
-            prefix.block = next;
-            prefix.first = 0;
-        }
-        ulong length = (ulong)suffix.units * sizeof(char);
-        if (length != 0) Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, length, length);
+        Text result = Grow(prefix, suffix);
         suffix.End();
-        prefix.units = (uint)total;
+        return result;
+    }
+
+    internal static Text Extend(Text suffix, ref Text destination)
+    {
+        if (destination.block == suffix.block) return Append(destination.Take(), suffix.Copy(), ref destination);
+        return Grow(destination.Take(), suffix);
+    }
+
+    private static Text Grow(Text prefix, Text suffix)
+    {
+        if (suffix.units == 0) return prefix;
+        uint size = prefix.units + suffix.units;
+        if (size < prefix.units) Environment.FailFast("Tsonic storage exhausted");
+        bool unique = prefix.first == 0 && prefix.block != suffix.block && TextBlock.Unique(prefix.block);
+        if (!unique || prefix.block->Capacity < size) Reserve(ref prefix, size, unique);
+        ulong bytes = (ulong)suffix.units * sizeof(char);
+        Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, bytes, bytes);
+        prefix.units = size;
         return prefix;
+    }
+
+    private static void Reserve(ref Text prefix, uint needed, bool unique)
+    {
+        uint size = (uint)Math.Min(uint.MaxValue, Math.Max(needed, (ulong)prefix.units * 2));
+        if (unique) { prefix.block = TextBlock.Resize(prefix.block, size); return; }
+        var next = TextBlock.Create(size, false);
+        ulong bytes = (ulong)prefix.units * sizeof(char);
+        if (bytes != 0) Buffer.MemoryCopy(prefix.Data, next->Data, bytes, bytes);
+        TextBlock.Release(prefix.block);
+        prefix.first = 0;
+        prefix.block = next;
     }
 
     internal static Text Concat(ReadOnlySpan<Part> parts, ref Text destination)

@@ -385,8 +385,15 @@ prevents unsafe reuse. A throwing suffix leaves the destination intact.
 Select Text.Append for a replacement with exactly two text operands
 already evaluated as literals or transferred claims. Release the former
 destination only after both arguments succeed. Reuse the prefix block
-only when unique, starting at offset zero and large enough for the sum.
-A single part uses Text.Single. Other joins retain the ordered part list.
+only when unique and starting at offset zero. When the two immediately
+preceding copies supply the destination and a plain text slot, borrow the
+suffix and transfer the destination directly. Double available storage on
+growth. Reallocate only when the suffix uses a different block. Otherwise
+copy into fresh storage before releasing the old claim.
+For one int32 among text inputs compute the signed decimal width and
+total length once. Write the digits between the text ranges in the final
+allocation, consuming each claim in input order. Other single parts use
+Text.Single. General joins retain the ordered part list.
 The one-unit search uses a span within the CLR length range. Compare
 valid UTF-16 by scalar order at the first differing unit, placing a
 supplementary code point after every BMP scalar. For a table multiply

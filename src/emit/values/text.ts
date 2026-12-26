@@ -7,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import { plainType, storage } from "../../layout/shape.js";
 import { tagged } from "../../layout/union.js";
 import { Type } from "../../tree/type.js";
-import { kindBFloat16, kindString } from "@types/domains/domains";
+import { kindBFloat16, kindInt32, kindString } from "@types/domains/domains";
 import { type BuiltIn, builtJoin, builtSplit, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16,
     builtNext, builtPrevious, builtCode, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
     builtStartsWith, builtEndsWith, builtCodeAt, builtUnits, builtWidth } from "@types/builtins/operations";
@@ -80,6 +80,7 @@ export function textCall(program: Program, rows: BodyRows, row: Call, target: Bu
 
 export function joinText(program: Program, rows: BodyRows, row: Join): Assign | null {
     let call = new TextCall("Concat");
+    let direct = true;
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
         const part = rows.taken.at(rows.pool.at(row.parts, i));
         let value = whole(program, part);
@@ -87,12 +88,18 @@ export function joinText(program: Program, rows: BodyRows, row: Join): Assign | 
             if (!is<Id<Slot>>(part)) return null;
             const kind = program.types.kind(rows.slots.at(part).type);
             value.take = kind.same(kindString);
+            if (kind.same(kindInt32) && call.integerAt === null) call.integerAt = i;
+            else if (!value.take) direct = false;
             call.brain.add(kind.same(kindBFloat16));
-        } else if (is<Literal>(value)) call.brain.add(value.type.keyword === "BFloat");
+        } else if (is<Literal>(value)) {
+            direct = false;
+            call.brain.add(value.type.keyword === "BFloat");
+        }
         else if (is<TextLiteral>(value)) call.brain.add(false);
         else return null;
         call.arguments.add(move(value));
     }
+    if (!direct) call.integerAt = null;
     let assign = new Assign(row.result.position, move(call));
     assign.install = true;
     return move(assign);

@@ -36,10 +36,10 @@ function wrapper(lines: mut<string[]>, row: Routine, result: Type, signature: st
     const type = typeName(result);
     const task = "global::System.Threading.Tasks.Task";
     lines.add(`        var flow = new ${row.result.runner}();`);
-    lines.add(`        try { return flow.Attach(${task}.FromResult(R${row.method}(${args.join(", ")}))); }`);
+    lines.add(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${args.join(", ")}))); }`);
     lines.add(`        catch (Fault error) { return flow.Attach(${task}.FromException<${type}>(error)); }`);
     lines.add("    }");
-    lines.add(`    private static ${type} R${row.method}(${signature})`);
+    lines.add(`    private static ${type} Ready${row.method}(${signature})`);
     lines.add("    {");
 }
 
