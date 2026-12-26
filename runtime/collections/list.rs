@@ -85,8 +85,14 @@ pub fn spread_list<T>(items: &mut Vec<T>, later: u32, mut values: Vec<T>) {
     items.append(&mut values);
 }
 
-pub fn spread_array<T, const N: usize>(items: &mut Vec<T>, later: u32, values: [T; N]) {
-    spread(items, N, later);
+// Both [T; N] and Empty<T> move elements and report the exact length.
+pub fn spread_array<T, A>(items: &mut Vec<T>, later: u32, values: A)
+where
+    A: IntoIterator<Item = T>,
+    A::IntoIter: ExactSizeIterator,
+{
+    let values = values.into_iter();
+    spread(items, values.len(), later);
     items.extend(values);
 }
 
@@ -116,6 +122,17 @@ mod changes {
         assert_eq!(v, [1, 3, 4, 5, 6]);
         clear(&mut v);
         assert_eq!(pop(&mut v), None);
+    }
+
+    #[test]
+    fn empty_spread_keeps_the_prefix_and_reserves_the_suffix() {
+        let mut values = vec![String::from("before")];
+        spread_array(&mut values, 2, crate::Empty::new());
+        assert!(values.capacity() >= 3);
+        let previous = values.as_ptr();
+        spread_array(&mut values, 0, [String::from("one"), String::from("two")]);
+        assert_eq!(previous, values.as_ptr());
+        assert_eq!(values, ["before", "one", "two"]);
     }
 
     #[test]
