@@ -1,0 +1,417 @@
+{
+  "rules": [
+    {
+      "rule": "A closed application supplies the same exact length to its constructor, fields and methods.",
+      "cases": [
+        {
+          "name": "class-size-field",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; private readonly items: int32[Ring.size]; constructor(items: owned<int32[Ring.size]>) { this.items = move(items); } width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { const ring = new Ring<4>(new int32[8]()); return ring.width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-field-wrong",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; private readonly items: int32[Ring.size]; constructor(items: owned<int32[Ring.size]>) { this.items = move(items); } width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { const ring = new Ring<4>(new int32[7]()); return ring.width(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CALL03","at":"new int32[7]()","start":293,"end":307,"expected":"Array","actual":"Array","expectedSource":"int32[8]","actualSource":"int32[7]","related":[{"at":"items: owned<int32[Ring.size]>","start":134,"end":164}]}]
+        },
+        {
+          "name": "class-size-value",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-inferred",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size = N * 2; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<5>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":10}]
+        },
+        {
+          "name": "class-size-multiple",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<2>().width() + new Ring<6>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":16}]
+        },
+        {
+          "name": "class-size-result",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; make(): int32[Ring.size] { return new int32[Ring.size](); } }",
+            "export function run(): uint32 { const a: int32[8] = new Ring<4>().make(); let total: uint32 = 0; for (const x of a) total += 1; return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-interface",
+          "source": [
+            "interface Window<K extends comptime<uint32>> { make(): int32[K]; }",
+            "class Ring<N extends comptime<uint32>> implements Window<Ring.size> { static readonly size: uint32 = N * 2; make(): int32[Ring.size] { return new int32[Ring.size](); } }",
+            "export function run(): uint32 { const a: int32[8] = new Ring<4>().make(); let total: uint32 = 0; for (const x of a) total += 1; return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-closed-value",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N * 2; width(): uint32 { const size = Ring.size; const x: int32[size] = new int32[Ring.size](); return x.slice(0).count; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        }
+      ]
+    },
+    {
+      "rule": "An initializer may use other constants, call functions and supply static arguments.",
+      "cases": [
+        {
+          "name": "class-size-argument",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; width(): uint32 { return size<Ring.size>(); } }",
+            "export function run(): uint32 { return new Ring<7>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":14}]
+        },
+        {
+          "name": "class-size-module",
+          "source": [
+            "function twice(x: uint32): uint32 { return x * 2; }",
+            "const extra: uint32 = 1;",
+            "class Ring<N extends comptime<uint32>>  { static readonly size = twice(Ring.first) + extra; static readonly first = N + 1; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":11}]
+        },
+        {
+          "name": "class-size-static-init",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "class Ring<N extends comptime<uint32>> { static readonly size = size<N>() * 2; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-init-arg",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "class Ring<N extends comptime<uint32>> { static readonly first = N + 2; static readonly size = size<Ring.first>() + 2; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-x-module",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly size = N + 4; width(): uint32 { return Ring.size; } }",
+            "const w: uint32 = new Ring<4>().width();",
+            "export function run(): uint32 { return w; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-bool",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly empty = N === 0; width(): uint32 { return Ring.empty ? 0 : 8; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-string",
+          "source": [
+            "class I<N extends comptime<int32>> { static readonly name: string = `n${N}`; constructor() {} go(): string { return I.name; } }",
+            "export function run(): string { return new I<4>().go(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":"n4"}]
+        },
+        {
+          "name": "class-size-array",
+          "source": [
+            "class I<N extends comptime<int32>> { static readonly arr: int32[2] = [N, N + 1]; constructor() {} two(): int32 { return I.arr[1]; } }",
+            "export function run(): int32 { return new I<4>().two(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        }
+      ]
+    },
+    {
+      "rule": "A generic caller retains the owner of each size through specialization.",
+      "cases": [
+        {
+          "name": "class-size-generic",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; width(): uint32 { return Ring.size; } }",
+            "function read<M extends comptime<uint32>>(ring: Ring<M>): uint32 { return ring.width(); }",
+            "export function run(): uint32 { return read<5>(new Ring<5>()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":10}]
+        },
+        {
+          "name": "class-size-return-generic",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N * 2; buffer(): int32[Ring.size] { return new int32[Ring.size](); } }",
+            "function f<M extends comptime<uint32>>(): uint32 { const item = new Ring<M>(); const row = item.buffer(); return row.slice(0).count; }",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-different",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N * 2; make(): int32[Ring.size] { return new int32[Ring.size](); } read(v: int32[Ring.size]): uint32 { return N; } }",
+            "function f<A extends comptime<uint32>, B extends comptime<uint32>>(): uint32 { return new Ring<A>().read(new Ring<B>().make()); }",
+            "export function run(): uint32 { return f<2, 3>(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CALL03","at":"new Ring<B>().make()","start":294,"end":314,"expected":"Array","actual":"Array","expectedSource":"int32[Ring.size]","actualSource":"int32[Ring.size]","related":[{"at":"v: int32[Ring.size]","start":144,"end":163}]}]
+        },
+        {
+          "name": "class-size-generics-two",
+          "source": [
+            "class Ring<T, N extends comptime<uint32>> { static readonly size = N * 2; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<int32,4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        }
+      ]
+    },
+    {
+      "rule": "A selected field keeps the same identity in methods, extents and arguments.",
+      "cases": [
+        {
+          "name": "class-size-path",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly dimensions = { shape: { width: N + 1 } }; make(): int32[Ring.dimensions.shape.width] { return new int32[Ring.dimensions.shape.width](); } }",
+            "export function run(): uint32 { const a: int32[5] = new Ring<4>().make(); let total: uint32 = 0; for (const x of a) total += 1; return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "class-size-path-arg",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "class Ring<N extends comptime<uint32>>  { static readonly dimensions = { shape: { width: N + 1 } }; width(): uint32 { return size<Ring.dimensions.shape.width>(); } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "class-size-path-value",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly dimensions = { shape: { width: N + 1 } }; width(): uint32 { return Ring.dimensions.shape.width; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "class-size-subchain",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly first = N + 2; static readonly shape = { a: { b: Ring.first + 2 } }; static readonly size = Ring.shape.a.b; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        }
+      ]
+    },
+    {
+      "rule": "A class application evaluates only required members and identifies failed requests and cycles.",
+      "cases": [
+        {
+          "name": "class-size-unused",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly last: uint32 = checked(N - 1); width(): uint32 { return N; } }",
+            "export function run(): uint32 { return new Ring<0>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":0}]
+        },
+        {
+          "name": "class-size-failure",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly last: uint32 = checked(N - 1); make(): int32[Ring.last] { return new int32[Ring.last](); } width(): uint32 { return N; } }",
+            "export function run(): uint32 { return new Ring<0>().width(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST04","at":"Ring<0>","start":224,"end":231,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"static readonly last: uint32 = checked(N…","start":42,"end":88},{"at":"N - 1","start":81,"end":86}]}]
+        },
+        {
+          "name": "class-size-fail-use",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly last: uint32 = checked(N - 1); width(): uint32 { return Ring.last; } }",
+            "export function run(): uint32 { return new Ring<0>().width(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST04","at":"new Ring<0>().width()","start":168,"end":189,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"static readonly last: uint32 = checked(N…","start":42,"end":88},{"at":"N - 1","start":81,"end":86}]}]
+        },
+        {
+          "name": "class-size-cycle",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = Ring.first + N; static readonly first: uint32 = Ring.size; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<2>().width(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST02","at":"size","start":58,"end":62,"related":[{"at":"Ring.first","start":73,"end":83},{"at":"Ring.size","start":121,"end":130}]}]
+        },
+        {
+          "name": "class-size-infer-cycle",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size = Ring.first + N; static readonly first = Ring.size; width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<2>().width(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST01","at":"size","start":58,"end":62,"related":[{"at":"Ring.first","start":65,"end":75},{"at":"Ring.size","start":105,"end":114}]}]
+        },
+        {
+          "name": "class-size-branch",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N === 0 ? 8 : checked(N - 1); width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return new Ring<0>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-unused-method",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly last: uint32 = checked(N - 1); width(): uint32 { return N; } unused(): uint32 { return Ring.last; } }",
+            "export function run(): uint32 { return new Ring<0>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":0}]
+        },
+        {
+          "name": "class-size-field-only",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly last: uint32 = checked(N - 1); unused(a: int32[Ring.last]): uint32 {return N;} }",
+            "function use(a: Ring<0>): void {}",
+            "export function run(): uint32 { return 0; }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST04","at":"Ring<0>","start":154,"end":161,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"static readonly last: uint32 = checked(N…","start":41,"end":87},{"at":"N - 1","start":80,"end":85}]}]
+        }
+      ]
+    },
+    {
+      "rule": "A use requires a current class application. Generated functions can take the size as an argument.",
+      "cases": [
+        {
+          "name": "class-size-outside",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2;  }",
+            "export function run(): uint32 { return Ring.size; }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"Ring.size","start":122,"end":131,"reason":"This constant needs the static arguments of its class.","related":[{"at":"size","start":58,"end":62}]}]
+        },
+        {
+          "name": "class-size-static",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; static width(): uint32 { return Ring.size; } }",
+            "export function run(): uint32 { return 0; }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"Ring.size","start":112,"end":121,"reason":"This constant needs the static arguments of its class.","related":[{"at":"size","start":58,"end":62}]}]
+        },
+        {
+          "name": "class-size-independent",
+          "source": [
+            "class Ring<T> { static readonly size: uint32 = 4; }",
+            "export function run(): uint32 { return Ring.size; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "class-size-generated",
+          "source": [
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; width(): uint32 { return code<() => uint32>({text: \"() => Ring.size\", types: []})(); } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"code","start":105,"end":109,"text":{"at":"Ring.size","start":6,"end":15},"reason":"This constant needs the static arguments of its class.","related":[{"at":"size","start":58,"end":62}],"applications":[{"name":"Ring<4>.width","at":"new Ring<4>().width()","start":208,"end":229}]}]
+        },
+        {
+          "name": "class-size-generated-ok",
+          "source": [
+            "function emit<K extends comptime<uint32>>(): uint32 { return code<() => uint32>({ text: \"() => K\", types: [] })(); }",
+            "class Ring<N extends comptime<uint32>>  { static readonly size: uint32 = N * 2; width(): uint32 { return emit<Ring.size>(); } }",
+            "export function run(): uint32 { return new Ring<4>().width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8,"evaluation":"CODE03"}]
+        },
+        {
+          "name": "class-size-generic-free",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N * 2; width(): uint32 { return Ring.size; } }",
+            "function f<N extends comptime<uint32>>(x: Ring<N>): uint32 { return Ring.size; }",
+            "export function run(): uint32 { return 0; }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"Ring.size","start":187,"end":196,"reason":"This constant needs the static arguments of its class.","related":[{"at":"size","start":57,"end":61}]}]
+        }
+      ]
+    }
+  ]
+}
