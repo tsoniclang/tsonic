@@ -14,6 +14,23 @@ development libraries required for NativeAOT on the build machine separately.
 On Linux x64 use a glibc system with the [NativeAOT prerequisites](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/) for that distribution.
 For macOS use Apple silicon and the Xcode command line tools.
 
+    dotnet new classlib -n app -o . -f net11.0 --no-restore
+
+In app.csproj add the following line in PropertyGroup.
+
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+
+Add this group immediately before the closing Project tag.
+
+    <ItemGroup>
+      <Compile Include="src/**/*.cs" />
+    </ItemGroup>
+
+Class1.cs is outside that input set and can be removed. Keep the generated
+output outside src. For a different source root, adjust the glob. Keep SDK
+intermediates and dependencies outside it. Then run these commands.
+
+    npm init -y
     npm install --save-dev tsonic @tsonic/csharp
     npx tsonic new
     dotnet restore app.csproj
@@ -76,7 +93,6 @@ platform options. No compiler switch grants trust to native code.
 | `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, ending `.cs`. Route each phase and deliver emission to Output. |
 | `manifest.ts` | Supply C# manifest fields with the shared command JSON functions. |
 | `settings.ts` | `configure` uses shared `Fields` for project. The shared command reads exports, provides JSON writing and owns output. |
-| `create.ts` | `created` supplies the platform project and editor file. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
 | `native.ts` | Inspect reached native inputs and run the SDK for a missing or stale library. |
 | `Tsonic.Native.targets` | Record the inspected native build inputs and library identity under `obj/tsonic/`. Include this file with the compiler. |
@@ -84,14 +100,12 @@ platform options. No compiler switch grants trust to native code.
 | `build.ts` | Quote the SDK invocation from project kind and destination. |
 
 Only `command` joins the reader and emitter. `input` transfers the owned byte
-array to `InputBytes`. `new` uses the shared rules for `tsonic.json`,
-`src/main.ts` or `src/index.ts`. Supply a `net11.0` library `app.csproj` with
-nullable enabled and explicit C# inputs under the source root (`src/**/*.cs`
-by default). Disable default compile items and exclude output, build
-intermediates and `node_modules`. The editor file `tsconfig.csharp.json` uses
-`moduleSuffixes` of `[".csharp", ""]` for the default placement. Preserve
-existing files and a chosen project. A package missing the target gives FILE01.
-A conflicting initial source prevents all creation.
+array to `InputBytes`. Shared `new` owns tsonic.json, tsconfig.json and
+the initial source. No platform files or tool invocations during initialization.
+Check and build diagnose a missing required native project with CSHARP_PROJECT
+and the exact dotnet new command above. Show the missing property or Compile
+item verbatim for the default project. Accept equivalent evaluated inputs.
+Only the generated output project belongs to the backend.
 
 1. The shared command reads npm dependencies and finds the installed
    source packages. Keep resolved instance paths. For every reached

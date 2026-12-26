@@ -108,7 +108,7 @@ id as `render.ts`. No assembly refers back to the program that will be generated
 
 ## 3. Build identity
 
-The SDK project created by `new` records the native build inputs and output
+The command imports Tsonic.Native.targets for the native build to record the native build inputs and output
 at `obj/tsonic/native.json` after a successful Release build. Its MSBuild
 target lists the project, imports, settings affecting compilation, effective
 source set with digests, target framework, reference and implementation

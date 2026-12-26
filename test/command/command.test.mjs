@@ -17,8 +17,8 @@ function invoke(cwd, action, status) {
 test("new, check, build, source finding and refusal preserve the last good output", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp command "));
     invoke(cwd, "new", 0);
-    assert.match(readFileSync(join(cwd, "app.csproj"), "utf8"), /<TargetFramework>net11\.0</);
-    assert.deepEqual(JSON.parse(readFileSync(join(cwd, "tsconfig.csharp.json"))).compilerOptions.moduleSuffixes, [".csharp", ""]);
+    assert.equal(existsSync(join(cwd, "app.csproj")), false);
+    assert.equal(existsSync(join(cwd, "tsconfig.csharp.json")), false);
     const source = join(cwd, "src/main.ts");
     writeFileSync(source, "export function main(): void {}");
     invoke(cwd, "check", 0);

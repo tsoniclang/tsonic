@@ -15,7 +15,6 @@ import { program as identity, runtime } from "../libraries/tool";
 import { join } from "node:path";
 import { input } from "../libraries/bytes";
 import { buildLine } from "./build";
-import { created } from "./create";
 import { describe } from "./describe";
 import { configure } from "./settings";
 
@@ -49,7 +48,7 @@ export class CSharp implements Target {
         if (project !== null) write(project, output, plan.output);
     }
 
-    created(folder: string, library: boolean, output: string): NewFile[] { return created(); }
+    created(folder: string, library: boolean, output: string): NewFile[] { return []; }
 }
 
 function write(project: CSharpProject, output: mut<Output>, folder: string): void {
