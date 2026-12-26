@@ -15,8 +15,8 @@ Here a table gives the order in which to read three samples. The values
 in the table are all below three. The test on the slice length makes
 each of them valid even when the caller supplies more than three samples.
 
-```ts {file="samples.ts" call="sample([4, 5, 6])" gives="645"}
-export function sample(values: Slice<int32>): int32 {
+```ts {file="samples.ts" call="example()" gives="645"}
+function sample(values: Slice<int32>): int32 {
     if (values.count < 3) {
         throw new Error("Expected three samples");
     }
@@ -26,6 +26,11 @@ export function sample(values: Slice<int32>): int32 {
         result = result * 10 + unsafe(() => values[i]);
     }
     return result;
+}
+
+export function example(): int32 {
+    const values: int32[] = [4, 5, 6];
+    return sample(values);
 }
 ```
 
