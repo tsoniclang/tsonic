@@ -28,6 +28,7 @@ function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean
 
 export function setup(library: boolean): string {
     return create(library) + "\nAdd before </Project> in app.csproj:\n" + block(true, true, true)
+        + "\nFor each native library add its project reference before restoring. Run dotnet restore."
         + "\nRun npx tsonic build, then dotnet build -c Release.";
 }
 
