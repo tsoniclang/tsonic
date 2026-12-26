@@ -13,7 +13,7 @@ Check `gpu.has("float64")` on the host to choose a calculation before launch. In
 | `float64`, `float16`, `bfloat16`, `int64` | Use the corresponding numeric format on the device. |
 | `atomicFloat`, `atomic64` | Use atomic operations on `float32` or 64-bit integers. |
 | `waves` | Combine values within a wave. |
-| `print` | Print numbers from the device. |
+| `print` | Query whether native device code can print. The `At` interface has no print method. |
 | `timing`, `recording`, `reach` | Time work, replay recorded work or copy directly between devices. |
 
 Inside a kernel, a feature name or explicit failure message must be constant. A value supplied at run time gives `KERNEL06`. An ordinary literal with a decimal point can require `float64` when no other type is requested.
@@ -37,7 +37,7 @@ export async function invert(
         }
         at.set(out, 1 / value);
     });
-    await gpu.done();       // throws an Error: Zero has no inverse
+    await gpu.done();       // Reports the error if an input was zero.
 }
 ```
 

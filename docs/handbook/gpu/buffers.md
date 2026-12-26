@@ -19,6 +19,8 @@ A `Buffer<T>` is a handle to storage for [plain elements](values.md). Copies ref
 | `await buffer.read()` | Wait for earlier work on the queue and return a list. |
 | `gpu.staging<T>(count)` | Allocate reusable host storage for frequent transfers. |
 
+For repeated transfers, create staging storage on the same queue as the buffer. Use `store(i, value)` and `load(i)` on the host. Pass the staging storage to `buffer.write` or move it into `buffer.readInto` and await its return. The lengths must match.
+
 To reuse an existing list of the right length, transfer ownership to the read and take back the filled list. The old value is unavailable during the wait.
 
 ```ts sketch

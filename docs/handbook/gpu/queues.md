@@ -35,7 +35,7 @@ export function overlap(
 
 ## Record repeated work
 
-If `gpu.has("recording")` holds, `gpu.record` takes a function that submits a sequence of runs and copies to the queue it receives. Keep its result in `steps`. Each `gpu.replay(steps)` submits the sequence on that device. The recording retains the captured values and storage it needs. Use this for a loop with the same work each time.
+If `gpu.has("recording")` holds, `gpu.record` takes a function that submits a sequence of runs and copies to the queue it receives. Keep its result in `steps`. Each `gpu.replay(steps)` submits the sequence on that device. The recording retains the captured values and storage it needs. Keep the recorded operations on one queue. Put marks, host waits and reads outside the recording. Replay on a queue of the same device.
 
 ## Divide the input
 

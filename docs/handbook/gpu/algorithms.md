@@ -6,15 +6,15 @@ spec: ["GPU.md", "GENERICS.md"]
 
 ## Choose an operation
 
-The `gpu:algorithms` module uses the same buffers and kernels as an application. Use `Grid2<T>` or `Grid3<T>` for multidimensional storage over a buffer.
+The `gpu:algorithms` module uses the same buffers and kernels as an application. For example, `await max(gpu, values)` returns the largest element of a nonempty numeric buffer when you import `max` from `gpu:algorithms`. Use `Grid2<T>` or `Grid3<T>` for multidimensional storage over a buffer. The product of the dimensions must equal the buffer length.
 
 | Operation | Work |
 | --- | --- |
-| `map`, `zip` | Apply a function to each element or corresponding pair. |
-| `reduce`, `sum`, `min`, `max` | Combine the elements into one value. |
-| `scan` | Form running totals. |
-| `filter`, `sort` | Select or order the elements. |
-| `multiply`, `transpose` | Multiply matrices or interchange their axes. |
+| `map`, `zip` | Write each result into a separate output buffer of the same length as the inputs. |
+| `reduce`, `sum`, `min`, `max` | Await a single value. For empty input, `reduce` returns the identity and `sum` returns zero. The tasks from `min` and `max` fail. |
+| `scan` | Return a new buffer of inclusive running totals. The first output equals the first input. |
+| `filter`, `sort` | Await `filter` for a buffer of matching elements in input order. `sort` returns a new buffer and preserves the order of equal elements. |
+| `multiply`, `transpose` | Return a new two-dimensional grid. For multiplication the left width must equal the right height. |
 
 ## Reduce a buffer by halves
 

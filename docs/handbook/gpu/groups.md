@@ -21,7 +21,7 @@ For the first three calls the device chooses the groups. Use `run` for work that
 
 ## Multiply two matrices in tiles
 
-Use square matrices whose side length is a multiple of 32. Each group needs 1,024 threads. Check the group and shared storage limits before using this shape. The two calls to `at.shared` give separate arrays for each group. Their initial contents are unspecified.
+Use square matrices whose side length is a positive multiple of 32. Supply separate output storage and one element per matrix position in each buffer. Each group needs 1,024 threads. Check the group and shared storage limits before using this shape. The two calls to `at.shared` give separate arrays for each group. Their initial contents are unspecified.
 
 ```ts {file="tiles.ts" result="compiles"}
 import { plane, type Buffer, type Gpu } from "gpu:core";
