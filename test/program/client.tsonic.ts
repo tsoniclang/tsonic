@@ -83,7 +83,7 @@ export function field(writer: mut<Writer>): void { writer.steps.append(writer.ro
 export function target(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new TargetStep(type()))); }
 export function payload(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new PayloadStep(type()))); }
 export function element(writer: mut<Writer>, index: uint32): void {
-    writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type())));
+    writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type(), null)));
 }
 
 export function place(writer: mut<Writer>, root: uint32): uint32 {

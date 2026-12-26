@@ -114,10 +114,10 @@ export function fieldStep(draft: mut<Draft>, position: uint32, type: uint32): vo
     draft.steps.append(draft.code.steps.add(new FieldStep(position, typeAt(type))));
 }
 export function elementStep(draft: mut<Draft>, index: uint32, type: uint32): void {
-    draft.steps.append(draft.code.steps.add(new ElementStep(slotAt(index), typeAt(type))));
+    draft.steps.append(draft.code.steps.add(new ElementStep(slotAt(index), typeAt(type), null)));
 }
 export function constantStep(draft: mut<Draft>, index: uint32, type: uint32): void {
-    draft.steps.append(draft.code.steps.add(new ElementStep(new Id<Constant>(index), typeAt(type))));
+    draft.steps.append(draft.code.steps.add(new ElementStep(new Id<Constant>(index), typeAt(type), null)));
 }
 export function armStep(draft: mut<Draft>, type: uint32): void { draft.steps.append(draft.code.steps.add(new ArmStep(typeAt(type)))); }
 // The members come first. `position` is one more than the position of the field, or zero if it is not known.

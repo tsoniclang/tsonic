@@ -78,7 +78,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | --- | --- | --- |
 | `FieldStep(position)` | object or record | the field at this position of its layout |
 | `SharedStep(name, type, members)` | union, or a type parameter in a template | the field with this name in the member that is active. `members` has a row `MemberField(member, position)` for each member that can be active here. The position is null only in a template, for a member that depends on a type parameter. In a closed body the step stands only below a union, and every row has its position. A row for a member that a test has excluded changes nothing. See [part 20](20-records-and-patterns.md#a-field-that-several-members-have). |
-| `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
+| `ElementStep(index, bound)` | array or list | element. The index is a constant or a slot. The optional position of the preceding `Bound` identifies its check, including when execution continues after failure. |
 | `EntryStep(entry, key)` | map or set | the key or the value of an entry. The entry is a slot that a `Find`, `first` or `following` has filled, and was found. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |

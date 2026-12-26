@@ -11,7 +11,7 @@ import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Scope } from "../../core/operations/control.js";
 import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
-import type { Operation, OperationRow } from "../../core/operations/operation.js";
+import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Origin, type OriginRole, roleOmitted, roleWritten } from "../../core/storage/origin.js";
 import type { Step } from "../../core/storage/place.js";
 import { Slot, type SlotId, SlotName } from "../../core/storage/slot.js";
@@ -298,9 +298,9 @@ export class Frame {
         return this.builder.temporary(type, scope);
     }
 
-    emit(this: mut<Frame>, origin: Origin, operation: Operation): void {
+    emit(this: mut<Frame>, origin: Origin, operation: Operation): OperationId {
         const index = rowCount(this.blocks) - 1;
-        this.builder.append(editRow(this.blocks, index).operations, origin, operation);
+        return this.builder.append(editRow(this.blocks, index).operations, origin, operation);
     }
 
     begin(this: mut<Frame>, scope: ScopeId, loop: LoopId | null): void {

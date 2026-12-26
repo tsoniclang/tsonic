@@ -28,7 +28,7 @@ import { withoutIdleRows } from "./tidy.js";
 function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
     if (is<SharedStep>(row)) return new SharedStep(row.name, map.type(row.type), row.fields);
-    if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type));
+    if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type), row.bound);
     if (is<EntryStep>(row)) return new EntryStep(row.entry, row.key, map.type(row.type));
     if (is<ArmStep>(row)) return new ArmStep(map.type(row.type));
     if (is<TargetStep>(row)) return new TargetStep(map.type(row.type));

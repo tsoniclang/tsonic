@@ -109,7 +109,10 @@ export class Renumbering {
     private block(result: mut<BodyRows>, id: OperationId, part: uint32): Block { return this.list(result, this.kept.list(id, part)); }
 
     step(pool: mut<Pool>, row: Step): Step {
-        if (is<ElementStep>(row)) return new ElementStep(this.value(row.index), row.type);
+        if (is<ElementStep>(row)) {
+            const check = row.bound === null ? null : renumbered(this.operations, new Id<OperationRow>(row.bound)).position;
+            return new ElementStep(this.value(row.index), row.type, check);
+        }
         if (is<EntryStep>(row)) return new EntryStep(this.slot(row.entry), row.key, row.type);
         if (is<SharedStep>(row)) return new SharedStep(row.name, row.type, this.run(pool, this.members, row.fields));
         return row;

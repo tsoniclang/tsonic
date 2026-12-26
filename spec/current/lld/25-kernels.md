@@ -135,7 +135,12 @@ never substitutes an approximation.
 
 A checked read outside storage or an integer division by zero records the
 first error and produces zero. A checked write outside storage records the
-error and skips the store. A literal error records its message. No thread
+error and skips the store. The element step names its bound operation within
+the body. Preserve the link when renumbering a closed body. An implicit
+proof, as in a loop over elements, needs no bound operation. The result of
+the check stays available to later uses of the same projected place. On
+failure, lend zeroed local storage and discard changes to it. An invalid
+part gives an empty slice. A failed numeric conversion gives zero. A literal error records its message. No thread
 stops at the error. Leave out checks which are proved or explicitly unchecked.
 The next wait reports the first error with its source file and line. A later
 run can use the device again.
