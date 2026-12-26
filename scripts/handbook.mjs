@@ -170,6 +170,15 @@ function install(place, sources) {
     }
 }
 
+// Run one backend per handbook pass. The launcher's package lookup and the
+// order of targets are tested with the launcher, not with these local builds.
+function backendLine(line) {
+    if (!line.startsWith("npx tsonic ")) return line;
+    const args = line.slice("npx tsonic ".length);
+    const command = args === "new " + target ? "new" : args;
+    return (javascript ? "npx tsonic-js " : "pixi run tsonic-mojo ") + command;
+}
+
 async function runLine(line, place) {
     const [program, ...words] = line.trim().split(/\s+/);
     const start = program === "npx" && words.shift() === "tsonic-js";
@@ -198,9 +207,9 @@ function writeProject(place, sources) {
 async function check({ place, sources, outcome, part, commands: lines }) {
     writeProject(place, sources);
     if (lines.length) {
-        if (javascript) for (const line of lines) await runLine(line, place);
+        if (javascript) for (const line of lines) await runLine(backendLine(line), place);
         else {
-            await driver.commands(place, lines, libraries(sources));
+            await driver.commands(place, lines.map(backendLine), libraries(sources));
             commands += lines.length;
         }
         return;

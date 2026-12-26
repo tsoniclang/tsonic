@@ -207,7 +207,7 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 A target with another build step, such as `tsonic-mojo`, prints the whole command with `next`. There is no command `options`.
 
-A target does not write, print or end the program. It can use a platform tool to read dependencies in `installed` and library descriptions in `describe`. Only `emit` knows which native files the program reaches. There it can use a tool to read their declarations (B1). These inspections compile nothing, write nothing and run no code of the package. A library without entries gets no such inspection because its `check` skips `emit`.
+A target does not write, print or end the program. It can use a platform tool to read dependencies in `installed` and library descriptions in `describe`. Only `emit` knows which native files the program reaches. There it can use a tool to read their declarations (B1). They leave the output folder untouched. Native library builds and crate inspection can run package build steps and write tool caches even during `check` ([part 14](14-descriptions.md)). A library without entries gets no such inspection because its `check` skips `emit`.
 
 ## 6. Collecting
 

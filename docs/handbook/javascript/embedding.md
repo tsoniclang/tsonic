@@ -1,5 +1,5 @@
 ---
-title: "Calling Tsonic from JavaScript"
+title: "Call from the host"
 description: "Select functions for a JavaScript application, load their modules through the manifest and pass arguments with the expected types."
 spec: ["lld/13-modules.md", "lld/21-command.md", "lld/09-concurrency.md", "BOUNDARIES.md"]
 ---
@@ -172,8 +172,43 @@ if (isMainThread) {
 ```
 
 ```sh {project="host" target="js"}
-npx tsonic-js build
+npx tsonic build
 node receipt.mjs
 node shop.mjs
 node sale.mjs
+```
+
+## Test a separate application
+
+In a separate project, if the package is a source library, `build` returns status 2 and prints this message.
+
+```text
+This package is a library. It is installed with its sources, so there is nothing to build. Use check.
+```
+
+To produce JavaScript for a host, name the functions the host needs. This example tests a price calculation from an ES module.
+
+```json {file="tsonic.json" project="price" target="js"}
+{ "targets": { "js": { "exports": { "src/price.ts": ["net"] } } } }
+```
+
+```ts {file="price.ts" project="price" target="js"}
+export function net(price: int32, discount: int32): int32 {
+    return price - discount;
+}
+```
+
+```js {file="check.mjs" project="price" target="js"}
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const { entries } = JSON.parse(readFileSync("out/js/manifest.json", "utf8"));
+const { module, name } = entries[0];
+const price = await import("./out/js/" + module);
+assert.equal(price[name](300, 25), 275);
+```
+
+```sh {project="price" target="js"}
+npx tsonic build
+node check.mjs
 ```

@@ -48,14 +48,13 @@ export async function main(): Task<void> {
 Start the server in one terminal.
 
 ```sh
-npx tsonic-js build
-node out/js/start.mjs
+npx tsonic build
 ```
 
-For Mojo, run these commands.
+For JavaScript run `node out/js/start.mjs`. For Mojo compile the output and run it.
 
 ```sh
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 

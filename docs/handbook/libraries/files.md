@@ -6,7 +6,7 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/09-concurrency.md", 
 
 ## Take a name apart
 
-The [Node library](../modules/packages.md) supplies operations on the file system, processes and the network. For the `node:` imports on this page, install `@tsonic/node-js@0.1.0` with npm for JavaScript or `node-mojo` with Pixi for Mojo. The path functions work on strings. They need no actual file.
+The [Node library](../modules/packages.md) supplies operations on the file system, processes and the network. For the `node:` imports on this page, install `@tsonic/node-js` with npm for JavaScript or `node-mojo` with Pixi for Mojo. The path functions work on strings. They need no actual file.
 
 ```ts {file="file.ts" call="label()" gives='"sales.csv"'}
 import { basename, join } from "node:path";

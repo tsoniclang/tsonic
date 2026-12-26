@@ -6,7 +6,7 @@ spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and
 
 ## Import a global name
 
-The [globals package](../modules/packages.md) supplies common JavaScript operations. Install `@tsonic/globals-js@0.1.0` with npm for JavaScript or `globals-mojo` with Pixi for Mojo. Then import a name from `js:globals`.
+The [globals package](../modules/packages.md) supplies common JavaScript operations. Install `@tsonic/globals-js` with npm for JavaScript or `globals-mojo` with Pixi for Mojo. Then import a name from `js:globals`.
 
 On both targets, `Math.round` takes the nearer integer and breaks a tie towards positive infinity. A direct call to Mojo’s own `round(2.5)` gives 2. Arithmetic, numeric parsing, limits and the last digits of math functions can vary by target.
 

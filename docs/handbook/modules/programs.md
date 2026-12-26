@@ -28,14 +28,14 @@ Select that file in `tsonic.json`.
 ```
 
 ```sh
-npx tsonic-js build
+npx tsonic build
 node out/js/start.mjs
 ```
 
-The same settings work with the [Pixi build task](../command-line/build.md).
+Compile the [Mojo output](../mojo/build.md) separately.
 
 ```sh
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
@@ -117,38 +117,12 @@ export function total(price: int32, count: int32): int32 {
 }
 ```
 
-```sh {project="amounts" target="js"}
-npx tsonic-js check
-```
-
-For Mojo, run these commands.
-
-```sh {project="amounts" target="mojo"}
-pixi run tsonic-mojo check
+```sh {project="amounts"}
+npx tsonic check
 ```
 
 A source library has no operation to start, so `build` needs a program that uses it or a list of functions for a host to call.
 
-## Build a library for JavaScript
+## Choose host entries
 
-The JavaScript settings can name the functions a JavaScript caller will use. The compiler starts with those modules. It writes a manifest that maps the names to generated files.
-
-```json {file="tsonic.json" project="host" target="js"}
-{
-    "targets": {
-        "js": { "exports": { "src/amounts.ts": ["total"] } }
-    }
-}
-```
-
-```ts {file="amounts.ts" project="host" target="js"}
-export function total(price: int32, count: int32): int32 {
-    return price * count;
-}
-```
-
-```sh {project="host" target="js"}
-npx tsonic-js build
-```
-
-See [calling Tsonic from JavaScript](embedding.md) to load this output. The [settings page](settings.md) explains the other fields in `tsonic.json`.
+A backend can select library functions for callers in another language. See the [JavaScript example](../javascript/first-library.md), [Mojo settings](../mojo/first-library.md), [C# settings](../csharp/first-library.md) and [Rust settings](../rust/first-library.md).

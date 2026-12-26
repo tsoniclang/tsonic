@@ -6,7 +6,7 @@ spec: ["lld/09-concurrency.md", "RESOURCES.md", "lld/14-descriptions.md"]
 
 ## Know where threads come from
 
-A Tsonic program on JavaScript starts on one thread. The language has no operation that starts another one. Libraries and hosts such as [Node with workers](../modules/embedding.md) can run code on several threads. That is when `Sendable`, `Shareable`, `Atomic` and `Mutex` matter.
+A Tsonic program on JavaScript starts on one thread. The language has no operation that starts another one. Libraries and hosts such as [Node with workers](../javascript/embedding.md) can run code on several threads. That is when `Sendable`, `Shareable`, `Atomic` and `Mutex` matter.
 
 ## Separate the input from the work
 

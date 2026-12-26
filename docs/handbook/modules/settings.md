@@ -6,7 +6,7 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/16-our-libraries.md"]
 
 ## Start with the target
 
-Put `tsonic.json` in the folder where you run the command. The only required field is `targets`. This file defines a library for both targets. Each command selects its own target. The compiler looks for its sources under `src`.
+Put `tsonic.json` in the folder where you run the command. The only required field is `targets`. This file defines a library for two targets. The launcher runs both backends in order. The compiler looks for its sources under `src`.
 
 ```json {file="tsonic.json" project="source"}
 { "targets": ["js", "mojo"] }
@@ -16,21 +16,15 @@ Put `tsonic.json` in the folder where you run the command. The only required fie
 export function metres(km: int32): int32 { return km * 1000; }
 ```
 
-```sh {project="source" target="js"}
-npx tsonic-js check
-```
-
-For Mojo, run these commands.
-
-```sh {project="source" target="mojo"}
-pixi run tsonic-mojo check
+```sh {project="source"}
+npx tsonic check
 ```
 
 Each target appears once. A target name uses lower-case letters, digits and hyphens. For an installed library add a [package name](writing-libraries.md).
 
 ## Set the entry and the output folder
 
-Give `main` the path of the entry source from the package root. Output normally goes to `out/js` or `out/mojo`. The placeholder `{target}` expands to `js` or `mojo`.
+Give `main` the path of the entry source from the package root. Output normally goes to `out/{target}`. The placeholder `{target}` expands to `js`, `mojo`, `csharp` or `rust`.
 
 ```json {file="tsonic.json" project="app"}
 {
@@ -44,18 +38,17 @@ Give `main` the path of the entry source from the package root. Output normally 
 export function main(): void {}
 ```
 
+```sh {project="app"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="app" target="js"}
-npx tsonic-js build
 node build/js/start.mjs
 ```
 
-For Mojo, run these commands.
-
-```sh {project="app" target="mojo"}
-pixi run tsonic-mojo build
-```
-
-The Mojo command writes sources in `build/mojo`. To make an executable, [change the build task](../command-line/build.md#change-the-output-location) to use that folder.
+The Mojo command writes sources in `build/mojo`. To make an executable, [change the compiler paths](../command-line/build.md#change-the-output-location) to use that folder.
 
 Keep output separate from source. Output must stay in the package and cannot be its root. The [build command](../command-line/build.md) takes responsibility for replacing this folder.
 
@@ -85,18 +78,17 @@ For Mojo, use this `tsonic.json`.
 export function main(): void {}
 ```
 
+```sh {project="preview"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="preview" target="js"}
-npx tsonic-js build
 node preview/start.mjs
 ```
 
-For Mojo, run these commands.
-
-```sh {project="preview" target="mojo"}
-pixi run tsonic-mojo build
-```
-
-Use `preview` as the folder in the Mojo build task for this example. The JavaScript target also accepts [`exports` for a library and `worker` for workers](embedding.md).
+In each example only one backend writes to `preview`. With multiple targets choose a separate output directory for each. See [JavaScript](../javascript/build.md), [Mojo](../mojo/build.md), [C#](../csharp/build.md) and [Rust](../rust/build.md) for settings specific to each backend.
 
 ## Choose where files go
 
@@ -116,14 +108,8 @@ The following settings put the sources and output under separate folders. The so
 export function main(): void {}
 ```
 
-```sh {project="paths" target="js"}
-npx tsonic-js check
-```
-
-For Mojo, run these commands.
-
-```sh {project="paths" target="mojo"}
-pixi run tsonic-mojo check
+```sh {project="paths"}
+npx tsonic check
 ```
 
 | Setting | Meaning when present |

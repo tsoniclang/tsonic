@@ -1,12 +1,12 @@
 ---
-title: "Call a first library from JavaScript"
+title: "Export a function"
 description: "Choose which Tsonic functions JavaScript can call. Build the library, look up a function in the generated manifest and call it from a Node script."
 spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
 ---
 
 ## Write an exported function
 
-If you have a JavaScript program and want to write part of it in Tsonic, start with one function. Use a fresh folder with [Node and the compiler installed](install.md). A library provides functions to another program. There is no starting function called `main`.
+If you have a JavaScript program and want to write part of it in Tsonic, start with one function. Use a fresh folder with [Node and the compiler installed](../start/install.md). A library provides functions to another program. There is no starting function called `main`.
 
 Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents. The result is a [whole number](../basics/numbers.md).
 
@@ -33,8 +33,8 @@ Create `tsonic.json` in the project folder. The `exports` table lists source fil
 Build from the folder containing `tsonic.json`.
 
 ```sh {project="postage" target="js"}
-npx tsonic-js check
-npx tsonic-js build
+npx tsonic check
+npx tsonic build
 ```
 
 ## Find the generated module
@@ -65,7 +65,7 @@ The script prints 325. Its check also stops the program if the result changes.
 node order.mjs
 ```
 
-The caller is responsible for giving the function values of the declared types. A `uint32` is a JavaScript number in the range 0 through 4,294,967,295 with no fractional part. The [JavaScript calling rules](../modules/embedding.md) cover larger integers, changing inputs and tasks.
+The caller is responsible for giving the function values of the declared types. A `uint32` is a JavaScript number in the range 0 through 4,294,967,295 with no fractional part. The [JavaScript calling rules](../javascript/embedding.md) cover larger integers, changing inputs and tasks.
 
 ## Check what happens on overflow
 
@@ -92,3 +92,27 @@ export function total(boxes: uint32, goods: uint32): uint32 {
 ```
 
 A [library for other Tsonic programs](../modules/writing-libraries.md) takes a different route. It ships the source so the compiler can check the library and its clients together.
+
+## Select a different entry
+
+The JavaScript settings can name the functions a JavaScript caller will use. The compiler starts with those modules. It writes a manifest that maps the names to generated files.
+
+```json {file="tsonic.json" project="host" target="js"}
+{
+    "targets": {
+        "js": { "exports": { "src/amounts.ts": ["total"] } }
+    }
+}
+```
+
+```ts {file="amounts.ts" project="host" target="js"}
+export function total(price: int32, count: int32): int32 {
+    return price * count;
+}
+```
+
+```sh {project="host" target="js"}
+npx tsonic build
+```
+
+See [calling Tsonic from JavaScript](../javascript/embedding.md) to load this output. The [settings page](../modules/settings.md) explains the other fields in `tsonic.json`.

@@ -115,37 +115,24 @@ export function main(): void {
 { "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
 
+```sh {project="words"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="words" target="js"}
-npx tsonic-js build
 node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
+For Mojo, compile the generated source and run the executable.
 
 ```sh {project="words" target="mojo"}
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-## Use the JavaScript representation
-
-| At the declaration | In the JavaScript implementation |
-| --- | --- |
-| Integers through 32 bits and floats | `number` |
-| 64-bit integers | `bigint` |
-| `string`, `boolean` and `null` | The same values |
-| Byte array or list | `Uint8Array` |
-| Byte slice | A `Uint8Array` view of those bytes |
-| Other arrays and lists | Array |
-| Other slices | An object with `data`, `start` and `count` |
-| Record | An object with the named fields |
-| Function | A callable function |
-| Task | Promise |
-| Sequence | Iterator |
-| Async sequence | Async iterable |
-| `Error` | JavaScript `Error` |
-
-The file may use a borrowed slice only during the call. On JavaScript, an ordinary `mut` input other than a slice arrives as two arguments, the storage object and a key. See [calling from JavaScript](embedding.md) for this convention. On Mojo the corresponding input has a `mut` parameter. Treat internal objects such as maps as opaque and only pass them on.
+A borrowed slice is available only during the call. Check [JavaScript representations](../javascript/limits.md#use-the-javascript-representation) and [Mojo conventions](../mojo/libraries.md#supply-the-implementation) before passing a mutable input. Keep maps and other internal values opaque.
 
 ## Read some bytes
 
@@ -196,15 +183,20 @@ def countBreaks(data: Span[UInt8, _]) -> UInt32:
 { "main": "src/lines.ts", "targets": ["js", "mojo"] }
 ```
 
+```sh {project="bytes"}
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
 ```sh {project="bytes" target="js"}
-npx tsonic-js build
 node out/js/start.mjs
 ```
 
-For Mojo, run these commands.
+For Mojo, compile the generated source and run the executable.
 
 ```sh {project="bytes" target="mojo"}
-pixi run build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
