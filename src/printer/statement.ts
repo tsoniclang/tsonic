@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { View, Binary, Cast, type Expression, type Reference } from "../tree/expression.js";
-import { SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
+import { Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
 import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
@@ -23,10 +23,12 @@ export function statement(value: Statement, resultType: Type): string {
     }
     if (is<Cleanup>(value)) return value.failure ? "} catch (Fault) {" : "} finally {";
     if (is<Rethrow>(value)) return "throw;";
+    if (is<Propagate>(value)) return "if (releaseError != null) { var last = releaseError; releaseError = null; throw last; }";
     if (is<ReleaseValue>(value)) {
         const place = operand(value.place);
         const hook = value.hook;
         const call = hook === null ? "" : `F${hook}(ref ${place});`;
+        if (value.collect) return `try { ${call} } catch (Fault failure) { releaseError = failure; }`;
         return value.free ? call + place + ".End();" : call;
     }
     if (is<Storage>(value)) return "try {";

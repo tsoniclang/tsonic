@@ -16,19 +16,19 @@ import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
-import { Try, Catch, Guard, Finalize, Raise, Unreachable, Else, End, If, Jump, Label, Line } from "../tree/statement.js";
+import { Return, Try, Catch, Guard, Finalize, Raise, Unreachable, Else, End, If, Jump, Label, Line } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
 import { unpackList, unpack } from "./operations/parts.js";
-import type { ScopeId } from "@core/storage/marks";
+import { rootScope, type ScopeId } from "@core/storage/marks";
 import { wayCompleted, wayLeft, wayYes, wayNo, wayFailed } from "@core/bodies/edge";
 import type { Frame } from "./frame/frame.js";
 import { restoreCases } from "./control/scope.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
-import { release } from "./releases/release.js";
-import { edge, handler, needsHandler } from "./releases/handler.js";
+import { propagate } from "./releases/release.js";
+import { abandoned, previous, edge, handler, needsHandler } from "./releases/handler.js";
 import { Cleanup, Rethrow } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
@@ -136,6 +136,7 @@ export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: m
         const before = blockPart(frame, block, 0, region.first, routine);
         if (before !== null) return before;
         if (cases.count() > 1) frame.open.add(mark);
+        if (abandoned(cases)) routine.statements.add(new Try());
         routine.statements.add(new Try());
         const inside = blockPart(frame, block, region.first, region.last + 1, routine);
         if (inside !== null) return inside;
@@ -143,6 +144,13 @@ export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: m
         handler(frame, mark, region, cases, routine);
         const after = blockPart(frame, block, region.last + 1, block.count, routine);
         if (after !== null) return after;
+    }
+    if (mark.same(rootScope()) && routine.returns.count !== 0) {
+        routine.statements.add(new Unreachable());
+        for (const slot of routine.returns) {
+            routine.statements.add(new Label(slot, "give"));
+            routine.statements.add(new Return(slot));
+        }
     }
     if (storage) closeStorage(routine, mark.position);
     return null;
@@ -156,7 +164,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         const row = frame.plan.code.body.rows.operations.at(id).operation;
         const catches = facts.fails && needsHandler(frame, id);
         if (catches) routine.statements.add(new Try());
-        if (facts.previous !== null) release(frame.plan, frame.plan.releases.of(facts.previous), routine);
+        const replaced = previous(frame, id, routine);
         const completes = facts.completes;
         const invalid = write(id, routine, frame);
         if (invalid !== null) return invalid;
@@ -166,6 +174,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
             routine.statements.add(new Rethrow());
             routine.statements.add(new End());
         }
+        if (replaced) propagate(routine);
         if (!completes) {
             if (!is<Leave>(row)) routine.statements.add(new Unreachable());
             break;

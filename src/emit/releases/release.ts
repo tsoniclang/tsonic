@@ -2,14 +2,13 @@ import { storage } from "../../layout/shape.js";
 import { stepRelease } from "./step.js";
 import { ByFlag, Either, type Release } from "@core/bodies/release";
 import type { Routine } from "../../tree/routine.js";
-import { Else, End, IfFlag, ReleaseValue, SetFlag } from "../../tree/statement.js";
+import { Propagate, Else, End, IfFlag, ReleaseValue, SetFlag } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
 import { placeValue } from "../values/place.js";
 
 // Check only release work selected by the shared plan. The empty list has number zero.
 export function releaseIssue(plan: Plan): string | null {
     for (let list: uint32 = 1; list < plan.releases.lists(); list += 1) {
-        if (plan.releases.throws(list)) return "throwing cleanup";
         const step = plan.code.facts.releases.at(plan.releases.first(list));
         if (is<Either>(step)) continue;
         const place = placeValue(plan.program, plan.code.body.rows, step.place);
@@ -37,6 +36,7 @@ export function release(plan: Plan, first: uint32, routine: mut<Routine>): void 
             routine.statements.add(new End());
             continue;
         }
+        routine.collecting = plan.releases.fails(id);
         const condition = step.when;
         if (is<ByFlag>(condition)) {
             routine.statements.add(new IfFlag(condition.flag.position));
@@ -45,4 +45,11 @@ export function release(plan: Plan, first: uint32, routine: mut<Routine>): void 
             routine.statements.add(new End());
         } else action(plan, step, routine);
     }
+}
+
+// A run of inline lists has a single last error. A replacing write commits
+// the prepared value between collecting the error and propagating it.
+export function propagate(routine: mut<Routine>): void {
+    routine.fallible = true;
+    routine.statements.add(new Propagate());
 }

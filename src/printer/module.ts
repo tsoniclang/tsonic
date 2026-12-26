@@ -31,6 +31,7 @@ function method(lines: mut<string[]>, row: Routine): void {
         const suffix = slot.mode === "" ? "" : ".Value";
         lines.add(`        ${access} ${typeName(slot.type)} v${index} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
+    if (row.fallible) lines.add("        Fault? releaseError = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
     let levels: string[] = ["        "];

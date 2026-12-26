@@ -63,7 +63,7 @@ export class Layout {
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const indirect = program.rows.shared(type);
-        if (this.releasing.throws(type)) return null;
+        if (this.releasing.group(type) !== null) return null;
         let name = dataRecord(program, type) ?? new Type(`T${type.position}`);
         name.indirect = indirect;
         name.union = union;

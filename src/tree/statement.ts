@@ -55,7 +55,7 @@ export class Jump implements ImplicitlyCopyable {
     constructor(target: Label) { this.target = target; }
 }
 
-export type Statement = SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
+export type Statement = Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
 
 export class Try implements ImplicitlyCopyable {
     constructor() {}
@@ -150,12 +150,18 @@ export class Rethrow implements ImplicitlyCopyable {
     constructor() {}
 }
 
+export class Propagate implements ImplicitlyCopyable {
+    constructor() {}
+}
+
 export class ReleaseValue {
+    collect: boolean;
     readonly place: Reference;
     readonly hook: uint32 | null;
     readonly free: boolean;
     constructor(place: owned<Reference>, hook: uint32 | null, free: boolean) {
         this.place = move(place);
+        this.collect = false;
         this.hook = hook;
         this.free = free;
     }

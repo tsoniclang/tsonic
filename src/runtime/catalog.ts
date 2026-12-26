@@ -140,6 +140,7 @@ export class Runtime {
             for (const field of type.fields) this.type(field);
         }
         for (const method of tree.methods) {
+            if (method.fallible) this.faults = true;
             this.type(method.result);
             for (const slot of method.slots) this.type(slot.type);
             for (const item of method.statements) {

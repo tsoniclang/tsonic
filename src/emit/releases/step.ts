@@ -36,7 +36,11 @@ export function stepRelease(program: Program, type: TypeId, place: Reference, ro
     const free = storage(program, type);
     if (cleanup !== null) {
         const hook = cleanup.hook;
-        if (hook !== null) routine.statements.add(new ReleaseValue(location(place), hook.position, false));
+        if (hook !== null) {
+            let invoke = new ReleaseValue(location(place), hook.position, false);
+            invoke.collect = routine.collecting;
+            routine.statements.add(move(invoke));
+        }
         for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
             const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
             if (is<FieldPart>(part)) {

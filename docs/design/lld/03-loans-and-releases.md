@@ -223,6 +223,15 @@ the replaceable error. The surrounding source handlers must still be
 bypassed, including after a release fails. Honor a local loop destination
 that ends the closing path as specified by shared part 9.
 
+Keep an owned result in its result slot until a jump reaches the handoff
+inside the outer storage guard and outside all source regions. At a region
+with a nonempty `Cases.late` list, protect its complete cleanup and execute
+the selected late list on escaping failure. Capture a failing release as
+a pending `Fault`, replacing the previous one. Propagate after the whole
+inline list sequence, or after installing the new value on replacement.
+This mechanism handles failures from cleanup. The source rule DROP03
+still excludes a hook that fails from its own written operation.
+
 A pending result has the type of its own result slot. It may differ from
 the function result if a finalizer replaces it. Never publish to the caller
 until all finalizers and releases on the successful path have completed.

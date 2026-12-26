@@ -500,3 +500,20 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("return storage survives a finalizer and a replacement return takes precedence", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp pending "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function choose(override: boolean, value: string): string {
+    try { return value + " one"; }
+    finally { if (override) return value + " two"; }
+}
+export function main(): void {
+    while (choose(false, "a") !== "a one" || choose(true, "b") !== "b two") {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});
