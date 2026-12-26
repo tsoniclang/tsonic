@@ -95,7 +95,7 @@ export class Homes {
             }
             // A use can precede its public declaration. Prefer the declaration
             // in that same module, retaining an alias for a private original.
-            if (item !== 0 && (!this.names.has(item) || (j.key(inner) !== "use" && this.owners.get(item) === module))) {
+            if (item !== 0 && (!this.names.has(item) || (j.key(inner) !== "use" && (this.owners.get(item) ?? "") === module))) {
                 this.names.set(item, name);
                 this.owners.set(item, module);
                 this.paths.set(item, module + "::" + name);
