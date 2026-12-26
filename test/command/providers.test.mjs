@@ -1,6 +1,6 @@
 import { application } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -419,4 +419,42 @@ export function main(): void {
     assert.equal(method.match(/ = ref v\d+\.As<T\d+>\(\);/g)?.length,2);
     assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});
+
+test("public native fields must match at the declaration and private containment can be absent", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "native fields "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"), `import { Point } from "./point";
+export function main(): void {
+    const p = new Point(4);
+    if (p.x !== 4) throw new Error("point");
+}`);
+    writeFileSync(join(cwd,"src/point.ts"), `export declare class Point implements ImplicitlyCopyable {
+    x: int32;
+    private holds: int32;
+    constructor(x: int32);
+}`);
+    writeFileSync(join(cwd,"src/point.rules.json"), JSON.stringify({
+        Point:{category:"value"}, "Point.constructor":{thread:"any", requires:"nothing"}
+    }));
+    const supply = field => writeFileSync(join(cwd,"src/point.cs"), `using Number = System.Int32;
+public static class point {
+    public struct Point(int a) {
+        // public int x = a;
+        ${field}
+    }
+}`);
+    for (const [field, action, reason] of [["public long x = a;", "check", /found long/],
+        ["public int y = a;", "build", /missing public instance field/]]) {
+        supply(field);
+        const report = invoke(cwd, action, 1);
+        assert.match(report, /point\.ts:2:.*CSHARP_LINK.*Point\.x/);
+        assert.match(report, reason);
+        assert.equal(existsSync(join(cwd,"out/csharp/generated/M0.cs")), false);
+    }
+    supply("public Number x = a;");
+    invoke(cwd, "build", 0);
+    assert.doesNotMatch(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"), /\.@holds/);
+    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
 });

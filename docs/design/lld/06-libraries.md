@@ -8,8 +8,7 @@ rule. [Our packages](../../libraries.md) use this same interface.
 
 ## 1. Native files
 
-For a local operation the author supplies three files. This example has no
-imports and no dependence on the generated assembly.
+A local operation needs three files.
 
 `src/text/render.ts`
 
@@ -31,13 +30,10 @@ imports and no dependence on the generated assembly.
         public static uint width(string value) => (uint)value.Length;
     }
 
-Here `width` counts UTF-16 units. The function name belongs to the user.
-The host must supply a non-null `string`. Enable nullable metadata on the
-library. A Tsonic read input that the checker treats as a loan must have
-`"escapes": "no"` or a result origin. See the facts below.
+Here `width` counts UTF-16 units in a non-null string. A borrowed input
+needs `"escapes": "no"` or a result origin.
 
 Compile the file with the generated sources in the [user project](07-command.md).
-No local assembly or pre-build is required.
 Use `plan.native` for the physical path. The rules file shares the native
 file's stem. A target-specific module `render.csharp.ts` has the same logical
 id as `render.ts`.
@@ -54,8 +50,7 @@ id as `render.ts`.
   If different linked npm names produce one namespace, report CSHARP_LINK
   with both names. Generated public exports retain the encoded namespace
   from part 01. These readable names apply only to native suppliers.
-  A copied source in a different package defines distinct CLR types. Keep
-  these types private to their package boundary.
+  A copy in another package defines distinct CLR types.
 * Derive a public static class from the logical
   module path without its extension. Replace each slash and each character
   outside the C# identifier alphabet by an underscore. Prefix an underscore
@@ -66,6 +61,11 @@ id as `render.ts`.
   is a public nested type with its declared name. Bind its constructors,
   methods, static members and fields on that type. Type parameters correspond
   by position. Compare actual substitutions and constraints for every use.
+  Before writing, check visible fields of reached named native types with
+  the SDK Roslyn reader. Bind closed field types and require a public instance
+  member. Report CSHARP_LINK at the declared field for absence or mismatch.
+  Skip private containment slots. Positional tuple products need no named
+  type. The temporary reader never builds or runs supplier code.
   A declared owner with platform release supplies an immediate `Dispose()`.
   For a consuming owner argument, save the managed object in a local.
   Convert all arguments in order before detaching any owned handles.

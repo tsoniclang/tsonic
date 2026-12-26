@@ -178,6 +178,8 @@ this list against the checkout in both directions.
         start.ts
       runtime/
         Fault.cs
+        inspection/
+          Fields.cs
         async/
           AsyncSequence.cs
           Background.cs
@@ -288,6 +290,7 @@ this list against the checkout in both directions.
         tree.ts
         type.ts
     command/
+      fields.ts
       providers.ts
       native.ts
       manifest.ts

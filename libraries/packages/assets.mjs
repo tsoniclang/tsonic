@@ -1,4 +1,5 @@
-import {readFileSync, realpathSync, readdirSync, statSync, existsSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {mkdtempSync, rmSync, readFileSync, realpathSync, readdirSync, statSync, existsSync} from "node:fs";
 import {resolve, join, dirname, relative, isAbsolute} from "node:path";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -16,7 +17,7 @@ export function digest(bytes) {
 
 export function evaluated(project) {
     const text = execFileSync("dotnet", ["msbuild", resolve(project), "-nologo", "-m:1",
-        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot",
+        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath",
         "-getItem:KnownFrameworkReference"], {
         cwd:dirname(project), timeout:30000, encoding:"utf8", maxBuffer:4194304,
         stdio:["ignore","pipe","pipe"], env:{...process.env, DOTNET_NOLOGO:"1"}
@@ -25,7 +26,7 @@ export function evaluated(project) {
     const item = Items.KnownFrameworkReference.find(row => row.Identity === "Microsoft.NETCore.App"
         && row.TargetFramework === p.TargetFramework && row.TargetingPackName === "Microsoft.NETCore.App.Ref");
     const version = item?.TargetingPackVersion ?? "";
-    return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot];
+    return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot, p.MSBuildToolsPath];
 }
 
 export function pack(root, version, target) {
@@ -73,4 +74,21 @@ export function assets(project, target) {
 // ECMA-335 assembly names use the low eight bytes of the public-key hash.
 export function publicToken(hex) {
     return createHash("sha1").update(Buffer.from(hex, "hex")).digest().subarray(-8).reverse().toString("hex");
+}
+
+export function inspectFields(tools, reference, source, paths, rows) {
+    const cwd = mkdtempSync(join(tmpdir(), "tsonic-fields-"));
+    const roslyn = join(tools, "Roslyn", "bincore");
+    const assembly = join(cwd, "Reader.dll");
+    const options = {cwd, timeout:30000, encoding:"utf8", maxBuffer:4194304};
+    try {
+        execFileSync("dotnet", [join(roslyn,"csc.dll"), "-nologo", "-noconfig", "-out:" + assembly,
+            ...["Microsoft.CodeAnalysis","Microsoft.CodeAnalysis.CSharp"].map(n => "-r:" + join(roslyn,n+".dll")),
+            ...readdirSync(reference).filter(n => n.endsWith(".dll")).map(n => "-r:" + join(reference,n)), source], options);
+        const result = execFileSync("dotnet", ["exec","--runtimeconfig",join(roslyn,"csc.runtimeconfig.json"),
+            "--depsfile",join(roslyn,"csc.deps.json"),assembly,reference,...paths], {...options,input:rows.join("\n")});
+        return result.split(/\r?\n/).slice(0,-1);
+    } finally {
+        rmSync(cwd,{recursive:true,force:true});
+    }
 }

@@ -214,7 +214,7 @@ export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId)
         const field: borrow<Field> = fieldAt(program, id, i);
         const part = transport(program, field.type);
         if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) return null;
-        fields.add(field.name);
+        fields.add(field.restricted ? "" : field.name);
     }
     let slot = new Transport(type, type, 0, owner);
     slot.mode = "ref ";

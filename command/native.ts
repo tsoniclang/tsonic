@@ -1,3 +1,5 @@
+import { FieldChecks } from "./fields";
+import { fieldAt } from "../src/layout/class";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ModuleId } from "@source/project";
 import type { External, Module } from "@program/rows/boundary";
@@ -61,8 +63,13 @@ export class NativeFiles {
 
 // A provider type can be the only use of its module. Follow the closed
 // signature rather than relying on another reachable call to bind its file.
-function typeModules(program: Program, row: External): ModuleId[] {
+function typeModules(program: Program, row: External, checks: mut<FieldChecks>): ModuleId[] {
     let todo: TypeId[] = [row.signature.result];
+    const owner = row.application.owner;
+    if (owner !== null) {
+        todo.add(owner);
+        checks.named.add(owner.position);
+    }
     const inputs = row.signature.inputs;
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         todo.add(program.rows.inputs.at(program.rows.pool.at(inputs, i)).type);
@@ -73,7 +80,11 @@ function typeModules(program: Program, row: External): ModuleId[] {
         const id = todo[i];
         if (!seen.add(id.position)) continue;
         const layout = program.rows.classLayout(id);
-        if (layout !== null && layout.form.external !== null) result.add(program.site(layout.origin).module);
+        if (layout !== null && layout.form.external !== null) {
+            result.add(program.site(layout.origin).module);
+            checks.types.add(id);
+            for (let j: uint32 = 0; j < layout.fields.count; j += 1) todo.add(fieldAt(program, id, j).type);
+        }
         if (program.types.applied(id)) {
             for (let j: uint32 = 0; j < program.types.argumentCount(id); j += 1) todo.add(program.types.argument(id, j));
         }
@@ -100,6 +111,7 @@ function bindFile(plan: Plan, providers: mut<Providers>, module: Module, member:
 }
 
 export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): boolean {
+    let checks = new FieldChecks();
     const selection: borrow<Selection> = files.selection;
     const plan: borrow<Plan> = files.plan;
     let known = new Set<string>();
@@ -112,9 +124,11 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             const member = sourceMember(program, row, row.name);
             const bound = bindFile(plan, providers, module, member, output);
             supply(names, row, bound.owner, bound.path, member);
-            for (const id of typeModules(program, row)) {
+            checks.paths.add(bound.path);
+            for (const id of typeModules(program, row, checks)) {
                 if (names.owners.get(id.position) !== null) continue;
                 const typeFile = bindFile(plan, providers, program.rows.modules.at(id), row.name, output);
+                checks.paths.add(typeFile.path);
                 names.owners.set(id.position, typeFile.owner);
             }
         } catch (error) {
@@ -122,5 +136,5 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             return false;
         }
     }
-    return true;
+    return checks.check(program, names, providers, output);
 }

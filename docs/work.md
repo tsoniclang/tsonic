@@ -584,16 +584,12 @@ retain the dispatcher. The seven structure checks passed.
   Keep managed Release results distinct from native publications and
   schedule the Darwin checks with the coordinator.
 
-The focused build 49 probe verified check and build against a framework
-selected through Directory.Build.props without restore. Both rejected
-net8.0 and accepted net11.0. The native assets helper independently read
-SDK 11.0.100 and reference pack 11.0.0 with 176 reference files on Linux.
+Build 49 checked framework selection through Directory.Build.props without restore.
+Build 50 checked generator exit and signed division. Builds 55 and 57 checked
+named union reads and copies. Build 67 caches aggregate layouts and placement.
+Lena measured 820 identical output files with Node and NativeAOT on Linux x64
+(22.47 and 41.04 seconds respectively, one run each, shared 1110ceba5).
 
-Focused Release check on build 50 passed. Synchronous iteration exhausted
-one generator and left another by break. Long division and remainder by
-two used the C# operators and the variable divisor kept its zero failure.
-
-Build 55 passed the focused Linux Release check for a named union read,
-its narrowed record arm, a field argument and an explicit copy. Build 57 passed
-the same check with the updated text and row releases, buffer growth
-and shared compiler b48422e00. The managed timing run is separate.
+Native field validation uses one SDK reader per command with reached fields.
+The regression covers a missing public member, width mismatch, C# alias and
+private containment omitted in both source binding and generated adapters.

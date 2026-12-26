@@ -35,7 +35,7 @@ public static class backend_libraries_packages_assets
             WorkingDirectory = Path.GetDirectoryName(project)!,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
-                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot",
+                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath",
                 "-getItem:KnownFrameworkReference" }
         };
         start.Environment["DOTNET_NOLOGO"] = "1";
@@ -61,7 +61,52 @@ public static class backend_libraries_packages_assets
             version = Name(row, "TargetingPackVersion");
             break;
         }
-        return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot")];
+        return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot"), Name(properties, "MSBuildToolsPath")];
+    }
+
+    static string RunReader(string folder, IEnumerable<string> arguments, string? input)
+    {
+        var start = new ProcessStartInfo("dotnet") {
+            WorkingDirectory = folder, UseShellExecute = false,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        foreach (string arg in arguments) start.ArgumentList.Add(arg);
+        using var child = Process.Start(start) ?? throw new IOException("Cannot start SDK field reader");
+        var output = child.StandardOutput.ReadToEndAsync();
+        var error = child.StandardError.ReadToEndAsync();
+        var write = child.StandardInput.WriteAsync(input ?? "");
+        if (write.Wait(30000)) child.StandardInput.Close();
+        if (!write.IsCompleted || !child.WaitForExit(30000))
+        {
+            child.Kill(entireProcessTree: true);
+            throw new IOException("SDK field reader timed out");
+        }
+        var text = output.GetAwaiter().GetResult();
+        if (child.ExitCode != 0) throw new IOException(error.GetAwaiter().GetResult() + text);
+        return text;
+    }
+
+    public static string[] inspectFields(string tools, string reference, string source, string[] paths, string[] rows)
+    {
+        var directory = Directory.CreateTempSubdirectory("tsonic-fields-");
+        try
+        {
+            var roslyn = Path.Combine(tools, "Roslyn", "bincore");
+            var assembly = Path.Combine(directory.FullName, "Reader.dll");
+            var args = new List<string> { Path.Combine(roslyn,"csc.dll"), "-nologo", "-noconfig", "-out:" + assembly,
+                "-r:" + Path.Combine(roslyn,"Microsoft.CodeAnalysis.dll"),
+                "-r:" + Path.Combine(roslyn,"Microsoft.CodeAnalysis.CSharp.dll") };
+            args.AddRange(Directory.GetFiles(reference, "*.dll").Select(p => "-r:" + p));
+            args.Add(source);
+            RunReader(directory.FullName, args, null);
+            args = ["exec","--runtimeconfig",Path.Combine(roslyn,"csc.runtimeconfig.json"),
+                "--depsfile",Path.Combine(roslyn,"csc.deps.json"),assembly,reference, ..paths];
+            using var result = new StringReader(RunReader(directory.FullName, args, string.Join("\n", rows)));
+            var messages = new List<string>();
+            while (result.ReadLine() is string line) messages.Add(line);
+            return messages.ToArray();
+        }
+        finally { directory.Delete(true); }
     }
 
     public static string[] pack(string root, string version, string target)

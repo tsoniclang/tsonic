@@ -17,7 +17,8 @@ export class Providers {
     private paths: Map<string, string>;
     private packages: Map<string, string>;
     private projects: Set<string>;
-    private packRoot: string;
+    packRoot: string;
+    tools: string;
     private restored: Inputs | null;
     sources: Native;
     identities: Map<string, string>;
@@ -28,13 +29,18 @@ export class Providers {
         this.packages = new Map<string, string>();
         this.projects = new Set<string>();
         this.packRoot = "";
+        this.tools = "";
         this.restored = null;
         this.sources = new Native();
         this.identities = new Map<string, string>();
     }
 
     select(this: mut<Providers>, project: string): string {
-        if (this.packRoot.isEmpty) this.packRoot = selectedPack(project);
+        if (this.packRoot.isEmpty) {
+            const selected = selectedPack(project);
+            this.packRoot = selected[0];
+            this.tools = selected[1];
+        }
         return this.packRoot;
     }
 

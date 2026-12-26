@@ -187,7 +187,10 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
         const slot = row.outputs[i];
         const member = slot.member;
         if (member === null) throw new Error("Missing output record field");
-        const source = row.result.conversion === "ConstructFields" ? "returned.@" + row.result.spelling.split(",")[i] : !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
+        const named = row.result.conversion === "ConstructFields";
+        const field = named ? row.result.spelling.split(",")[i] : "";
+        if (named && field.isEmpty) continue;
+        const source = named ? "returned.@" + field : !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
         importField(row, slot.transport, source, `record.f${member}`, before);
     }
     if (!product.storage()) return "record";
@@ -257,6 +260,7 @@ function writebacks(lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>):
         lines.add(`        ${input.native} fields${i} = default;`);
         const names = input.spelling.split(",");
         for (let f: uint32 = 0; f < names.count; f += 1) {
+            if (names[f].isEmpty) continue;
             lines.add(`        fields${i}.@${names[f]} = a${i}.f${f};`);
             if (input.mode === "ref ") cleanup.add(`a${i}.f${f} = fields${i}.@${names[f]};`);
         }
