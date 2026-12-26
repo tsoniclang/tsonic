@@ -13,14 +13,12 @@ internal partial struct Text
         try
         {
             if (source.units == 0) return new Fault(string.Empty);
-            // The text owner keeps the UTF-16 range live for this operation.
             unsafe { if (source.units <= chunk) return new Fault(new string(source.Data, 0, (int)source.units)); }
             var parts = new string[(source.units - 1) / chunk + 1];
             uint start = 0;
             for (int i = 0; i < parts.Length; ++i)
             {
                 uint length = Math.Min(chunk, source.units - start);
-                // The text owner keeps the UTF-16 range live for this operation.
                 unsafe { parts[i] = new string(source.Data + start, 0, (int)length); }
                 start += length;
             }
@@ -37,7 +35,6 @@ internal partial struct Text
         else foreach (string part in parts) length += (uint)part.Length;
         if (length == 0) return default;
         if (length > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var text = new Text { block = TextBlock.Create((uint)length, false), units = (uint)length };

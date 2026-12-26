@@ -17,7 +17,6 @@ internal partial struct Text
     private static ReadOnlySpan<char> BorrowedUnits(Text text)
     {
         if (text.units > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { return new ReadOnlySpan<char>(text.Data, (int)text.units); }
     }
 
@@ -36,7 +35,6 @@ internal partial struct Text
             i++;
         }
         uint size = (uint)value.Length;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var result = new Text { block = TextBlock.Create(size, false), units = size };

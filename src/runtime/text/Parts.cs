@@ -39,7 +39,6 @@ internal partial struct Text
         }
         if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         if (total == 0) return default;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var result = new Text { block = TextBlock.Create((uint)total, false), units = (uint)total };
@@ -53,7 +52,6 @@ internal partial struct Text
         }
     }
 
-    // The text owner keeps the UTF-16 range live for this operation.
     private unsafe static void WritePart(char* destination, ref uint at, Text part)
     {
         if (part.units == 0) return;

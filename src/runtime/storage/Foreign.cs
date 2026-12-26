@@ -22,7 +22,7 @@ internal struct Foreign
             loans ??= new(StringComparer.Ordinal);
             if (!loans.TryGetValue(value, out var address))
             {
-                // The owner keeps a stable native address until transfer or release.
+                // Each address in loans owns one Text slot, released and freed when the call ends.
                 unsafe
                 {
                     var cell = (Text*)NativeMemory.AllocZeroed((nuint)sizeof(Text));
@@ -40,7 +40,6 @@ internal struct Foreign
                     }
                 }
             }
-            // The owner keeps a stable native address until transfer or release.
             unsafe { return Address.Of(in *(Text*)address); }
         }
 
@@ -49,10 +48,11 @@ internal struct Foreign
             if (loans == null) return;
             foreach (var address in loans.Values)
             {
-                // The owner keeps a stable native address until transfer or release.
-                unsafe { ((Text*)address)->End(); }
-                // The owner keeps a stable native address until transfer or release.
-                unsafe { NativeMemory.Free((void*)address); }
+                unsafe
+                {
+                    ((Text*)address)->End();
+                    NativeMemory.Free((void*)address);
+                }
             }
             loans = null;
         }

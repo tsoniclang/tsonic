@@ -13,7 +13,7 @@ internal struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
     private static long Pack(T input)
     {
         long bits = 0;
-        // The retained control block has a stable native address.
+        // The shared block keeps the atomically accessed field aligned and live.
         unsafe { *(T*)&bits = input; }
         return bits;
     }
@@ -24,7 +24,6 @@ internal struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
     internal readonly T Load()
     {
         long bits = handle.Cross ? Interlocked.CompareExchange(ref handle.Data, 0L, 0L) : handle.Data;
-        // The retained control block has a stable native address.
         unsafe { return *(T*)&bits; }
     }
 

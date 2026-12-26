@@ -50,7 +50,7 @@ internal struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T : unman
         }
         else if (state.Thread != 0) throw new Fault(Messages.Reentry);
         state.Thread = thread;
-        // The retained control block has a stable native address.
+        // The held lock protects the stable state until the guard releases it.
         unsafe { return new Guard<T>((Protected<T>*)System.Runtime.CompilerServices.Unsafe.AsPointer(ref state)); }
     }
 
@@ -72,11 +72,8 @@ internal struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T : unman
 // Take transfers that obligation and clears the source. Data cannot outlive it.
 internal struct Guard<T> where T : unmanaged
 {
-    // The retained control block has a stable native address.
     private unsafe Protected<T>* state;
-    // The retained control block has a stable native address.
     internal unsafe Guard(Protected<T>* state) => this.state = state;
-    // The retained control block has a stable native address.
     internal readonly ref T Data { get { unsafe { return ref state->Value; } } }
 
     internal Guard<T> Take()
@@ -94,7 +91,6 @@ internal struct Guard<T> where T : unmanaged
 
     internal void End()
     {
-        // The retained control block has a stable native address.
         unsafe
         {
             var previous = state;

@@ -10,11 +10,9 @@ namespace Tsonic.Generated;
 // publishing the new range. Never retain Data across growth or End.
 internal partial struct Text
 {
-    // The text owner keeps the UTF-16 range live for this operation.
     private unsafe TextBlock* block;
     private uint first;
     private uint units;
-    // The text owner keeps the UTF-16 range live for this operation.
     private unsafe readonly char* Data => block == null ? null : block->Data + first;
 
     // A generated literal lives as long as the application.
@@ -22,7 +20,6 @@ internal partial struct Text
     {
         if (source.Length == 0) return default;
         uint size = (uint)source.Length;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var value = new Text { block = TextBlock.Create(size, true), units = size };
@@ -34,7 +31,6 @@ internal partial struct Text
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly Text Copy()
     {
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { TextBlock.Keep(block); }
         return this;
     }
@@ -49,7 +45,6 @@ internal partial struct Text
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void End()
     {
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { TextBlock.Release(block); }
         this = default;
     }
@@ -60,7 +55,6 @@ internal partial struct Text
         this = next;
     }
 
-    // The text owner keeps the UTF-16 range live for this operation.
     internal readonly bool Counted { get { unsafe { return TextBlock.Counted(block); } } }
     internal static bool IsEmpty(Text value) => value.units == 0;
     internal static uint Units(Text value) => value.units;
@@ -68,7 +62,6 @@ internal partial struct Text
 
     internal static uint CodeAt(Text value, uint index)
     {
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             uint first = value.Data[index];

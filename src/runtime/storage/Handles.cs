@@ -4,7 +4,6 @@ namespace Tsonic.Generated;
 
 internal partial struct Owner
 {
-    // The owner keeps a stable native address until transfer or release.
     internal readonly nint Identity { get { unsafe { return (nint)pointer; } } }
 }
 

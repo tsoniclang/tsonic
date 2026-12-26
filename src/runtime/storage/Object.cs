@@ -4,10 +4,9 @@ namespace Tsonic.Generated;
 internal partial struct Owner
 {
     static partial void Forget(nint address);
-    // The owner keeps a stable native address until transfer or release.
+    // The owner holds one aligned allocation until Take or End. A moved owner has a null pointer.
     private unsafe void* pointer;
 
-    // The owner keeps a stable native address until transfer or release.
     internal static Owner Create<T>(uint alignment = 1) where T : unmanaged { unsafe { return new Owner { pointer = Allocation.Object((nuint)sizeof(T), alignment) }; } }
     // A large object's descriptor and payload share one aligned allocation.
     // The first word is the typed descriptor's sole pointer field.
@@ -15,7 +14,6 @@ internal partial struct Owner
     {
         nuint header = alignment < 8 ? 8u : alignment;
         if (bytes > nuint.MaxValue - header) global::System.Environment.FailFast("Tsonic storage exhausted");
-        // The owner keeps a stable native address until transfer or release.
         unsafe
         {
             byte* block = (byte*)Allocation.Object(header + bytes, alignment);
@@ -24,13 +22,11 @@ internal partial struct Owner
         }
     }
 
-    // The owner keeps a stable native address until transfer or release.
     internal readonly ref T Data<T>() where T : unmanaged { unsafe { return ref *(T*)pointer; } }
 
     internal Owner Take()
     {
         Owner result = this;
-        // The owner keeps a stable native address until transfer or release.
         unsafe { pointer = null; }
         return result;
     }
@@ -43,7 +39,6 @@ internal partial struct Owner
 
     internal void End()
     {
-        // The owner keeps a stable native address until transfer or release.
         unsafe
         {
             void* previous = pointer;
@@ -53,6 +48,5 @@ internal partial struct Owner
         }
     }
 
-    // The owner keeps a stable native address until transfer or release.
     internal readonly bool Same(in Owner other) { unsafe { return pointer == other.pointer; } }
 }

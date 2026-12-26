@@ -44,7 +44,6 @@ internal partial struct Text
         return scalar + table[row + 3];
     }
 
-    // The text owner keeps the UTF-16 range live for this operation.
     private unsafe static void AppendCode(char* output, ref ulong size, int code)
     {
         int width = code < 0x10000 ? 1 : 2;
@@ -52,7 +51,6 @@ internal partial struct Text
         size += (uint)width;
     }
 
-    // The text owner keeps the UTF-16 range live for this operation.
     private unsafe static ulong Letters(Text value, bool upper, char* output)
     {
         var groups = upper ? Unicode.UpperGroups : Unicode.LowerGroups;
@@ -82,7 +80,6 @@ internal partial struct Text
     private static Text ChangeCase(Text value, bool upper)
     {
         if (value.units == 0) return default;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             ulong size = Letters(value, upper, null);

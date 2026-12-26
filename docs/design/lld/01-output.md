@@ -386,6 +386,7 @@ this list against the checkout in both directions.
         memory.test.mjs
         programs.test.mjs
         owners.test.mjs
+        places.test.mjs
       runtime/
         dispatcher.test.mjs
         probe.mjs

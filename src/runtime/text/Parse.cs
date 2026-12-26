@@ -14,7 +14,6 @@ internal partial struct Text
         ulong value = 0;
         while (at < source.units)
         {
-            // The text owner keeps the UTF-16 range live for this operation.
             unsafe
             {
                 uint digit = unchecked((uint)(source.Data[at++] - '0'));
@@ -29,10 +28,11 @@ internal partial struct Text
 
     private static bool Sign(Text text, ref uint offset)
     {
-        // The text owner keeps the UTF-16 range live for this operation.
-        unsafe { if (offset >= text.units || text.Data[offset] is not ('-' or '+')) return false; }
-        // The text owner keeps the UTF-16 range live for this operation.
-        unsafe { return text.Data[offset++] == '-'; }
+        unsafe
+        {
+            if (offset >= text.units || text.Data[offset] is not ('-' or '+')) return false;
+            return text.Data[offset++] == '-';
+        }
     }
 
     // Keep enough significant digits to distinguish all binary64 rounding boundaries.
@@ -47,7 +47,6 @@ internal partial struct Text
         private bool Digits(Text text, ref uint offset, bool fraction)
         {
             uint start = offset;
-            // The text owner keeps the UTF-16 range live for this operation.
             unsafe
             {
                 while (offset < text.units && char.IsAsciiDigit(text.Data[offset]))
@@ -73,7 +72,6 @@ internal partial struct Text
         internal bool Read(Text text, uint offset)
         {
             if (!Digits(text, ref offset, false)) return false;
-            // The text owner keeps the UTF-16 range live for this operation.
             unsafe
             {
                 if (offset < text.units && text.Data[offset] == '.')
@@ -83,14 +81,12 @@ internal partial struct Text
                 }
             }
             if (offset == text.units) return true;
-            // The text owner keeps the UTF-16 range live for this operation.
             unsafe { if (text.Data[offset++] is not ('e' or 'E')) return false; }
             bool negative = Sign(text, ref offset);
             if (offset == text.units) return false;
             long exponent = 0;
             while (offset < text.units)
             {
-                // The text owner keeps the UTF-16 range live for this operation.
                 unsafe
                 {
                     uint digit = unchecked((uint)(text.Data[offset++] - '0'));

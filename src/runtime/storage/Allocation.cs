@@ -6,7 +6,7 @@ namespace Tsonic.Generated;
 
 internal static class Allocation
 {
-    // The allocation and free pair uses the native allocator ABI.
+    // Each allocation uses its matching native free. Check size arithmetic before entering the allocator.
     internal unsafe static T* Create<T>(nuint count, bool clear = true) where T : unmanaged
     {
         if (count == 0) return null;
@@ -15,11 +15,9 @@ internal static class Allocation
 
     // Growth transfers a live prefix without retaining its elements.
     // The caller fills new slots before making them visible.
-    // The allocation and free pair uses the native allocator ABI.
     internal unsafe static T* Grow<T>(T* previous, nuint count) where T : unmanaged =>
         Allocate(previous, count, false);
 
-    // The allocation and free pair uses the native allocator ABI.
     private unsafe static T* Allocate<T>(T* previous, nuint count, bool clear) where T : unmanaged
     {
         nuint width = (nuint)sizeof(T);
@@ -39,7 +37,6 @@ internal static class Allocation
 
     // All Owner allocations use this pair. No alignment flag needs to
     // travel alongside the pointer or be reconstructed from an address.
-    // The allocation and free pair uses the native allocator ABI.
     internal unsafe static void* Object(nuint bytes, uint requested)
     {
         nuint alignment = requested < 8 ? 8u : requested;
@@ -60,10 +57,8 @@ internal static class Allocation
         }
     }
 
-    // The allocation and free pair uses the native allocator ABI.
     internal unsafe static void FreeObject(void* data) => NativeMemory.AlignedFree(data);
     // Only the final claim needs the native call frame.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    // The allocation and free pair uses the native allocator ABI.
     internal unsafe static void Free(void* data) => NativeMemory.Free(data);
 }

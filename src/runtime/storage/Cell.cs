@@ -6,11 +6,9 @@ namespace Tsonic.Generated;
 // The verifier establishes the origin and lifetime of the selected referent.
 internal readonly struct Address<T> where T : unmanaged
 {
-    // The referent stays live until the last use of this loan.
+    // The verified loan keeps this address stable through the last use of Value.
     private unsafe readonly T* pointer;
-    // The referent stays live until the last use of this loan.
     internal Address(in T value) { unsafe { pointer = (T*)Unsafe.AsPointer(in value); } }
-    // The referent stays live until the last use of this loan.
     internal ref T Value { get { unsafe { return ref *pointer; } } }
 }
 
@@ -29,12 +27,10 @@ internal readonly partial struct UnionLoan
     internal readonly uint Tag;
     private readonly bool inline;
     private readonly nuint payload;
-    // The referent stays live until the last use of this loan.
     private unsafe void* address => inline ? throw new System.InvalidOperationException() : (void*)payload;
     internal readonly partial struct Delivery {}
     internal readonly Delivery delivery;
 
-    // The referent stays live until the last use of this loan.
     private unsafe UnionLoan(uint tag, void* address)
     {
         Tag = tag;
@@ -43,13 +39,11 @@ internal readonly partial struct UnionLoan
         delivery = default;
     }
 
-    // The referent stays live until the last use of this loan.
     internal static UnionLoan Of<T>(uint tag, in T value) where T : unmanaged { unsafe { return new(tag, Unsafe.AsPointer(in value)); } }
 
     // A scalar widened on its own may be the result of a native call.
     // Store its bits in the address word. A whole lent union still has
     // a stable payload and uses the same typed read at projection.
-    // The referent stays live until the last use of this loan.
     private unsafe UnionLoan(uint tag, nuint bits) : this(tag, null)
     {
         payload = bits;
@@ -74,6 +68,5 @@ internal readonly partial struct UnionLoan
         return Unsafe.As<nuint, T>(ref bits);
     }
 
-    // The referent stays live until the last use of this loan.
     internal ref readonly T As<T>() where T : unmanaged { unsafe { return ref *(T*)address; } }
 }

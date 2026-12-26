@@ -52,7 +52,6 @@ internal partial struct Text
             return part;
         }
 
-        // The text owner keeps the UTF-16 range live for this operation.
         internal unsafe readonly void Write(char* address)
         {
             if (integer)
@@ -82,7 +81,6 @@ internal partial struct Text
         return digits;
     }
 
-    // The text owner keeps the UTF-16 range live for this operation.
     private unsafe static void WriteInteger<T>(char* next, T value, uint digits) where T : IBinaryInteger<T>
     {
         if (!value.TryFormat(new Span<char>(next, (int)digits), out int written, default, CultureInfo.InvariantCulture)
@@ -97,7 +95,6 @@ internal partial struct Text
         foreach (ref readonly Text item in before) units += item.units;
         foreach (ref readonly Text item in after) units += item.units;
         if (units > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var result = new Text { block = TextBlock.Create((uint)units, false), units = (uint)units };
@@ -108,7 +105,6 @@ internal partial struct Text
         }
     }
 
-    // The text owner keeps the UTF-16 range live for this operation.
     private unsafe static char* WriteTexts(char* next, ReadOnlySpan<Text> texts)
     {
         foreach (ref readonly Text item in texts)
@@ -123,10 +119,8 @@ internal partial struct Text
 
     internal static Text Single(Part part)
     {
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { if (part.Source.block != null) return part.Source; }
         if (part.Size == 0) return default;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var result = new Text { block = TextBlock.Create(part.Size, false), units = part.Size };
@@ -146,7 +140,6 @@ internal partial struct Text
 
     internal static Text Extend(Text suffix, ref Text destination)
     {
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { if (destination.block == suffix.block) return Append(destination.Take(), suffix.Copy(), ref destination); }
         return Grow(destination.Take(), suffix);
     }
@@ -156,14 +149,12 @@ internal partial struct Text
         if (suffix.units == 0) return prefix;
         uint size = prefix.units + suffix.units;
         if (size < prefix.units) Environment.FailFast("Tsonic storage exhausted");
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             bool unique = prefix.first == 0 && prefix.block != suffix.block && TextBlock.Unique(prefix.block);
             if (!unique || prefix.block->Capacity < size) Reserve(ref prefix, size, unique);
         }
         ulong bytes = (ulong)suffix.units * sizeof(char);
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, bytes, bytes); }
         prefix.units = size;
         return prefix;
@@ -172,8 +163,7 @@ internal partial struct Text
     private static void Reserve(ref Text prefix, uint needed, bool unique)
     {
         uint size = (uint)Math.Min(uint.MaxValue, Math.Max(needed, (ulong)prefix.units * 2));
-        if (unique) { unsafe { /* The text owner keeps the UTF-16 range live for this operation. */ prefix.block = TextBlock.Resize(prefix.block, size); } return; }
-        // The text owner keeps the UTF-16 range live for this operation.
+        if (unique) { unsafe { prefix.block = TextBlock.Resize(prefix.block, size); } return; }
         unsafe
         {
             var next = TextBlock.Create(size, false);
@@ -200,7 +190,6 @@ internal partial struct Text
         if (total == 0) return default;
         Text prefix = parts[0].Source;
         uint size = (uint)total;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             bool reuse = prefix.first == 0 && TextBlock.Unique(prefix.block) && prefix.block->Capacity >= size;

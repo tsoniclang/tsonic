@@ -44,7 +44,6 @@ internal partial struct Text
     internal static uint Offset16(Text value, Position at)
     {
         Text other = at.Source;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             if (value.units != other.units || (value.Data != other.Data && Compare(value, other) != 0))
@@ -59,7 +58,6 @@ internal partial struct Text
     internal static Position? At16(Text value, uint offset)
     {
         if (offset > value.units) return null;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { if (offset < value.units && char.IsLowSurrogate(value.Data[offset])) return null; }
         return new Position(value, offset);
     }
@@ -74,7 +72,6 @@ internal partial struct Text
     {
         if (value.Offset == 0) return null;
         uint offset = value.Offset - 1;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { if (char.IsLowSurrogate(value.Source.Data[offset])) --offset; }
         return new Position(value.Source, offset);
     }
@@ -91,7 +88,6 @@ internal partial struct Text
     internal static Position? Find(Text source, Text part)
     {
         if (part.units != 1 || source.units > int.MaxValue) return Locate(source, part, 0);
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var span = new ReadOnlySpan<char>(source.Data, (int)source.units);
@@ -106,7 +102,6 @@ internal partial struct Text
         if (part.units > source.units) return null;
         if (source.units - start <= int.MaxValue && part.units <= int.MaxValue)
         {
-            // The text owner keeps the UTF-16 range live for this operation.
             unsafe
             {
                 var haystack = new ReadOnlySpan<char>(source.Data + start, (int)(source.units - start));
@@ -124,7 +119,6 @@ internal partial struct Text
         if (part.units > source.units) return null;
         if (source.units <= int.MaxValue)
         {
-            // The text owner keeps the UTF-16 range live for this operation.
             unsafe
             {
                 var haystack = new ReadOnlySpan<char>(source.Data, (int)source.units);
@@ -153,7 +147,6 @@ internal partial struct Text
         source.first += first;
         source.units = last - first;
         if (source.units > int.MaxValue / 3) return ByteCount(source);
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { return (uint)System.Text.Encoding.UTF8.GetByteCount(new ReadOnlySpan<char>(source.Data, (int)source.units)); }
     }
 

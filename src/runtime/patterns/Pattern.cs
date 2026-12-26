@@ -103,12 +103,10 @@ internal struct Hit
 internal partial struct Text
 {
     internal static Text Section(Text text, Extent range) => Portion(text, range.First, range.Last);
-    // The text owner keeps the UTF-16 range live for this operation.
     internal static uint Before(Text text, uint index) { unsafe { return index - (char.IsLowSurrogate(text.Data[index - 1]) ? 2u : 1u); } }
     internal static string GroupName(Text text)
     {
         if (text.units > int.MaxValue) throw new Fault(Messages.Group);
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe { return text.units == 0 ? "" : new string(text.Data, 0, (int)text.units); }
     }
 }

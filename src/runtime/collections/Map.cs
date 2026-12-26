@@ -9,15 +9,13 @@ internal struct MapBlock<K, V, Policy, Values>
     where K : unmanaged where V : unmanaged where Policy : struct, KeyPolicy<K>
     where Values : struct, Items<V>
 {
-    // The table owns its bucket and entry buffers until resize or release.
+    // The table owns both buffers until resize or End. Links are one-based indices into initialized entries.
     private unsafe MapEntry<K, V>* entries;
-    // The table owns its bucket and entry buffers until resize or release.
     private unsafe uint* heads;
     private uint capacity;
     private uint used;
     private uint count;
 
-    // The table owns its bucket and entry buffers until resize or release.
     internal readonly bool HasStorage { get { unsafe { return entries != null; } } }
     internal readonly uint Count() => count;
 
@@ -40,10 +38,11 @@ internal struct MapBlock<K, V, Policy, Values>
         try { Clear(); }
         finally
         {
-            // The table owns its bucket and entry buffers until resize or release.
-            unsafe { Allocation.Free(entries); }
-            // The table owns its bucket and entry buffers until resize or release.
-            unsafe { Allocation.Free(heads); }
+            unsafe
+            {
+                Allocation.Free(entries);
+                Allocation.Free(heads);
+            }
             this = default;
         }
     }
@@ -54,7 +53,6 @@ internal struct MapBlock<K, V, Policy, Values>
     {
         while (used != 0)
         {
-            // The table owns its bucket and entry buffers until resize or release.
             unsafe
             {
                 ref var entry = ref entries[--used];
@@ -73,7 +71,6 @@ internal struct MapBlock<K, V, Policy, Values>
         Fault? failure = null;
         while (used != 0)
         {
-            // The table owns its bucket and entry buffers until resize or release.
             unsafe
             {
                 ref var entry = ref entries[--used];
@@ -93,7 +90,6 @@ internal struct MapBlock<K, V, Policy, Values>
 
     internal readonly uint Following(uint link)
     {
-        // The table owns its bucket and entry buffers until resize or release.
         unsafe
         {
             for (uint i = link; i < used; ++i)
@@ -102,9 +98,7 @@ internal struct MapBlock<K, V, Policy, Values>
         return 0;
     }
 
-    // The table owns its bucket and entry buffers until resize or release.
     internal readonly ref K KeyAt(uint link) { unsafe { return ref entries[link - 1].Key; } }
-    // The table owns its bucket and entry buffers until resize or release.
     internal readonly ref V ValueAt(uint link) { unsafe { return ref entries[link - 1].Value; } }
 
     // Scale the full 32-bit hash to the bucket range, including non-power-of-two reserves.
@@ -113,7 +107,6 @@ internal struct MapBlock<K, V, Policy, Values>
     private readonly uint Search(K key, uint hash)
     {
         if (count == 0) return 0;
-        // The table owns its bucket and entry buffers until resize or release.
         unsafe
         {
             uint link = heads[Bucket(hash)];
@@ -150,17 +143,16 @@ internal struct MapBlock<K, V, Policy, Values>
     private void Insert(MapEntry<K, V> item)
     {
         uint bucket = Bucket(item.Hash);
-        // The table owns its bucket and entry buffers until resize or release.
-        unsafe { item.Next = heads[bucket]; }
-        // The table owns its bucket and entry buffers until resize or release.
-        unsafe { entries[used++] = item; }
-        // The table owns its bucket and entry buffers until resize or release.
-        unsafe { heads[bucket] = used; }
+        unsafe
+        {
+            item.Next = heads[bucket];
+            entries[used++] = item;
+            heads[bucket] = used;
+        }
     }
 
     private void Compact()
     {
-        // The table owns its bucket and entry buffers until resize or release.
         unsafe
         {
             for (uint i = 0; i < used; ++i)
@@ -175,7 +167,6 @@ internal struct MapBlock<K, V, Policy, Values>
     {
         uint end = used;
         used = 0;
-        // The table owns its bucket and entry buffers until resize or release.
         unsafe
         {
             for (uint i = 0; i < end; ++i)
@@ -186,12 +177,12 @@ internal struct MapBlock<K, V, Policy, Values>
     internal void Reserve(uint size)
     {
         if (size <= capacity) return;
-        // The table owns its bucket and entry buffers until resize or release.
-        unsafe { entries = Allocation.Grow(entries, size); }
-        // The table owns its bucket and entry buffers until resize or release.
-        unsafe { Allocation.Free(heads); }
-        // The table owns its bucket and entry buffers until resize or release.
-        unsafe { heads = Allocation.Create<uint>(size); }
+        unsafe
+        {
+            entries = Allocation.Grow(entries, size);
+            Allocation.Free(heads);
+            heads = Allocation.Create<uint>(size);
+        }
         capacity = size;
         Reindex();
     }
@@ -227,7 +218,6 @@ internal struct MapBlock<K, V, Policy, Values>
     // it unrelated to the requested key. Validate it before using the slot.
     internal void Put(K key, V value, uint link)
     {
-        // The table owns its bucket and entry buffers until resize or release.
         unsafe
         {
             if (link == 0 || link > used || !entries[link - 1].Live || !Policy.Equal(KeyAt(link), key))
@@ -250,7 +240,6 @@ internal struct MapBlock<K, V, Policy, Values>
     {
         if (count == 0) return null;
         uint hash = Policy.Hash(key);
-        // The table owns its bucket and entry buffers until resize or release.
         unsafe
         {
             uint* address = heads + Bucket(hash);

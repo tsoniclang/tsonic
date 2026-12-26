@@ -12,26 +12,24 @@ internal struct Root<T> where T : class
         internal GCHandle Handle;
         internal long Claims;
     }
-    // The owner keeps a stable native address until transfer or release.
+    // Claims protect the native cell. The GCHandle is released before freeing its storage.
     private unsafe Cell* cell;
 
     internal Root(T value, bool literal = false)
     {
         var handle = GCHandle.Alloc(value);
-        // The owner keeps a stable native address until transfer or release.
-        unsafe { cell = Allocation.Create<Cell>(1); }
-        // The owner keeps a stable native address until transfer or release.
-        unsafe { cell->Handle = handle; }
-        // The owner keeps a stable native address until transfer or release.
-        unsafe { cell->Claims = literal ? -1 : 1; }
+        unsafe
+        {
+            cell = Allocation.Create<Cell>(1);
+            cell->Handle = handle;
+            cell->Claims = literal ? -1 : 1;
+        }
     }
 
-    // The owner keeps a stable native address until transfer or release.
     internal readonly T Value { get { unsafe { return (T)cell->Handle.Target!; } } }
 
     internal readonly Root<T> Copy()
     {
-        // The owner keeps a stable native address until transfer or release.
         unsafe
         {
             if (cell != null && Volatile.Read(ref cell->Claims) != -1 && Interlocked.Increment(ref cell->Claims) <= 1)
@@ -42,7 +40,6 @@ internal struct Root<T> where T : class
 
     internal void End()
     {
-        // The owner keeps a stable native address until transfer or release.
         unsafe
         {
             var old = cell;

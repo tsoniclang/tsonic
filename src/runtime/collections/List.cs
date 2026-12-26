@@ -6,12 +6,11 @@ namespace Tsonic.Generated;
 // The policy owns copying and release. Growth moves the existing element claims.
 internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T : unmanaged where Policy : struct, Items<T>
 {
-    // The live backing covers the verified element range.
+    // The list owns capacity lanes until growth or End. Reads and releases use the live prefix [0, count).
     private unsafe T* data;
     private uint count;
     private uint capacity;
 
-    // The live backing covers the verified element range.
     internal static ListBlock<T, Policy> Create(uint size) { unsafe { return new() { data = Allocation.Create<T>(size), count = size, capacity = size }; } }
 
     internal static ListBlock<T, Policy> ImportOwners<U>(U[] source, Func<U, T> adopt) where U : IDisposable
@@ -24,7 +23,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
             {
                 int index = next++;
                 ArgumentNullException.ThrowIfNull(source[index]);
-                // The live backing covers the verified element range.
                 unsafe { result.data[index] = adopt(source[index]); }
             }
             return result.Take();
@@ -54,11 +52,9 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         if (Policy.Releases != zeroed || (extent.HasValue && extent.Value != input.Count) ||
             (input.Count != 0 && input.Address == 0))
         {
-            // The live backing covers the verified element range.
             unsafe { Allocation.Free((void*)input.Address); }
             throw new InvalidOperationException("Invalid native buffer");
         }
-        // The live backing covers the verified element range.
         unsafe { return new() { data = (T*)input.Address, count = input.Count, capacity = input.Count }; }
     }
 
@@ -67,7 +63,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         var result = Create(size);
         try
         {
-            // The live backing covers the verified element range.
             unsafe { for (uint i = 0; i < size; ++i) result.data[i] = Policy.Copy(seed); }
             return result;
         }
@@ -79,7 +74,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     public static ListBlock<T, Policy> Duplicate(ListBlock<T, Policy> source)
     {
         var result = Create(source.count);
-        // The live backing covers the verified element range.
         unsafe { for (uint i = 0; i < source.count; ++i) result.data[i] = Policy.Copy(source.data[i]); }
         return result;
     }
@@ -89,10 +83,11 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     // Sparse changes can replace a complete default row.
     internal ListBlock<T, Policy> Initial(uint index, T value)
     {
-        // The live backing covers the verified element range.
-        unsafe { if (Policy.Releases) Policy.End(ref data[index]); }
-        // The live backing covers the verified element range.
-        unsafe { data[index] = value; }
+        unsafe
+        {
+            if (Policy.Releases) Policy.End(ref data[index]);
+            data[index] = value;
+        }
         return this;
     }
 
@@ -113,7 +108,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         try { if (Policy.Releases) Clear(); }
         finally
         {
-            // The live backing covers the verified element range.
             unsafe { Allocation.Free(data); }
             this = default;
         }
@@ -125,23 +119,19 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         this = next;
     }
 
-    // The live backing covers the verified element range.
     internal readonly bool HasStorage { get { unsafe { return data != null; } } }
     internal readonly uint Count() => count;
-    // The live backing covers the verified element range.
     internal readonly Slice<T> Part() { unsafe { return new(data, count); } }
     internal readonly Slice<T> Part(uint start) => Part().Part(start);
     internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
     internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
 
     // The Core Bound has run, or the index is statically valid.
-    // The live backing covers the verified element range.
     internal readonly ref T Element(uint index) { unsafe { return ref data[index]; } }
 
     internal readonly ref T At(uint index)
     {
         Bounds.Check(index, count);
-        // The live backing covers the verified element range.
         unsafe { return ref data[index]; }
     }
 
@@ -156,7 +146,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     internal void Reserve(uint size)
     {
         if (size <= capacity) return;
-        // The live backing covers the verified element range.
         unsafe { data = Allocation.Grow(data, size); }
         capacity = size;
     }
@@ -165,7 +154,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     {
         if (count == uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         // A single small literal grows straight to the same minimum as an empty list.
-        // The live backing covers the verified element range.
         unsafe
         {
             if (count == 0 || (count == 1 && sizeof(T) <= 16)) Reserve(4);
@@ -176,7 +164,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     internal void Add(T value)
     {
         if (count == capacity) Grow();
-        // The live backing covers the verified element range.
         unsafe { data[count++] = value; }
     }
 
@@ -188,17 +175,17 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
             throw new Fault(Messages.Bounds);
         }
         if (count == capacity) Grow();
-        // The live backing covers the verified element range.
-        unsafe { for (uint i = count; i > index; --i) data[i] = data[i - 1]; }
-        // The live backing covers the verified element range.
-        unsafe { data[index] = value; }
+        unsafe
+        {
+            for (uint i = count; i > index; --i) data[i] = data[i - 1];
+            data[index] = value;
+        }
         ++count;
     }
 
     internal T Remove(uint index)
     {
         Bounds.Check(index, count);
-        // The live backing covers the verified element range.
         unsafe
         {
             T result = data[index];
@@ -218,13 +205,11 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     {
         Reserve(size);
         if (count > size) Trim(size);
-        // The live backing covers the verified element range.
         unsafe { for (uint i = count; i < size; ++i) data[i] = Policy.Copy(value); }
         count = size;
     }
 
     // The pending release keeps the allocation live until this slot ends.
-    // The live backing covers the verified element range.
     internal ref T DetachLast() { unsafe { return ref data[--count]; } }
 
     internal void DiscardAt(uint index)
@@ -236,7 +221,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     internal void EndRange(uint first, uint end)
     {
         uint limit = Math.Min(count, end);
-        // The live backing covers the verified element range.
         unsafe { if (Policy.Releases) while (limit > first) Policy.End(ref data[--limit]); }
     }
 
@@ -250,7 +234,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void DiscardLast()
     {
-        // The live backing covers the verified element range.
         unsafe { if (count != 0) Policy.End(ref data[--count]); }
     }
 
@@ -259,7 +242,6 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         uint limit = Math.Min(end, source.count);
         if (first >= limit) return;
         Extend(0, source.Part(first, limit), true);
-        // The live backing covers the verified element range.
         unsafe
         {
             if (Policy.Releases)
@@ -279,12 +261,10 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         Reserve((uint)needed);
         if (owned || !Policy.Releases)
         {
-            // The live backing covers the verified element range.
             unsafe { source.CopyTo(data + count); }
             count += source.Count();
             return;
         }
-        // The live backing covers the verified element range.
         unsafe { for (uint i = 0; i < source.Count(); ++i) data[count++] = Policy.Copy(source.Element(i)); }
     }
 
@@ -327,7 +307,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         Fault? failure = null;
         while (count > size)
         {
-            try { unsafe { /* The live backing covers the verified element range. */ Policy.End(ref data[--count]); } }
+            try { unsafe { /* Decrement first so a failed End cannot retry this slot. */ Policy.End(ref data[--count]); } }
             catch (Fault error) { failure = error; }
         }
         if (failure != null) throw failure;

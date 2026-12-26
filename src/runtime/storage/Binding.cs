@@ -11,15 +11,12 @@ internal struct Binding : PendingAction
     internal readonly ulong Key;
     internal readonly uint Target => (uint)Key;
     internal uint Length;
-    // The referent stays live until the last use of this loan.
+    // The tag selects the payload layout. A borrowed payload stays live through dispatch.
     internal readonly nint Start { get { unsafe { return (nint)payload; } } }
-    // The referent stays live until the last use of this loan.
     private unsafe void* payload;
 
-    // The referent stays live until the last use of this loan.
     internal static Binding Range(uint delivery, nint start, uint length) { unsafe { return new Binding(delivery) { payload = (void*)start, Length = length }; } }
 
-    // The referent stays live until the last use of this loan.
     private unsafe delegate* managed<ref Pending, void> finish;
     private bool allocated;
 
@@ -40,7 +37,6 @@ internal struct Binding : PendingAction
         var handle = GCHandle.Alloc(function);
         try
         {
-            // The referent stays live until the last use of this loan.
             unsafe
             {
                 var value = Allocation.Create<GCHandle>(1);
@@ -68,16 +64,13 @@ internal struct Binding : PendingAction
         try { (function.Target as System.IDisposable)?.Dispose(); }
         catch (Fault error) { pending.Error = error; }
     }
-    // The referent stays live until the last use of this loan.
     internal readonly ref T Data<T>() where T : unmanaged { unsafe { return ref *(T*)payload; } }
 
-    // The referent stays live until the last use of this loan.
     internal static Binding Borrow<T>(uint delivery, in T value) where T : unmanaged { unsafe { return new Binding(delivery) { payload = Unsafe.AsPointer(in value) }; } }
 
     internal static Binding Box<T, Action>(uint delivery, T value)
         where T : unmanaged where Action : struct, PendingAction
     {
-        // The referent stays live until the last use of this loan.
         unsafe
         {
             T* block = Allocation.Create<T>(1);
@@ -89,7 +82,6 @@ internal struct Binding : PendingAction
     internal static Binding Local<T>(uint target, ref T frame, T value) where T : unmanaged, PendingAction
     {
         frame = value;
-        // The referent stays live until the last use of this loan.
         unsafe { return new Binding(target) { payload = Unsafe.AsPointer(ref frame), finish = &Work<T>.Dispatch }; }
     }
 
@@ -105,7 +97,6 @@ internal struct Binding : PendingAction
 
     private void ReleaseStorage()
     {
-        // The referent stays live until the last use of this loan.
         unsafe { if (allocated) Allocation.Free(payload); }
         this = default;
     }
@@ -113,7 +104,6 @@ internal struct Binding : PendingAction
     public static void Step(ref Pending pending)
     {
         ref var value = ref pending.Data<Binding>();
-        // The referent stays live until the last use of this loan.
         unsafe
         {
             if (pending.Advance() == 0 && value.finish != null)
@@ -142,7 +132,6 @@ internal struct Binding : PendingAction
     internal void End()
     {
         var old = Take();
-        // The referent stays live until the last use of this loan.
         unsafe { if (old.finish != null) Work<Binding>.Run(ref old); }
     }
 }
@@ -156,7 +145,6 @@ internal readonly partial struct UnionLoan
         internal readonly Binding Value;
         internal Delivery(Binding view) => Value = Binding.Range(view.Target, view.Start, view.Length);
     }
-    // The referent stays live until the last use of this loan.
     private unsafe UnionLoan(uint tag, Binding view) : this(tag, null) => delivery = new(view);
     internal static UnionLoan Of(uint tag, in Binding view) => new(tag, view);
     [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
@@ -166,10 +154,11 @@ internal readonly partial struct UnionLoan
         {
             // Invocation borrows the descriptor. The selected closure may
             // update its environment without taking the descriptor.
-            // The referent stays live until the last use of this loan.
-            unsafe { if (address == null) return ref Unsafe.AsRef(in delivery.Value); }
-            // The referent stays live until the last use of this loan.
-            unsafe { return ref *(Binding*)address; }
+            unsafe
+            {
+                if (address == null) return ref Unsafe.AsRef(in delivery.Value);
+                return ref *(Binding*)address;
+            }
         }
     }
 }

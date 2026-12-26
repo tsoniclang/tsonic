@@ -35,12 +35,11 @@ internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
     }
 
     internal readonly uint Count() => Length;
-    // The live backing covers the verified element range.
+    // The verified extent covers the inline lanes. The view cannot outlive this carrier.
     internal readonly Slice<T> Part() { unsafe { return new((T*)Unsafe.AsPointer(in Data), Length); } }
     internal readonly Slice<T> Part(uint first) => Part().Part(first);
     internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
     internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
-    // The verifier or At proved the lane lies within the inline carrier.
     // The verifier or At proved the lane lies within the inline carrier.
     internal readonly ref T Element(uint index) => ref Unsafe.Add(ref Unsafe.As<Storage,T>(ref Unsafe.AsRef(in Data)), (nint)index);
 
@@ -129,7 +128,6 @@ internal struct OwnedFixed<T, S, Policy> : StoredValue<OwnedFixed<T, S, Policy>>
     internal readonly Slice<T> Part(uint first) => Part().Part(first);
     internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
     internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
-    // The verifier or At proved the lane lies within the inline carrier.
     // The verifier or At proved the lane lies within the inline carrier.
     internal readonly ref T Element(uint index) => ref items.Element(index);
     internal readonly ref T At(uint index)

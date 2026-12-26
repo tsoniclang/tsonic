@@ -8,7 +8,6 @@ internal partial struct Text
     internal static int Compare(Text left, Text right)
     {
         uint common = Math.Min(left.units, right.units);
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             char* a = left.Data;
@@ -33,7 +32,6 @@ internal partial struct Text
     private static bool Matches(Text text, uint at, Text part)
     {
         if (part.units > text.units - at) return false;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             for (uint i = 0; i < part.units; ++i)
@@ -72,10 +70,11 @@ internal partial struct Text
     internal static Text Trim(Text source)
     {
         uint start = 0, end = source.units;
-        // The text owner keeps the UTF-16 range live for this operation.
-        unsafe { while (start < end && White(source.Data[start])) ++start; }
-        // The text owner keeps the UTF-16 range live for this operation.
-        unsafe { while (end > start && White(source.Data[end - 1])) --end; }
+        unsafe
+        {
+            while (start < end && White(source.Data[start])) ++start;
+            while (end > start && White(source.Data[end - 1])) --end;
+        }
         return Portion(source, start, end);
     }
 
@@ -91,7 +90,6 @@ internal partial struct Text
         }
         if (length > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         if (length == 0) return default;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var result = new Text { block = TextBlock.Create((uint)length, false), units = (uint)length };
@@ -113,7 +111,6 @@ internal partial struct Text
     internal static Text? FromCode(uint code)
     {
         if (code > 0x10ffff || code is >= 0xd800 and <= 0xdfff) return null;
-        // The text owner keeps the UTF-16 range live for this operation.
         unsafe
         {
             var result = new Text { block = TextBlock.Create(Width(code), false), units = Width(code) };
