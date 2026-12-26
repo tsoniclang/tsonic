@@ -97,7 +97,8 @@ function backing(lines: mut<string[]>, item: Struct): void {
         lines.add(`    private static readonly nuint O${i + 1} = checked(O${i} + (nuint)sizeof(${type}) + 7) & ~(nuint)7;`);
         lines.add(`    ${attributes(item.attributes, i)}internal readonly ref ${type} f${i} => ref *(${type}*)(data + O${i});`);
     }
-    lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);
+    if (item.type.indirect) lines.add(`    internal static nuint Bytes => O${item.fields.count};`);
+    else lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);
 }
 
 function recordStorage(lines: mut<string[]>, item: Struct): void {

@@ -334,3 +334,11 @@ text after copying to the platform string. Reading it imports a fresh text.
 A copied root keeps the same identity. Ask numeric questions by checking a
 round trip in the original numeric domain. Exclude negative zero and
 nonfinite inputs from all integer destinations before conversion.
+
+For a large reference object the same field budget applies at the payload
+root. Traversal still stops at nested references. Place one pointer at
+the start of the aligned allocation and the cleared payload after one
+alignment unit, at least eight bytes. A typed descriptor reads that
+pointer for its ref properties. The original owner frees both together.
+A property attribute can target the ref property. A field-only attribute
+requires an actual CLR field and remains refused on such a descriptor.

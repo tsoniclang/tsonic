@@ -131,13 +131,12 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
                 if (origin !== null && origin.node.same(row.subject.node)) index = f;
             }
             if (index === null) continue;
-            if (row.library && types[i].type.separate) return false;
             if (row.library && !options.sites.has(row.marker)) return false;
             if (row.library && (options.sites[row.marker] & 128) === 0) {
-                if (types[i].properties.has(index)) return false;
+                if (types[i].type.separate || types[i].properties.has(index)) return false;
                 types[i].fieldsOnly.add(index);
             }
-            if (row.library && (options.sites[row.marker] & 256) === 0) {
+            if (row.library && !types[i].type.separate && (options.sites[row.marker] & 256) === 0) {
                 if (types[i].fieldsOnly.has(index)) return false;
                 const physical = types[i].fields[index];
                 if (physical.storage() || physical.erased || physical.address || needsAddress(program, subjects.tree, type, index)) return false;

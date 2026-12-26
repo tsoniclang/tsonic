@@ -108,7 +108,10 @@ export function expression(value: Expression): string {
     }
     if (is<Widening>(value)) return widening(value);
     if (is<Aggregate>(value)) return operand(value);
-    if (is<Allocate>(value)) return `Owner.Create<${value.type.keyword}>(${value.alignment}U)`;
+    if (is<Allocate>(value)) {
+        const name = value.type.keyword;
+        return value.type.separate ? `Owner.CreateBlock(${name}.Bytes, ${value.alignment}U)` : `Owner.Create<${name}>(${value.alignment}U)`;
+    }
     if (is<NumericCall>(value)) return numericCall(value);
     if (is<Cast>(value)) return castExpression(value);
     if (is<DefaultValue>(value)) return "default";

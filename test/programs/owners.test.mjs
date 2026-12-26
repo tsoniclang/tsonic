@@ -501,3 +501,18 @@ export function main(): void {
     const absent: Unknown | null = Unknown.from(null);
     if (absent === null || !absent.isAbsent()) throw new Error("absence");
 }`));
+
+test("a large reference retains its last field and identity through a transfer", () => {
+    const fields = Array.from({ length: 257 }, (_, i) => `f${i}: int32;`).join("\n");
+    const writes = Array.from({ length: 257 }, (_, i) => `this.f${i} = ${i};`).join("\n");
+    run(`@reference class Large {
+    ${fields}
+    text: string;
+    constructor() { ${writes} this.text = "last"; }
+}
+export function main(): void {
+    let original = new Large();
+    const next = move(original);
+    if (next.f256 !== 256 || next.text !== "last") throw new Error("payload");
+}`);
+});

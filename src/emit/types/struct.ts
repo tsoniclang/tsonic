@@ -1,3 +1,4 @@
+import { largePayload } from "../../layout/size.js";
 import { variant } from "./variant.js";
 import { tagged } from "../../layout/union.js";
 import type { Program } from "@program/rows/program";
@@ -14,7 +15,12 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             declarations.add(variant(program, layout, id));
             continue;
         }
-        let declaration = new Struct(program.rows.shared(id) ? new Type(`T${id.position}`) : aggregateType(program, id));
+        let payload = program.rows.shared(id) ? new Type(`T${id.position}`) : aggregateType(program, id);
+        if (program.rows.shared(id) && largePayload(program, id)) {
+            payload.indirect = true;
+            payload.separate = true;
+        }
+        let declaration = new Struct(payload);
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, id, i);

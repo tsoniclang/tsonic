@@ -9,12 +9,16 @@ import { fieldAt, ownStruct } from "./class.js";
 const inlinePlaces: uint32 = 256;
 
 export function separate(program: Program, root: TypeId): boolean {
-    if (program.rows.shared(root) || !ownStruct(program, root)) return false;
+    return !program.rows.shared(root) && largePayload(program, root);
+}
+
+export function largePayload(program: Program, root: TypeId): boolean {
+    if (!ownStruct(program, root)) return false;
     let pending: TypeId[] = [root];
     let left = inlinePlaces;
     for (let i: uint32 = 0; i < pending.count; i += 1) {
         const type = pending[i];
-        if (program.rows.shared(type)) continue;
+        if (i !== 0 && program.rows.shared(type)) continue;
         if (program.types.kind(type).same(kindUnion)) {
             const count = program.types.memberCount(type);
             if (count > left) return true;

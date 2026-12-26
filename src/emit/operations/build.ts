@@ -1,5 +1,5 @@
 import { attrAlign } from "@program/rows/attributes";
-import { separate } from "../../layout/size.js";
+import { largePayload, separate } from "../../layout/size.js";
 import { storage } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 import type { Program } from "@program/rows/program";
@@ -13,7 +13,9 @@ export function begin(program: Program, row: Begin): Assign {
         const subject = program.rows.classLayout(row.type);
         const marker = subject === null ? null : program.attributes.find(subject.origin, attrAlign);
         const alignment: uint32 = marker === null ? 1 : program.attributes.alignment(marker);
-        let assign = new Assign(row.result.position, new Allocate(new Type(`T${row.type.position}`), alignment));
+        let payload = new Type(`T${row.type.position}`);
+        payload.separate = largePayload(program, row.type);
+        let assign = new Assign(row.result.position, new Allocate(payload, alignment));
         assign.install = true;
         return move(assign);
     }

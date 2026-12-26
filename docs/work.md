@@ -32,7 +32,7 @@ A refusal is temporary. A successful source check does not close a row.
 
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
-| 2 | Large reference payloads and CLR member attributes on separately backed values | 3 |
+| 2 | CLR field-only attributes on separately backed values | 3 |
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 2 | SIMD widths beyond the initial inline budget and special instructions | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, remaining inline alignment, additional native ABI shapes and class-only destinations | 2 with reader integration before the first round |

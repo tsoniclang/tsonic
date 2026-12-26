@@ -5,7 +5,18 @@ internal unsafe struct Owner
 {
     private void* pointer;
 
-    internal static Owner Create<T>(uint alignment = 1) where T : unmanaged => new Owner { pointer = Allocation.Object<T>(alignment) };
+    internal static Owner Create<T>(uint alignment = 1) where T : unmanaged => new Owner { pointer = Allocation.Object((nuint)sizeof(T), alignment) };
+    // A large object's descriptor and payload share one aligned allocation.
+    // The first word is the typed descriptor's sole pointer field.
+    internal static Owner CreateBlock(nuint bytes, uint alignment)
+    {
+        nuint header = alignment < 8 ? 8u : alignment;
+        if (bytes > nuint.MaxValue - header) global::System.Environment.FailFast("Tsonic storage exhausted");
+        byte* block = (byte*)Allocation.Object(header + bytes, alignment);
+        *(byte**)block = block + header;
+        return new Owner { pointer = block };
+    }
+
     internal readonly ref T Data<T>() where T : unmanaged => ref *(T*)pointer;
 
     internal Owner Take()
