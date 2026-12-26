@@ -290,6 +290,14 @@ A loop over all declarations is not the only way to miss a late function. An old
 
 Tables with a row for each type are not in the list. Types are made at all times, also after all headers are there, so each of these tables has to grow already. The layout, the origins and the hook of a type are asked for when an instance needs it, for a text as for every other body.
 
+**Class constants declared before the first text**
+
+| Function | What |
+| --- | --- |
+| `Bindings.associate` | The uses of the original class constants determine which declarations need a class application. |
+
+A generated function adds no class constants. Check its new references when appending it. It has no implicit class application, even when a method provided the text. Pass a size as a static argument instead.
+
 **Runs again in every round**, over everything:
 
 | Function | What |
