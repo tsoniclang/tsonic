@@ -305,7 +305,10 @@ static class Probe {
         bool delivered = false;
         int owner = Environment.CurrentManagedThreadId;
         Loop.Run(() => {
-            Uncaught.Install(error => delivered = error.Message == "late" && owner == Environment.CurrentManagedThreadId);
+            var service = typeof(Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>);
+            var install = (Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>)Loop.Current.GetService(service)!;
+            install(() => {}, () => {}, _ => false,
+                error => delivered = error.Message == "late" && owner == Environment.CurrentManagedThreadId);
             var body = new Execution<int,PlainItems<int>>();
             var job = body.Attach(Task.FromException<int>(new Fault("late")));
             job.Background();
@@ -543,6 +546,46 @@ static class Probe {
             });
         } catch (ArgumentException) {}
         if (SynchronizationContext.Current != saved) throw new Exception("restore");
+    }
+}`);
+});
+
+test("program lifecycle reopens idle work, closes once and reports failures", () => {
+    run(tasks, `using System;
+using System.Threading;
+using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
+namespace Tsonic.Generated;
+static class Probe {
+    static Register Install => (Register)Loop.Current.GetService(typeof(Register))!;
+    static void Main() {
+        string trace = "";
+        int code = Loop.MainProgram(() => {
+            var loop = Loop.Current;
+            var token = (CancellationToken)loop.GetService(typeof(CancellationToken))!;
+            token.Register(() => trace += "c");
+            Install(() => {
+                trace += "b";
+                if (trace == "b") loop.Post(_ => trace += "w", null);
+            }, () => { trace += "e"; loop.Post(_ => trace += "x", null); }, _ => false, _ => false);
+            try { Install(() => {}, () => {}, _ => false, _ => false); throw new Exception(); }
+            catch (InvalidOperationException e) when (e.Message.Contains("already registered")) {}
+            Environment.ExitCode = 13;
+        });
+        if (trace != "bwbec" || code != 13) throw new Exception(trace);
+        Environment.ExitCode = 0;
+        trace = "";
+        Loop.Run(() => {
+            Install(() => trace += "b", () => trace += "e", _ => {trace += "u"; return true;},
+                _ => {trace += "r"; return false;});
+            Loop.Current.Reject(new Fault("rejected"));
+        });
+        if (trace != "rue") throw new Exception(trace);
+        if (Loop.MainProgram(() => { throw new Fault("no handler"); }) != 1) throw new Exception();
+        if (Loop.MainProgram(() => {
+            Install(() => {}, () => {}, _ => throw new Fault("handler"), _ => false);
+            throw new Fault("initial");
+        }) != 7) throw new Exception();
+        Environment.ExitCode = 0;
     }
 }`);
 });

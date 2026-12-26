@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Register = System.Action<System.Action, System.Action, System.Func<System.Exception,bool>, System.Func<System.Exception,bool>>;
 
 namespace Tsonic.Generated;
 
@@ -12,7 +13,98 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     private readonly CancellationToken end;
     private Loop() => end = ending.Token;
 
-    public object? GetService(Type serviceType) => serviceType == typeof(CancellationToken) ? end : null;
+    private Action? beforeExit;
+    private Action? exit;
+    private Func<Exception,bool>? uncaught;
+    private Func<Exception,bool>? rejection;
+    private bool failed;
+    private Exception? offered;
+    private bool exiting;
+
+    public object? GetService(Type serviceType)
+    {
+        if (serviceType == typeof(CancellationToken)) return end;
+        if (serviceType == typeof(Register)) return (Register)Install;
+        if (serviceType == typeof(Action<int>)) return (Action<int>)ExitNow;
+        return null;
+    }
+
+    private void Install(Action before, Action last, Func<Exception,bool> error, Func<Exception,bool> rejected)
+    {
+        if (current != this || exiting) throw new InvalidOperationException("Registration requires the live program thread");
+        if (exit != null) throw new InvalidOperationException("Program lifecycle handlers already registered");
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(last);
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(rejected);
+        (beforeExit, exit, uncaught, rejection) = (before, last, error, rejected);
+    }
+
+    private void ExitNow(int code)
+    {
+        if (current != this) throw new InvalidOperationException("Exit requires the program thread");
+        Environment.ExitCode = code;
+        try { NotifyExit(); }
+        finally { Environment.Exit(Environment.ExitCode); }
+    }
+
+    private void NotifyExit()
+    {
+        if (exiting) return;
+        exiting = true;
+        exit?.Invoke();
+    }
+
+    private sealed class HandlerFailure(Exception inner) : Exception(inner.Message, inner);
+
+    private bool Offer(Exception error, bool rejected)
+    {
+        try
+        {
+            if (rejected && rejection?.Invoke(error) == true) return true;
+            failed = true;
+            if (uncaught?.Invoke(error) == true) return true;
+            offered = error;
+            if (exit != null) Environment.ExitCode = 1;
+            return false;
+        }
+        catch (Exception problem) when (problem is not OutOfMemoryException)
+        {
+            Environment.ExitCode = 7;
+            throw new HandlerFailure(problem);
+        }
+    }
+
+    internal void Reject(Fault error)
+    {
+        if (!Offer(error, true)) throw error;
+    }
+
+    private void Drain(Action entry)
+    {
+        bool first = true, notified = false;
+        while (true)
+        {
+            try
+            {
+                if (first) { first = false; entry(); }
+                if (Events.Next(Background.Count != 0 || Publications.Count != 0,
+                    notified || failed || beforeExit == null))
+                {
+                    notified = false;
+                    continue;
+                }
+                if (notified || failed || beforeExit == null) return;
+                notified = true;
+                beforeExit();
+            }
+            catch (Exception e) when (e != offered && e is not (OutOfMemoryException or HandlerFailure))
+            {
+                if (!Offer(e, false)) throw;
+            }
+        }
+    }
+
     public override SynchronizationContext CreateCopy() => this;
     public override void OperationStarted() => Events.Start();
     public override void OperationCompleted() => Events.Complete();
@@ -45,15 +137,21 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         SetSynchronizationContext(loop);
         try
         {
-            entry();
-            while (loop.Events.Next(loop.Background.Count != 0 || loop.Publications.Count != 0)) { }
+            loop.Drain(entry);
         }
         finally
         {
             try
             {
-                loop.Events.EndAdmission();
-                try { loop.ending.Cancel(); }
+                try
+                {
+                    try { loop.NotifyExit(); }
+                    finally
+                    {
+                        loop.Events.EndAdmission();
+                        loop.ending.Cancel();
+                    }
+                }
                 finally
                 {
                     try { loop.CloseRemaining(); }
@@ -72,7 +170,9 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     internal static int MainProgram(Action entry)
     {
         try { Run(entry); return Environment.ExitCode; }
+        catch (HandlerFailure error) { Console.Error.WriteLine(error.Message); return 7; }
         catch (Fault error) { Uncaught.Print(error); return 1; }
+        catch (Exception error) when (error is not OutOfMemoryException) { Console.Error.WriteLine(error.Message); return 1; }
     }
 
     internal void Join(Flow main)

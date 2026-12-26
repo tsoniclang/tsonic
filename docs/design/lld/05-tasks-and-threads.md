@@ -282,3 +282,16 @@ the provider until delivery or cancellation as specified in
 A hosted entry that completes normally returns Environment.ExitCode after
 the loop ends, matching an ordinary void Main. An uncaught program failure
 exits with status 1. Worker providers own parent-channel termination.
+
+### Program lifetime notifications
+
+One installation per live loop supplies beforeExit, exit, uncaught
+exception and unhandled rejection functions. Reject a second installation.
+On idle, call beforeExit and drain any admitted work. Repeat only if work
+ran. Seal the queue under its lock at final idle. Skip beforeExit after
+an uncaught exception or direct exit. Offer an abandoned task failure
+first to the rejection handler and then, if declined, to the exception
+handler. An unhandled error gives status 1. A failing handler gives 7.
+Invoke exit once synchronously before cancellation. Queued provider
+posts cannot execute after cancellation. Direct exit calls exit once
+and terminates immediately, including when called recursively.

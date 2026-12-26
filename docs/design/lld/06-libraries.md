@@ -460,3 +460,10 @@ a wrong arm before calling the body. Reject recursive projections,
 reference identity, custom cleanup, loans inside records, fields without
 a legal property name, separate large storage and indistinguishable arms
 with CSHARP_EXPORT. Internal roots need none of these conversions.
+
+On the installed context IServiceProvider exposes the delegate
+`Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>`.
+Register the four functions in the order in LLD 05. Returning true
+claims the failure. Read Environment.ExitCode for the current status.
+Obtain `Action<int>` for immediate exit. Both operations belong to the
+program thread and the registration ends with that loop.

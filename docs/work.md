@@ -437,3 +437,7 @@ The remaining twelve callable projections produced nine SDK passes,
 two nested list calls waiting on turn and a CSHARP_EXPORT refusal for a
 mutable list whose elements have a language cleanup hook. The managed
 record, mutable export and nullable task probes passed together (3/3).
+
+Three SDK dispatcher probes passed, including the lifecycle service,
+duplicate registration, rejection fallback, handler failure status 7,
+unhandled status 1, idle reentry, cancellation order and late posts.

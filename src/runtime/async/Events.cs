@@ -48,7 +48,7 @@ internal sealed class Events
         }
     }
 
-    internal bool Next(bool required = true)
+    internal bool Next(bool required = true, bool seal = false)
     {
         Action resume;
         lock (ready)
@@ -57,7 +57,7 @@ internal sealed class Events
             {
                 if (!required && operations == 0)
                 {
-                    ending = true;
+                    if (seal) ending = true;
                     return false;
                 }
                 Monitor.Wait(ready);

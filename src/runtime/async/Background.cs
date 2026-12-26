@@ -11,7 +11,7 @@ internal static class Background
         {
             if (!loop.Background.Contains(work)) return;
             try { work.Finish(); }
-            catch (Fault error) { Uncaught.Report(error); }
+            catch (Fault error) { loop.Reject(error); }
             finally { loop.Background.Remove(work); }
         });
     }
