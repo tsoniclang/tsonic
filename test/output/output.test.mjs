@@ -9,7 +9,7 @@ function emit(text, application = false, testBuild = false) {
     const checked = api.checkSource(source);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
-    api.testMode(options, testBuild);
+    options.test = testBuild;
     if (!application) api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
     return api.emitRust(checked.program, options);
 }

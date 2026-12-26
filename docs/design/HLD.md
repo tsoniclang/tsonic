@@ -206,7 +206,7 @@ recognize a package by name or duplicate its checked operations.
   alignment or an unavailable C symbol with `RUST_ATTRIBUTE`.
 - [Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md)
   uses `Bound.check(test)` for each subscript. The shared command supplies
-  `--test`. Raw library addresses and unchecked vector ranges have separate conditions.
+  `--test` through `options.test`. Raw library addresses and unchecked vector ranges have separate conditions.
 - [SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
   and [storage](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
   use native files under the package's ordinary contracts. A `requires`

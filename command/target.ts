@@ -11,7 +11,7 @@ import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { Installed, Target } from "@command/target";
 import { join } from "node:path";
-import { createOptions, emitRust, selectEntry, testMode } from "../src/index";
+import { createOptions, emitRust, selectEntry } from "../src/index";
 import { RustProject } from "../src/project/emission";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
@@ -47,7 +47,7 @@ export class Rust implements Target {
 
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
-        testMode(options, plan.test);
+        options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);
         output.uses(join(plan.folder, "Cargo.toml"));
         output.uses(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));

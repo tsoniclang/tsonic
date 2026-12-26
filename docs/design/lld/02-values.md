@@ -364,7 +364,7 @@ aligned alias layouts are still missing. General imported macros with typed
 arguments still require descriptor support.
 
 Use [Bound.check(test)](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md)
-with the command's `--test` value. Keep each index expression once.
+with `options.test`, copied directly from `plan.test` by the command. Keep each index expression once.
 [SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
 loadAt and storeAt and [pointer operations](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
 remain unchecked under that flag. Staged adapters need Rust package entries
