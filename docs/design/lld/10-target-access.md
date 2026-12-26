@@ -1,0 +1,103 @@
+# 10. Access, attributes, CPU vectors and memory
+
+The four additions belong to this release. They depend on shared specification,
+Core and reader changes. Until the shared contract is present, existing safe
+operations retain their checks. Unsupported new operations stop at selection
+with `CSHARP_UNSUPPORTED`. Never recognize one by spelling or file name.
+The C# compiler consumes the same closed rows in every application and provider.
+
+## 1. A single access
+
+`unsafe(() => values[i])` and `unsafe(() => values[i] = x)` apply only to the
+designated list, fixed array, slice or device buffer access. For a test build
+the shared compiler retains its check. In an ordinary build consume the checked
+access plan. Emit the Core bound operation if present, then the existing raw
+element projection with the evaluated index. A proven projection and an
+explicitly unchecked one can use the same address. Neither licenses removing
+another check, including those in `i` and `x`. No closure allocation, reordering
+of arguments, spare read or wrapping of a whole expression in C# `unchecked`.
+The shared shader component owns device instructions. An unchecked host
+access grants no additional mapping, synchronization or device rights.
+
+For `unsafe(() => a[b[i]] = c[j])` verify that the outer check alone differs
+between builds. Exercise offsets in a slice, a nontrivial element replacement,
+empty input in test mode, failure of the index and failure before the write.
+Never execute an invalid unchecked address in a release comparison.
+
+## 2. Declaration metadata
+
+`decorate(silu, inline)` and
+`decorate(User, Table("users"), { name: Column("user_name") })` immediately
+follow their declaration in the same file. Shared binding consumes the
+statement and associates each member by identity. The closed program contains
+no call to `decorate`. Only `@reference`, `@drop` and `@finish` use `@`.
+There are no per-loop hints.
+
+| Requested effect | C# output and limit |
+| --- | --- |
+| `inline` | Emit `MethodImpl(MethodImplOptions.AggressiveInlining)` on the designated method. It requests inlining. The optimizer controls actual substitution. |
+| `deprecated` | Keep shared use diagnostics. Encode supported obsolescence metadata on the exposed declaration. Avoid generating obsolete internal helper calls. |
+| `align` | Check the required power of two, stride, offsets and every placement. Use matching aligned allocation and free for native backing. Packing alone cannot guarantee alignment. Refuse placements without a proof. |
+| `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. A renamed managed method does not create a native symbol. |
+| Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
+
+The C# reader contract proposed to the handbook owner includes assembly
+and declaring type, constructor signature, attribute destinations, multiplicity,
+writable named arguments and their types. Resolve through provider references.
+Use the shared typed constant arguments and emit fully qualified C# metadata,
+escaping literals and disambiguating overloads with their declared types.
+Never instantiate an attribute during translation, load user code or match a
+short name. Preserve demand through trimming for the explicitly exposed
+declaration. Check type and field attributes in assembly metadata, conflicting
+applications, repeated closed generic instantiations, foreign libraries,
+unrepresentable placements and absence of runtime decoration calls.
+
+## 3. CPU vectors
+
+Use the one shared vector type, lane count, element type and ordinary operation
+identities. Reuse `gpu:core` names where semantics coincide. Select a fixed
+`System.Runtime.Intrinsics` representation when width, lane order and operation
+match. Keep a stable layout across machines. A machine-dependent width cannot
+be a public layout. For wider shapes compose fixed pieces or individual lanes
+if the shared operation admits an exact implementation. Special instructions
+require the corresponding provider and the specified feature contract.
+
+Evaluate arguments once. Preserve masks, signedness, NaNs, negative zero,
+rounding and the specified reduction order. Never fuse separate operations.
+A full-width load may touch exactly the verified range. Lower a tail without
+touching additional lanes. Respect alignment, aliasing and fault order.
+Compare identical bit patterns with a scalar oracle where exact, plus the
+specified tolerance where allowed. Include the first and last lane, partial
+tails, nonaligned starts, unavailable features, ARM64 and x64. CPU vectors
+create no shader entry or device obligation.
+
+## 4. Explicit memory
+
+Unfilled storage, raw pointers and allocator selection each require the
+shared `unsafe` permission for that operation. Use the shared element,
+extent, initialized range, lifetime and allocator contract. Keep ordinary
+owners zero-initialized. Never read, copy, expose or destroy an uninitialized
+slot as a Tsonic value. On partial failure unwind only the initialized values
+in shared order. Use the requested allocation mode for payload bytes, retaining
+initialized control data separately. Check count and byte multiplication before
+allocation. Exhausted storage, including a count beyond uint32, ends the program.
+
+Use typed unmanaged access where the layout permits it. Preserve the base,
+stride and required alignment of a pointer. Carry the allocating provider and
+context with the backing through transfer and growth. Release with the same
+provider, original size and alignment after element cleanup. A loan cannot
+become an allocator owner. No raw managed interior address can outlive its pin.
+No change to the default allocator or source ownership follows from a pointer
+operation. Exercise empty blocks, alignment, failure partway through filling,
+move and grow, exact allocator pairing and cleanup on failure.
+
+## 5. Integration and evidence
+
+Freeze the existing code revision and available results before these changes.
+Keep the shared owners responsible for language rules and the reader responsible
+for library metadata. Add target selection, tree items and printer support with
+each shared row, plus paired handwritten cases and handbook examples. Use the
+cost gate in [part 8](08-tests.md). The first round waits for all four subjects
+and the existing synchronous work. Compare changed cases against that baseline.
+Host program checks do not substitute for the device evidence in
+[part 9](09-kernels.md).

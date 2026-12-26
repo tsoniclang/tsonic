@@ -42,8 +42,13 @@ A refusal is temporary. A successful source check does not close a row.
 | 5 | External function values, owned captures with user hooks, managed captures and throwing environments | 5 |
 | 5 | Interface payloads with release actions, consuming receivers, returned interface loans, slice deliveries and implicit iteration | 5 |
 | 5 | Shared and mutex payloads beyond scalars and text, including failing destruction | 5 |
+| 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
+| 2 | `decorate` output and library attribute metadata from the reader | 2 with reader integration before the first round |
+| 3 | Unfilled storage, pointers and allocator pairing | 3 |
+| 4 | Single unchecked access and checked test mode | 4 with device evidence in 11 |
 
-The first test round includes the paired cost suite in part 8 and covers closed cases in slices 1–5. Report an unfinished cost case as blocked, with the compiler diagnostic. Its gate is all
+Freeze current results first. Follow [part 10](design/lld/10-target-access.md)
+as shared contracts arrive. The first test round includes the paired cost suite in part 8 and covers closed cases in slices 1–5. Report an unfinished cost case as blocked, with the compiler diagnostic. Its gate is all
 items due by slice 5. Native providers, platform exports and suspension
 are tested with their owning later slices. Small inline array placement
 is a performance choice subject to measurements after semantic coverage.

@@ -11,8 +11,7 @@ the SDK project.
 
 The target takes a closed Tsonic program and produces C# source for .NET 11. The SDK builds a library for a C# caller or publishes
 a native application. The repository contains a design and [handwritten
-trials](measurements.md). It has no working backend or released compiler
-package. Implementation has started.
+trials](measurements.md). The backend is partially implemented. No release package or application test round has been verified.
 
 Tsonic owns native storage for lists, immutable texts, objects and capture
 environments. There is one representation for a closed type.
@@ -81,9 +80,15 @@ generated code in a single project. Only the user owns project files.
   checks, features and reached device bodies. The same body can have both
   CPU and device uses. Only the device instance records a fault and keeps
   running. A native link supplies its platform representation.
-* `unsafe` acknowledges one stated precondition at a call. It does not
-  waive type, ownership, bounds or thread rules. An `unsafe` C# block is
-  an implementation detail with an independent address and lifetime proof.
+* [Part 10](lld/10-target-access.md) covers a single unchecked access,
+  declaration metadata, CPU vectors and explicit memory. Shared decisions
+  distinguish an unchecked access from a checked one. Test builds retain the
+  check. Ownership, lifetime and thread requirements remain in force.
+  A C# `unsafe` block only enables the target implementation.
+* `decorate` carries compile-time metadata for a declaration and its members.
+  Readers supply library attributes. CPU vectors use closed fixed layouts.
+  Unfilled storage, pointers and custom allocators need the corresponding
+  shared permission. All four additions are planned for this release.
 
 ## 4. Native forms and necessary differences
 
