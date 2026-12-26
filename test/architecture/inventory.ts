@@ -5,6 +5,21 @@ export const host = [
 ];
 // Compiled by itself, before the compiler has a platform. No other source imports it.
 export const standalone = ["platform/catalog.ts"];
+export const wgsl = [
+    "wgsl/body.ts",
+    "wgsl/faults.ts",
+    "wgsl/index.ts",
+    "wgsl/layout.ts",
+    "wgsl/memory.ts",
+    "wgsl/numbers.ts",
+    "wgsl/print.ts",
+    "wgsl/profile.ts",
+    "wgsl/selection.ts",
+    "wgsl/tree.ts",
+    "wgsl/types.ts",
+    "wgsl/validate.ts",
+    "wgsl/values.ts",
+];
 export const portable = [
     "index.ts",
     "base/identity/arena.ts", "base/order/circles.ts", "base/text/digits.ts", "base/order/graph.ts", "base/identity/list.ts", "base/identity/sets.ts", "base/identity/id.ts",
@@ -130,6 +145,7 @@ const layers = new Map<string, string[]>([
     ["evaluate", ["platform", "base", "patterns", "syntax", "names", "types", "core", "evaluate"]],
     ["verify", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "core", "flow", "verify"]],
     ["instances", ["platform", "base", "source", "types", "core", "flow", "diagnostics", "instances"]],
+    ["wgsl", ["platform", "base", "core", "program", "types", "syntax", "wgsl"]],
     ["program", ["platform", "base", "source", "syntax", "names", "types", "signatures", "typing", "core", "lowering", "verify", "instances", "evaluate", "diagnostics", "program"]],
     ["public", ["platform", "base", "source", "diagnostics", "program", "project", "public"]],
     ["index.ts", ["platform", "source", "diagnostics", "program", "project", "public"]],

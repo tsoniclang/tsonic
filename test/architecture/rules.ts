@@ -182,7 +182,7 @@ function checkWalk(file: string, node: ts.PropertyAccessExpression): void {
 
 // The files that this one imports. It throws at the first thing that breaks a rule.
 export function inspect(rules: Rules, file: string, source: string): string[] {
-    const reader = rules.folders.includes("emit") || /^program\/(targets|rows|loans|reads)\//.test(file);
+    const reader = file.startsWith("wgsl/") || rules.folders.includes("emit") || /^program\/(targets|rows|loans|reads)\//.test(file);
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, reader, ts.ScriptKind.TS);
     const dependencies: string[] = [];
     const labels = new Set<string>();

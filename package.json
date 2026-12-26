@@ -18,6 +18,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./wgsl": "./bootstrap/sources.mjs",
     "./build": "./bootstrap/build.mjs"
   },
   "scripts": {

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 // Paths are relative to the supplied src directory. Every body is a library root.
 export const sources = [
     "index.ts",
@@ -105,3 +107,48 @@ export const sources = [
     "verify/places/supply.ts", "verify/state/supports.ts", "verify/releases/suspension.ts", "verify/obligations/threads.ts", "verify/obligations/unfinished.ts",
     "verify/places/uses.ts", "verify/checks/verify.ts", "verify/effects/waiting.ts", "verify/checks/ways.ts",
 ];
+
+// Added only to a backend which opts in. The frontend root list stays unchanged.
+export const wgsl = [
+    "wgsl/body.ts",
+    "wgsl/faults.ts",
+    "wgsl/index.ts",
+    "wgsl/layout.ts",
+    "wgsl/memory.ts",
+    "wgsl/numbers.ts",
+    "wgsl/print.ts",
+    "wgsl/profile.ts",
+    "wgsl/selection.ts",
+    "wgsl/tree.ts",
+    "wgsl/types.ts",
+    "wgsl/validate.ts",
+    "wgsl/values.ts",
+];
+
+// Add the component beside src/ in the target package. Its imports of the compiler
+// must refer to the same Program and Id declarations as the rest of that target.
+export async function wgslSources(add, map) {
+    const imports = new Set();
+    for (const path of wgsl) {
+        const text = await readFile(new URL("../src/" + path, import.meta.url), "utf8");
+        const source = text.replace(/ from "\.\.\/([a-z0-9/-]+)\.js";/g, (_, name) => {
+            imports.add(name);
+            return ' from "@' + name + '";';
+        });
+        add(path, Buffer.from(source), null);
+    }
+    for (const name of [...imports].sort()) map("@" + name, name + ".ts");
+}
+
+export function withWgsl(inputs) {
+    return { ...inputs, async extend(add, map) {
+        const mapped = new Map();
+        function remember(name, path) {
+            if (mapped.has(name) && mapped.get(name) !== path) throw Error("Conflicting compiler import " + name);
+            mapped.set(name, path);
+        }
+        await inputs.extend(add, remember);
+        await wgslSources(add, remember);
+        for (const [name, path] of mapped) map(name, path);
+    } };
+}

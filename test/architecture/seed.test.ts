@@ -4,9 +4,9 @@ import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import { checkBoundaries, checkImport, checkMap } from "./modules.ts";
-import { allowed, host, portable, standalone } from "./inventory.ts";
+import { allowed, host, portable, standalone, wgsl } from "./inventory.ts";
 
-const inputs = new Set([...portable, ...host]);
+const inputs = new Set([...portable, ...wgsl, ...host]);
 
 function dependencies(file: string, source: string): Map<string, boolean> {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
@@ -89,8 +89,8 @@ test("the driver supplies every portable body and host declaration in root order
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
-    assert.equal(inputs.size, portable.length + host.length);
-    assert.deepEqual(files.sort(), [...portable, ...standalone].sort());
+    assert.equal(inputs.size, portable.length + wgsl.length + host.length);
+    assert.deepEqual(files.sort(), [...portable, ...standalone, ...wgsl].sort());
     for (const file of standalone) assert.equal(dependencies(file, readFileSync(join("src", file), "utf8")).size, 0, file);
     const project = await frontend();
     assert.deepEqual(project.spec.roots, [...portable, ...host]);
@@ -135,6 +135,7 @@ test("all static imports obey decision ownership and runtime imports are acyclic
     for (const file of (await frontend()).files) {
         graph.set(file.path, importsOf(file.path, new TextDecoder().decode(file.bytes)));
     }
+    for (const file of wgsl) graph.set(file, importsOf(file, readFileSync(join("src", file), "utf8")));
     checkCycles(graph);
     assert.throws(() => checkCycles(new Map([["a", ["b"]], ["b", ["a"]]])), /Runtime cycle/);
     for (const [file, specifier] of [

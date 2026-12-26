@@ -30,6 +30,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
 | 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
 | 25 | kernels and device instances | [25-kernels.md](25-kernels.md) | in progress |
+| 26 | optional WGSL translation for C# and Rust | [26-wgsl.md](26-wgsl.md) | in progress |
 | | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) | built |
 | | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | built |
 
@@ -123,6 +124,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | program/assembly | Produces the closed program after all required bodies have been checked | applications evaluation projection rows search templates | compile | device functions kernels rounds | 02 23 | program/entry |
 | project | Collects project inputs, descriptions and source requests before checking | — | check input-data project wanted | collection descriptions input places | 01 02 13 14 | project |
 | public | Projects internal results into public interface rows | — | check diagnostic issue limit program wanted | — | 11 | public |
+| wgsl | Translates closed device entries for WGSL providers | — | index layout memory profile selection tree print faults | body numbers types validate values | 26 | wgsl |
 | . | Exposes the entry functions of the compiler to its host | — | index | — | 11 | public |
 
 ## Contents of a file

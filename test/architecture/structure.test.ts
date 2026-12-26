@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkFolders } from "./modules.ts";
-import { portable } from "./inventory.ts";
+import { portable, wgsl } from "./inventory.ts";
 import * as rules from "./rules.ts";
 import { frontend } from "./structure.ts";
 
@@ -13,6 +13,8 @@ test("front end layers own their data and depend only on earlier stages", () => 
     const files = new Map<string, string>();
     for (const path of portable) files.set(path, readFileSync("src/" + path, "utf8"));
     checkStructure(files);
+    for (const path of wgsl) files.set(path, readFileSync("src/" + path, "utf8"));
+    rules.checkStructure({ ...frontend, folders: [...frontend.folders, "wgsl"] }, files);
 });
 
 test("readers of a verified body choose reached operations or all positions explicitly", () => {
