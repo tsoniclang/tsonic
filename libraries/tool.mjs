@@ -216,22 +216,22 @@ function inspect(folder, alias, compiler, target) {
     return { text, files: before.files, identity: pkg.id + "#" + before.key, crate: [pkg.name, pkg.version, before.checksum] };
 }
 
-function toolchain(folder, compiler, name) {
+function toolchain(folder, compiler, name, target) {
     const host = /^host: (.+)$/m.exec(compiler)[1];
     const release = /^release: (.+)$/m.exec(compiler)[1];
     const home = join(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"), "toolchains");
     const candidates = [join(home, release + "-" + host), join(home, "stable-" + host)];
     if (process.env.RUSTDOC) candidates.unshift(dirname(dirname(realpathSync(process.env.RUSTDOC))));
-    let root;
     for (const path of candidates) {
         const exe = join(path, "bin/rustdoc");
         if (!existsSync(exe) || run(folder, exe, ["-vV"]) !== compiler) continue;
-        root ??= path;
         const file = join(path, "share/doc/rust/json", name + ".json");
         const source = join(path, "lib/rustlib/src/rust/library");
-        if (existsSync(file) || existsSync(join(source, name, "src/lib.rs"))) return { root, host, file, source };
+        if ((target === host && existsSync(file)) || existsSync(join(source, name, "src/lib.rs"))) {
+            return { root: path, host, file, source };
+        }
     }
-    throw Error("Reading " + name + " needs matching rust-src or rust-docs-json");
+    throw Error("Reading " + name + " needs matching rust-src or host rust-docs-json. For rustup run rustup component add rust-src");
 }
 
 function standardInputs(source, root, target, compiler, name) {
@@ -248,7 +248,7 @@ function standardInputs(source, root, target, compiler, name) {
 }
 
 function standard(folder, name, compiler, target) {
-    const { root, host, file, source } = toolchain(folder, compiler, name);
+    const { root, host, file, source } = toolchain(folder, compiler, name, target);
     if (target === host && existsSync(file)) {
         const text = readFileSync(file, "utf8");
         return { identity: name + "#" + digest(compiler + target + text), files: [file], text };
@@ -289,16 +289,17 @@ function flatten(data) {
 }
 
 export function documentation(folder, alias) {
+    const read = ["std", "alloc", "core"].includes(alias) ? standard : inspect;
     try {
         const compiler = run(folder, "rustdoc", ["-vV"]);
         const target = process.env.CARGO_BUILD_TARGET ?? /^host: (.+)$/m.exec(compiler)?.[1];
         if (!target || !/^[a-zA-Z0-9_.-]+$/.test(target)) throw Error("Expected a Rust target triple");
-        const read = ["std", "alloc", "core"].includes(alias) ? standard : inspect;
         const doc = read(realpathSync(folder), alias, compiler, target);
         if (read === standard) doc.crate = [alias, /^release: (.+)$/m.exec(compiler)?.[1] ?? "", digest(doc.text)];
         return result(doc);
     } catch (error) {
-        return [String(error.stderr || error.message) + "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies."];
+        const message = String(error.stderr || error.message);
+        return [read === standard ? message : message + "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies."];
     }
 }
 

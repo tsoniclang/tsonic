@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -421,7 +421,7 @@ rust-version.workspace=true
 tsonic_runtime.workspace=true`;
     const local = join(folder, "Cargo.toml");
     writeFileSync(local, child);
-    const expected = ["", "2024", "1.98.1", "tsonic_runtime", version(), file];
+    const expected = ["", "2024", "1.98.1", "tsonic_runtime", version(), realpathSync(file)];
     assert.deepEqual(manifest(folder), expected);
     writeFileSync(local, child.replace("[package]", '[package]\nworkspace="../.."'));
     assert.deepEqual(manifest(folder), expected);

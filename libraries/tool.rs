@@ -461,7 +461,7 @@ fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked
         if (host == triple && root.join(format!("share/doc/rust/json/{name}.json")).exists()) ||
             root.join(format!("lib/rustlib/src/rust/library/{name}/src/lib.rs")).exists() { return Ok(root); }
     }
-    Err(format!("Reading {name} needs matching rust-src or rust-docs-json").into())
+    Err(format!("Reading {name} needs matching rust-src or host rust-docs-json. For rustup run rustup component add rust-src").into())
 }
 
 fn standard_inputs(root: &Path, compiler: &str, triple: &str, name: &str) -> Checked<(Sources, String)> {
@@ -510,16 +510,18 @@ fn standard(folder: &Path, name: &str, compiler: &str, triple: &str) -> Checked<
 }
 
 pub fn documentation(folder: &str, alias: &str) -> Rows {
+    let builtin = matches!(alias, "std" | "alloc" | "core");
     let read = || -> Checked<Rows> {
         let root = fs::canonicalize(folder)?;
         let compiler = run(&root, "rustdoc", &["-vV"], false)?;
         let triple = target(&compiler)?;
-        match alias {
-            "std" | "alloc" | "core" => standard(&root, alias, &compiler, &triple),
-            _ => inspect(&root, alias, &compiler, &triple),
-        }
+        if builtin { standard(&root, alias, &compiler, &triple) }
+        else { inspect(&root, alias, &compiler, &triple) }
     };
-    read().unwrap_or_else(|err| vec![text(format!("{err}\nCheck Cargo.toml and run cargo fetch for missing locked dependencies."))])
+    read().unwrap_or_else(|err| {
+        let hint = if builtin { "" } else { "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies." };
+        vec![text(format!("{err}{hint}"))]
+    })
 }
 
 #[cfg(test)]

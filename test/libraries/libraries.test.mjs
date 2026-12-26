@@ -249,13 +249,20 @@ function checkClass(reader: Reader, item: Item): void {
 function checkMarkers(reader: mut<Reader>): void {
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
-    if (core.items.count !== 2) { throw new Error("core attributes"); }
+    if (!core.error.isEmpty) { throw new Error(core.error); }
+    let names = new Set<string>();
     for (const entry of core.items) {
+        names.add(entry.name);
         const marker = reader.marker(entry.id);
         if (marker === null || marker.path !== entry.name) { throw new Error("attribute identity"); }
     }
+    for (const name of attributes) {
+        if (!names.has(name)) { throw new Error("missing core attribute " + name); }
+    }
+    if (core.items.count !== attributes.count) { throw new Error("unexpected core attributes"); }
     const derived: string[] = ["Debug"];
     const format = reader.select(".", "core::fmt", derived);
+    if (!format.error.isEmpty) { throw new Error(format.error); }
     if (format.items.count !== 1) { throw new Error("derive export"); }
     const debug = reader.marker(format.items[0].id);
     if (debug === null || !debug.derive || debug.path !== "core::fmt::Debug") { throw new Error("derive path"); }
@@ -354,4 +361,31 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
     writeFileSync(join(folder, "other/Cargo.toml"), '[package]\nname="other"\nversion="1.0.0"\n');
     assert.deepEqual(dependency(link, join(folder, "other")),
         ["Add a distinct direct dependency using cargo add --path 'other'"]);
+});
+
+test("standard imports diagnose missing sources and use the matching installation as a unit", () => {
+    const folder = mkdtempSync(join(tmpdir(), "rust toolchains "));
+    const bare = join(folder, "bare");
+    const installed = join(folder, "toolchains/stable-test-host");
+    const bin = join(bare, "bin");
+    const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
+    const env = { ...process.env, PATH: bin + ":" + process.env.PATH, RUSTUP_HOME: folder,
+        RUSTDOC: join(bin, "rustdoc"), CARGO_BUILD_TARGET: "test-host" };
+    const read = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
+        'import { documentation } from ' + JSON.stringify(tool) + ';console.log(JSON.stringify(documentation(".", "core")));'
+    ], { cwd: folder, env, encoding: "utf8" }));
+    const version = '#!/bin/sh\nif [ "$1" = -vV ]; then echo "release: 1.98.1"; echo "host: test-host"; exit 0; fi\n';
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(env.RUSTDOC, version + "exit 1\n", { mode: 0o755 });
+    const [error] = read();
+    assert.match(error, /Reading core needs matching rust-src.*rustup component add rust-src/);
+    assert.doesNotMatch(error, /cargo fetch/);
+    const source = join(installed, "lib/rustlib/src/rust/library/core/src");
+    mkdirSync(source, { recursive: true });
+    mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
+    mkdirSync(join(installed, "bin"));
+    writeFileSync(join(source, "lib.rs"), "");
+    writeFileSync(join(installed, "bin/rustdoc"), version +
+        'for out do :; done\necho "{}" > "$out/core.json"\n', { mode: 0o755 });
+    assert.equal(read()[0], "");
 });
