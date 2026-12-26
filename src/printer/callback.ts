@@ -12,6 +12,12 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
     let releases: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
+        const tag = row.optionalTexts.get(i);
+        if (tag !== null) {
+            signature.add(`string? a${i}`);
+            values.add(`a${i} == null ? default(UnionLoan) : UnionLoan.Of(${tag}U, in t${i})`);
+            continue;
+        }
         signature.add(`${managed(input.type.keyword)} a${i}`);
         values.add(input.mode + (input.type.keyword === "Text" ? `t${i}` : `a${i}`));
     }
@@ -20,9 +26,11 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
     lines.add("            try {");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
-        if (input.type.keyword !== "Text") continue;
-        lines.add(`                var t${i} = Text.Import(a${i});`);
-        if (input.mode !== "") {
+        const optional = row.optionalTexts.has(i);
+        if (input.type.keyword !== "Text" && !optional) continue;
+        const prefix = optional ? `a${i} == null ? default : ` : "";
+        lines.add(`                var t${i} = ${prefix}Text.Import(a${i});`);
+        if (optional || input.mode !== "") {
             lines.add("                try {");
             releases.add(`                } finally { t${i}.End(); }`);
         }

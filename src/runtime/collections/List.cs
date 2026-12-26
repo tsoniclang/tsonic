@@ -13,6 +13,34 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
     internal static ListBlock<T, Policy> Create(uint size) =>
         new() { data = Allocation.Create<T>(size), count = size, capacity = size };
 
+    internal static ListBlock<T, Policy> ImportOwners<U>(U[] source, Func<U, T> adopt) where U : IDisposable
+    {
+        var result = Create((uint)source.Length);
+        int next = 0;
+        try
+        {
+            while (next < source.Length)
+            {
+                int index = next++;
+                ArgumentNullException.ThrowIfNull(source[index]);
+                result.data[index] = adopt(source[index]);
+            }
+            return result.Take();
+        }
+        finally
+        {
+            try { result.End(); }
+            finally
+            {
+                Exception? last = null;
+                for (int i = source.Length - 1; i >= next; --i)
+                    try { source[i]?.Dispose(); }
+                    catch (Exception error) when (error is not OutOfMemoryException) { last = error; }
+                if (last != null) throw last;
+            }
+        }
+    }
+
     internal static ListBlock<T, Policy> Adopt((nint Address, uint Count) input, uint? extent = null)
         => Receive(input, extent, false);
 

@@ -20,6 +20,7 @@ export class Dispatch {
     receivers: Receiver[];
     readonly id: uint32;
     readonly result: Type;
+    optionalTexts: Map<uint32, uint32>;
     inputs: Variable[];
     targets: uint32[];
     adapters: uint32[];
@@ -31,6 +32,7 @@ export class Dispatch {
         this.receivers = [];
         this.id = id;
         this.result = result;
+        this.optionalTexts = new Map<uint32, uint32>();
         this.inputs = [];
         this.targets = [];
         this.adapters = [];

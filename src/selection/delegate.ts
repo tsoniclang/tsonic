@@ -1,3 +1,4 @@
+import { optionalText } from "../layout/union.js";
 import { fieldAt, ownStruct } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
 import type { ParameterRule, InputRules } from "@source/external";
@@ -31,6 +32,10 @@ export function delegateName(program: Program, id: TypeId): string | null {
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
         const input = program.types.input(id, i);
+        if (input.access.read() && optionalText(program, input.type) !== null) {
+            args.add("string?");
+            continue;
+        }
         const part = transport(program, input.type);
         if (part === null || input.access.mutable() || part.keyword === "void") return null;
         args.add(spelling(part));

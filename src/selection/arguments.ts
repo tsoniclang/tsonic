@@ -178,12 +178,19 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
         fixed.extent = count;
         return fixed;
     }
+    if (program.types.kind(id).same(kindList) && platformOwner(program, program.types.argument(id, 0))) {
+        const type = layout.select(program, id);
+        if (type === null || !access.owned()) return null;
+        let result = new Transport(type, foreignType(), 0, "System.IDisposable[]");
+        result.conversion = "Owners";
+        return result;
+    }
     if (!program.types.kind(id).same(kindTask)) return passage(program, layout, id, access);
     const inner = program.types.argument(id, 0);
-    if (program.types.kind(inner).same(kindTask) || platformOwner(program, inner)) return null;
+    if (program.types.kind(inner).same(kindTask)) return null;
     const data = outcome(program, layout, inner, access);
     const job = layout.select(program, id);
-    if (data === null || job === null || data.type.view || data.conversion === "Enumerator") return null;
+    if (data === null || job === null || data.type.view || data.conversion === "Owners" || data.conversion === "Enumerator") return null;
     const suffix = data.type.keyword === "void" ? "" : "\u00601<" + data.native + ">";
     let result = new Transport(job, data.type, data.armIndex, "System.Threading.Tasks.Task" + suffix);
     result.conversion = data.conversion;

@@ -581,3 +581,13 @@ denotes a constructor. The overload index comes from the complete source
 family and can identify a refusal. C# methods retain their common name.
 Select the member by the closed argument types and passing modes. Never
 renumber the family from reached applications or parse an opaque rules id.
+
+### Owner delivery and optional callback arguments
+
+A managed task carrying an owner keeps its disposal obligation until the
+dispatcher adopts the result. A detached recipient disposes a late result
+once. Adoption errors clean up the native value. A returned CLR array of
+owners transfers each element into the checked list policy. On failure
+release the imported prefix and dispose the unclaimed suffix. A nullable
+string callback argument uses a nullable CLR string. Keep its imported
+text alive through invocation and pass the checked tag or the absent loan.

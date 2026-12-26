@@ -45,7 +45,8 @@ export function returned(output: Transport, call: string): string {
         value.conversion = output.conversion;
         value.extent = output.extent;
         const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x") + ", ";
-        return `${output.type.keyword}.Import(${call}, ${convert}true)`;
+        const dispose = part.keyword === "Foreign" ? ", static x => x?.Dispose()" : "";
+        return `${output.type.keyword}.Import(${call}, ${convert}true${dispose})`;
     }
     if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
         const count = output.extent;
@@ -56,6 +57,7 @@ export function returned(output: Transport, call: string): string {
     if (output.type.emptyArray && output.conversion === "TextArrays") return `TextArrays.Empty(${call})`;
     if (!output.type.inlineStorage.isEmpty && output.conversion === "TextArrays") return `TextArrays.FixedImport<${output.type.inlineStorage}>(${call})`;
     if (!output.type.inlineStorage.isEmpty) return `${output.type.keyword}.Import(${call})`;
+    if (output.conversion === "Owners") return `${output.type.keyword}.ImportOwners(${call}, static x => Foreign.Create(x))`;
     if (output.type.block) {
         const extent = output.extent;
         const count = extent === null ? "" : `, ${extent}U`;

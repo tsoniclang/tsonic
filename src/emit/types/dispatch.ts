@@ -1,4 +1,5 @@
 import { resultType } from "../../layout/loan.js";
+import { optionalText } from "../../layout/union.js";
 import { delivery } from "./interface.js";
 import type { Alternatives } from "../../layout/view.js";
 import { Id } from "@base/identity/id";
@@ -24,6 +25,8 @@ function signature(program: Program, layout: mut<Layout>, index: uint32): Dispat
         const input = program.types.input(type, i);
         const field = layout.select(program, input.type);
         if (field === null) return null;
+        const tag = optionalText(program, input.type);
+        if (tag !== null && input.access.read()) row.optionalTexts.set(i, tag);
         row.inputs.add(parameter(field, input.access, 0));
     }
     return move(row);
