@@ -41,10 +41,14 @@ panic = "abort"
     return folder;
 }
 
+function target(folder) {
+    return process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_TARGET_DIR) : join(folder, "target");
+}
+
 export function execute(cwd, tool, args, env = {}) {
     const child = spawnSync(tool, args, {
         cwd, encoding: "utf8", timeout: 120_000,
-        env: { ...process.env, CARGO_BUILD_JOBS: "1", CARGO_TARGET_DIR: join(cwd, "target"), ...env },
+        env: { ...process.env, CARGO_BUILD_JOBS: "1", CARGO_TARGET_DIR: target(cwd), ...env },
     });
     if (child.error) throw child.error;
     assert.equal(child.signal, null, child.stderr);
@@ -56,5 +60,5 @@ export function build(folder, release) {
     const built = execute(folder, "cargo", ["build", "--quiet", "--offline", ...profile]);
     assert.equal(built.status, 0, built.stderr);
     assert.equal(built.stderr, "");
-    return join(folder, "target", release ? "release" : "debug", "application");
+    return join(target(folder), release ? "release" : "debug", "application");
 }

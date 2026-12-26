@@ -133,8 +133,10 @@ export class Handled implements ImplicitlyCopyable {
     readonly error: Id<Binding>;
     readonly body: Block;
     readonly handler: Block;
+    readonly completes: boolean;
 
-    constructor(error: Id<Binding>, body: Block, handler: Block) {
+    constructor(error: Id<Binding>, body: Block, handler: Block, completes: boolean) {
+        this.completes = completes;
         this.error = error;
         this.body = body;
         this.handler = handler;

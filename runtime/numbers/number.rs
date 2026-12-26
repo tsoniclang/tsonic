@@ -5,7 +5,7 @@ pub fn checked<T>(result: Option<T>, place: &'static str) -> Result<T, Failure> 
 }
 
 pub fn convert<T, U: TryFrom<T>>(value: T, place: &'static str) -> Result<U, Failure> {
-    U::try_from(value).map_err(|_| fault::conversion(place))
+    U::try_from(value).map_err(|_| fault::overflow(place))
 }
 
 pub fn shift(count: u32, width: u32, place: &'static str) -> Result<u32, Failure> {

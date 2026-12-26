@@ -1,3 +1,4 @@
+import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
@@ -73,12 +74,7 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     else if (is<Return>(row)) {
         returned(out, tree, row);
     } else if (is<Branch>(row)) {
-        out.text("if ");
-        expression(out, tree, row.test);
-        out.text(" ");
-        block(out, tree, row.yes);
-        out.text(" else ");
-        block(out, tree, row.no);
+        branch(out, tree, row);
         return;
     } else if (is<Repeat>(row)) {
         repeat(out, tree, row);
@@ -210,9 +206,12 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
 function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     const outer = out.handler;
     const label = decimal(row.error.position);
-    out.text("'done");
-    out.text(label);
-    out.text(": {");
+    if (row.completes) {
+        out.text("'done");
+        out.text(label);
+        out.text(": ");
+    }
+    out.text("{");
     out.depth += 1;
     out.line();
     out.text(binding(tree, row.error));
@@ -224,9 +223,11 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.handler = label;
     sequence(out, tree, row.body);
     out.handler = outer;
-    out.text("break 'done");
-    out.text(label);
-    out.text(";");
+    if (row.completes) {
+        out.text("break 'done");
+        out.text(label);
+        out.text(";");
+    }
     out.depth -= 1;
     out.line();
     out.text("};");
@@ -449,4 +450,19 @@ function closeRoute(out: mut<Writer>, tree: Tree, row: CloseRoute): void {
 function handlerName(out: mut<Writer>): void {
     const name = out.handler;
     out.text(name);
+}
+
+// Rust checks initialization on both edges of even a literal if.
+// A literal has no effects and the verifier may have omitted the other arm.
+function branch(out: mut<Writer>, tree: Tree, row: Branch): void {
+    const test = tree.expressions.at(row.test);
+    if (is<Literal>(test) && test.type.name === "bool") {
+        return block(out, tree, test.low === 0 ? row.no : row.yes);
+    }
+    out.text("if ");
+    expression(out, tree, row.test);
+    out.text(" ");
+    block(out, tree, row.yes);
+    out.text(" else ");
+    block(out, tree, row.no);
 }

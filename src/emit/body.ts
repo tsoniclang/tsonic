@@ -205,7 +205,7 @@ export class Writer {
             const recovery = this.write(tree, program, code, handler.body, caught);
             if (recovery !== null) return recovery;
             const rescue = tree.block(caught);
-            const handled = new Handled(this.frame.name(handler.error), body, rescue);
+            const handled = new Handled(this.frame.name(handler.error), body, rescue, fallsThrough(code, op.body));
             if (finalizer === null) return handled;
             let nested = new IdList<Statement>();
             nested.append(tree.addStatement(handled));
@@ -215,8 +215,7 @@ export class Writer {
         let cleanup = new IdList<Statement>();
         const finish = this.write(tree, program, code, finalizer.body, cleanup);
         if (finish !== null) return finish;
-        const end = finalizer.body;
-        const completes = end.count === 0 || code.facts.operations.at(code.body.rows.operation(end, end.count - 1)).completes;
+        const completes = fallsThrough(code, finalizer.body);
         const routes = completes ? this.routes(tree, program, code, id) : new IdList<Statement>();
         if (routes === null) return null;
         const tail = tree.block(cleanup);
@@ -266,4 +265,8 @@ export class Writer {
 function noSuccess(tree: mut<Tree>): Evaluate {
     const args = tree.expressions.run(new IdList<Expression>());
     return new Evaluate(tree.expressions.add(new Builtin("unreachable!", args, false)));
+}
+
+function fallsThrough(code: Verified, block: Block): boolean {
+    return block.count === 0 || code.facts.operations.at(code.body.rows.operation(block, block.count - 1)).completes;
 }
