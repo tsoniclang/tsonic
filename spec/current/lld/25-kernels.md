@@ -87,10 +87,11 @@ target-specific handle is part of a key.
 
 ## Values and actions
 
-Copy values at the call. Numbers, booleans, allowed native values, fixed
+Copy values at the call. A read loan can supply a value at submission.
+The encoder reads it then. Neither the loan nor a mutable access is captured. Numbers, booleans, allowed native values, fixed
 arrays and plain fields and alternatives of these travel by value. A static
 function contributes its environment recursively. KERNEL01 points at a
-capture of a loan, text, a growable collection, a shared owner, a value with
+capture containing a loan, text, a growable collection, a shared owner, a value with
 a hook, an interface value or another value without a device representation.
 A local loan of device storage may be used within its verified lifetime.
 

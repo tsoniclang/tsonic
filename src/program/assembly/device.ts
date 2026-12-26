@@ -1,0 +1,231 @@
+import type { BodyRows } from "../../core/bodies/body.js";
+import { Fillers } from "../../core/bodies/fillers.js";
+import { Inputs, resultOf } from "../../core/bodies/inputs.js";
+import { blocksOf } from "../../core/bodies/walk.js";
+import { InterfaceBuild, Join, Quoted } from "../../core/operations/build.js";
+import { BuiltInTarget, Call, externalOfTarget, SlotTarget } from "../../core/operations/call.js";
+import { Find, OpenCompute } from "../../core/operations/compute.js";
+import { Advance, Await, Background, Choose, Leave, Protect, Start, ThrowExit, Yield } from "../../core/operations/control.js";
+import type { Operation, OperationId } from "../../core/operations/operation.js";
+import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
+import { Block } from "../../core/storage/block.js";
+import { AbsentConstant, AggregateConstant, FilledConstant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
+import type { SlotId } from "../../core/storage/slot.js";
+import { issueKERNEL01, issueKERNEL02, issueKERNEL06 } from "../../diagnostics/codes.js";
+import { chargePublication } from "../../diagnostics/dimensions.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import type { Span } from "../../source/span.js";
+import { builtCount, builtExchange, builtHalves, builtHalvesToChange, builtPart, builtPartToChange,
+    builtReplaceValue } from "../../types/builtins/operations.js";
+import { kindArray, kindCallable, kindSlice, kindString } from "../../types/domains/domains.js";
+import { KernelPlan } from "../rows/kernel-checks.js";
+import { Operands } from "../rows/operands.js";
+import type { Program } from "../rows/program.js";
+import { DeviceTypes, inspectChoices, nativeFeatures } from "./features.js";
+import { argument } from "./functions.js";
+import { recordAccess, Visits } from "./storage.js";
+
+class Guarded implements ImplicitlyCopyable {
+    readonly block: Block;
+    readonly guard: uint32;
+
+    constructor(block: Block, guard: uint32) {
+        this.block = block;
+        this.guard = guard;
+    }
+}
+
+function enter(stack: mut<List<Guarded>>, plan: mut<KernelPlan>, block: Block, test: string, positive: boolean, guard: uint32): void {
+    const next = plan.guard(guard, test, positive);
+    if (next !== null) appendRow(stack, new Guarded(block, next));
+}
+
+function permitted(program: Program, operation: Operation): boolean {
+    if (is<Advance | Await | Background | Start | Yield | Protect | Find | Join | InterfaceBuild | OpenCompute | Quoted>(operation)) return false;
+    if (is<Leave>(operation)) return !is<ThrowExit>(operation.exit);
+    if (!is<Call>(operation)) return true;
+    const target = operation.target;
+    if (is<SlotTarget>(target)) return false;
+    if (!is<BuiltInTarget>(target)) return true;
+    const action = target.operation;
+    if (action.same(builtReplaceValue)) return true;
+    const kind = program.types.kind(target.type);
+    if (!kind.same(kindArray) && !kind.same(kindSlice)) return false;
+    return action.same(builtCount) || action.same(builtExchange) || action.same(builtHalves) || action.same(builtHalvesToChange)
+        || action.same(builtPart) || action.same(builtPartToChange);
+}
+
+// The calls in a body use that body's static bindings. The storage path and feature guard also depend on its caller.
+class Inspection {
+    private visits: origins<Visits, program | bindings>;
+    private types: origins<DeviceTypes, program>;
+    private inputs: Inputs;
+    private operands: Operands;
+    private readonly program: borrow<Program, program>;
+    private readonly bindings: borrow<Bindings, bindings>;
+
+    constructor(program: Program, bindings: Bindings, launch: uint32) {
+        this.program = program;
+        this.bindings = bindings;
+        this.visits = new Visits(program, bindings, launch);
+        this.types = new DeviceTypes(program);
+        this.inputs = new Inputs();
+        this.operands = new Operands();
+    }
+
+    private captures(this: mut<Inspection>, reports: mut<Reports>): boolean {
+        const launch = rowAt(this.program.kernels.launches, this.visits.launch);
+        for (let i: uint32 = 0; i < rowCount(launch.captures); i += 1) {
+            const capture = rowAt(launch.captures, i);
+            const source = rowAt(this.program.kernels.functions, capture.fixed);
+            const code = this.visits.bodies.code(this.program, source.owner);
+            const slot = code.body.rows.slots.at(capture.value);
+            const site = this.bindings.syntax().span(capture.use.node);
+            if (!slot.content.mutable() && this.types.accepts(capture.type, 0, site, reports)) continue;
+            return !reports.stopped() && this.visits.refuse(issueKERNEL01, capture.use, 0, reports);
+        }
+        return true;
+    }
+
+    private slot(this: mut<Inspection>, rows: BodyRows, id: SlotId, guard: uint32, text: boolean, site: Span, reports: mut<Reports>): boolean {
+        const item = rows.slots.at(id);
+        const kind = this.program.types.kind(item.type);
+        if (kind.same(kindCallable)) return true;
+        if (kind.same(kindString)) return text;
+        if (kind.same(kindSlice)) return !item.content.owned()
+            && this.types.accepts(this.program.types.argument(item.type, 0), guard, site, reports);
+        return this.types.accepts(item.type, guard, site, reports);
+    }
+
+    private values(this: mut<Inspection>, rows: BodyRows, op: Operation, guard: uint32, text: boolean, site: Span, reports: mut<Reports>): boolean {
+        const literal = text || is<Write | Borrow | Copy | Move>(op);
+        const result = resultOf(op);
+        if (result !== null && !this.slot(rows, result, guard, literal, site, reports)) return false;
+        this.inputs.read(rows, op);
+        for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
+            const slot = this.inputs.at(i).slot;
+            if (!this.slot(rows, slot, guard, literal, site, reports)) return false;
+        }
+        this.operands.read(rows, op);
+        for (let i: uint32 = 0; i < this.operands.values.count(); i += 1) {
+            const constant = this.program.rows.constants.at(this.operands.values.at(i));
+            if (is<TextConstant>(constant)) {
+                if (!literal) return false;
+            } else if (is<PatternConstant>(constant)) return false;
+            else {
+                const type = is<ScalarConstant>(constant) ? constant.type : is<AggregateConstant>(constant) ? constant.type
+                    : is<AbsentConstant>(constant) ? constant.type : is<FilledConstant>(constant) ? constant.type
+                    : is<StaticConstant>(constant) ? constant.type : null;
+                if (type !== null && !this.types.accepts(type, guard, site, reports)) return false;
+            }
+        }
+        for (let i: uint32 = 0; i < this.operands.globals.count(); i += 1) {
+            const type = this.program.rows.moduleConstants.at(this.operands.globals.at(i)).type;
+            if (literal && this.program.types.kind(type).same(kindString)) continue;
+            if (!this.types.accepts(type, guard, site, reports)) return false;
+        }
+        return true;
+    }
+
+    private apply(this: mut<Inspection>, index: uint32, id: OperationId, op: Call, guard: uint32,
+        fillers: Fillers, reports: mut<Reports>): boolean {
+        const instance = rowAt(this.program.kernels.devices, this.visits.at(index).device);
+        const rows: borrow<BodyRows> = this.visits.bodies.code(this.program, instance.body).body.rows;
+        const origin = rows.operations.at(id).origin;
+        const external = externalOfTarget(op.target);
+        if (external === null) {
+            if (!is<BuiltInTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
+                return this.visits.refuse(issueKERNEL02, origin, index, reports);
+            }
+            this.visits.follow(index, id, guard, fillers);
+            return true;
+        }
+        const item = this.program.rows.externals.at(external);
+        const device = item.rules.effects.device;
+        if (device === null) return this.visits.refuse(issueKERNEL02, origin, index, reports);
+        nativeFeatures(this.program, item, this.types.plan, guard);
+        const role = device.role;
+        if (role === null) return true;
+        if (role === "has" || role === "fail") {
+            const name = instance.checks.literal(id);
+            if (name === null) return this.visits.refuse(issueKERNEL06, origin, index, reports);
+            if (role === "has") this.types.plan.query(name);
+        } else if (role === "read" || role === "write" || role === "cells") {
+            const input: uint32 = item.signature.receiver ? 1 : 0;
+            if (input >= op.inputs.count) return this.visits.refuse(issueKERNEL02, origin, index, reports);
+            const value = argument(rows, op, input);
+            const use = this.visits.access(index, value, this.types.plan, role, guard, origin);
+            if (use !== null && !recordAccess(this.types.plan, use, this.bindings, reports)) return false;
+        }
+        return true;
+    }
+
+    private visit(this: mut<Inspection>, program: Program, index: uint32, reports: mut<Reports>): boolean {
+        const step = this.visits.at(index);
+        const instance = rowAt(program.kernels.devices, step.device);
+        const code = this.visits.bodies.code(program, instance.body);
+        const rows: borrow<BodyRows> = code.body.rows;
+        if (!reports.admitWork(chargePublication, 1 + rows.operations.count(), this.visits.site(index))) return false;
+        const fillers = new Fillers(rows);
+        let pending = createList<Guarded>();
+        appendRow(pending, new Guarded(code.body.root, step.guard));
+        while (rowCount(pending) !== 0) {
+            const current = popRow(pending);
+            const block = current.block;
+            const guard = current.guard;
+            if (block.count === 0) continue;
+            const id = rows.operation(block, 0);
+            if (block.count > 1) appendRow(pending, new Guarded(new Block(block.first + 1, block.count - 1), guard));
+            if (!code.reached(id)) continue;
+            const row = rows.operations.at(id);
+            const op = row.operation;
+            const site = this.bindings.syntax().span(row.origin.node);
+            if (is<Call>(op) && !this.apply(index, id, op, guard, fillers, reports)) return false;
+            if (!permitted(this.program, op) || !this.values(rows, op, guard, instance.checks.literal(id) !== null, site, reports)) {
+                return !reports.stopped() && this.visits.refuse(issueKERNEL02, row.origin, index, reports);
+            }
+            const choice = instance.checks.choice(id);
+            if (choice !== null && is<Choose>(op)) {
+                enter(pending, this.types.plan, op.no, choice.name, !choice.positive, guard);
+                enter(pending, this.types.plan, op.yes, choice.name, choice.positive, guard);
+            } else {
+                const blocks = blocksOf(op);
+                for (let i = rowCount(blocks); i > 0; i -= 1) appendRow(pending, new Guarded(rowAt(blocks, i - 1), guard));
+            }
+        }
+        return true;
+    }
+
+    inspect(this: mut<Inspection>, program: Program, reports: mut<Reports>): boolean {
+        if (!this.captures(reports)) return false;
+        for (let index: uint32 = 0; index < this.visits.count(); index += 1) {
+            if (!this.visit(program, index, reports)) return false;
+        }
+        return true;
+    }
+
+    finish(this: owned<Inspection>): KernelPlan {
+        const empty = new KernelPlan();
+        const plan = move(this.types.plan);
+        this.types.plan = move(empty);
+        return move(plan);
+    }
+}
+
+export function checkDevices(program: mut<Program>, bindings: Bindings, reports: mut<Reports>): boolean {
+    for (let i: uint32 = 0; i < rowCount(program.kernels.devices); i += 1) {
+        const body = rowAt(program.kernels.devices, i).body;
+        const checks = inspectChoices(program, body);
+        editRow(program.kernels.devices, i).checks = move(checks);
+    }
+    for (let i: uint32 = 0; i < rowCount(program.kernels.launches); i += 1) {
+        let inspection = new Inspection(program, bindings, i);
+        if (!inspection.inspect(program, reports)) return false;
+        const plan = move(inspection).finish();
+        editRow(program.kernels.launches, i).plan = move(plan);
+    }
+    return true;
+}

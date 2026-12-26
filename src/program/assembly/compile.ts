@@ -1,3 +1,4 @@
+import { checkDevices } from "./device.js";
 import { Id } from "../../base/identity/id.js";
 import { Constants, Remains } from "../evaluation/constants.js";
 import { Bodies } from "../search/bodies.js";
@@ -175,5 +176,6 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     const kernels = prepareKernels(program, bindings, reports);
     if (kernels === null) return null;
     program.kernels = move(kernels);
+    if (!checkDevices(program, bindings, reports)) return null;
     return move(program);
 }
