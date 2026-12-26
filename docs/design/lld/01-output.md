@@ -76,7 +76,7 @@ this list against the checkout in both directions.
           source.ts (not written yet)
         module.ts
         operations/
-          build.ts (not written yet)
+          build.ts
           call.ts
           closure.ts (not written yet)
           compute.ts
@@ -108,7 +108,7 @@ this list against the checkout in both directions.
           arrow.ts (not written yet)
           environment.ts (not written yet)
           interface.ts (not written yet)
-          struct.ts (not written yet)
+          struct.ts
           typing.ts (not written yet)
           variant.ts (not written yet)
         values/
@@ -117,7 +117,7 @@ this list against the checkout in both directions.
           constant.ts (not written yet)
           number.ts (not written yet)
           pattern.ts (not written yet)
-          place.ts (not written yet)
+          place.ts
           shared.ts (not written yet)
           text.ts (not written yet)
           union.ts (not written yet)
@@ -126,11 +126,11 @@ this list against the checkout in both directions.
       index.ts
       layout/
         box.ts (not written yet)
-        class.ts (not written yet)
+        class.ts
         constant.ts (not written yet)
         device.ts (not written yet)
         environment.ts (not written yet)
-        layout.ts (not written yet)
+        layout.ts
         loan.ts (not written yet)
         raising.ts (not written yet)
         release.ts (not written yet)
@@ -149,7 +149,7 @@ this list against the checkout in both directions.
         numbers.ts
         statement.ts
         strength.ts (not written yet)
-        struct.ts (not written yet)
+        struct.ts
         types.ts (not written yet)
         words.ts (not written yet)
         writer.ts (not written yet)
@@ -236,7 +236,7 @@ this list against the checkout in both directions.
         block.ts (not written yet)
         expression.ts
         intrinsic.ts (not written yet)
-        item.ts (not written yet)
+        item.ts
         literal.ts (not written yet)
         operator.ts (not written yet)
         precedence.ts (not written yet)

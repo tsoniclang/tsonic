@@ -1,9 +1,10 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Type } from "./type.js";
 
-export class Reference implements ImplicitlyCopyable {
+export class Reference {
     readonly slot: uint32;
-    constructor(slot: uint32) { this.slot = slot; }
+    fields: uint32[];
+    constructor(slot: uint32) { this.slot = slot; this.fields = []; }
 }
 
 export class Literal implements ImplicitlyCopyable {
@@ -20,23 +21,23 @@ export class Literal implements ImplicitlyCopyable {
 
 export type Operand = Reference | Literal;
 
-export class Binary implements ImplicitlyCopyable {
+export class Binary {
     readonly left: Operand;
     readonly operator: string;
     readonly right: Operand;
     readonly cast: Type | null;
 
-    constructor(left: Operand, operator: string, right: Operand, cast: Type | null) {
-        this.left = left;
+    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
+        this.left = move(left);
         this.operator = operator;
-        this.right = right;
+        this.right = move(right);
         this.cast = cast;
     }
 }
 
-export class Negated implements ImplicitlyCopyable {
+export class Negated {
     readonly value: Operand;
-    constructor(value: Operand) { this.value = value; }
+    constructor(value: owned<Operand>) { this.value = move(value); }
 }
 
 export class Invoke {
@@ -48,4 +49,8 @@ export class Invoke {
     }
 }
 
-export type Expression = Operand | Binary | Negated | Invoke;
+export class DefaultValue implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type Expression = DefaultValue | Operand | Binary | Negated | Invoke;

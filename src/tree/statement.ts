@@ -1,5 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { Expression, Operand } from "./expression.js";
+import { type Expression, type Operand, Reference } from "./expression.js";
 
 export class Line implements ImplicitlyCopyable {
     readonly path: string;
@@ -11,10 +11,10 @@ export class Line implements ImplicitlyCopyable {
 }
 
 export class Assign {
-    readonly slot: uint32 | null;
+    readonly target: Reference | null;
     readonly value: Expression;
-    constructor(slot: uint32 | null, value: owned<Expression>) {
-        this.slot = slot;
+    constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
+        this.target = is<uint32>(slot) ? new Reference(slot) : move(slot);
         this.value = move(value);
     }
 }
@@ -24,9 +24,9 @@ export class Return implements ImplicitlyCopyable {
     constructor(slot: uint32 | null) { this.slot = slot; }
 }
 
-export class If implements ImplicitlyCopyable {
+export class If {
     readonly test: Operand;
-    constructor(test: Operand) { this.test = test; }
+    constructor(test: owned<Operand>) { this.test = move(test); }
 }
 
 export class Else implements ImplicitlyCopyable {

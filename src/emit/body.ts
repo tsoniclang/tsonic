@@ -1,5 +1,6 @@
 import type { BodyRows } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
+import { Complete } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Scope } from "@core/operations/control";
 import type { OperationRow } from "@core/operations/operation";
@@ -15,6 +16,7 @@ import { operand } from "./slots/operand.js";
 
 function write(program: Program, code: Verified, row: OperationRow, routine: mut<Routine>): Refusal | null {
     const operation = row.operation;
+    if (is<Complete>(operation)) return null;
     const rows: borrow<BodyRows> = code.body.rows;
     const site = program.site(row.origin);
     const path = program.rows.modules.at(site.module).path;
@@ -27,7 +29,7 @@ function write(program: Program, code: Verified, row: OperationRow, routine: mut
     if (is<Choose>(operation)) {
         const test = operand(program, rows, operation.test);
         if (test === null) return unsupported("CSHARP", "branch operand", siteOf(program, row.origin));
-        routine.statements.add(new If(test));
+        routine.statements.add(new If(move(test)));
         const yes = writeStatements(program, code, operation.yes, routine);
         if (yes !== null) return yes;
         routine.statements.add(new Else());

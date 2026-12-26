@@ -29,3 +29,20 @@ export function main(): void {
     execFileSync("dotnet", ["publish", join(output, "Tsonic.Program.csproj"), "-c", "Release", "-o", publish], { cwd: root });
     execFileSync(join(publish, "Tsonic.Program"), [], { cwd: root, timeout: 10000 });
 });
+
+test("a record is passed by value with its fields in checked layout order", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp record "));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `type Pair = { left: int32, right: int32 };
+function difference(value: Pair): int32 { return value.left - value.right; }
+export function main(): void {
+    const p: Pair = { right: 5, left: 8 };
+    while (difference(p) !== 3) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const base = join(cwd, "out/csharp");
+    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal int f0;\s+internal int f1;/);
+    execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
+});

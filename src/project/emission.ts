@@ -3,6 +3,9 @@ import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { kindVoid } from "@types/domains/domains";
+import { Layout } from "../layout/layout.js";
+import { printTypes } from "../printer/struct.js";
+import { emitTypes } from "../emit/types/struct.js";
 import { emitModule } from "../emit/module.js";
 import { printModule } from "../printer/module.js";
 import { selectExports } from "../selection/exports.js";
@@ -40,11 +43,13 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     if (reach.externals.count() !== 0) {
         return refused(unsupported("CSHARP", "native call", siteOf(program, rowAt(reach.origins, 0))));
     }
-    const tree = emitModule(program, reach);
+    let layout = new Layout(program);
+    const tree = emitModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
     let project = new CSharpProject();
     project.files.add(startModule(main.position));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
+    if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(emitTypes(program, layout))));
     const sdk = sdkProject(project.files);
     project.files.add(sdk);
     return new CSharpEmission(move(project), null);

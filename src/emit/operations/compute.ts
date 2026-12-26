@@ -36,14 +36,14 @@ export function compute(program: Program, rows: BodyRows, row: Operation): Assig
     if (is<Not>(row)) {
         const value = operand(program, rows, row.operand);
         if (value === null) return null;
-        return new Assign(row.result.position, new Negated(value));
+        return new Assign(row.result.position, new Negated(move(value)));
     }
     if (is<Compare>(row)) {
         const op = comparison(row);
         const left = operand(program, rows, row.left);
         const right = operand(program, rows, row.right);
         if (op === null || left === null || right === null) return null;
-        return new Assign(row.result.position, new Binary(left, op, right, null));
+        return new Assign(row.result.position, new Binary(move(left), op, move(right), null));
     }
     if (!is<Arithmetic>(row)) return null;
     const op = arithmetic(row);
@@ -51,5 +51,5 @@ export function compute(program: Program, rows: BodyRows, row: Operation): Assig
     const right = operand(program, rows, row.right);
     const type = plainType(program.types.kind(rows.slots.at(row.result).type));
     if (op === null || left === null || right === null || type === null) return null;
-    return new Assign(row.result.position, new Binary(left, op, right, type));
+    return new Assign(row.result.position, new Binary(move(left), op, move(right), type));
 }

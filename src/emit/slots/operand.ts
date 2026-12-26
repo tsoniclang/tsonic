@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
-import { wholeSlot } from "@core/bodies/fillers";
+import { placeValue } from "../values/place.js";
+import type { ModuleConstantKey } from "@core/storage/key";
 import { type Constant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import type { Operand, Taken } from "@core/storage/place";
 import type { Program } from "@program/rows/program";
@@ -17,9 +18,10 @@ function constantOperand(program: Program, id: ConstantId): Literal | null {
 
 export function operand(program: Program, rows: BodyRows, value: Operand): Value | null {
     if (is<Id<Constant>>(value)) return constantOperand(program, value);
-    const slot = wholeSlot(rows, value);
-    if (slot === null) return null;
-    return new Reference(slot.position);
+    const place = rows.places.at(value);
+    const root = place.root;
+    if (is<Id<ModuleConstantKey>>(root) && place.steps.count === 0) return constantOperand(program, program.rows.moduleConstants.at(root).value);
+    return placeValue(rows, value);
 }
 
 export function whole(program: Program, value: Taken): Value | null {

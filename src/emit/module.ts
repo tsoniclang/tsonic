@@ -5,22 +5,22 @@ import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { Reach } from "@program/targets/reach";
-import { plainType } from "../layout/shape.js";
+import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
 import { writeStatements } from "./body.js";
 
-function instanceBody(program: Program, method: uint32): Routine | Refusal {
+function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Routine | Refusal {
     const instance = program.rows.instances.at(new Id<InstanceKey>(method));
     const at = siteOf(program, instance.origin);
     if (instance.form.waits || instance.form.yields) return unsupported("CSHARP", "suspending methods", at);
-    const result = plainType(program.types.kind(instance.signature.result));
+    const result = layout.select(program, instance.signature.result);
     if (result === null || !instance.signature.content.owned()) return unsupported("CSHARP", "method result", at);
     let routine = new Routine(method, result);
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
-        const type = plainType(program.types.kind(slot.type));
+        const type = layout.select(program, slot.type);
         if (type === null || type.keyword === "void" || !slot.content.owned()) {
             const name = slot.name;
             return unsupported("CSHARP", "non-scalar or borrowed slot", name === null ? at : siteOf(program, name.origin));
@@ -35,11 +35,11 @@ function instanceBody(program: Program, method: uint32): Routine | Refusal {
     return move(routine);
 }
 
-export function emitModule(program: Program, reach: Reach): Tree | Refusal {
+export function emitModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
     for (let method: uint32 = 0; method < program.rows.instances.count(); method += 1) {
         if (reach.instances.at(method) === 0) continue;
-        const row = instanceBody(program, method);
+        const row = instanceBody(program, method, layout);
         if (is<Refusal>(row)) return row;
         tree.methods.add(move(row));
     }

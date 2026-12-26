@@ -15,7 +15,7 @@ export function call(program: Program, rows: BodyRows, operation: Call): Assign 
         const argument = rows.taken.at(rows.pool.at(operation.inputs, i));
         const value = whole(program, argument);
         if (value === null) return null;
-        invoke.arguments.add(value);
+        invoke.arguments.add(move(value));
     }
     const result = operation.result;
     return new Assign(result === null ? null : result.position, move(invoke));
