@@ -5,7 +5,7 @@ import type { ScopeId } from "@core/storage/marks";
 import type { Cases } from "@program/targets/cases";
 import { catchForm, type Region } from "@program/targets/regions";
 import type { Routine } from "../../tree/routine.js";
-import { Cleanup, End, Rethrow, SelectCase } from "../../tree/statement.js";
+import { Cleanup, End, IfReleaseFailed, SelectCase } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { on } from "./flags.js";
 import { propagate, release } from "./release.js";
@@ -69,32 +69,26 @@ export function previous(frame: Frame, id: OperationId, routine: mut<Routine>): 
     return frame.plan.releases.throws(list);
 }
 
-export function abandoned(cases: Cases): boolean {
-    for (let i: uint32 = 0; i < cases.count(); i += 1) if (cases.late(i) !== 0) return true;
-    return false;
-}
-
-function selected(frame: Frame, scope: ScopeId, cases: Cases, late: boolean, routine: mut<Routine>): void {
-    for (let i: uint32 = 0; i < cases.count(); i += 1) {
-        const list = late ? cases.late(i) : cases.at(i);
-        if (list === 0) continue;
-        if (cases.count() > 1) routine.statements.add(new SelectCase(scope.position, i, true));
-        release(frame.plan, list, routine);
-        if (frame.plan.releases.throws(list)) propagate(routine);
-        if (cases.count() > 1) routine.statements.add(new End());
-    }
-}
-
+// The operation that failed selects the cleanup before unwinding reaches
+// the region. For a failure-only region -1 means a normal exit.
 export function handler(frame: Frame, scope: ScopeId, region: Region, cases: Cases, routine: mut<Routine>): void {
-    const failure = region.form.same(catchForm);
-    routine.statements.add(new Cleanup(failure));
-    selected(frame, scope, cases, false, routine);
-    if (failure) routine.statements.add(new Rethrow());
-    routine.statements.add(new End());
-    if (abandoned(cases)) {
-        routine.statements.add(new Cleanup(true));
-        selected(frame, scope, cases, true, routine);
-        routine.statements.add(new Rethrow());
-        routine.statements.add(new End());
+    routine.statements.add(new Cleanup(null));
+    const test = region.form.same(catchForm) || cases.count() > 1;
+    for (let i: uint32 = 0; i < cases.count(); i += 1) {
+        const list = cases.at(i);
+        if (list === 0) continue;
+        if (test) routine.statements.add(new SelectCase(scope.position, i, true));
+        release(frame.plan, list, routine);
+        if (frame.plan.releases.throws(list)) {
+            const late = cases.late(i);
+            if (late !== 0) {
+                routine.statements.add(new IfReleaseFailed());
+                release(frame.plan, late, routine);
+                routine.statements.add(new End());
+            }
+            propagate(routine);
+        }
+        if (test) routine.statements.add(new End());
     }
+    routine.statements.add(new End());
 }

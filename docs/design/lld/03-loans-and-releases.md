@@ -274,3 +274,19 @@ on default bits. For a dynamic position test the actual count even when the
 element type already contains absence. A union element retains its arm tag
 when widened into an optional result. Use the same conversion for pop and for
 a nullable return from the table, evaluating the removing operation once.
+
+### Stack use during exception propagation
+
+Run cleanup in `finally` on the original unwinding path. A fallible
+operation that needs a distinct failed edge starts incomplete and marks
+completion only after its result has been installed. The finalizer applies
+the failed edge only if the operation did not finish. Never intercept and
+rethrow the same fault merely to set a selector or release a slot. This
+keeps recursive unwinding proportional to the live program frames.
+
+A jump out of a region is a normal control transfer. The completion test
+for an individual operation cannot substitute for the exit selected by the
+shared region rules. A close uses its own transition, including when a
+child fails as it closes. A catch remains necessary to run a source
+handler, convert an exception or replace an earlier error. Preserve the
+rule that the last failing release wins and the remaining releases run.

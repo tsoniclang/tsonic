@@ -502,3 +502,15 @@ timer programs. Native task results now convert nullable arrays and text
 on delivery. The managed handle-array regression passed. The local HTTP
 server then built with no warnings, listened and closed normally. Split
 runtime catalog selection to restore the function size bound.
+
+On Linux x64 at deb1d1a46 the SDK ran 3,969 public callable cases.
+3,967 passed initially. The static operator passed after the harness
+supplied it on its declaring class. The recursive field case passed on
+083f63492 (FINN-1). The internal caller passed the remaining mutable
+array case. FINN-3 now emits with its selected release hook reachable.
+
+The JSON depth client passes in Debug after failure cleanup moved to
+finally. Release ran the same program on a 1 MiB thread. The additional
+768 KiB probe overflowed with default tiering and passed with tiering
+disabled. Eight focused SDK regressions passed, including a close that
+fails, a pending result through cleanup, and early async failure.

@@ -6,7 +6,7 @@ import { wayClosed } from "@core/bodies/edge";
 import type { Routine } from "../../tree/routine.js";
 import { whole } from "../slots/operand.js";
 import { Reference } from "../../tree/expression.js";
-import { Cleanup, Catch, Guard, Finalize, Park, EndPark, IfEnded, RequestItem, Background as Detach, End, OnClose, Rethrow, Try, Wait } from "../../tree/statement.js";
+import { Cleanup, Catch, Guard, Finalize, Park, EndPark, IfEnded, RequestItem, Background as Detach, End, OnClose, EndCondition, Try, Wait } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { edge } from "../releases/handler.js";
 
@@ -30,12 +30,11 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
     const input = operation.task;
     if (!is<Id<Slot>>(input) || routine.outcome === null) return false;
     const target = operation.result;
-    routine.statements.add(new Try(null));
     routine.statements.add(new Wait(input.position, target === null ? null : target.position,
         target !== null && routine.slots[target.position].type.storage()));
     routine.statements.add(new OnClose());
     edge(frame, id, wayClosed, routine);
-    routine.statements.add(new Rethrow());
+    routine.statements.add(new EndCondition(true));
     routine.statements.add(new End());
     return true;
 }
@@ -46,7 +45,7 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
     if (op.waits) {
         routine.statements.add(new OnClose());
         edge(frame, id, wayClosed, routine);
-        routine.statements.add(new Rethrow());
+        routine.statements.add(new EndCondition(true));
         routine.statements.add(new End());
     }
     routine.statements.add(new IfEnded(op.result.position));
@@ -74,7 +73,7 @@ export function nativeIterator(row: Routine): boolean {
         }
         if (is<Catch>(item) || is<Cleanup>(item)) {
             const before = starts.pop();
-            if (before === null || ((is<Catch>(item) || item.failure) && before !== yielded)) return false;
+            if (before === null || (is<Catch>(item) && before !== yielded)) return false;
         }
     }
     return true;

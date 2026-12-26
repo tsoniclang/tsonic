@@ -7,7 +7,7 @@ import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
-import { Goto, Label, Passage, Unreachable, Line, Return, Raise, Rethrow, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { Goto, Label, Passage, Unreachable, Line, Return, Raise, IfReleaseFailed, Wait, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { label, statement } from "./statement.js";
@@ -90,9 +90,9 @@ function body(lines: mut<string[]>, row: Routine): void {
         if (terminal && is<Unreachable>(item)) continue;
         const code = statement(item, outcome ?? row.result, outcome !== null, row.iterator, named);
         if (code.isEmpty) continue;
-        if (!is<Line>(item)) terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Rethrow>(item) || is<Return>(item);
+        if (!is<Line>(item)) terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);
         lines.add(indent + code);
-        if (is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
+        if (is<Wait>(item) || is<IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
     }
 }
 

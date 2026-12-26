@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { Binary, Cast, type Operand, type Expression, type Reference } from "../tree/expression.js";
-import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
+import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
@@ -21,26 +21,29 @@ function release(value: ReleaseValue): string {
     return call;
 }
 
+const enterWait = "{ bool wasInterrupted = Interrupted; try { ";
+const leaveWait = "} finally { if (!wasInterrupted && Interrupted) {";
+
 function suspension(value: Background | Wait | OnClose): string {
     if (is<Background>(value)) return `v${value.task}.Background();`;
     if (is<Wait>(value)) {
         const call = `await v${value.task}.Wait(this)`;
         const result = value.result;
-        if (result === null) return call + ";";
-        return value.install ? `var received = ${call}; v${result}.Set(received);` : `var received = ${call}; v${result} = received;`;
+        if (result === null) return enterWait + call + ";";
+        return enterWait + `var received = ${call}; ` + (value.install ? `v${result}.Set(received);` : `v${result} = received;`);
     }
-    return "} catch (Closed) {";
+    return leaveWait;
 }
 
 function producer(value: Park | EndPark, iterator: boolean): string {
     if (is<EndPark>(value)) {
-        if (!iterator) return "throw; }";
+        if (!iterator) return "} } }";
         return value.start ? "yield break; }" : "} }";
     }
     const item: borrow<Operand | null> = value.item;
-    if (item === null) return iterator ? "if (Interrupted) {" : "try { await Open(); } catch (Closed) {";
+    if (item === null) return iterator ? "if (Interrupted) {" : enterWait + "await Open(); " + leaveWait;
     if (iterator) return `try { yield return ${operand(item)}; } finally { if (Interrupted) {`;
-    return `try { await Offer(${operand(item)}); } catch (Closed) {`;
+    return enterWait + `await Offer(${operand(item)}); ` + leaveWait;
 }
 
 function advance(value: RequestItem | IfEnded | ReceiveItem): string {
@@ -50,16 +53,13 @@ function advance(value: RequestItem | IfEnded | ReceiveItem): string {
     const cursor = `v${value.cursor}`;
     if (is<RequestItem>(value)) {
         if (!value.waits) return `var ${turn} = ${cursor}.Take().Next();`;
-        return `Turn<${value.item}> ${turn}; try { ${turn} = await ${cursor}.Take().Next(this);`;
+        return `Turn<${value.item}> ${turn}; ${enterWait}${turn} = await ${cursor}.Take().Next(this);`;
     }
     const take = value.install ? `v${target}.Set(${turn}.Item);` : `v${target} = ${turn}.Item;`;
     return `${cursor} = ${turn}.Rest; ${take}`;
 }
 
-export function statement(value: Statement, resultType: Type, waits: boolean, iterator: boolean, named: boolean): string {
-    if (is<Park | EndPark>(value)) return producer(value, iterator);
-    if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
-    if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
+function selection(value: SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate, waits: boolean): string {
     if (is<SavedCase>(value)) {
         const name = `saved${value.scope}_${value.operation}`;
         return value.save ? `long ${name} = case${value.scope};` : `case${value.scope} = ${name};`;
@@ -74,13 +74,33 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
         if (value.test) return `if (case${value.scope} == ${value.number}) {`;
         return `case${value.scope} = ${value.number};`;
     }
-    if (is<Cleanup>(value)) return value.failure ? "} catch (Fault) {" : "} finally {";
-    if (is<Rethrow>(value)) return "throw;";
-    if (is<Propagate>(value)) return "if (releaseError != null) { var last = releaseError; releaseError = null; throw last; }";
+    if (is<Cleanup>(value)) {
+        const id = value.operation;
+        if (id === null) return "} finally {";
+        const failed = waits ? `!done${id} && interrupted${id} == Interrupted` : `!done${id}`;
+        return `done${id} = true; } finally { if (${failed}) {`;
+    }
+    if (is<EndCondition>(value)) return value.suspension ? "} }" : "}";
+    if (is<IfReleaseFailed>(value)) return "if (releaseError != null) {";
+    return "if (releaseError != null) { var last = releaseError; releaseError = null; throw last; }";
+}
+
+export function statement(value: Statement, resultType: Type, waits: boolean, iterator: boolean, named: boolean): string {
+    if (is<Park | EndPark>(value)) return producer(value, iterator);
+    if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
+    if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
+    if (is<SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
     if (is<ReleaseValue>(value)) return release(value);
     if (is<Storage>(value)) return "try {";
     if (is<StorageEnd>(value)) return endStorage(value);
     if (is<Try>(value)) {
+        const id = value.operation;
+        const reset = value.reset;
+        if (reset !== null) return `case${reset} = -1; try {`;
+        if (id !== null) {
+            const close = waits ? `bool interrupted${id} = Interrupted; ` : "";
+            return `${close}bool done${id} = false; try {`;
+        }
         const slot = value.handler;
         return !waits || slot === null ? "try {" : `bool closing${slot} = Interrupted; try {`;
     }

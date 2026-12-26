@@ -126,11 +126,13 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
+    operation: uint32 | null;
+    reset: uint32 | null;
     readonly handler: uint32 | null;
-    constructor(handler: uint32 | null) { this.handler = handler; }
+    constructor(handler: uint32 | null) { this.handler = handler; this.operation = null; this.reset = null; }
 }
 
 export class Catch implements ImplicitlyCopyable {
@@ -214,12 +216,17 @@ export class SelectCase implements ImplicitlyCopyable {
 }
 
 export class Cleanup implements ImplicitlyCopyable {
-    readonly failure: boolean;
-    constructor(failure: boolean) { this.failure = failure; }
+    readonly operation: uint32 | null;
+    constructor(operation: uint32 | null) { this.operation = operation; }
 }
 
-export class Rethrow implements ImplicitlyCopyable {
+export class IfReleaseFailed implements ImplicitlyCopyable {
     constructor() {}
+}
+
+export class EndCondition implements ImplicitlyCopyable {
+    readonly suspension: boolean;
+    constructor(suspension: boolean) { this.suspension = suspension; }
 }
 
 export class Propagate implements ImplicitlyCopyable {

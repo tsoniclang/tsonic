@@ -1,3 +1,4 @@
+import { catchForm } from "@program/targets/regions";
 import { Start, Yield, Advance, Await, Background } from "@core/operations/control";
 import { suspend, request } from "./control/suspend.js";
 import type { BodyRows } from "@core/bodies/body";
@@ -30,8 +31,8 @@ import { restoreCases } from "./control/scope.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { propagate } from "./releases/release.js";
-import { abandoned, previous, edge, handler, needsHandler } from "./releases/handler.js";
-import { Cleanup, ReceiveItem, Rethrow } from "../tree/statement.js";
+import { previous, edge, handler, needsHandler } from "./releases/handler.js";
+import { Cleanup, ReceiveItem, EndCondition } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 import { operand } from "./slots/operand.js";
@@ -165,8 +166,9 @@ export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: m
         const before = blockPart(frame, block, 0, region.first, routine);
         if (before !== null) return before;
         if (cases.count() > 1) frame.open.add(mark);
-        if (abandoned(cases)) routine.statements.add(new Try(null));
-        routine.statements.add(new Try(null));
+        let start = new Try(null);
+        if (region.form.same(catchForm)) start.reset = mark.position;
+        routine.statements.add(start);
         const inside = blockPart(frame, block, region.first, region.last + 1, routine);
         if (inside !== null) return inside;
         if (cases.count() > 1) frame.open.pop();
@@ -192,15 +194,19 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         const facts = frame.plan.code.facts.operations.at(id);
         const row = frame.plan.code.body.rows.operations.at(id).operation;
         const catches = facts.fails && needsHandler(frame, id);
-        if (catches) routine.statements.add(new Try(null));
+        if (catches) {
+            let start = new Try(null);
+            start.operation = id.position;
+            routine.statements.add(start);
+        }
         const replaced = previous(frame, id, routine);
         const completes = facts.completes;
         const invalid = write(id, routine, frame);
         if (invalid !== null) return invalid;
         if (catches) {
-            routine.statements.add(new Cleanup(true));
+            routine.statements.add(new Cleanup(id.position));
             edge(frame, id, wayFailed, routine);
-            routine.statements.add(new Rethrow());
+            routine.statements.add(new EndCondition(false));
             routine.statements.add(new End());
         }
         if (replaced) propagate(routine);
