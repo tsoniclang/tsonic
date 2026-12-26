@@ -227,13 +227,18 @@ export function taskType(shapes: Shapes, type: TypeId): Type | null {
 }
 
 export function sequenceType(shapes: Shapes, type: TypeId): Type | null {
+    return sequenceStorage(shapes, type, false);
+}
+
+// An imported array owns a backing block until the public call returns.
+export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean): Type | null {
     const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(type);
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
     const element = program.types.argument(type, 0);
     const part = elementType(shapes, element);
     if (part === null || part.handle === "Guard" || part.keyword === "void") return null;
-    const view = kind.same(kindSlice);
+    const view = kind.same(kindSlice) && !backing;
     const text = part.keyword === "Text";
     const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
     const storage = count !== null && fits(shapes, element, count) ? `V${count}<${part.keyword}>` : "";

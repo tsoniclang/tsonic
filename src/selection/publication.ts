@@ -11,10 +11,10 @@ import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
-import { kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
+import { kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
-import { managedType, aggregateType, sequenceType } from "../layout/shape.js";
+import { managedType, aggregateType, sequenceStorage, sequenceType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection } from "../tree/publication.js";
@@ -101,9 +101,9 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     const sig = instance.signature;
     const module = program.rows.modules.at(entry.root).name;
     const owner = "Module" + encoded(module);
-    const textLoan = sig.content.read() && program.types.kind(sig.result).same(kindString);
+    const read = sig.content.read();
     let forms = new Forms(`${module} ${entry.name} result`, at);
-    if (sig.receiver || !sig.content.owned() && !textLoan) {
+    if (sig.receiver || sig.content.mutable()) {
         return forms.error(program, sig.result, "The CLR caller cannot keep this loan. Return an owned value.");
     }
     const waits = program.types.kind(sig.result).same(kindTask);
@@ -114,7 +114,11 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
         row.native = "Encoded" + encoded(entry.name);
     }
-    row.textLoan = textLoan;
+    if (read && !result.type.scalar && !program.types.kind(sig.result).same(kindString) &&
+        !(ownStruct(program, sig.result) && program.copies(sig.result) && !result.type.indirect)) {
+        return forms.error(program, sig.result, "Return an owned value or a read of text, a scalar or a small copyable record.");
+    }
+    row.readResult = read;
     row.fails = instance.code.facts.fails;
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
@@ -124,10 +128,13 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
         const label = name === null ? null : name.text;
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
         forms.at = name === null ? at : siteOf(program, name.origin);
-        let field = hostInput(program, input.type, input.content) ?? forms.select(shapes, input.type);
+        const slice = program.types.kind(input.type).same(kindSlice);
+        let field = slice ? forms.slice(shapes, input.type, input.content.mutable(), !waits) :
+            hostInput(program, input.type, input.content) ?? forms.select(shapes, input.type);
         if (field === null || field.native === "void" || field.exportOnly) {
             return forms.error(program, input.type, "Pass an owned value with a public CLR representation.");
         }
+        if (slice) { row.inputs.add(field); continue; }
         if (input.content.mutable()) {
             if (waits) {
                 if (!instance.form.waits || !completesInline(instance.code)) {
@@ -184,6 +191,30 @@ class Forms {
                 "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";
             this.issue = this.error(shapes.program, id, why);
         }
+        return slot;
+    }
+
+    slice(this: mut<Forms>, shapes: Shapes, id: TypeId, mutable: boolean, direct: boolean): Transport | null {
+        const element = shapes.program.types.argument(id, 0);
+        const child = this.select(shapes, element);
+        if (child === null || child.exportOnly || child.native === "void") return null;
+        if (direct && child.type.scalar && child.native === child.type.keyword && child.extent === null) {
+            const view = sequenceType(shapes, id);
+            if (view === null) return null;
+            const span = mutable ? "Span" : "ReadOnlySpan";
+            let result = new Transport(view, child.type, 0, `global::System.${span}<${child.native}>`);
+            result.mode = "span";
+            return result;
+        }
+        const block = sequenceStorage(shapes, id, true);
+        if (block === null) return null;
+        let slot = new Transport(block, block, 0, child.native + "[]");
+        slot.conversion = `Projection${id.position}`;
+        slot.mode = mutable ? "writeSlice" : "readSlice";
+        for (const row of this.rows) if (row.slot.conversion === slot.conversion) return slot;
+        let shape = new Projection(slot);
+        shape.fields.add(child);
+        this.rows.add(move(shape));
         return slot;
     }
 

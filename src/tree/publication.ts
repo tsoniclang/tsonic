@@ -10,7 +10,7 @@ export class Publication {
     inputs: Transport[];
     shapes: Projection[];
     inlineTask: boolean;
-    textLoan: boolean;
+    readResult: boolean;
     fails: boolean;
     waits: boolean;
 
@@ -24,7 +24,7 @@ export class Publication {
         this.inputs = [];
         this.shapes = [];
         this.inlineTask = false;
-        this.textLoan = false;
+        this.readResult = false;
         this.fails = false;
         this.waits = false;
     }

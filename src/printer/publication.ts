@@ -18,6 +18,7 @@ class Arguments {
     ends: string[];
     writes: string[];
     locals: string[];
+    pins: string[];
     waits: boolean;
     constructor() {
         this.inputs = [];
@@ -26,6 +27,7 @@ class Arguments {
         this.ends = [];
         this.writes = [];
         this.locals = [];
+        this.pins = [];
         this.waits = false;
     }
 
@@ -33,6 +35,20 @@ class Arguments {
         const i = this.inputs.count;
         const mutable = slot.mode === "ref ";
         this.inputs.add(`${mutable ? "ref " : ""}${slot.native} a${i}`);
+        if (slot.mode === "span") {
+            this.pins.add(`        fixed (${slot.scalar.keyword}* p${i} = a${i})`);
+            this.args.add(`new ${slot.type.keyword}(p${i}, (uint)a${i}.Length)`);
+            return;
+        }
+        if (slot.mode === "writeSlice" || slot.mode === "readSlice") {
+            if (waits) this.waits = true;
+            this.locals.add(`        ${slot.type.keyword} t${i} = default;`);
+            this.conversions.add(`            t${i} = ${slot.conversion}.Import(a${i});`);
+            this.args.add(`t${i}.Part()`);
+            this.ends.add(`            t${i}.End();`);
+            if (slot.mode === "writeSlice") this.writes.add(`            ${slot.conversion}.Export(t${i}).CopyTo(a${i}, 0);`);
+            return;
+        }
         const width = slot.extent;
         if (!slot.type.block && width !== null) {
             this.conversions.add(`            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException(nameof(a${i}));`);
@@ -63,16 +79,18 @@ class Arguments {
 function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     let plan = new Arguments();
     for (const slot of row.inputs) plan.add(slot, row.waits && !row.inlineTask);
-    const prefix = plan.waits ? "async " : "";
+    const prefix = plan.waits ? "async " : plan.pins.count !== 0 ? "unsafe " : "";
     lines.add(`    public static ${prefix}${signature(row)} @${row.native}(${plan.inputs.join(", ")})`);
     lines.add("    {");
     if (hosted) lines.add("        _ = Loop.Current;");
     for (const local of plan.locals) lines.add(local);
+    for (const pin of plan.pins) lines.add(pin);
+    if (plan.pins.count !== 0) lines.add("        {");
     if (plan.ends.count !== 0) lines.add("        try {");
     for (const convert of plan.conversions) lines.add(convert);
     if (plan.writes.count !== 0) lines.add("            try {");
     const call = `M0.F${row.id}(${plan.args.join(", ")})`;
-    const exported = converted(row.result, "result");
+    const exported = converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
     const empty = row.result.native === "void";
     if (row.waits) {
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;
@@ -82,8 +100,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     } else if (empty) lines.add(`            ${call};`);
     else {
         lines.add(`            var result = ${call};`);
-        if (row.textLoan) lines.add("            return Text.Export(result.Value);");
-        else if (row.result.type.storage()) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
+        if (row.result.type.storage() && !row.readResult) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
         else lines.add(`            return ${exported};`);
     }
     if (plan.writes.count !== 0) {
@@ -96,6 +113,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
         for (let i = plan.ends.count; i !== 0; i -= 1) lines.add(plan.ends[i - 1]);
         lines.add("        }");
     }
+    if (plan.pins.count !== 0) lines.add("        }");
     lines.add("    }");
 }
 
