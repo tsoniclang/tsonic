@@ -1,4 +1,4 @@
-import { type BuiltIn, builtTrim, builtUpper, builtLower, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
+import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
     builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtCodeAt, builtWidth, builtStart,
     builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
     builtFindLast, builtJoin, builtSplit, builtReplaceAll, builtErrorText, builtFind, builtSlice } from "@types/builtins/operations";
@@ -11,39 +11,46 @@ import type { Taken } from "@core/storage/place";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { floating, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
-import { type Expression, Template } from "../../tree/expression.js";
+import { Builtin, type Expression, Template } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
 
-function printable(program: Program, code: Verified, value: Taken): boolean {
+function formatFloat(program: Program, code: Verified, value: Taken): boolean | null {
     if (is<Id<Constant>>(value)) {
         const row = program.rows.constants.at(value);
-        if (!is<ScalarConstant>(row)) return is<TextConstant>(row);
+        if (!is<ScalarConstant>(row)) return is<TextConstant>(row) ? false : null;
         const domain = numeric(row.value.kind);
-        return domain === null || !floating(domain);
+        return domain !== null && floating(domain);
     }
     const kind = program.types.kind(code.body.rows.slots.at(value).type);
     const domain = numeric(kind);
-    if (domain !== null) return !floating(domain);
-    return kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindIndex);
+    if (domain !== null) return floating(domain);
+    return kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindIndex) ? false : null;
 }
 
 export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Join): Assign | null {
     let parts = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
         const input = code.body.rows.taken.at(code.body.rows.pool.at(row.parts, i));
-        if (!printable(program, code, input)) return null;
+        const show = formatFloat(program, code, input);
+        if (show === null) return null;
         const part = taken(tree, frame, program, input);
         if (part === null) return null;
-        parts.append(part);
+        if (show) {
+            let argument = new IdList<Expression>();
+            argument.append(part);
+            const run = tree.expressions.run(argument);
+            parts.append(tree.expressions.add(new Builtin("tsonic_runtime::number_text::show", run, false)));
+        } else parts.append(part);
     }
     const run = tree.expressions.run(parts);
     return new Assign(frame.name(row.result), tree.expressions.add(new Template(run)));
 }
 
 export function textFunction(op: BuiltIn, count: uint32): string | null {
+    if (op.same(builtParse)) return "tsonic_runtime::number_text::parse";
     if (op.same(builtTrim)) return "tsonic_runtime::words::trim";
     if (op.same(builtUpper)) return "tsonic_runtime::words::upper";
     if (op.same(builtLower)) return "tsonic_runtime::words::lower";

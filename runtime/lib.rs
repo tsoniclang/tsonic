@@ -39,3 +39,6 @@ pub use position::Position;
 pub mod map;
 #[path = "text/unicode.rs"]
 mod unicode;
+
+#[path = "numbers/number_text.rs"]
+pub mod number_text;

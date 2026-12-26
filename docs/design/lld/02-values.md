@@ -217,7 +217,14 @@ digits. Otherwise write one leading digit and a signed exponent, as in
 digits, no whitespace, no names of exceptional values, and a fraction or
 exponent only for a float. Use checked integer accumulation or round the
 decimal directly at the destination width. Malformed or out-of-range
-text gives `null`. The same conversions serve templates and `Unknown`
+text gives `null`. Validate signs, integer digits, fraction and exponent before
+calling the destination parser for `f32` or `f64`. For both 16-bit formats
+search adjacent representable values by comparing the input digits with
+their exact midpoints. Keep a sticky digit beyond the longest midpoint
+to distinguish an exact tie from a decimal just above it. The formatter
+and narrow parser share a base-10⁹ expansion of a binary coefficient times
+a power of two. Its 88 words cover the lower bound of the smallest
+binary64 subnormal. The same conversions serve templates and `Unknown`
 where their respective contracts call for them.
 
 ## 8. Maps and sets

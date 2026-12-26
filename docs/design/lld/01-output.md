@@ -163,7 +163,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         slice.rs              parts of a list
       numbers/              numbers and conversions
         number.rs             conversions, checked arithmetic, powers
-        number_text.rs        numbers as text, and back (not written yet)
+        number_text.rs        numbers as text, and back
         small.rs              binary16 and bfloat16 bit operations, rounding and conversions
       sharing/              shared ownership and locking
         block.rs              a block with one owner (not written yet)
