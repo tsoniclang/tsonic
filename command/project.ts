@@ -37,6 +37,7 @@ panic = "abort"
 
 For library output use [lib] with path = "out/rust/lib.rs" instead of [[bin]].
 cargo add --path node_modules/@tsonic/rust/runtime
+Add each native library as a direct path dependency before fetching.
 cargo fetch
 npx tsonic build
 cargo build --release

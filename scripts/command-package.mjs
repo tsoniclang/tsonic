@@ -38,12 +38,19 @@ export async function commandSources() {
 
 // What the package has for Node: beside each declaration a file that passes on the function which has the code.
 async function forNode(write, output, sources) {
+    const tool = "bootstrap/libraries/tool.mjs";
+    const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
+    const provider = JSON.parse(await readFile(join(root, "node_modules/@tsonic/node-js/package.json"), "utf8"));
+    await write("bootstrap/package.json", JSON.stringify({ version }));
+    await write(tool, await readFile(join(root, "libraries/tool.mjs")));
     for (const [path, { rules, native }] of sources) {
         if (rules === null) continue;
-        const names = [...new Set(Object.keys(rules).map(name => name.split(".")[0]))], from = slashed(relative(dirname(join(output, "src", path)), native));
+        const names = [...new Set(Object.keys(rules).map(name => name.split(".")[0]))];
+        const file = path === "backend/libraries/tool.ts" ? join(output, tool) : native;
+        const from = slashed(relative(dirname(join(output, "src", path)), file));
         await write("src/" + path.replace(/ts$/, "mjs"), `export { ${names.join(", ")} } from "${from}";\n`);
     }
-    await write("package.json", JSON.stringify({ name: "tsonic-rust", private: true, type: "module", dependencies: { "@tsonic/node-js": "0.1.0" } }, null, 4) + "\n");
+    await write("package.json", JSON.stringify({ name: "tsonic-rust", private: true, type: "module", dependencies: { [provider.name]: provider.version } }, null, 4) + "\n");
     await symlink(join(root, "node_modules"), join(output, "node_modules"));
 }
 
