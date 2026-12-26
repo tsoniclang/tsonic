@@ -108,9 +108,13 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
         out.text(";");
         return;
     }
-    out.text("pub fn ");
+    const gate = row.gate;
+    const waits = gate !== null && gate.waits;
+    const loan = gate === null || gate.loan;
+    const fails = gate !== null || row.fails;
+    out.text(waits ? "pub async fn " : "pub fn ");
     out.text(item.alias);
-    out.text("<'a>(");
+    out.text(loan ? "<'a>(" : "(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
         out.text("a");
@@ -119,10 +123,17 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
         printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
     }
     out.text(") -> ");
-    if (row.fails) out.text("Result<");
+    if (fails) out.text("Result<");
     printType(out, tree, row.output);
-    if (row.fails) out.text(", tsonic_runtime::Failure>");
-    out.text(" { let result = ");
+    if (fails) out.text(", tsonic_runtime::Failure>");
+    out.text(" { ");
+    if (gate !== null && !waits) {
+        out.text("tsonic_runtime::start::require(");
+        quote(out, gate.site);
+        out.text(")?; ");
+    }
+    if (waits) out.text("tsonic_runtime::start::checked(");
+    else out.text("let result = ");
     out.text(item.module);
     out.text("::");
     out.text(item.name);
@@ -132,9 +143,17 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
         out.text("a");
         out.text(decimal(i));
     }
-    out.text(row.fails ? ")?; Ok(" : "); ");
-    out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
-    out.text(row.fails ? ") }" : " }");
+    if (gate !== null && waits) {
+        out.text("), ");
+        quote(out, gate.site);
+        out.text(").await }");
+        return;
+    }
+    out.text(row.fails ? ")?; " : "); ");
+    if (fails) out.text("Ok(");
+    if (loan) out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
+    else out.text("result");
+    out.text(fails ? ") }" : " }");
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {

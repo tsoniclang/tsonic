@@ -33,13 +33,26 @@ export class Start implements ImplicitlyCopyable {
     }
 }
 
+export class Gate implements ImplicitlyCopyable {
+    readonly site: string;
+    readonly waits: boolean;
+    readonly loan: boolean;
+    constructor(site: string, waits: boolean, loan: boolean) {
+        this.site = site;
+        this.waits = waits;
+        this.loan = loan;
+    }
+}
+
 export class Boundary implements ImplicitlyCopyable {
+    readonly gate: Gate | null;
     readonly inputs: Run<Type>;
     readonly output: Type;
     readonly changes: boolean;
     readonly fails: boolean;
 
-    constructor(inputs: Run<Type>, output: Type, changes: boolean, fails: boolean) {
+    constructor(inputs: Run<Type>, output: Type, changes: boolean, fails: boolean, gate: Gate | null) {
+        this.gate = gate;
         this.inputs = inputs;
         this.output = output;
         this.changes = changes;

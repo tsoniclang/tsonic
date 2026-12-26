@@ -23,3 +23,78 @@ pub fn enter<T>(entry: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure
 pub fn run(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
     plain(|| enter(entry))
 }
+
+use crate::turns::Loop;
+use std::{future::poll_fn, pin::{Pin, pin}, rc::Rc, task::{Context, Poll, Waker}};
+
+/// Drive a handwritten asynchronous entry on a fresh loop.
+pub use crate::turns::drive as finish;
+
+pub fn require(place: &'static str) -> Result<(), Failure> {
+    Loop::current(place).map(drop)
+}
+
+// The frame is pinned on the caller's stack. Only a frame which was
+// actually polled and suspended needs a final poll on cancellation.
+struct Pending<'a, F: Future<Output = Result<T, Failure>>, T> {
+    frame: Pin<&'a mut F>,
+    turns: Rc<Loop>,
+    active: bool,
+}
+
+impl<F: Future<Output = Result<T, Failure>>, T> Drop for Pending<'_, F, T> {
+    fn drop(&mut self) {
+        if !self.active { return; }
+        let mut cx = Context::from_waker(Waker::noop());
+        match crate::task::close_poll(|| self.frame.as_mut().poll(&mut cx)) {
+            Poll::Ready(Err(error)) => {
+                if let Err(error) = crate::task::close_result(error) {
+                    self.turns.unhandled(error);
+                }
+            }
+            Poll::Pending => std::process::abort(),
+            Poll::Ready(Ok(_)) => {}
+        }
+    }
+}
+
+pub async fn checked<T>(
+    future: impl Future<Output = Result<T, Failure>>,
+    place: &'static str,
+) -> Result<T, Failure> {
+    let turns = Loop::current(place)?;
+    let mut pending = Pending { frame: pin!(future), turns, active: false };
+    poll_fn(|cx| {
+        let result = pending.frame.as_mut().poll(cx);
+        pending.active = result.is_pending();
+        result
+    }).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn missing_loop_precedes_first_step() {
+        let called = Cell::new(false);
+        let mut future = pin!(checked(async { called.set(true); Ok(()) }, "entry"));
+        assert!(matches!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Err(_))));
+        assert!(!called.get());
+    }
+
+    #[test]
+    fn dropped_export_reports_cleanup_failure() {
+        let result = enter(|| {
+            let mut future = pin!(checked(poll_fn(|_| {
+                if crate::task::closing() {
+                    Poll::Ready(Err::<(), _>(Failure::new(crate::Text::literal("cleanup"), "here")))
+                } else { Poll::Pending }
+            }), "entry"));
+            assert!(future.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+            Ok(())
+        });
+        assert!(result.is_err());
+    }
+}

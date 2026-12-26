@@ -111,3 +111,19 @@ export async function run(): Task<int32> {
     assert.match(text, /if error\.closing \{[^}]*break 'finish/);
     assert.match(text, /pending\d+\.take\(\)\.expect\("pending close"\)/);
 });
+
+test("a library async entry checks for a loop even without a suspension", () => {
+    const { project, diagnostic } = emit("export async function run(): Task<int32> { return 1; }");
+    assert.equal(diagnostic, null);
+    assert.match(project.files.find(file => file.path === "lib.rs").text, /pub async fn .*start::checked\(.*\.await/);
+});
+
+test("a library may start tasks after checking its caller's loop", () => {
+    const { project, diagnostic } = emit(`
+        async function work(): Task<int32> { return 3; }
+        export function run(): Task<int32> { return work(); }
+    `);
+    assert.equal(diagnostic, null);
+    assert.match(project.files.find(file => file.path === "lib.rs").text, /start::require\(.*\)\?; let result/);
+    assert.ok(project.files.some(file => file.text.includes("task::begin(")));
+});

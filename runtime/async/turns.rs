@@ -18,6 +18,7 @@ thread_local! {
 
 pub(crate) struct Loop {
     inbox: Arc<Inbox>,
+    unhandled: Cell<Option<Failure>>,
     next: Cell<usize>,
     polling: RefCell<Option<(usize, Waker)>>,
     tasks: RefCell<HashMap<usize, Weak<dyn Runnable>>>,
@@ -34,6 +35,7 @@ impl Loop {
     fn install() -> Result<Rc<Self>, Failure> {
         let turns = Rc::new(Self {
             inbox: Inbox::new(),
+            unhandled: Cell::new(None),
             next: Cell::new(1),
             polling: RefCell::new(None),
             tasks: RefCell::new(HashMap::new()),
@@ -98,6 +100,10 @@ impl Loop {
         }
     }
 
+    pub fn unhandled(&self, error: Failure) {
+        self.unhandled.set(Some(error));
+    }
+
     fn turn(&self, id: usize) -> Result<(), Failure> {
         let active = self.tasks.borrow().get(&id).and_then(Weak::upgrade);
         if let Some(task) = active {
@@ -150,6 +156,7 @@ impl Loop {
             } else if id != 0 {
                 if let Err(error) = self.turn(id) { break error; }
             }
+            if let Some(error) = self.unhandled.take() { break error; }
             if self.detached.borrow().is_empty() {
                 if let Some(value) = output.take() {
                     return Ok(value);
