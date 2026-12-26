@@ -1,0 +1,30 @@
+import type { Id } from "@base/identity/id";
+import { is } from "@platform/core";
+import { Address, Cloned, Common, Element, type Expression, Extract, Field, Lent, Load, Matches, Method, Payload, Receiver, Remap, Variable } from "../tree/expression.js";
+import type { Tree } from "../tree/tree.js";
+
+// A place must stay a place through its final field, borrow or store.
+// Wrapping only the dereference in a block would move the owner.
+export function rawPlace(tree: Tree, id: Id<Expression>): boolean {
+    const row = tree.expressions.at(id);
+    if (is<Load>(row)) {
+        const base = tree.expressions.at(row.pointer);
+        return !is<Variable>(base) || !tree.reference(base.name);
+    }
+    if (is<Field>(row)) return rawPlace(tree, row.object);
+    if (is<Lent>(row)) return rawPlace(tree, row.value);
+    if (is<Variable>(row)) return tree.bindings.at(row.name).capture !== null;
+    if (is<Receiver>(row)) return row.step;
+    if (is<Extract>(row)) return !row.consume;
+    return is<Common>(row) || is<Payload>(row) || is<Element>(row);
+}
+
+export function scope(tree: Tree, id: Id<Expression>): boolean {
+    const row = tree.expressions.at(id);
+    if (is<Address>(row)) return rawPlace(tree, row.place);
+    if (is<Cloned>(row)) return rawPlace(tree, row.value);
+    if (is<Matches>(row)) return rawPlace(tree, row.value);
+    if (is<Method>(row)) return rawPlace(tree, row.value);
+    if (is<Remap>(row)) return rawPlace(tree, row.value);
+    return rawPlace(tree, id);
+}

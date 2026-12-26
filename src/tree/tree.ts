@@ -1,10 +1,12 @@
+import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Mark } from "./attribute.js";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
+import { Variable, Load, VerifiedAccess } from "./expression.js";
 import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
@@ -32,7 +34,37 @@ export class Tree {
     mappings: Rows<Mapping>;
     tags: Rows<VariantPath>;
 
+    private places: Uint32Vector;
+
+    namePlace(this: mut<Tree>, slot: Id<Binding>, place: Id<Expression>): void {
+        this.places.extend(slot.position + 1);
+        this.places.replace(slot.position, place.position + 1);
+    }
+
+    namesPlace(slot: Id<Binding>): boolean {
+        return slot.position < this.places.count() && this.places.at(slot.position) !== 0;
+    }
+
+    dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
+        const row = this.expressions.at(pointer);
+        if (is<Variable>(row) && this.namesPlace(row.name)) return new Id<Expression>(this.places.at(row.name.position) - 1);
+        return this.expressions.add(new Load(pointer));
+    }
+
+    private references: Uint32Vector;
+
+    markReference(this: mut<Tree>, id: Id<Binding>): void {
+        this.references.extend(id.position + 1);
+        this.references.replace(id.position, 1);
+    }
+
+    reference(id: Id<Binding>): boolean {
+        return id.position < this.references.count() && this.references.at(id.position) !== 0;
+    }
+
     constructor() {
+        this.places = new Uint32Vector(0xffff_ffff);
+        this.references = new Uint32Vector(0xffff_ffff);
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
         this.attributes = new Rows<Mark>();
@@ -50,6 +82,11 @@ export class Tree {
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();
         this.tags = new Rows<VariantPath>();
+    }
+
+    verified(this: mut<Tree>, expression: Expression): Id<Expression> {
+        const id = this.expressions.add(expression);
+        return this.expressions.add(new VerifiedAccess(id));
     }
 
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> { return this.statements.add(statement); }

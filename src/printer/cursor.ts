@@ -47,7 +47,7 @@ function fields(out: mut<Writer>, tree: Tree, rows: Run<Parameter>, mode: string
 function construct(out: mut<Writer>, tree: Tree, row: Cursor): void {
     const name = row.routine.name;
     const args = row.routine.inputs;
-    out.text("#[inline] pub(crate) fn ");
+    out.text(row.routine.effects.contract ? "#[inline] pub(crate) unsafe fn " : "#[inline] pub(crate) fn ");
     out.text(name);
     out.text("_cursor(");
     fields(out, tree, args, "inputs");
@@ -60,17 +60,19 @@ function construct(out: mut<Writer>, tree: Tree, row: Cursor): void {
     fields(out, tree, args, "args");
     out.text(" } }");
     out.line();
-    out.text("pub fn ");
+    out.text(row.routine.effects.contract ? "pub unsafe fn " : "pub fn ");
     out.text(name);
     out.text("(");
     fields(out, tree, args, "inputs");
     out.text(") -> ");
     printType(out, tree, row.routine.result);
     out.text(" { let mut state = ");
+    if (row.routine.effects.contract) out.text("unsafe { ");
     out.text(name);
     out.text("_cursor(");
     fields(out, tree, args, "args");
-    out.text("); tsonic_runtime::sequence::cursor(move || Ok(state.next())) }");
+    out.text(row.routine.effects.contract ? ") }" : ")");
+    out.text("; tsonic_runtime::sequence::cursor(move || Ok(state.next())) }");
     out.line();
 }
 
@@ -82,7 +84,7 @@ function advance(out: mut<Writer>, tree: Tree, row: Cursor): void {
     out.line();
     out.text("#[inline] fn step(&mut self) -> Option<Option<");
     printType(out, tree, row.element);
-    out.text(">> { unsafe {");
+    out.text(">> {");
     out.depth += 1;
     out.line();
     const body = routine.body;
@@ -121,7 +123,7 @@ function advance(out: mut<Writer>, tree: Tree, row: Cursor): void {
     out.text("item");
     out.depth -= 1;
     out.line();
-    out.text("} }");
+    out.text("}");
 }
 
 export function cursor(out: mut<Writer>, tree: Tree, row: Cursor): void {

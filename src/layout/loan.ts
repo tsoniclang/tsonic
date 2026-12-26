@@ -34,3 +34,14 @@ export function lends(binding: ResultBinding, receiver: boolean, index: uint32):
 export function lendsInput(program: Program, signature: CallSignature, index: uint32): boolean {
     return lends(program.types.binding(signature.origins), signature.receiver, index);
 }
+
+// A non-retained synchronous loan already crosses the boundary as a
+// reference. A suspended or result-bearing address needs its caller.
+export function callerLoan(program: Program, layout: Layout, signature: CallSignature, suspended: boolean): boolean {
+    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        if (!pointer(program, input.type, input.content, layout)) continue;
+        if (suspended || lendsInput(program, signature, i)) return true;
+    }
+    return false;
+}

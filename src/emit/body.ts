@@ -1,3 +1,13 @@
+import { Binding } from "../tree/binding.js";
+import { Selection, Store, Assign } from "../tree/statement.js";
+import { placeText } from "./frame/link.js";
+import { Id } from "@base/identity/id";
+import { type InstanceKey, type ExternalKey } from "@core/storage/key";
+import { builtLock } from "@types/builtins/operations";
+import { type Slot, isTemporary } from "@core/storage/slot";
+import { returnsInput } from "./operations/argument.js";
+import { lendsInput, pointer } from "../layout/loan.js";
+import { ElementStep, FieldStep, TargetStep } from "@core/storage/place";
 import { internal } from "../selection/diagnostic.js";
 import { update } from "./slots/entry.js";
 import { wayClosed, wayCompleted, wayLeft, wayReleased, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
@@ -9,7 +19,7 @@ import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
 import { detach, Suspension } from "./control/suspend.js";
-import { Call } from "@core/operations/call";
+import { BuiltInTarget, Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { Background, Advance, Start, Yield, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { Operation, OperationRow, OperationId } from "@core/operations/operation";
@@ -24,7 +34,7 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
 import { extension } from "./slots/append.js";
 import { assembled, literal } from "./slots/literal.js";
-import { Detached, Builtin, type Expression, Method, Variable } from "../tree/expression.js";
+import { Address, Cloned, Load, Element, Detached, Builtin, type Expression, Method, Variable } from "../tree/expression.js";
 import { FilledObject, Evaluate, ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, exitLoop, nextIteration, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
@@ -61,14 +71,12 @@ export class Writer {
             if (!code.reached(id)) return pruned(tree, out, i);
             const row: borrow<OperationRow> = code.body.rows.operations.at(id);
             const op = row.operation;
-            if (is<Copy | ArrayBuild | Call | Borrow>(op)) {
-                const rest = new Block(block.first + i, block.count - i);
-                const append = is<Borrow>(op) ? update(tree, this.ending, program, code, rest) : extension(tree, this.ending, program, code, rest);
-                if (append !== null) {
-                    out.append(tree.addStatement(append.statement));
-                    i += append.count - 1;
-                    continue;
-                }
+            const rest = new Block(block.first + i, block.count - i);
+            const used = this.combined(tree, program, code, rest, out);
+            if (is<Refusal>(used)) return used;
+            if (used !== 0) {
+                i += used - 1;
+                continue;
             }
             const building = is<Begin>(op) ? program.rows.fieldsOf(op.type) : null;
             const partial = is<Begin>(op) && (this.frame.building(op.result) ? this.frame.fields !== 0 : tree.bindings.at(this.frame.name(op.result)).manual)
@@ -113,6 +121,93 @@ export class Writer {
             }
         }
         return null;
+    }
+
+    private combined(tree: mut<Tree>, program: Program, code: Verified, rest: Block, out: mut<IdList<Statement>>): uint32 | Refusal {
+        const id = code.body.rows.operation(rest, 0);
+        const op = code.body.rows.operations.at(id).operation;
+        if (is<Bound>(op) && op.check(this.frame.test)) {
+            const skip = this.selection(tree, program, code, rest, out);
+            if (is<Refusal>(skip)) return skip;
+            return skip === 0 ? 0 : skip + 1;
+        }
+        if (is<Borrow>(op) && this.direct(tree, program, code, rest, op)) return 1;
+        if (!is<Copy | ArrayBuild | Call | Borrow>(op)) return 0;
+        const append = is<Borrow>(op) ? update(tree, this.ending, program, code, rest) : extension(tree, this.ending, program, code, rest);
+        if (append === null) return 0;
+        out.append(tree.addStatement(append.statement));
+        return append.count;
+    }
+
+    // Only an immediate operation can use a temporary as a name for a
+    // place. A retained loan always has its own address and lifetime.
+    private direct(tree: mut<Tree>, program: Program, code: Verified, block: Block, loan: Borrow): boolean {
+        if (block.count < 2 || this.ending.needed(code.body.rows.operation(block, 0))) return false;
+        const slot = code.body.rows.slots.at(loan.result);
+        if (!isTemporary(slot) || !pointer(program, slot.type, slot.content, this.frame.layout)) return false;
+        const name = this.frame.name(loan.result);
+        if (tree.bindings.at(name).manual) return false;
+        const path = code.body.rows.places.at(loan.place);
+        for (let i: uint32 = 0; i < path.steps.count; i += 1) {
+            const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
+            if (!is<FieldStep>(step) && !is<TargetStep>(step)) return false;
+        }
+        const uses = this.frame.uses.at(loan.result.position);
+        if (uses === 0 || uses > 2) return false;
+        if (!immediate(program, code, block, loan, uses)) return false;
+        // Use the ordinary loan conversion, including interface unboxing.
+        // Only the address itself may disappear, never an arm or view adapter.
+        const assignment = transfer(tree, this.frame, program, code, loan);
+        if (!is<Assign>(assignment)) return false;
+        const address = tree.expressions.at(assignment.value);
+        if (!is<Address>(address) || address.reference) return false;
+        const value = address.place;
+        tree.namePlace(name, value);
+        return true;
+    }
+
+    // Keep the failure edge on Bound. A pure intervening operation may still
+    // read the list, so do not take the mutable reference until the access.
+    private selection(tree: mut<Tree>, program: Program, code: Verified, block: Block, out: mut<IdList<Statement>>): uint32 | Refusal {
+        const next = this.frame.uses.elements.following(code, block, 0, this.frame.test);
+        if (next === null) return 0;
+        const op = code.body.rows.operations.at(next).operation;
+        if (!is<Copy>(op) && !is<Write>(op)) return 0;
+        const path = is<Copy>(op) ? op.place : op.place;
+        const steps = code.body.rows.places.at(path).steps;
+        if (steps.count === 0) return 0;
+        const last = code.body.rows.steps.at(code.body.rows.pool.at(steps, steps.count - 1));
+        const check = code.body.rows.operation(block, 0);
+        if (!is<ElementStep>(last)) return 0;
+        const link = last.bound;
+        if (link === null || link !== check.position) return 0;
+        const access = transfer(tree, this.frame, program, code, op);
+        if (!is<Assign>(access) && !is<Store>(access)) return 0;
+        const read = is<Assign>(access) ? access.value : access.place;
+        const target = tree.expressions.at(read);
+        const element = is<Cloned>(target) ? tree.expressions.at(target.value) : target;
+        if (!is<Element>(element)) return 0;
+        let distance: uint32 = 1;
+        while (!code.body.rows.operation(block, distance).same(next)) distance += 1;
+        if (distance > 1) {
+            const issue = this.write(tree, program, code, new Block(block.first + 1, distance - 1), out);
+            if (issue !== null) return issue;
+        }
+        const origin = code.body.rows.operations.at(check).origin;
+        const local = tree.bindings.add(new Binding(0, "element", false, null));
+        tree.markReference(local);
+        const select = new Selection(local, element, placeText(program, origin));
+        const edge = this.ending.write(tree, program, code, check, select);
+        if (edge === null) return internal("checked element failure", siteOf(program, origin));
+        out.append(tree.addStatement(edge));
+        const reference = tree.expressions.add(new Variable(local));
+        let value = tree.expressions.add(new Load(reference));
+        if (is<Cloned>(target)) value = tree.expressions.add(new Cloned(value));
+        const action: Statement = is<Assign>(access) ? new Assign(access.target, value) : new Store(value, access.value);
+        const end = this.ending.write(tree, program, code, next, action);
+        if (end === null) return internal("checked element access", siteOf(program, origin));
+        out.append(tree.addStatement(end));
+        return distance;
     }
 
     private marker(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, out: mut<IdList<Statement>>): Refusal | null {
@@ -191,7 +286,7 @@ export class Writer {
             }
             if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) {
                 const name = this.frame.name(value);
-                const read = tree.expressions.add(new Method(result, "read"));
+                const read = tree.verified(new Method(result, "read"));
                 const owner = tree.bindings.at(name).guarded === 0 ? read : tree.expressions.add(new Detached(name, null, read));
                 return new Return(owner, this.frame.yields || this.frame.waits || code.facts.fails, false);
             }
@@ -306,4 +401,41 @@ function noSuccess(tree: mut<Tree>): Evaluate {
 
 function fallsThrough(code: Verified, block: Block): boolean {
     return block.count === 0 || code.facts.operations.at(code.body.rows.operation(block, block.count - 1)).completes;
+}
+
+function immediate(program: Program, code: Verified, block: Block, loan: Borrow, uses: uint32): boolean {
+    const next = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+    if (is<Call>(next) && uses === 1) {
+        const target = next.target;
+        if (is<Id<InstanceKey>>(target)) {
+            const form = program.rows.instances.at(target).form;
+            if (form.waits || form.yields) return false;
+        } else if (is<BuiltInTarget>(target)) {
+            if (target.operation.effect.lends || target.operation.same(builtLock)) return false;
+        } else if (!is<Id<ExternalKey>>(target)) return false;
+        for (let i: uint32 = 0; i < next.inputs.count; i += 1) {
+            const input = code.body.rows.taken.at(code.body.rows.pool.at(next.inputs, i));
+            if (!is<Id<Slot>>(input) || !input.same(loan.result)) continue;
+            if (is<Id<ExternalKey>>(target)) {
+                const external = program.rows.externals.at(target);
+                if (external.rules.input(i).retained || lendsInput(program, external.signature, i)) return false;
+            }
+            return !returnsInput(program, code, next, i);
+        }
+        return false;
+    }
+    if (!is<Copy>(next)) return false;
+    const read = code.body.rows.places.at(next.place);
+    const root = read.root;
+    if (!is<Id<Slot>>(root) || !root.same(loan.result) || read.steps.count === 0) return false;
+    if (!is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(read.steps, 0)))) return false;
+    if (uses === 1) return true;
+    if (block.count < 4 || !loan.access.mutable()) return false;
+    const update = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
+    const store = code.body.rows.operations.at(code.body.rows.operation(block, 3)).operation;
+    if (!is<Arithmetic>(update) || !is<Write>(store)) return false;
+    const write = code.body.rows.places.at(store.place);
+    const destination = write.root;
+    return is<Id<Slot>>(destination) && destination.same(loan.result) && write.steps.count === 1 &&
+        is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(write.steps, 0)));
 }

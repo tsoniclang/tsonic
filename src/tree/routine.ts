@@ -5,14 +5,30 @@ import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Parameter, Type } from "./type.js";
 
+export class Convention implements ImplicitlyCopyable {
+    readonly waits: boolean;
+    readonly yields: boolean;
+    readonly contract: boolean;
+
+    constructor(waits: boolean, yields: boolean, contract: boolean) {
+        this.waits = waits;
+        this.yields = yields;
+        this.contract = contract;
+    }
+}
+
 export class Effects implements ImplicitlyCopyable {
+    readonly contract: boolean;
     readonly fails: boolean;
     readonly inline: boolean;
     readonly waits: boolean;
     readonly yields: boolean;
     readonly attributes: Run<Mark> | null;
 
-    constructor(fails: boolean, waits: boolean, yields: boolean, attributes: Run<Mark> | null, inline: boolean) {
+    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean) {
+        this.contract = convention.contract;
+        const waits = convention.waits;
+        const yields = convention.yields;
         this.inline = inline;
         this.attributes = attributes;
         this.yields = yields;

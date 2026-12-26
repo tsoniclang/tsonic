@@ -32,11 +32,13 @@ export class Start implements ImplicitlyCopyable {
 }
 
 export class Gate implements ImplicitlyCopyable {
+    readonly contract: boolean;
     readonly site: string | null;
     readonly waits: boolean;
     readonly mode: string;
     readonly release: uint32;
-    constructor(site: string | null, waits: boolean, mode: string, release: uint32) {
+    constructor(site: string | null, waits: boolean, mode: string, release: uint32, contract: boolean) {
+        this.contract = contract;
         this.site = site;
         this.waits = waits;
         this.mode = mode;

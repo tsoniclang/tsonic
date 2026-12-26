@@ -4,6 +4,7 @@ import type { Program } from "@program/rows/program";
 import { Call, BuiltInTarget } from "@core/operations/call";
 import { builtJoin, builtFind } from "@types/builtins/operations";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { ElementUses } from "@core/bodies/element-uses";
 import { Inputs } from "@core/bodies/inputs";
 import type { Verified } from "@core/bodies/verified";
 import { lateNesting, type Nesting } from "@program/reads/nesting";
@@ -14,6 +15,7 @@ import { is, type borrow, move, type uint32 } from "@platform/core";
 
 // Every appended value adds another receiver loan. Count the whole suffix.
 export class Uses {
+    readonly elements: ElementUses;
     private readonly counts: Uint32Vector;
     private readonly nesting: Nesting | null;
 
@@ -30,6 +32,7 @@ export class Uses {
     }
 
     constructor(contents: TypeContents, code: Verified, program: Program, synchronous: boolean) {
+        this.elements = new ElementUses(code);
         let joins = false;
         let cuts = false;
         let copy = false;

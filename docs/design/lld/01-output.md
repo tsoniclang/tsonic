@@ -1,5 +1,4 @@
 # 1. Output
-
 From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
@@ -28,6 +27,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         type.ts               Rust value types, interned by closed type per tree
       printer/                the only place that produces text
         attributes.ts         print validated Rust attributes and escaped text
+        access.ts             scope of a raw place operation
         code.ts               expressions and functions
         cursor.ts             concrete scalar generator states and transitions
         enum.ts               enums, their loans and the functions for their arms

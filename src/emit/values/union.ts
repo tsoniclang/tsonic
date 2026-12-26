@@ -13,7 +13,7 @@ import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
 import { absence, armPath, loanArm, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
+import { VerifiedAccess, Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -35,7 +35,8 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         let loan = value;
         if (pointer(program, row.from, readPassing, frame.layout)) {
             const raw = tree.expressions.add(new Method(value, "cast_mut"));
-            loan = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
+            const address = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
+            loan = tree.expressions.add(new VerifiedAccess(address));
         }
         if (arm === null) loan = invoke(tree, loanArm(row.to, row.from), loan);
         if (nullable(program, row.to)) loan = tree.expressions.add(new Optional(loan));

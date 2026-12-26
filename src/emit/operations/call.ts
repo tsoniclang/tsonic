@@ -5,7 +5,7 @@ import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationRow, OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
-import { pointer } from "../../layout/loan.js";
+import { callerLoan, pointer } from "../../layout/loan.js";
 import { argument, Position, returnsInput } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
 import { sharedFunction } from "../values/shared.js";
@@ -24,7 +24,7 @@ import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { externalName, functionName } from "../../selection/names.js";
-import { Rewrite, Dispatch, Indirect, Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -43,7 +43,10 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     if (is<SlotTarget>(target)) {
         if (row.inputs.count === 0) return null;
         const run = tree.expressions.run(args);
-        const result = tree.expressions.add(new Dispatch(target.position, run, code.facts.operations.at(id).fails));
+        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 0));
+        const view = is<Id<Slot>>(receiver) && frame.layout.sliced(code.body.rows.slots.at(receiver).type);
+        const dispatch = new Dispatch(target.position, run, code.facts.operations.at(id).fails);
+        const result = view ? tree.verified(dispatch) : tree.expressions.add(dispatch);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
@@ -65,7 +68,8 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
         const path = concat("crate::", externalName(target));
         const values = tree.expressions.run(args);
         const fails = program.rows.externals.at(target).rules.effects.mayFail;
-        const native = tree.expressions.add(new Builtin(path, values, fails));
+        const call = new Builtin(path, values, fails);
+        const native = program.rows.externals.at(target).rules.unsafe ? tree.verified(call) : tree.expressions.add(call);
         const slot = row.result;
         if (slot === null) return new Evaluate(native);
         return new Assign(frame.name(slot), native);
@@ -74,7 +78,9 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     const instance: borrow<Instance> = program.rows.instances.at(target);
     const module = moduleName(instance.module);
     const run = tree.expressions.run(args);
-    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, !instance.form.waits && !instance.form.yields && instance.code.facts.fails));
+    const suspended = instance.form.waits || instance.form.yields;
+    const contract = callerLoan(program, frame.layout, instance.signature, suspended);
+    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, !suspended && instance.code.facts.fails, contract));
     const result = row.result;
     if (result === null) return new Evaluate(invocation);
     return new Assign(frame.name(result), invocation);
@@ -94,7 +100,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
             if (i === 0 && is<BuiltInTarget>(target) && (target.operation.same(builtPart) || target.operation.same(builtPartToChange))) {
                 args.append(sliceBase(tree, program, slot, value));
             } else if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
-                const place = tree.expressions.add(new Load(value));
+                const place = tree.dereference(value);
                 args.append(tree.expressions.add(new Address(place, slot.content.mutable(), !returnsInput(program, code, row, i))));
             } else args.append(value);
         } else {
@@ -113,7 +119,7 @@ function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
     let fn = value;
     if (is<Id<Slot>>(callee)) {
         const slot: borrow<Slot> = code.body.rows.slots.at(callee);
-        if (pointer(program, slot.type, slot.content, frame.layout)) fn = tree.expressions.add(new Load(value));
+        if (pointer(program, slot.type, slot.content, frame.layout)) fn = tree.dereference(value);
     }
     return fn;
 }

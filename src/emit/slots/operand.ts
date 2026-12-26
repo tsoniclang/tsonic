@@ -15,7 +15,7 @@ export function taken(tree: mut<Tree>, frame: Frame, program: Program, value: Ta
     if (is<Id<Constant>>(value)) return constant(tree, new Forms(program, frame.layout), value);
     const name = frame.name(value);
     const variable = tree.expressions.add(new Variable(name));
-    if (tree.bindings.at(name).manual) return tree.expressions.add(new Method(variable, "read"));
+    if (tree.bindings.at(name).manual) return tree.verified(new Method(variable, "read"));
     return variable;
 }
 

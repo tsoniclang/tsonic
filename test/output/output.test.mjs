@@ -48,7 +48,7 @@ test("list growth, bounds and element reads preserve operation order", () => {
     const { project, diagnostic } = emit("export function last(i: uint32): int32 { let a: int32[] = [1]; a.add(2); return a[i]; }");
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    const order = ["vec![", "list::add(", "list::length(", "slice::check(", ".as_ptr().add("].map(term => code.indexOf(term));
+    const order = ["vec![", "list::add(", "list::length(", "let Some(element", ").get(", "fault::bounds("].map(term => code.indexOf(term));
     assert.ok(order.every((offset, i) => offset >= 0 && (!i || order[i - 1] < offset)), code);
 });
 
@@ -437,8 +437,8 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         const { project, diagnostic } = emit(source, false, testBuild);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.equal(text.match(/tsonic_runtime::slice::check\(/g)?.length, testBuild ? 2 : 1);
-        assert.equal(text.match(/\.as_ptr\(\)\.add\(/g)?.length, 2);
+        assert.equal(text.match(/\.get\(/g)?.length, testBuild ? 2 : 1);
+        assert.equal(text.match(/\.as_ptr\(\)\.add\(/g)?.length ?? 0, testBuild ? 0 : 1);
     }
 });
 
@@ -468,7 +468,7 @@ test("a public loan binds only the provider named in its result", () => {
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /first<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
     assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
-    assert.match(root, /\(a0, a1\)\?; ::core::result::Result::Ok\(unsafe \{ &\*result \}\)/);
+    assert.match(root, /unsafe \{ crate::[^ ]+\(a0, a1\) \}\?; ::core::result::Result::Ok\(unsafe \{ &\*result \}\)/);
 });
 
 test("text extension keeps the suffix ahead of the exclusive reference", () => {
@@ -478,7 +478,7 @@ test("text extension keeps the suffix ahead of the exclusive reference", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /words::extend\([^;]*, &mut /);
+    assert.match(code, /words::extend\([^;]*, \(unsafe \{ &mut /);
 });
 
 test("a copied prefix and one element reuse the destination list", () => {
@@ -574,8 +574,9 @@ test("acknowledged writes to lists, arrays and slices keep their address and res
             const { project, diagnostic } = emit(source, false, mode);
             assert.equal(diagnostic, null);
             const text = project.files.map(file => file.text).join("\n");
-            assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
-            if (type === "int32[]") assert.match(text, /\.as_mut_ptr\(\)\.add\(/);
+            assert.equal(text.match(/\.get_mut\(/g)?.length ?? 0, Number(mode));
+            if (mode) assert.doesNotMatch(text, /\.add\(/);
+            else if (type === "int32[]") assert.match(text, /\.as_mut_ptr\(\)\.add\(/);
             else assert.match(text, /&raw mut .*\.cast::<i32>\(\)\.add\(/);
         }
     }

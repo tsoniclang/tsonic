@@ -3,11 +3,13 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { Installed, FilledObject, CloseRoute, Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { quote } from "./words.js";
+import { Selection, Installed, FilledObject, CloseRoute, Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
-import { expression, printExpression } from "./code.js";
+import { rawPlace } from "./access.js";
+import { expression, plain, printExpression } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -41,36 +43,36 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     }
     if (is<Pause>(row)) return pause(out, tree, row);
     if (is<Handled>(row)) return handled(out, tree, row);
+    if (is<Selection>(row)) return selectElement(out, tree, row, null);
     if (is<Guarded>(row)) return guarded(out, tree, row);
     if (is<ReadItem>(row)) return readItem(out, tree, row, null);
     if (is<Offer>(row)) return offer(out, tree, row, null);
     if (is<OnError>(row)) return onError(out, tree, row);
     if (is<Defer>(row)) {
-        out.text("steps.");
+        out.text("unsafe { steps.");
         out.text(row.method);
         out.text("(&raw mut (*at).field");
         out.text(decimal(row.position));
-        out.text(")");
+        out.text(") }");
     } else if (is<Collect | Attempt>(row)) collecting(out, tree, row);
     else if (is<Installed | FilledObject>(row)) install(out, tree, row);
     else if (is<Decompose>(row)) decompose(out, tree, row);
     else if (is<Storage | Destroy | Construction | Initialize>(row)) initialize(out, tree, row);
     else if (is<Declare>(row)) {
+        if (tree.namesPlace(row.variable.name)) return;
         out.text("let ");
         parameter(out, tree, row.variable);
-    } else if (is<Store>(row)) {
-        expression(out, tree, row.place);
-        out.text(" = ");
-        expression(out, tree, row.value);
-    } else if (is<Pair>(row)) {
+    } else if (is<Store>(row)) store(out, tree, row);
+    else if (is<Pair>(row)) {
         pair(out, tree, row);
         expression(out, tree, row.value);
     } else if (is<Assign>(row)) {
-        out.text(binding(tree, row.target));
         const manual = tree.bindings.at(row.target).manual;
+        if (manual) out.text("unsafe { ");
+        out.text(binding(tree, row.target));
         out.text(manual ? ".write(" : " = ");
         expression(out, tree, row.value);
-        if (manual) out.text(")");
+        if (manual) out.text(") }");
     } else if (is<Evaluate>(row)) expression(out, tree, row.value);
     else if (is<Return>(row)) {
         returned(out, tree, row);
@@ -104,9 +106,9 @@ function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
     if (row.empty) {
         out.text(";");
         out.line();
-        out.text("(*");
+        out.text("unsafe { (*");
         out.text(name);
-        out.text(").empty = 0");
+        out.text(").empty = 0 }");
     }
 }
 
@@ -128,12 +130,14 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     const id = row.action;
     if (id !== null) {
         const action = tree.statementAt(id);
-        if (is<Offer>(action)) offer(out, tree, action, row.failed);
+        if (is<Selection>(action)) selectElement(out, tree, action, row.failed);
+        else if (is<Offer>(action)) offer(out, tree, action, row.failed);
         else if (row.failed.count === 0 && (!row.fallible || out.handler === "")) statement(out, tree, action);
         else if (is<ReadItem>(action)) readItem(out, tree, action, row.failed);
         else if (is<Assign>(action) || is<Pair>(action) || is<Evaluate>(action)) {
             if (is<Pair>(action)) pair(out, tree, action);
             if (is<Assign>(action)) {
+                if (tree.bindings.at(action.target).manual) out.text("unsafe { ");
                 out.text(binding(tree, action.target));
                 out.text(tree.bindings.at(action.target).manual ? ".write(" : " = ");
             }
@@ -142,18 +146,10 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
             out.text(" { Ok(value) => value, Err(error) => {");
             out.depth += 1;
             out.line();
-            sequence(out, tree, row.failed);
-            if (row.failed.count === 0 || !is<Pause>(tree.statement(row.failed, row.failed.count - 1))) {
-                if (out.handler === "") out.text("return Err(error);");
-                else {
-                    out.text("break 'catch");
-                    handlerName(out);
-                    out.text(" error;");
-                }
-            }
+            failureExit(out, tree, row.failed);
             out.depth -= 1;
             out.line();
-            out.text(is<Assign>(action) && tree.bindings.at(action.target).manual ? "} });" : "} };");
+            out.text(is<Assign>(action) && tree.bindings.at(action.target).manual ? "} }) };" : "} };");
         } else throw new Error("A failure edge requires a fallible action");
     }
     const after = row.after;
@@ -348,18 +344,20 @@ function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
 }
 
 function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | null): void {
-    out.text(binding(tree, row.target));
     const manual = tree.bindings.at(row.target).manual;
+    if (manual) out.text("unsafe { ");
+    out.text(binding(tree, row.target));
     out.text(manual ? ".write(match " : " = match ");
     const stored = tree.bindings.at(row.source).manual;
-    if (stored) out.text("(*");
+    if (stored) out.text("unsafe { (*");
     out.text(binding(tree, row.source));
     if (stored) out.text(")");
     out.text(row.mode === "async" ? ".next().await" : ".next()");
+    if (stored) out.text(" }");
     if (row.mode === "cursor") {
         out.text(" { Some(value) => value, None => ");
         block(out, tree, row.end);
-        out.text(manual ? " });" : " };");
+        out.text(manual ? " }) };" : " };");
         return;
     }
     out.text(" { Ok(Some(value)) => value, Ok(None) => ");
@@ -375,7 +373,7 @@ function readItem(out: mut<Writer>, tree: Tree, row: ReadItem, failed: Block | n
             out.text(" error;");
         }
     }
-    out.text(manual ? "} });" : "} };");
+    out.text(manual ? "} }) };" : "} };");
 }
 
 function offer(out: mut<Writer>, tree: Tree, row: Offer, closed: Block | null): void {
@@ -437,11 +435,11 @@ function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Const
     } else if (is<Construction>(row)) {
         construction(out, tree, row);
     } else if (is<Initialize>(row)) {
-        out.text("(&raw mut ");
-        expression(out, tree, row.place);
+        out.text("unsafe { (&raw mut ");
+        plain(out, tree, row.place, true);
         out.text(").write(");
         expression(out, tree, row.value);
-        out.text(")");
+        out.text(") }");
     }
 }
 
@@ -500,18 +498,60 @@ function guardFields(out: mut<Writer>, name: string, count: uint32): void {
 }
 
 function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObject): void {
-    out.text("fields");
     if (is<FilledObject>(row)) {
+        out.text("fields");
         out.text(binding(tree, row.owner));
         out.text(".complete()");
         return;
     }
+    out.text("unsafe { fields");
     out.text(binding(tree, row.owner));
     out.text(".write(");
     out.text(decimal(row.position));
     out.text(", &raw mut ");
-    expression(out, tree, row.place);
+    plain(out, tree, row.place, true);
     out.text(", ");
     expression(out, tree, row.value);
-    out.text(")");
+    out.text(") }");
+}
+
+function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {
+    if (failed !== null) sequence(out, tree, failed);
+    if (failed === null || failed.count === 0 || !is<Pause>(tree.statement(failed, failed.count - 1))) {
+        if (out.handler === "") out.text("return Err(error);");
+        else {
+            out.text("break 'catch");
+            handlerName(out);
+            out.text(" error;");
+        }
+    }
+}
+
+function selectElement(out: mut<Writer>, tree: Tree, row: Selection, failed: Block | null): void {
+    out.text("let Some(");
+    out.text(binding(tree, row.target));
+    out.text(") = ");
+    const element = row.element;
+    const raw = rawPlace(tree, element.list);
+    if (raw) out.text("(unsafe { ");
+    out.text(element.mutable ? "(&mut " : "(&");
+    plain(out, tree, element.list, true);
+    out.text(element.mutable ? ").get_mut(" : ").get(");
+    expression(out, tree, element.index);
+    out.text(" as usize)");
+    if (raw) out.text(" })");
+    out.text(" else { let error = tsonic_runtime::fault::bounds(");
+    quote(out, row.site);
+    out.text("); ");
+    failureExit(out, tree, failed);
+    out.text(" };");
+}
+
+function store(out: mut<Writer>, tree: Tree, row: Store): void {
+    const raw = rawPlace(tree, row.place);
+    if (raw) out.text("unsafe { ");
+    plain(out, tree, row.place, true);
+    out.text(" = ");
+    expression(out, tree, row.value);
+    if (raw) out.text(" }");
 }

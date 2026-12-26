@@ -12,7 +12,7 @@ import { externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import { Adapt, type Expression, Foreign, ForeignName, Launch, NativeResult, Variable } from "../../tree/expression.js";
-import { Effects, Routine } from "../../tree/routine.js";
+import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Parameter, Type } from "../../tree/type.js";
@@ -47,7 +47,8 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const target = foreignName(tree, forms, id, link.path, resultForm);
     if (target === null) return internal("native type argument", site);
     let rows = new IdList<Statement>();
-    const native = tree.expressions.add(new Foreign(target, args));
+    const invocation = new Foreign(target, args);
+    const native = external.rules.unsafe ? tree.verified(invocation) : tree.expressions.add(invocation);
     let value = tree.expressions.add(new NativeResult(native, link.error, place, false));
     // Finish the call and end input loans before moving the future into the task.
     if (link.waits) {
@@ -77,7 +78,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     rows.append(tree.addStatement(new Return(call, fails, false)));
     const body = tree.block(rows);
     const inputs = tree.parameters.run(parameters);
-    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, false, false, null, false)));
+    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, new Convention(false, false, external.rules.unsafe), null, false)));
     return null;
 }
 

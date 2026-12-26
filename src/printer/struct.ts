@@ -86,20 +86,20 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     printType(out, tree, item.result);
     out.text(", tsonic_runtime::Failure>");
     if (dispatch) {
-        out.text(" { unsafe { match *self { ");
+        out.text(" { match *self { ");
         for (let arm: uint32 = 0; arm < 2; arm += 1) {
             out.text(arm === 0 ? "Self::Object(p) => " : "Self::Slice(p) => ");
             out.text(row.name);
             out.text("::call_");
             out.text(decimal(i));
-            out.text("(&*p");
+            out.text("(unsafe { &*p }");
             for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
                 out.text(", a");
                 out.text(decimal(n));
             }
             out.text("), ");
         }
-        out.text("} } }");
+        out.text("} }");
         return;
     }
     const path = item.path;
@@ -151,7 +151,7 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     out.text("}");
     if (type === null && row.end.walk) {
         header(out, concat("Box<dyn ", concat(row.name, ">")), row.end.fails);
-        out.text("at.read().end(steps)");
+        out.text("unsafe { at.read() }.end(steps)");
         out.depth -= 1;
         out.line();
         out.text("} }");

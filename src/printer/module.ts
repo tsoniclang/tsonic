@@ -28,7 +28,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.line();
     }
     if (c) out.text("pub extern \"C\" fn ");
-    else out.text(row.effects.waits && !row.effects.yields ? "pub async fn " : "pub fn ");
+    else {
+        out.text(row.effects.waits && !row.effects.yields ? "pub async " : "pub ");
+        out.text(row.effects.contract ? "unsafe fn " : "fn ");
+    }
     out.text(row.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -46,9 +49,8 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         block(out, tree, row.body);
         out.text(") } }");
     } else {
-        out.text(" { unsafe ");
+        out.text(" ");
         block(out, tree, row.body);
-        out.text(" }");
     }
 }
 
@@ -157,7 +159,9 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     }
     out.text("let result = ");
     if (gate.waits) out.text("tsonic_runtime::start::checked(async move { ");
+    if (gate.contract) out.text("unsafe { ");
     invokeEntry(out, tree, item);
+    if (gate.contract) out.text(" }");
     if (site !== null && gate.waits) {
         out.text(".await }, ");
         quote(out, site);
@@ -320,6 +324,8 @@ function prelude(out: mut<Writer>, tree: Tree): void {
     out.line();
     out.text("#![allow(unused_mut, unused_variables, unused_assignments, unused_labels, unused_unsafe, unused_parens)]");
     out.line();
-    out.text("#![allow(dead_code, unreachable_code, unused_must_use, unsafe_op_in_unsafe_fn)]");
+    out.text("#![deny(unsafe_op_in_unsafe_fn)]");
+    out.line();
+    out.text("#![allow(dead_code, unreachable_code, unused_must_use)]");
     out.line();
 }

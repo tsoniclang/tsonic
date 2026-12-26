@@ -67,14 +67,16 @@ function programOf(api, files) {
 
 function combine(project, native) {
     const parts = new Map(project.files.map(file => [file.path, file.text]));
-    const root = parts.get("lib.rs");
+    // The enclosing runtime already denies unsafe_op_in_unsafe_fn at its root.
+    const root = parts.get("lib.rs")?.replace(/^#!\[deny\(unsafe_op_in_unsafe_fn\)\]$/m, "");
     if (!root) throw new Error("The pattern reader must be a library");
     parts.delete("lib.rs");
     // include! cannot carry crate attributes. Scope the emitted lint
     // settings to the generated modules and their entry wrapper.
-    const settings = [...root.matchAll(/^#!\[allow\(.*\)\]$/gm)]
+    const lint = /^#!\[allow\(.*\)\]$/gm;
+    const settings = [...root.matchAll(lint)]
         .map(([attribute]) => attribute.replace("#!", "#")).join("\n") + "\n";
-    const modules = root.replace(/^#!\[allow\(.*\)\]$/gm, "")
+    const modules = root.replace(lint, "")
         .replace(/^pub fn /gm, () => settings + "pub fn ")
         .replace(/^#\[path = "([^"]+)"\] mod (\w+);$/gm, (_, path, name) => {
             const text = parts.get(path);

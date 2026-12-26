@@ -8,7 +8,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { Origin } from "@core/storage/origin";
-import { lendsInput } from "../layout/loan.js";
+import { callerLoan, lendsInput } from "../layout/loan.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
 import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
@@ -26,7 +26,7 @@ import { Closures } from "./operations/closure.js";
 import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
-import { Effects, Routine } from "../tree/routine.js";
+import { Convention, Effects, Routine } from "../tree/routine.js";
 import { Assign, Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
@@ -126,7 +126,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const attributes = marks(tree, program, layout, instance.origin, null);
     const allOperations = body.rows.operations.count();
     const inline = instance.signature.receiver && !waits && !yields && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
-    const effects = new Effects(instance.code.facts.fails, waits, yields, attributes, inline);
+    const contract = receiver !== null || callerLoan(program, layout, instance.signature, waits || yields);
+    const effects = new Effects(instance.code.facts.fails, new Convention(waits, yields, contract), attributes, inline);
     const functionRow = new Routine(instance.name, parameters, result, block, effects);
     if (!direct) tree.items.add(functionRow);
     else if (!emitCursor(tree, functionRow, locals)) return internal("cursor loop", place);
@@ -166,6 +167,7 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
         const input = body.rows.slots.at(slot);
         const type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
         if (type === null) return false;
+        if (type.name === "&" || type.name === "&mut") tree.markReference(frame.name(slot));
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
     return true;

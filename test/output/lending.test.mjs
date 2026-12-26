@@ -88,7 +88,7 @@ export function run(xs: owned<int32[]>): uint32 {
     assert.match(rust, /: &mut Vec<i32>/);
 });
 
-test("fixed array and slice projections never borrow the whole owner", () => {
+test("fixed projections preserve addresses and the sole slice access uses get", () => {
     for (const type of ["int32[4]", "Slice<int32>", "int32[2][4]"]) {
         const item = type === "int32[2][4]" ? "a[0][1]" : "a[1]";
         const { project, diagnostic } = emit(
@@ -96,6 +96,12 @@ test("fixed array and slice projections never borrow the whole owner", () => {
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         assert.doesNotMatch(text, /\.as_(mut_)?ptr\(\)/);
+        if (type === "Slice<int32>") {
+            assert.match(text, /\.get_mut\(/);
+            assert.match(text, /\.get\(/);
+            assert.doesNotMatch(text, /slice::check|\.add\(/);
+            continue;
+        }
         for (const access of ["const", "mut"]) {
             assert.ok(text.includes("&raw " + access), text);
         }
@@ -132,6 +138,45 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /slice::empty\(&raw const /);
-    assert.match(code, /slice::empty_mut\(&raw mut /);
+    assert.match(code, /slice::empty\(\(unsafe \{ &raw const /);
+    assert.match(code, /slice::empty_mut\(\(unsafe \{ &raw mut /);
+});
+
+test("an immediate update stays on the parameter and an immediate call borrows the local", () => {
+    const { project, diagnostic } = emit(`
+function increment(n: mut<int32>): void { n += 1; }
+export function run(): int32 { let n = 2; increment(n); return n; }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /#!\[deny\(unsafe_op_in_unsafe_fn\)\]/);
+    assert.match(text, /::f\d+\(&mut _v\d+\)/);
+    assert.doesNotMatch(text, /&raw mut|unsafe \{/);
+});
+
+test("a failing checked replacement precedes its effectful right side", () => {
+    const { project, diagnostic } = emit(`
+function rhs(n: mut<int32>): int32 { n += 1; return n; }
+export function run(i: uint32): int32 {
+    let n = 0;
+    let a: int32[] = [0];
+    try { a[i] = rhs(n); } catch { return n; }
+    return a[0];
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    const check = text.indexOf("slice::check(");
+    const call = text.indexOf("::f", check);
+    const store = text.indexOf(".as_mut_ptr().add(", call);
+    assert.ok(check >= 0 && check < call && call < store, text);
+});
+
+test("an immediate interface argument borrows the object inside its box", () => {
+    const { project, diagnostic } = emit(`
+interface Source { next(): int32; }
+class One implements Source { constructor() {} next(): int32 { return 1; } }
+function read(s: Source): int32 { return s.next(); }
+export function run(): int32 { const s: Source = new One(); return read(s); }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+    assert.match(code, /::f\d+\(&.*\*_v\d+/);
 });

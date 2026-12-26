@@ -75,7 +75,7 @@ export class Suspension {
             if (!is<Assign>(statement)) return null;
             const call = tree.expressions.at(statement.value);
             if (!is<Invoke>(call)) return null;
-            const direct = new Invoke(call.module, concat(call.name, "_cursor"), call.inputs, false);
+            const direct = new Invoke(call.module, concat(call.name, "_cursor"), call.inputs, false, call.contract);
             return new Assign(statement.target, tree.expressions.add(direct));
         }
         if (!form.waits || form.yields) return statement;
@@ -96,7 +96,7 @@ export class Suspension {
             if (tree.bindings.at(name).manual) return null;
             boxed = this.inner.at(rows.operation(block, index - 1).position) === 2;
         } else {
-            if (tree.bindings.at(name).manual) value = tree.expressions.add(new Method(value, "read"));
+            if (tree.bindings.at(name).manual) value = tree.verified(new Method(value, "read"));
             value = tree.expressions.add(new Method(value, "wait"));
         }
         const result = tree.expressions.add(new Wait(value, boxed));

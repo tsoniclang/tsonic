@@ -68,7 +68,7 @@ export function go(flag: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /let payload = payload\.as_ref\(\)\.clone\(\)/);
+    assert.match(text, /let payload = unsafe \{ payload\.as_ref\(\) \}\.clone\(\)/);
     assert.match(text, /unreachable!\("excluded union arm"\)/);
 });
 
@@ -208,7 +208,7 @@ export function run(): Task<int32> {
 }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, /pub async fn closure_\d+\(.*\*mut /);
+        assert.match(text, /pub async unsafe fn closure_\d+\(.*\*mut /);
         assert.match(text, /task::begin\(closure_\d+\(_env\.cast\(\)\)/);
         assert.match(text, /\.await/);
     });
@@ -318,7 +318,7 @@ ${sliced ? "export function slice(items: Slice<string>): borrow<string, items> {
         if (sliced) {
             assert.match(text, /pub enum View_\d+_Read \{ Object\(\*const dyn View_\d+\), Slice\(\*const \[tsonic_runtime::Text\]\)/);
             assert.match(text, /impl View_\d+ for \[tsonic_runtime::Text\]/);
-            assert.match(text, /Self::Slice\(p\) => View_\d+::call_\d+\(&\*p/);
+            assert.match(text, /Self::Slice\(p\) => View_\d+::call_\d+\(unsafe \{ &\*p \}/);
             assert.doesNotMatch(text, /::Slice\(Box::new/);
         } else assert.doesNotMatch(text, /View_\d+_Read/);
     });

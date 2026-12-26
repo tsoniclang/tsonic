@@ -10,7 +10,7 @@ import type { Entry } from "@program/rows/boundary";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { type mut, type uint32 } from "@platform/core";
 import { scalarType } from "../../layout/shape.js";
-import { pointer, originIndex } from "../../layout/loan.js";
+import { callerLoan, pointer, originIndex } from "../../layout/loan.js";
 import { placeText } from "../frame/link.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
@@ -85,7 +85,8 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
     if (output === null) return internal("public dynamic loan", site);
     let linked = zeros(signature.inputs.count);
-    let wrap = starts || mode !== "value" || release !== 0;
+    const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
+    let wrap = contract || starts || mode !== "value" || release !== 0;
     if ((loan || optional) && origins.count() === 0) return internal("the public result origin", site);
     for (let i: uint32 = 0; mode !== "value" && i < origins.count(); i += 1) {
         const origin = origins.at(i);
@@ -111,7 +112,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     }
     const run = tree.types.run(inputs);
     if (!wrap) return new Export(module, name, alias, run, null);
-    const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release);
+    const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release, contract);
     const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
     return new Export(module, name, alias, run, boundary);
 }

@@ -1,4 +1,4 @@
-import { CloseRoute, Offer, ReadItem } from "../../tree/statement.js";
+import { Selection, CloseRoute, Offer, ReadItem } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import { CaptureSlot, type Slot } from "@core/storage/slot";
@@ -67,7 +67,7 @@ export class Ending {
                 let owner = value;
                 if (is<Id<Slot>>(root) && (this.frame.building(root) || tree.bindings.at(this.frame.name(root)).manual || projected(code, step.place))) {
                     const address = tree.expressions.add(new Address(value, false, false));
-                    const read = tree.expressions.add(new Method(address, "read"));
+                    const read = tree.verified(new Method(address, "read"));
                     owner = detached(tree, this.frame, code, step.place, read);
                 }
                 const destruction: Statement = this.lists.fails(id) ? new Attempt(owner, false) : new Destroy(owner, step.plain || this.native.at(id.position) !== 0);
@@ -246,7 +246,7 @@ export class Ending {
         const previous = this.lists.of(code.facts.operations.at(id).previous);
         const closing = is<Offer>(statement);
         const shortening = this.exits.shortensThrows(id);
-        const fallible = closing || shortening || code.facts.operations.at(id).fails && (is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
+        const fallible = closing || shortening || code.facts.operations.at(id).fails && (is<Selection>(statement) || is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
         const suspends = closing || is<Await>(op) || (is<ReadItem>(statement) && statement.mode === "async");
         if (previous === 0 && !this.needed(id) && !fallible && !leaves && !suspends) return statement;
         let before = new IdList<Statement>();
@@ -278,7 +278,7 @@ export class Ending {
             const handler = failure.to;
             if (handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));
         }
-        if (failed.count() !== 0 && !closing && !is<ReadItem>(statement) && !is<Assign>(statement) && !is<Pair>(statement) && !is<Evaluate>(statement)) return null;
+        if (failed.count() !== 0 && !closing && !is<Selection>(statement) && !is<ReadItem>(statement) && !is<Assign>(statement) && !is<Pair>(statement) && !is<Evaluate>(statement)) return null;
         if (leaves) for (let i: uint32 = 0; i < ends.count(); i += 1) before.append(ends.at(i));
         const first = tree.block(before);
         const last = leaves ? null : tree.block(ends);

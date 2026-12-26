@@ -42,7 +42,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (is<Id<Slot>>(root)) {
         const slot: borrow<Slot> = code.body.rows.slots.at(root);
         value = tree.expressions.add(new Variable(frame.name(root)));
-        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.expressions.add(new Load(value));
+        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.dereference(value);
         type = slot.type;
         content = slot.content;
     } else {
@@ -56,7 +56,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         if (is<TargetStep>(step)) {
             erased = access.view && i + 1 === path.steps.count && content.read();
             if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
-            else if (pointer(program, type, content, frame.layout)) value = tree.expressions.add(new Load(value));
+            else if (pointer(program, type, content, frame.layout)) value = tree.dereference(value);
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
             value = tree.expressions.add(new Load(address));
@@ -95,7 +95,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 }
 
 function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression>): Id<Expression> {
-    const object = tree.expressions.add(new Load(value));
+    const object = tree.dereference(value);
     if (!frame.layout.sliced(type)) return object;
     let args = new IdList<Expression>();
     args.append(tree.expressions.add(new Address(object, false, false)));

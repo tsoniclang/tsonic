@@ -2,7 +2,7 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
-import type { Expression } from "./expression.js";
+import type { Element, Expression } from "./expression.js";
 import type { Parameter } from "./type.js";
 import type { Id } from "@base/identity/id";
 
@@ -247,7 +247,19 @@ export class CloseRoute implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Installed | FilledObject | CloseRoute | Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Selection implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly element: Element;
+    readonly site: string;
+
+    constructor(target: Id<Binding>, element: Element, site: string) {
+        this.target = target;
+        this.element = element;
+        this.site = site;
+    }
+}
+
+export type Statement = Selection | Installed | FilledObject | CloseRoute | Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.

@@ -181,7 +181,7 @@ test("a native callback with a propagation contract returns its failure unchange
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(root, /move \|\| -> Result<_, tsonic_runtime::Failure>/);
-    assert.match(root, /function\.environment\(\)\) \}\?/);
+    assert.match(root, /unsafe \{ \(function\.call\(\)\)\(function\.environment\(\)\) \} \}\?/);
     assert.doesNotMatch(root, /map_err/);
 });
 

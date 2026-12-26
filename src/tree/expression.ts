@@ -35,12 +35,14 @@ export class Negated implements ImplicitlyCopyable {
 }
 
 export class Invoke implements ImplicitlyCopyable {
+    readonly contract: boolean;
     readonly module: string;
     readonly fails: boolean;
     readonly name: string;
     readonly inputs: Run<Expression>;
 
-    constructor(module: string, name: string, inputs: Run<Expression>, fails: boolean) {
+    constructor(module: string, name: string, inputs: Run<Expression>, fails: boolean, contract: boolean) {
+        this.contract = contract;
         this.fails = fails;
         this.module = module;
         this.name = name;
@@ -246,7 +248,13 @@ export class Global implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+// The emitter has selected an operation with a Rust safety precondition.
+export class VerifiedAccess implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) { this.value = value; }
+}
+
+export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

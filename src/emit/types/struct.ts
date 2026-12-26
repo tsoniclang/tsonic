@@ -110,7 +110,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, unavai
         let inputs = new IdList<Expression>();
         inputs.append(tree.expressions.add(new Address(receiver, true, true)));
         const run = tree.expressions.run(inputs);
-        const call = tree.expressions.add(new Invoke(moduleName(instance.module), functionName(hook), run, false));
+        const call = tree.expressions.add(new Invoke(moduleName(instance.module), functionName(hook), run, false, false));
         body.append(tree.addStatement(instance.code.facts.fails ? new Attempt(call, true) : new Evaluate(call)));
     }
     if (recursive) {
