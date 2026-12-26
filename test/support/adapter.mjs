@@ -29,6 +29,10 @@ export function adapter(api) {
         options.identity = "case";
         options.internalOnly = internalOnly;
         if (existsSync(reader)) options.reader = readFileSync(reader, "utf8").split(/\r?\n/).filter(Boolean);
+        api.programModules(program).forEach(({ module }, position) => {
+            if (["boundary","turn","files","g","lib","native","native.ts","entry"].includes(module))
+                api.supplySource(program, options, position, "CaseProvider", "CaseProvider.cs");
+        });
         for (const position of positions) api.selectEntry(options, position);
         return api.emitCSharp(program, options);
     }

@@ -441,3 +441,10 @@ record, mutable export and nullable task probes passed together (3/3).
 Three SDK dispatcher probes passed, including the lifecycle service,
 duplicate registration, rejection fallback, handler failure status 7,
 unhandled status 1, idle reentry, cancellation order and late posts.
+
+All 62 turn calls (60 original plus two nested inputs) ran on the SDK,
+and all 62 additional turn sources compiled. The test provider yields
+via Task.Yield on the installed program context. Each case gets its own
+provider state. The first boundary group passed 43 of 44 calls, 41 of
+41 internal compiles. The remaining cases require external names,
+handles, controlled callbacks or sequence transport.

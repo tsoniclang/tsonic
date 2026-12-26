@@ -9,7 +9,7 @@ import type { Library } from "../libraries/describe";
 import { tupleFields } from "../libraries/forms";
 import type { Item, Link } from "../libraries/links";
 import { className } from "../src/layout/platform";
-import { qualified, Supplier, type OutputNames } from "../src/selection/names";
+import { qualified, supply, Supplier, type OutputNames } from "../src/selection/names";
 import type { Selection } from "../src/selection/modules";
 
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {
@@ -86,10 +86,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
             return false;
         }
-        names.owners.set(row.module.position, owner);
-        const member = qualified(row.name);
-        const target = "global::" + owner + "." + className(row.name);
-        names.suppliers.add(new Supplier(row.rules.id, target, path, null, member !== null && !row.name.contains(".")));
+        supply(names, row, owner, path, true);
         output.uses(path);
     }
     return true;

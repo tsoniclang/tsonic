@@ -1,3 +1,5 @@
+import type { External } from "@program/rows/boundary";
+import { className } from "../layout/platform.js";
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
 export class Supplier {
@@ -62,3 +64,9 @@ export function qualified(name: string): string | null {
     return pieces.join(".");
 }
 
+
+export function supply(names: mut<OutputNames>, row: External, owner: string, path: string, absolute: boolean): void {
+    names.owners.set(row.module.position, owner);
+    const target = (absolute ? "global::" : "") + owner + "." + className(row.name);
+    names.suppliers.add(new Supplier(row.rules.id, target, path, null, identifier(row.name)));
+}

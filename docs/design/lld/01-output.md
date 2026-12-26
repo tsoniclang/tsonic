@@ -420,6 +420,7 @@ this list against the checkout in both directions.
         project.mjs
         adapter.mjs
         Caller.cs
+        CaseProvider.cs
         boundary/
           boundary.csharp.ts (not written yet)
           callbacks.cs (not written yet)

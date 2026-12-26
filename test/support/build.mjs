@@ -5,6 +5,7 @@ import { application } from "./project.mjs";
 
 const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? resolve("src/runtime");
 const caller = new URL("Caller.cs",import.meta.url);
+const provider = readFileSync(new URL("CaseProvider.cs",import.meta.url),"utf8");
 const profile = out => [...out.runtime].sort().join("/") + (out.files.some(f=>f.path==="generated/Messages.cs") ? ":messages" : "");
 
 // Share only identical runtime closures. Each case has a child namespace.
@@ -31,6 +32,8 @@ function stage(cwd,row,space) {
         }
         writeFileSync(join(folder,file.path.slice(10)),source);
     }
+    if (out.files.some(file => file.text.includes("@CaseProvider.")))
+        writeFileSync(join(folder,"CaseProvider.cs"), scoped(provider,local));
     const inputs = row.calls.map(call=>{
         const entries=out.exports.filter(e=>e.name===call.call);
         if(entries.length!==1) throw Error("Ambiguous entry "+row.name);

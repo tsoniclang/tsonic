@@ -467,3 +467,9 @@ Register the four functions in the order in LLD 05. Returning true
 claims the failure. Read Environment.ExitCode for the current status.
 Obtain `Action<int>` for immediate exit. Both operations belong to the
 program thread and the registration ends with that loop.
+
+An embedding API may register a validated source owner for a module.
+Select by the program's external ID. The command qualifies source
+owners globally. A test provider in the generated namespace has a
+relative owner. In either case apply the same supplier uniqueness,
+reachability and native adapter rules.
