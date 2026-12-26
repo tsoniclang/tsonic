@@ -15,6 +15,7 @@ import { projectsAt } from "./setup";
 export class Providers {
     roots: string[];
     compile: string[];
+    evaluations: string[];
     private paths: Map<string, string>;
     private packages: Map<string, string>;
     private projects: Set<string>;
@@ -26,6 +27,7 @@ export class Providers {
     constructor() {
         this.roots = [];
         this.compile = [];
+        this.evaluations = [];
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
         this.projects = new Set<string>();
@@ -40,6 +42,7 @@ export class Providers {
         if (cached !== null) return cached.root;
         const selected = selectedPack(project, this.compile);
         if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
+        this.evaluations.add(selected.evaluation);
         this.sdk = selected;
         return selected.root;
     }
@@ -102,7 +105,8 @@ export class Providers {
         if (this.projects.add(project)) {
             this.check(app, project, output);
             let parts: string[] = [];
-            selectedPack(project, parts);
+            const provider = selectedPack(project, parts);
+            this.evaluations.add(provider.evaluation);
             for (const part of parts) {
                 this.compile.add(part);
                 this.remember(name + "/" + within(folder, part), part);

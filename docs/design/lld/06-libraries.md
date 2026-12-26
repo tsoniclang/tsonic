@@ -542,7 +542,7 @@ with exactly one owner of disposal, including on early close.
 ## Native signatures across modules
 
 Bind providers from slots, signatures, arms and type arguments even without calls.
-Inspect SDK Compile items for partial suppliers, excluding prior generated output. An owner array requires its declared CLR element type.
+Inspect SDK Compile items for partial suppliers, excluding prior output. Bind each project with its own Using items (including aliases and static imports), LangVersion and DefineConstants after AddImplicitDefineConstants. Owner arrays require the declared element type.
 Fieldless copyable values require public unmanaged non-ref structs. Keep explicit widths and reject positive arrays of unknown stride.
 Bind inputs and result to one SDK symbol in the generated namespace with emitted Types0.cs in scope.
 Report CSHARP_LINK at the declaration with unresolved types or differing modules identified.

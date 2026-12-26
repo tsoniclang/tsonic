@@ -112,7 +112,7 @@ export class FieldChecks {
             this.sites.add(at);
             this.labels.add(path);
         }
-        this.paths.add(path);
+        this.paths.add(realpathSync(path));
     }
 
     // SDK projects may split one supplier class across several Compile items.
@@ -180,7 +180,7 @@ export class FieldChecks {
         const reference = join(join(sdk.root, "Microsoft.NETCore.App.Ref", referenceVersion), "ref", targetFramework);
         try {
             // Frame the generated declarations separately from the line-oriented contracts.
-            let input: string[] = [this.declarations + "\u0000"];
+            let input: string[] = [providers.evaluations.join("\u0000") + "\u0000" + this.declarations + "\u0000"];
             for (const row of this.rows) input.add(row);
             const messages = inspectFields(sdk.tools, reference, source, this.paths, input);
             if (messages.count !== this.rows.count) throw new Error("Incomplete SDK declaration report.");

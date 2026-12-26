@@ -260,6 +260,72 @@ export declare function rows(): Item[];`);
     writeFileSync(part, source);
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    writeFileSync(part, source.replace("Item[] rows", "Item[] other"));
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*missing public static member/);
     writeFileSync(part, source.replace("Item[] rows", "System.IDisposable[] rows"));
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected catalog.Item\[\].*found System.IDisposable\[\]/);
+});
+
+test("SDK implicit imports, removals, aliases and conditional symbols determine signatures", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "using scope "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const project = join(cwd, "Example.csproj");
+    const base = readFileSync(project, "utf8");
+    function configure(implicit, imports = "", flags = "") {
+        writeFileSync(project, base.replace("</Project>", `<PropertyGroup>
+  <ImplicitUsings>${implicit}</ImplicitUsings><DefineConstants>$(DefineConstants);${flags}</DefineConstants>
+</PropertyGroup><ItemGroup>${imports}</ItemGroup></Project>`));
+    }
+    writeFileSync(join(cwd, "src/main.ts"), `import { count } from "./bytes";
+export function main(): void {
+    const data: uint8[] = [1,2];
+    if (count(data.slice(0)) !== 2) throw new Error("bad count");
+}`);
+    writeFileSync(join(cwd, "src/bytes.ts"), "export declare function count(values: Slice<uint8>): int32;");
+    writeFileSync(join(cwd, "src/bytes.rules.json"), JSON.stringify({
+        count: { thread: "any", requires: "nothing", fails: false, reenters: false, inputs: [{ escapes: "no" }] }
+    }));
+    const path = join(cwd, "src/bytes.cs");
+    writeFileSync(path, "public static class bytes { public static int count(ReadOnlySpan<byte> values) => values.Length; }");
+    configure("enable");
+    invoke(cwd, "build", 0);
+    configure("disable");
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*ReadOnlySpan.*unresolved/);
+    configure("enable", '<Using Remove="System"/>');
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*ReadOnlySpan.*unresolved/);
+    writeFileSync(path, `public static class bytes {
+#if PROBE && NET11_0_OR_GREATER
+    public static Count count(System.ReadOnlySpan<byte> values) => values.Length;
+#else
+    public static long count(System.ReadOnlySpan<byte> values) => values.Length;
+#endif
+}`);
+    const alias = '<Using Include="System.Int32" Alias="Count"/>';
+    configure("disable", alias);
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected int.*found long/);
+    configure("disable", alias, "PROBE");
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+});
+
+test("a static SDK import supplies a nested provider type", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "static using "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const project = join(cwd, "Example.csproj");
+    writeFileSync(project, readFileSync(project, "utf8").replace("</Project>",
+        '<ItemGroup><Using Include="stamp" Static="true"/></ItemGroup></Project>'));
+    writeFileSync(join(cwd, "src/stamp.ts"), "export declare class Stamp implements ImplicitlyCopyable {}");
+    writeFileSync(join(cwd, "src/stamp.rules.json"), JSON.stringify({ Stamp: { category: "value" } }));
+    writeFileSync(join(cwd, "src/stamp.cs"), "public static class stamp { public struct Stamp { public int value; } }");
+    writeFileSync(join(cwd, "src/main.ts"), `import type { Stamp } from "./stamp";
+declare function fetch(): Stamp;
+export function main(): void { const value = fetch(); }`);
+    writeFileSync(join(cwd, "src/main.rules.json"), JSON.stringify({
+        fetch: { thread: "any", requires: "nothing", fails: false, reenters: false, inputs: [] }
+    }));
+    writeFileSync(join(cwd, "src/main.cs"), "public static class main { public static Stamp fetch() => default; }");
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });

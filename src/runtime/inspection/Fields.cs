@@ -1,6 +1,8 @@
 // Command-only SDK reader. No provider assembly is emitted or loaded.
 using System;
 using System.IO;
+using System.Text.Json;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -10,19 +12,81 @@ internal sealed class Fields(SemanticModel model, int position)
 {
     static void Main(string[] paths)
     {
-        var inputs = paths.Skip(1).Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p)).ToArray();
-        var references = Directory.GetFiles(paths[0], "*.dll").Select(p => MetadataReference.CreateFromFile(p));
-        var request = Console.In.ReadToEnd().Split('\0', 2);
-        var declarations = CSharpSyntaxTree.ParseText(request[0], path: "generated/Types0.cs");
-        var query = CSharpSyntaxTree.ParseText("namespace Tsonic.Generated; internal class __TsonicQueries { void Here() { } }");
-        var program = CSharpCompilation.Create("Inspection", inputs.Append(declarations).Append(query), references);
+        var request = Console.In.ReadToEnd().Split('\0');
+        var projects = request[..^2].Select(text => new Scope(text)).ToArray();
+        var references = Directory.GetFiles(paths[0], "*.dll")
+            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
+        var owners = new Dictionary<string, Scope>(StringComparer.Ordinal);
+        foreach (var scope in projects.Skip(1))
+            foreach (var file in scope.Files) owners.Add(file, scope);
+        var app = projects[0];
+        var inputs = paths.Skip(1).Select(path =>
+            owners.GetValueOrDefault(path, app).Add(File.ReadAllText(path), path)).ToArray();
+        // Global imports and conditional symbols belong to their own assembly.
+        var providers = projects.Skip(1).Select((scope, index) =>
+            scope.Compile("Provider" + index, references).ToMetadataReference()).ToArray();
+        references.AddRange(providers);
+        app.Add(request[^2], "generated/Types0.cs");
+        var query = app.Add("namespace Tsonic.Generated; internal class __TsonicQueries { void Here() { } }", "");
+        var program = app.Compile("Inspection", references);
         var site = query.GetRoot().DescendantNodes().OfType<BlockSyntax>().Single().OpenBraceToken.Span.End;
         var reader = new Fields(program.GetSemanticModel(query), site);
-        foreach (var line in request[1].Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var line in request[^1].Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var row = line.Split('\t');
             Console.WriteLine(row[3] == "namespace" ? Namespace(inputs[int.Parse(row[0])], row[2]) : reader.Inspect(row));
         }
+    }
+
+    sealed class Scope
+    {
+        readonly CSharpParseOptions options;
+        readonly List<SyntaxTree> trees = new();
+        public readonly string[] Files;
+
+        public Scope(string evaluation)
+        {
+            using var document = JsonDocument.Parse(evaluation);
+            var properties = document.RootElement.GetProperty("Properties");
+            var items = document.RootElement.GetProperty("Items");
+            Files = items.GetProperty("Compile").EnumerateArray().Select(x => x.GetProperty("FullPath").GetString()).ToArray();
+            var flags = properties.GetProperty("DefineConstants").GetString()
+                .Split(new[] { ';', ',', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            var version = properties.GetProperty("LangVersion").GetString();
+            if (!LanguageVersionFacts.TryParse(version, out var language))
+                throw new InvalidDataException("Unknown C# language version " + version);
+            options = new CSharpParseOptions(language, preprocessorSymbols: flags);
+            var imports = items.GetProperty("Using").EnumerateArray()
+                .OrderBy(row => IsStatic(row)).ThenBy(row => Value(row, "Alias")).ThenBy(row => Value(row, "Identity"))
+                .Select(Import).Distinct();
+            Add(string.Join("\n", imports), "GlobalUsings.g.cs");
+        }
+
+        static string Value(JsonElement row, string key) =>
+            row.TryGetProperty(key, out var value) ? value.GetString() : "";
+
+        static bool IsStatic(JsonElement row) =>
+            Value(row, "Static").Equals("true", StringComparison.OrdinalIgnoreCase);
+
+        static string Import(JsonElement row)
+        {
+            var name = Value(row, "Identity");
+            var alias = Value(row, "Alias");
+            var prefix = IsStatic(row) ? "static " : "";
+            if (alias.Length != 0) prefix += alias + " = ";
+            if (!name.Contains("::", StringComparison.Ordinal)) name = "global::" + name;
+            return $"global using {prefix}{name};";
+        }
+
+        public SyntaxTree Add(string source, string path)
+        {
+            var tree = CSharpSyntaxTree.ParseText(source, options, path: path);
+            trees.Add(tree);
+            return tree;
+        }
+
+        public CSharpCompilation Compile(string name, IEnumerable<MetadataReference> references) =>
+            CSharpCompilation.Create(name, trees, references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
     static string Namespace(SyntaxTree tree, string expected)
@@ -91,10 +155,6 @@ internal sealed class Fields(SemanticModel model, int position)
             error = issue;
         }
         if (error != null) return error;
-        // Other source files of a partial class can supply a member. The SDK
-        // compiles those files together when building the provider project.
-        if (owner.DeclaringSyntaxReferences.Any(r => r.GetSyntax() is TypeDeclarationSyntax declaration &&
-            declaration.Modifiers.Any(SyntaxKind.PartialKeyword))) return "";
         return $"missing public {(shared ? "static" : "instance")} member {ownerText}.{name}";
     }
 
