@@ -1,3 +1,4 @@
+import type { Tree } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
@@ -73,17 +74,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let tree = reserveModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
     tree.adapters = move(adapters);
-    let handles = false;
-    for (const publication of selection.publications) {
-        const output = publication.result.handleId;
-        if (output !== null) { handles = true; layout.policies.add(output); }
-        for (const input of publication.inputs) {
-            const handle = input.handleId;
-            if (handle !== null) { handles = true; layout.policies.add(handle); }
-            const id = input.callback;
-            if (id !== null) tree.hosts.set(id, input);
-        }
-    }
+    const handles = preparePublications(selection, layout, tree);
     let types = emitTypes(program, layout);
     const missing = emitModule(program, reach, layout, tree);
     if (missing !== null) return refused(missing);
@@ -96,11 +87,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         if (!program.rows.externals.at(reach.externals.at(i)).rules.effects.independent) used.tasks = true;
     }
     if (layout.widths.has(0)) used.collections = true;
-    for (const row of selection.publications) {
-        used.published(row.result);
-        for (const shape of row.shapes) for (const field of shape.fields) used.published(field);
-        for (const input of row.inputs) used.published(input);
-    }
+    publicRuntime(selection, used);
     if (selection.main === null && used.text) used.boundary = true;
     if (handles) used.records = true;
     let project = new CSharpProject(runtimeFiles(used));
@@ -178,4 +165,27 @@ export function resolveOwners(text: string, owners: Map<uint32, string>): string
         parts[i] = name;
     }
     return parts.join("");
+}
+
+function publicRuntime(selection: Selection, used: mut<Runtime>): void {
+    for (const row of selection.publications) {
+        used.published(row.result);
+        for (const shape of row.shapes) for (const field of shape.fields) used.published(field);
+        for (const input of row.inputs) used.published(input);
+    }
+}
+
+function preparePublications(selection: Selection, layout: mut<Layout>, tree: mut<Tree>): boolean {
+    let handles = false;
+    for (const publication of selection.publications) {
+        const output = publication.result.handleId;
+        if (output !== null) { handles = true; layout.policies.add(output); }
+        for (const input of publication.inputs) {
+            const handle = input.handleId;
+            if (handle !== null) { handles = true; layout.policies.add(handle); }
+            const id = input.callback;
+            if (id !== null) tree.hosts.set(id, input);
+        }
+    }
+    return handles;
 }

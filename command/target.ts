@@ -49,23 +49,7 @@ export class CSharp implements Target {
         let options = createOptions();
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
-        const index = join(runtime(), "reader", "files.txt");
-        if (isFile(index)) {
-            output.uses(index);
-            for (const name of readFileSync(index, "utf8").split("\n")) {
-                if (name.isEmpty) continue;
-                if (!name.endsWith(".cs") || name.startsWith("/") || name.contains("..") || name.contains("\\") || name.contains(":")) {
-                    output.refuse("CSHARP_PROJECT", "Invalid pattern reader inventory at " + index + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
-                    return;
-                }
-                const source = join(runtime(), name);
-                if (!isFile(source)) {
-                    output.refuse("CSHARP_PROJECT", "Missing pattern source " + source + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
-                    return;
-                }
-                options.reader.add(name);
-            }
-        }
+        if (!readerFiles(options.reader, output)) return;
         for (const entry of plan.entries) {
             const issue = selectName(program, options, entry.module, entry.name);
             if (issue !== null) {
@@ -129,3 +113,24 @@ function report(refused: Refusal, output: mut<Output>): void {
 }
 
 function fingerprint(text: string): string { return content(text.toBytes()); }
+
+function readerFiles(files: mut<string[]>, output: mut<Output>): boolean {
+    const index = join(runtime(), "reader", "files.txt");
+    if (isFile(index)) {
+        output.uses(index);
+        for (const name of readFileSync(index, "utf8").split("\n")) {
+            if (name.isEmpty) continue;
+            if (!name.endsWith(".cs") || name.startsWith("/") || name.contains("..") || name.contains("\\") || name.contains(":")) {
+                output.refuse("CSHARP_PROJECT", "Invalid pattern reader inventory at " + index + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
+                return false;
+            }
+            const source = join(runtime(), name);
+            if (!isFile(source)) {
+                output.refuse("CSHARP_PROJECT", "Missing pattern source " + source + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
+                return false;
+            }
+            files.add(name);
+        }
+    }
+    return true;
+}

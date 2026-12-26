@@ -21,7 +21,7 @@ export function manifestText(project: CSharpProject, refs: References, program: 
         for (const part of type.parts) parts.add(quoted(part));
         const source = type.source;
         const origin = source === null ? "null" : `{"instance":${quoted(type.instance)},"source":${quoted(source)},"start":${type.start}}`;
-        types.add(`{"name":${quoted(type.name)},"kind":${quoted(type.kind)},"parts":${listed(parts)},"origin":${origin},"aliases":${listed(aliases)},"extended":${type.extended}}`);
+        types.add(`{"name":${quoted(type.name)},"kind":${quoted(type.category)},"parts":${listed(parts)},"origin":${origin},"aliases":${listed(aliases)},"extended":${type.extended}}`);
     }
     let packages: string[] = [];
     for (const item of refs.providers.identities) {

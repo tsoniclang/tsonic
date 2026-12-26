@@ -1,4 +1,3 @@
-import { dirname, join } from "node:path";
 import { evaluated, pack } from "./assets";
 
 export const targetFramework = "net11.0";
@@ -12,7 +11,7 @@ export class Project implements ImplicitlyCopyable {
     readonly asynchronous: boolean;
     readonly dependency: string;
 
-    constructor(path: string, values: string[]) {
+    constructor(values: string[]) {
         this.root = values[3];
         this.tools = values[4];
         this.unsafeCode = values[5].trim().lower() === "true";
@@ -22,9 +21,9 @@ export class Project implements ImplicitlyCopyable {
             if (flag.startsWith("runtime-async=")) enabled = flag === "runtime-async=on";
         }
         this.asynchronous = enabled;
-        const prefix = join(dirname(path), "node_modules").replaceAll("\\", "/") + "/";
+        const prefix = values[7].replaceAll("\\", "/") + "/";
         let dependency = "";
-        for (let i: uint32 = 7; i < values.count; i += 1) {
+        for (let i: uint32 = 8; i < values.count; i += 1) {
             if (values[i].replaceAll("\\", "/").startsWith(prefix)) {
                 dependency = values[i];
                 break;
@@ -42,7 +41,7 @@ export function selectedPack(project: string): Project {
     if (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion) {
         throw new Error(`Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`);
     }
-    return new Project(project, values);
+    return new Project(values);
 }
 
 export function framework(root: string): string[] { return pack(root, referenceVersion, targetFramework); }

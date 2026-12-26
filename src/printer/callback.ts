@@ -13,10 +13,10 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
     let releases: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
-        const tag = row.optionalTexts.get(i);
-        if (tag !== null) {
+        const armIndex = row.optionalTexts.get(i);
+        if (armIndex !== null) {
             signature.add(`string? a${i}`);
-            values.add(`a${i} == null ? default(UnionLoan) : UnionLoan.Of(${tag}U, in t${i})`);
+            values.add(`a${i} == null ? default(UnionLoan) : UnionLoan.Of(${armIndex}U, in t${i})`);
             continue;
         }
         signature.add(`${managed(input.type.keyword)} a${i}`);
@@ -71,9 +71,9 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
             const result = new Transport(row.result, row.result, 0, managed(row.result.keyword));
             let call = new DelegateCall(row.id, host.native, result);
             for (const arg of row.inputs) {
-                const tag = row.optionalTexts.get(call.inputs.count);
-                const part = tag === null ? arg.type : new Type("Text");
-                let input = new Transport(arg.type, part, tag ?? 0, managed(part.keyword));
+                const armIndex = row.optionalTexts.get(call.inputs.count);
+                const part = armIndex === null ? arg.type : new Type("Text");
+                let input = new Transport(arg.type, part, armIndex ?? 0, managed(part.keyword));
                 input.mode = arg.mode;
                 call.inputs.add(input);
             }

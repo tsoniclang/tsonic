@@ -27,7 +27,7 @@ export function evaluated(project) {
         && row.TargetFramework === p.TargetFramework && row.TargetingPackName === "Microsoft.NETCore.App.Ref");
     const version = item?.TargetingPackVersion ?? "";
     return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot, p.MSBuildToolsPath,
-        p.AllowUnsafeBlocks, p.Features, ...Items.Compile.map(row => row.FullPath)];
+        p.AllowUnsafeBlocks, p.Features, join(dirname(resolve(project)), "node_modules"), ...Items.Compile.map(row => row.FullPath)];
 }
 
 export function pack(root, version, target) {

@@ -49,7 +49,7 @@ export class Projection {
 
 export class PublicType {
     readonly name: string;
-    readonly kind: string;
+    readonly category: string;
     readonly code: string;
     readonly extended: boolean;
     source: string | null;
@@ -57,9 +57,9 @@ export class PublicType {
     start: uint32;
     parts: string[];
     aliases: string[];
-    constructor(name: string, kind: string, code: string, extended: boolean) {
+    constructor(name: string, category: string, code: string, extended: boolean) {
         this.name = name;
-        this.kind = kind;
+        this.category = category;
         this.code = code;
         this.extended = extended;
         this.source = null;
@@ -69,7 +69,7 @@ export class PublicType {
         this.aliases = [];
     }
     copy(): PublicType {
-        let row = new PublicType(this.name, this.kind, this.code, this.extended);
+        let row = new PublicType(this.name, this.category, this.code, this.extended);
         row.source = this.source;
         row.instance = this.instance;
         row.start = this.start;

@@ -62,7 +62,7 @@ public static class backend_libraries_packages_assets
             break;
         }
         return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot"), Name(properties, "MSBuildToolsPath"),
-            Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"),
+            Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"), Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "node_modules"),
             ..data.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(row => Name(row, "FullPath"))];
     }
 
