@@ -344,3 +344,11 @@ There is no function for a loop or a state as an input, because no native functi
 | a panic of a crate: [part 5](05-tasks-and-threads.md#12-tests) | programs |
 | a function that a crate keeps and drops, whose release fails | programs: `foreign` |
 | stale native metadata after editing a file, dependency or target, and a build script that records invocation. A cache miss reads the crate in either command. A hit executes no build script. Without imports or native files no tool runs | command |
+
+### Reader boundary for the command
+
+The native tool returns a flat preorder of JSON values. Each row contains a key, scalar text, kind and exclusive end row. This keeps native JSON objects out of the compiler. The reader in Tsonic owns the interpretation of rustdoc items. The tool resolves filesystem identities and locked dependency edges, records inspected inputs and supplies a content identity for the selected documentation. The version of rustdoc is part of the key. Format 60 is the first supported schema.
+
+A cache entry is reusable only for an accounted graph. In particular build scripts, procedural macros, external source links, includes and environment-dependent declarations preclude reuse without an input trace. Keep Cargo outputs separate for each graph. For standard crates use matching installed rustdoc JSON when available. Missing documentation requires the matching toolchain sources. Never install components from the command.
+
+The reader publishes declarations and link recipes in one traversal. The command owns conversion to Answer and application of reached recipes to RustOptions. The reader does not import command or emitter types.
