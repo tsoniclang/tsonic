@@ -61,11 +61,19 @@ function method(lines: mut<string[]>, row: Routine): void {
     lines.add("    {");
     const outcome = row.outcome;
     if (outcome !== null && row.immediate !== null) wrapper(lines, row, outcome, args.join(", "));
-    if (outcome === null || row.immediate !== null) locals(lines, row, inputs);
+    if (row.directIterator) {
+        let names: string[] = [];
+        for (const id of row.inputs) names.add(`v${id}`);
+        lines.add(`        return ${typeName(row.result)}.Import(Items${row.method}(${names.join(", ")}));`);
+        lines.add("    }");
+        lines.add(`    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`);
+        lines.add("    {");
+    }
+    if (outcome === null || row.immediate !== null || row.directIterator) locals(lines, row, inputs);
     else activation(lines, row, outcome);
     body(lines, row);
     lines.add("#line default");
-    if (outcome !== null && row.immediate === null) lines.add("        } finally { slots.End(); } }");
+    if (outcome !== null && row.immediate === null && !row.directIterator) lines.add("        } finally { slots.End(); } }");
     lines.add("    }");
 }
 
@@ -152,7 +160,7 @@ function body(lines: mut<string[]>, row: Routine): void {
         const indent = levels[levels.count - 1];
         const named = is<Label>(item) ? targets.has(label(item)) : is<Finalize>(item) ? targets.has(`finish${item.id}`) : true;
         if (terminal && is<Unreachable>(item)) continue;
-        const code = statement(item, outcome ?? row.result, outcome !== null && pairs === null, row.iterator, named);
+        const code = statement(item, outcome ?? row.result, outcome !== null && pairs === null && !row.directIterator, row.iterator, named);
         if (code.isEmpty) continue;
         mapping.write(lines, item);
         terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);

@@ -363,3 +363,25 @@ export function main(): void {
     assert.match(code,/v0\.f0\.Copy\(\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
+
+test("plain loop producers use CLR iterator locals and keep values across yield", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "plain iterator "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), `function* filtered(count: owned<int32>): Sequence<int32> {
+    for (let i: int32 = 0; i < count; i += 1) if (i % 3 !== 0) yield i;
+}
+export function main(): void {
+    let total: int32 = 0;
+    for (const item of filtered(10)) total += item;
+    if (total !== 27) throw new Error("missing value");
+    for (const item of filtered(3)) { if (item !== 1) throw new Error("first"); break; }
+}`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    assert.match(code,/IEnumerator<int> Items\d+\(/);
+    assert.match(code,/yield return v\d+;/);
+    assert.doesNotMatch(code,/Owner\.Create<Slots>|Interrupted/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});

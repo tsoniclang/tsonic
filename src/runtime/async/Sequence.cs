@@ -11,6 +11,11 @@ internal interface Source<T> where T : unmanaged
     void Request();
     bool Read(out T item);
     void Close();
+    bool MoveNext(out T item)
+    {
+        Request();
+        return Read(out item);
+    }
 }
 
 internal abstract class Iterator<T> : Source<T> where T : unmanaged
@@ -58,10 +63,10 @@ internal readonly struct Turn<T> where T : unmanaged
 
 internal struct Cursor<T> where T : unmanaged
 {
-    private GCHandle root;
-    internal Cursor(Source<T> producer) => root = GCHandle.Alloc(producer);
+    private GCHandle<Source<T>> root;
+    internal Cursor(Source<T> producer) => root = new(producer);
     internal readonly bool Live => root.IsAllocated;
-    private readonly Source<T> Source => (Source<T>)root.Target!;
+    private readonly Source<T> Source => root.Target!;
 
     internal Cursor<T> Take()
     {
@@ -80,7 +85,7 @@ internal struct Cursor<T> where T : unmanaged
     {
         if (!Live) return;
         var source = Source;
-        root.Free();
+        root.Dispose();
         source.Close();
     }
 
@@ -88,7 +93,7 @@ internal struct Cursor<T> where T : unmanaged
     {
         var source = Source;
         try { source.Request(); }
-        catch { root.Free(); throw; }
+        catch { root.Dispose(); throw; }
         return source;
     }
 
@@ -128,13 +133,15 @@ internal struct Cursor<T> where T : unmanaged
         private bool more;
         private T current;
         public Flow? Worker => null;
-        public void Request()
+        public void Request() => more = MoveNext(out current);
+        public bool MoveNext(out T item)
         {
             try
             {
-                more = iterator.MoveNext();
-                if (more) current = iterator.Current;
-                else Close();
+                if (iterator.MoveNext()) { item = iterator.Current; return true; }
+                item = default;
+                Close();
+                return false;
             }
             catch { Close(); throw; }
         }
@@ -151,9 +158,14 @@ internal struct Cursor<T> where T : unmanaged
         }
     }
 
-    internal bool MoveNext(out T item) => Read(Begin(), out item);
+    internal bool MoveNext(out T item)
+    {
+        bool more = false;
+        try { return more = Source.MoveNext(out item); }
+        finally { if (!more) root.Dispose(); }
+    }
 
-    internal Turn<T> Next() => Receive(Begin());
+    internal Turn<T> Next() => MoveNext(out var item) ? new(Take(), item) : default;
 
     internal Advance<T> Next(Flow owner)
     {
@@ -168,8 +180,8 @@ internal struct Cursor<T> where T : unmanaged
     {
         bool more = false;
         try { return more = source.Read(out item); }
-        finally { if (!more) root.Free(); }
+        finally { if (!more) root.Dispose(); }
     }
 
-    internal void Forget() => root.Free();
+    internal void Forget() => root.Dispose();
 }

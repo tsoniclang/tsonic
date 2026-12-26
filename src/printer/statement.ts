@@ -92,6 +92,11 @@ function selection(value: SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | 
 }
 
 export function statement(value: Statement, resultType: Type, waits: boolean, iterator: boolean, named: boolean): string {
+    if (iterator && !waits && is<EndPark>(value)) return "";
+    if (iterator && !waits && is<Park>(value)) {
+        const item: borrow<Operand | null> = value.item;
+        return item === null ? "" : `yield return ${operand(item)};`;
+    }
     if (is<Park | EndPark>(value)) return producer(value, iterator);
     if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);

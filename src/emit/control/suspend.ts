@@ -1,3 +1,6 @@
+import type { ScopeMark } from "@core/storage/marks";
+import type { Verified } from "@core/bodies/verified";
+import type { Plan } from "../slots/plan.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { Start, Yield, Background, type Advance, type Await } from "@core/operations/control";
@@ -6,7 +9,7 @@ import { wayClosed } from "@core/bodies/edge";
 import type { Routine } from "../../tree/routine.js";
 import { whole } from "../slots/operand.js";
 import { Reference } from "../../tree/expression.js";
-import { Cleanup, Catch, Guard, Finalize, Park, EndPark, IfEnded, RequestItem, Background as Detach, End, OnClose, EndCondition, Try, Wait } from "../../tree/statement.js";
+import { type Statement, Storage, ReleaseValue, Cleanup, Catch, Guard, Finalize, Park, EndPark, IfEnded, RequestItem, Background as Detach, End, OnClose, EndCondition, Try, Wait } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { edge } from "../releases/handler.js";
 
@@ -74,6 +77,35 @@ export function nativeIterator(row: Routine): boolean {
         if (is<Catch>(item) || is<Cleanup>(item)) {
             const before = starts.pop();
             if (before === null || (is<Catch>(item) && before !== yielded)) return false;
+        }
+    }
+    return true;
+}
+
+// The CLR iterator can own every value when no address survives a
+// suspension. A lexical scope containing a yield is a conservative bound.
+export function directIterator(plan: Plan, row: Routine): boolean {
+    if (!row.iterator || row.captures.count !== 0 || row.environments.count !== 0 || row.fallible) return false;
+    for (const id of row.inputs) if (row.slots[id].mode !== "") return false;
+    let scopes = new Set<uint32>();
+    for (const slot of row.slots) {
+        if (slot.type.storage() || slot.type.address || slot.type.borrowed || slot.type.view) return false;
+        if (slot.mode !== "") scopes.add(slot.scope);
+    }
+    let offered = false;
+    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
+        const item: borrow<Statement> = row.statements[i];
+        if (is<Try | Guard | Storage | ReleaseValue | Wait | RequestItem>(item)) return false;
+        if (!is<Park>(item)) continue;
+        if (i + 1 === row.statements.count || !is<EndPark>(row.statements[i + 1])) return false;
+        if (item.item !== null) offered = true;
+    }
+    if (!offered) return false;
+    const code: borrow<Verified> = plan.code;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Yield>(code.body.rows.operations.at(id).operation)) continue;
+        for (const scope of scopes) {
+            if (plan.outline.within(plan.outline.scope(new Id<ScopeMark>(scope)), id)) return false;
         }
     }
     return true;

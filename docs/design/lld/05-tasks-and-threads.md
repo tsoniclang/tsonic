@@ -161,8 +161,20 @@ target-generated handlers. Use the runtime-async producer for those bodies
 and resume it synchronously at each request. A plain try with finally
 around a yielding body remains eligible for native iteration.
 
-Both producers use one cursor and the same request, take and close
-operations. Only the producer knows its implementation. The item is
+When every start and yield has an empty close edge, an iterator with
+plain inputs and locals can use a static CLR iterator method directly.
+Require at least one yield, no captured environment, protected region,
+owned storage, nested advance or suspension other than yield. Permit
+local references only when their entire scope excludes every yield.
+The SDK iterator retains its parameters and live values. No separately
+allocated slot block or interruption flag is needed. An unopened
+iterator can be disposed without running its body. Use the existing
+IEnumerator adapter to dispose once on early exit, exhaustion or failure.
+
+All producers use one cursor. A typed handle keeps the source live.
+A synchronous step transfers the item in place and drops the handle
+on failure or exhaustion. The native enumerator reads Current only on
+success. An asynchronous step separates request from receipt. Only the producer knows its implementation. The item is
 transferred with the cursor on success. End and failure consume the
 cursor. A pending async advance temporarily owns the producer. An item
 waiting for delivery is released before closing its producer.

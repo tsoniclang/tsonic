@@ -3,7 +3,7 @@ import { foldAccessors } from "./slots/accessor.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
-import { nativeIterator } from "./control/suspend.js";
+import { directIterator, nativeIterator } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
@@ -80,6 +80,7 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     const refused = scope(frame, rootScope(), body.root, routine);
     if (refused !== null) return refused;
     routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
+    routine.directIterator = directIterator(plan, routine);
     return null;
 }
 

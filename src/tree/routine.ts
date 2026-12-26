@@ -13,6 +13,7 @@ export class Routine {
     readonly result: Type;
     outcome: Type | null;
     iterator: boolean;
+    directIterator: boolean;
     attributes: Attribute[];
     flags: uint32[];
     selectors: uint32[];
@@ -37,6 +38,7 @@ export class Routine {
         this.result = result;
         this.outcome = null;
         this.iterator = false;
+        this.directIterator = false;
         this.attributes = [];
         this.flags = [];
         this.selectors = [];
