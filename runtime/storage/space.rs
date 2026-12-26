@@ -80,3 +80,64 @@ impl<'a, T> Borrowed<'a, T> {
 impl<T> Borrowed<'_, crate::Owned<T>> {
     pub fn release(self) -> Result<(), crate::Failure> { self.value.release() }
 }
+
+// A zero extent carries no element layout dependency. In particular
+// Empty<Node> can be a field of Node without an indirection.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub struct Empty<T>(std::marker::PhantomData<fn() -> T>);
+
+impl<T> Empty<T> {
+    pub const fn new() -> Self { Self(std::marker::PhantomData) }
+}
+
+impl<T> Default for Empty<T> {
+    fn default() -> Self { Self::new() }
+}
+
+impl<T> std::ops::Deref for Empty<T> {
+    type Target = [T];
+    fn deref(&self) -> &[T] { &[] }
+}
+
+impl<T> std::ops::DerefMut for Empty<T> {
+    fn deref_mut(&mut self) -> &mut [T] { &mut [] }
+}
+
+impl<T> IntoIterator for Empty<T> {
+    type Item = T;
+    type IntoIter = std::iter::Empty<T>;
+    fn into_iter(self) -> Self::IntoIter { std::iter::empty() }
+}
+
+impl<T> TryFrom<Vec<T>> for Empty<T> {
+    type Error = Vec<T>;
+    fn try_from(items: Vec<T>) -> Result<Self, Vec<T>> {
+        if items.is_empty() { Ok(Self::new()) } else { Err(items) }
+    }
+}
+
+impl<T> From<[T; 0]> for Empty<T> {
+    fn from(_: [T; 0]) -> Self { Self::new() }
+}
+
+impl<T> From<Empty<T>> for [T; 0] {
+    fn from(_: Empty<T>) -> Self { [] }
+}
+
+#[cfg(test)]
+mod empty {
+    use super::Empty;
+
+    struct Node {
+        children: Empty<Node>,
+    }
+
+    #[test]
+    fn recursive_element_does_not_need_a_layout() {
+        let mut root = Node { children: Empty::new() };
+        let slice: &mut [Node] = &mut root.children;
+        assert_eq!(slice.len(), 0);
+        assert_eq!(size_of::<Node>(), 0);
+        assert_eq!(root.children.into_iter().count(), 0);
+    }
+}

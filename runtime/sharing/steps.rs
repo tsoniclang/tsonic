@@ -205,3 +205,8 @@ mod erased {
         assert_eq!(count, 300_000);
     }
 }
+
+// No elements to enqueue and no storage to release.
+unsafe impl<T> Step for crate::Empty<T> {
+    unsafe fn step(_: *mut Self, _: &mut Steps) -> Result<(), Failure> { Ok(()) }
+}

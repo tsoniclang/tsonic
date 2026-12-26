@@ -449,7 +449,10 @@ export class Common implements ImplicitlyCopyable {
     readonly fields: Run<Projection>;
     readonly write: boolean;
 
-    constructor(owner: Id<Expression>, fields: Run<Projection>, write: boolean) {
+    readonly exhaustive: boolean;
+
+    constructor(owner: Id<Expression>, fields: Run<Projection>, write: boolean, exhaustive: boolean) {
+        this.exhaustive = exhaustive;
         this.owner = owner;
         this.fields = fields;
         this.write = write;

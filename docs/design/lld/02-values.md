@@ -31,7 +31,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `string` | `Text`: UTF-8, 24 bytes in place, texts shared with an atomic count | `String`, `Arc<str>` |
 | `Position` | a struct with a `Text` and an offset | `usize` |
 | class, also with `@reference`; record | a struct in place | the same |
-| `T[N]` | `[T; N]` in place | the same |
+| `T[N]` | `[T; N]` in place for positive N, `tsonic_runtime::Empty<T>` for zero | the same |
 | `T[]` | `Vec<T>` | the same |
 | `Slice<T>` | `&[T]`, `&mut [T]` as an input, otherwise `*const [T]`, `*mut [T]` | `&[T]`, `&mut [T]` |
 | `Map<K, V>`, `Set<K>` | `Map<K, V>`, `Set<K>` of the runtime | `HashMap`, or `IndexMap` of a crate |
@@ -102,13 +102,13 @@ permits each kind of copy. Neither Rust traits nor the library policy
 - **Several constructors** are several functions: `Point::new`, `Point::new_1`.
 - **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
 
-**A type that contains itself** does so through an arm of a union, as in `@reference class Node { next: Node | null; … }`. The shared compiler refuses this for a class without `@reference` (SIG06). A type that can contain itself in place, through fields, records, arrays and unions, is in a block with one owner where it is an arm: `Block<T>` of the runtime. `layout/box` finds these types. The rule is about the arm and not about the union, so a value keeps its form when its union gets wider. `Node | null` is `Option<Block<Node>>` everywhere, with 8 bytes. By hand it would be `Option<Box<Node>>` with the same block and the same size.
+**A type that contains itself through a live value** does so through an arm of a union, as in `@reference class Node { next: Node | null; … }`. The shared compiler refuses this for a class without `@reference` (SIG06). A type that can contain itself in place, through fields, records, arrays and unions, is in a block with one owner where it is an arm: `Block<T>` of the runtime. `layout/box` finds these types. The rule is about the arm and not about the union, so a value keeps its form when its union gets wider. `Node | null` is `Option<Block<Node>>` everywhere, with 8 bytes. By hand it would be `Option<Box<Node>>` with the same block and the same size.
 
 `Block<T>` is a pointer from `Box::into_raw`. A loan can point into the object while its owner moves. With `Box` this is undefined, because Rust takes a `Box` for the only way to its content (R2).
 
 ## 4. Absence and unions
 
-**Absence.** `Option<T>` keeps absence inside of the value where the type has unused bits: `Text`, `Vec`, pointers, `bool`, enums. So `string | null` has 24 bytes like `string`. `int32 | null` has 8 bytes. `null` inside of `null` cannot exist in Tsonic. `Unknown | null` is an `Option` of the enum for `Unknown`, so the two empty states stay apart.
+**Absence.** A slot narrowed to absence alone has one value, `None` of type `Option<core::convert::Infallible>`. A read passes this zero-sized value directly. For a nullable payload, `Option<T>` keeps absence inside of the value where the type has unused bits: `Text`, `Vec`, pointers, `bool`, enums. So `string | null` has 24 bytes like `string`. `int32 | null` has 8 bytes. `null` inside of `null` cannot exist in Tsonic. `Unknown | null` is an `Option` of the enum for `Unknown`, so the two empty states stay apart.
 
 **Other unions.** During slice 3 internal spellings use `Union_<type id>`
 and `Arm<member id>`. A nullable union wraps its enum in Option. A
@@ -146,7 +146,9 @@ shown here.
 
 ## 5. Fixed arrays
 
-`T[N]` is `[T; N]` in place, as the language says. A very large array in a local variable can exhaust the stack. The form does not change for that, because the language promises the place, and the handbook says that a list is the form for large data.
+The extent is closed before emission. Every `T[0]` uses `tsonic_runtime::Empty<T>` in storage, arguments, results and constants. Rust requires a finite element layout even for `[T; 0]`. The language allows a class to have a field of its own type at zero extent, directly or through another class. One zero-sized marker `PhantomData<fn() -> T>` retains the element type without a layout dependency or allocation. Its `Deref` and `DerefMut` supply empty slices, and its `Copy` and `Clone` bounds match those of the native array. Construction and release visit no elements. The adapter converts at boundaries that require a native `[T; 0]`.
+
+For positive N, `T[N]` is `[T; N]` in place. A very large array in a local variable can exhaust the stack. The form does not change for that, because the language promises the place, and the handbook says that a list is the form for large data.
 
 - `ArrayBuild` is `[a, b, c]`. `ArrayFill` is `[0; N]` for numbers and truth values, `[const { None }; N]` for `Option`, and the same with an inner array for arrays of arrays.
 - An index of the type `Index<N>` needs no check. A number that is known is written as `a[2]`, and Rust checks it while it builds. Every other element is reached through its address: `*at(&raw const a, i)`.

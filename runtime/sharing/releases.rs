@@ -209,3 +209,11 @@ mod public_owners {
         assert!(result.is_err());
     }
 }
+
+impl<T> Release for crate::Empty<T> {
+    fn release(self) {}
+}
+
+impl<T> TryRelease for crate::Empty<T> {
+    fn try_release(self) -> Result<(), Failure> { Ok(()) }
+}

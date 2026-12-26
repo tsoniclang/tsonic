@@ -20,7 +20,7 @@ mod text;
 
 pub use fault::Failure;
 pub use small::{BF16, F16};
-pub use space::{Borrowed, Fixed, Space};
+pub use space::{Borrowed, Empty, Fixed, Space};
 pub use text::{Text, join, template};
 
 #[path = "storage/guard.rs"]

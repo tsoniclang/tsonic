@@ -18,6 +18,7 @@ function nativeName(program: Program, type: TypeId): string {
         if (size === null) return "";
         const item = nativeName(program, program.types.argument(type, 0));
         if (item === "") return "";
+        if (size === 0) return concat("tsonic_runtime::Empty<", concat(item, ">"));
         return concat(concat("[", item), concat("; ", concat(decimal(size), "]")));
     }
     if (kind.same(kindList)) {

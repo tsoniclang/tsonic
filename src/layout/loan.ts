@@ -1,6 +1,6 @@
 import type { Layout } from "./layout.js";
 import type { Program } from "@program/rows/program";
-import { kindUnion, kindBoolean, kindIndex, kindEntry, kindSlice } from "@types/domains/domains";
+import { kindAbsence, kindUnion, kindBoolean, kindIndex, kindEntry, kindSlice } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 
 // Read-only scalar loans can pass the value. Every mutable loan retains the place.
@@ -11,5 +11,5 @@ export function pointer(program: Program, type: TypeId, mode: PassingMode, layou
     if (mode.mutable()) return true;
     if (program.types.kind(type).same(kindUnion)) return false;
     const kind = program.types.kind(type);
-    return !kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindIndex) && !kind.same(kindEntry);
+    return !kind.same(kindAbsence) && !kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindIndex) && !kind.same(kindEntry);
 }

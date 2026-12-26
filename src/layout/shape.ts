@@ -1,4 +1,4 @@
-import { kindNever, kindUnknown, kindRegExp, kindMatch, type Kind, kindPosition, kindBoolean, kindString, kindError, kindVoid, kindInt8, kindInt16, kindInt32, kindInt64, kindUInt8, kindUInt16,
+import { kindAbsence, kindNever, kindUnknown, kindRegExp, kindMatch, type Kind, kindPosition, kindBoolean, kindString, kindError, kindVoid, kindInt8, kindInt16, kindInt32, kindInt64, kindUInt8, kindUInt16,
     kindUInt32, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindIndex, kindEntry } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
@@ -10,6 +10,7 @@ export function scalarType(kind: Kind): Type | null {
     if (kind.same(kindString)) return new Type("tsonic_runtime::Text", null, null, null);
     if (kind.same(kindError)) return new Type("tsonic_runtime::Failure", null, null, null);
     if (kind.same(kindNever)) return new Type("core::convert::Infallible", null, null, null);
+    if (kind.same(kindAbsence)) return new Type("Option<core::convert::Infallible>", null, null, null);
     if (kind.same(kindVoid)) return new Type("()", null, null, null);
     if (kind.same(kindBoolean)) return new Type("bool", null, null, null);
     if (kind.same(kindInt8)) return new Type("i8", null, null, null);

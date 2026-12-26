@@ -9,6 +9,12 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     const inner = type.inner;
     const extent = type.extent;
     if (extent !== null && inner !== null) {
+        if (extent === 0) {
+            out.text("tsonic_runtime::Empty<");
+            printType(out, tree, tree.types.at(inner));
+            out.text(">");
+            return;
+        }
         out.text("[");
         printType(out, tree, tree.types.at(inner));
         out.text("; ");

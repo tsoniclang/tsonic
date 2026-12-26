@@ -89,6 +89,10 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
     }
     const count = program.types.size(program.types.extent(type));
     if (count === null) return null;
+    if (count === 0) {
+        const empty = tree.expressions.run(new IdList<Expression>());
+        return tree.expressions.add(new Vector(empty, true));
+    }
     const initial = zeros(tree, forms, program.types.argument(type, 0), null);
     if (initial === null) return null;
     let changes = new IdList<Initializer>();

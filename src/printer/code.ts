@@ -88,6 +88,7 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         expression(out, tree, row.index);
         out.text(" as usize))");
     } else {
+        if (row.fixed && row.elements.count === 0) return out.text("tsonic_runtime::Empty::new()");
         out.text(row.fixed ? "[" : "vec![");
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
             if (i !== 0) out.text(", ");
@@ -379,7 +380,8 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
         out.text(field.name);
         out.text(", ");
     }
-    out.text("_ => unreachable!() }))");
+    if (!row.exhaustive) out.text("_ => unreachable!()");
+    out.text(" }))");
 }
 
 function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean): void {

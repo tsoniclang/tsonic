@@ -53,7 +53,7 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
         fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), fieldName(forms.program, forms.layout.fields, field.member, at))));
     }
     const run = tree.projections.run(fields);
-    return tree.expressions.add(new Common(owner.value, run, owner.write));
+    return tree.expressions.add(new Common(owner.value, run, owner.write, step.fields.count === forms.program.types.memberCount(type)));
 }
 
 export class ArmSource implements ImplicitlyCopyable {
