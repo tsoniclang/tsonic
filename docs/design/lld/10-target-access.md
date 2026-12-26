@@ -58,8 +58,11 @@ Use part 27 `Program.attributes` with the source subject origin and place,
 including the written parameter index or record member. An alias request
 cannot change every structurally equal record. Refuse the request at its
 marker site when the target cannot keep that distinction. Consume
-`markerSite`, `markerRepeatable`, ordered `markerInput` and `markerNamed`
-facts from the declaration interface. The C# reader retains the assembly
+`markerSite`, `markerRepeatable` and `markerNamed` facts. Each supported
+constructor is an overload whose declared inputs give the positional kinds.
+Use the chosen `marker` id and iterate `count` arguments through
+`Program.attributes.argument(row, index)`. Empty names denote positional
+constants. Retain argument sites for diagnostics. No target overload search. The C# reader retains the assembly
 and declaring type, constructor signature, attribute destinations, multiplicity,
 writable named arguments and their types. Resolve through provider references.
 Use the shared typed constant arguments and emit fully qualified C# metadata,
@@ -72,6 +75,8 @@ unrepresentable placements and absence of runtime attribute calls.
 
 ## 3. CPU vectors
 
+The C# native files of `@tsonic/simd`, `@tsonic/memory` and
+`@tsonic/pointers` stay in this worktree until provider integration.
 Use the one shared vector type, lane count, element type and ordinary operation
 identities. Reuse `gpu:core` names where semantics coincide. Select a fixed
 `System.Runtime.Intrinsics` representation when width, lane order and operation

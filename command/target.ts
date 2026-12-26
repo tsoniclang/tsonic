@@ -16,17 +16,21 @@ import { program as identity, runtime } from "../libraries/tool";
 import { join } from "node:path";
 import { input } from "../libraries/bytes";
 import { buildLine } from "./build";
-import { describe } from "./describe";
+import { References } from "./describe";
 import { configure } from "./settings";
 
 export class CSharp implements Target {
+    private references: References;
+
+    constructor() { this.references = new References(); }
+
     name(): string { return "csharp"; }
     program(): string { return identity(); }
     ending(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void { configure(own, plan); }
     installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
-    describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { describe(question, answer); }
+    describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { this.references.describe(question, answer); }
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
         if (!projectReady(plan.folder, plan.entries.count !== 0, output)) return;
@@ -34,6 +38,10 @@ export class CSharp implements Target {
             const reason = unsupported("CSHARP", "library exports", null);
             output.refuse(reason.code, reason.message);
             return;
+        }
+        if (!this.references.assets.isEmpty) output.uses(this.references.assets);
+        for (const module of this.references.modules) {
+            for (const file of module.files) output.uses(file);
         }
         const options = createOptions();
         const emission = emitCSharp(program, options);

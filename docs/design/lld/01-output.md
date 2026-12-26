@@ -253,7 +253,7 @@ this list against the checkout in both directions.
       manifest.ts
       build.ts
       describe.ts
-      links.ts (not written yet)
+      links.ts
       main.ts
       settings.ts
       setup.ts
@@ -267,36 +267,39 @@ this list against the checkout in both directions.
       bytes.mjs
       bytes.rules.json
       bytes.ts
-      callbacks.ts (not written yet)
-      describe.ts (not written yet)
-      document.ts (not written yet)
-      find.ts (not written yet)
-      forms.ts (not written yet)
-      guarantees.ts (not written yet)
-      homes.ts (not written yet)
-      identity.ts (not written yet)
-      interfaces.ts (not written yet)
-      iteration.ts (not written yet)
-      links.ts (not written yet)
+      callbacks.ts
+      describe.ts
+      document.ts
+      find.ts
+      forms.ts
+      guarantees.ts
+      homes.ts
+      identity.ts
+      interfaces.ts
+      iteration.ts
+      links.ts
+      markers.ts
       metadata/
-        attributes.ts (not written yet)
-        bytes.ts (not written yet)
-        forwards.ts (not written yet)
-        image.ts (not written yet)
-        members.ts (not written yet)
-        signatures.ts (not written yet)
-        streams.ts (not written yet)
-        tables.ts (not written yet)
-      native.ts (not written yet)
-      overloads.ts (not written yet)
+        attributes.ts
+        bytes.ts
+        forwards.ts
+        image.ts
+        members.ts
+        signatures.ts
+        streams.ts
+        tables.ts
+      native.ts
+      overloads.ts
       packages/
-        assemblies.ts (not written yet)
-        assets.ts (not written yet)
-        digest.ts (not written yet)
-        record.ts (not written yet)
-        sdk.ts (not written yet)
-      reasons.ts (not written yet)
-      signatures.ts (not written yet)
+        assemblies.ts
+        assets.mjs
+        assets.rules.json
+        assets.ts
+        digest.ts
+        record.ts
+        sdk.ts
+      reasons.ts
+      signatures.ts
     platform/
       backend/
         bytes.ts (not written yet)
@@ -359,7 +362,7 @@ this list against the checkout in both directions.
       kernels/
         kernels.test.mjs (not written yet)
       libraries/
-        libraries.test.mjs (not written yet)
+        libraries.test.mjs
       output/
         output.test.mjs (not written yet)
       programs/

@@ -304,6 +304,11 @@ Select public names before reading member signatures. The command passes
 the selected names and member spellings and applies the returned facts,
 references and omissions. Keep native links outside the shared answer.
 The project owns the byte and work budgets for all its assemblies.
+The bootstrap limits the graph to 512 MiB of assembly images and
+16,777,216 index and member work units until shared request budgets
+are available. Coalesce all uses of one namespace before publication,
+describe a referenced type only once by assembly identity and use
+`refer` for its type-only imports. Keep provider paths for build inputs.
 
 ### Adapter selection
 

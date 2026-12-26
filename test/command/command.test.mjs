@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 
 function invoke(cwd, action, status) {
@@ -50,4 +50,21 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     writeFileSync(source, "export async function main(): Promise<void> {}");
     assert.match(invoke(cwd, "build", 1), /CSHARP_UNSUPPORTED/);
     assert.equal(readFileSync(file, "utf8"), before);
+});
+
+test("assembly imports require restored assets and resolve through one namespace", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp metadata "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { File, Directory } from "System.IO";
+export function main(): void {
+    const here = Directory.Exists(".");
+    const file = File.Exists("Example.csproj");
+}
+`);
+    assert.match(invoke(cwd, "check", 1), /dotnet restore/);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    const report = invoke(cwd, "check", 1);
+    assert.doesNotMatch(report, /LINK0[37]|IN10|CSHARP_METADATA/);
+    assert.match(report, /CSHARP_UNSUPPORTED/);
 });

@@ -50,11 +50,16 @@ function missing(text: string): string {
         !explicit && !clean.contains("node_modules/") && !clean.contains("node_modules\\"));
 }
 
-export function projectReady(folder: string, library: boolean, output: mut<Output>): boolean {
+export function projectsAt(folder: string): string[] {
     let projects: string[] = [];
     for (const name of readdirSync(folder)) {
-        if (name.endsWith(".csproj") && isFile(join(folder, name))) projects.add(name);
+        if (name.endsWith(".csproj") && isFile(join(folder, name))) projects.add(join(folder, name));
     }
+    return move(projects);
+}
+
+export function projectReady(folder: string, library: boolean, output: mut<Output>): boolean {
+    const projects = projectsAt(folder);
     if (projects.count === 0) {
         output.refuse("CSHARP_PROJECT", "Set up the .NET project.\n" + setup(library) + "\n" + handbook);
         return false;
@@ -63,7 +68,7 @@ export function projectReady(folder: string, library: boolean, output: mut<Outpu
         output.refuse("CSHARP_PROJECT", "Keep one .csproj at the package root. " + handbook);
         return false;
     }
-    const path = join(folder, projects[0]);
+    const path = projects[0];
     output.uses(path);
     if (isFile(join(folder, "Directory.Build.props")) || isFile(join(folder, "Directory.Build.targets"))) return true;
     const text = string.fromBytes(readFileSync(path));

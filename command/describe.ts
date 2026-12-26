@@ -1,9 +1,69 @@
 import { Answer } from "@command/project/answer";
 import { Question } from "@command/project/question";
-import { unsupported } from "@program/targets/refusal";
+import { Library, Reader } from "../libraries/describe";
+import { Inputs } from "../libraries/packages/record";
+import { projectsAt } from "./setup";
+import { publish } from "./links";
 
-export function describe(question: Question, answer: mut<Answer>): void {
-    if (question.uses.count === 0) return;
-    const diagnostic = unsupported("CSHARP", "reading assembly metadata for " + question.uses[0].specifier, null);
-    answer.refuse(diagnostic.code, diagnostic.message);
+// An SDK project has one restored assembly graph. Use all spellings in
+// the saturated question before publishing the first module.
+export class References {
+    modules: Library[];
+    assets: string;
+    constructor() { this.modules = []; this.assets = ""; }
+
+    describe(this: mut<References>, question: Question, answer: mut<Answer>): void {
+        if (question.uses.count === 0) return;
+        const projects = projectsAt(question.folder);
+        if (projects.count !== 1) {
+            answer.refuse("CSHARP_PROJECT", "Assembly imports require one .csproj at the package root.");
+            return;
+        }
+        try {
+            const inputs = new Inputs("", projects[0], "net11.0");
+            this.assets = inputs.manifest;
+            this.read(inputs, question, answer);
+        } catch (error) {
+            answer.refuse(error.message.contains("Expected SDK") ? "CSHARP_VERSION" : "CSHARP_PROJECT", error.message);
+        }
+    }
+
+    private read(this: mut<References>, inputs: Inputs, question: Question, answer: mut<Answer>): void {
+        let reader = new Reader(536870912, 16777216);
+        try { reader.open(inputs); }
+        catch (error) { answer.refuse("CSHARP_METADATA", error.message); return; }
+        let names = new Map<string, string[]>();
+        let spaces: string[] = [];
+        for (const use of question.uses) {
+            if (!names.has(use.specifier)) {
+                names.set(use.specifier, []);
+                spaces.add(use.specifier);
+            }
+            for (const name of use.names) {
+                if (!seen(names[use.specifier], name)) names[use.specifier].add(name);
+            }
+        }
+        let instances = new Map<string, string>();
+        let missing = new Map<string, string>();
+        for (const space of spaces) {
+            let lib = reader.read(space, names[space], question.members);
+            if (!lib.error.isEmpty) {
+                missing.set(space, lib.error);
+                continue;
+            }
+            instances.set(space, lib.instance);
+            this.modules.add(move(lib));
+        }
+        publish(this.modules, answer);
+        for (let i: uint32 = 0; i < question.uses.count; i += 1) {
+            const space = question.uses[i].specifier;
+            if (instances.has(space)) answer.found(i, instances[space], space);
+            else answer.missing(i, missing[space]);
+        }
+    }
+}
+
+function seen(names: string[], name: string): boolean {
+    for (const value of names) if (value === name) return true;
+    return false;
 }
