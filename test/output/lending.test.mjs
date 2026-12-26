@@ -180,3 +180,20 @@ export function run(): int32 { const s: Source = new One(); return read(s); }`);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
     assert.match(code, /::f\d+\(&.*\*_v\d+/);
 });
+
+test("an indexed adapter discharges the retained receiver contract at its call", () => {
+    const { project, diagnostic } = emit(`
+function first(items: Indexed<string>): borrow<string, items> { return items.at(0); }
+export function list(items: string[]): borrow<string, items> { return first(items); }`);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(f => f.path === "tsonic_types.rs").text;
+    assert.match(types, /fn call_1\(&self, a0: u32\).*unsafe \{ crate::m\d+::f\d+\(self, a0\) \}/);
+    assert.doesNotMatch(types, /fn call_0\(&self\).*unsafe \{/);
+});
+
+test("a checked read of never keeps its nonreturning continuation", () => {
+    const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
+    assert.equal(diagnostic, null);
+    const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+    assert.match(code, /let Some\(element\d+\).*\.get\(.*fault::bounds[\s\S]*unreachable!\(\)/);
+});

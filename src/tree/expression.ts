@@ -97,7 +97,11 @@ export class Address implements ImplicitlyCopyable {
 
 export class Load implements ImplicitlyCopyable {
     readonly pointer: Id<Expression>;
-    constructor(pointer: Id<Expression>) { this.pointer = pointer; }
+    readonly boxed: boolean;
+    constructor(pointer: Id<Expression>, boxed: boolean) {
+        this.pointer = pointer;
+        this.boxed = boxed;
+    }
 }
 
 export class Element implements ImplicitlyCopyable {

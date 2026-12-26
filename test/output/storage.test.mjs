@@ -374,7 +374,7 @@ function apply(job: Work): Task<int32> { return job.read(); }
 export function run(): Task<int32> { return apply(new Job()); }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.match(types, /fn call_0\(&self\).*task::begin\(crate::\w+::\w+\(self\)/);
+    assert.match(types, /fn call_0\(&self\).*task::begin\(unsafe \{ crate::\w+::\w+\(self\) \},/);
 });
 
 test("a view can be inspected and consumed without returning the underlying loan", () => {

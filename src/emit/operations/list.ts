@@ -92,7 +92,7 @@ export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 }
 
 export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, variable: Id<Expression>): Id<Expression> {
-    const whole = tree.expressions.add(new Load(variable));
+    const whole = tree.expressions.add(new Load(variable, false));
     const address = tree.expressions.add(new Address(whole, source.content.mutable(), false));
     const kind = program.types.kind(source.type);
     const extent = kind.same(kindArray) ? program.types.size(program.types.extent(source.type)) : null;

@@ -28,7 +28,7 @@ export function view(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
             const inputs = tree.expressions.run(values);
             return new Assign(binding, tree.expressions.add(new Builtin(path, inputs, false)));
         }
-        const object = tree.expressions.add(new Load(value));
+        const object = tree.expressions.add(new Load(value, false));
         return new Assign(binding, tree.expressions.add(new Address(object, false, false)));
     }
     let args = new IdList<Expression>();

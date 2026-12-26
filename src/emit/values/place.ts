@@ -59,7 +59,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             else if (pointer(program, type, content, frame.layout)) value = tree.dereference(value);
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
-            value = tree.expressions.add(new Load(address));
+            value = tree.expressions.add(new Load(address, false));
         } else if (is<ArmStep>(step)) {
             const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)), access.write);
             const arm = selectArm(tree, new Forms(program, frame.layout), owner, step.type);
@@ -95,7 +95,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 }
 
 function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression>): Id<Expression> {
-    const object = tree.dereference(value);
+    const object = tree.expressions.add(new Load(value, true));
     if (!frame.layout.sliced(type)) return object;
     let args = new IdList<Expression>();
     args.append(tree.expressions.add(new Address(object, false, false)));
@@ -112,7 +112,7 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
     const name = step.key ? "tsonic_runtime::map::key" : item;
     const run = tree.expressions.run(args);
     const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
-    return tree.expressions.add(new Load(pointerToEntry));
+    return tree.expressions.add(new Load(pointerToEntry, false));
 }
 
 function elementIndex(tree: mut<Tree>, frame: Frame, program: Program, step: ElementStep): Id<Expression> | null {

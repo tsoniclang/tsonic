@@ -76,6 +76,11 @@ export class Writer {
             if (is<Refusal>(used)) return used;
             if (used !== 0) {
                 i += used - 1;
+                const last = code.body.rows.operation(block, i);
+                if (!code.facts.operations.at(last).completes) {
+                    const stop = noSuccess(tree);
+                    out.append(tree.addStatement(stop));
+                }
                 continue;
             }
             const building = is<Begin>(op) ? program.rows.fieldsOf(op.type) : null;
@@ -201,7 +206,7 @@ export class Writer {
         if (edge === null) return internal("checked element failure", siteOf(program, origin));
         out.append(tree.addStatement(edge));
         const reference = tree.expressions.add(new Variable(local));
-        let value = tree.expressions.add(new Load(reference));
+        let value = tree.expressions.add(new Load(reference, false));
         if (is<Cloned>(target)) value = tree.expressions.add(new Cloned(value));
         const action: Statement = is<Assign>(access) ? new Assign(access.target, value) : new Store(value, access.value);
         const end = this.ending.write(tree, program, code, next, action);

@@ -48,7 +48,7 @@ export class Tree {
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
         const row = this.expressions.at(pointer);
         if (is<Variable>(row) && this.namesPlace(row.name)) return new Id<Expression>(this.places.at(row.name.position) - 1);
-        return this.expressions.add(new Load(pointer));
+        return this.expressions.add(new Load(pointer, false));
     }
 
     private references: Uint32Vector;

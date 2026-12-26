@@ -244,19 +244,29 @@ export class Arrow implements ImplicitlyCopyable {
     }
 }
 
+export class TraitCall implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly effect: boolean | TaskStart;
+    readonly contract: boolean;
+
+    constructor(path: string, effect: boolean | TaskStart, contract: boolean) {
+        this.path = path;
+        this.effect = effect;
+        this.contract = contract;
+    }
+}
+
 export class TraitMethod implements ImplicitlyCopyable {
-    readonly path: string | null;
+    readonly call: TraitCall | null;
     readonly inputs: Run<Type>;
     readonly result: Type;
     readonly receiver: string;
-    readonly effect: boolean | TaskStart;
 
-    constructor(path: string | null, inputs: Run<Type>, result: Type, receiver: string, effect: boolean | TaskStart) {
-        this.path = path;
+    constructor(call: TraitCall | null, inputs: Run<Type>, result: Type, receiver: string) {
+        this.call = call;
         this.inputs = inputs;
         this.result = result;
         this.receiver = receiver;
-        this.effect = effect;
     }
 }
 

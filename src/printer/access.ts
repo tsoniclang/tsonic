@@ -8,6 +8,7 @@ import type { Tree } from "../tree/tree.js";
 export function rawPlace(tree: Tree, id: Id<Expression>): boolean {
     const row = tree.expressions.at(id);
     if (is<Load>(row)) {
+        if (row.boxed) return rawPlace(tree, row.pointer);
         const base = tree.expressions.at(row.pointer);
         return !is<Variable>(base) || !tree.reference(base.name);
     }

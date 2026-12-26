@@ -10,8 +10,8 @@ import { viewName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
-import { lendsInput } from "../../layout/loan.js";
-import { SliceView, Trait, TraitEnd, TraitMethod } from "../../tree/item.js";
+import { callerLoan, lendsInput } from "../../layout/loan.js";
+import { SliceView, Trait, TraitEnd, TraitCall, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
@@ -31,11 +31,13 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     const result = contentType(tree, forms, signature.result, signature.content, false);
     if (result === null) return null;
     const run = tree.types.run(inputs);
-    if (id === null) return new TraitMethod(null, run, result, access, false);
+    if (id === null) return new TraitMethod(null, run, result, access);
     const instance = forms.program.rows.instances.at(id);
     const home = concat("crate::", concat(moduleName(instance.module), "::"));
     const path = concat(home, functionName(id));
-    return new TraitMethod(path, run, result, access, invocationEffect(forms, instance));
+    const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
+    const call = new TraitCall(path, invocationEffect(forms, instance), contract);
+    return new TraitMethod(call, run, result, access);
 }
 
 // Requirements declare the trait. Deliveries supply only concrete implementations.

@@ -89,6 +89,6 @@ function ordered(tree: mut<Tree>, order: Relation, left: Id<Expression>, right: 
 }
 
 function reference(tree: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
-    const value = tree.expressions.add(new Load(pointer));
+    const value = tree.expressions.add(new Load(pointer, false));
     return tree.expressions.add(new Address(value, false, true));
 }

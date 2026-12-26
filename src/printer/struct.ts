@@ -102,21 +102,23 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         out.text("} }");
         return;
     }
-    const path = item.path;
-    if (path === null) {
+    const call = item.call;
+    if (call === null) {
         out.text(";");
         return;
     }
     out.text(" { ");
-    openCall(out, item.effect);
-    out.text(path);
+    openCall(out, call.effect);
+    if (call.contract) out.text("unsafe { ");
+    out.text(call.path);
     out.text(item.receiver === "owned" ? "(*self" : "(self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
     }
     out.text(")");
-    closeCall(out, item.effect);
+    if (call.contract) out.text(" }");
+    closeCall(out, call.effect);
     out.text(" }");
 }
 
