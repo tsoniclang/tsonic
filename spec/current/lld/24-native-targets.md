@@ -78,7 +78,7 @@ The two sets of `Outside` also answer whether a function type crosses in either 
 
 | Question | Begins at |
 | --- | --- |
-| `startsTask` | each body with the form of an async function or of an async generator, and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
+| `startsTask` | each body with the form of an async function or of an async generator, each reached `Background` operation and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
 | `uses(constants, externals)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one, and each call of a marked external function. The backend marks the constants that its platform makes at run time, and the functions whose link asks for the object. |
 
 Something is reached by one of two questions exactly if one of the answers says so, so a backend that has one object for both asks both.
