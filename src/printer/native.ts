@@ -1,8 +1,7 @@
 import type { Adapter, Transport } from "../tree/binding.js";
 import { typeName } from "./types.js";
 
-function converted(input: Transport, index: uint32): string {
-    const name = `a${index}`;
+export function converted(input: Transport, name: string): string {
     const kind = input.scalar.keyword;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
     if (input.type.block) return `${input.conversion}.Export(${name})`;
@@ -17,7 +16,7 @@ function converted(input: Transport, index: uint32): string {
     return `(${name}.Tag == 0 ? null : ${present})`;
 }
 
-function returned(output: Transport, call: string, fails: boolean): string {
+export function returned(output: Transport, call: string, fails: boolean): string {
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
     if (output.type.runner !== "") {
         const type = output.scalar.keyword;
@@ -58,7 +57,7 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
     for (const input of row.inputs) if (transfer(input)) any = true;
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
-        const expression = converted(input, i);
+        const expression = converted(input, `a${i}`);
         if (!any || input.conversion === "ref ") inputs.add(expression);
         else {
             before.add(`var v${i} = ${expression};`);

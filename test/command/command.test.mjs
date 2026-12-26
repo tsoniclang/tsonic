@@ -329,3 +329,30 @@ export function main(): void {
     assert.match(code, /@DivRem\([^;]+out int out0\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
 });
+
+test("managed entry points preserve nullable results and borrowed task arguments", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp library values "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({
+        targets: { csharp: { exports: { "src/main.ts": ["lookup", "later", "items"] } } }
+    }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function lookup(value: string | null): string | null {
+    return value;
+}
+export async function later(value: string): Task<string> { return value; }
+export function items(): int32[] { return [1, 2]; }
+`);
+    invoke(cwd, "build", 0);
+    const { host, exports } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
+    const owner = exports[0].type;
+    writeFileSync(join(cwd, "Probe.cs"), `using System;
+class Probe {
+    static void Main() => ${host}.Run(async () => {
+        if (${owner}.lookup(null) != null || ${owner}.lookup("a") != "a") throw new Exception();
+        if (await ${owner}.later("😀") != "😀" || ${owner}.items()[1] != 2) throw new Exception();
+    });
+}
+`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
+});

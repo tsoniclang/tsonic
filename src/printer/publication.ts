@@ -1,46 +1,82 @@
+import { converted, returned } from "./native.js";
+import type { Transport } from "../tree/binding.js";
 import type { Publication } from "../tree/publication.js";
 
 const tasks = "global::System.Threading.Tasks.Task";
 
 function signature(row: Publication): string {
-    const result = row.result.keyword === "Text" ? "string" : row.result.keyword;
+    const result = row.result.native;
     if (!row.waits) return result;
     return result === "void" ? tasks : `${tasks}<${result}>`;
 }
 
-function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
-    let inputs: string[] = [];
-    let args: string[] = [];
-    let conversions: string[] = [];
-    let ends: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        const slot = row.inputs[i];
-        const text = slot.type.keyword === "Text";
-        inputs.add(`${text ? "string" : slot.type.keyword} a${i}`);
-        if (text) {
-            conversions.add(`            t${i} = Text.Import(a${i});`);
-            ends.add(`            t${i}.End();`);
-            args.add(slot.mode === "" ? `t${i}.Take()` : `in t${i}`);
-        } else args.add(`${slot.mode}a${i}`);
+class Arguments {
+    inputs: string[];
+    args: string[];
+    conversions: string[];
+    ends: string[];
+    locals: string[];
+    waits: boolean;
+    constructor() {
+        this.inputs = [];
+        this.args = [];
+        this.conversions = [];
+        this.ends = [];
+        this.locals = [];
+        this.waits = false;
     }
-    lines.add(`    public static ${signature(row)} @${row.method}(${inputs.join(", ")})`);
+
+    add(this: mut<Arguments>, slot: Transport, waits: boolean): void {
+        const i = this.inputs.count;
+        this.inputs.add(`${slot.native} a${i}`);
+        const stable = waits && slot.mode !== "";
+        if (!stable && !slot.type.storage() && slot.tag === 0) {
+            this.args.add(`${slot.mode}a${i}`);
+            return;
+        }
+        const type = slot.type.keyword;
+        const name = stable ? `t${i}.Data<${type}>()` : `t${i}`;
+        if (stable) {
+            this.waits = true;
+            this.locals.add(`        Owner t${i} = Owner.Create<${type}>();`);
+            this.ends.add(`            t${i}.End();`);
+        } else this.locals.add(`        ${type} t${i} = default;`);
+        const source = returned(slot, `a${i}`, false);
+        this.conversions.add(`            ${name} = ${source};`);
+        if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
+        if (slot.tag !== 0 && slot.mode !== "") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
+        else if (slot.type.storage() && slot.mode === "") this.args.add(`${name}.Take()`);
+        else this.args.add(`${slot.mode}${name}`);
+    }
+}
+
+function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
+    let plan = new Arguments();
+    for (const slot of row.inputs) plan.add(slot, row.waits);
+    const prefix = plan.waits ? "async " : "";
+    lines.add(`    public static ${prefix}${signature(row)} @${row.method}(${plan.inputs.join(", ")})`);
     lines.add("    {");
     if (hosted) lines.add("        _ = Loop.Current;");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (row.inputs[i].type.keyword === "Text") lines.add(`        Text t${i} = default;`);
-    }
-    if (ends.count !== 0) lines.add("        try {");
-    for (const convert of conversions) lines.add(convert);
-    const call = `M0.F${row.id}(${args.join(", ")})`;
-    const text = row.result.keyword === "Text";
-    if (row.waits) lines.add(`            return ${call}.Publish(${text ? "Text.Export" : "static value => value"});`);
-    else if (text) {
+    for (const local of plan.locals) lines.add(local);
+    if (plan.ends.count !== 0) lines.add("        try {");
+    for (const convert of plan.conversions) lines.add(convert);
+    const call = `M0.F${row.id}(${plan.args.join(", ")})`;
+    const exported = converted(row.result, "result");
+    const empty = row.result.native === "void";
+    if (row.waits) {
+        const method = empty ? "Publish" : `Publish<${row.result.native}>`;
+        const task = `${call}.${method}(static result => ${exported})`;
+        if (!plan.waits) lines.add(`            return ${task};`);
+        else lines.add(`            ${empty ? "" : "return "}await ${task}.ConfigureAwait(false);`);
+    } else if (empty) lines.add(`            ${call};`);
+    else {
         lines.add(`            var result = ${call};`);
-        lines.add("            try { return Text.Export(result); } finally { result.End(); }");
-    } else lines.add(`            ${row.result.keyword === "void" ? "" : "return "}${call};`);
-    if (ends.count !== 0) {
+        if (row.result.type.storage()) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
+        else lines.add(`            return ${exported};`);
+    }
+    if (plan.ends.count !== 0) {
         lines.add("        } finally {");
-        for (let i = ends.count; i !== 0; i -= 1) lines.add(ends[i - 1]);
+        for (let i = plan.ends.count; i !== 0; i -= 1) lines.add(plan.ends[i - 1]);
         lines.add("        }");
     }
     lines.add("    }");

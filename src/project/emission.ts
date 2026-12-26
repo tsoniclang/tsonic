@@ -70,6 +70,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
+    for (const row of selection.publications) {
+        used.published(row.result);
+        for (const input of row.inputs) used.published(input);
+    }
     if (selection.main === null && used.text) used.boundary = true;
     let project = new CSharpProject(runtimeFiles(used));
     if (used.reader) {

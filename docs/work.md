@@ -219,8 +219,8 @@ programs, callback unwinding and the differential corpus remain unrun.
 
 ### Library entry points in slice 8
 
-The first public wrappers handle ordinary numbers, booleans, text and void.
-Waiting wrappers currently require owned inputs. A task-enabled library
+The public wrappers also handle nullable numbers, truth and text, copied
+arrays, Unknown and stable read inputs to waiting calls. A task-enabled library
 requires Host.Run for all its entries until per-entry dispatcher needs are
 known. The host drains pending task results and background work. Validate
 suspended calls, thread affinity and shutdown in the deferred integration

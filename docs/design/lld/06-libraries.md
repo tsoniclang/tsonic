@@ -392,3 +392,11 @@ supply a typed output local in its original argument position. A direct
 return occupies the field named returned. Only a successful invocation
 starts conversion. If a later import fails, close the partial record.
 Transfer the full record before its cleanup on success.
+
+A public entry accepts nullable scalars and text, and by-value arrays
+of plain scalars or strings. Retain the outer optional tag through the
+last conversion. For a task reading a public input, put the converted
+value in a stable native slot before lending it. The wrapper awaits the
+published task, then releases each stored value before its slot in reverse
+input order. Closing a publication closes its producer before cancellation
+is delivered. No pointer into a managed async frame crosses a wait.

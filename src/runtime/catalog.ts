@@ -1,3 +1,4 @@
+import type { Transport } from "../tree/binding.js";
 import { Widening, Aggregate, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Raise, Catch, Park, Assign, Guard, Try } from "../tree/statement.js";
@@ -195,6 +196,13 @@ export class Runtime {
             this.operand(value.value);
         }
         if (is<Invoke>(value) || is<MemberCall>(value) || is<TextCall>(value) || is<CollectionCall>(value)) for (const input of value.arguments) this.operand(input);
+    }
+
+    published(this: mut<Runtime>, value: Transport): void {
+        if (value.conversion === "Arrays") this.arrays = true;
+        if (value.conversion === "TextArrays") this.textArrays = true;
+        this.type(value.type);
+        this.type(value.scalar);
     }
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
