@@ -107,8 +107,8 @@ function checkChoice(rules: Rules, tree: ts.SourceFile, node: ts.NewExpression, 
     assert.equal(tree.fileName, owner, name + " belongs to " + owner);
     const inputs: readonly ts.Expression[] = node.arguments ?? [];
     if (position !== undefined) {
-        assert.equal(inputs.length, 1);
         const input = inputs[0];
+        assert.ok(inputs.length === 1 && input !== undefined, name + " needs exactly one vocabulary position");
         if (ts.isIdentifier(input) && input.text === "position" && name !== "Builtin") return;
         assert.ok(ts.isNumericLiteral(input), name + " needs a vocabulary position");
         const key = "position/" + Number(input.text);

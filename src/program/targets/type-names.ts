@@ -3,7 +3,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { is, type int32, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type int32, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { scalarAt } from "../../platform/strings.js";
 import { appendScalar, createText, finishText, type TextPieces } from "../../platform/unicode.js";
@@ -20,8 +20,10 @@ import type { Program } from "../rows/program.js";
 class Code {
     first: uint32;
     second: uint32;
+    published: boolean;
 
     constructor() {
+        this.published = true;
         this.first = 0x243f6a88;
         this.second = 0x13198a2e;
     }
@@ -43,7 +45,12 @@ class Code {
     }
 
     declaration(this: mut<Code>, program: Program, id: DeclarationId): void {
-        const site = program.site(program.rows.declarationOrigin(id));
+        const origin = program.rows.declarationOrigin(id);
+        if (origin === null) {
+            this.published = false;
+            return;
+        }
+        const site = program.site(origin);
         const home = program.rows.modules.at(site.module);
         this.text(home.packageInstance);
         this.text(home.name);
@@ -87,31 +94,35 @@ function origins(program: Program, type: TypeId, code: mut<Code>): void {
 class Codes {
     private first: Uint32Vector;
     private second: Uint32Vector;
-    private extended: Uint32Vector;
+    // Zero until the type and its constituents have a published identity.
+    private digits: Uint32Vector;
 
     constructor(program: Program) {
         const count = program.types.count();
         this.first = zeros(count);
         this.second = zeros(count);
-        this.extended = zeros(count);
+        this.digits = zeros(count);
         let known = new PairIndex();
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
             if (program.types.open(type)) continue;
             let code = new Code();
             this.describe(program, type, code);
+            if (!code.published) continue;
+            this.digits.replace(i, 8);
             this.first.replace(i, code.first);
             this.second.replace(i, code.second);
             const prior = known.insert(code.first, 0, i);
             if (prior === null) continue;
-            this.extended.replace(prior, 1);
-            this.extended.replace(i, 1);
+            this.digits.replace(prior, 16);
+            this.digits.replace(i, 16);
         }
     }
 
-    collided(type: TypeId): boolean { return this.extended.at(type.position) !== 0; }
+    collided(type: TypeId): boolean { return this.digits.at(type.position) === 16; }
 
     name(type: TypeId): string {
+        if (this.digits.at(type.position) === 0) throw new Error("The type has no published identity");
         let text = createText();
         hexadecimal(text, this.first.at(type.position));
         if (this.collided(type)) hexadecimal(text, this.second.at(type.position));
@@ -128,6 +139,7 @@ class Codes {
     }
 
     private part(code: mut<Code>, type: TypeId): void {
+        if (this.digits.at(type.position) === 0) code.published = false;
         code.word(this.first.at(type.position));
         code.word(this.second.at(type.position));
     }

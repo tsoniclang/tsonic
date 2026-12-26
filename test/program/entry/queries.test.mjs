@@ -464,3 +464,25 @@ test("public type codes and selected aliases are independent of the other entrie
     assert.equal(before.pair[0], "");
     assert.equal(new Set(Object.values(before).map(row => row[1])).size, 4);
 });
+
+test("a class private to a comparison form supplies no program site", () => {
+    const files = { "p.t.ts": "export function f(): void {}" };
+    const forms = { "p.ts": "class A { static readonly a: int32 = 2; } export function f(): void {}" };
+    const before = api.publicResults(compile(files, ["p.t.ts"]));
+    assert.equal(before[0], "f");
+    assert.deepEqual(api.publicResults(compile(files, ["p.t.ts"], forms)), before);
+});
+
+test("comparing public field order cannot extend the codes of the class or its users", () => {
+    const source = (field, init) => [
+        "export class A { x: int32; " + field + " y: int32;",
+        "constructor(x: int32, y: int32) { this.x = x; " + init + " this.y = y; } }",
+        "export function make(): A { return new A(3, 4); }",
+        "export function many(): A[] { return [make()]; }",
+    ].join("\n");
+    const files = { "p.t.ts": source("private z: int32;", "this.z = 1;") };
+    const forms = { "p.ts": source("", "") };
+    const before = api.publicResults(compile(files, ["p.t.ts"]));
+    assert.equal(before.length, 6);
+    assert.deepEqual(api.publicResults(compile(files, ["p.t.ts"], forms)), before);
+});

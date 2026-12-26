@@ -62,7 +62,7 @@ export class ProgramRows {
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
     private names: List<string>;
-    private declarations: List<Origin>;
+    private declarations: List<Origin | null>;
 
     constructor() {
         this.absent = null;
@@ -94,7 +94,7 @@ export class ProgramRows {
         this.nativeBounds = new PairIndex();
         this.nameOf = new PairIndex();
         this.names = createList<string>();
-        this.declarations = createList<Origin>();
+        this.declarations = createList<Origin | null>();
     }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
@@ -139,13 +139,14 @@ export class ProgramRows {
         return answer === null ? null : answer === 1;
     }
 
-    addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin): void {
+    addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
         if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) !== null) return;
         appendRow(this.names, name);
-        appendRow(this.declarations, origin);
+        appendRow<Origin | null>(this.declarations, origin);
     }
 
-    declarationOrigin(declaration: DeclarationId): Origin {
+    // Null for a declaration used only to compare forms.
+    declarationOrigin(declaration: DeclarationId): Origin | null {
         const position = this.nameOf.lookup(declaration.position, 0);
         if (position === null) throw new Error("A type without a declaration");
         return rowAt(this.declarations, position);

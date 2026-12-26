@@ -139,7 +139,8 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
     const syntax = bindings.syntax();
     const node = bindings.nameNode(id);
-    rows.addName(id, spelling(syntax, node), new Origin(node, roleWritten));
+    // Comparison-only forms have names but no sites in the emitted program.
+    rows.addName(id, spelling(syntax, node), syntax.outlined(node) ? null : new Origin(node, roleWritten));
 }
 
 // Closed types, class constants and external members can name a class without a layout.

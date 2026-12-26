@@ -133,6 +133,8 @@ test("type vocabulary positions follow the standard domains, libraries and built
         assert.deepEqual(names.map(row => row[1]), rows.filter(row => row[2] === group).map(row => row[1]));
     }
     assert.throws(() => inspect("base/a.ts", "new NumericDomain(0)"), /belongs to/);
+    assert.throws(() => inspect("types/domains/domains.ts", "new Builtin()"), /exactly one vocabulary position/);
+    assert.throws(() => inspect("types/domains/domains.ts", "new Builtin(1, 2)"), /exactly one vocabulary position/);
     assert.throws(() => inspect("types/domains/domains.ts", "new Builtin(1); new Builtin(1)"), /Duplicate/);
 });
 
