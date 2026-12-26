@@ -116,7 +116,7 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | a struct, an enum | a class or a union, below | none |
 | `impl Trait`, `T: Trait` as an input | the types that `bounds` knows, below | |
 | `impl Fn(A) -> R` and the like | a function type | section 7 |
-| `impl Future<Output = T>`, `async fn` | `Task<T>` | [part 5](05-tasks-and-threads.md#9-results-from-outside) |
+| `impl Future<Output = T>`, `async fn` | `Task<T>` | A borrowed input requires proof that the future does not capture its lifetime. Accept an explicit `+ 'static` or a precise `use<…>` containing no lifetimes. An async function captures its inputs. See [part 5](05-tasks-and-threads.md#9-results-from-outside) |
 | `impl Iterator<Item = T>`, and a class with this trait | a member with the result `Sequence<T>` | a sequence of the runtime around the iterator. With reference inputs require evidence that the opaque iterator cannot retain the input loan. Accept an explicit `+ 'static` or a precise `use<…>` list without lifetime captures, including `use<>`. A captured type parameter still carries its own obligations. Omit the unresolved case with its reason. |
 | `const` with a value of a scalar or a text | a constant | |
 | other `const`, `static` | a function that reads it | |
@@ -258,7 +258,7 @@ An application can.
     pub fn half(n: i32) -> i32 { n / 2 }
 
 - **The native files of an application** are modules of the crate of the application, compiled in place with `#[path]`. They name each other as `crate::app_views_syserror_native`, and can use every crate of `Cargo.toml`. The editor knows them as soon as the output exists.
-- **The native files of an installed library** are modules of the crate of this library. Its `Cargo.toml` names `src/native.rs` as the library. A declaration in `src/native.ts` with this same native path is implemented by the root itself. The root has a line for every other file:
+- **The native files of an installed library** are modules of the crate of this library. Its `Cargo.toml` names `src/native.rs` as the library. A declaration in `src/native.ts` with this same native path is implemented by the root itself. The reader inspects each reached crate once per build and indexes all requested sibling modules from that document. The root has a line for every other file:
 
       #[path = "fs/file.rs"] pub mod fs_file;
 

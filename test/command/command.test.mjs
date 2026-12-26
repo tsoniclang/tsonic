@@ -101,15 +101,24 @@ export function main(): void {
     return write;
 }
 
-test("reached siblings share a probe, repeated package modules have one manifest row", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust native "));
-    const command = join(dir, "command");
+let staged;
+async function executable() {
+    if (process.env.TSONIC_RUST_COMMAND) return process.env.TSONIC_RUST_COMMAND;
+    if (staged) return staged;
+    const command = mkdtempSync(join(tmpdir(), "rust command "));
     await commandPackage(command);
     const js = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
     execFileSync(process.execPath, [js, "build"], { cwd: command });
+    staged = join(command, "out/js/start.mjs");
+    return staged;
+}
+
+test("reached siblings share a probe, repeated package modules have one manifest row", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rust native "));
+    const cli = await executable();
     const app = join(dir, "app");
     const write = project(app);
-    const run = mode => spawnSync(process.execPath, [join(command, "out/js/start.mjs"), mode], { cwd: app, encoding: "utf8" });
+    const run = mode => spawnSync(process.execPath, [cli, mode], { cwd: app, encoding: "utf8" });
     const build = run("build");
     assert.equal(build.status, 0, build.stderr);
     const root = readFileSync(join(app, "out/rust/main.rs"), "utf8");
@@ -131,6 +140,39 @@ test("reached siblings share a probe, repeated package modules have one manifest
     assert.equal(check.status, 1, check.stderr);
     assert.match(check.stderr, /render\.ts:.*RUST_LINK.*result/);
     assert.equal(readFileSync(join(app, "out/rust/main.rs"), "utf8"), root);
+});
+
+test("an installed package accepts a detached future but refuses one capturing its argument", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rust installed "));
+    const cli = await executable();
+    const app = join(dir, "app");
+    const write = project(app);
+    write("package.json", JSON.stringify({ dependencies: { provider: "*" } }));
+    const root = "node_modules/provider/";
+    write(root + "package.json", JSON.stringify({ name: "provider", version: "1.2.3" }));
+    write(root + "tsonic.json", JSON.stringify({ name: "test:", targets: ["rust"] }));
+    write(root + "Cargo.toml", '[package]\nname="reader-math"\nversion="1.2.3"\nedition="2024"\n[lib]\npath="src/native.rs"');
+    write("Cargo.toml", readFileSync(join(app, "Cargo.toml"), "utf8").replace('path="math"', 'path="node_modules/provider"'));
+    write(root + "src/native.rs", "pub mod left; pub mod right;");
+    for (const name of ["left", "right"]) {
+        write(root + "src/" + name + ".ts", "export declare function " + name + "(text: string): Task<void>;");
+        const facts = { fails: false, thread: "program", requires: "nothing", reenters: false, inputs: [{}] };
+        write(root + "src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
+        write(root + "src/" + name + ".rs", "pub fn " + name +
+            "(text: &str) -> impl std::future::Future<Output=()> + use<> { std::future::ready(()) }");
+    }
+    write("src/main.ts", `import { left } from "test:left";
+import { right } from "test:right";
+export async function main(): Task<void> { await left("one"); await right("two"); }`);
+    const build = () => spawnSync(process.execPath, [cli, "build"], { cwd: app, encoding: "utf8" });
+    const accepted = build();
+    assert.equal(accepted.status, 0, accepted.stderr);
+    const text = readFileSync(join(app, "out/rust/main.rs"), "utf8");
+    for (const side of ["left", "right"]) assert.ok(text.includes("calc::" + side + "::" + side + "("));
+    write(root + "src/left.rs", "pub fn left(text: &str) -> impl std::future::Future<Output=()> + '_ { async move { let _ = text.len(); } }");
+    const refused = build();
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /RUST_LINK/);
 });
 
 function nativeFiles(write) {

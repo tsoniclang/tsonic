@@ -299,6 +299,8 @@ Everything that ends later ends outside of the program: a descriptor, a time, an
     // names.ts:    export declare function lookup(name: string): Task<string[]>;
     pub async fn lookup(name: Text) -> Result<Vec<Text>, std::io::Error> { wait::work(move || addresses(&name))?.await }
 
+The adapter invokes the native function under the panic guard while its input loans are live. It moves the returned future into the task. Polling and converting its output take place there. The reader checks capture bounds as specified in [part 6](06-libraries.md#5-forms), and Rust checks the `'static` task boundary.
+
 | `tsonic_runtime::wait` | What it does |
 | --- | --- |
 | `readable(descriptor)?`, `writable(descriptor)?` | ends when `read` or `write` would not wait, and also when the other side has closed or there is an error, which the next call then reports |

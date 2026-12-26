@@ -49,10 +49,6 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         const input = forms.read(parameter(j, pair), "input");
         if (!input.error.isEmpty) { item.reason = input.error; return ""; }
         if (input.text === "void") { item.reason = "unit input"; return ""; }
-        if (item.link.waits && (input.conversion === "&" || input.conversion === "&mut" || input.conversion === "str")) {
-            item.reason = "a future retains a loan beyond the call";
-            return "";
-        }
         if (receiver) { item.link.receiver = true; }
         const text = inputText(input);
         if (!receiver || text !== forms.owner) { args.add(name + ": " + text); }
@@ -80,6 +76,10 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
     let result = forms.read(j.get(sig, "output"), "result");
     if (!result.error.isEmpty) { item.reason = result.error; return; }
     if (j.field(header, "is_async") === "true") {
+        if (forms.loans.hasInputs()) {
+            item.reason = "an async function captures its borrowed inputs";
+            return;
+        }
         result.waits = true;
         result.text = "Task<" + result.text + ">";
     }

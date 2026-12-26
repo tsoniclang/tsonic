@@ -118,7 +118,10 @@ export class Forms {
                 if (path !== 0 || trait === 0) { return missing("compound impl Trait bound"); }
                 path = trait;
             }
-            // A Sequence has no loan position for the iterator frame itself.
+            // Neither returned frame may hold a loan past this call.
+            if (side === "result" && !independent && this.loans.hasInputs() && family(this.doc, path) === "Future") {
+                return missing("a future may retain a loan beyond the call");
+            }
             if (side === "result" && !independent && this.loans.hasInputs() && family(this.doc, path) === "Iterator") {
                 return missing("iterator may retain an input loan without a stored origin");
             }

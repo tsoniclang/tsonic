@@ -3,7 +3,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { VariantPath } from "../tree/expression.js";
-import { Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -17,7 +17,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Detached>(row)) detached(out, tree, row);
+    if (is<NativeResult>(row)) nativeResult(out, tree, row);
+    else if (is<Detached>(row)) detached(out, tree, row);
     else if (is<Callback>(row)) callback(out, tree, row);
     else if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
     else if (is<Lent>(row)) expression(out, tree, row.value);
@@ -180,7 +181,6 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     if (is<Foreign>(row)) {
         if (row.target.access !== "call") return nativeMember(out, tree, row);
-        if (row.waits) out.text("tsonic_runtime::native_future(");
         out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
         out.text(row.target.path);
         const actuals = row.target.actuals;
@@ -206,23 +206,25 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         expression(out, tree, tree.expressions.item(inputs, i));
     }
     out.text(")");
-    if (is<Foreign>(row)) {
-        out.text(")");
-        if (row.waits) out.text(").await?");
-        if (row.error !== "none") {
-            if (row.error !== "failure") {
-                out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
-                if (row.error === "display") out.text("error");
-                else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");
-                else out.text("std::any::type_name_of_val(&error)");
-                out.text(", ");
-                quote(out, row.site);
-                out.text("))");
-            }
-            out.text("?");
-        }
-    }
+    if (is<Foreign>(row)) out.text(")");
     else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
+}
+
+function nativeResult(out: mut<Writer>, tree: Tree, row: NativeResult): void {
+    if (row.waits) out.text("tsonic_runtime::native_future(");
+    expression(out, tree, row.value);
+    if (row.waits) out.text(").await?");
+    if (row.error === "none") return;
+    if (row.error !== "failure") {
+        out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
+        if (row.error === "display") out.text("error");
+        else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");
+        else out.text("std::any::type_name_of_val(&error)");
+        out.text(", ");
+        quote(out, row.site);
+        out.text("))");
+    }
+    out.text("?");
 }
 
 function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {

@@ -121,7 +121,10 @@ test("a borrowed native result retains the argument address", () => {
 test("a native future starts under the loop and propagates close", () => {
     const root = nativeExample("export declare function later(): Task<int32>;",
         "export async function run(): Task<int32> { return await later(); }", "later", ["direct"], true);
-    assert.match(root, /task::begin\(async move \{ Ok\(tsonic_runtime::native_future\(tsonic_runtime::native\(\|\| native::later\(\)\)\)\.await\?/);
+    // Only the returned future may cross the suspension, never the call's input loans.
+    const order = /(_v\d+) = tsonic_runtime::native\(\|\| native::later\(\)\);\s*[^;]*task::begin\(async move \{ Ok\(tsonic_runtime::native_future\(\1\)\.await\?/;
+    assert.match(root, order);
+    assert.doesNotMatch(root.replace(/native_future\(_v\d+\)/, "native_future(native::later())"), order);
 });
 
 test("a reached native class has exactly one Rust type path", () => {

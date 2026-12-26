@@ -243,7 +243,7 @@ export class Global implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
@@ -268,18 +268,26 @@ export class ForeignName implements ImplicitlyCopyable {
 }
 
 export class Foreign implements ImplicitlyCopyable {
-    readonly waits: boolean;
-    readonly error: string;
-    readonly site: string;
     readonly target: ForeignName;
     readonly inputs: Run<Expression>;
 
-    constructor(target: ForeignName, inputs: Run<Expression>, error: string, site: string, waits: boolean) {
-        this.waits = waits;
-        this.error = error;
-        this.site = site;
+    constructor(target: ForeignName, inputs: Run<Expression>) {
         this.target = target;
         this.inputs = inputs;
+    }
+}
+
+export class NativeResult implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly error: string;
+    readonly site: string;
+    readonly waits: boolean;
+
+    constructor(value: Id<Expression>, error: string, site: string, waits: boolean) {
+        this.value = value;
+        this.error = error;
+        this.site = site;
+        this.waits = waits;
     }
 }
 
