@@ -85,3 +85,13 @@ export function go(n: int32): int32 { return pass(new Item(n)); }`);
     assert.match(text, /core::ptr::NonNull</);
     assert.match(text, /\.as_ptr\(\)/);
 });
+
+test("loans from anonymous constants outlive the call expression", () => {
+    const { project, diagnostic } = emit(`
+function identity(x: string): borrow<string, x> { return x; }
+export function read(): string { return identity("alive"); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /static VALUE_\d+: tsonic_runtime::Fixed<tsonic_runtime::Text>/);
+    assert.match(text, /self::VALUE_\d+\.get\(\)/);
+});

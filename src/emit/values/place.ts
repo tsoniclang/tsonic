@@ -45,7 +45,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     } else {
         if (access.write) return null;
         type = program.rows.moduleConstants.at(root).type;
-        value = tree.expressions.add(new Global(root.position));
+        value = tree.expressions.add(new Global(root.position, false));
     }
     let erased = false;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {

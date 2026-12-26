@@ -18,7 +18,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     const row = tree.expressions.at(id);
     if (is<Lent>(row)) expression(out, tree, row.value);
     else if (is<Global>(row)) {
-        out.text("(*crate::tsonic_types::VALUE_");
+        out.text(row.local ? "(*self::VALUE_" : "(*crate::tsonic_types::VALUE_");
         out.text(decimal(row.index));
         out.text(".get())");
     } else if (is<Adapt>(row)) adapt(out, tree, row);
