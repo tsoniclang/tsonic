@@ -320,3 +320,16 @@ ${sliced ? "export function slice(items: Slice<string>): borrow<string, items> {
         } else assert.doesNotMatch(text, /View_\d+_Read/);
     });
 }
+
+test("a spread followed by multiple values extends the original vector in order", () => {
+    const { project, diagnostic } = emit(`
+export function extend(n: int32): int32[] {
+    let items: int32[] = [1];
+    items = [...items, n, 9, n];
+    return move(items);
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/list::extend_one\(/g)?.length, 3);
+    assert.doesNotMatch(code, /list::spread_slice/);
+});

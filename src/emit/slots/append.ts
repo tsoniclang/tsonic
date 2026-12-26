@@ -67,13 +67,17 @@ function clear(ending: Ending, code: Verified, block: Block, count: uint32): boo
     return true;
 }
 
-function apply(tree: mut<Tree>, path: string, prefix: IdList<Statement>, value: Id<Expression>, target: Id<Expression>): Statement {
+function invoke(tree: mut<Tree>, path: string, value: Id<Expression>, target: Id<Expression>): Id<Statement> {
     let args = new IdList<Expression>();
     args.append(value);
     args.append(tree.expressions.add(new Address(target, true, true)));
     const run = tree.expressions.run(args);
     const call = tree.expressions.add(new Builtin(path, run, false));
-    const action = tree.addStatement(new Evaluate(call));
+    return tree.addStatement(new Evaluate(call));
+}
+
+function apply(tree: mut<Tree>, path: string, prefix: IdList<Statement>, value: Id<Expression>, target: Id<Expression>): Statement {
+    const action = invoke(tree, path, value, target);
     const before = tree.block(prefix);
     const empty = tree.block(new IdList<Statement>());
     return new Guarded(before, action, null, empty, false);
@@ -128,13 +132,13 @@ function receiver(code: Verified, loan: Borrow, list: Id<Slot>): boolean {
     return loan.access.mutable() && source.steps.count === 0 && is<Id<Slot>>(root) && root.same(list);
 }
 
-// An empty list receives the entire old slice, then one new element.
-// Only pure copies may stand between the spread and the final add.
+// An empty list receives the entire old slice, then one or more elements.
+// Capture the whole suffix before modifying the original vector.
 function list(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
     if (block.count < 8) return null;
     const first = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
     if (!is<ArrayBuild>(first) || first.elements.count !== 0 || !program.types.kind(first.type).same(kindList)) return null;
-    if (ending.uses.at(first.result.position) !== 3 || !isTemporary(code.body.rows.slots.at(first.result))) return null;
+    if (!isTemporary(code.body.rows.slots.at(first.result))) return null;
     const read = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
     const part = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
     const loan = code.body.rows.operations.at(code.body.rows.operation(block, 3)).operation;
@@ -146,21 +150,37 @@ function list(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
     if (!once(ending, code, loan.result) || !receiver(code, loan, first.result)) return null;
     if (!uses(code, spread, builtAppend, 0, loan.result) || !uses(code, spread, builtAppend, 2, view)) return null;
     let i: uint32 = 5;
-    while (i < block.count && is<Copy>(code.body.rows.operations.at(code.body.rows.operation(block, i)).operation)) i += 1;
-    if (block.count - i < 3 || !clear(ending, code, block, i + 3)) return null;
-    const last = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
-    const add = code.body.rows.operations.at(code.body.rows.operation(block, i + 1)).operation;
-    const write = code.body.rows.operations.at(code.body.rows.operation(block, i + 2)).operation;
-    if (!is<Borrow>(last) || !is<Call>(add) || !is<Write>(write)) return null;
-    if (!receiver(code, last, first.result) || !once(ending, code, last.result)) return null;
-    if (!uses(code, add, builtAdd, 0, last.result) || add.inputs.count !== 2) return null;
+    let prefix = new IdList<Statement>();
+    let values = new IdList<Expression>();
+    while (i < block.count) {
+        const op = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
+        if (is<Copy>(op)) {
+            if (op.written || !once(ending, code, op.result)) return null;
+            const action = transfer(tree, ending.frame, program, code, op);
+            if (action === null) return null;
+            prefix.append(tree.addStatement(action));
+            i += 1;
+            continue;
+        }
+        if (!is<Borrow>(op)) break;
+        if (i + 1 >= block.count || !receiver(code, op, first.result) || !once(ending, code, op.result)) return null;
+        const add = code.body.rows.operations.at(code.body.rows.operation(block, i + 1)).operation;
+        if (!is<Call>(add) || !uses(code, add, builtAdd, 0, op.result) || add.inputs.count !== 2) return null;
+        const item = code.body.rows.taken.at(code.body.rows.pool.at(add.inputs, 1));
+        const value = taken(tree, ending.frame, program, item);
+        if (value === null) return null;
+        values.append(value);
+        i += 2;
+    }
+    if (i >= block.count || values.count() === 0 || ending.uses.at(first.result.position) !== values.count() + 2) return null;
+    const write = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
+    if (!is<Write>(write) || !same(code, read.place, write.place)) return null;
     const result = write.value;
-    if (!is<Id<Slot>>(result) || !result.same(first.result) || !same(code, read.place, write.place)) return null;
-    const prefix = copies(tree, ending, program, code, new Block(block.first + 5, i - 5));
-    if (prefix === null) return null;
-    const item = code.body.rows.taken.at(code.body.rows.pool.at(add.inputs, 1));
-    const value = taken(tree, ending.frame, program, item);
+    if (!is<Id<Slot>>(result) || !result.same(first.result) || !clear(ending, code, block, i + 1)) return null;
     const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
-    if (value === null || target === null) return null;
-    return new Extension(apply(tree, "tsonic_runtime::list::extend_one", prefix, value, target), i + 3);
+    if (target === null) return null;
+    const last = values.pop();
+    const path = "tsonic_runtime::list::extend_one";
+    for (let j: uint32 = 0; j < values.count(); j += 1) prefix.append(invoke(tree, path, values.at(j), target));
+    return new Extension(apply(tree, path, prefix, last, target), i + 1);
 }
