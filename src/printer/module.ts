@@ -81,12 +81,14 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text("fn main() -> std::process::ExitCode {");
             out.depth += 1;
             out.line();
-            if (item.waits) out.text("tsonic_runtime::start::run_task(");
-            else out.text(item.tasks ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
+            if (item.mode === "future") out.text("tsonic_runtime::start::run_task(");
+            else if (item.mode === "task") out.text("tsonic_runtime::start::run_task(async { ");
+            else out.text(item.mode === "loop" ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
             out.text(item.module);
             out.text("::");
             out.text(item.name);
-            if (item.waits) out.text("())");
+            if (item.mode === "future") out.text("())");
+            else if (item.mode === "task") out.text(item.fails ? "()?.wait().await })" : "().wait().await })");
             else out.text(item.fails ? "() })" : "(); Ok(()) })");
             out.depth -= 1;
             out.line();

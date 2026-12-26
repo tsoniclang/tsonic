@@ -328,8 +328,11 @@ The signature of the entry determines whether it gives a task. In ordinary funct
 
 | `main` | `main.rs` |
 | --- | --- |
-| `main(): void` | `start::run(\|\| unsafe { app_main::main() }, "src/main.ts:1:1")` |
-| `main(): Task<void>` | `start::run_task(\|\| unsafe { app_main::main() }, "src/main.ts:1:1")` |
+| `main(): void` | `start::run(\|\| { main(); Ok(()) })` or forward the fallible call's result |
+| `async function main(): Task<void>` | `start::run_task(main())` polls the generated Rust future |
+| Ordinary function returning `Task<void>` | `start::run_task(async { main()?.wait().await })` omits `?` for an infallible call |
+
+The ordinary function runs inside the future so its first call already has a loop. The signature determines task ownership even with a type alias or `Promise<void>`. The async modifier chooses only the Rust calling convention.
 
 A program in which no task can be started, no handler registered and no hook installed has `start::plain`, which makes no loop.
 
