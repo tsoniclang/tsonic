@@ -35,8 +35,8 @@ public static class backend_libraries_packages_assets
             WorkingDirectory = Path.GetDirectoryName(project)!,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
-                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath",
-                "-getItem:KnownFrameworkReference" }
+                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features",
+                "-getItem:KnownFrameworkReference,Compile" }
         };
         start.Environment["DOTNET_NOLOGO"] = "1";
         using var child = Process.Start(start) ?? throw new IOException("Cannot start dotnet msbuild");
@@ -61,7 +61,9 @@ public static class backend_libraries_packages_assets
             version = Name(row, "TargetingPackVersion");
             break;
         }
-        return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot"), Name(properties, "MSBuildToolsPath")];
+        return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot"), Name(properties, "MSBuildToolsPath"),
+            Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"),
+            ..data.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(row => Name(row, "FullPath"))];
     }
 
     static string RunReader(string folder, IEnumerable<string> arguments, string? input)

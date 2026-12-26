@@ -2,7 +2,7 @@ import { targetFramework } from "../libraries/packages/sdk";
 import type { Providers } from "./providers";
 import { isFile } from "@command/package/sources";
 import { Output } from "@command/output/output";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const handbook = "https://tsonic.org/handbook/csharp/build/";
@@ -40,25 +40,6 @@ export function setup(library: boolean): string {
         + "\nRun npx tsonic build, then dotnet build -c Release.";
 }
 
-// Diagnose absent setup in a conventional SDK template. The SDK evaluates imports and conditions.
-function missing(text: string): string {
-    let parts: string[] = [];
-    let comment = false;
-    for (const segment of text.split("<!--")) {
-        if (!comment) parts.add(segment);
-        else {
-            const chunks = segment.split("-->");
-            if (chunks.count > 1) parts.add(chunks[1]);
-        }
-        comment = true;
-    }
-    const clean = parts.join("").split(" ").join("").split("\n").join("").split("\r").join("").split("\t").join("");
-    if (clean.contains("<Import") || clean.contains("Condition=")) return "";
-    const explicit = clean.contains("<EnableDefaultCompileItems>false</EnableDefaultCompileItems>");
-    return block(!clean.contains("<AllowUnsafeBlocks>true</AllowUnsafeBlocks>"), !clean.contains("runtime-async=on"),
-        !explicit && !clean.contains("node_modules/") && !clean.contains("node_modules\\"), false);
-}
-
 export function projectsAt(folder: string): string[] {
     let projects: string[] = [];
     for (const name of readdirSync(folder)) {
@@ -79,21 +60,20 @@ export function projectReady(folder: string, library: boolean, providers: mut<Pr
     }
     const path = projects[0];
     output.uses(path);
-    const text = string.fromBytes(readFileSync(path));
-    if (text === null) {
-        output.refuse("CSHARP_PROJECT", "Save " + projects[0] + " as UTF-8. " + handbook);
-        return false;
-    }
-    const custom = isFile(join(folder, "Directory.Build.props")) || isFile(join(folder, "Directory.Build.targets"));
-    const lines = custom ? "" : missing(text);
-    if (!lines.isEmpty) {
-        output.refuse("CSHARP_PROJECT", "Add before </Project> in " + path + ":\n" + lines + "\n" + handbook);
-        return false;
-    }
-    try { providers.validate(path); }
+    try { providers.select(path); }
     catch (error) {
-        output.refuse(error.message.contains("Expected SDK") ? "CSHARP_VERSION" : "CSHARP_PROJECT", error.message);
+        const version = error.message.contains("Expected SDK");
+        const repair = error.message === "Missing TargetFramework" ?
+            "\nSet <TargetFramework>" + targetFramework + "</TargetFramework> in PropertyGroup.\n" + block(true, true, true, false) : "";
+        output.refuse(version ? "CSHARP_VERSION" : "CSHARP_PROJECT", path + " " + error.message + repair + "\n" + handbook);
         return false;
     }
-    return true;
+    const sdk = providers.sdk;
+    if (sdk === null) throw new Error("Missing SDK evaluation");
+    const repair = block(!sdk.unsafeCode, !sdk.asynchronous, !sdk.dependency.isEmpty, false);
+    if (repair.isEmpty) return true;
+    const detail = sdk.dependency.isEmpty ? "" : " Compile includes " + sdk.dependency + ".";
+    output.refuse("CSHARP_PROJECT", path + " has missing or overridden settings." + detail +
+        "\nSet these values after the last override.\n" + repair + "\n" + handbook);
+    return false;
 }

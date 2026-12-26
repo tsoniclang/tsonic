@@ -1,6 +1,6 @@
 import { application } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -103,4 +103,80 @@ export function main(): void { if (add(2, 3) !== 5) throw new Error("sum"); }`);
     }`);
     const report = invoke(cwd, "check", 1);
     assert.match(report, /probe\.ts:1:.*CSHARP_LINK.*add.*input 2.*expected int.*found long/);
+});
+
+test("the evaluated unsafe option accepts SDK spelling and an inherited value", () => {
+    const root = mkdtempSync(join(tmpdir(), "csharp evaluated parent "));
+    const cwd = join(root, "app");
+    mkdirSync(cwd);
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), "export function main(): void {}");
+    const project = join(cwd, "Example.csproj");
+    const body = readFileSync(project, "utf8");
+    const setting = "<AllowUnsafeBlocks>true</AllowUnsafeBlocks>";
+    assert.ok(body.includes(setting));
+    const inherited = value => writeFileSync(join(root, "Directory.Build.props"),
+        `<Project><PropertyGroup><AllowUnsafeBlocks>${value}</AllowUnsafeBlocks></PropertyGroup></Project>`);
+    const field = spelling => writeFileSync(project, body.replace(setting, spelling));
+    const missing = () => {
+        const result = invoke(cwd, "build", 1);
+        assert.match(result, /CSHARP_PROJECT/);
+        assert.match(result, /AllowUnsafeBlocks/);
+    };
+
+    field("<AllowUnsafeBlocks>True</AllowUnsafeBlocks>");
+    invoke(cwd, "check", 0);
+    invoke(cwd, "build", 0);
+    field("<!-- " + setting + " -->");
+    inherited("true");
+    invoke(cwd, "build", 0);
+    inherited("false");
+    missing();
+    inherited("true");
+    field("<AllowUnsafeBlocks>False</AllowUnsafeBlocks>");
+    missing();
+    const dep = join(cwd, "node_modules", "x");
+    mkdirSync(dep, { recursive: true });
+    writeFileSync(join(dep, "Extra.cs"), "class Extra {}");
+    const exclude = '<Compile Remove="node_modules/**/*.cs" />';
+    writeFileSync(project, body.replace(exclude, "<!-- node_modules/ -->"));
+    assert.match(invoke(cwd, "check", 1), /CSHARP_PROJECT.*Extra\.cs/);
+    writeFileSync(project, body.replace(exclude, '<Compile Remove="./node_modules/**/*.cs"/>'));
+    invoke(cwd, "check", 0);
+});
+
+// C# LLD 07, provider identity. Whitespace and comments are trivia.
+test("the installed provider requires its actual file-scoped namespace", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp namespace "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const lib = join(cwd, "node_modules/provider");
+    mkdirSync(join(lib, "src"), { recursive: true });
+    const put = (name, value) => writeFileSync(join(lib, name), JSON.stringify(value));
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
+    put("package.json", { name: "provider", version: "1.0.0" });
+    put("tsonic.json", { name: "sample:", targets: ["csharp"] });
+    writeFileSync(join(lib, "provider.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>' +
+        '<TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
+    writeFileSync(join(lib, "src/probe.ts"), "export declare function answer(): int32;");
+    put("src/probe.rules.json", { answer: { thread: "any", requires: "nothing", fails: false, inputs: [] } });
+    const project = join(cwd, "Example.csproj");
+    writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>",
+        '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>'));
+    writeFileSync(join(cwd, "src/main.ts"), 'import { answer } from "sample:probe";\n' +
+        'export function main(): void { if (answer() !== 42) throw new Error("provider"); }');
+    const write = prefix => writeFileSync(join(lib, "src/probe.cs"),
+        prefix + "\npublic static class probe { public static int answer() => 42; }\n");
+    write("  namespace provider;");
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    invoke(cwd, "build", 0);
+    write("// provider documentation\n/* license */ namespace /* section */ provider ;");
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], { cwd, timeout: 30000 });
+    write("/*\nnamespace provider;\n*/\nnamespace other;");
+    const problem = invoke(cwd, "build", 1);
+    assert.match(problem, /CSHARP_LINK/);
+    assert.match(problem, /namespace/i);
+    assert.match(problem, /provider/);
 });

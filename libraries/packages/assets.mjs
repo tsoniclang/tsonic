@@ -17,16 +17,17 @@ export function digest(bytes) {
 
 export function evaluated(project) {
     const text = execFileSync("dotnet", ["msbuild", resolve(project), "-nologo", "-m:1",
-        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath",
-        "-getItem:KnownFrameworkReference"], {
-        cwd:dirname(project), timeout:30000, encoding:"utf8", maxBuffer:4194304,
+        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features",
+        "-getItem:KnownFrameworkReference,Compile"], {
+        cwd:dirname(project), timeout:30000, encoding:"utf8", maxBuffer:67108864,
         stdio:["ignore","pipe","pipe"], env:{...process.env, DOTNET_NOLOGO:"1"}
     });
     const {Properties:p, Items} = JSON.parse(text);
     const item = Items.KnownFrameworkReference.find(row => row.Identity === "Microsoft.NETCore.App"
         && row.TargetFramework === p.TargetFramework && row.TargetingPackName === "Microsoft.NETCore.App.Ref");
     const version = item?.TargetingPackVersion ?? "";
-    return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot, p.MSBuildToolsPath];
+    return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot, p.MSBuildToolsPath,
+        p.AllowUnsafeBlocks, p.Features, ...Items.Compile.map(row => row.FullPath)];
 }
 
 export function pack(root, version, target) {

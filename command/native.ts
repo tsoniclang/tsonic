@@ -142,7 +142,8 @@ function bodyValues(program: Program, selection: Selection): TypeId[] {
 class SourceFile implements ImplicitlyCopyable {
     readonly owner: string;
     readonly path: string;
-    constructor(owner: string, path: string) { this.owner = owner; this.path = path; }
+    readonly space: string;
+    constructor(owner: string, path: string, space: string) { this.owner = owner; this.path = path; this.space = space; }
 }
 
 function bindFile(plan: Plan, providers: mut<Providers>, module: Module, member: string, output: mut<Output>): SourceFile {
@@ -153,7 +154,7 @@ function bindFile(plan: Plan, providers: mut<Providers>, module: Module, member:
     const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
     const bound = providers.sources.bind(space, className(stem), path, member);
     output.uses(path);
-    return new SourceFile("global::" + (space.isEmpty ? "" : space + ".") + bound.owner, path);
+    return new SourceFile("global::" + (space.isEmpty ? "" : space + ".") + bound.owner, path, space);
 }
 
 export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): FieldChecks | null {
@@ -170,11 +171,11 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             const member = sourceMember(program, row, row.name);
             const bound = bindFile(plan, providers, module, member, output);
             supply(names, row, bound.owner, bound.path, member);
-            checks.paths.add(bound.path);
+            checks.file(bound.path, bound.space, siteOf(program, row.origin));
             for (const id of typeModules(program, row, checks)) {
                 if (names.owners.get(id.position) !== null) continue;
                 const typeFile = bindFile(plan, providers, program.rows.modules.at(id), row.name, output);
-                checks.paths.add(typeFile.path);
+                checks.file(typeFile.path, typeFile.space, siteOf(program, row.origin));
                 names.owners.set(id.position, typeFile.owner);
             }
         } catch (error) {
@@ -190,7 +191,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         if (names.owners.has(id.position)) continue;
         try {
             const bound = bindFile(plan, providers, program.rows.modules.at(id), row.name, output);
-            checks.paths.add(bound.path);
+            checks.file(bound.path, bound.space, siteOf(program, row.origin));
             names.owners.set(id.position, bound.owner);
         } catch (error) {
             const at = siteOf(program, row.origin);

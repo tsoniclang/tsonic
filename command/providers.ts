@@ -1,4 +1,4 @@
-import { selectedPack, framework } from "../libraries/packages/sdk";
+import { selectedPack, framework, type Project } from "../libraries/packages/sdk";
 import { className } from "../src/layout/platform";
 import { holds, within } from "@command/settings/paths";
 import { jsonOf } from "@command/package/metadata";
@@ -17,8 +17,7 @@ export class Providers {
     private paths: Map<string, string>;
     private packages: Map<string, string>;
     private projects: Set<string>;
-    packRoot: string;
-    tools: string;
+    sdk: Project | null;
     private restored: Inputs | null;
     sources: Native;
     identities: Map<string, string>;
@@ -28,27 +27,19 @@ export class Providers {
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
         this.projects = new Set<string>();
-        this.packRoot = "";
-        this.tools = "";
+        this.sdk = null;
         this.restored = null;
         this.sources = new Native();
         this.identities = new Map<string, string>();
     }
 
     select(this: mut<Providers>, project: string): string {
-        if (this.packRoot.isEmpty) {
-            const selected = selectedPack(project);
-            this.packRoot = selected[0];
-            this.tools = selected[1];
-        }
-        return this.packRoot;
-    }
-
-    validate(this: mut<Providers>, project: string): void {
-        if (!this.packRoot.isEmpty) return;
-        const root = this.select(project);
-        const files = framework(root);
-        if (files.count === 0) throw new Error("Expected SDK reference assemblies in " + root);
+        const cached = this.sdk;
+        if (cached !== null) return cached.root;
+        const selected = selectedPack(project);
+        if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
+        this.sdk = selected;
+        return selected.root;
     }
 
     record(this: mut<Providers>, inputs: owned<Inputs>): void {
@@ -68,7 +59,8 @@ export class Providers {
         if (this.restored === null) {
             const found = projectsAt(app);
             if (found.count !== 1) throw new Error("Expected one SDK project in " + app);
-            this.restored = new Inputs(this.packRoot, found[0]);
+            const root = this.select(found[0]);
+            this.restored = new Inputs(root, found[0]);
         }
         const inputs: borrow<Inputs | null> = this.restored;
         if (inputs === null) throw new Error("Missing assets");
@@ -85,12 +77,7 @@ export class Providers {
         const previous = this.packages.get(space);
         if (previous !== null && previous !== name) throw new Error(`Packages ${previous} and ${name} both use namespace ${space}`);
         this.packages.set(space, name);
-        const line = "namespace " + space + ";";
-        for (const source of readFileSync(file, "utf8").split("\n")) {
-            if (source === line || source === line + "\r") return space;
-            if (source.startsWith("namespace ") || source.startsWith("public ")) break;
-        }
-        throw new Error(`${file} requires ${line}`);
+        return space;
     }
 
     root(this: mut<Providers>, app: string, file: string, output: mut<Output>): string {

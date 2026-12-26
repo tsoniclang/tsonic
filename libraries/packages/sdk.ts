@@ -1,17 +1,48 @@
+import { dirname, join } from "node:path";
 import { evaluated, pack } from "./assets";
 
 export const targetFramework = "net11.0";
 export const sdkVersion = "11.0.100";
 export const referenceVersion = "11.0.0";
 
+export class Project implements ImplicitlyCopyable {
+    readonly root: string;
+    readonly tools: string;
+    readonly unsafeCode: boolean;
+    readonly asynchronous: boolean;
+    readonly dependency: string;
+
+    constructor(path: string, values: string[]) {
+        this.root = values[3];
+        this.tools = values[4];
+        this.unsafeCode = values[5].trim().lower() === "true";
+        let enabled = false;
+        const flags = values[6].replaceAll(",", ";").replaceAll(" ", ";").replaceAll("\t", ";");
+        for (const flag of flags.split(";")) {
+            if (flag.startsWith("runtime-async=")) enabled = flag === "runtime-async=on";
+        }
+        this.asynchronous = enabled;
+        const prefix = join(dirname(path), "node_modules").replaceAll("\\", "/") + "/";
+        let dependency = "";
+        for (let i: uint32 = 7; i < values.count; i += 1) {
+            if (values[i].replaceAll("\\", "/").startsWith(prefix)) {
+                dependency = values[i];
+                break;
+            }
+        }
+        this.dependency = dependency;
+    }
+}
+
 // Evaluate imports, conditions and global.json in the project's directory.
 // Metadata reading and provider validation reuse this selected pack.
-export function selectedPack(project: string): string[] {
+export function selectedPack(project: string): Project {
     const values = evaluated(project);
+    if (values[0].isEmpty) throw new Error("Missing TargetFramework");
     if (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion) {
         throw new Error(`Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`);
     }
-    return [values[3], values[4]];
+    return new Project(project, values);
 }
 
 export function framework(root: string): string[] { return pack(root, referenceVersion, targetFramework); }

@@ -124,8 +124,11 @@ array to `InputBytes`. Shared `new` owns tsonic.json, tsconfig.json and
 the initial source. No platform files or tool invocations during initialization.
 Use one root SDK project. For a known missing requirement report
 CSHARP_PROJECT once with all missing XML lines together or the exact command from §1. Use the
-installed SDK to evaluate properties and framework items in the project
-directory. Project imports participate in evaluation. Do not run build
+installed SDK to read the framework, AllowUnsafeBlocks, Features and Compile
+items in one evaluation. Accept inherited settings. Refuse a Compile item
+under the application’s node_modules with its full path and the removal
+line. Match each provider’s file-scoped namespace by SDK syntax, ignoring
+comments and whitespace. Do not run build
 targets or infer evaluated values from raw XML.
 
 1. Resolve installed npm dependencies and check the user's references for

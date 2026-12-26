@@ -10,14 +10,27 @@ internal sealed class Fields(SemanticModel model, int position)
 {
     static void Main(string[] paths)
     {
-        var inputs = paths.Skip(1).Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p));
+        var inputs = paths.Skip(1).Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p)).ToArray();
         var references = Directory.GetFiles(paths[0], "*.dll").Select(p => MetadataReference.CreateFromFile(p));
         var query = CSharpSyntaxTree.ParseText("internal class __TsonicQueries { void Here() { } }");
         var program = CSharpCompilation.Create("Inspection", inputs.Append(query), references);
         var site = query.GetRoot().DescendantNodes().OfType<BlockSyntax>().Single().OpenBraceToken.Span.End;
         var reader = new Fields(program.GetSemanticModel(query), site);
         foreach (var line in Console.In.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            Console.WriteLine(reader.Inspect(line.Split('\t')));
+        {
+            var row = line.Split('\t');
+            Console.WriteLine(row[3] == "namespace" ? Namespace(inputs[int.Parse(row[0])], row[2]) : reader.Inspect(row));
+        }
+    }
+
+    static string Namespace(SyntaxTree tree, string expected)
+    {
+        static string Spelling(NameSyntax name) => string.Concat(name.DescendantTokens().Select(t => t.ValueText));
+        var root = tree.GetCompilationUnitRoot();
+        if (root.Members.Count == 1 && root.Members[0] is FileScopedNamespaceDeclarationSyntax scope &&
+            !scope.Name.ContainsDiagnostics && !scope.SemicolonToken.IsMissing &&
+            Spelling(scope.Name) == Spelling(SyntaxFactory.ParseName(expected))) return "";
+        return $"Use the file-scoped declaration namespace {expected}; before the provider types.";
     }
 
     ITypeSymbol Bind(string text)

@@ -82,7 +82,8 @@ function contract(adapter: Adapter, names: OutputNames): string {
 }
 
 export class FieldChecks {
-    paths: Set<string>;
+    private paths: string[];
+    private seen: Set<string>;
     types: TypeId[];
     named: Set<uint32>;
     private rows: string[];
@@ -90,12 +91,23 @@ export class FieldChecks {
     private labels: string[];
 
     constructor() {
-        this.paths = new Set<string>();
+        this.paths = [];
+        this.seen = new Set<string>();
         this.types = [];
         this.named = new Set<uint32>();
         this.rows = [];
         this.sites = [];
         this.labels = [];
+    }
+
+    file(this: mut<FieldChecks>, path: string, space: string, at: SourceSite): void {
+        if (!this.seen.add(path)) return;
+        if (!space.isEmpty) {
+            this.rows.add(`${this.paths.count}\t\t${space}\tnamespace`);
+            this.sites.add(at);
+            this.labels.add(path);
+        }
+        this.paths.add(path);
     }
 
     operations(this: mut<FieldChecks>, program: Program, names: OutputNames, adapters: Adapter[]): void {
@@ -140,12 +152,12 @@ export class FieldChecks {
             if (seen.add(id.position)) this.add(program, names, id);
         }
         if (this.rows.count === 0) return true;
-        let paths: string[] = [];
-        for (const path of this.paths) paths.add(path);
+        const sdk = providers.sdk;
+        if (sdk === null) throw new Error("Missing SDK evaluation");
         const source = join(runtime(), "inspection", "Fields.cs");
-        const reference = join(join(providers.packRoot, "Microsoft.NETCore.App.Ref", referenceVersion), "ref", targetFramework);
+        const reference = join(join(sdk.root, "Microsoft.NETCore.App.Ref", referenceVersion), "ref", targetFramework);
         try {
-            const messages = inspectFields(providers.tools, reference, source, paths, this.rows);
+            const messages = inspectFields(sdk.tools, reference, source, this.paths, this.rows);
             if (messages.count !== this.rows.count) throw new Error("Incomplete SDK declaration report.");
             let valid = true;
             for (let i: uint32 = 0; i < messages.count; i += 1) {
