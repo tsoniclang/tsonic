@@ -230,13 +230,14 @@ export class Reports {
         return this.refusal === null;
     }
 
-    beginSearch(this: mut<Reports>): void {
+    beginSearch(this: mut<Reports>, prior: uint32): void {
         if (this.searching) throw new Error("Nested search");
         this.searched.clear();
+        if (!this.searched.take(prior)) throw new Error("Invalid resumed search");
         this.searching = true;
     }
 
-    endSearch(this: mut<Reports>): void { this.searching = false; }
+    endSearch(this: mut<Reports>): uint32 { this.searching = false; return this.searched.used(); }
 
     // Pays for rows of the caller, which have no place in a source.
     refusedRows(this: mut<Reports>, count: uint32): LimitIssue | null { return this.work.admit(count, Charge.inventory()); }

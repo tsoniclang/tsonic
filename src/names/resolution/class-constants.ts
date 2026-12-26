@@ -1,3 +1,6 @@
+import type { Inputs } from "../bindings/inputs.js";
+import type { LexicalNames } from "../bindings/locals.js";
+import { BehindModule } from "../modules/namespaces.js";
 import { issueBIND02, issueFIELD02 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -8,7 +11,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { type DeclarationId, type PointedName, spelling } from "../declarations/declaration.js";
 import type { Links } from "../modules/links.js";
 import type { Declarations } from "../bindings/members.js";
-import { ClassValue, ConstantValue, Targets } from "../declarations/symbol.js";
+import { ClassValue, ConstantValue, LocalValue, Targets } from "../declarations/symbol.js";
 
 // The names that lead to a constant of a class: `Math.PI`, and `uint8[Packet.size]`.
 export class ClassConstants {
@@ -20,6 +23,23 @@ export class ClassConstants {
         this.syntax = syntax;
         this.links = links;
         this.declared = declared;
+    }
+
+    // Try a module and a class before treating the name as a field of a constant record.
+    input(inputs: mut<Inputs>, locals: LexicalNames, written: PointedName, site: NodeId, binder: NodeId | null): void {
+        const constant = new BehindModule(this.syntax, this.links, this.declared.heads).constant(site, written)
+            ?? this.written(site, written);
+        if (constant !== null) {
+            inputs.add(site, constant, binder);
+            return;
+        }
+        const base = this.syntax.file(this.syntax.homeOf(site)).findName(written.space);
+        if (base === null) return;
+        const local = locals.resolve(base);
+        const record = local === null ? this.links.value(this.declared.heads, base, false) : new LocalValue(local);
+        if (!is<LocalValue | ConstantValue>(record)) return;
+        inputs.add(site, record, binder);
+        inputs.expression(this.syntax, site);
     }
 
     // Null if the class has no constant with this name.

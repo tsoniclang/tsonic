@@ -187,6 +187,8 @@ export class Bindings {
     staticBound(binder: NodeId): NodeId | null { return this.rows.inputs.staticBound(this.tree, binder); }
     inputLocal(site: NodeId): boolean { return this.rows.inputs.local(site); }
     hasInputCandidates(): boolean { return this.rows.inputs.hasCandidates(); }
+    beforeExtent(end: uint32): uint32 | null { return this.rows.inputs.before(end); }
+    computedExtent(site: NodeId): boolean { return this.rows.inputs.computed(site); }
     extentArgument(site: NodeId): boolean { return this.rows.inputs.extent(site); }
     staticInput(site: NodeId): StaticInput | null { return this.rows.inputs.staticInput(this.tree, site); }
     inputSource(site: NodeId): InputSource | null { return this.rows.inputs.source(this.tree, site); }
@@ -305,7 +307,7 @@ export class Bindings {
     // Whether the node reads a value by its name.
     reads(node: NodeId): boolean {
         const data = this.tree.production(node);
-        return is<Identifier>(data) ? data.role.same(valueNameRole) : this.pointed(node);
+        return is<Identifier>(data) ? data.role.same(valueNameRole) || this.pointed(node) : this.pointed(node);
     }
 
     pointed(node: NodeId): boolean { return this.rows.pointed.lookup(node.position, 0) !== null; }

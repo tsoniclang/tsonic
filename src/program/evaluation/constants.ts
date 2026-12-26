@@ -101,11 +101,15 @@ export class Execution {
 
     // An earlier request already paid for this value.
     private supply(this: mut<Execution>, headers: Headers, position: uint32): boolean {
-        const term = position < this.requests.count() ? headers.term(this.requests.at(position)) : null;
+        const application = this.requests.application(position);
+        const key = application === null ? null : application.key;
+        const term = key === null ? (position < this.requests.count() ? headers.term(this.requests.at(position)) : null)
+            : headers.calculated(this.requests.site(this.bindings, position).position, key.owner, key.actuals.domain);
         if (term === null) return false;
         const type = headers.types().staticDomain(term);
         if (type === null) throw new Error("Missing domain of an earlier value");
         const row = new ScalarConstant(type, headers.types().staticValue(term));
+        if (application !== null) this.calls.answers.learn(position, row.value.bits);
         const id = this.rows.constants.add(row);
         this.results.ready.insert(position, 0, id.position);
         return true;
@@ -371,7 +375,12 @@ export class Execution {
     private note(this: mut<Execution>, headers: mut<Headers>, position: uint32, value: ConstantId): void {
         const scalar = position === this.requests.end() ? null : this.scalar(value);
         if (scalar === null) return;
-        if (this.requests.application(position) !== null) {
+        const application = this.requests.application(position);
+        if (application !== null) {
+            const key = application.key;
+            const node = this.requests.site(this.bindings, position);
+            const known = headers.editTypes().constant(scalar);
+            headers.supply(node.position, key.owner, key.actuals.domain, known);
             this.calls.answers.learn(position, scalar.bits);
             return;
         }

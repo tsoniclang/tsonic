@@ -169,6 +169,23 @@ export class Application implements ImplicitlyCopyable {
     }
 }
 
+// A value by identity in the open body. Its slot follows the public parameters in a body substitution.
+export class StaticCalculation implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly site: uint32;
+    readonly domain: TypeId;
+    readonly slot: uint32;
+    readonly parameter: Variable | null;
+
+    constructor(declaration: DeclarationId, site: uint32, domain: TypeId, slot: uint32, parameter: Variable | null) {
+        this.parameter = parameter;
+        this.declaration = declaration;
+        this.site = site;
+        this.domain = domain;
+        this.slot = slot;
+    }
+}
+
 export class StaticValue implements ImplicitlyCopyable {
     readonly domain: TypeId;
     readonly bits: NumericBits;
@@ -228,7 +245,7 @@ export class RecordType implements ImplicitlyCopyable {
     }
 }
 
-export type Type = Primitive | Wildcard | SelfType | Variable | ConstructorType | StaticValue
+export type Type = Primitive | Wildcard | SelfType | Variable | ConstructorType | StaticValue | StaticCalculation
     | ClassType | InterfaceType | LibraryType | Application | Signature | UnionType | RecordType;
 
 // The union owns its payload. No position in another table determines which
@@ -251,7 +268,7 @@ export class TypeRow implements ImplicitlyCopyable {
         if (is<SelfType>(shape)) return kindSelf;
         if (is<Variable>(shape)) return kindVariable;
         if (is<ConstructorType>(shape)) return kindTypeConstructor;
-        if (is<StaticValue>(shape)) return kindStaticValue;
+        if (is<StaticValue | StaticCalculation>(shape)) return kindStaticValue;
         if (is<ClassType>(shape)) return kindNominal;
         if (is<InterfaceType>(shape)) return kindInterface;
         if (is<LibraryType>(shape)) return new Kind(shape.family);

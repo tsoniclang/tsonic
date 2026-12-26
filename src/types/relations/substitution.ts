@@ -1,4 +1,5 @@
-import { Application, ClassType, InterfaceType, LibraryType, RecordType, SelfType, Signature, UnionType, Variable,
+import { fit } from "../formation/static.js";
+import { Application, ClassType, InterfaceType, LibraryType, RecordType, SelfType, Signature, UnionType, Variable, StaticCalculation,
     type Type, type TypeRange, sameTypeId, type TypeId, type TypeRow, ParameterList, type TypeList } from "../rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -278,7 +279,7 @@ export class Substitutions {
         throw new Error("Unexpected substitution target");
     }
 
-    private visit(this: mut<Substitutions>, types: Types, target: Visit, pending: mut<List<Step>>,
+    private visit(this: mut<Substitutions>, types: mut<Types>, target: Visit, pending: mut<List<Step>>,
         reports: mut<Reports>, site: Span): boolean {
         const type = target.type;
         const context = target.context;
@@ -298,7 +299,19 @@ export class Substitutions {
             return true;
         }
         let image = type;
-        if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
+        if (is<StaticCalculation>(shape) && shape.parameter !== null) {
+            const variable = shape.parameter;
+            if (!context.local && variable.declaration.same(context.owner) && variable.asked === context.asked) {
+                const actual = types.substitutionArgument(context, variable.position);
+                const result = fit(types, actual, shape.domain, site, reports);
+                if (result === null) return false;
+                image = result;
+            }
+        } else if (context.local) {
+            if (is<StaticCalculation>(shape) && shape.declaration.same(context.owner) && shape.slot < context.count) {
+                image = types.substitutionArgument(context, shape.slot);
+            }
+        } else if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
             image = context.self;
         } else if (is<Variable>(shape) && shape.declaration.same(context.owner) && shape.asked === context.asked) {
             image = types.substitutionArgument(context, shape.position);

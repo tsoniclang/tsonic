@@ -1,3 +1,4 @@
+import { fit } from "../../types/formation/static.js";
 import { Ranges } from "./ranges.js";
 import { is, move, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole, localRole } from "./requests.js";
@@ -19,7 +20,7 @@ import { atomicDomain, kindInterface, kindNominal, kindVariable } from "../../ty
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
-import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07, issueSIG03 } from "../../diagnostics/codes.js";
+import { issueKIND01, issueORIGIN01, issueSIG07, issueSIG03 } from "../../diagnostics/codes.js";
 import { externalClass, Identifier } from "../../syntax/nodes/production.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { conventionRoot } from "../inputs/origins.js";
@@ -115,22 +116,19 @@ export class SignatureFormation {
         reports: mut<Reports>): boolean {
         const range = this.pending.requests.deferred(root);
         if (range === null || range.count !== terms.count()) throw new Error("Wrong delayed input count");
+        let fitted = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < range.count; i += 1) {
             const site = this.pending.requests.input(range, i);
             const input = bindings.staticInput(site);
-            const domain = types.staticDomain(terms.at(i));
             if (input === null) throw new Error("Missing static input");
-            if (domain === null || !this.annotations.matchesInputDomain(types, input, domain)) {
-                const syntax = bindings.syntax();
-                const related = input.binder === null ? null : syntax.span(input.binder);
-                reports.report(Finding.plain(issueKIND03, syntax.span(site), related));
-                return false;
-            }
+            const domain = this.annotations.inputDomain(types, input);
+            const value = fit(types, terms.at(i), domain, bindings.syntax().span(site), reports);
+            if (value === null) return false;
+            fitted.append(value);
         }
         this.pending.requests.open(range);
         for (let i: uint32 = 0; i < range.count; i += 1) {
-            const site = this.pending.requests.input(range, i);
-            this.annotations.assign(site, terms.at(i));
+            this.annotations.assign(this.pending.requests.input(range, i), fitted.at(i));
         }
         const before = reports.findingCount();
         return this.resume(bindings, types, range, reports) && before === reports.findingCount();

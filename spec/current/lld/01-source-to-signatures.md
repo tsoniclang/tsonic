@@ -214,6 +214,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
+| types/domains/integers | Exact decimal digits for integer text and out-of-domain findings | deciding the destination type |
 | types/domains/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
 | types/relations/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
 | types/domains/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors, and the operator behind an order | syntax lookup |
@@ -223,6 +224,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | signatures/relations/declared-text | the text of a type before there is a program, for a finding | identity |
 | types/rows/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/rows/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
+| types/formation/static | Fits known integers into the required domain of a static input and retains open conversions | ordinary conversion or overload selection |
 | types/formation/formation | `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union | interpreting annotations |
 | types/rows/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
 | types/rows/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |

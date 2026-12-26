@@ -67,7 +67,7 @@
       ]
     },
     {
-      "rule": "array and index slots require the declared arity and an exact static uint32",
+      "rule": "array and index slots require the declared arity and a static integer fitting uint32",
       "cases": [
         {
           "name": "array-index-slots-require-declared-1",
@@ -113,12 +113,14 @@
         {
           "name": "array-index-slots-require-declared-8",
           "source": "function f(x:Index<4>):void{let n=uint32(4);const z:Index<n>=x;}export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "n", "start": 58, "end": 59 }]
+          "refused": [{"code":"CONST03","at":"n","start":58,"end":59,"reason":"A mutable local has no compile-time value.","related":[{"at":"let n=uint32(4);","start":28,"end":44}]}]
         },
         {
           "name": "array-index-slots-require-declared-9",
-          "source": "const width:int32=4;type Bad=float32[width];export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "width", "start": 37, "end": 42 }]
+          "source": "const width:int32=4;type Row=float32[width];export function run(): float32 { const row: Row = new float32[4](); return row[3]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
         },
         {
           "name": "array-index-slots-require-declared-10",
@@ -128,7 +130,7 @@
         {
           "name": "array-index-slots-require-declared-11",
           "source": "function run(width:uint32):void{is<Index<width>>(width);}export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "width", "start": 41, "end": 46 }]
+          "refused": [{"code":"CONST03","at":"width","start":41,"end":46,"reason":"A parameter gets its value when the program runs.","related":[]}]
         }
       ]
     }

@@ -1,3 +1,4 @@
+import { Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
@@ -31,7 +32,7 @@ import { bound } from "../calls/effects.js";
 import { performed } from "../calls/externals.js";
 import { guardName } from "../branches/guards.js";
 import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
-    OpenCalculation, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
+    OpenCalculation, Projection, Read, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
 import { required } from "./computed.js";
 import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
@@ -46,7 +47,7 @@ import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { waitingArrow } from "../calls/waiting.js";
 import { Operands, Request } from "../choices/operands.js";
 import { binaryOperator, secondType } from "../values/operators.js";
-import { decisive, recall } from "../inputs/static.js";
+import { decisive, recall, sizeHint } from "../inputs/static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -247,6 +248,8 @@ class Spine {
             this.calls.stack.push(new SelectField(node, data.name.of(node)));
             this.calls.stack.push(request.child(receiver, null));
         } else if (is<Call | Construct>(data)) {
+            if (is<Construct>(data)) sizes(context, rows, data.target.of(node), reports);
+            else if (data.typeArguments !== null) argumentsOf(context, rows, data.typeArguments.of(node), reports);
             this.calls.call(context, rows, request, data, reports);
         } else if (is<Template>(data)) {
             this.calls.stack.push(new Weave(node, data.parts.count));
@@ -259,13 +262,22 @@ class Spine {
             this.records.visit(context, rows, this.calls.stack, new Contest(request, data), reports);
         } else if (is<Arrow>(data)) {
             this.calls.stack.results.append(new ArrowSite(node, node, false).check(context, rows, request.expected, reports));
-        } else {
-            const name = request.leaf(context, rows, reports);
-            const guard = guardName(context, rows, name, this.calls.stack.base, reports);
-            const value = entryName(context, rows, guard, this.calls.stack.base, reports);
-            const refined = refine(context, rows, value, reports);
-            this.calls.stack.results.append(noteFunction(context, rows, refined));
+        } else this.leaf(context, rows, request, reports);
+    }
+
+    private leaf(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request, reports: mut<Reports>): void {
+        const node = request.node;
+        const name = request.leaf(context, rows, reports);
+        if (context.bindings.computedExtent(node) && context.bindings.pointed(node)
+            && is<Identifier>(context.bindings.syntax().production(node))) {
+            const field = new SelectField(node, node).select(context, rows, name, reports);
+            this.calls.stack.results.append(field ?? faulty(context, rows, node));
+            return;
         }
+        const guard = guardName(context, rows, name, this.calls.stack.base, reports);
+        const value = entryName(context, rows, guard, this.calls.stack.base, reports);
+        const refined = refine(context, rows, value, reports);
+        this.calls.stack.results.append(noteFunction(context, rows, refined));
     }
 
     // Both operands are there. `value` is the one that came last.
@@ -451,4 +463,42 @@ export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, sta
 export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine(ungroup(context.bindings.syntax(), source));
     return spine.run(context, rows, new Request(source, null, false,false), reports);
+}
+
+function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, reports: mut<Reports>): void {
+    const count = context.bindings.syntax().childCount(list);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const item = context.bindings.syntax().child(list, i);
+        sizes(context, rows, item, reports);
+    }
+}
+
+// A field of an immutable local denotes one input in both a written type and a construction.
+function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, meaning: Meaning): uint32 {
+    if (!is<Projection>(meaning)) return node.position;
+    const base = rows.expressions.at(meaning.base).meaning;
+    if (!is<Read>(base)) return node.position;
+    const local = rows.locals.at(base.local);
+    if (local.mutable) return node.position;
+    return context.extents.insert(local.site.position, meaning.name + 1, node.position) ?? node.position;
+}
+
+// A size is a request, without a run-time operand of the containing expression.
+export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, reports: mut<Reports>): void {
+    const direct = context.bindings.computedExtent(target);
+    const count: uint32 = direct ? 1 : context.headers.inputs(target);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const node = direct ? target : context.headers.input(target, i);
+        if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) continue;
+        const first = rows.expressions.count();
+        const expected = sizeHint(context, node, node);
+        const id = checkExpression(context, rows, new Request(node, expected, false, false), reports);
+        if (id === null || rows.faulty()) return;
+        const type = rows.expressions.at(id).type;
+        const meaning = rows.expressions.at(id).meaning;
+        const site = inputSite(context, rows, node, meaning);
+        if (!is<Required>(meaning)) rows.expression(node, type, new Required(first, id, false));
+        const term = context.headers.editTypes().computation(context.declaration, site, type);
+        context.extents.insert(node.position, 0, term.position);
+    }
 }

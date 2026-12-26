@@ -5,7 +5,7 @@ import { Applied, type AppliedOperand } from "../templates/requests.js";
 import type { Body } from "../../core/bodies/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { generic, type Source, symbolic } from "../applications/translation.js";
-import { type Progress, type Waiting, waitingIn } from "./waiting.js";
+import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -135,13 +135,13 @@ export class Bodies {
     }
 
     // The places of `code` without a function. The findings of this search come again from the program.
-    waiting(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, progress: mut<Progress>, reports: mut<Reports>): List<Waiting> {
+    waiting(this: mut<Bodies>, roots: Roots, headers: mut<Headers>, progress: mut<Progress>, reports: mut<Reports>): List<Waiting> {
         this.templates.retain(true);
-        reports.beginSearch();
+        reports.beginSearch(progress.instances);
         const quiet = reports.beginTrial();
-        const found = waitingIn(bindings, headers, this.templates, progress, reports);
+        const found = waitingIn(roots, headers, this.templates, progress, reports);
         reports.discardTrial(quiet);
-        reports.endSearch();
+        progress.instances = reports.endSearch();
         this.templates.sources.forgetRefused();
         this.templates.retain(false);
         return move(found);

@@ -161,7 +161,8 @@ export class Needs {
 
     // The checker finds a value that needs nothing by itself.
     private ask(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, node: NodeId, needed: boolean): void {
-        if (outlook(bindings, tasks, node) !== waiting) return;
+        const state = outlook(bindings, tasks, node, needed);
+        if (state !== waiting && (!needed || state === running)) return;
         appendRow<Step>(this.found, new Question(node, this.owner, needed));
     }
 
@@ -192,6 +193,7 @@ export class Needs {
             const next = measureOf(syntax, node);
             if (next !== null) this.measures.insert(next.position, 0, syntax.subtreeEnd(next));
             const data = syntax.production(node);
+            if (bindings.computedExtent(node) && node.position !== first) this.ask(bindings, tasks, node, true);
             if (is<Construct>(data)) this.construction(bindings, tasks, node, data);
             else if (bindings.reads(node)) this.name(bindings, tasks, node, tested, i < part);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
@@ -221,7 +223,7 @@ export const running: uint32 = 0;
 const settled: uint32 = 1;
 const waiting: uint32 = 2;
 
-export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): uint32 {
+export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId, needed: boolean): uint32 {
     const syntax = bindings.syntax();
     const source = syntax.production(node);
     const first = is<Local>(source) ? source.value.of(node).position : node.position;
@@ -240,14 +242,16 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
                 open = true;
                 const last = syntax.subtreeEnd(site);
                 if (last > request) request = last;
-            } else if (i >= request && !is<CoreDeclaration>(target)) return running;
+            } else if (i >= request && !is<CoreDeclaration>(target)) {
+                if (!needed) return running;
+                open = true;
+            }
         }
-        if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
+        if (is<Identifier>(data) && !bindings.computedExtent(site) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
             if (is<TypeBinder>(bindings.typeTarget(site))) return running;
-            continue;
+            if (bindings.inputSource(site) === null) continue;
         }
-        if (!bindings.reads(site)) continue;
-        const value = bindings.value(site);
+        const value = bindings.reads(site) ? bindings.value(site) : bindings.inputSource(site);
         if (is<ParameterValue | QuotedValue | BinderValue>(value)) return running;
         if (is<ConstantValue>(value) && tasks.term(value.owner) === null) open = true;
         if (!is<LocalValue>(value)) continue;

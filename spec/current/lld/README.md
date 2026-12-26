@@ -62,10 +62,10 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | names/bindings | Assigns each newly introduced name to a scope and its enclosing declaration | declarations | ambient arguments closure heads inputs locals members quoted | — | 01 13 22 | binding |
 | names/modules | Resolves paths, components, exports and namespaces between modules | bindings declarations | ambient-names discovery links namespaces paths relative resolution | components stars | 01 13 | binding |
 | names/resolution | Resolves occurrences and orders type names, including generated code | bindings declarations modules | computed scopes type-order | class-constants resolve-names | 01 13 23 | binding |
-| types/domains | Defines the permitted operations and exact arithmetic of each scalar domain | — | arithmetic domains literals numbers operators steps value | — | 01 20 | types |
+| types/domains | Defines the permitted operations and exact arithmetic of each scalar domain | — | arithmetic domains integers literals numbers operators steps value | — | 01 20 | types |
 | types/rows | Defines how a type and the inputs it refers to are represented | domains | described environments origins records sequences type-names type-rows unions | — | 01 20 22 | types |
 | types/builtins | Determines the signature and possible failure of an operation on a type | domains rows | faults open-numbers operations | — | 01 08 | types |
-| types/formation | Checks bounds and interns closed and open types including quotations | builtins domains rows | bounds formation quotations | — | 01 22 | types |
+| types/formation | Checks bounds and interns closed and open types including quotations | builtins domains rows | bounds formation quotations static | — | 01 22 | types |
 | types/relations | Determines how a type changes or compares under a supplied binding | builtins domains formation rows | keys origin-projection patterns relations requirements substitution type-text | — | 01 | types |
 | signatures/inputs | Determines which values and loans a declaration accepts | — | external inputs kinds loan-contents numeric-bounds origin-paths origins static supply type-syntax | — | 01 14 | signatures |
 | signatures/types | Resolves the declared types needed before a signature can be published | inputs | annotations ast-types capabilities categories publication results storage threads | computed named-types ranges requests | 01 14 20 22 23 | signatures |

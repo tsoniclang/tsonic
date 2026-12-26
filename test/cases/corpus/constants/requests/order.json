@@ -430,9 +430,8 @@
             "export function f(): uint32 { return g(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND03", "at": "e", "start": 58, "end": 59, "related": [{ "at": "N extends comptime<uint32>", "start": 77, "end": 103 }] }
-          ]
+          "accepted": ["f"],
+          "calls": [{"call":"f","gives":2}]
         },
         {
           "name": "local-argument-2",
@@ -477,9 +476,7 @@
             "export function f(): uint32 { return g(1); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND03", "at": "e", "start": 64, "end": 65, "related": [{ "at": "N extends comptime<uint32>", "start": 83, "end": 109 }] }
-          ]
+          "refused": [{"code":"CONST03","at":"e","start":64,"end":65,"reason":"This input is known only when the program runs.","related":[{"at":"k","start":51,"end":52},{"at":"const e = comptime(k);","start":32,"end":54}]}]
         },
         {
           "name": "local-argument-6",
@@ -489,9 +486,8 @@
             "export function f(): uint32 { return g<3>(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND03", "at": "e", "start": 88, "end": 89, "related": [{ "at": "N extends comptime<uint32>", "start": 107, "end": 133 }] }
-          ]
+          "accepted": ["f"],
+          "calls": [{"call":"f","gives":3}]
         },
         {
           "name": "local-argument-7",

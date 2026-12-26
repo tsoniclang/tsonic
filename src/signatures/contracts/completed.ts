@@ -83,6 +83,14 @@ export class Headers {
         return term === null ? null : this.table.staticValue(term).bits;
     }
 
+    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
+        return this.declarations.calculated(site, owner, domain);
+    }
+
+    supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
+        this.declarations.supply(site, owner, domain, term);
+    }
+
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void { this.declarations.learn(node, term); }
     learned(node: NodeId): TypeId | null { return this.declarations.learned(node); }
     refuseAnswer(this: mut<Headers>, node: NodeId): void { this.declarations.refuseAnswer(node); }

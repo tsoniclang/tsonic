@@ -201,6 +201,7 @@ export class TypeWriter<S extends TypeSource> {
         else if (kind.same(kindUnion)) this.union(source, type);
         else if (kind.same(kindRecord)) this.record(source, type);
         else if (kind.same(kindCallable)) this.callable(source, type);
+        else if (kind.same(kindStaticValue) && source.types().open(type)) this.text("local constant");
         else if (kind.same(kindStaticValue)) this.value(source.types().staticValue(type));
         else if (kind.same(kindBoolean)) this.text("boolean");
         else if (kind.same(kindString)) this.text("string");

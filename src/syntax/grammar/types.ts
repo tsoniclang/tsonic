@@ -54,6 +54,8 @@ function argumentForm(scanner: Scanner): Atom | null {
     return builtin(scanner);
 }
 
+export type ReadExpression = (scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32) => boolean;
+
 class TypeParser {
     private scanner: mut<Scanner, scanner>;
     private events: mut<Completions, events>;
@@ -272,7 +274,7 @@ class TypeParser {
     }
 
     // The extents after an element. All of them belong to one array type. After `new` the first one needs a number.
-    private extents(this: mut<TypeParser>, depth: uint32, made: boolean): boolean {
+    private extents(this: mut<TypeParser>, depth: uint32, read: ReadExpression | null): boolean {
         if (!this.bracket()) return true;
         const element = this.events.at(this.events.count() - 1);
         const first = this.events.count() - element.width;
@@ -284,24 +286,36 @@ class TypeParser {
             inner += 1;
             const bracket = this.scanner.span();
             if (!this.reports.enter(chargeType, inner, bracket) || !this.next()) return false;
-            const open = !(made && inner === depth + 1) && this.scanner.kind().same(tokenRBracket);
+            const open = !(read !== null && inner === depth + 1) && this.scanner.kind().same(tokenRBracket);
             if (open) this.events.leaf(openExtent, this.scanner.range(bracket.start(), this.scanner.end()));
-            else if (!this.argument(inner)) return false;
+            else if (read !== null && !this.scanner.kind().same(tokenRBracket) && !this.simpleExtent()) {
+                if (!read(this.scanner, this.events, this.reports, inner)) return false;
+            } else if (!this.argument(inner)) return false;
             if (!this.scanner.kind().same(tokenRBracket)) return this.missing("RBracket");
             end = this.scanner.end();
             if (!this.next()) return false;
         }
-        const data = arrayType(new Children(this.events, first));
+        const data = arrayType(new Children(this.events, first), read !== null);
         this.events.close(data, this.scanner.range(start, end), first);
         return true;
+    }
+
+    // Keep direct names and integer literals in the same form in types and constructions.
+    private simpleExtent(this: mut<TypeParser>): boolean {
+        const kind = this.scanner.kind();
+        if (!kind.same(tokenWord) && !kind.same(tokenInteger)) return false;
+        const saved = this.scanner.bookmark();
+        const direct = this.scanner.preview() && this.scanner.kind().same(tokenRBracket);
+        this.scanner.restore(saved);
+        return direct;
     }
 
     private bracket(): boolean { return this.scanner.kind().same(tokenLBracket) && !this.scanner.lineBefore(); }
 
     // One type without alternatives, with the extents that follow it.
-    array(this: mut<TypeParser>, depth: uint32): boolean {
+    array(this: mut<TypeParser>, depth: uint32, read: ReadExpression): boolean {
         const primitive = builtin(this.scanner);
-        return this.atom(depth, primitive) && this.extents(depth, true);
+        return this.atom(depth, primitive) && this.extents(depth, read);
     }
 
     read(this: mut<TypeParser>, depth: uint32): boolean {
@@ -326,7 +340,7 @@ class TypeParser {
             const head = this.scanner.span();
             const primitive = read(this.scanner);
             const sized = !is<StaticAtom | Negative>(primitive);
-            if (!this.atom(depth, primitive) || (sized && !this.extents(depth, false))) return false;
+            if (!this.atom(depth, primitive) || (sized && !this.extents(depth, null))) return false;
             if (union && is<FunctionType>(this.events.at(this.events.count() - 1).data)) {
                 this.reports.report(Finding.difference(issueSYN03, head, null, "Type", "LParen"));
                 return false;
@@ -351,9 +365,10 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
 }
 
 // The type of `new T[4]()`.
-export function readArray(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {
+export function readArray(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32,
+    read: ReadExpression): boolean {
     let parser = new TypeParser(scanner, events, reports, "Expression", "Type");
-    return parser.array(depth);
+    return parser.array(depth, read);
 }
 
 export function readResult(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {

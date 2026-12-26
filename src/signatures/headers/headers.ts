@@ -1,3 +1,4 @@
+import { fit } from "../../types/formation/static.js";
 import { routineRequirement, routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { is, move, Error, type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Headers, Members } from "../contracts/completed.js";
@@ -6,11 +7,11 @@ import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations,
 import { definitionName, spelling, type DeclarationId } from "../../names/declarations/declaration.js";
 import { ComputedFunction, Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { checkOverloads } from "../contracts/overloads.js";
-import { Input, StaticValue, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../../types/rows/type-rows.js";
+import { Input, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../../diagnostics/dimensions.js";
-import { issueKIND03, issueSIG01 } from "../../diagnostics/codes.js";
+import { issueSIG01 } from "../../diagnostics/codes.js";
 import { kindArray, kindList, kindSlice, kindVoid } from "../../types/domains/domains.js";
 import { parameters, takesRest } from "../../names/bindings/inputs.js";
 import { type ThreadClaim } from "../types/threads.js";
@@ -330,14 +331,9 @@ export class HeaderTasks {
         const input = bindings.staticInput(need.site);
         if (input === null) throw new Error("Missing static input");
         const domain = this.inputDomain(input);
-        const term = this.table.at(answer.term).shape;
-        if (domain === null || !is<StaticValue>(term) || !term.domain.same(domain)) {
-            const syntax = bindings.syntax();
-            const related = input.binder === null ? null : syntax.span(input.binder);
-            reports.report(Finding.plain(issueKIND03, syntax.span(need.site), related));
-            return false;
-        }
-        this.signatures.annotations.assign(need.site, answer.term);
+        const term = fit(this.table, answer.term, domain, bindings.syntax().span(need.site), reports);
+        if (term === null) return false;
+        this.signatures.annotations.assign(need.site, term);
         return true;
     }
 

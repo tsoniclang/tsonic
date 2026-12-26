@@ -1,3 +1,4 @@
+import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
@@ -82,6 +83,8 @@ export class Inputs {
     private sources: List<InputSource>;
     private formals: PairIndex;
     private extents: PairIndex;
+    private expressions: PairIndex;
+    required: NodeList;
     private wildcards: PairIndex;
     // The type parameter around a text, by the node that stands for it there.
     private outer: PairIndex;
@@ -97,6 +100,8 @@ export class Inputs {
         this.sources = createList<InputSource>();
         this.formals = new PairIndex();
         this.extents = new PairIndex();
+        this.expressions = new PairIndex();
+        this.required = new IdList<Node>();
         this.wildcards = new PairIndex();
         this.outer = new PairIndex();
     }
@@ -188,10 +193,23 @@ export class Inputs {
 
     add(this: mut<Inputs>, site: NodeId, source: InputSource, binder: NodeId | null): void {
         if (binder !== null) this.formals.insert(site.position, 0, binder.position);
-        if (is<LocalValue>(source)) this.locals.insert(source.site.position, 0, 0);
+        if (is<LocalValue>(source)) this.require(source.site);
         this.candidates.insert(site.position, 0, rowCount(this.sources));
         appendRow(this.sources, source);
     }
+
+    require(this: mut<Inputs>, local: NodeId): void {
+        if (this.locals.insert(local.position, 0, 0) === null) this.required.append(local);
+    }
+
+    expression(this: mut<Inputs>, syntax: Syntax, site: NodeId): void {
+        if (this.expressions.insert(site.position, 0, 0) !== null) return;
+        this.expressions.insert(syntax.subtreeEnd(site), 1, site.position);
+        this.required.append(site);
+    }
+
+    before(end: uint32): uint32 | null { return this.expressions.lookup(end, 1); }
+    computed(site: NodeId): boolean { return this.expressions.lookup(site.position, 0) !== null; }
 
     markExtent(this: mut<Inputs>, site: NodeId): void { this.extents.insert(site.position, 0, site.position); }
     extent(site: NodeId): boolean { return this.extents.lookup(site.position, 0) !== null; }
@@ -204,6 +222,7 @@ export class Inputs {
     }
 
     staticInput(syntax: Syntax, site: NodeId): StaticInput | null {
+        if (this.computed(site)) return new StaticInput(null);
         if (this.extent(site)) return this.candidates.lookup(site.position, 0) === null ? null : new StaticInput(null);
         const target = this.formals.lookup(site.position, 0);
         if (target === null) return null;

@@ -23,7 +23,7 @@ import { type Operation, matches, ArrowHead, CallHead, openArray, openConditiona
     openRecord, openSpread, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority, signedPower } from "../grammar/precedence.js";
 import { arrowInputs, callAngles, construction, InputsAt, operand } from "./operands.js";
 import { fieldName } from "./records.js";
-import type { ReadExpression } from "./destructuring.js";
+import type { ReadExpression } from "../grammar/types.js";
 
 class Operator implements ImplicitlyCopyable {
     readonly form: Operation;
@@ -178,7 +178,7 @@ class ExpressionParser {
         if (keyword(this.scanner, "new")) {
             const first = this.events.count();
             const start = this.scanner.start();
-            if (!construction(this.scanner, this.events, depth, this.reports)) return false;
+            if (!construction(this.scanner, this.events, depth, read, this.reports)) return false;
             appendRow<Pending>(this.frames.rows, new Operator(openConstruct, first, start, false));
             return true;
         }

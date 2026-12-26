@@ -390,7 +390,7 @@ export class Order {
             const syntax = bindings.syntax();
             const end = syntax.subtreeEnd(node);
             if (!reports.admitWork(chargeDependency, end - node.position, syntax.span(node))) return false;
-            if (outlook(bindings, tasks, node) === running) {
+            if (outlook(bindings, tasks, node, step.needed) === running) {
                 this.answered.insert(node.position, 0, 0);
                 return this.done();
             }
@@ -433,7 +433,16 @@ export class Order {
         if (is<NeedHeader>(need)) {
             if (is<Finished>(tasks.state(need.header))) answer = need.header;
         } else {
-            const term = tasks.term(need.constant);
+            const field = bindings.computedExtent(need.site);
+            const term = field ? tasks.view().learned(need.site) : tasks.term(need.constant);
+            if (field && term === null) {
+                if (this.answered.lookup(need.site.position, 0) !== null) {
+                    reports.report(Finding.plain(issueKIND03, bindings.syntax().span(need.site), null));
+                    return false;
+                }
+                appendRow<Step>(this.work, new Question(need.site, bindings.ownerOf(need.site) ?? need.constant, true));
+                return true;
+            }
             if (term !== null) answer = new ConstantAnswer(need.constant, term);
         }
         if (answer === null) {
@@ -453,8 +462,7 @@ export class Order {
         if (is<Reach>(next)) return this.reach(bindings, tasks, next, entering, reports);
         if (is<Named>(next)) return this.named(bindings, tasks, next, entering, reports);
         if (is<NeedMember>(next)) return followMember(bindings, tasks, next, this.work, reports);
-        if (is<NeedConstant>(next)) return this.constant(bindings, tasks, next, entering, reports);
-        if (is<Useful>(next)) return this.constant(bindings, tasks, next, entering, reports);
+        if (is<NeedConstant | Useful>(next)) return this.constant(bindings, tasks, next, entering, reports);
         if (this.inputs.has(next.id)) return this.done();
         return this.initializer(bindings, tasks, next.id, entering, reports);
     }

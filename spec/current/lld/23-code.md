@@ -294,7 +294,8 @@ Tables with a row for each type are not in the list. Types are made at all times
 
 | Function | What |
 | --- | --- |
-| `waitingIn` | the places of `code` without a function |
+| `waitingIn` | the places of `code` without a function and the static quantities needed before projecting calls |
+| `Early.sizes` | starts at the constants and the current question only. Leave all other definitions, including those from generated text, to the project walk |
 
 ## 11. Limits
 

@@ -1,3 +1,4 @@
+import { kindBoolean, kindRecord } from "../../types/domains/domains.js";
 import { issueLOAN01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -12,7 +13,7 @@ import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-ro
 import type { TypedRows } from "../rows/body.js";
 import { factAfter, stored } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
-import { Building, type ExpressionId, Faulty, Projection, View, type TypedExpression } from "../rows/expressions.js";
+import { Building, type ExpressionId, Required, StaticRead, Faulty, Projection, View, type TypedExpression } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import { GuardSite } from "../branches/guards.js";
 import { held } from "../inference/interfaces.js";
@@ -22,9 +23,9 @@ import { Request } from "../choices/operands.js";
 import { named } from "../patterns/bindings.js";
 import { mayLend, rights, writable } from "../places/places.js";
 import { Grant } from "../places/transfers.js";
-import { resolve } from "../inputs/static.js";
+import { resolve, sizeHint } from "../inputs/static.js";
 import { uncertain } from "../branches/releases.js";
-import { checkExpression, checkLock } from "../expressions/spine.js";
+import { checkExpression, checkLock, sizes } from "../expressions/spine.js";
 import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
 import { compound, CompoundWrite } from "./updates.js";
 
@@ -38,6 +39,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     reports: mut<Reports>): Declaration | Sequence | null {
     if (!is<Binding>(data)) {
         const annotation = data.annotation.of(node);
+        sizes(context, rows, annotation, reports);
         if (!resolve(context, annotation, reports)) return null;
         const syntax = context.bindings.syntax();
         const name = data.name.of(node);
@@ -57,9 +59,12 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     if (hasParts(context.bindings.syntax(), name)) return named(context, rows, node, data, reports);
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);
+    if (annotation !== null) sizes(context, rows, annotation, reports);
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const required = annotation === null ? null : declaredType(context, annotation);
-    const checked = checkExpression(context, rows, new Request(source, required, false,false), reports);
+    const first = rows.expressions.count();
+    const expected = required ?? sizeHint(context, node, source);
+    const checked = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (checked === null) return null;
     const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
     const expression = required === null ? checked : held(context, rows, Grant.binding(written, required), checked, reports);
@@ -68,7 +73,14 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     if (required !== null && !Destination.value(required, annotation).fits(context, rows, source, value, reports)) return null;
     const mode = annotation === null && mayLend(value.meaning) ? rights(context, rows, value).content : written;
     const mutable = data.role.same(localLet) && !mode.read();
-    return new NewName(node, name, required ?? value.type, mode, mutable).bind(context, rows, expression, reports);
+    let input = expression;
+    const kind = context.headers.types().kind(value.type);
+    const implicit = kind.same(kindRecord) || (!context.asked && (kind.numeric() || kind.same(kindBoolean)));
+    if (implicit && !mutable && mode.owned() && context.bindings.inputLocal(node)
+        && !is<StaticRead | Required>(value.meaning)) {
+        input = rows.expression(node, value.type, new Required(first, expression, false));
+    }
+    return new NewName(node, name, required ?? value.type, mode, mutable).bind(context, rows, input, reports);
 }
 
 // A place that a statement writes, before it has the new value.

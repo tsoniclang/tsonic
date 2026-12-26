@@ -33,16 +33,12 @@
         {
           "name": "let-parameter-slots-named-size-1",
           "source": "const size=uint32(3);class Dim<N extends comptime<uint32>>{}function make():Dim<3>{let size=uint32(3);return new Dim<size>();}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "size", "start": 117, "end": 121, "related": [{ "at": "N extends comptime<uint32>", "start": 31, "end": 57 }] }
-          ]
+          "refused": [{"code":"CONST03","at":"size","start":117,"end":121,"reason":"A mutable local has no compile-time value.","related":[{"at":"let size=uint32(3);","start":83,"end":102}]}]
         },
         {
           "name": "let-parameter-slots-named-size-2",
           "source": "const size=uint32(3);class Dim<N extends comptime<uint32>>{}function make(size:uint32):Dim<3>{return new Dim<size>();}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "size", "start": 109, "end": 113, "related": [{ "at": "N extends comptime<uint32>", "start": 31, "end": 57 }] }
-          ]
+          "refused": [{"code":"CONST03","at":"size","start":109,"end":113,"reason":"A parameter gets its value when the program runs.","related":[]}]
         }
       ]
     },

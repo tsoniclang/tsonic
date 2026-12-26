@@ -1,3 +1,4 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type Region } from "../../flow/regions.js";
 import { Routes } from "../../flow/routes.js";
@@ -72,6 +73,7 @@ export class Context {
     readonly arrow: NodeId | null;
     readonly result: TypeId | null;
     // In the trial of an arrow. The answers of requests are not used there.
+    extents: PairIndex;
     tried: boolean;
     // For a question by itself, which reads the locals of its function as answers.
     asked: boolean;
@@ -90,6 +92,7 @@ export class Context {
         this.declaration = unit.declaration;
         this.arrow = unit.arrow;
         this.result = unit.result;
+        this.extents = new PairIndex();
         this.tried = false;
         this.asked = false;
         this.halves = null;

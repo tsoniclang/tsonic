@@ -297,6 +297,7 @@ export class HeaderInputs {
             if (runs && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
             const partial = places.leavesOut(bindings, site);
+            if (runs && bindings.computedExtent(site)) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
                 if (is<ConstantValue>(source)) {

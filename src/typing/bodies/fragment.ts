@@ -3,7 +3,7 @@ import { IdList } from "../../base/identity/list.js";
 import { issueLOCAL03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
-import { LocalValue } from "../../names/declarations/symbol.js";
+import { BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
 import { kindBoolean, kindVoid } from "../../types/domains/domains.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, type mut, type owned } from "../../platform/core.js";
@@ -24,7 +24,7 @@ import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
 import { checkExpression } from "../expressions/spine.js";
-import { resolve } from "../inputs/static.js";
+import { resolve, sizeHint } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
 
@@ -123,16 +123,17 @@ function around(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, bef
     for (let i = source.position; i < end; i += 1) {
         const node = new Id<Node>(i);
         const value = context.bindings.reads(node) ? context.bindings.value(node) : null;
+        if (is<BinderValue | ParameterValue | QuotedValue>(value)) return false;
         if (!is<LocalValue>(value)) continue;
         const site = value.site;
         if (rows.locals.settled(site) || context.headers.learned(site) !== null) continue;
         const data = context.bindings.syntax().production(site);
-        if (!is<Local>(data) || !data.role.same(localConst)) continue;
+        if (!is<Local>(data) || !data.role.same(localConst)) return false;
         // One of an arrow in the expression is declared there.
         if (context.bindings.syntax().subtreeEnd(site) > source.position) continue;
         if (!around(context, rows, data.value.of(site), before, reports)) return false;
         const made = declare(context, rows, site, data, reports);
-        if (!is<Declaration>(made) || made.initializer === null || !rows.known.settled(made.initializer)) return false;
+        if (!is<Declaration>(made) || made.initializer === null) return false;
         before.append(rows.statement(site, made));
     }
     return true;
@@ -144,12 +145,12 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const source = is<Local>(data) ? data.value.of(node) : node;
     const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
-    const expected = annotation === null ? null : context.headers.typeAt(annotation);
+    const expected = annotation === null ? sizeHint(context, node, source) : context.headers.typeAt(annotation);
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) return null;
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
-    if (id === null || rows.faulty() || !rows.known.settled(id)) return null;
+    if (id === null || rows.faulty()) return null;
     const type = expected ?? rows.expressions.at(id).type;
     const types = context.headers.types();
     if (types.numbers(type) === null && !types.kind(type).same(kindBoolean)) return null;

@@ -14,10 +14,13 @@ export class Environment implements ImplicitlyCopyable {
     readonly count: uint32;
     // Whether it replaces what a call asks for, and leaves the parameters of the declaration.
     readonly asked: boolean;
+    // Body-only answers are separate from the public arguments.
+    readonly local: boolean;
 
-    constructor(scope: uint32, owner: DeclarationId, self: TypeId | null, actuals: TypeRange, asked: boolean) {
+    constructor(scope: uint32, owner: DeclarationId, self: TypeId | null, actuals: TypeRange, asked: boolean | null) {
         this.scope = scope;
-        this.asked = asked;
+        this.asked = asked ?? false;
+        this.local = asked === null;
         this.owner = owner;
         this.self = self;
         this.actuals = actuals;
@@ -32,12 +35,14 @@ export class Environments {
     private ordinary: PairIndex;
     private claims: PairIndex;
     private open: PairIndex;
+    private bodies: PairIndex;
     private rows: Arena<Environment>;
 
     constructor() {
         this.ordinary = new PairIndex();
         this.claims = new PairIndex();
         this.open = new PairIndex();
+        this.bodies = new PairIndex();
         this.rows = new Arena<Environment>();
     }
 
@@ -46,6 +51,15 @@ export class Environments {
     lookup(owner: DeclarationId, key: uint32, self: TypeId | null): Environment | null {
         const known = self === null ? this.ordinary.lookup(owner.position, key) : this.claims.lookup(owner.position, key);
         return known === null ? null : this.at(new Id<Environment>(known));
+    }
+
+    body(this: mut<Environments>, owner: DeclarationId, range: TypeRange): Environment {
+        const position = this.rows.count();
+        const known = this.bodies.insert(owner.position, range.domain, position);
+        if (known !== null) return this.at(new Id<Environment>(known));
+        const value = new Environment(position, owner, null, range, null);
+        this.rows.add(value);
+        return value;
     }
 
     answers(this: mut<Environments>, owner: DeclarationId, range: TypeRange): Environment {

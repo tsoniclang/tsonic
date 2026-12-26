@@ -20,7 +20,7 @@ import { type FieldNames, type RecordFields, Records } from "../rows/records.js"
 import { Sequences } from "../rows/sequences.js";
 import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature,
-    StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
+    StaticCalculation, StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
     type PassingMode, type TypeId, type TypeList, type TypeRange } from "../rows/type-rows.js";
 import { admitOrdering, normalized } from "../rows/unions.js";
 import { Scalar } from "../domains/value.js";
@@ -47,6 +47,9 @@ export class Types {
     private applications: PairIndex;
     private bitPatterns: PairIndex;
     private constants: PairIndex;
+    private computations: PairIndex;
+    private conversions: PairIndex;
+    private bySite: PairIndex;
     private signatures: PairIndex;
     private results: PairIndex;
     private classes: PairIndex;
@@ -76,6 +79,9 @@ export class Types {
         this.applications = new PairIndex();
         this.bitPatterns = new PairIndex();
         this.constants = new PairIndex();
+        this.computations = new PairIndex();
+        this.conversions = new PairIndex();
+        this.bySite = new PairIndex();
         this.signatures = new PairIndex();
         this.results = new PairIndex();
         this.classes = new PairIndex();
@@ -189,9 +195,41 @@ export class Types {
         return id;
     }
 
+    // Each calculation belongs to one source site. Only the application supplies its value.
+    computation(this: mut<Types>, owner: DeclarationId, site: uint32, domain: TypeId): TypeId {
+        const known = this.bySite.lookup(site, domain.position);
+        if (known !== null) return new Id<TypeRow>(known);
+        let slot: uint32 = 0;
+        while (this.computations.lookup(owner.position, slot) !== null) slot += 1;
+        const term = this.rows.add(new TypeRow(new StaticCalculation(owner, site, domain, slot, null), true, false));
+        this.bySite.insert(site, domain.position, term.position);
+        this.computations.insert(owner.position, slot, term.position);
+        return term;
+    }
+
+    converted(this: mut<Types>, source: TypeId, parameter: Variable, domain: TypeId): TypeId {
+        const known = this.conversions.lookup(source.position, domain.position);
+        if (known !== null) return new Id<TypeRow>(known);
+        const shape = new StaticCalculation(parameter.declaration, source.position, domain, parameter.position, parameter);
+        const term = this.rows.add(new TypeRow(shape, true, false));
+        this.conversions.insert(source.position, domain.position, term.position);
+        return term;
+    }
+
+    computes(): boolean { return this.computations.count() !== 0; }
+
+    calculation(owner: DeclarationId, slot: uint32): StaticCalculation | null {
+        const index = this.computations.lookup(owner.position, slot);
+        if (index === null) return null;
+        const shape = this.at(new Id<TypeRow>(index)).shape;
+        if (!is<StaticCalculation>(shape)) throw new Error("Expected a static calculation");
+        return shape;
+    }
+
     staticDomain(term: TypeId): TypeId | null {
         const shape = this.at(term).shape;
         if (is<Variable>(shape)) return this.bounds.binderDomain(shape.declaration, shape.position);
+        if (is<StaticCalculation>(shape)) return shape.domain;
         return is<StaticValue>(shape) ? shape.domain : null;
     }
 
@@ -306,6 +344,11 @@ export class Types {
         return this.environments.add(owner, key, self, range);
     }
 
+    bodyEnvironment(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment {
+        const domain = this.internSequence(values);
+        return this.environments.body(owner, this.sequences.retain(this.rows, domain, values));
+    }
+
     answers(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList): Environment {
         const domain = this.internSequence(argumentsList);
         const range = this.sequences.retain(this.rows, domain, argumentsList);
@@ -363,7 +406,7 @@ export class Types {
     }
 
     size(term: TypeId): uint32 | null {
-        if (!this.kind(term).same(kindStaticValue)) return null;
+        if (this.open(term) || !this.kind(term).same(kindStaticValue)) return null;
         const value = this.staticValue(term);
         if (!value.kind.same(kindUInt32)) throw new Error("Not an extent");
         return value.bits.low;

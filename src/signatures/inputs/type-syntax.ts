@@ -5,7 +5,7 @@ import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStrin
 import { routineMethod, routineRequirement, sequenceEntries, sequenceEntry, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import { Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import { parameters as inputRange } from "../../names/bindings/inputs.js";
-import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
+import { type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
     ParameterList, type TypeList } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { issueAST05, issueKIND01, issueSUSPEND01 } from "../../diagnostics/codes.js";
@@ -64,10 +64,6 @@ export class Annotations {
 
     inputDomain(types: mut<Types>, input: StaticInput): TypeId | null {
         return input.binder === null ? types.primitive(kindUInt32) : this.binderDomain(types, input.binder);
-    }
-
-    matchesInputDomain(types: Types, input: StaticInput, domain: TypeId): boolean {
-        return input.binder === null ? types.kind(domain).same(kindUInt32) : sameTypeId(this.binderDomain(types, input.binder), domain);
     }
 
     forget(this: mut<Annotations>, start: uint32, end: uint32): void {

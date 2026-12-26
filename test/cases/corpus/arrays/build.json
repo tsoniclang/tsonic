@@ -116,7 +116,7 @@
         {
           "name": "factory-array-dimensions-use-selected-2",
           "source": "function run(width:uint32):void{new boolean[width]();}export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "width", "start": 44, "end": 49 }]
+          "refused": [{"code":"CONST03","at":"width","start":44,"end":49,"reason":"A parameter gets its value when the program runs.","related":[]}]
         },
         {
           "name": "lexical-width-beside-same-spelled-type",

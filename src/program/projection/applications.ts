@@ -1,3 +1,4 @@
+import { fit } from "../../types/formation/static.js";
 import { IdList } from "../../base/identity/list.js";
 import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
 import type { Projection } from "../../instances/witnesses.js";
@@ -7,7 +8,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
-import { Application, type Specialization } from "../../signatures/headers/specialize.js";
+import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import { kindInterface } from "../../types/domains/domains.js";
 import { finishedSignature } from "../../types/relations/origin-projection.js";
@@ -27,7 +28,21 @@ export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKe
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
     let inputs = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < key.actuals.count; i += 1) inputs.append(headers.types().argument(key.actuals, i));
-    return new Application(key.declaration, key.owner).bind(headers, inputs, site, reports);
+    const bound = new Application(key.declaration, key.owner).bind(headers, inputs, site, reports);
+    if (bound === null || headers.types().calculation(key.declaration, 0) === null) return bound;
+    inputs.clear();
+    for (let i: uint32 = 0; ; i += 1) {
+        const term = headers.types().calculation(key.declaration, i);
+        if (term === null) break;
+        const value = headers.calculated(term.site, key.owner, key.actuals.domain);
+        if (value === null) break;
+        const fitted = fit(headers.editTypes(), value, term.domain, site, reports);
+        if (fitted === null) return null;
+        inputs.append(fitted);
+    }
+    if (inputs.count() === 0) return bound;
+    const locals = headers.editTypes().bodyEnvironment(key.declaration, inputs);
+    return new Specialization(bound.enclosing, bound.callable, locals);
 }
 
 // A constructor returns its owner. An ordinary result may also name a field that has just become concrete.

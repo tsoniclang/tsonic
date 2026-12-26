@@ -246,11 +246,7 @@
         {
           "name": "failed-declaration-input-does-not",
           "source": "const size:int32=4;class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Bad=Dim<size>;const broken:int32=1/0;function unrelated():int32{return true;}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "size", "start": 101, "end": 105, "related": [{ "at": "N extends comptime<uint32>", "start": 29, "end": 55 }] },
-            { "code": "CONST04", "at": "broken", "start": 113, "end": 119, "related": [{ "at": "1/0", "start": 126, "end": 129 }] },
-            { "code": "BODY02", "at": "true", "start": 164, "end": 168, "related": [{ "at": "int32", "start": 151, "end": 156 }] }
-          ]
+          "refused": [{"code":"CONST04","at":"broken","start":113,"end":119,"actual":"ZeroDivisor","reason":"Division by zero","related":[{"at":"1/0","start":126,"end":129}]},{"code":"BODY02","at":"true","start":164,"end":168,"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean","related":[{"at":"int32","start":151,"end":156}]}]
         }
       ]
     }

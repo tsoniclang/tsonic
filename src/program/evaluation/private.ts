@@ -196,7 +196,7 @@ export class PrivateGroup {
         this.operands = this.numbers(headers, bodies, group);
         this.applied = new AppliedRequests(this.operands.end());
         if (this.reached.applied) {
-            reports.beginSearch();
+            reports.beginSearch(0);
             const quiet = reports.beginTrial();
             let search = new Activations(this.bindings, this.operands, this.count());
             const complete = this.search(headers, bodies, group, search, reports);
@@ -208,7 +208,7 @@ export class PrivateGroup {
         const waiting: borrow<List<Waiting>> = this.reached.waiting;
         for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
             const row = rowAt(waiting, i);
-            this.texts.mark(group, row.place, row.key());
+            this.texts.mark(group, row.place, row.key(), row.text);
         }
         return true;
     }

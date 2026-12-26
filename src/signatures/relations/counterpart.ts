@@ -16,7 +16,7 @@ import type { Types } from "../../types/formation/formation.js";
 import type { LoanPath, ResultBinding } from "../../types/rows/origins.js";
 import { declaredField, type StepId } from "../../types/domains/steps.js";
 import type { Headers } from "../contracts/completed.js";
-import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature, StaticValue,
+import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature, StaticCalculation, StaticValue,
     type TypeId, type TypeRow, UnionType, Variable, Wildcard } from "../../types/rows/type-rows.js";
 
 export class Counterparts {
@@ -216,6 +216,9 @@ export class Comparison {
         }
         if (is<ConstructorType>(left)) {
             return is<ConstructorType>(right) && left.arity === right.arity && this.declaration(sides, left.declaration, right.declaration);
+        }
+        if (is<StaticCalculation>(left)) {
+            return is<StaticCalculation>(right) && left.site === right.site && left.domain.same(right.domain);
         }
         if (is<StaticValue>(left)) {
             return is<StaticValue>(right) && left.domain.same(right.domain) && left.bits.low === right.bits.low

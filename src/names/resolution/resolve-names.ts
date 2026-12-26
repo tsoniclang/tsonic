@@ -17,7 +17,7 @@ import { Parts } from "../../syntax/nodes/parts.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Block, CaseTest, ForEach, ForLoop, Handler } from "../../syntax/nodes/statement.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { ArrayType, GroupedType, TypeApplication, TypeParameter, TypeSequence } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, NegativeArgument, GroupedType, TypeApplication, TypeParameter, TypeSequence } from "../../syntax/nodes/type-syntax.js";
 import { ambientType, ambientValue, missingValue, unknownName } from "../modules/ambient-names.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { nameId, spelling, type Declaration, type DeclarationId, pointed } from "../declarations/declaration.js";
@@ -175,9 +175,7 @@ export class Resolver {
         if (binder !== null && boundCount(syntax, binder) !== 1) return;
         const written = pointed(syntax.spelling(site, data));
         if (written !== null) {
-            const constant = new BehindModule(this.syntax, this.links, this.declared.heads).constant(site, written)
-                ?? new ClassConstants(this.syntax, this.links, this.declared).written(site, written);
-            if (constant !== null) this.rows.inputs.add(site, constant, binder);
+            new ClassConstants(syntax, this.links, this.declared).input(this.rows.inputs, this.locals, written, site, binder);
             return;
         }
         const name = syntax.nameId(site, data);
@@ -187,8 +185,7 @@ export class Resolver {
         else if (slot !== null) {
             const value = this.rows.quoted.value(syntax, syntax.definition(owner.position), slot);
             if (is<ParameterValue>(value)) this.rows.inputs.add(site, value, binder);
-        }
-        else if (!this.rows.inputs.hidesConstant(syntax, owner, name)) {
+        } else if (!this.rows.inputs.hidesConstant(syntax, owner, name)) {
             const value = this.moduleValue(site);
             if (is<ConstantValue>(value)) this.rows.inputs.add(site, value, binder);
         }
@@ -199,8 +196,7 @@ export class Resolver {
         this.candidate(owner, site, null);
     }
 
-    private argumentsOf(this: mut<Resolver>, owner: DeclarationId, list: NodeId, formal: NodeId | null,
-        offset: uint32): void {
+    private argumentsOf(this: mut<Resolver>, owner: DeclarationId, list: NodeId, formal: NodeId | null, offset: uint32): void {
         const count = this.syntax.childCount(list);
         if (formal !== null && (count > this.syntax.childCount(formal) + offset || count < requiredOf(this.syntax, formal) + offset)) return;
         for (let index = offset; index < count; index += 1) {
@@ -244,6 +240,11 @@ export class Resolver {
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
         const name = this.syntax.nameId(site, data);
         const label = this.syntax.spelling(site, data);
+        if (this.rows.inputs.computed(site)) {
+            const base = this.rows.inputs.source(this.syntax, site);
+            this.rows.behind(site, base);
+            return true;
+        }
         if (site.position < this.patternEnd && label === "_") {
             return this.rows.inputs.wildcard(site) !== null
                 || this.reports.report(Finding.plain(issueSIG10, this.syntax.span(site), null));
@@ -410,7 +411,10 @@ export class Resolver {
         for (let slot: uint32 = 0; slot < data.extents.count; slot += 1) {
             const size = this.syntax.child(site, data.extents.first + slot);
             const form = this.syntax.production(size);
-            if (!is<StaticAtom>(form) || !form.same(openExtent)) this.extent(owner, size);
+            if (is<StaticAtom>(form) && form.same(openExtent)) continue;
+            this.extent(owner, size);
+            if (!data.construction || is<StaticAtom | NegativeArgument>(form) || (is<Identifier>(form) && form.role.same(typeNameRole))) continue;
+            this.rows.inputs.expression(this.syntax, size);
         }
     }
 
@@ -569,6 +573,7 @@ export class Resolver {
     }
 
     private nodes(this: mut<Resolver>, start: uint32, end: uint32): boolean {
+        const first = this.rows.inputs.required.count();
         let owner: DeclarationId | null = null;
         for (let position = start; position < end; position += 1) {
             const site = new Id<Node>(position);
@@ -589,6 +594,7 @@ export class Resolver {
             this.rows.values.append(null);
             if (owner !== null && !this.visit(owner, site)) return false;
         }
+        this.rows.dependencies(this.syntax, first);
         return true;
     }
 }

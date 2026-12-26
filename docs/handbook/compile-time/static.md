@@ -63,7 +63,7 @@ function columns<N extends comptime<uint32>>(): uint32 {
 export function width(): uint32 { return columns<4>(); }
 ```
 
-The size must make sense even on a path the program skips. In `if (N === 0) return 0;` followed by `new int32[N - 1]()`, the subtraction still fails for zero. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. The compiler then evaluates only the selected arm.
+The size must make sense even on a path the program skips. In `if (N === 0) return 0;` followed by `new int32[checked(N - 1)]()`, the subtraction still fails for zero. Without `checked`, subtraction on `uint32` wraps. Zero minus one asks for 4,294,967,295 elements. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. The compiler then evaluates only the selected arm.
 
 A function call used only as an ordinary index or shift count still runs with the program. Write [comptime](comptime.md) there to require an answer earlier.
 

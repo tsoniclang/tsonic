@@ -1,43 +1,16 @@
+import { digitsOf, whole } from "../../types/domains/integers.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
-import { addWide, compareWide, lowWord, multiplyWide, negateWide, quotientWide, remainderWide, shiftLeftWide, signedWide, type Wide,
-    wideInteger, wideLength, wideWord } from "../../platform/wide.js";
+import { addWide, compareWide, lowWord, multiplyWide, quotientWide, remainderWide, shiftLeftWide, type Wide,
+    wideLength, wideWord } from "../../platform/wide.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { floating } from "../../types/domains/domains.js";
 import { powerOfTen } from "../../types/domains/literals.js";
-import { signedInteger, widthOf } from "../../types/domains/numbers.js";
+import { widthOf } from "../../types/domains/numbers.js";
 
 const zero: uint32 = 0x30;
-
-// The decimal digits, the last one first.
-function digitsOf(value: owned<Wide>): Uint32Vector {
-    let digits = new Uint32Vector(0xffff_ffff);
-    let rest = move(value);
-    const ten = wideWord(10);
-    while (wideLength(rest) !== 0) {
-        digits.append(lowWord(remainderWide(rest, ten)));
-        rest = quotientWide(rest, ten);
-    }
-    if (digits.count() === 0) digits.append(0);
-    return move(digits);
-}
-
-function whole(bits: NumericBits, domain: NumericDomain): string {
-    let output = createText();
-    let value = wideInteger(bits);
-    if (signedInteger(domain)) {
-        value = signedWide(value, widthOf(domain));
-        if (compareWide(value, wideWord(0)) < 0) {
-            appendText(output, "-");
-            value = negateWide(value);
-        }
-    }
-    const digits = digitsOf(move(value));
-    for (let left = digits.count(); left > 0; left -= 1) appendScalar(output, zero + digits.at(left - 1));
-    return finishText(output);
-}
 
 // The value and half the distances to its neighbours, all over one denominator.
 class Interval {

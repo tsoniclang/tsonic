@@ -80,7 +80,7 @@ export const portable = [
     "syntax/declarations/statements.ts", "syntax/grammar/switches.ts", "syntax/tokens/terminals.ts", "syntax/tokens/token.ts", "syntax/tree/tree.ts", "syntax/events/type-data.ts",
     "syntax/nodes/type-syntax.ts", "syntax/grammar/types.ts",
     "types/domains/arithmetic.ts", "types/formation/bounds.ts", "types/rows/described.ts", "types/domains/domains.ts", "types/rows/environments.ts", "types/builtins/faults.ts",
-    "types/formation/formation.ts", "types/relations/keys.ts", "types/domains/literals.ts", "types/domains/numbers.ts", "types/builtins/open-numbers.ts", "types/builtins/operations.ts", "types/domains/operators.ts",
+    "types/formation/formation.ts", "types/formation/static.ts", "types/domains/integers.ts", "types/relations/keys.ts", "types/domains/literals.ts", "types/domains/numbers.ts", "types/builtins/open-numbers.ts", "types/builtins/operations.ts", "types/domains/operators.ts",
     "types/relations/origin-projection.ts", "types/rows/origins.ts", "types/relations/patterns.ts", "types/formation/quotations.ts", "types/rows/records.ts", "types/relations/relations.ts",
     "types/relations/requirements.ts", "types/rows/sequences.ts", "types/domains/steps.ts", "types/relations/substitution.ts", "types/rows/type-names.ts", "types/relations/type-text.ts",
     "types/rows/type-rows.ts", "types/rows/unions.ts", "types/domains/value.ts",

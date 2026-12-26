@@ -193,11 +193,11 @@ export class Texts {
     }
 
     // The request at this place, in this application, gives the next text. The requests that it needs can stand before and behind it.
-    mark(this: mut<Texts>, group: Demand, place: NodeId, key: InstanceKey | null): void {
+    mark(this: mut<Texts>, group: Demand, place: NodeId, key: InstanceKey | null, text: boolean): void {
         const answer = group.answers.at(place, key);
         if (!is<Id<ModuleConstantKey>>(answer)) throw new Error("A text has its value already");
         const position = answer.position;
-        this.numbers.insert(position, 0, rowCount(this.positions));
+        if (text) this.numbers.insert(position, 0, rowCount(this.positions));
         appendRow(this.positions, position);
     }
 

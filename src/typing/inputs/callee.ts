@@ -269,7 +269,7 @@ export class Callee implements ImplicitlyCopyable {
         const projection = this.specialized(context, actuals, site, reports);
         if (projection === null) return move(found);
         const head = this.bound;
-        const scope = head === null ? projection : new Specialization(context.headers.bound(head).environment, projection.callable);
+        const scope = head === null ? projection : new Specialization(context.headers.bound(head).environment, projection.callable, null);
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             const parameter = context.headers.editTypes().parameter(this.declaration, slot);
             for (let i: uint32 = 0; i < context.headers.claimCount(parameter); i += 1) {
