@@ -14,6 +14,7 @@ struct Entry {
     handler: RefCell<Handler>,
     when: Cell<Option<Instant>>,
     cancelled: Cell<bool>,
+    activity: bool,
 }
 
 #[derive(Default)]
@@ -36,7 +37,7 @@ impl Timer {
         let Some(times) = self.times.upgrade() else { return };
         let entry = times.active.borrow().get(&self.id).cloned();
         if let Some(entry) = entry {
-            if !entry.cancelled.get() { times.queue(self.id, &entry, delay); }
+            if !entry.activity && !entry.cancelled.get() { times.queue(self.id, &entry, delay); }
         }
     }
 
@@ -52,13 +53,14 @@ impl Timer {
 }
 
 impl Times {
-    pub fn add(self: &Rc<Self>, delay: Duration, handler: Handler) -> Timer {
+    pub fn add(self: &Rc<Self>, delay: Duration, handler: Handler, activity: bool) -> Timer {
         let id = self.next.get();
         self.next.set(id.checked_add(1).unwrap_or_else(|| std::process::abort()));
         let entry = Rc::new(Entry {
             handler: RefCell::new(handler),
             when: Cell::new(None),
             cancelled: Cell::new(false),
+            activity,
         });
         self.active.borrow_mut().insert(id, entry.clone());
         self.queue(id, &entry, delay);
@@ -106,7 +108,7 @@ impl Times {
         entry.when.set(None);
         let result = (entry.handler.borrow_mut())();
         if !entry.cancelled.get() {
-            if result.is_ok() && entry.when.get().is_some() { return Ok(()); }
+            if result.is_ok() && (entry.activity || entry.when.get().is_some()) { return Ok(()); }
             if let Ok(Some(delay)) = result {
                 self.queue(id, &entry, delay);
                 return Ok(());
@@ -131,5 +133,48 @@ impl Times {
             let Some(action) = self.endings.borrow_mut().pop() else { return result };
             crate::remember(&mut result, action());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn activity_holds_captures_without_rescheduling() {
+        for cancel in [false, true] {
+            let times = Rc::new(Times::default());
+            let token = Rc::new(Cell::new(false));
+            let seen = Rc::downgrade(&token);
+            let handle = times.add(Duration::ZERO, Box::new(move || {
+                assert!(!token.replace(true));
+                Ok(None)
+            }), true);
+            times.fire().unwrap();
+            assert!(seen.upgrade().unwrap().get());
+            handle.refresh(Duration::ZERO);
+            assert!(times.deadline().is_none());
+            if cancel {
+                handle.cancel();
+                times.retire();
+            } else {
+                times.finish().unwrap();
+            }
+            assert!(seen.upgrade().is_none());
+        }
+    }
+
+    #[test]
+    fn failed_activity_releases_captures() {
+        let times = Rc::new(Times::default());
+        let token = Rc::new(());
+        let seen = Rc::downgrade(&token);
+        times.add(Duration::ZERO, Box::new(move || {
+            let _ = &token;
+            Err(Failure::new(crate::Text::literal("activity"), "test"))
+        }), true);
+        assert!(times.fire().is_err());
+        assert!(seen.upgrade().is_none());
+        assert!(times.deadline().is_none());
     }
 }

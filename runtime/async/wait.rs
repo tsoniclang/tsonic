@@ -19,7 +19,7 @@ pub fn timer(
     handler: impl FnMut() -> Result<Option<Duration>, Failure> + 'static,
 ) -> Result<Timer, Failure> {
     let turns = Loop::current("timer")?;
-    Ok(turns.times.add(delay, Box::new(handler)))
+    Ok(turns.times.add(delay, Box::new(handler), false))
 }
 
 // Generated entries establish this precondition before entering a link
@@ -29,6 +29,13 @@ pub fn program_timer(
     handler: impl FnMut() -> Result<Option<Duration>, Failure> + 'static,
 ) -> Timer {
     timer(delay, handler).expect("generated timer registration requires an active loop")
+}
+
+/// Run once on the next timer turn. Keep successful captures until cancellation
+/// or loop shutdown. Refresh has no effect on this one-shot registration.
+pub fn program_activity(mut handler: impl FnMut() -> Result<(), Failure> + 'static) -> Timer {
+    let turns = Loop::current("activity").expect("generated activity requires an active loop");
+    turns.times.add(Duration::ZERO, Box::new(move || handler().map(|()| None)), true)
 }
 
 pub fn at_end(action: impl FnOnce() -> Result<(), Failure> + 'static) -> Result<(), Failure> {

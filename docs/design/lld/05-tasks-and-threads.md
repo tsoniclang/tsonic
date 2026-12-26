@@ -333,6 +333,10 @@ output `Result<(), Failure>`.
 
 Generated native files can use `program_timer(duration, handler) -> Timer`
 under this entry guarantee. Handwritten hosts use the fallible form.
+For a one-shot host activity use `program_activity(handler) -> Timer`
+with `FnMut() -> Result<(), Failure> + 'static`. The next timer turn
+runs it once. Success keeps its captures without a deadline until
+cancellation or shutdown. Failure retires it. Refresh has no effect.
 Dropping the handle leaves the registration alive. Cancellation wins
 over refresh, and a refresh inside a call overrides its next delay.
 A zero delay schedules the next available timer turn. Immediates and
