@@ -350,3 +350,15 @@ the error path of section 8 and remain refused until it is emitted.
 | a weak owner that sees the end of the last owner | programs: `weak` |
 | 300,000 values inside of each other: through the last part and the first, a list, a map, a union, an interface value, an environment and a `Shared` | programs: `deep` |
 | a function with many owners: the size of the output grows linearly | output |
+
+### Public result references
+
+For a synchronous direct loan, `emit/adapters/entry` uses the result
+binding of the selected closed signature. Assign one lifetime to the
+result and to every input named by that binding, accounting for the
+receiver. Other inputs keep independent elided lifetimes. The root calls
+the internal function once, propagates a failure before dereferencing
+anything, and reborrows the returned pointer for that lifetime. An
+ordinary scalar read represented by a value needs no wrapper. A carried
+origin requires the corresponding lifetime on its containing type.
+Refuse that case while its representation is missing.

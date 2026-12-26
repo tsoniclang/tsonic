@@ -468,3 +468,15 @@ test("the error from releasing an unawaited task enters its catch", () => {
     assert.match(code, /TryRelease::try_release\(/);
     assert.match(code, /if cleanup\.is_err\(\)[\s\S]*break 'catch/);
 });
+
+test("a public loan binds only the provider named in its result", () => {
+    const { project, diagnostic } = emit(`
+        export function first(rows: string[], other: string[]): borrow<string, rows> {
+            return rows[0];
+        }`);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /entry_0<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
+    assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
+    assert.match(root, /\(a0, a1\)\?; Ok\(unsafe \{ &\*result \}\)/);
+});

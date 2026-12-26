@@ -2,7 +2,7 @@ import { appendRow, createList, type List } from "@platform/list";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { concat } from "../platform/format.js";
 import type { RustOptions } from "./options.js";
 import { TakenNames } from "./taken.js";
@@ -10,10 +10,6 @@ import { TakenNames } from "./taken.js";
 function refuse(message: string): Refusal { return new Refusal("RUST_EXPORT", message, null); }
 
 function add(program: Program, rows: mut<List<Entry>>, names: mut<TakenNames>, row: Entry): Refusal | null {
-    const instance = program.rows.instances.at(row.instance);
-    if (!instance.signature.content.owned()) {
-        return unsupported("RUST", "borrowed result of a public entry", siteOf(program, instance.origin));
-    }
     if (!names.take(row.root.position, row.name)) {
         const origin = program.rows.instances.at(row.instance).origin;
         return new Refusal("RUST_EXPORT", concat("Several selected functions are exported as ", row.name), siteOf(program, origin));

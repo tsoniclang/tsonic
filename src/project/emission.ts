@@ -14,9 +14,10 @@ import { concat, decimal } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
 import { selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
-import { functionName } from "../selection/names.js";
 import type { RustOptions } from "../selection/options.js";
-import { Export, Module } from "../tree/item.js";
+import { entryPoint } from "../emit/adapters/entry.js";
+import { Forms } from "../emit/types/typing.js";
+import { Module } from "../tree/item.js";
 import { Tree } from "../tree/tree.js";
 import { RustFile } from "./files.js";
 import { RustExport, RustManifest } from "./manifest.js";
@@ -91,7 +92,9 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
             const entry = rowAt(entries, i);
             const instance = program.rows.instances.at(entry.instance);
             const alias = concat("entry_", decimal(i));
-            root.items.add(new Export(moduleName(instance.module), functionName(entry.instance), alias));
+            const item = entryPoint(root, new Forms(program, layout), entry, alias);
+            if (is<Refusal>(item)) return refused(item);
+            root.items.add(item);
             appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, instance.code.facts.fails, instance.form.waits));
         }
     }

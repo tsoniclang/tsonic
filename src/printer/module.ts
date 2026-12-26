@@ -82,16 +82,50 @@ export function printModule(tree: Tree, root: boolean): string {
             out.depth -= 1;
             out.line();
             out.text("}");
-        } else if (is<Export>(item)) {
-            out.text("pub use ");
-            out.text(item.module);
-            out.text("::");
-            out.text(item.name);
-            out.text(" as ");
-            out.text(item.alias);
-            out.text(";");
-        } else routine(out, tree, item);
+        } else if (is<Export>(item)) exported(out, tree, item);
+        else routine(out, tree, item);
         out.line();
     }
     return out.finish();
+}
+
+function exported(out: mut<Writer>, tree: Tree, item: Export): void {
+    const row = item.boundary;
+    if (row === null) {
+        out.text("pub use ");
+        out.text(item.module);
+        out.text("::");
+        out.text(item.name);
+        out.text(" as ");
+        out.text(item.alias);
+        out.text(";");
+        return;
+    }
+    out.text("pub fn ");
+    out.text(item.alias);
+    out.text("<'a>(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+        out.text(": ");
+        printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
+    }
+    out.text(") -> ");
+    if (row.fails) out.text("Result<");
+    printType(out, tree, row.output);
+    if (row.fails) out.text(", tsonic_runtime::Failure>");
+    out.text(" { let result = ");
+    out.text(item.module);
+    out.text("::");
+    out.text(item.name);
+    out.text("(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+    }
+    out.text(row.fails ? ")?; Ok(" : "); ");
+    out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
+    out.text(row.fails ? ") }" : " }");
 }

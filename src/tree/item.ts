@@ -31,12 +31,29 @@ export class Start implements ImplicitlyCopyable {
     }
 }
 
+export class Boundary implements ImplicitlyCopyable {
+    readonly inputs: Run<Type>;
+    readonly output: Type;
+    readonly changes: boolean;
+    readonly fails: boolean;
+
+    constructor(inputs: Run<Type>, output: Type, changes: boolean, fails: boolean) {
+        this.inputs = inputs;
+        this.output = output;
+        this.changes = changes;
+        this.fails = fails;
+    }
+}
+
 export class Export implements ImplicitlyCopyable {
     readonly module: string;
     readonly name: string;
     readonly alias: string;
 
-    constructor(module: string, name: string, alias: string) {
+    readonly boundary: Boundary | null;
+
+    constructor(module: string, name: string, alias: string, boundary: Boundary | null) {
+        this.boundary = boundary;
         this.module = module;
         this.name = name;
         this.alias = alias;
