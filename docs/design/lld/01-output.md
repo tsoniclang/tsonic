@@ -301,6 +301,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       cases/
         cases.test.mjs
       programs/
+        entry.ts
         programs.test.mjs
         memory.test.mjs
       libraries/
@@ -372,7 +373,6 @@ responsibilities as the other backends. Rust labels implement jumps in
 `emit/releases/handler`. `layout/box` decides recursive indirection.
 The resulting representation is still `Block`. Rust-specific code includes crate
 roots, borrowing, traits, explicit lifetimes and Cargo discovery.
-
 
 ## 3. What is read from Program
 
