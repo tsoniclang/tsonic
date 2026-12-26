@@ -199,7 +199,9 @@ state for absence where present. A pure null has no payload. Never encode
 absence by sacrificing a valid value, including zero, a present null in
 `Unknown`, or an empty sequence. Closed alternatives that collapse to one
 type use that type. For simple optional scalars a native presence bit and
-value are enough. For other alternatives place the tag before an aligned
+value are enough. Emit an explicit offset of zero even for one scalar
+payload. Keep a lone retained or erased handle sequential to avoid
+introducing a loader cycle. For other alternatives place the tag before an aligned
 payload sized to the largest arm, using a closed unmanaged struct. Only
 the selected arm can be accessed, copied, moved or released. No overlap of
 CLR reference fields. Use an address for a large result after the final

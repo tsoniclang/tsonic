@@ -20,7 +20,7 @@ import { selectProgram } from "../src/selection/modules";
 import { createOptions } from "../src/index";
 import { CSharpProject, emitProject } from "../src/project/emission";
 import { program as identity, runtime } from "../libraries/tool";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { input } from "../libraries/bytes";
 import { buildLine } from "./build";
 import { References } from "./describe";
@@ -47,6 +47,7 @@ export class CSharp implements Target {
         }
         let options = createOptions();
         options.test = plan.test;
+        options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         const index = join(runtime(), "reader", "files.txt");
         if (isFile(index)) {
             output.uses(index);

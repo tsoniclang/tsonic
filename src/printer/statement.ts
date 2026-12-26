@@ -99,7 +99,7 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<Resume>(value)) return `if (pending${value.id} != null) throw pending${value.id};`;
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
-    if (is<Line>(value)) return `#line ${value.line} "${value.path}"`;
+    if (is<Line>(value)) return value.path.isEmpty ? "#line hidden" : `#line ${value.line} "${value.path}"`;
     if (is<Assign>(value)) return assignment(value, waits);
     if (is<Return>(value)) {
         const slot = value.slot;

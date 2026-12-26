@@ -21,6 +21,7 @@ export class Layout {
     nativeModules: Map<uint32, string>;
     readonly releasing: Releasing;
     readonly contents: TypeContents;
+    readonly sourceRoot: string;
     readonly test: boolean;
     readonly owners: SharedOwners;
     private done: Set<uint32>;
@@ -31,7 +32,8 @@ export class Layout {
     structs: TypeId[];
     widths: Set<uint32>;
 
-    constructor(program: Program, test: boolean) {
+    constructor(program: Program, test: boolean, sourceRoot: string) {
+        this.sourceRoot = sourceRoot;
         this.test = test;
         this.declarations = new Map<string, string>();
         this.nativeModules = new Map<uint32, string>();

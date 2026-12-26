@@ -292,3 +292,10 @@ The JS bootstrap command built. All seven architecture checks pass after
 correcting jump destinations, union arm indices and the library import
 graph. Metadata readers live with package readers. The command supplies
 the escaped C# name when registering native files.
+
+Linux x64 step 2 passed nine cases. NativeAOT published and ran an empty
+entry and the scalar branch. The ordinary SDK ran record, arithmetic,
+optional zero, 16-bit rounding, integer width, interpolation and parsing
+cases. Two failures were corrected and individually rerun. Source paths
+now resolve relative to the generated file. Single scalar payloads use
+explicit offsets.

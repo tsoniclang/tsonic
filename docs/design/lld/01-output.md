@@ -467,7 +467,7 @@ establish runtime-owned storage before calling user code.
 
 Attach `#line` to written effects using `program.site` and `program.position`.
 Map to the actual source in force, with a path relative to the generated
-unit. Use one-based line and column for display. Hide scaffolding with
+unit. For in-memory projects with no source root and synthetic language operations, use hidden lines. Use one-based line and column for display. Hide scaffolding with
 `#line hidden` and reset at the end of the method. For generated source
 use the reported expansion site. Keep site ids and file/line for runtime
 faults that require them. Do not promise source lines in native stack

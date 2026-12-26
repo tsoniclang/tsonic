@@ -56,12 +56,14 @@ function field(lines: mut<string[]>, type: Type, name: string, indent: string, o
 function variant(lines: mut<string[]>, item: Struct): void {
     lines.add("    internal uint Tag;");
     lines.add("    internal Payload Data;");
-    const overlap = item.fields.count > 1;
-    if (overlap) lines.add("    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]");
+    // A lone erased handle must avoid a CLR layout cycle. All direct
+    // payloads share the same explicit ABI, including scalar optionals.
+    const explicit = item.fields.count > 1 || (item.fields.count === 1 && !item.fields[0].erased && !item.fields[0].storage());
+    if (explicit) lines.add("    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]");
     lines.add("    internal struct Payload");
     lines.add("    {");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        const offset = overlap ? "[global::System.Runtime.InteropServices.FieldOffset(0)] " : "";
+        const offset = explicit ? "[global::System.Runtime.InteropServices.FieldOffset(0)] " : "";
         field(lines, item.fields[i], `a${item.tags[i]}`, "        ", offset);
     }
     lines.add("    }");
