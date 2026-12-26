@@ -80,7 +80,8 @@ function client(folder, row) {
             const warm = row.output.files.flatMap(file => file.statics)
                 .map(name => `    std::sync::LazyLock::force(&${name});`);
             if (row.output.support) warm.push("    boundary::prepare();");
-            const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + "\n    });");
+            const finish = row.output.support ? "\n        boundary::finish();" : "";
+            const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + finish + "\n    });");
             text += support + unionAnswers(row.output) + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n";
         }
         writeFileSync(path, text);

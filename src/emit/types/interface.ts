@@ -42,7 +42,7 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
 // first one supplies the method signatures, including the receiver mode.
 export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<DeliveryKey>): boolean {
     const layout = forms.program.rows.interfaceLayout(id);
-    if (layout === null || layout.external !== null) return false;
+    if (layout === null) return false;
     let declarations = new IdList<TraitMethod>();
     for (let j: uint32 = 0; forms.layout.inhabited(id) && j < layout.requirements.count; j += 1) {
         const signature = requirement(forms.program, layout, j, deliveries);
