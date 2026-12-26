@@ -18,10 +18,10 @@ The folder in which the command runs is the package. No other folder can be name
 | Command | Does | Writes |
 | --- | --- | --- |
 | `new` | makes a project, or adds the files of this target to one (section 8) | files that do not exist yet |
-| `check` | everything that `build` does, without writing. For a library without an entry, the check of its modules. | nothing |
+| `check` | checks the same program as `build`. For a library without an entry, checks its modules. | only inspection products under B1 |
 | `build` | checks the program and writes the output | the folder `output` |
 
-- For a package that can be built, `check` and `build` find the same, because `check` also makes the output, and looks at the place where it would go. It writes, moves and removes nothing. An error of the disk while writing can only happen in `build`.
+- For a package that can be built, `check` and `build` find the same, because `check` also makes the output, and looks at the place where it would go. It leaves sources, project settings and generated output untouched. Only `build` replaces the output. Either command can encounter an error while writing inspection products (section 5).
 - `N` in `Checked N modules` is the number of modules with a source, those of libraries included.
 - There is no `run`: the tools of the platform do what comes after `build`, by the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design. The last lines of `build` say what to start next. They come from the target.
 - `--diagnostics` is the greatest number of findings, 200 without it.
@@ -193,7 +193,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | --- | --- | --- |
 | `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
 | `installed` | once for each package that asks for a name | the direct dependencies as rows `Installed`: the text that identifies the installed instance, and its folder. The target reads the file of the platform for this, for example `package.json`. It does not say which of them are Tsonic libraries: the command finds a `tsonic.json` or none. |
-| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. It builds a reached native project if needed and checks its assembly in `emit` (B8). |
+| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `created` | in `new` | the files of the platform |
 
@@ -207,7 +207,11 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 A target with another build step, such as `tsonic-mojo`, prints the whole command with `next`. There is no command `options`.
 
-A target does not write, print or end the program. It can use a platform tool to read dependencies in `installed` and library descriptions in `describe`. Only `emit` knows which native files the program reaches. There it can use a tool to read their declarations (B1). They leave the output folder untouched. Native library builds and crate inspection can run package build steps and write tool caches even during `check` ([part 14](14-descriptions.md)). A library without entries gets no such inspection because its `check` skips `emit`.
+A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed`, library declarations in `describe` and reached native files in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](13-modules.md#8-building) govern inspection in both commands.
+
+- C# reuses current native assemblies and builds missing or stale ones under B8. SDK products stay in the native project. Missing restore data requires `dotnet restore`.
+- Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
+- A native build or reader can execute package code ([part 14](14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
 
@@ -260,7 +264,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | the folder of each installed package of which the target has told, also if it is no library of Tsonic | `package/libraries` |
 | the native file of each module of the program, if it is there | `project/plan` |
 | a file that the output copies | `output/output` |
-| a file that the target has read for itself, such as the assembly for .NET (B8) | the target, with `output.uses(path)` |
+| a file that the target has read for itself, including the native project, assembly and all checked inputs (B8) | the target, with `output.uses(path)` |
 
 What a native file loads when the program runs is not known to the command.
 
@@ -330,7 +334,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `check` and `build` with the actual command on packages for the backend. The backend supplies the files of its platform, its invocation, and the way to run a built application.
 
 - Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
-- Compare the folder before and after `check`. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
+- Compare the folder before and after `check` outside the permitted native build products and inspection cache. Check these separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
 - Only the backend knows a platform's launcher, process controls, packages, native files and installation. Its tests of these details use the same case reader where the observations have the same form.
 
 ## 11. Choices

@@ -6,6 +6,8 @@ A case is a program and what the language says about it: accepted, refused with 
 
 The platform test of the pair index checks ordered keys and unchanged values across growth, collisions, duplicate insertion, removal of a suffix and reuse of the vacated positions.
 
+Run shared cases through the same adapter on each implemented target. Keep one expected result for portable cases. Require native release and device checks where supported. Test close races and tool failures in the target suites. A device-free run provides no hardware evidence. Record C# and Rust results only when their drivers run.
+
 ## 1. Files
 
 | File | Owns | Excludes |

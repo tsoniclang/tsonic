@@ -108,9 +108,7 @@ A program can pass the language checks and still have an interface that JavaScri
 | `JS_ASYNC01` | Await the task, pass it on or start [background work](../concurrency/tasks.md#run-work-in-the-background). |
 | `JS_ASYNC02` | Promise resolution would unwrap this value. Put it in a record before returning or yielding it. A separate class method called `then` is safe. |
 | `JS_ASYNC03` | Start the async sequence with a loop or pass it on to an owner that will. |
-| `JS_ROOT` | Select an application entry or concrete exported functions of a library. |
-| `JS_NAME` | Give each selected function a distinct export name. Avoid `then` because a dynamic import uses promises. |
-| `JS_ENTRY` | Expose a signature in which JavaScript can distinguish union members. |
+| `JS_EXPORT` | Select an application entry or concrete library functions. Give each export a distinct name. Avoid `then` because a dynamic import uses promises. JavaScript must be able to distinguish the members of each union in the signature. |
 | `JS_PROVIDER` | Check the [native file](../modules/native-files.md) and the operations it exports. |
 | `JS_LIMIT` | Check the target's reported limit and the nesting of the selected types. |
 | `JS_INTERNAL` | Report the compiler failure with the input and the command. |

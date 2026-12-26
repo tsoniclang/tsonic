@@ -1,6 +1,6 @@
 # Part 24: what a native target gets
 
-A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that .NET and Mojo need and JavaScript does not, and those that a target needs while it writes the releases of a body. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
+A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that C#, Mojo and Rust need and JavaScript does not, and those that a target needs while it writes the releases of a body. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
 
 The program analyses run after verification, on request. They cannot refuse a program. JavaScript requests the release and link analyses but pays nothing for queries used only by native targets.
 
@@ -237,7 +237,7 @@ The facts have a list of releases for each [exit of a scope](00-core-and-program
 - A step is left out if its type has nothing to release, or if the facts say that it is `plain`, except where `kept` has one.
 - `Releases.fails(step)` answers for the value in the place. For a whole slot with a [known nonthrowing function](00-core-and-program.md#which-releases-can-fail) the answer is false. The supplier is an arrow whose owned captures cannot fail on release, a named function or a function made by `code`. Every other value is unknown here, including a choice, a field, an element, a changed slot and an input. It uses `Releasing.throws(type)`. A target still gives back storage and runs any nonthrowing cleanup.
 
-- `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo checks each way out by itself, so it writes a list for every way and uses only `Releases` and `Exits`.
+- `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo and Rust write a list for each way out and use only `Releases` and `Exits`.
 
 ## 9. Interfaces of a library
 

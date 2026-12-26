@@ -244,7 +244,7 @@ In a compound assignment a target index can fail or have type `never`. Once a pl
 - LOOP04: no open loop has the label, an open loop has the label already, or it stands before something that is no loop. TypeScript also has `a: { break a; }`; here a block is left by the end of its function or by `if`. A label that nobody uses is no finding.
 - Labels have names of their own: `rows` can be a variable too.
 - `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame/frame` finds the loop by the same number, counting each enclosing loop once even across several blocks of that loop. The parser has checked the target. Failing to find it is an internal error. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
-- JavaScript prints a label where a jump passes a loop. .NET has `br` and `leave`. Mojo has no labels: the loops between get a flag, which is tested behind each of them.
+- JavaScript prints a label where a jump passes a loop. C# branches to a legal destination outside protected blocks and records a pending exit when a finalizer can redirect it. The SDK chooses the IL instructions. Mojo has no labels: the loops between get a flag, which is tested behind each of them.
 
 | File | Change |
 | --- | --- |

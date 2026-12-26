@@ -36,7 +36,7 @@ export function share(cents: int32, people: int32): int32 {
 
 ## Load the modules by name
 
-The build writes `out/js/manifest.json`. Its `entries` give the module and name of each exported function and how to pass the inputs and result. The names of generated files can change. Make the caller read them from this manifest.
+The build writes `out/js/manifest.json`. Its `exports` give the module and name of each exported function and how to pass the inputs and result. The names of generated files can change. Make the caller read them from this manifest.
 
 Put the loader the callers need in one file, `load.mjs`. This library uses distinct function names, so each name identifies one export. An async function returns a native promise.
 
@@ -45,10 +45,10 @@ import { readFileSync } from "node:fs";
 
 const output = new URL("./out/js/", import.meta.url);
 const manifest = new URL("manifest.json", output);
-const { entries } = JSON.parse(readFileSync(manifest, "utf8"));
+const { exports } = JSON.parse(readFileSync(manifest, "utf8"));
 export const library = {};
 
-for (const { name, module } of entries) {
+for (const { name, module } of exports) {
     const code = await import(new URL(module, output));
     library[name] = code[name];
 }
@@ -207,10 +207,10 @@ export function net(price: int32, discount: int32): int32 {
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
-const { entries } = JSON.parse(
+const { exports } = JSON.parse(
     readFileSync("out/js/manifest.json", "utf8")
 );
-const { module, name } = entries[0];
+const { module, name } = exports[0];
 const price = await import("./out/js/" + module);
 assert.equal(price[name](300, 25), 275);
 ```
