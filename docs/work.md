@@ -544,3 +544,14 @@ Linux x64 adapter repeat on frozen command 40. All 19 affected Node clients
 passed with SDK Roslyn. The local runner initially held standard input open
 for process/handles.ts. Supplying EOF as specified passed the isolated repeat.
 The managed late-result disposal regression passed separately.
+
+Linux x64 generated-source check. The two-module SDK test verifies that
+changing the worker leaves the caller file unchanged and that two calls
+map to lines 2 and 3. Both command checks and seven structure checks passed
+on build 43. On child_process/duplex the split method files plus Messages
+went from 25,875 lines / 1,311,899 bytes to 21,258 / 845,881 with sparse
+source maps. Single Release builds took 5.59 and 7.38 seconds under load.
+No build speedup is inferred from these two samples. Ada separately measured
+the frozen build 40 compiler project at 318.73 and 66.27 seconds for clean
+managed Release builds before and after disabling the three ILLink Roslyn
+analyzers. Those measurements exclude native publication.

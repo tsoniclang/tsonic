@@ -489,8 +489,11 @@ of closed generated code. Preserve the IL checks at NativeAOT publication
 and all ordinary compiler diagnostics. New project instructions explain
 these settings. Existing projects retain their analyzer choices.
 
-Attach `#line` to written effects using `program.site` and `program.position`.
-Map to the actual source in force, with a path relative to the generated
+Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`.
+Skip pure moves, labels and declarations. Give the path on the first
+mapping in each method and when it changes. Count physical lines between
+calls. Use a number-only directive when the logical line would drift,
+including two calls on one source line. Map to the actual source in force, with a path relative to the generated
 unit. For in-memory projects with no source root and synthetic language operations, use hidden lines. Use one-based line and column for display. Hide scaffolding with
 `#line hidden` and reset at the end of the method. For generated source
 use the reported expansion site. Keep site ids and file/line for runtime

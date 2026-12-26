@@ -575,7 +575,18 @@ test("source modules keep stable partial files and accurate call locations", () 
     const worker = before.find(([,code])=>code.includes("worker.ts"));
     assert.match(main[1], /internal static partial class M0/);
     assert.match(worker[1], /#line 2 .*worker\.ts"/);
-    assert.match(worker[1], /#line 3(?: |\n)/);
+    assert.equal(worker[1].match(/worker\.ts/g).length,1);
+    let logical = 0;
+    const calls = [];
+    for (const line of worker[1].split("\n")) {
+        const marker = /#line (\d+)/.exec(line);
+        if (marker) logical = Number(marker[1]);
+        else {
+            if (/^\s*F\d+\(\);/.test(line)) calls.push(logical);
+            logical++;
+        }
+    }
+    assert.deepEqual(calls,[2,3]);
     writeFileSync(source, "\n"+program);
     const after = new Map(build());
     assert.equal(after.get(main[0]),main[1]);

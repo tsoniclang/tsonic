@@ -3,11 +3,11 @@ import { activation } from "./async.js";
 import { quoted } from "./words.js";
 import { attributes } from "./attribute.js";
 import { work, policy } from "./work.js";
-import type { Reference } from "../tree/expression.js";
+import { type Expression, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
-import { Goto, Label, Passage, Unreachable, Line, Return, Raise, IfReleaseFailed, Wait, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, IfReleaseFailed, Wait, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { label, statement } from "./statement.js";
@@ -67,6 +67,40 @@ function locals(lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     }
 }
 
+function mapped(item: Statement): boolean {
+    if (is<Assign>(item)) {
+        const value: borrow<Expression> = item.value;
+        if (is<Literal | TextLiteral | DefaultValue>(value)) return false;
+        if (is<Reference>(value)) return value.materialize !== null || value.arm !== null;
+        return true;
+    }
+    return is<Raise | Wait | RequestItem | Background | Park | ReceiveItem>(item);
+}
+
+// C# advances the logical line after every physical line, including braces.
+// Reuse a file name, never a stale line number at a second call on the same line.
+class Mapping {
+    site: Line | null;
+    path: string;
+    next: uint32;
+    constructor() { this.site = null; this.path = "\u0000"; this.next = 0; }
+
+    write(this: mut<Mapping>, lines: mut<string[]>, item: Statement): void {
+        const site = this.site;
+        if (site !== null && mapped(item)) {
+            if (site.path.isEmpty) {
+                if (this.next !== 0 || this.path !== "") lines.add("#line hidden");
+                this.path = "";
+            } else if (site.path !== this.path) {
+                lines.add(`#line ${site.line} "${site.path}"`);
+                this.path = site.path;
+            } else if (site.line !== this.next) lines.add(`#line ${site.line}`);
+            this.next = site.path.isEmpty ? 0 : site.line;
+        }
+        if (this.next !== 0) this.next += 1;
+    }
+}
+
 function body(lines: mut<string[]>, row: Routine): void {
     const outcome = row.outcome;
     if (row.fallible) lines.add("        Fault? releaseError = null;");
@@ -77,9 +111,11 @@ function body(lines: mut<string[]>, row: Routine): void {
         if (is<Goto>(item)) targets.add(label(item.target));
         if (is<Passage>(item)) targets.add(`finish${item.guard}`);
     }
+    let mapping = new Mapping();
     let terminal = false;
     let levels: string[] = ["        "];
     for (const item of row.statements) {
+        if (is<Line>(item)) { mapping.site = item; continue; }
         if (is<Assign>(item)) {
             const target: borrow<Reference | null> = item.target;
             if (target !== null && !target.constant && row.omitted.has(target.slot)) continue;
@@ -90,7 +126,8 @@ function body(lines: mut<string[]>, row: Routine): void {
         if (terminal && is<Unreachable>(item)) continue;
         const code = statement(item, outcome ?? row.result, outcome !== null, row.iterator, named);
         if (code.isEmpty) continue;
-        if (!is<Line>(item)) terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);
+        mapping.write(lines, item);
+        terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);
         lines.add(indent + code);
         if (is<Wait>(item) || is<IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
     }
