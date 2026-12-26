@@ -50,37 +50,49 @@ pub fn new_try<T: TryRelease, C: Count>(value: T) -> Shared<T, C> {
 
 pub fn weaken<T, C: Count>(owner: &Shared<T, C>) -> Weak<T, C> {
     // An existing strong owner keeps the collective weak count alive.
-    assert!(unsafe { owner.0.as_ref() }.weak.retain());
+    assert!(owner.block().weak.retain());
     Weak(owner.0)
 }
 
 pub fn upgrade<T, C: Count>(weak: &Weak<T, C>) -> Option<Shared<T, C>> {
-    let block = unsafe { weak.0.as_ref() };
+    let block = weak.block();
     block.strong.retain().then(|| Shared(weak.0))
 }
 
 impl<T, C: Count> Clone for Shared<T, C> {
     fn clone(&self) -> Self {
-        assert!(unsafe { self.0.as_ref() }.strong.retain());
+        assert!(self.block().strong.retain());
         Self(self.0)
     }
 }
 
 impl<T, C: Count> Clone for Weak<T, C> {
     fn clone(&self) -> Self {
-        assert!(unsafe { self.0.as_ref() }.weak.retain());
+        assert!(self.block().weak.retain());
         Self(self.0)
     }
 }
 
+impl<T, C: Count> Weak<T, C> {
+    fn block(&self) -> &Block<T, C> {
+        // Even after the payload is gone, this weak count owns the header.
+        unsafe { self.0.as_ref() }
+    }
+}
+
 impl<T, C: Count> Shared<T, C> {
+    fn block(&self) -> &Block<T, C> {
+        // This strong handle holds the collective weak count on the block.
+        unsafe { self.0.as_ref() }
+    }
+
     pub fn payload(&self) -> *const T {
         // The strong count keeps the initialized value in place.
-        unsafe { self.0.as_ref() }.value.get().cast()
+        self.block().value.get().cast()
     }
 
     fn finish(&mut self, planned: bool) -> Result<(), Failure> {
-        let block = unsafe { self.0.as_ref() };
+        let block = self.block();
         if !block.strong.last() { return Ok(()); }
         // Upgrade already fails. Hold the collective weak count through
         // cleanup, even if that cleanup consumes the final explicit Weak.
@@ -104,7 +116,7 @@ impl<T, C: Count> Drop for Shared<T, C> {
 
 impl<T, C: Count> Drop for Weak<T, C> {
     fn drop(&mut self) {
-        if unsafe { self.0.as_ref() }.weak.last() {
+        if self.block().weak.last() {
             // Nothing can access the block again. The payload has been moved out.
             unsafe { drop(Box::from_raw(self.0.as_ptr())); }
         }
@@ -158,6 +170,7 @@ mod tests {
 
 unsafe impl<T: crate::Step, C: Count> crate::Step for Shared<T, C> {
     unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), Failure> {
+        // The step owns the live handle until it transfers the weak count.
         let ptr = unsafe { (*at).0 };
         let block = unsafe { ptr.as_ref() };
         if block.strong.last() {

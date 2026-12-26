@@ -15,12 +15,14 @@ impl<T> Block<T> {
     pub fn payload_mut(&mut self) -> *mut T { self.0.as_ptr() }
 
     pub fn into_inner(self) -> T {
+        // Suppress Drop before recovering the unique allocation from new.
         let owner = ManuallyDrop::new(self);
         unsafe { *Box::from_raw(owner.0.as_ptr()) }
     }
 }
 
 impl<T> Drop for Block<T> {
+    // Exactly one owner remains. Its pointer came from Box::leak.
     fn drop(&mut self) { unsafe { drop(Box::from_raw(self.0.as_ptr())) } }
 }
 
@@ -30,6 +32,7 @@ unsafe impl<T: Send> Send for Block<T> {}
 unsafe impl<T: Sync> Sync for Block<T> {}
 
 impl<T: Clone> Clone for Block<T> {
+    // The shared handle keeps its initialized payload live during clone.
     fn clone(&self) -> Self { Self::new(unsafe { self.0.as_ref() }.clone()) }
 }
 

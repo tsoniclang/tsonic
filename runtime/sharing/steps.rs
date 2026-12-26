@@ -19,6 +19,9 @@ struct Work {
 
 pub struct Steps(Vec<Work>);
 
+// Each queued function is paired with a pointer of its own T by Steps.
+// The enqueue contracts transfer a single initialized owner and forbid
+// storage reuse before this work runs. Only free_box sees a consumed T.
 unsafe fn visit<T: Step>(at: *mut (), _: usize, steps: &mut Steps) -> Result<(), Failure> {
     unsafe { T::step(at.cast(), steps) }
 }
@@ -112,7 +115,8 @@ unsafe fn elements<T: Step>(at: *mut (), next: usize, steps: &mut Steps) -> Resu
         steps.0.push(Work { at, next: next - 1, run: elements::<T> });
     }
     if next != 0 {
-        unsafe { steps.visit(at.cast::<T>().add(next - 1)) };
+        let last = at.cast::<T>().wrapping_add(next - 1);
+        unsafe { steps.visit(last) };
     }
     Ok(())
 }

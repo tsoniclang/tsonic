@@ -61,15 +61,16 @@ impl<T, F: Future<Output = Result<T, Failure>>> Producer<T> for Frame<T, F> {
 impl<T, F: Future<Output = Result<T, Failure>>> Runnable for Frame<T, F> {
     fn step(&self, cx: &mut Context<'_>) -> bool {
         let mut slot = self.future.borrow_mut();
-        let Some(future) = slot.as_mut() else {
+        // The Rc keeps the frame in place. This exclusive borrow exposes
+        // only a pinned projection. Setting None drops the future in place.
+        let mut pinned = unsafe { Pin::new_unchecked(&mut *slot) };
+        let Some(future) = pinned.as_mut().as_pin_mut() else {
             return true;
         };
-        // The allocation stays in its Rc. The only write to a polled future
-        // is dropping it in place on completion. No handle exposes the frame.
-        let Poll::Ready(result) = unsafe { Pin::new_unchecked(future) }.poll(cx) else {
+        let Poll::Ready(result) = future.poll(cx) else {
             return false;
         };
-        *slot = None;
+        pinned.set(None);
         self.state.output.replace(Some(result));
         let waiter = self.state.waiter.take();
         if let Some(waker) = waiter {

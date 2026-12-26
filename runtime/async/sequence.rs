@@ -72,12 +72,15 @@ where
     // repr(C) puts the header first. Borrow only the frame while polling:
     // the producer accesses the disjoint channel through its original pointer.
     let block = head.cast::<Block<T, F>>().as_ptr();
-    let frame = unsafe { &mut (*block).frame };
+    // The block stays at its allocated address until free. After the first
+    // poll the frame is only dropped in place, never taken or overwritten.
+    let frame = unsafe { Pin::new_unchecked(&mut (*block).frame) };
     let future = frame
-        .as_mut()
+        .as_pin_mut()
         .expect("producer was installed before polling");
-    match unsafe { Pin::new_unchecked(future) }.poll(cx) {
+    match future.poll(cx) {
         Poll::Ready(result) => Poll::Ready(result.map(|()| None)),
+        // The producer has returned. The initialized header remains live.
         Poll::Pending => match unsafe { &(*block).head.channel }.item.take() {
             Some(value) => Poll::Ready(Ok(Some(value))),
             None => Poll::Pending,
@@ -95,7 +98,9 @@ struct Owner<T>(Option<NonNull<Head<T>>>);
 impl<T> Owner<T> {
     fn finish(&mut self) {
         if let Some(head) = self.0.take() {
-            unsafe { (head.as_ref().free)(head) };
+            // Taking the sole handle consumes the matching allocation once.
+            let free = unsafe { head.as_ref() }.free;
+            unsafe { free(head) };
         }
     }
 
@@ -103,6 +108,7 @@ impl<T> Owner<T> {
         let Some(head) = self.0 else {
             return Poll::Ready(Ok(None));
         };
+        // A live handle pairs this allocation with its monomorphized poll.
         let Driver::Future(poll) = (unsafe { &head.as_ref().driver }) else { unreachable!() };
         let result = unsafe { poll(head, cx) };
         if matches!(result, Poll::Ready(Err(_) | Ok(None))) {
@@ -113,11 +119,13 @@ impl<T> Owner<T> {
 
     fn close(&mut self) -> Result<(), Failure> {
         let Some(head) = self.0 else { return Ok(()) };
-        if matches!(unsafe { &head.as_ref().driver }, Driver::Cursor(_)) {
+        // The unique owner keeps the header live until finish.
+        let header = unsafe { head.as_ref() };
+        if matches!(header.driver, Driver::Cursor(_)) {
             self.finish();
             return Ok(());
         }
-        unsafe { head.as_ref() }.channel.closing.set(true);
+        header.channel.closing.set(true);
         match crate::task::close_poll(|| self.poll(&mut Context::from_waker(Waker::noop()))) {
             Poll::Ready(Err(failure)) => crate::task::close_result(failure),
             Poll::Ready(Ok(None)) => Ok(()),
@@ -148,11 +156,12 @@ where
     let raw = Box::into_raw(Box::new(Block::<T, F> { head, frame: None }));
     // Install the owner before calling build so a panic frees the empty block.
     let owner = Owner(Some(NonNull::new(raw).unwrap().cast()));
-    let items = Items(unsafe { NonNull::new_unchecked(&raw mut (*raw).head.channel) });
+    // The channel is initialized in the live block and disjoint from frame.
+    let channel = unsafe { &raw mut (*raw).head.channel };
+    let items = Items(NonNull::new(channel).unwrap());
     let frame = build(items);
-    unsafe {
-        (*raw).frame = Some(frame);
-    }
+    // No poll can run yet. Only the channel was exposed to build.
+    unsafe { (*raw).frame = Some(frame) };
     owner
 }
 
@@ -205,6 +214,7 @@ where
 impl<T> Sequence<T> {
     pub fn next(&mut self) -> Result<Option<T>, Failure> {
         let Some(head) = self.0.0 else { return Ok(None) };
+        // The cursor constructor pairs the live block with next for its F.
         if let Driver::Cursor(next) = unsafe { &head.as_ref().driver } {
             let result = unsafe { next(head) };
             if !matches!(result, Ok(Some(_))) { self.0.finish(); }

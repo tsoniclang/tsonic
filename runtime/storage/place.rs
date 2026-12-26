@@ -1,19 +1,18 @@
 /// # Safety
 /// The checked arm must be present. The pointer must be readable for this operation.
 pub unsafe fn inside<T>(slot: *const Option<T>) -> *const T {
-    unsafe { (&*slot).as_ref().unwrap_unchecked() }
+    unsafe { &*slot }.as_ref().expect("verified present arm")
 }
 
-/// # Safety
-/// The slice must be live and the index must have passed the language bounds check.
-pub unsafe fn at<T>(slice: *const [T], index: u32) -> *const T {
-    unsafe { slice.cast::<T>().add(index as usize) }
+/// Form an address without reading the slice. The caller must still check
+/// the index before using the pointer to read or write storage.
+pub fn at<T>(slice: *const [T], index: u32) -> *const T {
+    slice.cast::<T>().wrapping_add(index as usize)
 }
 
-/// # Safety
-/// The checked index must name a writable element in the live slice.
-pub unsafe fn at_mut<T>(slice: *mut [T], index: u32) -> *mut T {
-    unsafe { slice.cast::<T>().add(index as usize) }
+/// Preserve the original write permission without borrowing sibling elements.
+pub fn at_mut<T>(slice: *mut [T], index: u32) -> *mut T {
+    slice.cast::<T>().wrapping_add(index as usize)
 }
 
 /// # Safety
@@ -55,4 +54,14 @@ fn siblings_keep_their_addresses() {
         *right += 1;
         assert_eq!((*left, *right), (6, 8));
     }
+}
+
+#[test]
+fn addresses_do_not_require_an_element_borrow() {
+    let mut values = [4, 7];
+    let base: *mut [i32] = &raw mut values;
+    assert_eq!(at(base, 0), base.cast::<i32>());
+    assert_eq!(at_mut(base, 1), base.cast::<i32>().wrapping_add(1));
+    let empty = std::ptr::slice_from_raw_parts_mut(std::ptr::dangling_mut::<i32>(), 0);
+    assert_eq!(at_mut(empty, 0), empty.cast::<i32>());
 }
