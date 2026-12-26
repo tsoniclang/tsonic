@@ -1,0 +1,271 @@
+# 6. Assemblies, descriptions and native files
+
+The reader runs before the shared check. It reads metadata as bytes without
+loading assemblies. The emitter consumes the checked external ids and the
+selected links. [Part 14 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md)
+owns the meaning and validation of facts. The reader cannot add a language
+rule. [Our packages](../../libraries.md) use this same interface.
+
+## 1. Native files
+
+For a local operation the author supplies three files. This example has no
+imports and no dependence on the generated assembly.
+
+`src/text/render.ts`
+
+    export declare function width(value: string): uint32;
+
+`src/text/render.rules.json`
+
+    {
+      "width": {
+        "thread": "any", "requires": "nothing", "fails": false,
+        "inputs": [{ "keeps": false, "escapes": "no" }]
+      }
+    }
+
+`src/text/render.cs`
+
+    public static class text_render
+    {
+        public static uint width(string value) => (uint)value.Length;
+    }
+
+Here `width` counts UTF-16 units. The function name belongs to the user.
+The host must supply a non-null `string`. Enable nullable metadata on the
+library. A Tsonic read input that the checker treats as a loan must have
+`"escapes": "no"` or a result origin. See the facts below.
+
+Build the root library with `dotnet build app.csproj -c Release` before
+`npx tsonic check` or `npx tsonic build`. The SDK compiles .cs files in place.
+Use `plan.native` for the physical path. The rules file shares the native
+file's stem. A target-specific module `render.csharp.ts` has the same logical
+id as `render.ts`. No assembly refers back to the program that will be generated.
+
+* Derive a public static class in the global namespace from the logical
+  module path without its extension. Replace each slash and each character
+  outside the C# identifier alphabet by an underscore. Prefix an underscore
+  if the first character requires one. Escape C# keywords with `@` in text.
+  Thus `a.cs` and `a/b.cs` supply `a` and `a_b`. Reject collisions within an
+  assembly, including `a_b.cs` beside `a/b.cs`. Assemblies have separate aliases.
+* Functions are public static methods of the same name. A declared class
+  is a public nested type with its declared name. Bind its constructors,
+  methods, static members and fields on that type. Type parameters correspond
+  by position. Compare actual substitutions and constraints for every use.
+  A declared owner with platform release supplies an immediate `Dispose()`.
+  Keep private state in static fields. Loading cannot have observable effects.
+* Match the compiled member against arity, closed input order including
+  receiver, read/change/ownership convention, nullability, result, callback
+  and task shape. Enforce exact type and member identity. A missing file,
+  colliding suppliers or a difference gives CSHARP_LINK at the declaration.
+  Use `Class.member(types)` or `Class.constructor(types)` in the rules file
+  for overloads. The shared command reads facts once per file. Attributes
+  on a package cannot silently override the file.
+* For a shape that cannot cross directly, keep the public API in Tsonic
+  and declare a narrower native operation in a private module. For instance
+  pass primitive fields and construct the program's class in Tsonic. A
+  callback is an argument. The C# file never names a generated type.
+
+## 2. Inputs and lookup
+
+1. Locate the selected .NET 11 SDK and the matching `net11.0` reference
+   pack. The tested baseline for the trials is SDK 11.0.100. Bind to one
+   validated SDK/pack combination for a release. Read the selected project's
+   restored `obj/project.assets.json`, with package folders, target graph,
+   compile and runtime assets, framework references and project identity.
+   A custom project must supply the same resolved inputs. Do not interpret
+   conditions in MSBuild source. For nonstandard paths use the build record
+   of section 3. A missing or stale record names the command to refresh it.
+2. Answer `installed` for the direct edges of the requesting package only.
+   Use the resolved NuGet id, version, content and target to distinguish
+   installations. Source packages put `tsonic.json` at their package root.
+   The shared command resolves relative names, library names, ambient names
+   and visibility. For example an absent `node:fs` gives LINK07. A bare
+   namespace is passed to the platform after shared lookup.
+3. A .NET namespace is one described module across assemblies. For
+   `import { File } from "System.IO"` follow the public type and forwards to
+   the definition. Keep the facade for reference and the actual identity
+   for equality. Multiple definitions of a full name give an omission with
+   both origins. No namespace gives the missing-module reply. No preference
+   by file order. Follow a forward once per identity, detecting cycles.
+4. Read PE sections and CLI metadata tables with bounds on lengths, offsets,
+   nesting and references. Index public names first. Read requested members,
+   constructors, bases, bounds, signatures and their referenced types to
+   closure. Charge bytes and work to the shared request limits. Never run a
+   type initializer, attribute constructor, analyzer or generator.
+5. Intern a type by assembly identity, namespace, containing types, metadata
+   name and arity. Add member kind, static/instance, name, generic arity,
+   calling convention, parameter modifiers, types and result for a member.
+   Preserve separate synthetic overloads for defaults and calling forms.
+   Use those keys for described declarations and links. A module's content
+   includes the content of each contributing assembly and reference pack.
+   Keys and ordering cannot depend on absolute package locations.
+
+## 3. Build identity
+
+The SDK project created by `new` records the native build inputs and output
+at `obj/tsonic/native.json` after a successful Release build. Its MSBuild
+target lists the project, imports, settings affecting compilation, effective
+source set with digests, target framework, reference and implementation
+assemblies, paths, identities and digests, dependency assets and the exact
+assembly produced. Include generated compile inputs if used. An existing
+project may import the same supplied `Tsonic.Native.targets` to produce
+this record. Resolve paths relative to their owner. The record is build
+output, outside the program's output folder.
+
+For a conventional restore alone use the assets graph and pinned framework
+pack. For a conventional native build without the record, read the Release
+assembly and its portable PDB, match the selected source document checksums,
+assets and project against that build. Require the record when the inputs
+cannot be established this way. Check all reached native paths. A changed
+source, rules or provider requires a fresh Tsonic check. An unchanged method
+signature alone is insufficient. A missing assembly after a source edit or a
+stale build gives CSHARP_PROJECT before publication.
+
+[Part 1](01-output.md) rechecks the exact selected assembly and package
+contents during SDK compilation. This is rule B8. Reference assemblies and
+runtime implementations are separate inputs and can differ by design.
+
+## 4. Description and boundary types
+
+Names retain case. Use `Outer_Inner` for a nested type. Add the arity suffix
+only where several arities have the same name (`Comparer`, `Comparer_1`).
+An existing name at the resulting spelling makes that item unavailable.
+Keep the original native name in its link. Describe every answer with
+the declaration, facts and reason for each omitted item or input.
+
+| Native form | Description and conversion |
+| --- | --- |
+| Signed and unsigned 8, 16, 32 and 64 bits, `Half`, `float`, `double`, `bool` | Exact language width and kind. `char` is a `uint16` unit, `nint` and `nuint` use 64 bits on both hosts. A bfloat16 payload needs the explicitly agreed native representation. |
+| `string` | Tsonic `string`. Convert once at the boundary, validate incoming units. No loan points into a converted string. |
+| `object` | `Unknown`. Box only here when necessary. Keep the distinction between absence in the box and an absent box. |
+| Nullable value or nullable reference | Union with `null`. Without evidence allow null on output and require a present input. Preserve nullable context, attributes and nesting. Omit a form that collapses two states. |
+| Class or opaque reference | Handle with identity. Preserve reference identity and base conversions. A field-only options type with independent values can use category value when proven. An optional field absent at the call is omitted. |
+| Struct with hidden state, including decimal and wide native integers | Handle without identity. Keep value-copy semantics even if fields include references. A changing receiver is `mut`. An enum is a value with constants, exact width and `with` and `has` for flags. |
+| Interface | Include required members. Default implementations stay on the concrete class. Use a handle if any requirement cannot be described. Use `InterfaceLayout.requirements` and `Delivery.functions` by id for a program implementation that can cross safely. |
+| Tuple | Record with the names from metadata or `first`, `second` and successors. Flatten nested tuple storage without changing field order. |
+| `in`, `ref readonly`, `ref` | Loan for reading or change as appropriate. Pass the actual place for change. A read-only result of number or text is copied. Other loan results require provable origins and a stable representation. |
+| `out` | No input. A single out with no return becomes the result. Otherwise make the record of named outputs and `returned` if present, on normal completion only. Omit a name collision or a field the record cannot own. |
+| `ReadOnlySpan<T>`, `Span<T>` | Read or mutable slice for binary-compatible elements. Borrow the exact storage for the synchronous scope. For a returned slice require a named, stable source, valid bounds and no stronger lifetime. |
+| CLR arrays | Identity-preserving native handle with indexed methods and explicit conversion to a list. A declared by-value copy maps to a fresh array of converted elements only where the signature and effects permit that copy. |
+| `Task`, `Task<T>`, `ValueTask`, `ValueTask<T>` | `Task<void>` or `Task<T>`. Only owned task inputs. Observe a value task once. See [part 5](05-tasks-and-threads.md). |
+| Enumerator | A `GetEnumerator` method giving `Sequence<T>` with make, advance and close links. A count and value indexer alone do not give `Indexed<T>`. |
+| Delegate, event | A function type when invocation, thread and lifetime are known. Expose subscription as a method returning a removable handle when deterministic release is guaranteed. |
+
+Preserve overloads for every supported arity, including omitted trailing
+defaults and a list form for `params`. If expansion is needed, describe
+individual arities up to the largest requested call when known, otherwise
+offer the list form. Include inherited members and `asBase()`. Map properties
+to read and write overloads, indexers to `get` and `set`, extensions to
+functions with receiver first, operators to supported operators or named
+methods. A constant without a known value or a changing static property is
+a read method. Use closed generic substitutions and enforce every native
+constraint. Never conflate two native types because they have the same
+Tsonic spelling.
+
+A selected .NET overload must be expressible unambiguously by explicit type
+arguments, argument types, access and receiver. Emit that exact call. If
+metadata cannot distinguish alternatives with the same translated form,
+omit the conflicting forms and give both native signatures. Also omit
+subclass-dependent, dynamic, pointer, unsupported byref-like, late reflection,
+dynamic-code and trimming-dependent calls without a sound static form.
+A missing class constructor carries its own reason. No reflection dispatch
+or generated dynamic code in the executable.
+
+## 5. Facts, loans and callbacks
+
+Use the conservative values in shared part 14. In particular assume failure,
+retention of owned arguments, reentry and possible replacement on both exits.
+Apply `DoesNotReturn`, readonly receivers, null and by-reference attributes
+where they prove stronger facts. No loan may be kept by a library or copied
+out through another input. An origin from the receiver counts. A missing
+proof for a mandatory fact omits the affected form. A text condition for
+`requires` is a precondition the caller can explicitly acknowledge. It cannot
+replace proof of lifetime, thread or callback facts.
+
+For a module following the .NET 11 version 2 memory rules use the module
+contract and `RequiresUnsafe` as specified in shared part 14. Otherwise only
+the checked framework policy of that part or an author's rules for a native
+file can state `nothing`. Exclude address-taking APIs, ref and span operations,
+unchecked memory types and numeric addresses from the blanket framework
+claim. Record the framework version, evidence and exclusions. Other modules
+receive the specific condition in `requires`. A call without the required
+acknowledgment is a shared finding. A one-line project setting cannot give
+a package a stronger contract.
+
+A handle alone proves no send or share capability. Use program-thread access
+unless evidence admits a different thread. Arbitrary .NET delegates might run
+later, repeatedly, concurrently or on a foreign thread. Omit a form with an
+unsupported callback path, even inside an object or collection. An accepted
+native call states each call mode, failure behavior and retention. Use
+`accepts: native` where .NET can catch the callback's exception. The shared
+checker enforces the contract on actual arguments. Use the shared `takes`
+policy at generic and nested positions, including the distinction between
+the boundary's `plain` and the language's `Plain`.
+
+An immediate delegate borrows the environment during the call. A retained
+callback needs a real terminal event. Its managed owner holds the environment,
+active count and detached flag. On detach deny new invocations. End once on
+the program thread when the last active invocation exits, including error,
+registration failure, cancellation, source disposal and loop shutdown.
+Unregister before invoking user cleanup. Apply the declared failure rule to
+that cleanup. An adapter for a retained callback must have evidence for the
+end operation. An arbitrary delegate handed to an opaque library lacks it.
+No finalizer runs Tsonic code. For a kernel argument use the separate
+[launch contract](09-kernels.md).
+
+A managed interior byref is valid directly inside its synchronous call. A
+reference into a moving object cannot become a stored native pointer.
+A returned loan needs a stable backing from an eligible input. Recover the
+offset within that backing while it is live, validate type, range and
+alignment, including a legal empty slice. Exclude links whose native
+result can outlive or detach from the backing. A temporary converted value
+never stands for a writable place. For a writable native handle field use
+the managed cell that actually holds that field, keeping the cell rooted
+through the call and on an exceptional return.
+
+## 6. Runtime boundary
+
+* `GetEnumerator` can fail before there is anything to dispose. After success
+  run `MoveNext` then `Current`. Dispose once on exhaustion, failed step,
+  early exit or owner release, marking the enumerator ended first. Apply
+  shared release error priority. Omit an implicit step or disposal that
+  needs an acknowledgment at a site with no source spelling. Foreign
+  `IAsyncEnumerable<T>` is omitted because `DisposeAsync` can suspend.
+  Generated async sequences are covered by part 5.
+* `Unknown` contains an opaque managed value, including a present null.
+  `from` accepts only shared-checked inputs. `isAbsent`, `asString` and
+  `asBoolean` ask only the stated kind. `asNumber<N>` requires an exact
+  numeric fit, preserving negative zero and special floating values only
+  for floating results. No parsing, reflection or equality on a box.
+* Take a snapshot of a foreign error's text at arrival. Translate declared
+  failures and preserve caller ownership as in parts 3–5. A wrapper for
+  input conversion cleans any constructed elements on a partial failure.
+  Establish all transfer obligations before the first fallible conversion.
+* An exported method is a public static C# method in the generated library,
+  identified by module and name in the manifest. Inputs are checked for null,
+  valid text, ownership and bounds before entry. Synchronous borrowed spans
+  stay fixed for the call. Reject exposed loans without a verifiable C#
+  lifetime, generated-private types, unknown ownership of retained callbacks,
+  unsupported open signatures and exports that cannot maintain thread
+  affinity. Return `Task<T>` for a waiting entry under part 5. Only final
+  success transfers an owned result to its caller. A program error crosses
+  as a managed exception with the captured message.
+
+## 7. Files
+
+Paths below `libraries/` have extension `.ts`. These modules are Tsonic and
+depend only on the shared public reader interface and platform services.
+
+| Folder | Files and responsibility |
+| --- | --- |
+| Root | `describe` answers one question, `identity` builds keys, `reasons` owns omissions, `links` records closed conversions, `native` matches compiled declarations, `guarantees` records versioned framework evidence. |
+| `packages/` | `sdk` selects packs, `assets` reads restored targets, `installed` returns direct edges, `record` checks build inputs, `assemblies` resolves identities, `digest` computes content ids. |
+| `metadata/` | `bytes` bounds reads, `image` maps sections, `streams` indexes heaps, `tables` owns row widths, `signatures` decodes types, `attributes` decodes evidence, `forwards` follows aliases, `members` indexes visibility. |
+| `forms/` | `names`, `types`, `generics`, `nullability`, `members`, `overloads`, `references`, `callbacks`, `interfaces`, `iteration` each own the corresponding conversion above. |
+
+The command translates results into the shared replies for missing modules,
+described modules, items, referenced types, facts and omitted names. Link
+rows keep the declaration id, declaring assembly, declaring type, native
+member, signature and conversion of each input, result and hidden output,
+with the lifetime and disposal evidence. They contain no emitter nodes.
