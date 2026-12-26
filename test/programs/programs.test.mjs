@@ -571,3 +571,29 @@ export function main(): void {
     execFileSync("dotnet",["build","Example.csproj","-warnaserror","-m:1"],{cwd,timeout:85000});
     execFileSync("dotnet",["bin/Debug/net11.0/Example.dll"],{cwd,timeout:10000});
 });
+
+test("nested local iteration returns early and break propagates generator cleanup failure", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "nested iteration "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function* pair(): Sequence<int32> { yield 1; yield 2; }
+function nested(): int32 {
+    for (let i: int32 = 0; i < 3; i += 1) {
+        for (const value of pair()) if (i === 1) return value;
+    }
+    return 0;
+}
+function* guarded(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("close"); }
+}
+export function main(): void {
+    if (nested() !== 1) throw new Error("inner return");
+    try { for (const value of guarded()) { break; } }
+    catch (e) { if (e.message === "close") return; }
+    throw new Error("missing cleanup failure");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    assert.match(moduleSource(cwd), /!\.MoveNext\(\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 65000 });
+});
