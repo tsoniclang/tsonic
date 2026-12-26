@@ -26,7 +26,7 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId, layou
     const place = siteOf(program, instance.origin);
     if (instance.form.waits || instance.form.yields) return unsupported("RUST", "suspending body", place);
     const result = contentType(tree, program, instance.signature.result, instance.signature.content, false);
-    if (result === null || !instance.signature.content.owned()) return unsupported("RUST", "result representation", place);
+    if (result === null) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
     const frame = new Frame(tree.bindings.count(), constructed(body));
     const manual = manualSlots(instance.code, layout.releasing);

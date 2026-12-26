@@ -4,7 +4,7 @@ import type { Verified } from "@core/bodies/verified";
 import { ArrayBuild, Begin, Complete, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Compare, Convert, Not, Unary } from "@core/operations/compute";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
+import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
@@ -14,7 +14,7 @@ import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
 import { literal } from "./slots/literal.js";
 import { Method, Variable } from "../tree/expression.js";
-import { Construction, Branch, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { Construction, Branch, Handled, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -113,6 +113,9 @@ export class Writer {
             if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), code.facts.fails, false);
             return new Return(result, code.facts.fails, false);
         }
+        if (is<Protect>(op)) {
+            return this.protectedBlock(tree, program, code, op);
+        }
         if (is<Choose>(op) || is<Loop>(op)) {
             let first = new IdList<Statement>();
             let second = new IdList<Statement>();
@@ -132,5 +135,19 @@ export class Writer {
             return new Branch(test, a, b);
         }
         return null;
+    }
+
+    private protectedBlock(tree: mut<Tree>, program: Program, code: Verified, op: Protect): Statement | Refusal | null {
+        const handler = op.handler;
+        if (op.finalizer !== null || handler === null) return null;
+        let protectedRows = new IdList<Statement>();
+        let caught = new IdList<Statement>();
+        const inside = this.write(tree, program, code, op.body, protectedRows);
+        if (inside !== null) return inside;
+        const recovery = this.write(tree, program, code, handler.body, caught);
+        if (recovery !== null) return recovery;
+        const body = tree.block(protectedRows);
+        const rescue = tree.block(caught);
+        return new Handled(this.frame.name(handler.error), body, rescue);
     }
 }

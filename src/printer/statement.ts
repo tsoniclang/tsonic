@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Storage, Destroy, Guarded, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -29,6 +29,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<Handled>(row)) return handled(out, tree, row);
     if (is<Guarded>(row)) return guarded(out, tree, row);
     if (is<Storage>(row)) storage(out, tree, row);
     else if (is<Destroy>(row)) {
@@ -56,15 +57,7 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         if (manual) out.text(")");
     } else if (is<Evaluate>(row)) expression(out, tree, row.value);
     else if (is<Return>(row)) {
-        out.text("return");
-        if (row.failure) out.text(" Err(");
-        else if (row.success) out.text(" Ok(");
-        const value = row.value;
-        if (value !== null) {
-            if (!row.success && !row.failure) out.text(" ");
-            expression(out, tree, value);
-        } else if (row.success) out.text("()");
-        if (row.success || row.failure) out.text(")");
+        returned(out, tree, row);
     } else if (is<Branch>(row)) {
         out.text("if ");
         expression(out, tree, row.test);
@@ -136,7 +129,7 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     const id = row.action;
     if (id !== null) {
         const action = tree.statementAt(id);
-        if (row.failed.count === 0) statement(out, tree, action);
+        if (row.failed.count === 0 && (!row.fallible || out.handler === "")) statement(out, tree, action);
         else if (is<Assign>(action) || is<Evaluate>(action)) {
             if (is<Assign>(action)) {
                 out.text(binding(tree, action.target));
@@ -148,7 +141,12 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
             out.depth += 1;
             out.line();
             sequence(out, tree, row.failed);
-            out.text("return Err(error);");
+            if (out.handler === "") out.text("return Err(error);");
+            else {
+                out.text("break 'catch");
+                out.text(out.handler);
+                out.text(" error;");
+            }
             out.depth -= 1;
             out.line();
             out.text(is<Assign>(action) && tree.bindings.at(action.target).manual ? "} });" : "} };");
@@ -199,4 +197,57 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+// A labeled block returns the error by value. Only the protected body
+// targets this handler. Its catch block inherits the enclosing target.
+function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
+    const outer = out.handler;
+    const label = decimal(row.error.position);
+    out.text("'done");
+    out.text(label);
+    out.text(": {");
+    out.depth += 1;
+    out.line();
+    out.text(binding(tree, row.error));
+    out.text(" = 'catch");
+    out.text(label);
+    out.text(": {");
+    out.depth += 1;
+    out.line();
+    out.handler = label;
+    sequence(out, tree, row.body);
+    out.handler = outer;
+    out.text("break 'done");
+    out.text(label);
+    out.text(";");
+    out.depth -= 1;
+    out.line();
+    out.text("};");
+    out.line();
+    sequence(out, tree, row.handler);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
+function returned(out: mut<Writer>, tree: Tree, row: Return): void {
+    if (row.failure && out.handler !== "") {
+        const thrown = row.value;
+        if (thrown === null) throw new Error("Missing thrown error");
+        out.text("break 'catch");
+        out.text(out.handler);
+        out.text(" ");
+        expression(out, tree, thrown);
+        return;
+    }
+    out.text("return");
+    if (row.failure) out.text(" Err(");
+    else if (row.success) out.text(" Ok(");
+    const value = row.value;
+    if (value !== null) {
+        if (!row.success && !row.failure) out.text(" ");
+        expression(out, tree, value);
+    } else if (row.success) out.text("()");
+    if (row.success || row.failure) out.text(")");
 }

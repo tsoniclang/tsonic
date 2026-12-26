@@ -122,13 +122,27 @@ export class Destroy implements ImplicitlyCopyable {
     }
 }
 
+export class Handled implements ImplicitlyCopyable {
+    readonly error: Id<Binding>;
+    readonly body: Block;
+    readonly handler: Block;
+
+    constructor(error: Id<Binding>, body: Block, handler: Block) {
+        this.error = error;
+        this.body = body;
+        this.handler = handler;
+    }
+}
+
 export class Guarded implements ImplicitlyCopyable {
     readonly before: Block;
     readonly action: Id<Statement> | null;
     readonly after: Block | null;
     readonly failed: Block;
+    readonly fallible: boolean;
 
-    constructor(first: Block, action: Id<Statement> | null, last: Block | null, failed: Block) {
+    constructor(first: Block, action: Id<Statement> | null, last: Block | null, failed: Block, fallible: boolean) {
+        this.fallible = fallible;
         this.before = first;
         this.action = action;
         this.after = last;
@@ -146,4 +160,4 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export type Statement = Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;

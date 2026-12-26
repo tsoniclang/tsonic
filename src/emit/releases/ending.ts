@@ -111,7 +111,8 @@ export class Ending {
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
         const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
-        if (previous === 0 && !this.needed(id)) return statement;
+        const fallible = code.facts.operations.at(id).fails && (is<Assign>(statement) || is<Evaluate>(statement));
+        if (previous === 0 && !this.needed(id) && !fallible) return statement;
         let before = new IdList<Statement>();
         if (!this.list(tree, program, code, previous, before)) return null;
         const ends = this.edge(tree, program, code, id, leaves ? wayLeft : wayCompleted);
@@ -124,7 +125,7 @@ export class Ending {
         const last = leaves ? null : tree.block(ends);
         const error = tree.block(failed);
         const action = this.action(tree, code, id, previous, statement);
-        return new Guarded(first, action, last, error);
+        return new Guarded(first, action, last, error, fallible);
     }
 
     private action(tree: mut<Tree>, code: Verified, id: OperationId, previous: uint32, statement: Statement | null): Id<Statement> | null {

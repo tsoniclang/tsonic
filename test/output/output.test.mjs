@@ -139,3 +139,19 @@ test("failed construction releases only initialized fields", () => {
     assert.match(branch, /core::mem::drop\(.*field0.*read\(\)/);
     assert.doesNotMatch(branch, /field1/);
 });
+
+test("a handler consumes failures of calls and throws, with rethrow to the outer handler", () => {
+    const { project, diagnostic } = emit(`
+        function divide(n: int32): int32 { return 12 / n; }
+        export function recover(n: int32): int32 {
+            try {
+                try { return divide(n); }
+                catch (inner) { throw new Error("again"); }
+            } catch (outer) { return 0; }
+        }`);
+    assert.equal(diagnostic, null);
+    assert.equal(project.manifest.exports[0].fails, false);
+    const code = project.files.map(file => file.text).join("\n");
+    const targets = [...code.matchAll(/break 'catch(\d+) /g)].map(match => match[1]);
+    assert.equal(new Set(targets).size, 2);
+});

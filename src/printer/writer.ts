@@ -5,10 +5,12 @@ import type { mut, uint32 } from "@platform/core";
 export class Writer {
     private pieces: TextPieces;
     depth: uint32;
+    handler: string;
 
     constructor() {
         this.pieces = createText();
         this.depth = 0;
+        this.handler = "";
     }
 
     text(this: mut<Writer>, part: string): void { appendText(this.pieces, part); }
