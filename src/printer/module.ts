@@ -199,6 +199,7 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
         const ownedValue = type.name === "tsonic_runtime::Owned" ||
             (bound && inner !== null && tree.types.at(inner).name === "tsonic_runtime::Owned");
         if (bound || ownedValue) out.text("unsafe { ");
+        if (type.name === "copied-bound") out.text("*");
         out.text("a");
         out.text(decimal(i));
         if (type.name === "optional-ref" || type.name === "optional-bound") out.text(".map(core::ptr::NonNull::from)");

@@ -22,6 +22,11 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         out.text("]");
         return;
     }
+    if (type.name === "copied-bound" && inner !== null) {
+        out.text("&'a ");
+        printType(out, tree, tree.types.at(inner));
+        return;
+    }
     if (type.name === "slice" && inner !== null) {
         out.text("[");
         printType(out, tree, tree.types.at(inner));

@@ -34,7 +34,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         const variable = tree.expressions.add(new Variable(name));
         const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !origin(program, id, i)));
-        if (value === null) return unsupported("RUST", "native input conversion", site);
+        if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);
     }
     const result = contentType(tree, forms, signature.result, signature.content, false);
@@ -63,7 +63,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const conversion = resultConversion(resultForm);
     if (conversion === null) return new Refusal("RUST_LINK", "Malformed native field conversion", site);
     const converted = convert(tree, forms, raw, conversion, new Side(idResult, payload, false, true));
-    if (converted === null) return unsupported("RUST", "native result conversion", site);
+    if (converted === null) return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     let call = converted;
     if (link.waits) {
         const output = program.types.argument(signature.result, 0);

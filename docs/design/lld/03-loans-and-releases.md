@@ -87,6 +87,11 @@ The enclosing routine groups these operations in one unsafe block. A raw address
 
 **A loan of a loan.** A place that holds a pointer is read through it, so a loan of `p` for the place that it refers to is the same pointer. Only a loan for change of the variable itself, such as `mut<borrow<T>>` inside of an environment, is a pointer to a pointer.
 
+At the public Rust boundary, a read scalar named as a direct origin
+of an aggregate result takes `&'a T`. Copy its value once into the internal
+call. Keep the result tied to that lifetime even though the scalar field
+has a value representation.
+
 ## 4. Loans that can be missing
 
 Pointer arms use `NonNull` so Rust represents optional addresses with a

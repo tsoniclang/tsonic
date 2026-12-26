@@ -44,7 +44,7 @@ function aggregate(tree: mut<Tree>, type: Type, link: uint32, planned: boolean):
 function expose(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Type | null {
     if (optionalLoan(tree, type)) return new Type(link === 0 ? "optional-ref" : "optional-bound", type.inner, null, null);
     if (type.name === "&" || type.name === "&mut") return link === 0 ? type : tied(type);
-    if (link === 1) return null;
+    if (link === 1) return new Type("copied-bound", tree.types.add(type), null, null);
     const value = planned ? new Type("tsonic_runtime::Owned", tree.types.add(type), null, null) : type;
     if (link !== 2) return value;
     return new Type("tsonic_runtime::Borrowed", tree.types.add(value), null, null);

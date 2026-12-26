@@ -19,7 +19,7 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     // Provided functions take the concrete receiver as their first ordinary input.
     if (signature.inputs.count === 0) return null;
     const receiver = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, 0));
-    if (receiver.content.owned()) return null;
+    const access = receiver.content.owned() ? "owned" : receiver.content.mutable() ? "mut" : "read";
     let inputs = new IdList<Type>();
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, i));
@@ -30,11 +30,11 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     const result = contentType(tree, forms, signature.result, signature.content, false);
     if (result === null) return null;
     const run = tree.types.run(inputs);
-    if (id === null) return new TraitMethod(null, run, result, receiver.content.mutable(), false);
+    if (id === null) return new TraitMethod(null, run, result, access, false);
     const instance = forms.program.rows.instances.at(id);
     const home = concat("crate::", concat(moduleName(instance.module), "::"));
     const path = concat(home, functionName(id));
-    return new TraitMethod(path, run, result, receiver.content.mutable(), invocationEffect(forms, instance));
+    return new TraitMethod(path, run, result, access, invocationEffect(forms, instance));
 }
 
 // Requirements declare the trait. Deliveries supply only concrete implementations.

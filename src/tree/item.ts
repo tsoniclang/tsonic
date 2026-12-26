@@ -244,14 +244,14 @@ export class TraitMethod implements ImplicitlyCopyable {
     readonly path: string | null;
     readonly inputs: Run<Type>;
     readonly result: Type;
-    readonly changes: boolean;
+    readonly receiver: string;
     readonly effect: boolean | TaskStart;
 
-    constructor(path: string | null, inputs: Run<Type>, result: Type, changes: boolean, effect: boolean | TaskStart) {
+    constructor(path: string | null, inputs: Run<Type>, result: Type, receiver: string, effect: boolean | TaskStart) {
         this.path = path;
         this.inputs = inputs;
         this.result = result;
-        this.changes = changes;
+        this.receiver = receiver;
         this.effect = effect;
     }
 }

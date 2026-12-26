@@ -407,3 +407,27 @@ test("native field mappings cannot collapse two source fields", () => {
     api.linkField(options, "edge#Pair", "a", "b");
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
 });
+
+test("native conversion mismatches report the declaration site", () => {
+    const edge = input("edge", "export declare function echo(x: int32): int32;");
+    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{}] };
+    edge.named = [{ name: "echo", id: "edge#echo", facts }];
+    const entry = input("entry", 'import { echo } from "./edge"; export function run(): int32 { return echo(1); }');
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const [site] = api.externals(checked.program);
+    for (const [first, last, reason] of [["str", "direct", /Input conversion/], ["direct", "string", /Result conversion/]]) {
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        api.linkFunction(options, site.id, "native::echo");
+        api.linkValue(options, first);
+        api.linkValue(options, last);
+        api.linkNeeds(options, "none", null);
+        const { project, diagnostic } = api.emitRust(checked.program, options);
+        assert.equal(project, null);
+        assert.equal(diagnostic.code, "RUST_LINK");
+        assert.equal(diagnostic.site.source, site.source);
+        assert.equal(diagnostic.site.start, site.start);
+        assert.match(diagnostic.message, reason);
+    }
+});

@@ -73,7 +73,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     out.line();
     out.text(dispatch ? "pub(crate) unsafe fn call_" : "fn call_");
     out.text(decimal(i));
-    out.text(item.changes ? "(&mut self" : "(&self");
+    out.text(item.receiver === "owned" ? "(self: Box<Self>" : item.receiver === "mut" ? "(&mut self" : "(&self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
@@ -108,7 +108,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     out.text(" { ");
     openCall(out, item.effect);
     out.text(path);
-    out.text("(self");
+    out.text(item.receiver === "owned" ? "(*self" : "(self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
