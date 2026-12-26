@@ -21,8 +21,8 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | `emit/types/arrow`, `emit/types/environment` | the code of an arrow, and the struct of what it has captured | |
 | `emit/operations/closure`, `layout/environment`, `emit/adapters/plain` | environments and function values | the captures, which are in `Program` |
 | `emit/values/view`, `emit/types/interface`, `layout/view` | interface values, their traits | the functions in them |
-| `emit/control/control`, `emit/control/leave` | the text of branches and loops, and the ways out of them | releases |
-| `emit/control/handler`, `emit/control/finalizer` | the blocks around what can fail; the ways through a finalizer | the lists of releases |
+| `emit/control/control`, `emit/control/jump` | the text of branches and loops, and the ways out of them | releases |
+| `emit/releases/handler`, `emit/control/finalizer` | the blocks around what can fail; the ways through a finalizer | the lists of releases |
 | `emit/operations/parts` | `Unpack`, `UnpackList`, `Split` | |
 | `layout/raising` | which operations and bodies can end with an error | |
 | `emit/values/pattern`, `runtime/text/pattern/pattern` | patterns | the grammar of a pattern |

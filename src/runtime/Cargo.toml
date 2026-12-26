@@ -1,0 +1,11 @@
+[package]
+name = "tsonic_runtime"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98.1"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+libc = "0.2"

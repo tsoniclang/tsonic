@@ -9,7 +9,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `layout/shape` | the type of Rust for each closed type | |
 | `layout/class` | fields of a class or a record in their order, what is derived, the byte of a class without fields | functions of the struct |
 | `layout/union` | when a union is an `Option`; the arms of its enum and their names | tests as code |
-| `layout/block` | classes that contain themselves, and at which arm the pointer is | |
+| `layout/box` | classes that contain themselves, and at which arm the pointer is | |
 | `layout/thread` | atomic or plain counts for each `Shared` | whether a value may go to another thread |
 | `layout/constant` | where a constant is: in place, in static memory, or made at its first use | its text |
 | `layout/layout` | the answers of all files of the folder | |
@@ -101,7 +101,7 @@ permits each kind of copy. Neither Rust traits nor the library policy
 - **Several constructors** are several functions: `Point::new`, `Point::new_1`.
 - **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
 
-**A type that contains itself** does so through an arm of a union, as in `@reference class Node { next: Node | null; … }`. The shared compiler refuses this for a class without `@reference` (SIG06). A type that can contain itself in place, through fields, records, arrays and unions, is in a block with one owner where it is an arm: `Block<T>` of the runtime. `layout/block` finds these types. The rule is about the arm and not about the union, so a value keeps its form when its union gets wider. `Node | null` is `Option<Block<Node>>` everywhere, with 8 bytes. By hand it would be `Option<Box<Node>>` with the same block and the same size.
+**A type that contains itself** does so through an arm of a union, as in `@reference class Node { next: Node | null; … }`. The shared compiler refuses this for a class without `@reference` (SIG06). A type that can contain itself in place, through fields, records, arrays and unions, is in a block with one owner where it is an arm: `Block<T>` of the runtime. `layout/box` finds these types. The rule is about the arm and not about the union, so a value keeps its form when its union gets wider. `Node | null` is `Option<Block<Node>>` everywhere, with 8 bytes. By hand it would be `Option<Box<Node>>` with the same block and the same size.
 
 `Block<T>` is a pointer from `Box::into_raw`. A loan can point into the object while its owner moves. With `Box` this is undefined, because Rust takes a `Box` for the only way to its content (R2).
 

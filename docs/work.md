@@ -75,7 +75,7 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 | `src/runtime` | `Cargo.toml`, `lib.rs`, `catalog`, `fault`, `storage/place`, `storage/space`, `text/text`, `numbers/{number,small}`, `collections/list`, `collections/slice` with the check, `async/start` with `plain` |
 | `src/layout` | `layout`, `class`, `shape`, `loan`, `raising`, `release` |
 | `src/selection` | everything except `links`, `native`, `closures`, `arguments` and `kernels`. An external function is refused with RUST_UNSUPPORTED. |
-| `src/emit` | `body`, `module`, `routine`; `frame`; `slots`; `control/{control,handler,leave,part,scope}`; `operations/{build,call,compute,list,transfer}`; `releases/{ending,flags,release}`; `types/{struct,typing}`; `values/{array,constant,number,place,text}` |
+| `src/emit` | `body`, `module`, `routine`; `frame`; `slots`; `control/{control,jump,part,scope}`; `operations/{build,call,compute,list,transfer}`; `releases/{ending,flags,handler,release}`; `types/{struct,typing}`; `values/{array,constant,number,place,text}` |
 | `src/project`, `command` | everything. `installed` gives an empty list, and `describe` checks only the versions. |
 | `scripts` | `build`, `target`, `target-sources` |
 | Tests | the groups structure, output, runtime, cases, programs, memory and command, with their `support` |
@@ -144,7 +144,7 @@ The links come from the test support, as the shared adapter gives them. The read
 
 | | |
 | --- | --- |
-| Files | `printer/enum`; `layout/{union,block,step,constant}`; `emit/types/variant`; `emit/values/{union,arm}`; `emit/releases/{step,stepped}`; `runtime/sharing/{block,releases}` |
+| Files | `printer/enum`; `layout/{union,box,step,constant}`; `emit/types/variant`; `emit/values/{union,arm}`; `emit/releases/{step,stepped}`; `runtime/sharing/{block,releases}` |
 | Proof | cases; the program `deep` for the forms that exist; two loans inside of one arm in Miri; the steps of a release with 1,000,000 nodes |
 
 ### Slice 4: lists, slices, maps, text
@@ -287,10 +287,10 @@ The product is as large as that of Mojo: about 1,950 lines disappear from `src`,
 | File | Lines |
 | --- | ---: |
 | `libraries` without `json`, `native`, `tool`, `bytes`, `links` | 2,900 |
-| `emit/types/interface`, `emit/control/leave`, `emit/adapters/{callback,plain}` | 420 |
+| `emit/types/interface`, `emit/control/jump`, `emit/adapters/{callback,plain}` | 420 |
 | `printer/enum`, `printer/statement` | 250 |
 | `runtime/storage/guard`, `runtime/sharing/releases`, `runtime/text/split` | 310 |
-| `layout/size`, `project/root` | 180 |
+| `layout/size`, `project/start` | 180 |
 | `scripts/crates` | 120 |
 
 **The native runtime** is written new in Rust, with the decisions of the Mojo files. `pattern/steps`, `pattern/search`, `map`, `position`, `inbox`, `poller` and `pool` keep their structure line by line. `text`, `list`, `block`, `function` and `task` have another form.

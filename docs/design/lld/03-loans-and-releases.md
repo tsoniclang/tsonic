@@ -18,7 +18,7 @@ Which form a loan has in Rust, which rules this backend keeps for it, and how th
 | `emit/slots/mention` | these uses | |
 | `layout/step` | which types are released by steps ([section 9](#9-deep-structures)) | |
 | `emit/control/scope` | which releases belong to each way out: the end of a scope, `return`, `break`, `continue`, an error | |
-| `emit/control/handler` | the labelled blocks around statements that release the same when they fail | |
+| `emit/releases/handler` | the labelled blocks around statements that release the same when they fail | |
 | `emit/releases/release` | the statements of a list of releases | when a list applies |
 | `emit/releases/ending` | how one value ends | |
 | `emit/releases/flags` | an owner that is there only on some ways | when the flag changes: `flags` in `Program` |
@@ -136,7 +136,7 @@ The shared compiler has proved that the loans of a program are right. Rust check
 | G4 | The loans of one call stay loans of this one call. The proof that they do not overlap holds for the call. So an operation that changes something is never written inside of the inputs of another one that has a loan of it. | `nesting` | cases |
 | G5 | If two inputs of a call are places in one variable and one of them is for change, each is made from its own address: `swap(&mut *at_mut(&raw mut row, i), &mut *at_mut(&raw mut row, j))`. Two fields need this only if Rust cannot see that they are apart. | `emit/operations/call`; Rust refuses the call without it | every build |
 | G6 | The variable of an owner stands in a block that contains every use of each loan that can come from it. | `emit/slots/mention` with `LoanFlow`, `emit/slots/variable` | memory |
-| G7 | An object that a loan can point into while its owner moves is in a `Block`, a `Vec`, a `Shared` or another block that is not `Box`. | `layout/block` | memory |
+| G7 | An object that a loan can point into while its owner moves is in a `Block`, a `Vec`, a `Shared` or another block that is not `Box`. | `layout/box` | memory |
 | G8 | A place behind a pointer whose value was taken gets its new value with `fill`. | `emit/operations/transfer` | memory |
 
 **What replaces each check that Rust does not make.** A source error stops verification. A contradiction in a checked program stops emission.

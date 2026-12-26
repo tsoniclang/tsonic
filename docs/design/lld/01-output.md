@@ -6,303 +6,303 @@ From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`,
 
 Each folder holds at most 20 units directly, preferably 15. A source, native implementation, rules and expectations with the same stem form one unit. Subfolders and public library entry files, one per public module name, do not count. All private helpers count. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
 
-This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. Directories and files are added with their slices. Until completion the test accepts a subset and rejects unlisted files. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. The test folders follow part 8. Generated output and package contents have their own inventories below.
+This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. Directories and files are added with their slices. The test requires every implemented file and rejects unlisted additions. Remove the planned mark as each file lands. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
-      index.ts                what a caller of the backend can use
+      index.ts                what a caller of the backend can use (not written yet)
       tree/                   Rust as data
-        binding.ts            bindings: a wanted name, or none
-        block.ts              the statements of a block
-        expression.ts         expressions
-        intrinsic.ts          names of Rust and its library that generated code uses
-        item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static
-        literal.ts            numbers, texts, truth values
-        operator.ts           operators
-        precedence.ts         binding strength
-        routine.ts            inputs, result, error, body, whether it is async
-        rows.ts               rows of one type with lists of them
-        run.ts                a list in the pool of one row type
-        shader.ts             typed shader rows and bindings
-        statement.ts          statements
-        tree.ts               one output module
-        type.ts               types of Rust
+        binding.ts            bindings: a wanted name, or none (not written yet)
+        block.ts              the statements of a block (not written yet)
+        expression.ts         expressions (not written yet)
+        intrinsic.ts          names of Rust and its library that generated code uses (not written yet)
+        item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static (not written yet)
+        literal.ts            numbers, texts, truth values (not written yet)
+        operator.ts           operators (not written yet)
+        precedence.ts         binding strength (not written yet)
+        routine.ts            inputs, result, error, body, whether it is async (not written yet)
+        rows.ts               rows of one type with lists of them (not written yet)
+        run.ts                a list in the pool of one row type (not written yet)
+        shader.ts             typed shader rows and bindings (not written yet)
+        statement.ts          statements (not written yet)
+        tree.ts               one output module (not written yet)
+        type.ts               types of Rust (not written yet)
       printer/                the only place that produces text
-        code.ts               expressions and functions
-        enum.ts               enums, their loans and the functions for their arms
-        module.ts             the use lines and the order of the items
-        names.ts              the final name of each binding
-        numbers.ts            numeric literals
-        statement.ts          statements, with the labels of blocks and loops
-        shader.ts             WGSL source and positions
-        strength.ts           where parentheses are needed
-        struct.ts             structs, traits and their impl blocks
-        types.ts              types
-        words.ts              reserved words, identifiers with r#, quoting
-        writer.ts             the growing text with its indentation
+        code.ts               expressions and functions (not written yet)
+        enum.ts               enums, their loans and the functions for their arms (not written yet)
+        module.ts             the use lines and the order of the items (not written yet)
+        names.ts              the final name of each binding (not written yet)
+        numbers.ts            numeric literals (not written yet)
+        statement.ts          statements, with the labels of blocks and loops (not written yet)
+        shader.ts             WGSL source and positions (not written yet)
+        strength.ts           where parentheses are needed (not written yet)
+        struct.ts             structs, traits and their impl blocks (not written yet)
+        types.ts              types (not written yet)
+        words.ts              reserved words, identifiers with r#, quoting (not written yet)
+        writer.ts             the growing text with its indentation (not written yet)
       runtime/                the crate tsonic_runtime
         Cargo.toml            its name, version and the one crate that it needs, libc
-        lib.rs                the modules, and the names that native files use
-        catalog.ts            the list of all functions and types of the runtime
-        fault.rs              the error of the language
+        lib.rs                the modules, and the names that native files use (not written yet)
+        catalog.ts            the list of all functions and types of the runtime (not written yet)
+        fault.rs              the error of the language (not written yet)
         async/                tasks, the loop and threads
-          events.rs             the two hooks of the first thread
-          inbox.rs              what arrives from other threads, and the lock
-          poller.rs             waiting for descriptors
-          pool.rs               the threads for blocking work
-          sequence.rs           sequences and async sequences
-          start.rs              an entry from its call to the exit code
-          task.rs               the block of a task: start, wake, result, close
-          times.rs              the times that are waited for
-          turns.rs              the loop of a thread
-          wait.rs               what a native file can wait for
+          events.rs             the two hooks of the first thread (not written yet)
+          inbox.rs              what arrives from other threads, and the lock (not written yet)
+          poller.rs             waiting for descriptors (not written yet)
+          pool.rs               the threads for blocking work (not written yet)
+          sequence.rs           sequences and async sequences (not written yet)
+          start.rs              an entry from its call to the exit code (not written yet)
+          task.rs               the block of a task: start, wake, result, close (not written yet)
+          times.rs              the times that are waited for (not written yet)
+          turns.rs              the loop of a thread (not written yet)
+          wait.rs               what a native file can wait for (not written yet)
         collections/          lists, slices and maps
-          list.rs               what a list needs beside Vec
-          map.rs                the map and the set in the order of their keys
-          slice.rs              parts of a list
+          list.rs               what a list needs beside Vec (not written yet)
+          map.rs                the map and the set in the order of their keys (not written yet)
+          slice.rs              parts of a list (not written yet)
         numbers/              numbers and conversions
-          number.rs             conversions, checked arithmetic, powers
-          number_text.rs        numbers as text, and back
-          small.rs              binary16 and bfloat16 bit operations, rounding and conversions
+          number.rs             conversions, checked arithmetic, powers (not written yet)
+          number_text.rs        numbers as text, and back (not written yet)
+          small.rs              binary16 and bfloat16 bit operations, rounding and conversions (not written yet)
         sharing/              shared ownership and locking
-          block.rs              a block with one owner
-          count.rs              the two counts of a block with several owners
-          mutex.rs              lock and guard
-          releases.rs           the list of a release by steps
-          shared.rs             Shared and Weak
+          block.rs              a block with one owner (not written yet)
+          count.rs              the two counts of a block with several owners (not written yet)
+          mutex.rs              lock and guard (not written yet)
+          releases.rs           the list of a release by steps (not written yet)
+          shared.rs             Shared and Weak (not written yet)
         storage/              addresses and representation
-          function.rs           function values
-          guard.rs              a call into a crate, whose panic ends the program
-          place.rs              the address inside of an Option, elements without a second check, taking and filling a place
-          space.rs              a variable that Rust does not follow
-          unknown.rs            values of a library without a type
+          function.rs           function values (not written yet)
+          guard.rs              a call into a crate, whose panic ends the program (not written yet)
+          place.rs              the address inside of an Option, elements without a second check, taking and filling a place (not written yet)
+          space.rs              a variable that Rust does not follow (not written yet)
+          unknown.rs            values of a library without a type (not written yet)
         text/                 text and patterns
           pattern/
-            pattern.rs          RegExp, Match and their operations
-            create.rs           new RegExp
-            matches.rs          the sequence of findAll
-            search.rs           the search of a pattern in a text
-            steps.rs            from the text of a pattern to its steps
-          position.rs           places in a text
-          split.rs              split, join, replaceAll
-          text.rs               the form of a text, copies, comparison, extension in place
-          unicode.rs            tables of Unicode 17.0
-          words.rs              trim, upper, lower, counts, bytes, characters
+            pattern.rs          RegExp, Match and their operations (not written yet)
+            create.rs           new RegExp (not written yet)
+            matches.rs          the sequence of findAll (not written yet)
+            search.rs           the search of a pattern in a text (not written yet)
+            steps.rs            from the text of a pattern to its steps (not written yet)
+          position.rs           places in a text (not written yet)
+          split.rs              split, join, replaceAll (not written yet)
+          text.rs               the form of a text, copies, comparison, extension in place (not written yet)
+          unicode.rs            tables of Unicode 17.0 (not written yet)
+          words.rs              trim, upper, lower, counts, bytes, characters (not written yet)
       layout/                 how values and loans are represented
-        block.ts              types that contain themselves, and which arm of a union is in a block
-        class.ts              the struct of a class or a record: fields, what is derived
-        constant.ts           where a constant is
-        device.ts             storage sizes and offsets of device values
-        environment.ts        the environment of each closure: in the frame or in a block
-        layout.ts             the answers of all files
-        loan.ts               the form of each loan, and which types contain one
-        raising.ts            which operations and bodies can end with an error
-        release.ts            which types Rust releases by itself
-        shape.ts              the type of Rust for a closed type
-        size.ts               which inputs of an async function go down as an address
-        step.ts               which types are released by steps
-        thread.ts             how the owners of a Shared are counted
-        union.ts              when a union is an Option, and the arms of its enum
-        view.ts               the classes behind each interface
+        box.ts                types that contain themselves, and which arm of a union is in a block (not written yet)
+        class.ts              the struct of a class or a record: fields, what is derived (not written yet)
+        constant.ts           where a constant is (not written yet)
+        device.ts             storage sizes and offsets of device values (not written yet)
+        environment.ts        the environment of each closure: in the frame or in a block (not written yet)
+        layout.ts             the answers of all files (not written yet)
+        loan.ts               the form of each loan, and which types contain one (not written yet)
+        raising.ts            which operations and bodies can end with an error (not written yet)
+        release.ts            which types Rust releases by itself (not written yet)
+        shape.ts              the type of Rust for a closed type (not written yet)
+        size.ts               which inputs of an async function go down as an address (not written yet)
+        step.ts               which types are released by steps (not written yet)
+        thread.ts             how the owners of a Shared are counted (not written yet)
+        union.ts              when a union is an Option, and the arms of its enum (not written yet)
+        view.ts               the classes behind each interface (not written yet)
       selection/              what is emitted, into which file, under which name
-        arguments.ts          native class arguments, release plans and bounds at the use
-        closures.ts           the names of the arrows and of their environments
-        constructors.ts       which functions are constructors, and of which struct
-        exports.ts            the functions that a caller of the output can use
-        kernels.ts            selections of host and device instances and native limits
-        links.ts              external operations and what implements them
-        modules.ts            which module becomes which file, and its name in the crate
-        names.ts              the name of each function and constant in its module or class
-        native.ts             native files and how the output names them
-        options.ts            what the caller selects
-        structs.ts            which classes, records, unions and function types the output has, and in which file
-        taken.ts              the names that are taken in several places
+        arguments.ts          native class arguments, release plans and bounds at the use (not written yet)
+        closures.ts           the names of the arrows and of their environments (not written yet)
+        constructors.ts       which functions are constructors, and of which struct (not written yet)
+        exports.ts            the functions that a caller of the output can use (not written yet)
+        kernels.ts            selections of host and device instances and native limits (not written yet)
+        links.ts              external operations and what implements them (not written yet)
+        modules.ts            which module becomes which file, and its name in the crate (not written yet)
+        names.ts              the name of each function and constant in its module or class (not written yet)
+        native.ts             native files and how the output names them (not written yet)
+        options.ts            what the caller selects (not written yet)
+        structs.ts            which classes, records, unions and function types the output has, and in which file (not written yet)
+        taken.ts              the names that are taken in several places (not written yet)
       emit/                   from operations to the tree
-        body.ts               one body, operation by operation
-        module.ts             one output module
-        routine.ts            the function of a body
+        body.ts               one body, operation by operation (not written yet)
+        module.ts             one output module (not written yet)
+        routine.ts            the function of a body (not written yet)
         adapters/             calling the runtime and native code
-          apply.ts              calls of functions of the runtime
-          callback.ts           ordinary native callback, with the selected Fn bound
-          foreign.ts            the call of a function of a library, with its conversions
-          kernel.ts             submissions and the values of captures
-          plain.ts              a declared function or a native one as a function value
+          apply.ts              calls of functions of the runtime (not written yet)
+          callback.ts           ordinary native callback, with the selected Fn bound (not written yet)
+          foreign.ts            the call of a function of a library, with its conversions (not written yet)
+          kernel.ts             submissions and the values of captures (not written yet)
+          plain.ts              a declared function or a native one as a function value (not written yet)
         control/              control flow and suspension
-          control.ts            branches and loops
-          finalizer.ts          the ways through a finalizer, and how they go on behind it
-          handler.ts            the labelled blocks around statements that release the same when they fail
-          leave.ts              ways out of a loop, a block and a function, with their labels
-          part.ts               a complete block with the value that it ends with
-          scope.ts              which releases belong to each way out
-          suspend.ts            waits, items, and requests of a sequence
+          control.ts            branches and loops (not written yet)
+          finalizer.ts          the ways through a finalizer, and how they go on behind it (not written yet)
+          jump.ts               ways out of a loop, a block and a function, with their labels (not written yet)
+          part.ts               a complete block with the value that it ends with (not written yet)
+          scope.ts              which releases belong to each way out (not written yet)
+          suspend.ts            waits, items, and requests of a sequence (not written yet)
         device/               shader emission
-          body.ts               statements and control, entry and calls
-          value.ts              operations on operands
-          place.ts              checked places and fault recording
-          link.ts               native and static links
+          body.ts               statements and control, entry and calls (not written yet)
+          value.ts              operations on operands (not written yet)
+          place.ts              checked places and fault recording (not written yet)
+          link.ts               native and static links (not written yet)
         frame/                the state of the writer for one body
-          expression.ts         short names for making rows of the tree
-          frame.ts              the state of one body: names, open expressions, statements
-          link.ts               names from other modules, and the use lines they need
-          source.ts             the body that is translated, with the answers about its slots
+          expression.ts         short names for making rows of the tree (not written yet)
+          frame.ts              the state of one body: names, open expressions, statements (not written yet)
+          link.ts               names from other modules, and the use lines they need (not written yet)
+          source.ts             the body that is translated, with the answers about its slots (not written yet)
         operations/           operations of the checked body
-          build.ts              classes, records, absence
-          call.ts               calls: inputs, results, errors
-          closure.ts            function values and calls of them
-          compute.ts            arithmetic, comparisons and tests as an operation
-          list.ts               operations of lists and slices
-          map.ts                operations of maps and sets
-          parts.ts              taking a record, an array or a list apart
-          transfer.ts           moves, copies, loans, stores
+          build.ts              classes, records, absence (not written yet)
+          call.ts               calls: inputs, results, errors (not written yet)
+          closure.ts            function values and calls of them (not written yet)
+          compute.ts            arithmetic, comparisons and tests as an operation (not written yet)
+          list.ts               operations of lists and slices (not written yet)
+          map.ts                operations of maps and sets (not written yet)
+          parts.ts              taking a record, an array or a list apart (not written yet)
+          transfer.ts           moves, copies, loans, stores (not written yet)
         releases/             the release plan and its edges
-          ending.ts             how one value ends: a call of its release
-          flags.ts              owners that are there only on some ways
-          release.ts            the lists of releases of a body
-          step.ts               the steps of a release of any depth
-          stepped.ts            the step that is written now, and the end of a part in it
+          ending.ts             how one value ends: a call of its release (not written yet)
+          flags.ts              owners that are there only on some ways (not written yet)
+          handler.ts            the labelled blocks around statements that release the same when they fail (not written yet)
+          release.ts            the lists of releases of a body (not written yet)
+          step.ts               the steps of a release of any depth (not written yet)
+          stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
-          append.ts             which joins and spreads extend their first place at its write
-          incoming.ts           the inputs of a function and their names
-          level.ts              the blocks of the output, and the innermost one around two operations
-          literal.ts            objects that are written with all fields at once
-          mention.ts            where a body uses each slot and each loan of it
-          moved.ts              moves out of a place
-          operand.ts            an operand at its use, or a name before
-          plan.ts               the releases of a body that do something, and which slot needs a flag
-          space.ts              slots whose owner Rust cannot follow, and how they are declared
-          store.ts              the variables before an operation, and the ones that Rust cannot follow
-          variable.ts           where the variable of each slot is declared, and whether it changes
+          append.ts             which joins and spreads extend their first place at its write (not written yet)
+          incoming.ts           the inputs of a function and their names (not written yet)
+          level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
+          literal.ts            objects that are written with all fields at once (not written yet)
+          mention.ts            where a body uses each slot and each loan of it (not written yet)
+          moved.ts              moves out of a place (not written yet)
+          operand.ts            an operand at its use, or a name before (not written yet)
+          plan.ts               the releases of a body that do something, and which slot needs a flag (not written yet)
+          space.ts              slots whose owner Rust cannot follow, and how they are declared (not written yet)
+          store.ts              the variables before an operation, and the ones that Rust cannot follow (not written yet)
+          variable.ts           where the variable of each slot is declared, and whether it changes (not written yet)
         types/                native types, function values and interfaces
-          arrow.ts              the code of an arrow
-          environment.ts        the struct of what an arrow has captured, and its two ends
-          interface.ts          the trait of an interface and its impl for each class
-          struct.ts             the struct of a class or a record with its release
-          typing.ts             the type of Rust for a value, a loan, an input and a function value
-          variant.ts            the enum of a union, its loan, and the ways between two unions
+          arrow.ts              the code of an arrow (not written yet)
+          environment.ts        the struct of what an arrow has captured, and its two ends (not written yet)
+          interface.ts          the trait of an interface and its impl for each class (not written yet)
+          struct.ts             the struct of a class or a record with its release (not written yet)
+          typing.ts             the type of Rust for a value, a loan, an input and a function value (not written yet)
+          variant.ts            the enum of a union, its loan, and the ways between two unions (not written yet)
         values/               operations on values and places
-          arm.ts                an owned value as an arm of a union
-          array.ts              arrays and lists from their elements
-          constant.ts           constants in place and of a module
-          number.ts             arithmetic, comparison, conversion and their checks
-          pattern.ts            operations of patterns
-          place.ts              a place as an expression of Rust
-          shared.ts             Shared, Weak, Atomic, Mutex
-          text.ts               texts from parts, operations on texts
-          union.ts              tests of an arm, a value in a wider union
-          unknown.ts            operations of Unknown
-          view.ts               interface values
+          arm.ts                an owned value as an arm of a union (not written yet)
+          array.ts              arrays and lists from their elements (not written yet)
+          constant.ts           constants in place and of a module (not written yet)
+          number.ts             arithmetic, comparison, conversion and their checks (not written yet)
+          pattern.ts            operations of patterns (not written yet)
+          place.ts              a place as an expression of Rust (not written yet)
+          shared.ts             Shared, Weak, Atomic, Mutex (not written yet)
+          text.ts               texts from parts, operations on texts (not written yet)
+          union.ts              tests of an arm, a value in a wider union (not written yet)
+          unknown.ts            operations of Unknown (not written yet)
+          view.ts               interface values (not written yet)
       project/                from modules to files
-        emission.ts           the order of the steps, and the result
-        files.ts              a generated file
-        manifest.ts           the data of manifest.json
-        root.ts               main.rs or lib.rs
+        emission.ts           the order of the steps, and the result (not written yet)
+        files.ts              a generated file (not written yet)
+        manifest.ts           the data of manifest.json (not written yet)
+        start.ts              startModule for main.rs or lib.rs (not written yet)
     libraries/                reading crates, beside src
-      bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
-      bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
-      bytes.mjs               the same function on Node
-      bytes.rules.json        the statements about it
-      cargo.ts                what cargo metadata gives: packages, versions, features, places
-      describe.ts             the answer to the shared compiler
-      document.ts             the items of one crate, as rows
-      forms.ts                the form of a type in Tsonic, and its conversion
-      functions.ts            what a function, a method or a constructor of Rust is in Tsonic
-      homes.ts                the public path, the names and the ids of the declarations
-      json.ts                 the form in which cargo and rustdoc answer
-      lifetimes.ts            where a loan of an input can go
-      links.ts                the function behind each id, and what a call needs
-      native.ts               a native file against its declarations
-      shapes.ts               structs, enums, traits and constants of a crate in Tsonic
-      tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
-      tool.mjs                the same functions on Node, only for building
-      tool.rs                 the same functions in the finished command
-      tool.rules.json         the statements about them
-      types.ts                the form of a type of Rust in Tsonic
+      bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate (not written yet)
+      bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust. (not written yet)
+      bytes.mjs               the same function on Node (not written yet)
+      bytes.rules.json        the statements about it (not written yet)
+      cargo.ts                what cargo metadata gives: packages, versions, features, places (not written yet)
+      describe.ts             the answer to the shared compiler (not written yet)
+      document.ts             the items of one crate, as rows (not written yet)
+      forms.ts                the form of a type in Tsonic, and its conversion (not written yet)
+      functions.ts            what a function, a method or a constructor of Rust is in Tsonic (not written yet)
+      homes.ts                the public path, the names and the ids of the declarations (not written yet)
+      json.ts                 the form in which cargo and rustdoc answer (not written yet)
+      lifetimes.ts            where a loan of an input can go (not written yet)
+      links.ts                the function behind each id, and what a call needs (not written yet)
+      native.ts               a native file against its declarations (not written yet)
+      shapes.ts               structs, enums, traits and constants of a crate in Tsonic (not written yet)
+      tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files (not written yet)
+      tool.mjs                the same functions on Node, only for building (not written yet)
+      tool.rs                 the same functions in the finished command (not written yet)
+      tool.rules.json         the statements about them (not written yet)
+      types.ts                the form of a type of Rust in Tsonic (not written yet)
     compiler/
-      target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
+      target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript (not written yet)
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
-      choice.ts               one of two values
-      core.ts                 failures of the compiler itself
-      ieee.ts                 the bits of a float
-      ieee.rs                 its native file
-      ieee.rules.json         the statements about it
-      input.ts                the bytes of a file
-      list.ts                 a list with rows
-      names.ts                numbers for texts
-      strings.ts              units and characters of a text
-      strings.rs              its native file
-      strings.rules.json      the statements about it
-      unicode.ts              building a text
-      utf8.ts                 a text from bytes
-      wide.ts                 whole numbers of any size
-      wide.rs                 its native file
-      wide.rules.json         the statements about it
-      words.ts                a hash of two words
+      choice.ts               one of two values (not written yet)
+      core.ts                 failures of the compiler itself (not written yet)
+      ieee.ts                 the bits of a float (not written yet)
+      ieee.rs                 its native file (not written yet)
+      ieee.rules.json         the statements about it (not written yet)
+      input.ts                the bytes of a file (not written yet)
+      list.ts                 a list with rows (not written yet)
+      names.ts                numbers for texts (not written yet)
+      strings.ts              units and characters of a text (not written yet)
+      strings.rs              its native file (not written yet)
+      strings.rules.json      the statements about it (not written yet)
+      unicode.ts              building a text (not written yet)
+      utf8.ts                 a text from bytes (not written yet)
+      wide.ts                 whole numbers of any size (not written yet)
+      wide.rs                 its native file (not written yet)
+      wide.rules.json         the statements about it (not written yet)
+      words.ts                a hash of two words (not written yet)
       backend/                the modules that implement declarations of this backend
-        bytes.ts                an input of the compiler from the bytes of a file
-        format.ts               numbers as text
-        format.rs               its native file
-        format.rules.json       the statements about it
+        bytes.ts                an input of the compiler from the bytes of a file (not written yet)
+        format.ts               numbers as text (not written yet)
+        format.rs               its native file (not written yet)
+        format.rules.json       the statements about it (not written yet)
     scripts/                  building with the released compiler
-      binaries.mjs            stage the native command and npm platform packages from the launcher table
+      binaries.mjs            stage the native command and npm platform packages from the launcher table (not written yet)
       build.mjs               builds dist
-      command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
-      crates.mjs              release check of the crates in a new project
-      native-command.mjs      the finished command as a crate
-      pattern-reader.mjs      pattern/reader.rs from src/patterns of the shared compiler
+      command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic (not written yet)
+      crates.mjs              release check of the crates in a new project (not written yet)
+      native-command.mjs      the finished command as a crate (not written yet)
+      pattern-reader.mjs      pattern/reader.rs from src/patterns of the shared compiler (not written yet)
       target-sources.mjs      the modules of src, and the functions on text that have no body
       target.mjs              what the build of the shared compiler has to know about this package
-      unicode.mjs             writes unicode.rs from the tables of the shared compiler
+      unicode.mjs             writes unicode.rs from the tables of the shared compiler (not written yet)
     command/
-      build.ts                the build line for an application
-      create.ts               the files of new
-      describe.ts             the answers of the reader as calls of the shared command
-      links.ts                the links of the reader as calls of the backend
-      main.ts                 tsonic-rust: makes the target and runs the shared command
-      manifest.ts             the text of manifest.json
-      settings.ts             the fields of rust in tsonic.json
-      target.ts               the class that implements Target
+      build.ts                the build line for an application (not written yet)
+      create.ts               the files of new (not written yet)
+      describe.ts             the answers of the reader as calls of the shared command (not written yet)
+      links.ts                the links of the reader as calls of the backend (not written yet)
+      main.ts                 tsonic-rust: makes the target and runs the shared command (not written yet)
+      manifest.ts             the text of manifest.json (not written yet)
+      settings.ts             the fields of rust in tsonic.json (not written yet)
+      target.ts               the class that implements Target (not written yet)
     test/                     part 8, section 1
       architecture/
         structure.test.mjs    this list, the imports of section 2, the length of files
         rules.ts              import order, module inventories and structure constraints
       output/
-        output.test.mjs
+        output.test.mjs (not written yet)
       selection/
-        selection.test.mjs
+        selection.test.mjs (not written yet)
       runtime/
-        runtime.test.mjs
+        runtime.test.mjs (not written yet)
       cases/
-        cases.test.mjs
+        cases.test.mjs (not written yet)
       programs/
-        programs.test.mjs
-        memory.test.mjs
+        programs.test.mjs (not written yet)
+        memory.test.mjs (not written yet)
       libraries/
-        libraries.test.mjs
+        libraries.test.mjs (not written yet)
       command/
-        command.test.mjs
-        contract.test.mjs
+        command.test.mjs (not written yet)
+        contract.test.mjs (not written yet)
       self/
-        self.test.mjs
+        self.test.mjs (not written yet)
       cost/
-        cost.test.mjs
+        cost.test.mjs (not written yet)
       kernels/
-        kernels.test.mjs
+        kernels.test.mjs (not written yet)
       support/
-        adapter.mjs           entries and links of the shared tests
+        adapter.mjs           entries and links of the shared tests (not written yet)
         boundary/             native operations of the shared cases
-          boundary.rust.ts    links for the shared driver
-          callbacks.rs        test callbacks
-          operations.rs       native test operations
-          unknown.rs          opaque test values
-        build.mjs             cargo and rustc with limits
-        client.mjs            clients of installed libraries
-        command.mjs           the command, built once
-        emission.mjs          every accepted case with its output
-        handbook.mjs          examples of the handbook
-        heap.rs               the allocator that counts
-        join.mjs              many cases as one crate
-        miri.mjs              runs in Miri
-        patterns.mjs          patterns and what Node finds
-        program.mjs           compiles the sources of a folder
+          boundary.rust.ts    links for the shared driver (not written yet)
+          callbacks.rs        test callbacks (not written yet)
+          operations.rs       native test operations (not written yet)
+          unknown.rs          opaque test values (not written yet)
+        build.mjs             cargo and rustc with limits (not written yet)
+        client.mjs            clients of installed libraries (not written yet)
+        command.mjs           the command, built once (not written yet)
+        emission.mjs          every accepted case with its output (not written yet)
+        handbook.mjs          examples of the handbook (not written yet)
+        heap.rs               the allocator that counts (not written yet)
+        join.mjs              many cases as one crate (not written yet)
+        miri.mjs              runs in Miri (not written yet)
+        patterns.mjs          patterns and what Node finds (not written yet)
+        program.mjs           compiles the sources of a folder (not written yet)
 
 A file is split by its subjects and not at a number of lines. `unicode.rs` is generated and has its data in few long rows.
 
@@ -322,6 +322,17 @@ The folders have one order: tree, runtime, printer, layout, selection, emit, pro
 
 Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says what each module needs. Nothing outside of `async` needs the loop, except the sequence of `text/pattern/matches`.
 
+### Common module names
+
+Keep the interface names `createOptions`, `selectEntry`, `selectExports`,
+`emitProject`, `emitModule`, `printModule` and `startModule` for the same
+responsibilities as the other backends. Rust labels implement jumps in
+`emit/control/jump`. Grouping equal failure lists belongs to
+`emit/releases/handler`. `layout/box` decides recursive indirection.
+The resulting representation is still `Block`. Rust and C# share the
+device module boundaries in part 9. Rust-specific code includes crate
+roots, borrowing, traits, explicit lifetimes and Cargo discovery.
+
 ## 3. What is read from Program
 
 | Question | Answer in Program | Read by |
@@ -332,7 +343,7 @@ Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says w
 | whether an operation can be reached | `reached` | `emit/frame/source` |
 | one number for each body and slot | `BodyList`, `SlotSpace` | `layout/loan` |
 | fields of a class or a record, arms of a union, elements | `classLayout`, `recordLayout`, types | `layout` |
-| which loans, functions and interface values a type contains; types that contain themselves in storage | `TypeContents` | `layout/loan`, `layout/block` |
+| which loans, functions and interface values a type contains; types that contain themselves in storage | `TypeContents` | `layout/loan`, `layout/box` |
 | whether a value can be copied | `copies` | `layout/class`, `emit/values/union` |
 | what a release does; whether it does something or can fail; which releases come back to their type | `cleanup`, `Releasing` | `layout/release`, `emit/releases/release` |
 | when what is released | `exits`, `replaced`, `continuations`, `flags`, `ends` | `emit/releases/release`, `emit/releases/flags`, `emit/control/finalizer` |
@@ -346,7 +357,7 @@ Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says w
 | external operations | `externals` with ids | `selection/links` |
 | what an export needs | `Reach` | `selection/modules` |
 | in which exported functions a task can be started | `Callers` | `selection/exports` |
-| the function that starts the program, the functions for callers outside | `main`, `entries` | `selection/exports`, `project/root` |
+| the function that starts the program, the functions for callers outside | `main`, `entries` | `selection/exports`, `project/start` |
 | constants of a module and their names, every constant value | `moduleConstants`, `constants` | `selection/names`, `emit/values/constant` |
 | places in the source | `site`, `position` | `selection/links`, `selection/native`, `emit/frame/link` |
 

@@ -11,7 +11,7 @@ The body is an `async fn` of Rust. Rust cuts it into states, keeps what lives ac
 | `emit/control/suspend` | `Start`, `Await`, `Yield`, `Advance`, `Background` | the body |
 | `emit/routine` | whether a function is `async`, and the form of a generator | |
 | `emit/slots/incoming` | the inputs of a function that waits | |
-| `emit/control/finalizer`, `emit/control/handler` | the mark of a close at handlers and finalizers | |
+| `emit/control/finalizer`, `emit/releases/handler` | the mark of a close at handlers and finalizers | |
 | `layout/size` | which inputs go down as an address | |
 | `@program/targets/frames` of the shared compiler | which calls close a circle of async functions | |
 | `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
