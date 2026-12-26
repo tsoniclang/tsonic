@@ -186,6 +186,18 @@ A checked read requires one comparison and one read. Keep the Core `Bound`
 at its original point. Access the proven element directly without another
 test, zero-filled temporary or pointer to such a temporary.
 
+The groups are basics, text growth, lists, operations and waits. Keep a
+matching `Hand.cs` next to each `main.ts`. Select the generated probe by
+its source line. Fail if the binding is missing or ambiguous. The driver
+compiles both sides into one Release application with tiering disabled.
+It first compares results, warms both methods, then alternates order in
+11 pairs and prints repeat count, raw ticks and median of paired ratios.
+List spread measurements include setup and consumption on both sides.
+Treat them as whole operations. Inspect the spread itself separately
+before drawing conclusions about bandwidth. The fixture for ordinal
+comparison uses ASCII and float spelling uses an ordinary finite decimal.
+Do not count an uncompiled program or disagreement as a timing pass.
+
 ## Bootstrap during construction
 
 `npm run check` assembles the command with the shared portable inputs and

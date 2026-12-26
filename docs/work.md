@@ -43,7 +43,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 5 | Interface payloads with release actions, consuming receivers, returned interface loans, slice deliveries and implicit iteration | 5 |
 | 5 | Shared and mutex payloads beyond scalars and text, including failing destruction | 5 |
 
-The first test round covers closed cases in slices 1–5. Its gate is all
+The first test round includes the paired cost suite in part 8 and covers closed cases in slices 1–5. Report an unfinished cost case as blocked, with the compiler diagnostic. Its gate is all
 items due by slice 5. Native providers, platform exports and suspension
 are tested with their owning later slices. Small inline array placement
 is a performance choice subject to measurements after semantic coverage.

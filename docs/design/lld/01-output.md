@@ -337,7 +337,24 @@ this list against the checkout in both directions.
         command.test.mjs
         contract.test.mjs (not written yet)
       cost/
-        cost.test.mjs (not written yet)
+        Measure.cs
+        cases.mjs
+        cost.test.mjs
+        basics/
+          main.ts
+          Hand.cs
+        growth/
+          main.ts
+          Hand.cs
+        lists/
+          main.ts
+          Hand.cs
+        operations/
+          main.ts
+          Hand.cs
+        waits/
+          main.ts
+          Hand.cs
       kernels/
         kernels.test.mjs (not written yet)
       libraries/
