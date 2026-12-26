@@ -14,7 +14,8 @@ Both types implement `Plain` and `ImplicitlyCopyable`.
 The ordinary rules for a fixed array of that length apply. Constructors
 accept a fixed array of N values or a single value to repeat. The vector
 owns its values. A later write to the input has no effect. `count()`
-returns N. `get(i)` has the index check of an array. `lanes()` returns
+returns N. `get(i)` checks the index in Tsonic and reads one lane. An
+invalid index raises the ordinary array fault. `lanes()` returns
 an independent fixed array of all N values.
 
 `Mask<N>` takes N bytes. `get(i)` is true for any nonzero byte. `bytes()`
