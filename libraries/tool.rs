@@ -443,18 +443,20 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
     result(format!("{id}#{key}"), &files.paths(), &contents, [string(&pkg["name"])?, string(&pkg["version"])?, &checksum])
 }
 
+fn rustc() -> String {
+    env::var("RUSTC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "rustc".into())
+}
+
 enum Standard {
     Json(PathBuf),
     Sources { root: PathBuf, library: PathBuf },
 }
 
-fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked<Standard> {
+fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str, command: &str) -> Checked<Standard> {
     let host = property(compiler, "host: ")?;
     let release = property(compiler, "release: ")?;
-    let mut roots = Vec::new();
-    if let Some(bin) = env::var_os("RUSTDOC") {
-        if let Some(root) = fs::canonicalize(bin)?.ancestors().nth(2) { roots.push(root.to_owned()); }
-    }
+    let active = PathBuf::from(run(folder, command, &["--print", "sysroot"], false)?.trim_end());
+    let mut roots = vec![active.clone()];
     let home = env::var_os("RUSTUP_HOME").map(PathBuf::from)
         .or_else(|| env::home_dir().map(|home| home.join(".rustup")));
     if let Some(home) = home {
@@ -463,8 +465,11 @@ fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked
     let mut target = None;
     let mut source = None;
     for root in roots {
-        let exe = root.join("bin/rustdoc");
-        if !exe.exists() || run(folder, path(&exe)?, &["-vV"], false)? != compiler { continue; }
+        let exe = root.join("bin/rustc");
+        if root != active && (!exe.exists() || run(folder, path(&exe)?, &["-vV"], false)? != compiler) { continue; }
+        let doc = root.join("bin/rustdoc");
+        if !doc.exists() || run(folder, path(&doc)?, &["-vV"], false)?
+            .replacen("rustdoc ", "rustc ", 1).replace("binary: rustdoc\n", "binary: rustc\n") != compiler { continue; }
         let file = root.join(format!("share/doc/rust/json/{name}.json"));
         if host == triple && file.exists() { return Ok(Standard::Json(file)); }
         let library = root.join("lib/rustlib/src/rust/library");
@@ -475,7 +480,7 @@ fn toolchain(folder: &Path, compiler: &str, name: &str, triple: &str) -> Checked
         }
     }
     if source.is_some() { return Err(format!("Missing Rust target libraries for {triple}").into()); }
-    Err(format!("Reading {name} needs matching rust-src or host rust-docs-json. For rustup run rustup component add rust-src").into())
+    Err(format!("Reading {name} needs matching rust-src or host rust-docs-json. Install the sources of this compiler (rust-src, with rustup run rustup component add rust-src)").into())
 }
 
 fn standard_inputs(root: &Path, library: &Path, compiler: &str, triple: &str, name: &str) -> Checked<(Sources, String)> {
@@ -493,7 +498,7 @@ fn standard_inputs(root: &Path, library: &Path, compiler: &str, triple: &str, na
 
 fn standard(folder: &Path, name: &str, compiler: &str, triple: &str) -> Checked<Rows> {
     let release = property(compiler, "release: ")?;
-    let (root, library) = match toolchain(folder, compiler, name, triple)? {
+    let (root, library) = match toolchain(folder, compiler, name, triple, &rustc())? {
         Standard::Sources { root, library } => (root, library),
         Standard::Json(file) => {
             let data = fs::read_to_string(&file)?;
@@ -528,7 +533,8 @@ pub fn documentation(folder: &str, alias: &str) -> Rows {
     let builtin = matches!(alias, "std" | "alloc" | "core");
     let read = || -> Checked<Rows> {
         let root = fs::canonicalize(folder)?;
-        let compiler = run(&root, "rustdoc", &["-vV"], false)?;
+        let tool = if builtin { rustc() } else { "rustdoc".to_owned() };
+        let compiler = run(&root, &tool, &["-vV"], false)?;
         let triple = target(&compiler)?;
         if builtin { standard(&root, alias, &compiler, &triple) }
         else { inspect(&root, alias, &compiler, &triple) }
@@ -569,5 +575,25 @@ mod tests {
         second.directory(root.path()).unwrap();
         assert!(second.uncertain);
         assert_ne!(first.entries, second.entries);
+    }
+
+    #[test]
+    fn standalone_compiler_names_its_own_installation() -> Checked<()> {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let project = tempfile::tempdir()?;
+        let dir = project.path();
+        let root = dir.join("standalone");
+        fs::create_dir_all(root.join("bin"))?;
+        fs::create_dir_all(dir.join("lib/rustlib/test-host/lib"))?;
+        fs::create_dir_all(dir.join("lib/rustlib/src/rust/library/core/src"))?;
+        fs::write(dir.join("lib/rustlib/src/rust/library/core/src/lib.rs"), "")?;
+        symlink(dir.join("lib"), root.join("lib"))?;
+        let cmd = root.join("bin/rustc");
+        fs::write(&cmd, "#!/bin/sh\nif [ \"$1\" = -vV ]; then echo 'host: test-host\nrelease: test'; else echo \"$PWD/standalone\"; fi\n")?;
+        fs::set_permissions(&cmd, fs::Permissions::from_mode(0o755))?;
+        symlink(&cmd, root.join("bin/rustdoc"))?;
+        let report = run(dir, path(&cmd)?, &["-vV"], false)?;
+        assert!(matches!(toolchain(dir, &report, "core", "test-host", path(&cmd)?)?, Standard::Sources { .. }));
+        Ok(())
     }
 }

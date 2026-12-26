@@ -220,13 +220,17 @@ function toolchain(folder, compiler, name, target) {
     const host = /^host: (.+)$/m.exec(compiler)[1];
     const release = /^release: (.+)$/m.exec(compiler)[1];
     const home = join(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"), "toolchains");
-    const candidates = [join(home, release + "-" + host), join(home, "stable-" + host)];
-    if (process.env.RUSTDOC) candidates.unshift(dirname(dirname(realpathSync(process.env.RUSTDOC))));
+    const rustc = process.env.RUSTC || "rustc";
+    const active = run(folder, rustc, ["--print", "sysroot"]).trimEnd();
+    const candidates = new Set([active, join(home, release + "-" + host), join(home, "stable-" + host)]);
     // Identical compiler builds may have different optional components.
     let root, source;
     for (const path of candidates) {
-        const exe = join(path, "bin/rustdoc");
-        if (!existsSync(exe) || run(folder, exe, ["-vV"]) !== compiler) continue;
+        const exe = path === active ? rustc : join(path, "bin/rustc");
+        if (path !== active && (!existsSync(exe) || run(folder, exe, ["-vV"]) !== compiler)) continue;
+        const doc = join(path, "bin/rustdoc");
+        if (!existsSync(doc) || run(folder, doc, ["-vV"]).replace(/^rustdoc /, "rustc ")
+            .replace(/^binary: rustdoc$/m, "binary: rustc") !== compiler) continue;
         const file = join(path, "share/doc/rust/json", name + ".json");
         if (target === host && existsSync(file)) return { file };
         if (existsSync(join(path, "lib/rustlib", target, "lib"))) root ??= path;
@@ -235,7 +239,7 @@ function toolchain(folder, compiler, name, target) {
         if (root && source) return { root, source };
     }
     if (source) throw Error("Missing Rust target libraries for " + target);
-    throw Error("Reading " + name + " needs matching rust-src or host rust-docs-json. For rustup run rustup component add rust-src");
+    throw Error("Reading " + name + " needs matching rust-src or host rust-docs-json. Install the sources of this compiler (rust-src, with rustup run rustup component add rust-src)");
 }
 
 function standardInputs(source, root, target, compiler, name) {
@@ -295,7 +299,7 @@ function flatten(data) {
 export function documentation(folder, alias) {
     const read = ["std", "alloc", "core"].includes(alias) ? standard : inspect;
     try {
-        const compiler = run(folder, "rustdoc", ["-vV"]);
+        const compiler = run(folder, read === standard ? (process.env.RUSTC || "rustc") : "rustdoc", ["-vV"]);
         const target = process.env.CARGO_BUILD_TARGET ?? /^host: (.+)$/m.exec(compiler)?.[1];
         if (!target || !/^[a-zA-Z0-9_.-]+$/.test(target)) throw Error("Expected a Rust target triple");
         const doc = read(realpathSync(folder), alias, compiler, target);

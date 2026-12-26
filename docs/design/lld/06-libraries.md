@@ -482,7 +482,11 @@ takes the requested item names and closes over their type dependencies.
 
 ### Installed standard library
 
-Use the selected compiler's sysroot for precompiled metadata. The source
+Run `$RUSTC -vV` and `$RUSTC --print sysroot` in the project folder,
+using `rustc` by default. Inspect that installation first, including
+standalone toolchains. Then try the versioned and stable Rustup roots.
+Use the selected compiler's sysroot for precompiled metadata when present.
+A rustdoc executable override does not select a compiler installation. The source
 component can be in another installed toolchain directory only if the
 complete rustdoc version report matches. Match the target triple as
 well. Inspect a source component with the same target architecture,

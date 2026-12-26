@@ -370,13 +370,14 @@ test("standard imports require matching sources and target libraries", () => {
     const bin = join(bare, "bin");
     const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
     const env = { ...process.env, PATH: bin + ":" + process.env.PATH, RUSTUP_HOME: folder,
-        RUSTDOC: join(bin, "rustdoc"), CARGO_BUILD_TARGET: "test-host" };
+        RUSTC: join(bin, "rustc"), CARGO_BUILD_TARGET: "test-host" };
     const read = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
         'import { documentation } from ' + JSON.stringify(tool) + ';console.log(JSON.stringify(documentation(".", "core")));'
     ], { cwd: folder, env, encoding: "utf8" }));
     const version = '#!/bin/sh\nif [ "$1" = -vV ]; then echo "release: 1.98.1"; echo "host: test-host"; exit 0; fi\n';
     mkdirSync(bin, { recursive: true });
-    writeFileSync(env.RUSTDOC, version + "exit 1\n", { mode: 0o755 });
+    writeFileSync(env.RUSTC, version + 'echo "$PWD/bare"\n', { mode: 0o755 });
+    writeFileSync(join(bin, "rustdoc"), version + "exit 1\n", { mode: 0o755 });
     const [error] = read();
     assert.match(error, /Reading core needs matching rust-src.*rustup component add rust-src/);
     assert.doesNotMatch(error, /cargo fetch/);
@@ -385,9 +386,16 @@ test("standard imports require matching sources and target libraries", () => {
 
     mkdirSync(join(installed, "bin"));
     writeFileSync(join(source, "lib.rs"), "");
+    symlinkSync(env.RUSTC, join(installed, "bin/rustc"));
     writeFileSync(join(installed, "bin/rustdoc"), version +
         'for out do :; done\necho "{}" > "$out/core.json"\n', { mode: 0o755 });
     assert.match(read()[0], /Missing Rust target libraries/);
     mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
+    assert.equal(read()[0], "");
+    const standalone = join(folder, "standalone");
+    mkdirSync(standalone);
+    for (const item of ["bin", "lib"]) symlinkSync(join(installed, item), join(standalone, item), "dir");
+    env.RUSTUP_HOME = join(folder, "empty");
+    writeFileSync(env.RUSTC, version + 'echo "$PWD/standalone"\n');
     assert.equal(read()[0], "");
 });
