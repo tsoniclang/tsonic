@@ -25,14 +25,12 @@ export class Attributes {
 
     index(parent: uint32, name: string): uint32 { return this.records.get(`${parent}:${name}`) ?? 0; }
     has(parent: uint32, name: string): boolean { return this.records.has(`${parent}:${name}`); }
-    nullable(doc: Document, parent: uint32, context: boolean): uint32 {
-        const name = context ? "NullableContextAttribute" : "NullableAttribute";
-        const index = this.records.get(`${parent}:System.Runtime.CompilerServices.${name}`);
+    context(doc: Document, parent: uint32): uint32 {
+        const index = this.records.get(`${parent}:System.Runtime.CompilerServices.NullableContextAttribute`);
         if (index === null) { return 3; }
-        let blob = doc.blob(index);
-        if (blob.take() !== 1 || blob.take() !== 0) { return 3; }
-        if (blob.end - blob.at > 6) { blob.at += 4; }
-        return blob.take();
+        let flags = new Nulls(3);
+        flags.read(doc, index);
+        return flags.next();
     }
 }
 
@@ -59,5 +57,48 @@ export class Usage {
             else if (name !== "Inherited") { throw new Error("Unknown attribute usage option"); }
         }
         if (cursor.at !== cursor.end) { throw new Error("Trailing attribute usage"); }
+    }
+}
+
+// NullableAttribute uses either one byte for the whole signature or a
+// preorder vector. Non-generic value types occupy no position in it.
+export class Nulls {
+    private values: uint32[];
+    private at: uint32;
+    private fallback: uint32;
+
+    constructor(context: uint32) {
+        this.values = [];
+        this.at = 0;
+        this.fallback = context;
+    }
+
+    read(this: mut<Nulls>, doc: Document, index: uint32): void {
+        if (index === 0) { return; }
+        let blob = doc.blob(index);
+        if (blob.take() !== 1 || blob.take() !== 0) { throw new Error("Invalid nullable attribute"); }
+        if (blob.end - blob.at === 3) {
+            this.fallback = blob.take();
+            if (this.fallback > 2) { throw new Error("Invalid nullability"); }
+        } else {
+            if (blob.end - blob.at < 6) { throw new Error("Short nullable attribute"); }
+            const count = blob.bytes.long(blob.at);
+            blob.at += 4;
+            if (blob.end - blob.at !== count + 2) { throw new Error("Invalid nullable vector"); }
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const value = blob.take();
+                if (value > 2) { throw new Error("Invalid nullability"); }
+                this.values.add(value);
+            }
+        }
+        if (blob.take() !== 0 || blob.take() !== 0) { throw new Error("Unexpected nullable options"); }
+    }
+
+    next(this: mut<Nulls>): uint32 {
+        if (this.values.count === 0) { return this.fallback; }
+        if (this.at >= this.values.count) { throw new Error("Missing nested nullability"); }
+        const tag = this.values[this.at];
+        this.at += 1;
+        return tag;
     }
 }

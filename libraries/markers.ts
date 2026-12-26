@@ -91,6 +91,7 @@ export class Marker {
     describe(name: string): Item {
         let item = new Item(new Link(this.assembly, this.owner, ".ctor", this.constructorRow));
         item.id = this.id;
+        item.link.sites = this.sites;
         item.name = name;
         let args: string[] = [];
         for (let i: uint32 = 0; i < this.parameters.count; i += 1) {

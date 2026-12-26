@@ -1,10 +1,11 @@
+import { Nulls } from "./metadata/attributes";
 import { iteration } from "./iteration";
 import { valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Document } from "./document";
 import { Signature, Type, fieldType } from "./metadata/signatures";
 import { Item, Fact, Link } from "./links";
-import { project, scalar } from "./forms";
+import { project, scalar, annotated } from "./forms";
 import { operation } from "./guarantees";
 import { callback } from "./callbacks";
 
@@ -16,15 +17,15 @@ function parameter(doc: Document, method: uint32, slot: uint32): uint32 {
     return 0;
 }
 
-function nullable(source: Assembly, method: uint32, row: uint32): uint32 {
-    if (row !== 0) {
-        const value = source.attrs.nullable(source.doc, row * 32 + 4, false);
-        if (value !== 3) { return value; }
-    }
-    const local = source.attrs.nullable(source.doc, method * 32, true);
-    if (local !== 3) { return local; }
+function annotations(source: Assembly, method: uint32, parameterRow: uint32): Nulls {
     const owner = source.members.parents.get(method) ?? 0;
-    return source.attrs.nullable(source.doc, owner * 32 + 3, true);
+    let context = source.attrs.context(source.doc, method * 32);
+    if (context === 3) { context = source.attrs.context(source.doc, owner * 32 + 3); }
+    let flags = new Nulls(context);
+    if (parameterRow !== 0) {
+        flags.read(source.doc, source.attrs.index(parameterRow * 32 + 4, "System.Runtime.CompilerServices.NullableAttribute"));
+    }
+    return move(flags);
 }
 
 export function optional(source: Assembly, method: uint32, count: uint32): uint32 {
@@ -57,10 +58,8 @@ class Parameters {
         const output = type.reference && (flags & 2) !== 0 && (flags & 1) === 0;
         const name = row === 0 ? `arg${index}` : source.doc.text(8, row, 2);
         references(item.link, type);
-        let form = project(type, false, nullable(source, method, row));
-        if (output && form.reference && nullable(source, method, row) !== 1 && !form.text.contains(" | null")) {
-            form.text += " | null";
-        }
+        let flagsOfType = annotations(source, method, row);
+        const form = annotated(type, output, flagsOfType, false);
         if (type.reference || form.conversion === "span" || type.name.endsWith("Ptr")) { this.risky = true; }
         if (output) {
             if (name.isEmpty || name === "returned") { throw new Error("Ambiguous out name"); }
@@ -101,7 +100,8 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     const row = parameter(source.doc, method, 0);
     if (callback(sig.result)) { throw new Error("Unknown callback result lifetime"); }
     references(item.link, sig.result);
-    const result = project(sig.result, true, nullable(source, method, row));
+    let flags = annotations(source, method, row);
+    const result = annotated(sig.result, true, flags, true);
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
     item.id += `:${item.link.signature}:${defaults}`;
     item.link.result = result.conversion;
@@ -117,12 +117,15 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         item.link.result = "sequence:MoveNext:Current:Dispose";
     }
     const prefix = item.link.instance ? "" : "static ";
-    if (name.startsWith("get_") || name.startsWith("set_")) {
-        item.name = name.replaceAll("get_", "").replaceAll("set_", "");
+    if ((source.doc.get(6, method, 2) & 2048) !== 0 && (name.startsWith("get_") || name.startsWith("set_"))) {
+        const prefixOfMember = name.startsWith("get_") ? "get_" : "set_";
+        const segments = name.split(prefixOfMember);
+        item.name = segments[1];
+        for (let k: uint32 = 2; k < segments.count; k += 1) { item.name += prefixOfMember + segments[k]; }
         if (item.name === "Item") { item.name = name.startsWith("get_") ? "get" : "set"; }
     }
     const declaring = source.members.parents.get(method) ?? 0;
-    if (item.link.instance && valueType(source.doc, declaring) && !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")) {
+    if (item.link.instance && !source.attrs.has(declaring * 32 + 3, "System.Runtime.CompilerServices.IsReadOnlyAttribute") && valueType(source.doc, declaring) && !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")) {
         throw new Error("Mutable struct receiver needs a closed exclusive adapter");
     }
     const args = generic + "(" + params.text.join(", ") + ")";
@@ -202,7 +205,10 @@ export function fieldItem(source: Assembly, owner: string, row: uint32): Item {
     item.link.instance = (flags & 16) === 0;
     item.link.signature = "field:" + type.native();
     item.id += ":" + item.link.signature;
-    const form = project(type, true, source.attrs.nullable(doc, row * 32 + 1, false));
+    const parent = source.members.names.get(owner) ?? 0;
+    let flagsOfType = new Nulls(source.attrs.context(doc, parent * 32 + 3));
+    flagsOfType.read(doc, source.attrs.index(row * 32 + 1, "System.Runtime.CompilerServices.NullableAttribute"));
+    const form = annotated(type, true, flagsOfType, true);
     item.link.result = form.conversion;
     references(item.link, type);
     item.key = (item.link.instance ? "" : "static ") + name + "()";

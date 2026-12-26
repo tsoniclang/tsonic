@@ -90,7 +90,7 @@ export function main(): void {
         throw new Error("wrong usage");
     }
     const description = columns[0].describe("Column");
-    if (description.facts.count < 4) { throw new Error("named arguments"); }
+    if (description.link.sites !== 384 || description.facts.count < 4) { throw new Error("named arguments"); }
     let native = new Native();
     const link = native.bind("app", "text/render", "src/text/render.cs", "width");
     if (link.owner !== "text_render") { throw new Error("supplier"); }

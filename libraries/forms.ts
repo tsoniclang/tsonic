@@ -1,3 +1,4 @@
+import { Nulls } from "./metadata/attributes";
 import { Type } from "./metadata/signatures";
 import { simple } from "./identity";
 
@@ -24,15 +25,24 @@ export class Form {
 }
 
 export function project(type: Type, output: boolean, nullable: uint32): Form {
-    let value = plain(type, output);
+    let flags = new Nulls(nullable);
+    return annotated(type, output, flags, true);
+}
+
+export function annotated(type: Type, output: boolean, flags: mut<Nulls>, returned: boolean): Form {
+    const basic = scalar(type.name);
+    const skip = type.name === "System.Nullable\u00601" || type.value && type.args.count === 0 ||
+        !basic.isEmpty && basic !== "string" && basic !== "Unknown";
+    const nullable: uint32 = skip ? 0 : flags.next();
+    let value = plain(type, output, flags);
     if (value.reference && (nullable === 2 || output && nullable !== 1)) { value.text += " | null"; }
-    if (type.reference && output && (value.reference || scalar(type.name).isEmpty)) {
+    if (returned && type.reference && output && (value.reference || basic.isEmpty) && basic !== "string") {
         throw new Error("No stable origin for a returned reference");
     }
     return move(value);
 }
 
-function plain(type: Type, output: boolean): Form {
+function plain(type: Type, output: boolean, flags: mut<Nulls>): Form {
     const name = type.name;
     const basic = scalar(name);
     if (!basic.isEmpty) {
@@ -43,7 +53,7 @@ function plain(type: Type, output: boolean): Form {
     let args: string[] = [];
     let conversions: string[] = [];
     for (const arg of type.args) {
-        const part = project(arg, output, 3);
+        const part = annotated(arg, output, flags, false);
         args.add(part.text);
         conversions.add(part.conversion);
     }

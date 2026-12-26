@@ -1,14 +1,13 @@
 import { Marker, constructors } from "./markers";
 import { Assemblies, Assembly } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
-import { Item } from "./links";
+import { Item, Link } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember } from "./homes";
 import { base } from "./interfaces";
 import { fieldItem } from "./signatures";
 import { simple } from "./identity";
-import { Link } from "./links";
 import { locate, resolve } from "./find";
 
 export class Library {
@@ -38,6 +37,13 @@ export class Library {
     include(this: mut<Library>, source: Assembly, path: string, names: string[], owner: string): void {
         const row = source.members.names.get(path);
         if (row === null) { throw new Error("Missing " + path); }
+        if (source.attrs.has(row * 32 + 3, "System.Runtime.CompilerServices.IsByRefLikeAttribute")) {
+            throw new Error("A byref-like type needs a scoped conversion");
+        }
+        const parentId = source.doc.get(2, row, 3);
+        if ((parentId & 3) === 2) {
+            this.omissions.add(new Omission(owner + "::asBase", owner, "asBase", "Constructed base requires substitution"));
+        }
         this.files.add(source.path);
         this.content += source.content;
         const inherited = owner !== source.id + "::" + path;
@@ -90,7 +96,39 @@ export class Library {
             if (row !== null) { this.omissions.add(move(row)); }
         }
     }
+    private dependency(set: Assemblies, path: string): uint32 {
+        const index = locate(set, path);
+        if (index === null) { throw new Error("Missing referenced type " + path); }
+        const source: borrow<Assembly> = set.rows[index];
+        const row = source.members.names.get(path) ?? 0;
+        if (base(source.doc, row) === "System.MulticastDelegate") {
+            throw new Error("Callback lifetime and thread are not established for " + path);
+        }
+        if (source.attrs.has(row * 32 + 3, "System.Runtime.CompilerServices.IsByRefLikeAttribute")) {
+            throw new Error("A byref-like type needs a scoped conversion " + path);
+        }
+        return index;
+    }
+
     close(this: mut<Library>, set: Assemblies): void {
+        let keep: Item[] = [];
+        while (this.items.count > 0) {
+            let item = this.items.pop();
+            if (item === null) { break; }
+            try {
+                for (const path of item.link.references) {
+                    if (path !== "Array") { this.dependency(set, path); }
+                }
+            } catch (error) {
+                this.omissions.add(new Omission(item.id, item.owner, item.name, error.message));
+                continue;
+            }
+            keep.add(move(item));
+        }
+        while (keep.count > 0) {
+            let item = keep.pop();
+            if (item !== null) { this.items.add(move(item)); }
+        }
         for (let i: uint32 = 0; i < this.items.count; i += 1) {
             for (const path of this.items[i].link.references) {
                 if (this.known.has(path)) { continue; }
@@ -101,8 +139,7 @@ export class Library {
                     this.references.add(arrayMember("toList", "toList(): T[];"));
                     this.references.add(arrayMember("length", "length(): int32;"));
                 } else {
-                    const index = locate(set, path);
-                    if (index === null) { throw new Error("Missing referenced type " + path); }
+                    const index = this.dependency(set, path);
                     this.references.add(head(set.rows[index], path));
                     this.files.add(set.rows[index].path);
                     this.content += set.rows[index].content;
@@ -171,7 +208,15 @@ export class Reader {
             } catch (error) { lib.omissions.add(new Omission(requested, "", name, error.message)); }
         }
         try { lib.close(this.assemblies); } catch (error) { lib.error = error.message; }
-        if (lib.items.count === 0) { lib.error = "No selected types in " + space; }
+        if (lib.items.count === 0) {
+            let present = false;
+            for (const source of this.assemblies.rows) {
+                for (const path of source.members.paths) {
+                    if (path.startsWith(space + ".")) { present = true; }
+                }
+            }
+            if (!present) { lib.error = "Missing namespace " + space; }
+        }
         return move(lib);
     }
 }
