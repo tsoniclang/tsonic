@@ -1,8 +1,9 @@
 namespace Tsonic.Generated;
 
 // An empty owner is the representation after transfer and before construction.
-internal unsafe struct Owner
+internal unsafe partial struct Owner
 {
+    static partial void Forget(nint address);
     private void* pointer;
 
     internal static Owner Create<T>(uint alignment = 1) where T : unmanaged => new Owner { pointer = Allocation.Object((nuint)sizeof(T), alignment) };
@@ -36,6 +37,7 @@ internal unsafe struct Owner
     {
         void* previous = pointer;
         pointer = null;
+        Forget((nint)previous);
         Allocation.FreeObject(previous);
     }
 

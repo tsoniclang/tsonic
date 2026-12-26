@@ -5,6 +5,7 @@ import type { Type } from "./type.js";
 export class Transport implements ImplicitlyCopyable {
     readonly type: Type;
     readonly scalar: Type;
+    handleId: uint32 | null;
     product: uint32 | null;
     taskPart: Type | null;
     readonly armIndex: uint32;
@@ -20,6 +21,7 @@ export class Transport implements ImplicitlyCopyable {
     constructor(type: Type, scalar: Type, armIndex: uint32, native: string) {
         this.type = type;
         this.scalar = scalar;
+        this.handleId = null;
         this.product = null;
         this.taskPart = null;
         this.armIndex = armIndex;

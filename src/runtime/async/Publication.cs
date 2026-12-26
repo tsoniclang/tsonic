@@ -6,7 +6,7 @@ namespace Tsonic.Generated;
 internal partial struct Job<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
     // Only the owner loop accesses the native result. A host sees the converted value.
-    internal Task<TResult> Publish<TResult>(Func<T, TResult> convert)
+    internal Task<TResult> Publish<TResult>(Func<T, TResult> convert, bool transfer = false)
     {
         var flow = Detach();
         var promise = new TaskCompletionSource<TResult>();
@@ -19,7 +19,8 @@ internal partial struct Job<T, Policy> where T : unmanaged where Policy : struct
                 T value = flow.Read();
                 TResult result;
                 try { result = convert(value); }
-                finally { Policy.End(ref value); }
+                catch { Policy.End(ref value); throw; }
+                if (!transfer) Policy.End(ref value);
                 promise.SetResult(result);
             }
             catch (Exception error) { promise.SetException(error); }

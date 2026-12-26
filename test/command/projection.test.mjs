@@ -30,6 +30,7 @@ function run(cwd, caller) {
     const owner = manifest.exports[0].type;
     writeFileSync(join(cwd,"Probe.cs"), `using System;
 using Api = ${owner};
+${manifest.host ? "using CallerHost = " + manifest.host + ";" : ""}
 ${caller}`);
     const report = execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],
         {cwd, timeout:90000, encoding:"utf8"});
@@ -122,4 +123,73 @@ export function box(x:Box):int32 { return x.n; }`);
         if (more) assert.equal(record.name, prior);
         prior = record.name;
     }
+});
+
+test("reference handles preserve identity across transfer and release once", () => {
+    const cwd = library(["create","read","same","consume","write"], `
+@reference class Ticket {
+    n:int32;
+    constructor(n:int32){this.n=n;}
+}
+export function create(n:int32):Ticket { return new Ticket(n); }
+export function read(value:Ticket):int32 { return value.n; }
+export function same(value:owned<Ticket>):Ticket { return move(value); }
+export function consume(value:owned<Ticket>):int32 { return value.n; }
+export function write(value:mut<Ticket>):void { value.n=13; }`);
+    run(cwd,`class Probe {
+    static void Main() {
+        var x = Api.create(9);
+        if (!x.GetType().IsSealed || Api.read(x) != 9) throw new Exception("read");
+        if (!ReferenceEquals(x,Api.same(x))) throw new Exception("identity");
+        var y = x;
+        Api.write(ref y);
+        if (!ReferenceEquals(x,y) || Api.consume(x) != 13) throw new Exception("update");
+        try { Api.read(x); throw new Exception("transfer"); } catch (ObjectDisposedException) {}
+        x.Dispose();
+        var z = Api.create(11);
+        if (ReferenceEquals(z,x)) throw new Exception("reuse");
+        z.Dispose();
+        z.Dispose();
+        try { Api.read(z); throw new Exception("dispose"); } catch (ObjectDisposedException) {}
+    }
+}`);
+});
+
+test("async reference results transfer their cleanup obligation to the caller", () => {
+    const cwd = library(["open","read"], `import { mark } from "./Counter";
+class Payload {
+    n:int32;
+    constructor(n:int32){ this.n=n; }
+    @drop end(this:mut<Payload>):void { mark(); }
+}
+@reference class Resource {
+    payload:Payload;
+    constructor(n:int32){ this.payload=new Payload(n); }
+}
+export async function open(n:int32):Task<Resource> { return new Resource(n); }
+export function read(x:Resource):int32 { return x.payload.n; }`);
+    writeFileSync(join(cwd,"package.json"),JSON.stringify({name:"probe"}));
+    writeFileSync(join(cwd,"src/Counter.ts"),"export declare function mark():void;");
+    writeFileSync(join(cwd,"src/Counter.rules.json"),JSON.stringify({
+        mark:{thread:"any",requires:"nothing",fails:false,inputs:[]}
+    }));
+    writeFileSync(join(cwd,"src/Counter.cs"),
+        "namespace probe; public static class Counter { public static int Calls; public static void mark() => ++Calls; }");
+    run(cwd,`class Probe {
+    static void Main() => CallerHost.Run(async () => {
+        var x = await Api.open(17);
+        if (Api.read(x) != 17) throw new Exception("lost owner");
+        if (probe.Counter.Calls != 0) throw new Exception("early cleanup");
+        x.Dispose();
+        x.Dispose();
+        if (probe.Counter.Calls != 1) throw new Exception("cleanup count");
+    });
+}`);
+});
+
+test("mutable updates before a suspension need a synchronous CLR entry", () => {
+    const cwd = library(["update"], `
+async function pause():Task<void> {}
+export async function update(x:mut<int32>):Task<void> { x=31; await pause(); }`);
+    assert.match(command(cwd,"build",1),/CSHARP_EXPORT.*x.*CLR ref cannot survive suspension/);
 });

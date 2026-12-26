@@ -11,6 +11,7 @@ import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
+import { kindShared, kindWeak, kindAtomic, kindMutex, kindPosition, kindMatch, kindRegExp, kindAbsence, kindInterface, kindSequence, kindAsyncSequence } from "@types/domains/domains";
 import { kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
@@ -101,11 +102,11 @@ function publication(shapes: Shapes, entry: Entry, names: Names): Publication | 
     const read = sig.content.read();
     let forms = new Forms(`${module} ${entry.name} result`, at, names);
     if (sig.receiver || sig.content.mutable()) {
-        return forms.error(program, sig.result, "The CLR caller cannot keep this loan. Return an owned value.");
+        return forms.error(program, sig.result, "A mutable result or implicit receiver cannot escape to a CLR caller. Return an owned value and pass the receiver explicitly.");
     }
     const waits = program.types.kind(sig.result).same(kindTask);
     const payload = waits ? program.types.argument(sig.result, 0) : sig.result;
-    const result = forms.select(shapes, payload);
+    const result = forms.boundary(shapes, payload);
     if (result === null) return forms.error(program, payload, "Return a value with a public CLR representation.");
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
     if (!identifier(entry.name) || entry.name.startsWith("Encoded_")) {
@@ -127,7 +128,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names): Publication | 
         forms.at = name === null ? at : siteOf(program, name.origin);
         const slice = program.types.kind(input.type).same(kindSlice);
         let field = slice ? forms.slice(shapes, input.type, input.content.mutable(), !waits) :
-            hostInput(program, input.type, input.content) ?? forms.select(shapes, input.type);
+            hostInput(program, input.type, input.content) ?? forms.boundary(shapes, input.type);
         if (field === null || field.native === "void" || field.exportOnly) {
             return forms.error(program, input.type, "Pass an owned value with a public CLR representation.");
         }
@@ -195,13 +196,20 @@ class Forms {
         return new Refusal("CSHARP_EXPORT", `${this.path} (${textOfType(program, id)}). ${message}`, this.at);
     }
 
+    boundary(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
+        if (!shapes.program.rows.shared(id)) return this.select(shapes, id);
+        const description = this.names.describe(shapes.program, id, true);
+        const type = aggregateType(shapes, id);
+        let slot = new Transport(type, type, 0, description.name);
+        slot.handleId = id.position;
+        this.types.add(move(description));
+        return slot;
+    }
+
     select(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
         const slot = this.project(shapes, id);
         if (slot === null && this.issue === null) {
-            const callable = shapes.program.types.kind(id).same(kindCallable);
-            const why = callable ? "A returned or retained function has no CLR ownership contract. Pass an immediate delegate instead." :
-                "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";
-            this.issue = this.error(shapes.program, id, why);
+            this.issue = this.error(shapes.program, id, remedy(shapes.program, id));
         }
         return slot;
     }
@@ -366,4 +374,20 @@ class Forms {
         this.rows.add(move(shape));
         return true;
     }
+}
+
+function remedy(program: Program, id: TypeId): string {
+    const kind = program.types.kind(id);
+    if (kind.same(kindCallable)) return "A returned or retained function has no CLR ownership contract. Pass an immediate delegate instead.";
+    if (kind.same(kindInterface)) return "Interface dispatch requires a Tsonic witness. Export a concrete value or reference class.";
+    if (kind.same(kindTask)) return "A CLR task cannot supply a Tsonic activation. Await it first and pass the value.";
+    if (kind.same(kindSequence) || kind.same(kindAsyncSequence)) return "An input cursor has no CLR close contract. Pass an array instead.";
+    if (kind.same(kindShared) || kind.same(kindWeak)) return "A CLR reference cannot participate in Tsonic reference counting. Export a snapshot.";
+    if (kind.same(kindAtomic) || kind.same(kindMutex)) return "Synchronization state must remain in Tsonic. Export operations on it.";
+    if (kind.same(kindPosition)) return "A text position belongs to its source. Pass a scalar offset and locate it in the function.";
+    if (kind.same(kindRegExp)) return "A compiled pattern belongs to the runtime. Pass its pattern text.";
+    if (kind.same(kindMatch)) return "A match borrows its input. Return the captured text.";
+    if (kind.same(kindAbsence)) return "Null alone has no CLR type. Use a nullable value or void.";
+    if (program.rows.shared(id)) return "Pass this reference as a separate handle outside the aggregate.";
+    return "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";
 }

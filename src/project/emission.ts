@@ -73,9 +73,16 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let tree = reserveModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
     tree.adapters = move(adapters);
-    for (const publication of selection.publications) for (const input of publication.inputs) {
-        const id = input.callback;
-        if (id !== null) tree.hosts.set(id, input);
+    let handles = false;
+    for (const publication of selection.publications) {
+        const output = publication.result.handleId;
+        if (output !== null) { handles = true; layout.policies.add(output); }
+        for (const input of publication.inputs) {
+            const handle = input.handleId;
+            if (handle !== null) { handles = true; layout.policies.add(handle); }
+            const id = input.callback;
+            if (id !== null) tree.hosts.set(id, input);
+        }
     }
     let types = emitTypes(program, layout);
     const missing = emitModule(program, reach, layout, tree);
@@ -95,7 +102,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         for (const input of row.inputs) used.published(input);
     }
     if (selection.main === null && used.text) used.boundary = true;
+    if (handles) used.records = true;
     let project = new CSharpProject(runtimeFiles(used));
+    if (handles) project.runtime.add("storage/Handles.cs");
     if (used.reader) {
         if (options.reader.count === 0) return refused(new Refusal("CSHARP_PROJECT", "Missing dynamic pattern reader. Reinstall the C# command or set TSONIC_CSHARP_RUNTIME to a prepared runtime containing reader/files.txt.", null));
         let known = new Set<string>();

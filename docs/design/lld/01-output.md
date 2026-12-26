@@ -161,7 +161,6 @@ this list against the checkout in both directions.
         code.ts
         collections.ts
         module.ts
-        names.ts (not written yet)
         native.ts
         numbers.ts
         statement.ts
@@ -236,6 +235,7 @@ this list against the checkout in both directions.
           Managed.cs
           Place.cs
           Cell.cs
+          Handles.cs
           Object.cs
           Pending.cs
           Root.cs

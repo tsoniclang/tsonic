@@ -35,6 +35,13 @@ class Arguments {
         const i = this.inputs.count;
         const mutable = slot.mode === "ref ";
         this.inputs.add(`${mutable ? "ref " : ""}${slot.native} a${i}`);
+        if (slot.handleId !== null) {
+            if (waits && slot.mode !== "") this.waits = true;
+            this.locals.add(`        using var lease${i} = a${i}.Cell.Acquire(${slot.mode !== "in "});`);
+            this.args.add(slot.mode === "" ? `lease${i}.Take()` : `${slot.mode}lease${i}.Value`);
+            if (mutable) this.writes.add(`            a${i} = ${slot.native}.Receive(lease${i}.Take());`);
+            return;
+        }
         if (slot.mode === "span") {
             this.pins.add(`        fixed (${slot.scalar.keyword}* p${i} = a${i})`);
             this.args.add(`new ${slot.type.keyword}(p${i}, (uint)a${i}.Length)`);
@@ -90,17 +97,18 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     for (const convert of plan.conversions) lines.add(convert);
     if (plan.writes.count !== 0) lines.add("            try {");
     const call = `M0.F${row.id}(${plan.args.join(", ")})`;
-    const exported = converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
+    const transfer = row.result.handleId !== null;
+    const exported = transfer ? `${row.result.native}.Receive(result)` : converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
     const empty = row.result.native === "void";
     if (row.waits) {
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;
-        const task = `${call}.${method}(static result => ${exported})`;
+        const task = `${call}.${method}(static result => ${exported}${transfer ? ", true" : ""})`;
         if (!plan.waits) lines.add(`            return ${task};`);
         else lines.add(`            ${empty ? "" : "return "}await ${task}.ConfigureAwait(false);`);
     } else if (empty) lines.add(`            ${call};`);
     else {
         lines.add(`            var result = ${call};`);
-        if (row.result.type.storage() && !row.readResult) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
+        if (!transfer && row.result.type.storage() && !row.readResult) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
         else lines.add(`            return ${exported};`);
     }
     if (plan.writes.count !== 0) {
@@ -124,6 +132,11 @@ export function library(namespaceName: string, rows: Publication[], hosted: bool
         lines.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Generated.Host.Run(entry);`);
         lines.add("}");
     }
+    let handles = new Set<uint32>();
+    for (const row of rows) {
+        handle(lines, handles, row.result);
+        for (const input of row.inputs) handle(lines, handles, input);
+    }
     projections(lines, rows);
     let owners = new Set<string>();
     for (const row of rows) {
@@ -134,4 +147,19 @@ export function library(namespaceName: string, rows: Publication[], hosted: bool
         lines.add("}");
     }
     return lines.join("\n") + "\n";
+}
+
+function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport): void {
+    const id = slot.handleId;
+    if (id === null || !seen.add(id)) return;
+    const name = slot.native;
+    lines.add(`public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`);
+    lines.add(`    private ${name}() {}`);
+    lines.add("    internal HandleCell Cell { get; } = new();");
+    lines.add(`    internal static ${name} Receive(Owner value) => HandleCell.Receive(value, static () => new ${name}(), static item => item.Cell);`);
+    lines.add("    public void Dispose() {");
+    lines.add("        Owner value = Cell.Detach();");
+    lines.add(`        if (value.Identity != 0) M0.R${id}.End(ref value);`);
+    lines.add("    }");
+    lines.add("}");
 }
