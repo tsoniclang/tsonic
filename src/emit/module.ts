@@ -8,6 +8,7 @@ import type { Reach } from "@program/targets/reach";
 import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
+import { Finalizers } from "./control/finalizer.js";
 import { writeStatements } from "./body.js";
 
 function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Routine | Refusal {
@@ -30,7 +31,8 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Ro
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
     }
-    const refused = writeStatements(program, instance.code, body.root, routine);
+    let guards = new Finalizers();
+    const refused = writeStatements(program, instance.code, body.root, routine, guards);
     if (refused !== null) return refused;
     return move(routine);
 }

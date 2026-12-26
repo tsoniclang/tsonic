@@ -1,4 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { NumericMethod } from "./operator.js";
 import type { Type } from "./type.js";
 
 export class Reference {
@@ -26,12 +27,14 @@ export class Binary {
     readonly operator: string;
     readonly right: Operand;
     readonly cast: Type | null;
+    exact: boolean;
 
     constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
         this.left = move(left);
         this.operator = operator;
         this.right = move(right);
         this.cast = cast;
+        this.exact = false;
     }
 }
 
@@ -53,4 +56,39 @@ export class DefaultValue implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Expression = DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+
+export class NumericCall {
+    readonly method: NumericMethod;
+    readonly type: Type;
+    readonly left: Operand;
+    readonly right: Operand;
+
+    constructor(method: NumericMethod, type: Type, left: owned<Operand>, right: owned<Operand>) {
+        this.method = method;
+        this.type = type;
+        this.left = move(left);
+        this.right = move(right);
+    }
+}
+
+export class Cast {
+    readonly type: Type;
+    readonly symbol: string;
+    readonly value: Operand;
+    readonly exact: boolean;
+    readonly truncating: boolean;
+
+    constructor(type: Type, symbol: string, value: owned<Operand>, exact: boolean, truncating: boolean) {
+        this.type = type;
+        this.symbol = symbol;
+        this.value = move(value);
+        this.exact = exact;
+        this.truncating = truncating;
+    }
+}
+
+export class Failure implements ImplicitlyCopyable {
+    readonly message: string;
+    constructor(message: string) { this.message = message; }
+}

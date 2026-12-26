@@ -1,8 +1,9 @@
-import { type Kind, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
+    if (kind.same(kindError)) return new Type("Fault");
     if (kind.same(kindVoid)) return new Type("void");
     if (kind.same(kindBoolean)) return new Type("bool");
     if (kind.same(kindInt8)) return new Type("sbyte");

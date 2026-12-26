@@ -1,6 +1,6 @@
-import { plainName } from "@command/output/create";
+import { commandLine, pathArgument } from "@command/output/line";
 
 export function buildLine(output: string): string {
-    const place = plainName(output) ? output : "'" + output.split("'").join("'\\''") + "'";
-    return `dotnet publish ${place}/Tsonic.Program.csproj -c Release -o ${place}/publish`;
+    const place = pathArgument(output);
+    return commandLine(["dotnet", "publish", place + "/Tsonic.Program.csproj", "-c", "Release", "-o", place + "/publish"]);
 }

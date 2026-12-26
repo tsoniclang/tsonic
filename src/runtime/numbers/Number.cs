@@ -1,0 +1,58 @@
+using System.Numerics;
+
+namespace Tsonic.Generated;
+
+internal static class Number
+{
+    internal static T Read<T>(T value) where T : unmanaged => value;
+
+    internal static T Divide<T>(T value, T divisor, bool exact, bool remainder)
+        where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        if (divisor == T.Zero) throw new Fault(Messages.ZeroDivisor);
+        if (T.IsNegative(value) && value == T.MinValue && divisor == ~T.Zero)
+        {
+            if (remainder) return T.Zero;
+            if (exact) throw new Fault(Messages.Overflow);
+            return value;
+        }
+        return remainder ? value % divisor : value / divisor;
+    }
+
+    internal static T Power<T>(T value, uint exponent, bool exact)
+        where T : unmanaged, IBinaryInteger<T>
+    {
+        T result = T.One;
+        try
+        {
+            while (exponent != 0)
+            {
+                if ((exponent & 1) != 0) result = exact ? checked(result * value) : unchecked(result * value);
+                exponent >>= 1;
+                if (exponent != 0) value = exact ? checked(value * value) : unchecked(value * value);
+            }
+        }
+        catch (System.OverflowException) { throw new Fault(Messages.Overflow); }
+        return result;
+    }
+
+    private static unsafe int Count<T>(uint count) where T : unmanaged
+    {
+        if (count >= sizeof(T) * 8) throw new Fault(Messages.ShiftRange);
+        return (int)count;
+    }
+
+    internal static T Left<T>(T value, uint count, bool exact) where T : unmanaged, IBinaryInteger<T>
+    {
+        int shift = Count<T>(count);
+        T result = value << shift;
+        if (exact && (result >> shift) != value) throw new Fault(Messages.Overflow);
+        return result;
+    }
+
+    internal static T Right<T>(T value, uint count, bool logical) where T : unmanaged, IBinaryInteger<T>
+    {
+        int shift = Count<T>(count);
+        return logical ? value >>> shift : value >> shift;
+    }
+}

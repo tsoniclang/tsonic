@@ -1,3 +1,5 @@
+import { runtimeFiles } from "../runtime/files.js";
+import { messages, usesFaults, usesNumbers } from "./manifest.js";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -16,7 +18,8 @@ import { startModule } from "./start.js";
 
 export class CSharpProject {
     files: CSharpFile[];
-    constructor() { this.files = []; }
+    runtime: string[];
+    constructor(runtime: owned<string[]>) { this.files = []; this.runtime = move(runtime); }
 }
 
 export class CSharpEmission {
@@ -46,11 +49,13 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     let layout = new Layout(program);
     const tree = emitModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
-    let project = new CSharpProject();
+    const numbers = usesNumbers(tree);
+    let project = new CSharpProject(runtimeFiles(numbers, usesFaults(tree)));
+    if (numbers) project.files.add(messages());
     project.files.add(startModule(main.position));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
     if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(emitTypes(program, layout))));
-    const sdk = sdkProject(project.files);
+    const sdk = sdkProject(project.files, project.runtime);
     project.files.add(sdk);
     return new CSharpEmission(move(project), null);
 }

@@ -73,7 +73,8 @@ platform options. No compiler switch grants trust to native code.
 | --- | --- |
 | `main.ts` | Create one target per run. Hand words to shared `run`, return its status. |
 | `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, ending `.cs`. Route each phase and deliver emission to Output. |
-| `settings.ts` | `configure` uses shared `Fields` for project. The shared command reads exports, serializes the manifest and owns output. |
+| `manifest.ts` | Supply C# manifest fields with the shared command JSON functions. |
+| `settings.ts` | `configure` uses shared `Fields` for project. The shared command reads exports, provides JSON writing and owns output. |
 | `create.ts` | `created` supplies the platform project and editor file. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
 | `native.ts` | Inspect reached native inputs and run the SDK for a missing or stale library. |

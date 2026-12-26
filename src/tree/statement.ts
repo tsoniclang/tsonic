@@ -51,4 +51,51 @@ export class Jump implements ImplicitlyCopyable {
     constructor(target: Label) { this.target = target; }
 }
 
-export type Statement = Line | Assign | Return | If | Else | End | Label | Jump;
+export type Statement = Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
+
+export class Try implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export class Catch implements ImplicitlyCopyable {
+    readonly slot: uint32;
+    constructor(slot: uint32) { this.slot = slot; }
+}
+
+export class Raise implements ImplicitlyCopyable {
+    readonly slot: uint32;
+    constructor(slot: uint32) { this.slot = slot; }
+}
+
+export class Guard implements ImplicitlyCopyable {
+    readonly id: uint32;
+    constructor(id: uint32) { this.id = id; }
+}
+
+export class Passage implements ImplicitlyCopyable {
+    readonly guard: uint32;
+    readonly edge: uint32;
+    constructor(guard: uint32, edge: uint32) {
+        this.guard = guard;
+        this.edge = edge;
+    }
+}
+
+export class Finalize implements ImplicitlyCopyable {
+    readonly id: uint32;
+    constructor(id: uint32) { this.id = id; }
+}
+
+export class Resume implements ImplicitlyCopyable {
+    readonly id: uint32;
+    constructor(id: uint32) { this.id = id; }
+}
+
+export class When implements ImplicitlyCopyable {
+    readonly passage: Passage;
+    constructor(passage: Passage) { this.passage = passage; }
+}
+
+export class Unreachable implements ImplicitlyCopyable {
+    constructor() {}
+}

@@ -1,0 +1,4 @@
+{
+    "runtime": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "program": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}
+}

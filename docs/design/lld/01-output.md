@@ -64,7 +64,7 @@ this list against the checkout in both directions.
         body.ts
         control/
           control.ts (not written yet)
-          finalizer.ts (not written yet)
+          finalizer.ts
           jump.ts
           part.ts (not written yet)
           scope.ts (not written yet)
@@ -82,7 +82,7 @@ this list against the checkout in both directions.
           compute.ts
           list.ts (not written yet)
           map.ts (not written yet)
-          parts.ts (not written yet)
+          parts.ts
           transfer.ts
         releases/
           ending.ts (not written yet)
@@ -115,10 +115,10 @@ this list against the checkout in both directions.
           arm.ts (not written yet)
           array.ts (not written yet)
           constant.ts (not written yet)
-          number.ts (not written yet)
+          number.ts
           pattern.ts (not written yet)
           place.ts
-          shared.ts (not written yet)
+          shared.ts
           text.ts (not written yet)
           union.ts (not written yet)
           unknown.ts (not written yet)
@@ -151,19 +151,19 @@ this list against the checkout in both directions.
         strength.ts (not written yet)
         struct.ts
         types.ts (not written yet)
-        words.ts (not written yet)
+        words.ts
         writer.ts (not written yet)
       project/
         checks.ts (not written yet)
         emission.ts
         files.ts
-        manifest.ts (not written yet)
+        manifest.ts
         references.ts (not written yet)
         sdk.ts
         start.ts
         xml.ts (not written yet)
       runtime/
-        Fault.cs (not written yet)
+        Fault.cs
         async/
           AsyncSequence.cs (not written yet)
           Background.cs (not written yet)
@@ -183,9 +183,9 @@ this list against the checkout in both directions.
           Map.cs (not written yet)
           Set.cs (not written yet)
           Slice.cs (not written yet)
-        files.ts (not written yet)
+        files.ts
         numbers/
-          Number.cs (not written yet)
+          Number.cs
           NumberText.cs (not written yet)
           SmallFloat.cs (not written yet)
         sharing/
@@ -238,7 +238,7 @@ this list against the checkout in both directions.
         intrinsic.ts (not written yet)
         item.ts
         literal.ts (not written yet)
-        operator.ts (not written yet)
+        operator.ts
         precedence.ts (not written yet)
         routine.ts
         rows.ts (not written yet)
@@ -247,6 +247,7 @@ this list against the checkout in both directions.
         tree.ts
         type.ts
     command/
+      manifest.ts
       Tsonic.Native.targets (not written yet)
       build.ts
       create.ts
@@ -259,6 +260,9 @@ this list against the checkout in both directions.
     compiler/
       target.d.ts (not written yet)
     libraries/
+      tool.ts
+      tool.rules.json
+      tool.mjs
       bytes.mjs
       bytes.rules.json
       bytes.ts
@@ -417,6 +421,7 @@ Under the selected output folder, normally `out/csharp/`, the design writes
     generated/
         Start.cs                 application only
         Exports.cs               library only
+        Messages.cs              shared numeric fault texts when needed
         M<ordinal>.cs            one or more method units
         Types<ordinal>.cs        closed layouts and dispatch tables
         Data<ordinal>.cs         constants and source locations
@@ -425,7 +430,7 @@ Under the selected output folder, normally `out/csharp/`, the design writes
     kernels/                     only with a device provider, see part 9
 
 The shared command owns `.tsonic` and replacement. The manifest names
-`target`, `program` with version, `framework` with SDK and reference pack,
+`target`, `program` with version, `profile` (net11.0), `framework` with SDK and reference pack,
 `assembly` with the CLR identity, `start` (null for a library), generated
 `files`, `exports` with module, source
 name, CLR type, method, waiting and failure flags, `packages` with checked

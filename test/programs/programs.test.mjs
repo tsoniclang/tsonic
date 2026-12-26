@@ -46,3 +46,28 @@ export function main(): void {
     assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal int f0;\s+internal int f1;/);
     execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
 });
+
+test("checked arithmetic follows the handler and the finalizer can replace a result", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp control "));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function result(x: int8, replace: boolean): int8 {
+    try {
+        return checked(x + 1);
+    } catch {
+        return 42;
+    } finally {
+        if (replace) return 17;
+    }
+}
+export function main(): void {
+    while (result(127, false) !== 42 || result(127, true) !== 17 || result(5, false) !== 6) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const base = join(cwd, "out/csharp");
+    const output = JSON.parse(readFileSync(join(base, "manifest.json"), "utf8"));
+    assert.equal(output.profile, "net11.0");
+    assert.ok(output.files.includes("runtime/numbers/Number.cs"));
+    execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
+});

@@ -48,7 +48,8 @@ for (const folder of ["command","backend/command","backend/libraries"]) {
     for (const name of (await readdir(base,{recursive:true})).sort()) {
         const path = join(folder,name);
         if (name.endsWith(".ts")) await add(path, await readFile(join(base,name)));
-        if (name.endsWith(".rules.json") || name.endsWith(".mjs")) await put("src/" + path,await readFile(join(base,name)));
+        if (path === "backend/libraries/tool.mjs") await put("src/" + path, "export * from " + JSON.stringify(posix.relative(dirname(join(root,"src",path)), resolve(base,name))) + ";\n");
+        else if (name.endsWith(".rules.json") || name.endsWith(".mjs")) await put("src/" + path,await readFile(join(base,name)));
     }
 }
 await put("package.json", JSON.stringify({private:true,type:"module",dependencies:{"@tsonic/node-js":"file:../node-js"}}));

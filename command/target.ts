@@ -1,3 +1,4 @@
+import { manifestText } from "./manifest";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
 import { unsupported } from "@program/targets/refusal";
@@ -10,6 +11,8 @@ import { Fields } from "@command/settings/fields";
 import { Installed, NewFile, Target } from "@command/target";
 import { createOptions, emitCSharp } from "../src/index";
 import { CSharpProject } from "../src/project/emission";
+import { program as identity, runtime } from "../libraries/tool";
+import { join } from "node:path";
 import { input } from "../libraries/bytes";
 import { buildLine } from "./build";
 import { created } from "./create";
@@ -21,10 +24,10 @@ export class CSharp implements Target {
     constructor() { this.project = null; }
 
     name(): string { return "csharp"; }
-    program(): string { return "tsonic-csharp 0.0.0"; }
+    program(): string { return identity(); }
     ending(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
-    configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void { this.project = configure(own); }
+    configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void { this.project = configure(own, plan); }
     installed(folder: string, application: boolean): Installed[] { return []; }
     describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { describe(question, answer); }
 
@@ -51,5 +54,7 @@ export class CSharp implements Target {
 
 function write(project: CSharpProject, output: mut<Output>, folder: string): void {
     for (const file of project.files) output.text(file.path, file.text);
+    for (const name of project.runtime) output.copy("runtime/" + name, join(runtime(), name));
+    output.text("manifest.json", manifestText(project, identity()));
     output.next(buildLine(shown(folder)));
 }
