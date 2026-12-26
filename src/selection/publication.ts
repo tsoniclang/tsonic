@@ -1,3 +1,4 @@
+import type { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
@@ -180,7 +181,7 @@ class Forms {
     }
 
     private record(this: mut<Forms>, program: Program, id: TypeId, slot: Transport): boolean {
-        const cleanup = program.rows.cleanup(id);
+        const cleanup: borrow<Cleanup | null> = program.rows.cleanup(id);
         if (cleanup !== null && cleanup.hook !== null) return false;
         let shape = new Projection(slot);
         const count = fieldRun(program, id).count;

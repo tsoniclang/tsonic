@@ -1,3 +1,4 @@
+import type { ClassLayout, Cleanup, InterfaceLayout } from "@core/storage/layout";
 import { optionalText } from "../layout/union.js";
 import { fieldAt, ownStruct } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
@@ -56,7 +57,7 @@ function exported(program: Program, id: TypeId, mode: PassingMode, later: boolea
 }
 
 function singleMethod(program: Program, id: TypeId): Transport | null {
-    const row = program.rows.interfaceLayout(id);
+    const row: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(id);
     if (row === null || row.requirements.count !== 1) return null;
     const sig = program.rows.requirements.at(program.rows.requirementAt(id, 0)).signature;
     const result = transport(program, sig.result);
@@ -82,8 +83,8 @@ function singleMethod(program: Program, id: TypeId): Transport | null {
 }
 
 function member(program: Program, id: TypeId): TypeId | null {
-    const value = program.rows.classLayout(id);
-    const release = program.rows.cleanup(id);
+    const value: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const release: borrow<Cleanup | null> = program.rows.cleanup(id);
     if (value === null || value.fields.count !== 1 || !ownStruct(program, id) || (release !== null && release.hook !== null)) return null;
     const field = fieldAt(program, id, 0);
     return field.content.owned() && program.types.kind(field.type).same(kindCallable) ? field.type : null;

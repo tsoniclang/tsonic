@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import type { BodyRows } from "@core/bodies/body";
 import { fieldAt } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
@@ -21,7 +22,7 @@ import type { Program } from "@program/rows/program";
 import { kindBoolean, kindString, kindNominal, kindRecord, kindUnion } from "@types/domains/domains";
 
 function identity(program: Program, id: TypeId): boolean {
-    const layout = program.rows.classLayout(id);
+    const layout: borrow<ClassLayout | null> = program.rows.classLayout(id);
     return layout !== null && layout.form.reference;
 }
 

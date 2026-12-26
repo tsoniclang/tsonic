@@ -4,7 +4,7 @@ import { fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
 import { wide, clrHandle, nativeBlock, storage } from "../../layout/shape.js";
-import { ArmPart, FieldPart } from "@core/storage/layout";
+import { ArmPart, type Cleanup, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
@@ -67,7 +67,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
         routine.statements.add(move(end));
         return;
     }
-    const cleanup = program.rows.cleanup(type);
+    const cleanup: borrow<Cleanup | null> = program.rows.cleanup(type);
     const free = storage(program, type);
     if (cleanup !== null) {
         const hook = cleanup.hook;

@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import { callback, delegateResult } from "./delegate.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { assemblyAdapter } from "./assembly.js";
@@ -128,7 +129,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
 }
 
 function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
-    const row = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (row === null) return null;
     const category = row.form.category;
     if (category === null || !category.called("value") || row.fields.count < 2 || row.fields.count > 7) return null;
@@ -141,7 +142,7 @@ function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transpo
 // before their parent so no mutable view of the table spans a recursive call.
 function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: mut<Adapter>, input: boolean): Transport | null {
     let tuple = valueResult(program, layout, id);
-    const row = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (tuple === null || row === null) return null;
     let fields: Transport[] = [];
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
@@ -158,7 +159,7 @@ function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: 
 
 function valueFields(program: Program, layout: mut<Layout>, row: External, adapter: mut<Adapter>): boolean {
     const id = row.signature.result;
-    const value = program.rows.classLayout(id);
+    const value: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (value === null) return false;
     for (let i: uint32 = 0; i < value.fields.count; i += 1) {
         const field = fieldAt(program, id, i);

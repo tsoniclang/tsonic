@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import { assemblyInstance, className } from "./platform.js";
 import { fits, tracked } from "./stride.js";
 import { separate } from "./size.js";
@@ -94,7 +95,7 @@ export function handleValue(program: Program, id: TypeId): Type | null {
     if (clrHandle(program, id)) return managedType();
     const count = inlineCount(program, id);
     if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) return null;
-    const row = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (row === null) return null;
     const arg = program.types.argument(id, 0);
     const item = elementType(program, arg);
@@ -260,7 +261,7 @@ export function handleType(program: Program, type: TypeId): Type | null {
 }
 
 export function clrHandle(program: Program, id: TypeId): boolean {
-    const row = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
     return program.types.argumentCount(id) === 0 || program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
 }

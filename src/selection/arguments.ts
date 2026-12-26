@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { kindSequence, kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -26,7 +27,7 @@ export function metadata(type: Type): string {
 }
 
 function ownerName(program: Program, layout: Layout, id: TypeId): string | null {
-    const row = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (row === null || !identifier(row.name)) return null;
     const owner = layout.nativeModules.get(program.site(row.origin).module.position);
     if (owner === null) return null;
@@ -202,7 +203,7 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
 // An exclusive loan of a class whose fields are all scalar uses a
 // provider value passed by ref. No hook or ownership travels with it.
 export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
-    const row = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
     if (row === null || row.form.reference || row.form.category !== null && !row.form.category.called("value") || row.fields.count === 0) return null;
     const owner = ownerName(program, layout, id);
     if (owner === null) return null;

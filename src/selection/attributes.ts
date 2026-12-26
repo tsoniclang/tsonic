@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import type { Routine } from "../tree/routine.js";
 import { Line, Else, End, Return, Unreachable, If, Assign } from "../tree/statement.js";
 import { Invoke } from "../tree/expression.js";
@@ -124,7 +125,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
     const layout: borrow<Layout> = subjects.layout;
     for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
         const type = layout.structs[i];
-        const source = program.rows.classLayout(type);
+        const source: borrow<ClassLayout | null> = program.rows.classLayout(type);
         if (source === null) continue;
         let index: uint32 | null = null;
         if (row.place.same(attrField)) {

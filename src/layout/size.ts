@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -11,7 +12,7 @@ const inlinePlaces: uint32 = 256;
 
 export function separate(program: Program, root: TypeId): boolean {
     if (program.rows.shared(root)) return false;
-    const source = program.rows.classLayout(root);
+    const source: borrow<ClassLayout | null> = program.rows.classLayout(root);
     const marker = source === null ? null : program.attributes.find(source.origin, attrAlign);
     return (marker !== null && program.attributes.alignment(marker) > 8) || largePayload(program, root);
 }

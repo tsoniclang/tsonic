@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import { fieldAt, fieldRun } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -24,7 +25,7 @@ function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     if (program.types.kind(type).same(kindUnknown)) return new Name("System.Object", "object");
     const scalar = transport(program, type);
     if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "Text" ? "string" : scalar.keyword);
-    const row = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
     if (row === null || !clrHandle(program, type)) return null;
     const key = row.form.external;
     if (key === null) return null;
