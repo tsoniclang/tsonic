@@ -118,8 +118,8 @@ test("the design names every file of the build, the launcher and the comparisons
     const [cases, projects] = part("12-cases.md").split("### Files");
     const launcher = part("13-modules.md").split("\n").filter(line => line.startsWith("| `launcher/")).flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => name[1]));
     assert.deepEqual(launcher.toSorted(), readdirSync(join(root, "launcher")).map(file => "launcher/" + file).toSorted());
-    const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/")), ...named(projects.split("###")[0], "test/comparisons/")];
-    const files = ["bootstrap", "scripts", "test/cases", "test/comparisons"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
+    const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/") || name.startsWith("test/cost/")), ...named(projects.split("###")[0], "test/comparisons/")];
+    const files = ["bootstrap", "scripts", "test/cases", "test/comparisons", "test/cost"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
         .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^bootstrap\/.*\.json$/.test(file) && !file.startsWith("test/cases/corpus/"));
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
