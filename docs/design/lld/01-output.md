@@ -122,7 +122,7 @@ this list against the checkout in both directions.
           shared.ts
           text.ts
           union.ts
-          unknown.ts (not written yet)
+          unknown.ts
           view.ts
       index.ts
       layout/
@@ -218,6 +218,7 @@ this list against the checkout in both directions.
           Allocation.cs
           Binding.cs
           Foreign.cs
+          Managed.cs
           Place.cs
           Cell.cs
           Object.cs

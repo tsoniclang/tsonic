@@ -5,7 +5,8 @@ import { listCall } from "./list.js";
 import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
-import { builtError, builtErrorText } from "@types/builtins/operations";
+import { unknownCall } from "../values/unknown.js";
+import { builtUnknown, builtError, builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
 import { patternCall } from "../values/pattern.js";
 import { createError, resourceCall } from "../values/shared.js";
@@ -25,6 +26,7 @@ export function call(program: Program, rows: BodyRows, operation: Call, routine:
     const target = operation.target;
     if (is<ValueTarget>(target)) return valueCall(program, rows, operation, target);
     if (is<BuiltInTarget>(target)) {
+        if (target.operation.family.same(builtUnknown.family)) return unknownCall(program, rows, operation, target, routine);
         if (target.operation.replaces()) return exchange(program, rows, operation, routine);
         if (target.operation.same(builtError)) return createError(program, rows, operation, false);
         if (target.operation.same(builtErrorText)) return createError(program, rows, operation, true);

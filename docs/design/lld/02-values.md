@@ -325,3 +325,12 @@ uses first and following over live entries. No pair allocation. Release
 from the end, value before key. Return the old value for replace and remove.
 A normal put releases the old value and commits the new one even if the
 release fails. A set uses only the key path.
+
+### Unknown storage
+
+Managed.cs uses one counted strong root per non-null CLR object, with a
+separate tag in any enclosing union. Wrapping a text consumes the taken
+text after copying to the platform string. Reading it imports a fresh text.
+A copied root keeps the same identity. Ask numeric questions by checking a
+round trip in the original numeric domain. Exclude negative zero and
+nonfinite inputs from all integer destinations before conversion.

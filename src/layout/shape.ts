@@ -3,11 +3,12 @@ import { separate } from "./size.js";
 import { fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
+    if (kind.same(kindUnknown)) return managedType();
     if (kind.same(kindInterface) || kind.same(kindCallable)) return new Type("Binding");
     if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
     if (kind.same(kindRegExp)) return new Type("Pattern");
@@ -35,7 +36,7 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return kind.same(kindUnknown) || produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
 
 // Follow only in-place ownership. An indirect edge ends the search even
 // when its payload recursively owns this type. Repeated shapes in a diamond
@@ -58,7 +59,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
             result.moveOnly = true;
             break;
         }
-        if (program.rows.shared(part) || nativeBlock(kind)) {
+        if (clrHandle(program, part) || program.rows.shared(part) || nativeBlock(kind)) {
             result.retained = true;
             if (produces(kind) || program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
                 kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
@@ -79,6 +80,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
 // A policy releases one complete value. A nested container has its own
 // policy id, distinct from the one inside its closed CLR type.
 export function handleValue(program: Program, id: TypeId): Type | null {
+    if (clrHandle(program, id)) return managedType();
     const count = inlineCount(program, id);
     if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) return null;
     const row = program.rows.classLayout(id);
@@ -126,7 +128,7 @@ function policy(part: Type): string {
 }
 
 export function storage(program: Program, type: TypeId): boolean {
-    if (nativeBlock(program.types.kind(type)) || program.rows.shared(type) || platformOwner(program, type)) return true;
+    if (clrHandle(program, type) || nativeBlock(program.types.kind(type)) || program.rows.shared(type) || platformOwner(program, type)) return true;
     if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
     return aggregateType(program, type).retained;
 }
@@ -229,4 +231,15 @@ export function handleType(program: Program, type: TypeId): Type | null {
     result.smallElement = part.small();
     result.textElement = text || part.textElement;
     return result;
+}
+
+export function clrHandle(program: Program, id: TypeId): boolean {
+    const row = program.rows.classLayout(id);
+    return row !== null && row.form.external !== null && nativeHandle(program, id);
+}
+
+export function managedType(): Type {
+    let value = new Type("Managed");
+    value.retained = true;
+    return value;
 }

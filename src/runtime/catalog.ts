@@ -5,6 +5,8 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    managed: boolean;
+    place: boolean;
     foreign: boolean;
     arrays: boolean;
     textArrays: boolean;
@@ -43,6 +45,8 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.managed = false;
+        this.place = false;
         this.foreign = false;
         this.arrays = false;
         this.textArrays = false;
@@ -88,6 +92,7 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword === "Managed") this.managed = true;
         if (type.keyword === "Foreign") this.foreign = true;
         if (type.runner !== "") this.tasks = true;
         if (type.item !== "") this.sequences = true;
@@ -165,7 +170,9 @@ export class Runtime {
             }
         }
         if (is<TextLiteral>(value)) this.operand(value);
-        if (is<TextCall>(value)) {
+        if (is<TextCall>(value) && value.owner === "Place") this.place = true;
+        if (is<TextCall>(value) && value.owner === "Managed") this.managed = true;
+        if (is<TextCall>(value) && value.owner === "Text") {
             this.text = true;
             if (value.method === "Upper" || value.method === "Lower") this.letters = true;
             if (value.method.startsWith("Parse")) this.parse = true;

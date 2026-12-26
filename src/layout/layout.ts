@@ -13,7 +13,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
-import { handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { clrHandle, handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -36,7 +36,7 @@ export class Layout {
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
             const row = program.rows.classes.at(new Id<ClassLayout>(i));
-            if (row.form.reference || platformOwner(program, row.type)) own.replace(row.type.position, 1);
+            if (row.form.reference || clrHandle(program, row.type) || platformOwner(program, row.type)) own.replace(row.type.position, 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -97,6 +97,7 @@ export class Layout {
         if (platformOwner(program, type)) return foreignType();
         const localHandle = handleValue(program, type);
         if (localHandle !== null) {
+            if (localHandle.keyword === "Managed") return localHandle;
             const scalar = this.select(program, program.types.argument(type, 0));
             if (scalar === null) return null;
             const width = inlineCount(program, type);

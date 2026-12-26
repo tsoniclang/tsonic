@@ -490,3 +490,14 @@ export function main(): void {
     const old = replace(text, text + "!");
     if (text !== "x!" || old !== "x") throw new Error("text");
 }`));
+
+test("Unknown keeps absence distinct and answers only exact questions", () => run(`
+export function main(): void {
+    const text = Unknown.from("a");
+    if (text.asString() !== "a" || text.asNumber<int32>() !== null) throw new Error("text");
+    const number: uint64 = 9007199254740993;
+    const item = Unknown.from(number);
+    if (item.asNumber<float64>() !== null || item.asNumber<uint64>() !== number) throw new Error("precision");
+    const absent: Unknown | null = Unknown.from(null);
+    if (absent === null || !absent.isAbsent()) throw new Error("absence");
+}`));
