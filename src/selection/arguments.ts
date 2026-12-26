@@ -58,11 +58,19 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
     const two = program.types.member(id, 1);
     if (!absence(program, one) && !absence(program, two)) return null;
     const actual = absence(program, one) ? two : one;
-    if (platformOwner(program, actual)) {
+    if (program.types.kind(actual).same(kindList)) {
+        const list = array(program, layout, actual, access);
+        const union = layout.select(program, id);
+        if (list === null || union === null) return null;
+        let part = new Transport(access.read() ? new Type("UnionLoan") : union, list.type, armTag(program, actual), list.native);
+        part.conversion = list.conversion;
+        return part;
+    }
+    if (platformOwner(program, actual) || clrHandle(program, actual)) {
         const owner = ownerName(program, layout, actual);
         const type = layout.select(program, id);
         if (owner === null || type === null) return null;
-        return new Transport(access.read() ? new Type("UnionLoan") : type, foreignType(), armTag(program, actual), owner);
+        return new Transport(access.read() ? new Type("UnionLoan") : type, clrHandle(program, actual) ? managedType() : foreignType(), armTag(program, actual), owner);
     }
     const plain = transport(program, actual);
     if (plain === null && (!ownStruct(program, actual) || program.rows.cleanup(actual) !== null)) return null;
@@ -76,6 +84,15 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
 
 function span(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (access.owned()) return null;
+    const inner = program.types.argument(id, 0);
+    if (access.read() && program.types.kind(inner).same(kindList)) {
+        const list = array(program, layout, inner, access);
+        const view = layout.select(program, id);
+        if (list === null || list.conversion !== "Arrays" || view === null) return null;
+        let parts = new Transport(view, list.type, 0, "System.ReadOnlySpan\u00601<" + list.native + ">");
+        parts.conversion = "Arrays";
+        return parts;
+    }
     const scalar = transport(program, program.types.argument(id, 0));
     if (scalar === null || (scalar.keyword === "Text" && access.mutable()) || scalar.keyword === "void") return null;
     const type = layout.select(program, id);
@@ -146,7 +163,16 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
         return fixed;
     }
     if (!program.types.kind(id).same(kindTask)) return passage(program, layout, id, access);
-    const scalar = transport(program, program.types.argument(id, 0));
+    const inner = program.types.argument(id, 0);
+    if (clrHandle(program, inner) || program.types.kind(inner).same(kindList)) {
+        const data = passage(program, layout, inner, access);
+        const job = layout.select(program, id);
+        if (data === null || job === null) return null;
+        let result = new Transport(job, data.type, 0, "System.Threading.Tasks.Task\u00601<" + data.native + ">");
+        result.conversion = data.conversion;
+        return result;
+    }
+    const scalar = transport(program, inner);
     if (scalar === null) return null;
     const type = layout.select(program, id);
     if (type === null) return null;
@@ -158,7 +184,7 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
 // provider value passed by ref. No hook or ownership travels with it.
 export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
     const row = program.rows.classLayout(id);
-    if (row === null || row.form.reference || row.form.category !== null || row.fields.count === 0) return null;
+    if (row === null || row.form.reference || row.form.category !== null && !row.form.category.called("value") || row.fields.count === 0) return null;
     const owner = ownerName(program, layout, id);
     if (owner === null) return null;
     const type = layout.select(program, id);

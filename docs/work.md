@@ -484,3 +484,15 @@ internal caller, bringing the callable SDK total to 3,952/3,953 (FINN-1).
 The earlier NativeAOT sample remains 3,756. The first provider run passed
 19/20 JSON, 3/3 memory, 4/4 SIMD and 10/10 pointers. JSON depth overflowed
 the Linux main stack in both Debug and Release.
+
+The namespace build passed all seven architecture checks. The pre-namespace
+Point and file clients passed. A first mixed provider snapshot included a
+globals namespace in the Node socket file, so the new reader refused that
+file with CSHARP_LINK. Repeat the timer, server and file clients using the
+completed provider packages. The generated exports retain their encoded
+names. Library supplier types use the npm name according to part 06.
+
+The four focused SDK checks passed, including two same-name providers,
+a missing namespace followed by a valid provider, a fixed record and
+a native value receiver. Use the frozen pair of command and runtime and
+the namespaced providers for the next handbook pass.

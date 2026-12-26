@@ -45,7 +45,11 @@ Exclude one public library entry file per module name from the
 20-unit limit. Count private helpers and implementation units normally.
 
 A native stem has `.ts`, `.rules.json` and `.cs` with matching spelling.
-A portable helper needs only `.ts`. Include every private module in
+An installed or root library declares its package namespace in every
+native file. For example, `@tsonic/node-csharp` uses
+`namespace tsonic.node_csharp;`. An application keeps its own native
+files in the global namespace. See part 06 for escaping and collision
+diagnostics. A portable helper needs only `.ts`. Include every private module in
 `internal`. Split by subject before 600 lines per file or 20 direct
 units per folder. Never edit a checked-in generated copy by hand.
 

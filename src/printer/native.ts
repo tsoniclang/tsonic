@@ -3,6 +3,8 @@ import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
     if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
+    if (input.conversion === "Exception") return `Text.Error(${name}.Copy())`;
+    if (input.type.view && input.conversion === "Arrays") return `Arrays.Export(${name})`;
     if (input.conversion === "Enumerator") return `${name}.Publish()`;
     if (input.type.keyword === "BFloat") return `(float)(double)${name}`;
     if (input.conversion === "Descriptor") return name;
@@ -18,6 +20,7 @@ export function converted(input: Transport, name: string): string {
     if (input.type.view) return `${name}.${input.conversion}()`;
     if (input.armIndex === 0) return keyword === "Text" ? `Text.Export(${name})` : input.conversion + name;
     const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
+    if (input.scalar.block) return `(${name}.Tag == 0 ? null : ${input.conversion}.Export(${arm}))`;
     if (keyword === "Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
     if (keyword === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
     const present = keyword === "Text" ? `Text.Export(${arm})` : `(${keyword}?)${arm}`;
@@ -35,7 +38,8 @@ export function returned(output: Transport, call: string, fails: boolean): strin
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
     if (output.type.runner !== "") {
         const type = output.scalar.keyword;
-        const convert = type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
+        const convert = output.scalar.block ? `static x => ${output.conversion}.Import(x), ` :
+            type === "Managed" ? "static x => Managed.Wrap(x), " : type === "void" ? "" : type === "Text" ? "Text.Import, " : "static x => x, ";
         return `${output.type.keyword}.Import(${call}, ${convert}${fails})`;
     }
     if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
@@ -52,6 +56,7 @@ export function returned(output: Transport, call: string, fails: boolean): strin
         const count = extent === null ? "" : `, ${extent}U`;
         return `${output.conversion}.Import(${call}${count})`;
     }
+    if (output.armIndex !== 0 && output.scalar.block) return `${output.type.keyword}.From(${output.conversion}.ImportOptional(${call}))`;
     if (output.scalar.keyword === "Managed") {
         if (output.armIndex === 0) return `Managed.Wrap(${call})`;
         return `${output.type.keyword}.From(Managed.Optional(${call}))`;
@@ -77,7 +82,7 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         if (input.conversion === "Fields") {
-            inputs.add(`ref fields${i}`);
+            inputs.add(i === 0 && row.access === "instance" ? `fields${i}` : `ref fields${i}`);
             continue;
         }
         const callback = input.callback;
@@ -147,7 +152,7 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
         const slot = row.outputs[i];
         const member = slot.member;
         if (member === null) throw new Error("Missing output record field");
-        const source = !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
+        const source = row.result.conversion === "ConstructFields" ? "returned.@" + row.result.spelling.split(",")[i] : !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
         const imported = returned(slot.transport, source, row.fails);
         before.add(`record.f${member} = ${imported};`);
     }
@@ -219,7 +224,7 @@ function writebacks(lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>):
         const names = input.spelling.split(",");
         for (let f: uint32 = 0; f < names.count; f += 1) {
             lines.add(`        fields${i}.@${names[f]} = a${i}.f${f};`);
-            cleanup.add(`a${i}.f${f} = fields${i}.@${names[f]};`);
+            if (input.mode === "ref ") cleanup.add(`a${i}.f${f} = fields${i}.@${names[f]};`);
         }
     }
 }

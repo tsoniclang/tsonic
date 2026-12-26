@@ -291,7 +291,9 @@ On idle, call beforeExit and drain any admitted work. Repeat only if work
 ran. Seal the queue under its lock at final idle. Skip beforeExit after
 an uncaught exception or direct exit. Offer an abandoned task failure
 first to the rejection handler and then, if declined, to the exception
-handler. An unhandled error gives status 1. A failing handler gives 7.
+handler. An unhandled error gives status 1.
+Write `Error: ` followed by the message to standard error for both source
+faults and exceptions from posted native callbacks. A failing handler gives 7.
 Invoke exit once synchronously before cancellation. Queued provider
 posts cannot execute after cancellation. Direct exit calls exit once
 and terminates immediately, including when called recursively.

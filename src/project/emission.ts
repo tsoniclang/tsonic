@@ -91,8 +91,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
     if (main !== null) project.files.add(startModule(main, used.tasks, selection.waits));
-    project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
-    if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
+    project.files.add(new CSharpFile("generated/M0.cs", resolveOwners(printModule(tree), layout.nativeModules)));
+    if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", resolveOwners(printTypes(types, layout.widths), layout.nativeModules)));
     if (main === null && !options.internalOnly) {
         const problem = publish(project, options, selection, used.tasks);
         if (problem !== null) return refused(problem);
@@ -121,4 +121,21 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, selection:
     }
     project.files.add(new CSharpFile("generated/Exports.cs", library(space, selection.publications, hosted)));
     return null;
+}
+
+// Generic supplier types nest inside other type spellings before linking.
+// Quoted source text escapes control characters, so only type references
+// contain this delimiter. Resolve each reference from the same owner table
+// as ordinary calls, without interpreting a package instance identifier.
+function resolveOwners(text: string, owners: Map<uint32, string>): string {
+    if (!text.contains("\u0001")) return text;
+    let names = new Map<string, string>();
+    for (const pair of owners) names.set(`${pair.key}`, pair.value);
+    let parts = text.split("\u0001");
+    for (let i: uint32 = 1; i < parts.count; i += 2) {
+        const name = names.get(parts[i]);
+        if (name === null) throw new Error("Missing native module " + parts[i]);
+        parts[i] = name;
+    }
+    return parts.join("");
 }

@@ -172,8 +172,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     {
         try { Run(entry); return Environment.ExitCode; }
         catch (HandlerFailure error) { Console.Error.WriteLine(error.Message); return 7; }
-        catch (Fault error) { Uncaught.Print(error); return 1; }
-        catch (Exception error) when (error is not OutOfMemoryException) { Console.Error.WriteLine(error.Message); return 1; }
+        catch (Exception error) when (error is not OutOfMemoryException) { Uncaught.Print(error); return 1; }
     }
 
     internal void Join(Flow main)

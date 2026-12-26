@@ -1,13 +1,25 @@
 using System;
 
+#nullable enable
 namespace Tsonic.Generated;
 
 // Local native declarations use explicitly copied arrays. A described
 // CLR array with managed identity uses its own provider type.
 internal static class Arrays
 {
+    internal static T[][] Export<T>(Slice<ListBlock<T, PlainItems<T>>> source) where T : unmanaged
+    {
+        var parts = source.ReadOnlySpan();
+        var result = new T[parts.Length][];
+        for (int i = 0; i < parts.Length; ++i) result[i] = Export(parts[i]);
+        return result;
+    }
+
     internal static T[] Export<T>(ListBlock<T, PlainItems<T>> source) where T : unmanaged =>
         source.Part().ReadOnlySpan().ToArray();
+
+    internal static ListBlock<T, PlainItems<T>>? ImportOptional<T>(T[]? input) where T : unmanaged =>
+        input is null ? null : Import(input);
 
     internal static ListBlock<T, PlainItems<T>> Import<T>(T[] input, uint? extent = null) where T : unmanaged
     {

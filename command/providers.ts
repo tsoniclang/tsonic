@@ -1,3 +1,4 @@
+import { className } from "../src/layout/platform";
 import { holds, within } from "@command/settings/paths";
 import { jsonOf } from "@command/package/metadata";
 import type { Output } from "@command/output/output";
@@ -12,7 +13,8 @@ import { projectsAt } from "./setup";
 // resolve npm names a second time or guess the package from its directory.
 export class Providers {
     roots: string[];
-    private paths: Set<string>;
+    private paths: Map<string, string>;
+    private packages: Map<string, string>;
     private projects: Set<string>;
     private restored: Inputs | null;
     sources: Native;
@@ -20,7 +22,8 @@ export class Providers {
 
     constructor() {
         this.roots = [];
-        this.paths = new Set<string>();
+        this.paths = new Map<string, string>();
+        this.packages = new Map<string, string>();
         this.projects = new Set<string>();
         this.restored = null;
         this.sources = new Native();
@@ -52,9 +55,33 @@ export class Providers {
         this.sources.provider(inputs, project);
     }
 
-    use(this: mut<Providers>, app: string, path: string, output: mut<Output>): void {
+    private checkNamespace(this: mut<Providers>, file: string, name: string): string {
+        if (name.isEmpty) throw new Error("Missing npm package name for " + file);
+        const plain = name.startsWith("@") ? name.slice(name.start.next() ?? name.end, name.end) : name;
+        let parts: string[] = [];
+        for (const part of plain.split("/")) parts.add(className(part));
+        const space = parts.join(".");
+        const previous = this.packages.get(space);
+        if (previous !== null && previous !== name) throw new Error(`Packages ${previous} and ${name} both use namespace ${space}`);
+        this.packages.set(space, name);
+        const line = "namespace " + space + ";";
+        for (const source of readFileSync(file, "utf8").split("\n")) {
+            if (source === line || source === line + "\r") return space;
+            if (source.startsWith("namespace ") || source.startsWith("public ")) break;
+        }
+        throw new Error(`${file} requires ${line}`);
+    }
+
+    root(this: mut<Providers>, app: string, file: string, output: mut<Output>): string {
+        const manifest = join(app, "package.json");
+        output.uses(manifest);
+        return this.checkNamespace(file, jsonOf(readFileSync(manifest, "utf8")).text("name"));
+    }
+
+    use(this: mut<Providers>, app: string, path: string, output: mut<Output>): string {
         const file = realpathSync(path);
-        if (!this.paths.add(file)) return;
+        const seen = this.paths.get(file);
+        if (seen !== null) return seen;
         const folder = this.owner(file);
         const projects = projectsAt(folder);
         if (projects.count !== 1) throw new Error("Expected one provider .csproj in " + folder);
@@ -69,6 +96,9 @@ export class Providers {
             this.remember(name + "/" + within(folder, project), project);
         }
         this.remember(name + "/" + within(folder, file), file);
+        const space = this.checkNamespace(file, packageInfo.text("name"));
+        this.paths.set(file, space);
+        return space;
     }
 
     private remember(this: mut<Providers>, key: string, file: string): void {

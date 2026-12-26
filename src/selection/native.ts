@@ -8,7 +8,7 @@ import { Adapter, OutputSlot, Transport, type DelegateCall } from "../tree/bindi
 import type { Supplier } from "./names.js";
 import { fieldAt, ownStruct, inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
 import { className } from "../layout/platform.js";
-import { kindString, kindSlice } from "@types/domains/domains";
+import { kindError, kindString, kindSlice } from "@types/domains/domains";
 import { unmanaged, arrayArguments, argumentsOf, bufferResult, range, direct } from "./generic.js";
 import { mutableFields, outcome, passage } from "./arguments.js";
 
@@ -21,7 +21,8 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     if (sig.receiver && !method) return null;
     const width = owner === null ? null : inlineCount(program, owner);
     const construct = owner !== null && !sig.receiver && (width !== null || row.name === "constructor");
-    if (method && owner !== null && width === null && !nativeHandle(program, owner) && !platformOwner(program, owner)) return null;
+    const fields = owner === null || width !== null ? null : mutableFields(program, layout, owner);
+    if (fields === null && method && owner !== null && width === null && !nativeHandle(program, owner) && !platformOwner(program, owner)) return null;
 
     const generic = method || construct || row.application.actuals.count !== 0;
     const textLoan = method && owner !== null && platformOwner(program, owner) && sig.content.read() && program.types.kind(sig.result).same(kindString);
@@ -36,7 +37,12 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     let calls: DelegateCall[] = [];
     if (result === null && link.serialCallbacks) result = delegateResult(program, layout, sig.result, row.rules.inputs, calls);
     const tuple = valueResult(program, layout, sig.result);
-    if (tuple !== null) result = tuple;
+    if (construct && fields !== null) {
+        let record = fields;
+        record.mode = "";
+        record.conversion = "ConstructFields";
+        result = record;
+    } else if (tuple !== null) result = tuple;
     if (result === null || (result.type.block && result.conversion === "Range")) return null;
     if (textLoan) {
         let address = result.type;
@@ -49,7 +55,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     const name = construct ? "new " + target : args.method(method ? className(row.name) : link.name);
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail);
     adapter.delegates = move(calls);
-    if (tuple !== null && !valueFields(program, layout, row, adapter)) return null;
+    if ((tuple !== null || result.conversion === "ConstructFields") && !valueFields(program, layout, row, adapter)) return null;
     if (!method && nativeHandle(program, sig.result) && program.types.argumentCount(sig.result) === 1) {
         const item = unmanaged(program, layout, program.types.argument(sig.result, 0));
         if (item === null) return null;
@@ -72,6 +78,22 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
         let field = element !== null && element.same(input.type) ? direct(program, layout, input.type, input.content) : generic ? range(program, layout, input.type) ?? passage(program, layout, input.type, input.content) ??
             direct(program, layout, input.type, input.content) : passage(program, layout, input.type, input.content) ?? (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null);
+        if (program.types.kind(input.type).same(kindError) && !input.content.mutable()) {
+            const text = layout.select(program, input.type);
+            if (text === null) return false;
+            let error = new Transport(text, text, 0, "System.Exception");
+            error.conversion = "Exception";
+            if (input.content.read()) error.mode = "in ";
+            field = error;
+        }
+        if (i === 0 && method && owner !== null) {
+            const fields = mutableFields(program, layout, owner);
+            if (fields !== null) {
+                let receiver = fields;
+                receiver.mode = input.content.mutable() ? "ref " : input.content.read() ? "in " : "";
+                field = receiver;
+            }
+        }
         if (field === null && !method && input.content.mutable()) field = mutableFields(program, layout, input.type);
         if (field === null && !method && i < row.rules.parameterCount()) {
             const rule = row.rules.parameter(i);

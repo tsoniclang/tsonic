@@ -42,12 +42,26 @@ Use `plan.native` for the physical path. The rules file shares the native
 file's stem. A target-specific module `render.csharp.ts` has the same logical
 id as `render.ts`.
 
-* Derive a public static class in the global namespace from the logical
+* Native program files use the global namespace. Each native library file
+  declares one file-scoped namespace for its npm package. This applies to
+  the root library project and installed packages alike. Remove the initial
+  `@`, split on `/`, replace characters outside the C# identifier alphabet
+  with `_`, prefix a leading digit with `_` and escape keywords with `@`.
+  Join segments with dots. For example, `@tsonic/node-csharp` declares
+  `namespace tsonic.node_csharp;`. Report CSHARP_LINK with the required
+  namespace for a missing or mismatched declaration. Refer to package
+  suppliers by their full name, such as `global::tsonic.node_csharp.timers`.
+  If different linked npm names produce one namespace, report CSHARP_LINK
+  with both names. Generated public exports retain the encoded namespace
+  from part 01. These readable names apply only to native suppliers.
+  A copied source in a different package defines distinct CLR types. Keep
+  these types private to their package boundary.
+* Derive a public static class from the logical
   module path without its extension. Replace each slash and each character
   outside the C# identifier alphabet by an underscore. Prefix an underscore
   if the first character requires one. Escape C# keywords with `@` in text.
   Thus `a.cs` and `a/b.cs` supply `a` and `a_b`. Reject collisions within an
-  assembly, including `a_b.cs` beside `a/b.cs`. Assemblies have separate aliases.
+  assembly, including `a_b.cs` beside `a/b.cs`. Different package namespaces may reuse the same class name.
 * Functions are public static methods of the same name. A declared class
   is a public nested type with its declared name. Bind its constructors,
   methods, static members and fields on that type. Type parameters correspond
@@ -517,3 +531,20 @@ immutable borrowed string results. Reuse equal snapshots by ordinal
 comparison. End them at receiver disposal or detachment. The shared
 loan limits their use. A scalar sequence can cross through IEnumerator
 with exactly one owner of disposal, including on early close.
+
+## Native signatures across modules
+
+Bind the declaring file of every external type in a reached local signature,
+including arms and type arguments. A module containing only a handle needs
+no dummy method. Check its supplier identity and include its file exactly
+as for a callable declaration.
+
+For a native value constructor read named scalar fields of the returned
+struct in declaration order. Prepare an independent supplier struct for
+an instance call. Write fields back on all exits only for an exclusive
+receiver. Free functions returning a tuple keep their positional mapping.
+
+For optional arrays distinguish absence from a present empty array in both
+directions. Convert a successful managed task carrying an array or a CLR
+handle on the owning dispatcher. Until delivery the managed result belongs
+to the provider. Abandonment must not construct a native list or root.

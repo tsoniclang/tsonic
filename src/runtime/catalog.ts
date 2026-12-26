@@ -225,6 +225,7 @@ export class Runtime {
             this.type(row.result.scalar);
             if (row.result.scalar.keyword === "Text" || row.fails) this.boundary = true;
             for (const input of row.inputs) {
+                if (input.conversion === "Exception") this.message = true;
                 if (input.conversion === "Arrays") this.arrays = true;
                 if (input.conversion === "TextArrays") this.textArrays = true;
                 this.type(input.type);

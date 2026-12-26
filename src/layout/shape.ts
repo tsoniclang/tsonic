@@ -99,10 +99,9 @@ export function handleValue(program: Program, id: TypeId): Type | null {
     const arg = program.types.argument(id, 0);
     const item = elementType(program, arg);
     if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || program.rows.cleanup(arg) !== null) return null;
-    const module = program.rows.modules.at(program.site(row.origin).module).name;
-    const stem = module.slice(module.start, module.findLast(".ts") ?? module.end);
+    const module = program.site(row.origin).module.position;
     const storage = count === null ? "" : wide(program, id) ? ", nint" : `, V${count}<${item.keyword}>`;
-    let result = new Type(`global::${className(stem)}.${className(row.name)}<${item.keyword}${storage}>`);
+    let result = new Type(`\u0001${module}\u0001.${className(row.name)}<${item.keyword}${storage}>`);
     result.retained = wide(program, id);
     result.smallElement = item.small();
     return result;

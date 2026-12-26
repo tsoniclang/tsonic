@@ -1,3 +1,6 @@
+import type { TypeId } from "@types/rows/type-rows";
+import type { ModuleId } from "@source/project";
+import type { External, Module } from "@program/rows/boundary";
 import type { Providers } from "./providers";
 import { isFile } from "@command/package/sources";
 import type { Output } from "@command/output/output";
@@ -56,6 +59,46 @@ export class NativeFiles {
     }
 }
 
+// A provider type can be the only use of its module. Follow the closed
+// signature rather than relying on another reachable call to bind its file.
+function typeModules(program: Program, row: External): ModuleId[] {
+    let todo: TypeId[] = [row.signature.result];
+    const inputs = row.signature.inputs;
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        todo.add(program.rows.inputs.at(program.rows.pool.at(inputs, i)).type);
+    }
+    let result: ModuleId[] = [];
+    let seen = new Set<uint32>();
+    for (let i: uint32 = 0; i < todo.count; i += 1) {
+        const id = todo[i];
+        if (!seen.add(id.position)) continue;
+        const layout = program.rows.classLayout(id);
+        if (layout !== null && layout.form.external !== null) result.add(program.site(layout.origin).module);
+        if (program.types.applied(id)) {
+            for (let j: uint32 = 0; j < program.types.argumentCount(id); j += 1) todo.add(program.types.argument(id, j));
+        }
+        for (let j: uint32 = 0; j < program.types.memberCount(id); j += 1) todo.add(program.types.member(id, j));
+    }
+    return move(result);
+}
+
+class SourceFile implements ImplicitlyCopyable {
+    readonly owner: string;
+    readonly path: string;
+    constructor(owner: string, path: string) { this.owner = owner; this.path = path; }
+}
+
+function bindFile(plan: Plan, providers: mut<Providers>, module: Module, member: string, output: mut<Output>): SourceFile {
+    const path = plan.native(module.packageInstance, module.name);
+    if (path === null || !isFile(path)) throw new Error(`Missing native source ${path ?? module.name} for ${member}.`);
+    const space = module.packageInstance !== "project" ? providers.use(plan.folder, path, output) :
+        plan.entries.count === 0 ? "" : providers.root(plan.folder, path, output);
+    const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
+    const bound = providers.sources.bind(space, className(stem), path, member);
+    output.uses(path);
+    return new SourceFile("global::" + (space.isEmpty ? "" : space + ".") + bound.owner, path);
+}
+
 export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): boolean {
     const selection: borrow<Selection> = files.selection;
     const plan: borrow<Plan> = files.plan;
@@ -63,31 +106,20 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
     for (let i: uint32 = 0; i < selection.reach.externals.count(); i += 1) {
         const row = program.rows.externals.at(selection.reach.externals.at(i));
         if (row.rules.described || !known.add(row.rules.id)) continue;
-        const module = program.rows.modules.at(row.module);
-        const path = plan.native(module.packageInstance, module.name);
         const at = siteOf(program, rowAt(selection.reach.origins, i));
-        if (path === null || !isFile(path)) {
-            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", `Missing native source ${path ?? module.name} for ${row.name}.`);
-            return false;
-        }
-        if (module.packageInstance !== "project") {
-            try { providers.use(plan.folder, path, output); }
-            catch (error) {
-                output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
-                return false;
-            }
-        }
-        const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
-        let owner = "";
         try {
-            const bound = providers.sources.bind("global", className(stem), path, row.name);
-            owner = bound.owner;
+            const module = program.rows.modules.at(row.module);
+            const bound = bindFile(plan, providers, module, row.name, output);
+            supply(names, row, bound.owner, bound.path, row.name);
+            for (const id of typeModules(program, row)) {
+                if (names.owners.get(id.position) !== null) continue;
+                const typeFile = bindFile(plan, providers, program.rows.modules.at(id), row.name, output);
+                names.owners.set(id.position, typeFile.owner);
+            }
         } catch (error) {
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
             return false;
         }
-        supply(names, row, "global::" + owner, path, row.name);
-        output.uses(path);
     }
     return true;
 }

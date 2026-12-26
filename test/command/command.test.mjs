@@ -222,6 +222,9 @@ export function main(): void { if (answer() !== 42) throw new Error("provider");
     writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>",
         '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>'));
     restore();
+    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*namespace provider;/);
+    const supplier = join(lib, "src/probe.cs");
+    writeFileSync(supplier, "namespace provider;\n" + readFileSync(supplier, "utf8"));
     invoke(cwd, "build", 0);
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
     assert.ok(manifest.packages.some(row => row.id === "provider@1.0.0/src/probe.cs" && row.digest.length === 64));
@@ -523,4 +526,68 @@ class Probe {
     }
 }`);
     execFileSync("dotnet",["run","--project","Example.csproj"],{cwd,timeout:90000});
+});
+
+test("native value receivers use the original fields and named constructor result", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "native value "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { Point } from "./point";
+export function main(): void {
+    const point = new Point(4, 5);
+    let other = point;
+    other.x = 8;
+    if (point.sum() !== 9 || other.sum() !== 13) throw new Error("point");
+}`);
+    writeFileSync(join(cwd, "src/point.ts"), `export declare class Point implements ImplicitlyCopyable {
+    x: int32;
+    y: int32;
+    constructor(x: int32, y: int32);
+    sum(): int32;
+}`);
+    const op = { thread: "any", requires: "nothing" };
+    writeFileSync(join(cwd, "src/point.rules.json"), JSON.stringify({
+        Point: { category: "value" }, "Point.constructor": op, "Point.sum": op
+    }));
+    writeFileSync(join(cwd, "src/point.cs"), `public static class point {
+    public struct Point(int a, int b) {
+        public int x = a;
+        public int y = b;
+        public readonly int sum() => x + y;
+    }
+}`);
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+});
+
+test("same module and member names in two provider packages stay distinct", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "two providers "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const project = join(cwd, "Example.csproj");
+    const dependencies = {};
+    const references = [];
+    for (const [prefix, name, value] of [["one", "one-lib", 1], ["two", "two-lib", 2]]) {
+        const lib = join(cwd, "node_modules", name);
+        mkdirSync(join(lib, "src"), { recursive: true });
+        dependencies[name] = "1.0.0";
+        writeFileSync(join(lib, "package.json"), JSON.stringify({name, version: "1.0.0"}));
+        writeFileSync(join(lib, "tsonic.json"), JSON.stringify({name: prefix + ":", targets: ["csharp"]}));
+        writeFileSync(join(lib, name + ".csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
+        writeFileSync(join(lib, "src/index.ts"), "export declare function answer(): int32;");
+        writeFileSync(join(lib, "src/index.rules.json"), JSON.stringify({
+            answer: { thread: "any", requires: "nothing", fails: false, inputs: [] }
+        }));
+        writeFileSync(join(lib, "src/index.cs"), `namespace ${prefix}_lib;
+public static class index { public static int answer() => ${value}; }`);
+        references.push(`<ProjectReference Include="node_modules/${name}/${name}.csproj" />`);
+    }
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({dependencies}));
+    writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>", references.join("\n") + "</ItemGroup>"));
+    writeFileSync(join(cwd, "src/main.ts"), `import { answer as left } from "one:index";
+import { answer as right } from "two:index";
+export function main(): void { if (left() !== 1 || right() !== 2) throw new Error("collision"); }`);
+    execFileSync("dotnet", ["restore", "Example.csproj", "-m:1"], { cwd, timeout: 60000 });
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], {cwd, timeout: 90000});
 });

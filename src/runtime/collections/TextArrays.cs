@@ -1,5 +1,6 @@
 using System;
 
+#nullable enable
 namespace Tsonic.Generated;
 
 internal static class TextArrays
@@ -30,6 +31,9 @@ internal static class TextArrays
         }
         finally { result.End(); }
     }
+
+    internal static ListBlock<Text, TextItems>? ImportOptional(string[]? input) =>
+        input is null ? null : Import(input);
 
     internal static ListBlock<Text, TextItems> Import(string[] input, uint? extent = null)
     {
