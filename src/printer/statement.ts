@@ -10,8 +10,9 @@ function release(value: ReleaseValue): string {
     const place = operand(value.place);
     const group = value.group;
     if (group !== null) {
-        const operation = value.push ? "pending.Push" : "EndGroup";
-        return `${operation}(${group}U, ref ${place});`;
+        const action = value.binding ? "Binding" : `S${group}`;
+        if (value.push) return `Work<${action}>.Push(ref pending, ref ${place});`;
+        return `Work<${action}>.Run(ref ${place});`;
     }
     const hook = value.hook;
     const call = hook === null ? "" : `F${hook}(ref ${place});`;

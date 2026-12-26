@@ -44,7 +44,9 @@ export function call(program: Program, rows: BodyRows, operation: Call, routine:
         let invoke = new Invoke(type);
         invoke.direct = false;
         invoke.slot = target.position;
-        invoke.callee = new Reference(receiver.position);
+        let object = new Reference(receiver.position);
+        object.take = program.rows.inputs.at(program.rows.pool.at(signature.inputs, 0)).content.owned();
+        invoke.callee = move(object);
         return invokeCall(program, rows, operation, signature, move(invoke));
     }
     if (!is<Id<InstanceKey>>(target)) return null;

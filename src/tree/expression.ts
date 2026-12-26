@@ -69,7 +69,11 @@ export class View implements ImplicitlyCopyable {
     readonly tag: uint32;
     readonly source: uint32;
     readonly own: boolean;
-    constructor(tag: uint32, source: uint32, own: boolean) {
+    readonly type: Type;
+    readonly concrete: uint32;
+    constructor(tag: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
+        this.type = type;
+        this.concrete = concrete;
         this.tag = tag;
         this.source = source;
         this.own = own;

@@ -152,7 +152,12 @@ the descriptor. Each generated environment has one field per capture.
 Use `Address<T>` for loans and the slot representation for owned values.
 Bind capture slots by reference on entry. Exclude them from the ordinary
 local storage finalizer. Only the descriptor's last owner ends the fields,
-in reverse order. The allocated form frees its block in a finally clause.
+in reverse order. Every erased payload carries its closed step operation.
+Push the stable environment onto the existing pending stack before visiting
+its owned fields. Free the heap block only when that frame has completed.
+Caller storage needs no corresponding free. The first eight frames use
+stack storage and growth transfers frames to a native block. No individual
+closure or box requires a separate work stack for recursive children.
 
 Use shared `Stays` to place a bounded environment in stable caller storage
 where permitted. Use owned storage for an escaping environment. Its end
@@ -164,8 +169,9 @@ bound to a receiver and to values kept by external callbacks.
 `InterfaceBuild` records the selected delivery and a location holding an
 owned value or its existing loan with the given access. Use a `Binding`
 with the delivery index and the address of the concrete receiver. Borrowed
-descriptors have no release function. Owned payloads without user actions
-can use the allocator's free function directly. A singleton
+descriptors have no release function. Owned payloads use the step operation for their concrete type.
+A consuming call takes the descriptor, extracts the concrete owner and
+frees the empty box before handing the owner to the implementation. A singleton
 delivery needs no test. For several deliveries generate a switch with
 one typed call per distinct implementation. Generate corresponding end
 actions by actual payload. A loan never releases its supplier. A foreign

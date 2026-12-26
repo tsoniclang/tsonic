@@ -46,9 +46,10 @@ export class Data {
 
 export class Tree {
     policies: Routine[];
+    environments: Routine[];
     steps: Routine[];
     constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
-    constructor() { this.policies = []; this.steps = []; this.constants = []; this.methods = []; this.dispatches = []; }
+    constructor() { this.policies = []; this.environments = []; this.steps = []; this.constants = []; this.methods = []; this.dispatches = []; }
 }

@@ -8,7 +8,7 @@ import type { Program } from "@program/rows/program";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { type Expression, Invoke } from "../../tree/expression.js";
+import { type Expression, Invoke, View } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
 import { parameter } from "../slots/variable.js";
@@ -35,6 +35,7 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
         for (const item of method.statements) {
             if (!is<Assign>(item)) continue;
             const value: borrow<Expression> = item.value;
+            if (is<View>(value) && value.own) layout.boxes.add(value.concrete);
             if (!is<Invoke>(value) || value.direct) continue;
             const slot = value.slot;
             const key = slot === null ? `D${value.method}` : `I${value.method}_${slot}`;

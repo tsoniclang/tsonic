@@ -106,3 +106,31 @@ export function main(): void {
 }
 `);
 });
+
+test("nested closures and boxed interface owners share a bounded work stack", () => {
+    run(`interface Sized { size(): int32; }
+class Zero implements Sized {
+    n: int32;
+    constructor() { this.n = 0; }
+    size(): int32 { return this.n; }
+    @drop end(this: mut<Zero>): void { while (this.n !== 0) {} }
+}
+class Wrapped implements Sized {
+    inner: Sized;
+    constructor(inner: owned<Sized>) { this.inner = move(inner); }
+    size(): int32 { return 1; }
+}
+function wrap(inner: owned<() => int32>): () => int32 {
+    return move(() => { const previous: borrow<() => int32> = inner; return 1; });
+}
+export function main(): void {
+    let receiver: Sized = new Zero();
+    let call: () => int32 = () => 0;
+    for (let i: int32 = 0; i < 150000; i += 1) {
+        receiver = new Wrapped(move(receiver));
+        call = wrap(move(call));
+    }
+    while (receiver.size() !== 1 || call() !== 1) {}
+}
+`);
+});

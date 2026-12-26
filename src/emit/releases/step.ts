@@ -1,3 +1,4 @@
+import { kindCallable, kindInterface } from "@types/domains/domains";
 import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -36,6 +37,7 @@ export function stepRelease(program: Program, releasing: Releasing, type: TypeId
         return;
     }
     let call = new ReleaseValue(location(place), null, false);
+    call.binding = program.types.kind(type).same(kindInterface) || program.types.kind(type).same(kindCallable);
     call.group = type.position;
     call.push = group !== null && target === group;
     routine.statements.add(move(call));

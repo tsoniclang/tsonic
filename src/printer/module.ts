@@ -62,7 +62,8 @@ export function printModule(tree: Tree): string {
         lines.add("    }");
     }
     for (const item of tree.policies) policy(lines, item);
-    if (tree.steps.count !== 0) work(lines, tree.steps);
+    for (const end of tree.environments) work(lines, end, true);
+    for (const end of tree.steps) work(lines, end, false);
     for (const row of tree.dispatches) dispatch(lines, row);
     for (const row of tree.methods) method(lines, row);
     lines.add("}");
@@ -94,7 +95,8 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
         if (slot !== null) {
             const receiver: borrow<Receiver> = row.receivers[i];
             tag = receiver.tag;
-            prefix = `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
+            prefix = receiver.mode === "" ? `target.Consume<${typeName(receiver.type)}>()` :
+                `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
         }
         if (prefix !== "" && args.count !== 0) prefix += ", ";
         const call = `F${method}(${prefix}${args.join(", ")});`;
@@ -110,7 +112,7 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
 
 function environment(lines: mut<string[]>, row: Routine): void {
     const name = `E${row.method}`;
-    lines.add(`    private struct ${name} : EnvironmentEnd<${name}>`);
+    lines.add(`    private partial struct ${name}`);
     lines.add("    {");
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const slot = row.slots[row.captures[i]];
@@ -118,14 +120,5 @@ function environment(lines: mut<string[]>, row: Routine): void {
         const field = slot.mode === "" ? type : `Address<${type}>`;
         lines.add(`        internal ${field} f${i};`);
     }
-    lines.add(`        public static void End(ref ${name} value)`);
-    lines.add("        {");
-    let count = row.captures.count;
-    while (count !== 0) {
-        count -= 1;
-        const slot = row.slots[row.captures[count]];
-        if (slot.mode === "" && slot.type.storage()) lines.add(`            value.f${count}.End();`);
-    }
-    lines.add("        }");
     lines.add("    }");
 }

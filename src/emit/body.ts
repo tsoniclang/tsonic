@@ -93,7 +93,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const row = rows.operations.at(id);
     const operation = row.operation;
     if (is<InterfaceBuild>(operation)) {
-        if (view(program, operation, routine)) return null;
+        if (view(frame.plan, operation, routine)) return null;
         return unsupported("CSHARP", "interface ownership or receiver storage", siteOf(program, row.origin));
     }
     if (is<ClosureBuild>(operation)) {

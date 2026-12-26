@@ -75,7 +75,9 @@ function reference(value: Reference): string {
 export function expression(value: Expression): string {
     if (is<View>(value)) {
         const source = `v${value.source}`;
-        return value.own ? `Binding.Box(${value.tag}U, ${source})` : `Binding.Borrow(${value.tag}U, in ${source})`;
+        if (!value.own) return `Binding.Borrow(${value.tag}U, in ${source})`;
+        const argument = value.type.storage() ? source + ".Take()" : source;
+        return `Binding.Box<${typeName(value.type)}, S${value.concrete}>(${value.tag}U, ${argument})`;
     }
     if (is<Environment>(value)) return environment(value);
     if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(value.value)}, ${value.type.cross ? "true" : "false"})`;
