@@ -22,14 +22,19 @@ Running `new` keeps an existing configuration.
 
 TypeScript treats the numeric widths as numbers. It cannot check whether
 a value moved, a loan expired or a target accepts a particular operation.
-Use `tsonic check` for those decisions.
+Use `tsonic check` for those decisions. The editor can also report errors
+in valid Tsonic programs. These are common examples.
 
 | Tsonic form | What the editor reports | Why |
 | --- | --- | --- |
 | `int32[4]` | Missing index | TypeScript reads a type lookup at key 4. |
 | `a + b` on classes | Invalid operands | TypeScript has no class operators. |
 | Two exported overload bodies | TS2323 and TS2393 | TypeScript expects one implementation. |
-| `borrow<T, source>` | A value used as a type | TypeScript has no origin parameters. |
+| `borrow<T, source>` or `Index<left>` | A value used as a type | TypeScript expects a type argument. |
+| `N` in a loop bound | A type used as a value | TypeScript has no compile-time value parameters. |
+| `case is<Offer>:` | Incomparable types or a missing field | TypeScript sees a function in the case and cannot narrow the value. |
+| `let [a, b]: mut<Slice<T>> = list.split(i)` | Incompatible types | Tsonic applies the annotation to each half. TypeScript applies it to the pair. |
+| `for (const item of rows)` on an `Indexed<T>` class | Missing iterator | Tsonic uses `count()` and `at(i)`. TypeScript looks for a JavaScript iterator. |
 
 Installed Tsonic packages supply a declaration for each overload. The
 duplicate implementation diagnostic can still occur in your own code.

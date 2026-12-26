@@ -36,13 +36,23 @@ interface AsyncGenerator<T, R = void, N = unknown> extends AsyncIterator<T, R, N
 interface PromiseLike<T> {
     then<R = T, E = never>(ok?: (value: T) => R | PromiseLike<R>, fail?: (error: Error) => E | PromiseLike<E>): PromiseLike<R | E>
 }
+type Awaited<T> = T extends null | undefined ? T
+    : T extends PromiseLike<infer Value> ? Awaited<Value> : T
 interface Promise<T> extends PromiseLike<T> {}
 declare const Promise: { new<T>(executor: (resolve: (value: T) => void, reject: (error: Error) => void) => void): Promise<T> }
 type Task<T> = Promise<T>
 type Sequence<T> = Generator<T>
 type AsyncSequence<T> = AsyncGenerator<T>
 declare class Error { constructor(message: string); readonly message: string }
-type Unknown = unknown
+interface Unknown {
+    asString(): string | null
+    asBoolean(): boolean | null
+    asNumber<N extends number>(): N | null
+    isAbsent(): boolean
+}
+declare const Unknown: {
+    from(value: string | boolean | number | null | Shareable): Unknown
+}
 type mut<T, Source = unknown> = T
 type borrow<T, Source = unknown> = T
 type owned<T> = T
@@ -109,6 +119,7 @@ interface ReadonlyArray<T> extends Iterable<T> {
     readonly count: uint32
     readonly isEmpty: boolean
     slice(start: uint32, end?: uint32): Slice<T>
+    split(at: uint32): [Slice<T>, Slice<T>]
     join(separator: string): string
 }
 interface Slice<T> extends ReadonlyArray<T> {
@@ -124,9 +135,10 @@ interface Array<T> extends Slice<T> {
     pop(): T | null
     clear(): void
 }
-type Index = uint32
-interface Indexed<T> { readonly count: uint32; [index: number]: T }
-declare class Map<K,V> implements Iterable<{key: K, value: V}> {
+type Index<N extends number = number> = uint32
+declare const Index: { from<N extends number>(position: uint32): Index<N> | null }
+interface Indexed<T> { count(): uint32; at(position: uint32): T }
+type Map<K,V> = { [key in K & (string | number)]: V } & {
     readonly count: uint32
     readonly isEmpty: boolean
     get(key: K): V | null
@@ -138,6 +150,7 @@ declare class Map<K,V> implements Iterable<{key: K, value: V}> {
     reserve(count: uint32): void
     [Symbol.iterator](): Iterator<{key: K, value: V}>
 }
+declare const Map: { new<K,V>(): Map<K,V> }
 declare class Set<K> implements Iterable<K> {
     readonly count: uint32
     readonly isEmpty: boolean
@@ -176,7 +189,7 @@ interface String extends Iterable<uint32> {
     find(text: string, from?: Position): Position | null
     findLast(text: string): Position | null
     offset16(position: Position): uint32
-    position16(offset: uint32): Position | null
+    at16(offset: uint32): Position | null
 }
 declare const string: {
     fromCode(code: uint32): string | null

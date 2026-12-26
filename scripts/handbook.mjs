@@ -3,7 +3,7 @@
 // --write replaces the diagnostic blocks once the expected codes have been checked.
 import ts from "typescript";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,17 +157,20 @@ function libraries(sources) {
         if (!existsSync(manifest)) throw new Error(`Missing ${name} in ${source}. Set ${key} to its folder.`);
         const pkg = JSON.parse(readFileSync(manifest, "utf8"));
         if (pkg.name !== name || !pkg.version) throw new Error(`Expected ${name} with a version in ${manifest}`);
-        packages.push({ name, version: pkg.version, source, direct, dependencies: pkg.dependencies ?? {} });
+        packages.push({ name, version: pkg.version, source, direct, files: pkg.files, dependencies: pkg.dependencies ?? {} });
     }
     return packages;
 }
 
 function install(place, sources) {
     const dependencies = {};
-    for (const { name, source, version, direct } of libraries(sources)) {
+    for (const { name, source, version, direct, files } of libraries(sources)) {
         const destination = join(place, "node_modules", name);
-        mkdirSync(dirname(destination), { recursive: true });
-        symlinkSync(source, destination, "dir");
+        // Resolve transitive dependencies from the installed package, as npm does.
+        mkdirSync(destination, { recursive: true });
+        for (const file of ["package.json", ...files]) {
+            cpSync(join(source, file), join(destination, file), { recursive: true });
+        }
         if (direct) dependencies[name] = version;
     }
     if (Object.keys(dependencies).length) {
