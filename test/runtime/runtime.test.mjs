@@ -1,23 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
 import test from "node:test";
-
-function run(files, source) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp runtime "));
-    for (const name of files) copyFileSync("src/runtime/" + name, join(cwd, basename(name)));
-    writeFileSync(join(cwd, "Probe.cs"), source);
-    writeFileSync(join(cwd, "Probe.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <OutputType>Exe</OutputType>
-  </PropertyGroup>
-</Project>
-`);
-    execFileSync("dotnet", ["run", "--project", "Probe.csproj"], { cwd, timeout: 60000 });
-}
+import { run, tasks } from "./probe.mjs";
 
 test("the 16-bit formats round once including halfway cases", () => {
     run(["numbers/SmallFloat.cs"], `using System;
@@ -57,7 +39,7 @@ static class Probe {
 });
 
 test("reserve preserves items and exchange checks both indexes before mutation", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
 class Probe
@@ -84,7 +66,7 @@ class Probe
 
 test("positions keep the original text and reject invalid boundaries and UTF-8", () => {
     run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Position.cs",
-        "text/Format.cs", "numbers/NumberText.cs", "text/Encoding.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+        "text/Format.cs", "numbers/NumberText.cs", "text/Encoding.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages {
     internal const string Bounds = "index", Order = "order", Foreign = "foreign", Separator = "separator";
@@ -231,7 +213,7 @@ class Probe
 });
 
 test("failing value release retains replacement and visits every sibling", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs",
+    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
         "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
@@ -263,9 +245,6 @@ class Program {
     }
 }`);
 });
-
-const tasks = ["Fault.cs", "collections/Items.cs", "sharing/Uncaught.cs",
-    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Task", "Wait"].map(name => "async/" + name + ".cs")];
 
 test("closing a pending chain bypasses catches and owns a queued native result", () => {
     run(tasks, `using System;
@@ -425,9 +404,9 @@ static class Probe {
 });
 
 test("native owner moves once and native arrays are independent copies", () => {
-    run(["storage/Foreign.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "Fault.cs",
+    run(["storage/Cell.cs", "storage/Foreign.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "Fault.cs",
         "text/Text.cs", "text/TextItems.cs", "text/Boundary.cs", "collections/Items.cs",
-        "collections/List.cs", "collections/Slice.cs", "collections/Arrays.cs", "collections/TextArrays.cs"],
+        "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/Arrays.cs", "collections/TextArrays.cs"],
     String.raw`using System;
 namespace Tsonic.Generated;
 static class Messages { public const string Bounds = "bounds", Order = "order"; }
@@ -485,9 +464,10 @@ static unsafe class Probe {
 });
 
 test("a fixed native result validates the extent before importing storage", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Slice.cs",
+    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
         "collections/Arrays.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
+static class Messages { public const string Bounds = "bounds", Order = "order"; }
 internal static class Probe
 {
     public static void Main()
@@ -498,98 +478,6 @@ internal static class Probe
         try { Arrays.Import(new long[3], 4); }
         catch (InvalidOperationException) { return; }
         throw new Exception("unchecked fixed result");
-    }
-}`);
-});
-
-test("provider continuations stay on the owning thread and end registration releases late work", () => {
-    run(tasks, `using System;
-using System.Threading;
-namespace Tsonic.Generated;
-static class Probe {
-    static void Main() {
-        var saved = new SynchronizationContext();
-        SynchronizationContext.SetSynchronizationContext(saved);
-        var thread = Environment.CurrentManagedThreadId;
-        var count = 0;
-        var ended = 0;
-        var refused = false;
-        SynchronizationContext context = null!;
-        Loop.Run(() => {
-            context = SynchronizationContext.Current!;
-            if (context == saved || context.CreateCopy() != context) throw new Exception("installation");
-            var token = (CancellationToken)((IServiceProvider)context).GetService(typeof(CancellationToken))!;
-            token.Register(() => {
-                if (Environment.CurrentManagedThreadId != thread) throw new Exception("foreign disposal");
-                ended++;
-            });
-            context.Send(_ => count++, null);
-            var idle = (Func<long>)((IServiceProvider)context).GetService(typeof(Func<long>))!;
-            if (idle() != 0) throw new Exception("initial idle");
-            context.OperationStarted();
-            new Thread(() => {
-                Thread.Sleep(50);
-                try { context.Send(_ => count++, null); }
-                catch (NotSupportedException) { refused = true; }
-                context.Post(_ => {
-                    if (idle() <= 0) throw new Exception("no wait recorded");
-                    if (Environment.CurrentManagedThreadId != thread || ended != 0) throw new Exception("foreign post");
-                    count++;
-                }, null);
-                context.OperationCompleted();
-            }).Start();
-        });
-        context.Post(_ => throw new Exception("late"), null);
-        if (count != 2 || !refused || ended != 1 || SynchronizationContext.Current != saved)
-            throw new Exception("lost work");
-        try {
-            Loop.Run(() => {
-                context = SynchronizationContext.Current!;
-                context.Post(_ => throw new Exception("after failure"), null);
-                throw new ArgumentException();
-            });
-        } catch (ArgumentException) {}
-        if (SynchronizationContext.Current != saved) throw new Exception("restore");
-    }
-}`);
-});
-
-test("program lifecycle reopens idle work, closes once and reports failures", () => {
-    run(tasks, `using System;
-using System.Threading;
-using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
-namespace Tsonic.Generated;
-static class Probe {
-    static Register Install => (Register)Loop.Current.GetService(typeof(Register))!;
-    static void Main() {
-        string trace = "";
-        int code = Loop.MainProgram(() => {
-            var loop = Loop.Current;
-            var token = (CancellationToken)loop.GetService(typeof(CancellationToken))!;
-            token.Register(() => trace += "c");
-            Install(() => {
-                trace += "b";
-                if (trace == "b") loop.Post(_ => trace += "w", null);
-            }, () => { trace += "e"; loop.Post(_ => trace += "x", null); }, _ => false, _ => false);
-            try { Install(() => {}, () => {}, _ => false, _ => false); throw new Exception(); }
-            catch (InvalidOperationException e) when (e.Message.Contains("already registered")) {}
-            Environment.ExitCode = 13;
-        });
-        if (trace != "bwbec" || code != 13) throw new Exception(trace);
-        Environment.ExitCode = 0;
-        trace = "";
-        Loop.Run(() => {
-            Install(() => trace += "b", () => trace += "e", _ => {trace += "u"; return true;},
-                _ => {trace += "r"; return false;});
-            Loop.Current.Reject(new Fault("rejected"));
-        });
-        if (trace != "rue") throw new Exception(trace);
-        if (Loop.MainProgram(() => { throw new Fault("no handler"); }) != 1) throw new Exception();
-        if (Loop.MainProgram(() => {
-            Install(() => {}, () => {}, _ => throw new Fault("handler"), _ => false);
-            throw new Fault("initial");
-        }) != 7) throw new Exception();
-        Environment.ExitCode = 0;
     }
 }`);
 });

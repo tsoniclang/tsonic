@@ -14,6 +14,7 @@ internal sealed class Events
     private bool stopped;
     private bool ending;
     private int operations;
+    private int batch = -1;
     private long waited;
     internal long IdleNanoseconds() =>
         checked((long)((Int128)Interlocked.Read(ref waited) * 1_000_000_000 / Stopwatch.Frequency));
@@ -23,6 +24,7 @@ internal sealed class Events
         lock (ready)
         {
             if (ending) throw new InvalidOperationException("Dispatcher ended");
+            batch = -1;
             checked { operations++; }
         }
     }
@@ -41,11 +43,12 @@ internal sealed class Events
         lock (ready) ending = true;
     }
 
-    internal bool Post(Action resume, bool external = false)
+    internal bool Post(Action resume, bool external = false, bool reopen = false)
     {
         lock (ready)
         {
             if (stopped || external && ending) return false;
+            if (reopen) batch = -1;
             ready.Enqueue(resume);
             Monitor.Pulse(ready);
             return true;
@@ -57,13 +60,22 @@ internal sealed class Events
         Action resume;
         lock (ready)
         {
-            while (ready.Count == 0)
+            if (required || operations != 0) batch = -1;
+            while (true)
             {
                 if (!required && operations == 0)
                 {
-                    if (seal) ending = true;
-                    return false;
+                    // Capture pending reports once. A repeating source cannot
+                    // prolong an otherwise finished program by refilling ready.
+                    if (batch < 0) batch = ready.Count;
+                    if (batch == 0)
+                    {
+                        if (seal) ending = true;
+                        return false;
+                    }
+                    --batch;
                 }
+                if (ready.Count != 0) break;
                 long start = Stopwatch.GetTimestamp();
                 Monitor.Wait(ready);
                 Interlocked.Add(ref waited, Stopwatch.GetTimestamp() - start);

@@ -20,6 +20,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     private bool failed;
     private Exception? offered;
     private bool exiting;
+    private bool notifying;
 
     public object? GetService(Type serviceType)
     {
@@ -97,7 +98,9 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
                 }
                 if (notified || failed || beforeExit == null) return;
                 notified = true;
-                beforeExit();
+                notifying = true;
+                try { beforeExit(); }
+                finally { notifying = false; }
             }
             catch (Exception e) when (e != offered && e is not (OutOfMemoryException or HandlerFailure))
             {
@@ -121,7 +124,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     {
         ArgumentNullException.ThrowIfNull(callback);
         // Cancellation owns provider cleanup. Never dispose a foreign caller's state.
-        Events.Post(() => { if (!end.IsCancellationRequested) callback(state); }, external: true);
+        Events.Post(() => { if (!end.IsCancellationRequested) callback(state); }, external: true, reopen: current == this && notifying);
     }
 
     [ThreadStatic] private static Loop? current;

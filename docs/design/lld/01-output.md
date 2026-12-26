@@ -419,6 +419,8 @@ this list against the checkout in both directions.
         programs.test.mjs
         owners.test.mjs
       runtime/
+        dispatcher.test.mjs
+        probe.mjs
         runtime.test.mjs
       selection/
         selection.test.mjs (not written yet)

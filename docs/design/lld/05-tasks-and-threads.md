@@ -268,7 +268,15 @@ failed cleanup. CreateCopy returns this dispatcher. Post queues work,
 including local posts. Send executes on the owning thread only. A foreign
 Send throws NotSupportedException instead of blocking either thread.
 
-OperationStarted and OperationCompleted count referenced outside operations.
+OperationStarted and OperationCompleted count explicit host operations.
+A timer, listener or other source that can wake an awaiting entry only
+posts to the context. Never count the source as a background task.
+While the entry awaits a result, wait for a post even when no host
+operation is counted. At idle take the number of actions already posted
+under the queue lock. Deliver those actions, including queued failures.
+A repeating timer cannot extend that batch by reposting. Resume the normal
+pump when an action starts owned work. A synchronous post by the beforeExit
+hook opens another batch.
 Under the event queue lock the dispatcher either takes a ready action,
 waits for referenced work, or ends admission. This closes the race between
 an empty queue and a last completion. Never hold the lock while calling

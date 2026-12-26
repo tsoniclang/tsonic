@@ -530,3 +530,12 @@ synchronous entry. The latest 12 affected fetch, Intl and WebSocket
 clients passed. The handbook probes s726, s753 and s754 passed on the
 coordinator's build35 run. The SDK nullable walker crashed during a
 separate compiler build. Scope nullable directives to emitted files.
+
+On Linux x64 both corrected shared cases from 4f80dff1d passed in the
+SDK harness, with the other cases unchanged. Six NativeAOT controls
+passed, covering the four sequence regressions, the static operator and
+the recursive callable field. The globals SDK ledger now has 122/122
+passes across the retests. Ten runtime checks passed after the isolated
+probes included their fixed-storage, cell and diagnostic dependencies.
+They include an already queued failure, a self-posting timer and a waiting
+entry without referenced host operations. Architecture checks passed 7/7.

@@ -247,8 +247,10 @@ The context implements IServiceProvider. GetService(typeof(CancellationToken))
 returns the loop end token. Register a synchronous, idempotent detach and
 close action for shared connections, timers and retained callbacks. Dispose
 the registration on early close. Cancellation runs on the program thread.
-Reference a live operation with OperationStarted and balance it once with
-OperationCompleted. Post is asynchronous. A late post loses its managed
+Only explicitly owned host work uses OperationStarted balanced once with
+OperationCompleted. A timer, listener or observer posts without acquiring
+ownership of the program. The dispatcher delivers reports queued when
+the entry ends and cancels remaining registrations at shutdown. Post is asynchronous. A late post loses its managed
 references without invoking the callback. Keep each native owner covered
 by cancellation until delivery takes it. A foreign framework state object
 does not transfer disposal rights merely by being passed to Post.
