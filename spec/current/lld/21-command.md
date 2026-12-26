@@ -349,9 +349,9 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 | fixed names for the new and the older folder while writing, which also keep two builds apart | a lock beside folders with random names |
 | numbers are read, because the rules file has them (part 14, section 4) | a rules file with another form |
 
-## 12. Proposal for installation with npm
+## 12. Installation with npm
 
-**Waiting for Jeswin's confirmation.** This section describes the proposed installation and launcher. Sections 1–11 describe the backend commands the launcher invokes. The launcher dispatches to the commands of [part 13](13-modules.md#8-building).
+Sections 1–11 describe the backend commands the launcher invokes. The launcher dispatches to the commands of [part 13](13-modules.md#8-building).
 
 ### Packages
 
