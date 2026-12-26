@@ -60,6 +60,8 @@ pub mod function;
 
 #[path = "async/events.rs"]
 pub mod events;
+#[path = "async/poller.rs"]
+mod poller;
 #[path = "async/pool.rs"]
 mod pool;
 #[path = "async/times.rs"]

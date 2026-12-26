@@ -11,9 +11,10 @@ The current runtime keeps the pinned future and its result in one thread-local
 This lets a crate wake a task from another thread without exposing its
 frame. The inbox coalesces pending numbers. An internal waiter stores the
 number of its parent, so it cannot keep an otherwise dead loop alive.
-The loop parks its thread until the earliest timer or a task wake.
-When both are ready it alternates timers and tasks. The head layout below, allocation
-and timing targets, descriptor polling and externally registered waits are
+The loop parks until a timer or task wake when no descriptor is active.
+With watches it waits on epoll or kqueue. It rotates priority among
+tasks, timers and descriptor notifications. The head layout below, allocation
+and timing targets, platform polling and externally registered waits are
 still to be verified or implemented. The measurements describe the design
 experiments. They are not measurements of this implementation.
 
@@ -300,6 +301,15 @@ Everything that ends later ends outside of the program: a descriptor, a time, an
 
 - Each of the calls with `?` begins with `Loop::current`, so on a thread without a loop it fails and registers nothing.
 - **The rest is written in Tsonic.** A socket needs a few native functions that do not wait, and `readable`.
+- `watch(fd: RawFd, writable: bool, handler)?` registers a local
+  `FnMut() -> Result<bool, Failure> + 'static`. True keeps the watch.
+  False or an error removes it. Dropping a handle leaves the watch
+  active. Call `watch.cancel()` before closing or replacing the fd.
+  Each direction owns a close-on-exec duplicate so each can deregister
+  independently. The kernel and the interrupt queue carry generation
+  numbers. Stale notifications cannot call a replacement handler.
+  Readiness futures use this same table and cancel when dropped.
+  A descriptor does not extend a completed main without background work.
 - **A descriptor** has at most one wait for reading and one for writing. A second one is an error. The future takes its registration back when it is dropped.
 `wait::timer` takes a `std::time::Duration` and a thread-local
 `FnMut() -> Result<Option<Duration>, Failure> + 'static`. It returns

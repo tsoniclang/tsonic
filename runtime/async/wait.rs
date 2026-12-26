@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
+pub use crate::poller::{Watch, watch, interrupt};
 pub use crate::pool::{answer, work, Sender};
 pub use crate::times::Timer;
 pub use crate::turns::drive as finish;
@@ -38,6 +39,46 @@ struct Alarm {
     waker: RefCell<Option<Waker>>,
 }
 
+impl Alarm {
+    fn wake(&self) {
+        self.ready.set(true);
+        if let Some(waker) = self.waker.take() { waker.wake(); }
+    }
+
+    fn poll(&self, cx: &mut Context<'_>) -> Poll<Result<(), Failure>> {
+        if crate::task::closing() { return Poll::Ready(Err(Failure::close())); }
+        if self.ready.get() { return Poll::Ready(Ok(())); }
+        self.waker.replace(Some(cx.waker().clone()));
+        Poll::Pending
+    }
+}
+
+pub struct Readiness {
+    alarm: Rc<Alarm>,
+    watch: Watch,
+}
+
+impl Future for Readiness {
+    type Output = Result<(), Failure>;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        self.alarm.poll(cx)
+    }
+}
+
+impl Drop for Readiness {
+    fn drop(&mut self) { self.watch.cancel(); }
+}
+
+fn readiness(fd: std::os::fd::RawFd, write: bool) -> Result<Readiness, Failure> {
+    let alarm = Rc::new(Alarm::default());
+    let signal = alarm.clone();
+    let watch = watch(fd, write, move || { signal.wake(); Ok(false) })?;
+    Ok(Readiness { alarm, watch })
+}
+
+pub fn readable(fd: std::os::fd::RawFd) -> Result<Readiness, Failure> { readiness(fd, false) }
+pub fn writable(fd: std::os::fd::RawFd) -> Result<Readiness, Failure> { readiness(fd, true) }
+
 pub struct Sleep {
     alarm: Rc<Alarm>,
     timer: Timer,
@@ -47,9 +88,7 @@ pub fn sleep(delay: Duration) -> Result<Sleep, Failure> {
     let alarm = Rc::new(Alarm::default());
     let signal = alarm.clone();
     let timer = timer(delay, move || {
-        signal.ready.set(true);
-        let waiter = signal.waker.take();
-        if let Some(waker) = waiter { waker.wake(); }
+        signal.wake();
         Ok(None)
     })?;
     Ok(Sleep { alarm, timer })
@@ -59,10 +98,7 @@ impl Future for Sleep {
     type Output = Result<(), Failure>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        if crate::task::closing() { return Poll::Ready(Err(Failure::close())); }
-        if self.alarm.ready.get() { return Poll::Ready(Ok(())); }
-        self.alarm.waker.replace(Some(cx.waker().clone()));
-        Poll::Pending
+        self.alarm.poll(cx)
     }
 }
 

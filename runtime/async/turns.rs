@@ -17,7 +17,8 @@ thread_local! {
 }
 
 pub(crate) struct Loop {
-    inbox: Arc<Inbox>,
+    pub inbox: Arc<Inbox>,
+    pub poller: crate::poller::Poller,
     pub times: Rc<Times>,
     unhandled: Cell<Option<Failure>>,
     next: Cell<usize>,
@@ -36,6 +37,7 @@ impl Loop {
     fn install() -> Result<Rc<Self>, Failure> {
         let turns = Rc::new(Self {
             inbox: Inbox::new(),
+            poller: Default::default(),
             times: Rc::new(Times::default()),
             unhandled: Cell::new(None),
             next: Cell::new(1),
@@ -149,7 +151,6 @@ impl Loop {
         let mut output = None;
         let mut ready = Ready::Task(0);
         let failure = loop {
-            let prefer_timer = matches!(ready, Ready::Task(_));
             match ready {
                 Ready::Task(0) => {
                     if output.is_none() {
@@ -159,6 +160,7 @@ impl Loop {
                     }
                 }
                 Ready::Task(id) => if let Err(error) = events::offer(self.turn(id), true) { break error; },
+                Ready::Watch(id) => if let Err(error) = events::offer(self.poller.fire(self, id), false) { break error; },
                 Ready::Timer => if let Err(error) = events::offer(self.times.fire(), false) { break error; },
             }
             self.times.retire();
@@ -170,10 +172,11 @@ impl Loop {
                 if let Some(error) = self.unhandled.take() { events::offer(Err(error), false)?; }
                 if self.detached.borrow().is_empty() { return Ok(output.take().unwrap()); }
             }
-            let Some(next) = self.inbox.next(self.times.deadline(), prefer_timer) else {
-                break Failure::new(Text::literal("No task can wake this thread"), "main");
+            ready = match self.inbox.next(self.times.deadline(), ready, &self.poller) {
+                Ok(Some(next)) => next,
+                Ok(None) => break Failure::new(Text::literal("No task can wake this thread"), "main"),
+                Err(error) => break crate::fault::from_native(error, "poll"),
             };
-            ready = next;
         };
         if output.is_some() { return Err(failure); }
         Err(self.interrupt(entry.as_mut(), failure))
@@ -213,9 +216,10 @@ fn finish<T>(turns: Rc<Loop>, entry: impl Future<Output = Result<T, Failure>>, p
     let mut exit = program;
     loop {
         turns.drain(&mut ended);
+        turns.poller.finish(&turns);
         crate::remember(&mut ended, turns.times.finish());
         if let Some(error) = turns.unhandled.take() { ended = Err(error); }
-        if !turns.detached.borrow().is_empty() { continue; }
+        if turns.poller.active() || !turns.detached.borrow().is_empty() { continue; }
         if !exit { break; }
         exit = false;
         let failed = result.is_err() || ended.is_err();
