@@ -45,6 +45,7 @@ export const portable = [
     "patterns/characters.ts", "patterns/flags.ts", "patterns/name-rows.ts", "patterns/pattern.ts", "patterns/properties.ts", "patterns/property-names.ts", "patterns/reader.ts",
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/search/activations.ts", "program/projection/answers.ts", "program/projection/applications.ts", "program/search/bodies.ts", "program/rows/body-list.ts",
+    "program/rows/attributes.ts",
     "program/templates/bonds.ts", "program/rows/boundary.ts", "program/targets/callers.ts", "program/targets/cases.ts", "program/assembly/compile.ts", "program/assembly/device.ts", "program/assembly/features.ts", "program/assembly/storage.ts", "program/assembly/uniformity.ts", "program/evaluation/constants.ts",
     "program/types/contents.ts", "program/projection/decisions.ts", "program/types/declarations.ts", "program/projection/deliveries.ts", "program/applications/demand.ts",
     "program/templates/dependencies.ts", "program/applications/entries.ts", "program/evaluation/evaluation.ts", "program/targets/exits.ts", "program/rows/externals.ts",
