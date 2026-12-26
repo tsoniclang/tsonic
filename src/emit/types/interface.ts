@@ -43,7 +43,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
         const row = forms.program.rows.deliveries.at(deliveries.at(i));
         if (!row.seen.same(id)) continue;
         if (forms.program.types.kind(row.concrete).same(kindSlice)) return false;
-        if (forms.layout.releasing.group(id) !== null || forms.layout.releasing.throws(id)) return false;
+        if (forms.layout.releasing.group(id) !== null) return false;
         const type = valueType(tree, forms, row.concrete);
         if (type === null) return false;
         let methods = new IdList<TraitMethod>();
@@ -53,9 +53,9 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
-        if (!declared) tree.items.add(new Trait(viewName(id), null, run, false));
+        if (!declared) tree.items.add(new Trait(viewName(id), null, run, false, forms.layout.releasing.throws(id)));
         declared = true;
-        tree.items.add(new Trait(viewName(id), type, run, forms.layout.releasing.has(row.concrete)));
+        tree.items.add(new Trait(viewName(id), type, run, forms.layout.releasing.has(row.concrete), forms.layout.releasing.throws(row.concrete)));
     }
     return declared;
 }

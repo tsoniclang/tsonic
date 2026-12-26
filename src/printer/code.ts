@@ -26,7 +26,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         if (!row.background) out.text("tsonic_runtime::task::begin(");
         expression(out, tree, row.value);
         if (row.background) out.text(".background(");
-        else out.text(row.release ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
+        else if (row.release === 2) out.text(", tsonic_runtime::TryRelease::try_release, ");
+        else out.text(row.release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
         quote(out, row.place);
         out.text(").expect(\"application task loop\")");
     } else if (is<Wait>(row)) {

@@ -10,7 +10,7 @@ import type { ReleaseStep } from "@core/bodies/release";
 import { Outline } from "@program/rows/outline";
 import type { Layout } from "../../layout/layout.js";
 import { Flags } from "./flags.js";
-import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
+import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Leave } from "@core/operations/control";
@@ -18,9 +18,9 @@ import type { OperationId } from "@core/operations/operation";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
-import { Exits } from "@program/targets/exits";
+import { failure, Exits } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
-import { Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
+import { Collect, OnError, Attempt, Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { uses } from "../frame/source.js";
 import { keptStorage } from "../slots/space.js";
@@ -61,7 +61,6 @@ export class Ending {
         for (let list = first; list !== 0; list = this.lists.rest(list)) {
             const id = this.lists.first(list);
             const step = code.facts.releases.at(id);
-            if (this.lists.fails(id)) return false;
             if (is<Release>(step)) {
                 const value = place(tree, this.frame, program, code, new Access(step.place, false));
                 if (value === null) return false;
@@ -71,7 +70,7 @@ export class Ending {
                     const address = tree.expressions.add(new Address(value, false, false));
                     owner = tree.expressions.add(new Method(address, "read"));
                 }
-                const destruction = new Destroy(owner, step.plain || this.native.at(id.position) !== 0);
+                const destruction: Statement = this.lists.fails(id) ? new Attempt(owner, false) : new Destroy(owner, step.plain || this.native.at(id.position) !== 0);
                 const action = tree.addStatement(destruction);
                 const when = step.when;
                 if (!is<ByFlag>(when)) out.append(action);
@@ -98,16 +97,63 @@ export class Ending {
         return true;
     }
 
-    edge(tree: mut<Tree>, program: Program, code: Verified, route: Passage): IdList<Statement> | null {
-        let out = new IdList<Statement>();
+    // A release that fails during a return can abandon the result. The
+    // verifier supplies this list separately from the ordinary scope exit.
+    private steps(tree: mut<Tree>, program: Program, code: Verified, route: Passage, out: mut<IdList<Statement>>): boolean {
         const id = route.edge.operation;
         const way = route.edge.way;
+        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.rows.operations.at(id).operation);
         if (route.from === null) this.flags.on(tree, id, way, out);
         for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
-            if (!this.exits.matters(exit)) continue;
+            if (!this.exits.happens(exit)) continue;
             const row = code.facts.exits.at(exit);
-            if (!row.edge.way.same(way) || !route.includes(this.outline, row.scope)) continue;
-            if (!this.list(tree, program, code, this.lists.of(row.releases), out)) return null;
+            if (!row.edge.way.same(behind ? wayLeft : way) || !route.includes(this.outline, row.scope)) continue;
+            if (!this.list(tree, program, code, this.lists.of(row.releases), out)) return false;
+            if (behind && !this.list(tree, program, code, this.lists.of(this.exits.late(code.facts, exit)), out)) return false;
+        }
+        return true;
+    }
+
+    private canFail(code: Verified, route: Passage): boolean {
+        const id = route.edge.operation;
+        const way = route.edge.way;
+        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.rows.operations.at(id).operation);
+        for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
+            if (!this.exits.happens(exit)) continue;
+            const row = code.facts.exits.at(exit);
+            if (!row.edge.way.same(behind ? wayLeft : way) || !route.includes(this.outline, row.scope)) continue;
+            if (this.lists.throws(this.lists.of(row.releases))) return true;
+            if (behind && this.lists.throws(this.lists.of(this.exits.late(code.facts, exit)))) return true;
+        }
+        return false;
+    }
+
+    private failedCleanup(tree: mut<Tree>, program: Program, code: Verified, route: Passage): Statement | null {
+        const id = route.edge.operation;
+        const failed = failure(code, route.edge) || route.edge.way.same(wayClosed);
+        const path = failed ? route : passage(this.outline, code, new Edge(id, wayReleased), route.from);
+        let extra = new IdList<Statement>();
+        if (!failed && route.edge.way.same(wayLeft)) {
+            for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
+                const row = code.facts.exits.at(exit);
+                if (!row.edge.way.same(wayLeft) || !route.includes(this.outline, row.scope)) continue;
+                const late = this.exits.late(code.facts, exit);
+                if (!this.list(tree, program, code, this.lists.of(late), extra)) return null;
+            }
+        } else if (!failed && !this.steps(tree, program, code, path, extra)) return null;
+        const target = path.to;
+        return new OnError(tree.block(extra), target === null ? null : target.position, path.number);
+    }
+
+    edge(tree: mut<Tree>, program: Program, code: Verified, route: Passage): IdList<Statement> | null {
+        let out = new IdList<Statement>();
+        const throws = this.canFail(code, route);
+        if (throws) out.append(tree.addStatement(new Collect(route.edge.way.same(wayClosed))));
+        if (!this.steps(tree, program, code, route, out)) return null;
+        if (throws) {
+            const error = this.failedCleanup(tree, program, code, route);
+            if (error === null) return null;
+            out.append(tree.addStatement(error));
         }
         return move(out);
     }
@@ -122,15 +168,26 @@ export class Ending {
         const leaves = is<Leave>(code.body.rows.operations.at(id).operation);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
         const closing = is<Offer>(statement);
-        const fallible = closing || code.facts.operations.at(id).fails && (is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
+        const shortening = this.exits.shortensThrows(id);
+        const fallible = closing || shortening || code.facts.operations.at(id).fails && (is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
         if (previous === 0 && !this.needed(id) && !fallible && !leaves) return statement;
         let before = new IdList<Statement>();
+        const replacing = this.exits.replacedThrows(id);
+        if (replacing) before.append(tree.addStatement(new Collect(false)));
         if (!this.list(tree, program, code, previous, before)) return null;
         const route = passage(this.outline, code, new Edge(id, leaves ? wayLeft : wayCompleted), null);
-        const ends = this.edge(tree, program, code, route);
+        let ends = this.edge(tree, program, code, route);
         if (ends === null) return null;
-        const failure = passage(this.outline, code, new Edge(id, closing ? wayClosed : wayFailed), null);
-        let failed = statement === null ? new IdList<Statement>() : this.edge(tree, program, code, failure);
+        if (replacing) {
+            const error = this.failedCleanup(tree, program, code, route);
+            if (error === null) return null;
+            let tail = new IdList<Statement>();
+            tail.append(tree.addStatement(error));
+            for (let i: uint32 = 0; i < ends.count(); i += 1) tail.append(ends.at(i));
+            ends = move(tail);
+        }
+        const failure = passage(this.outline, code, new Edge(id, closing ? wayClosed : shortening ? wayReleased : wayFailed), null);
+        let failed = !fallible ? new IdList<Statement>() : this.edge(tree, program, code, failure);
         if (failed === null) return null;
         const handler = failure.to;
         if (fallible && handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));

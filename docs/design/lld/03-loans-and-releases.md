@@ -264,17 +264,24 @@ No second scan of captures or replacement expressions decides failure.
 
 ## 8. Releases that fail
 
-**One run of releases.** `emit/releases/ending` writes the steps for a scope, several scopes on the same exit, fields or captures in the order of the plan. Each step occurs once. A step that cannot fail is a plain call. If only the last step can fail, its error goes on directly. Otherwise each step that can fail keeps its error, and the last one wins:
+**One run of releases.** `emit/releases/ending` writes the steps for a scope, several scopes on the same exit, fields or captures in the order of the plan. Each step occurs once. A step that cannot fail is a plain call. Use the same accumulator for one step or several. A later failure replaces the earlier one.
 
     let mut pending = failure;                       // on an already failing edge
     if let Err(next) = Tx::release(b) { pending = next; }
     close(&mut a);                                   // cannot fail
     return Err(pending);
 
-If the failure of the body has the mark of a close, the new error takes it: `pending = next.after(&pending)`. The function is written only in async functions and generators ([part 5](05-tasks-and-threads.md#6-closing)).
+The generated `Collect` statement starts a `Result<(), Failure>` for a run
+of releases. Each `Attempt` passes its result to `remember`, which keeps a
+close mark when replacing an error. `OnError` runs any additional exits or
+abandoned result before passing the final error to its destination.
+Use `Release` for actions known to succeed and `TryRelease` for actions
+that can fail. At an erased boundary the table entry always returns a
+result. The calling site can require success only with the corresponding
+shared proof. Closing is described in [part 5](05-tasks-and-threads.md#6-closing).
 
-On a successful edge start with `None` and store each new error as
-`Some(next)`. Continue the original transfer only if it stays `None`.
+On a successful edge start with `Ok(())` and store each new error as
+`Err(next)`. Continue the original transfer only if it stays `Ok(())`.
 Otherwise take `released` with the last error. A catch observes the
 replacement installed, a cleared collection empty, and a shortened list
 at its new count. The loops over elements keep the last failure in the

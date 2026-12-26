@@ -2,7 +2,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -42,7 +42,11 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Guarded>(row)) return guarded(out, tree, row);
     if (is<ReadItem>(row)) return readItem(out, tree, row, null);
     if (is<Offer>(row)) return offer(out, tree, row, null);
-    if (is<Attempt>(row)) {
+    if (is<OnError>(row)) return onError(out, tree, row);
+    if (is<Collect>(row)) {
+        out.text("let mut cleanup: Result<(), tsonic_runtime::Failure> = ");
+        out.text(row.closing ? "Err(error.clone())" : "Ok(())");
+    } else if (is<Attempt>(row)) {
         out.text("tsonic_runtime::remember(&mut cleanup, ");
         if (!row.hook) out.text("tsonic_runtime::TryRelease::try_release(");
         expression(out, tree, row.value);
@@ -383,4 +387,17 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer, closed: Block | null): 
     out.text(" { ");
     if (closed !== null) sequence(out, tree, closed);
     out.text("return Err(error); }");
+}
+
+function onError(out: mut<Writer>, tree: Tree, row: OnError): void {
+    out.text("if cleanup.is_err() {");
+    out.depth += 1;
+    out.line();
+    sequence(out, tree, row.extra);
+    out.text("let error = cleanup.unwrap_err();");
+    out.line();
+    pause(out, tree, new Pause(row.target, row.number, true, null, null));
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

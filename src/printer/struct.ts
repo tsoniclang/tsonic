@@ -98,16 +98,18 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     out.depth += 1;
     for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i);
     out.line();
-    out.text("fn end(self: Box<Self>)");
+    out.text("fn end(self: Box<Self>) -> Result<(), tsonic_runtime::Failure>");
     if (type === null) out.text(";");
-    else out.text(row.releases ? " { tsonic_runtime::Release::release(*self) }" : " {}");
+    else if (row.fails) out.text(" { tsonic_runtime::TryRelease::try_release(*self) }");
+    else out.text(row.releases ? " { tsonic_runtime::Release::release(*self); Ok(()) }" : " { Ok(()) }");
     out.depth -= 1;
     out.line();
     out.text("}");
     if (type === null) {
         out.line();
-        out.text("impl tsonic_runtime::Release for Box<dyn ");
+        out.text(row.fails ? "impl tsonic_runtime::TryRelease for Box<dyn " : "impl tsonic_runtime::Release for Box<dyn ");
         out.text(row.name);
-        out.text("> { fn release(self) { self.end() } }");
+        if (row.fails) out.text("> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { self.end() } }");
+        else out.text("> { fn release(self) { self.end().expect(\"infallible interface release\") } }");
     }
 }

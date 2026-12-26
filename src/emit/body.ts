@@ -1,4 +1,4 @@
-import { wayCompleted, wayLeft, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
+import { wayCompleted, wayLeft, wayReleased, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
 import { failure } from "@program/targets/exits";
 import { passage } from "./control/finalizer.js";
 import { IdList } from "@base/identity/list";
@@ -102,7 +102,7 @@ export class Writer {
                 if (is<Refusal>(statement)) return statement;
                 const action = is<Call>(op) && !this.suspension.immediate(code, block, i)
                     ? this.suspension.launch(tree, program, code, id.position, statement) : statement;
-                if (action === null) return unsupported("RUST", "started task at a library boundary or throwing result release", siteOf(program, row.origin));
+                if (action === null) return unsupported("RUST", "started task at a library boundary", siteOf(program, row.origin));
                 const end = this.ending.write(tree, program, code, id, action);
                 if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
@@ -224,7 +224,9 @@ export class Writer {
         const waiting = code.facts.operations.at(id).continuations;
         for (let i: uint32 = 0; i < waiting.count; i += 1) {
             const edge = code.facts.continuations.at(code.facts.pool.at(waiting, i)).edge;
-            if (!edge.way.same(wayFailed) && !edge.way.same(wayLeft)) continue;
+            if (!edge.way.same(wayFailed) && !edge.way.same(wayLeft) && !edge.way.same(wayReleased)) continue;
+            if (edge.way.same(wayReleased) && !this.ending.exits.endThrows(edge.operation) &&
+                !this.ending.exits.shortensThrows(edge.operation) && !this.ending.exits.replacedThrows(edge.operation)) continue;
             if (edge.way.same(wayFailed) && !code.facts.operations.at(edge.operation).fails) continue;
             const next = passage(this.ending.outline, code, edge, id);
             let body = this.ending.edge(tree, program, code, next);

@@ -192,7 +192,24 @@ export class Attempt implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Collect implements ImplicitlyCopyable {
+    readonly closing: boolean;
+    constructor(closing: boolean) { this.closing = closing; }
+}
+
+export class OnError implements ImplicitlyCopyable {
+    readonly extra: Block;
+    readonly target: uint32 | null;
+    readonly number: uint32;
+
+    constructor(extra: Block, target: uint32 | null, number: uint32) {
+        this.extra = extra;
+        this.target = target;
+        this.number = number;
+    }
+}
+
+export type Statement = Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.

@@ -1,4 +1,4 @@
-use crate::Release;
+use crate::{Failure, Release, TryRelease};
 use crate::count::{Atomic, Count, Plain};
 use std::cell::UnsafeCell;
 use std::mem::{ManuallyDrop, MaybeUninit};
@@ -7,7 +7,7 @@ use std::ptr::NonNull;
 struct Block<T, C> {
     strong: C,
     weak: C,
-    release: fn(T),
+    release: fn(T) -> Result<(), Failure>,
     value: UnsafeCell<MaybeUninit<T>>,
 }
 
@@ -26,7 +26,7 @@ unsafe impl<T: Send + Sync> Sync for Concurrent<T> {}
 unsafe impl<T: Send + Sync> Send for ConcurrentWeak<T> {}
 unsafe impl<T: Send + Sync> Sync for ConcurrentWeak<T> {}
 
-fn allocate<T, C: Count>(value: T, release: fn(T)) -> Shared<T, C> {
+fn allocate<T, C: Count>(value: T, release: fn(T) -> Result<(), Failure>) -> Shared<T, C> {
     let block = Box::new(Block {
         strong: C::one(),
         weak: C::one(),
@@ -36,10 +36,14 @@ fn allocate<T, C: Count>(value: T, release: fn(T)) -> Shared<T, C> {
     Shared(NonNull::from(Box::leak(block)))
 }
 
-pub fn new<T, C: Count>(value: T) -> Shared<T, C> { allocate(value, drop) }
+pub fn new<T, C: Count>(value: T) -> Shared<T, C> { allocate(value, |_| Ok(())) }
 
 pub fn new_releasing<T: Release, C: Count>(value: T) -> Shared<T, C> {
-    allocate(value, Release::release)
+    allocate(value, |item| { item.release(); Ok(()) })
+}
+
+pub fn new_try<T: TryRelease, C: Count>(value: T) -> Shared<T, C> {
+    allocate(value, TryRelease::try_release)
 }
 
 pub fn weaken<T, C: Count>(owner: &Shared<T, C>) -> Weak<T, C> {
@@ -73,23 +77,27 @@ impl<T, C: Count> Shared<T, C> {
         unsafe { self.0.as_ref() }.value.get().cast()
     }
 
-    fn finish(&mut self, planned: bool) {
+    fn finish(&mut self, planned: bool) -> Result<(), Failure> {
         let block = unsafe { self.0.as_ref() };
-        if !block.strong.last() { return; }
+        if !block.strong.last() { return Ok(()); }
         // Upgrade already fails. Hold the collective weak count through
         // cleanup, even if that cleanup consumes the final explicit Weak.
         let _hold = Weak(self.0);
         let value = unsafe { (*block.value.get()).assume_init_read() };
-        if planned { (block.release)(value); }
+        if planned { (block.release)(value) } else { Ok(()) }
     }
 }
 
 impl<T, C: Count> Release for Shared<T, C> {
-    fn release(self) { ManuallyDrop::new(self).finish(true); }
+    fn release(self) { self.try_release().expect("infallible shared release"); }
+}
+
+impl<T, C: Count> TryRelease for Shared<T, C> {
+    fn try_release(self) -> Result<(), Failure> { ManuallyDrop::new(self).finish(true) }
 }
 
 impl<T, C: Count> Drop for Shared<T, C> {
-    fn drop(&mut self) { self.finish(false); }
+    fn drop(&mut self) { let _ = self.finish(false); }
 }
 
 impl<T, C: Count> Drop for Weak<T, C> {

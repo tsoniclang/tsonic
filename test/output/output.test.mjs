@@ -98,8 +98,8 @@ test("hook cleanup follows both the normal and error edges", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /fn release\(mut self\)/);
-    assert.match(code, /Err\(error\) => \{\s*\w+\.release\(\);\s*return Err\(error\)/);
-    assert.match(code, /\.release\(\);\s*return Ok/);
+    assert.match(code, /Err\(error\) => \{\s*tsonic_runtime::Release::release\([^;]*\);\s*return Err\(error\)/);
+    assert.match(code, /tsonic_runtime::Release::release\([^;]*\);\s*return Ok/);
 });
 
 test("a conditional move leaves only one owner to release", () => {
@@ -116,7 +116,7 @@ test("a conditional move leaves only one owner to release", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /if \w*live\w* \{[\s\S]*?\.read\(\)[\s\S]*?\.release\(\)/);
+    assert.match(code, /if \w*live\w* \{[\s\S]*?Release::release\([^;]*\.read\(\)/);
     assert.match(code, /\.write\(/);
 });
 
@@ -451,4 +451,20 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         assert.equal(text.match(/tsonic_runtime::slice::check\(/g)?.length, testBuild ? 2 : 1);
         assert.equal(text.match(/\.as_ptr\(\)\.add\(/g)?.length, 2);
     }
+});
+
+test("the error from releasing an unawaited task enters its catch", () => {
+    const { project, diagnostic } = emit(`
+        async function bad(): Task<void> { throw new Error("release"); }
+        export function main(): void {
+            try {
+                const task = bad();
+            } catch (e) {
+                throw e;
+            }
+        }`, true);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /TryRelease::try_release\(/);
+    assert.match(code, /if cleanup\.is_err\(\)[\s\S]*break 'catch/);
 });

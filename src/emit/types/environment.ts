@@ -6,7 +6,7 @@ import type { borrow, mut, uint32 } from "@platform/core";
 import { environmentName } from "../../layout/environment.js";
 import { Receiver, Field } from "../../tree/expression.js";
 import { Struct, Cleanup } from "../../tree/item.js";
-import { Destroy, type Statement } from "../../tree/statement.js";
+import { Attempt, Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { contentType, type Forms } from "./typing.js";
@@ -30,12 +30,12 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     for (let i = count; i !== 0; i -= 1) {
         const slot = capture(forms, id, i - 1);
         if (!slot.content.owned() || !forms.layout.releasing.has(slot.type)) continue;
-        if (forms.layout.releasing.throws(slot.type) || forms.layout.releasing.group(slot.type) !== null) return false;
+        if (forms.layout.releasing.group(slot.type) !== null) return false;
         const field = tree.expressions.add(new Field(receiver, i - 1));
-        actions.append(tree.addStatement(new Destroy(field, false)));
+        actions.append(tree.addStatement(forms.layout.releasing.throws(slot.type) ? new Attempt(field, false) : new Destroy(field, false)));
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
-    tree.items.add(new Struct(environmentName(id), run, false, new Cleanup(block, false), null));
+    tree.items.add(new Struct(environmentName(id), run, false, new Cleanup(block, true), null));
     return true;
 }

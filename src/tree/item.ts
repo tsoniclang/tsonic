@@ -155,7 +155,10 @@ export class Trait implements ImplicitlyCopyable {
     readonly methods: Run<TraitMethod>;
     readonly releases: boolean;
 
-    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, releases: boolean) {
+    readonly fails: boolean;
+
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, releases: boolean, fails: boolean) {
+        this.fails = fails;
         this.name = name;
         this.concrete = concrete;
         this.methods = methods;

@@ -1,10 +1,10 @@
-use crate::Release;
+use crate::{Failure, Release, TryRelease};
 
 // Only the generated adapter can establish the correspondence between the
 // erased pointer, the typed function entry and the storage-specific release.
 pub struct Code<F: 'static> {
     pub call: F,
-    pub release: unsafe fn(*mut ()),
+    pub release: unsafe fn(*mut ()) -> Result<(), Failure>,
 }
 
 pub struct Function<F: 'static> {
@@ -38,23 +38,27 @@ impl<F: 'static> Function<F> {
 }
 
 impl<F> Release for Function<F> {
-    fn release(self) { unsafe { (self.code.release)(self.environment) }; }
+    fn release(self) { self.try_release().expect("infallible environment release"); }
 }
 
-pub fn nothing(_: *mut ()) {}
+impl<F> TryRelease for Function<F> {
+    fn try_release(self) -> Result<(), Failure> { unsafe { (self.code.release)(self.environment) } }
+}
+
+pub fn nothing(_: *mut ()) -> Result<(), Failure> { Ok(()) }
 
 /// # Safety
 /// The caller owns the initialized T in a live frame and ends it once.
-pub unsafe fn end<T: Release>(at: *mut ()) {
+pub unsafe fn end<T: TryRelease>(at: *mut ()) -> Result<(), Failure> {
     let value = unsafe { at.cast::<T>().read() };
-    value.release();
+    value.try_release()
 }
 
 /// # Safety
 /// The caller owns the initialized allocation returned by owned::<T>.
-pub unsafe fn free<T: Release>(at: *mut ()) {
+pub unsafe fn free<T: TryRelease>(at: *mut ()) -> Result<(), Failure> {
     let value = unsafe { Box::from_raw(at.cast::<T>()) };
-    (*value).release();
+    (*value).try_release()
 }
 
 #[cfg(test)]
@@ -77,8 +81,8 @@ mod tests {
     }
 
     struct Captures(*mut i32);
-    impl Release for Captures {
-        fn release(self) { unsafe { *self.0 += 1; } }
+    impl TryRelease for Captures {
+        fn try_release(self) -> Result<(), Failure> { unsafe { *self.0 += 1; } Ok(()) }
     }
 
     fn add(at: *mut Captures, n: i32) -> i32 {

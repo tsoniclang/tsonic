@@ -249,3 +249,11 @@ impl<T> crate::Release for Sequence<T> {
 impl<T> crate::Release for AsyncSequence<T> {
     fn release(self) { self.close().expect("infallible async sequence close"); }
 }
+
+impl<T> crate::TryRelease for Sequence<T> {
+    fn try_release(self) -> Result<(), Failure> { self.close() }
+}
+
+impl<T> crate::TryRelease for AsyncSequence<T> {
+    fn try_release(self) -> Result<(), Failure> { self.close() }
+}

@@ -3,7 +3,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { BuiltInTarget } from "@core/operations/call";
 import { Find } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
-import { is, type mut } from "@platform/core";
+import { is, type uint32, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude,
     builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
@@ -16,15 +16,17 @@ import { placeText } from "../frame/link.js";
 import { operand } from "../slots/operand.js";
 import { Access, place } from "../values/place.js";
 
-export function mapFunction(program: Program, target: BuiltInTarget, releasing: boolean): string | null {
+export function mapFunction(program: Program, target: BuiltInTarget, policy: uint32): string | null {
     const op = target.operation;
     if (op.same(builtFound)) return "tsonic_runtime::map::found";
     if (op.same(builtMap) || op.same(builtSet)) return "tsonic_runtime::map::new";
     if (!hasEntries(program.types.kind(target.type))) return null;
     if (op.same(builtCount)) return "tsonic_runtime::map::length";
     if (op.same(builtReserve)) return "tsonic_runtime::map::reserve";
-    if (releasing && op.same(builtClear)) return "tsonic_runtime::map::clear_releasing";
-    if (releasing && op.same(builtPut)) return "tsonic_runtime::map::put_releasing";
+    if (policy === 2 && op.same(builtClear)) return "tsonic_runtime::map::clear_try";
+    if (policy !== 0 && op.same(builtClear)) return "tsonic_runtime::map::clear_releasing";
+    if (policy === 2 && op.same(builtPut)) return "tsonic_runtime::map::put_try";
+    if (policy !== 0 && op.same(builtPut)) return "tsonic_runtime::map::put_releasing";
     if (op.same(builtClear)) return "tsonic_runtime::map::clear";
     if (op.same(builtFirst)) return "tsonic_runtime::map::first";
     if (op.same(builtFollowing)) return "tsonic_runtime::map::following";

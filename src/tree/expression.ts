@@ -192,10 +192,10 @@ export class Filled implements ImplicitlyCopyable {
 export class Launch implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly place: string;
-    readonly release: boolean;
+    readonly release: uint32;
     readonly background: boolean;
 
-    constructor(value: Id<Expression>, place: string, release: boolean, background: boolean) {
+    constructor(value: Id<Expression>, place: string, release: uint32, background: boolean) {
         this.value = value;
         this.place = place;
         this.release = release;

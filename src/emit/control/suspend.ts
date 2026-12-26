@@ -63,8 +63,8 @@ export class Suspension {
         if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) return statement;
         const form = program.rows.instances.at(op.target).form;
         if (!form.waits || form.yields) return statement;
-        if (program.main === null || !is<Assign>(statement) || this.releases.at(index) === 2) return null;
-        const launch = new Launch(statement.value, placeText(program, row.origin), this.releases.at(index) === 1, false);
+        if (program.main === null || !is<Assign>(statement)) return null;
+        const launch = new Launch(statement.value, placeText(program, row.origin), this.releases.at(index), false);
         return new Assign(statement.target, tree.expressions.add(launch));
     }
 
@@ -95,5 +95,5 @@ export function detach(tree: mut<Tree>, frame: Frame, program: Program, code: Ve
     if (!is<Background>(op) || program.main === null) return null;
     const value = taken(tree, frame, program, op.value);
     if (value === null) return null;
-    return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), false, true)));
+    return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, true)));
 }

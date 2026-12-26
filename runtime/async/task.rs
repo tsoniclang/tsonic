@@ -252,3 +252,7 @@ mod tests {
 impl<T> crate::Release for Task<T> {
     fn release(self) { self.close().expect("infallible task close"); }
 }
+
+impl<T> crate::TryRelease for Task<T> {
+    fn try_release(self) -> Result<(), Failure> { self.close() }
+}
