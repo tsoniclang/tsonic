@@ -3,9 +3,9 @@ import type { borrow, mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
-import { concat } from "../../platform/format.js";
+import { concat, decimal } from "../../platform/format.js";
 import { readPath, viewPath } from "../../layout/view.js";
-import { kindString, kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindStaticValue, kindUInt32, kindString, kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
@@ -47,6 +47,11 @@ export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
 // One representation at a Rust generic boundary, whether the owner
 // of the application is a class alias or a function.
 export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    if (forms.program.types.kind(id).same(kindStaticValue)) {
+        const value = forms.program.types.staticValue(id);
+        if (!value.kind.same(kindUInt32)) return null;
+        return new Type(decimal(value.bits.low), null, null, null);
+    }
     if (forms.program.types.kind(id).same(kindString)) return new Type("String", null, null, null);
     return valueType(tree, forms, id);
 }

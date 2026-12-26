@@ -159,7 +159,7 @@ test("an installed package accepts a detached future but refuses one capturing i
         const facts = { fails: false, thread: "program", requires: "nothing", reenters: false, inputs: [{}] };
         write(root + "src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
         write(root + "src/" + name + ".rs", "pub fn " + name +
-            "(text: &str) -> impl std::future::Future<Output=()> + use<> { std::future::ready(()) }");
+            "(text: &str) -> impl std::future::Future<Output=std::io::Result<()>> + use<> { std::future::ready(Ok(())) }");
     }
     write("src/main.ts", `import { left } from "test:left";
 import { right } from "test:right";

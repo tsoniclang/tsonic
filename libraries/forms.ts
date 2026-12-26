@@ -96,7 +96,7 @@ export class Forms {
         if (kind === "tuple") { return this.tuple(row, side); }
         if (kind === "array") {
             const length = j.field(row, "len");
-            if (uint32.parse(length) === null) { return missing("array length is not a number"); }
+            if (uint32.parse(length) === null && !this.extent(length)) return missing("unsupported array length " + length);
             return this.container(j.get(row, "type"), "array", length, side);
         }
         if (kind === "impl_trait") {
@@ -128,6 +128,16 @@ export class Forms {
             return this.bound(path, side);
         }
         return missing("no form for " + kind);
+    }
+
+    private extent(name: string): boolean {
+        if (this.bounds.extents.has(name)) return true;
+        const j: borrow<Json> = this.doc.json;
+        for (const param of j.children(j.get(j.get(this.parent, "generics"), "params"))) {
+            const kind = j.get(j.get(param, "kind"), "const");
+            if (j.field(param, "name") === name && j.field(j.get(kind, "type"), "primitive") === "usize") return true;
+        }
+        return false;
     }
 
     private reference(row: uint32, side: string): Form {
@@ -206,11 +216,13 @@ export class Forms {
         }
         if (side === "result" && (name === "core::io::error::Result" || name === "std::io::error::Result") && args.count === 1) {
             let io = this.read(args[0], "result");
+            if (io.waits || io.failure !== "none") return missing("outer Result around a future or Result");
             io.failure = "display";
             return move(io);
         }
         if (side === "result" && name === "core::result::Result" && args.count === 2) {
             let value = this.read(args[0], "result");
+            if (value.waits) return missing("outer Result around a future");
             if (value.failure !== "none") { return missing("nested Result"); }
             const err = nativePath(this.doc, j.get(args[1], "resolved_path"));
             value.failure = (err === "tsonic_runtime::Failure" || err === "tsonic_runtime::fault::Failure") ? "failure" : this.errorMode(args[1]);
@@ -270,7 +282,19 @@ export class Forms {
                 if (this.implicit.has(j.field(arg, "generic")) || actual === "std::hash::random::RandomState" || actual === "alloc::alloc::Global") { continue; }
                 return missing("nondefault allocator or hasher");
             }
-            if (arg === 0) { return missing("const argument of " + name); }
+            if (arg === 0) {
+                const angle = j.get(j.get(row, "args"), "angle_bracketed");
+                let current: uint32 = 0;
+                let expression = "";
+                for (const actual of j.children(j.get(angle, "args"))) {
+                    if (j.get(actual, "lifetime") !== 0) continue;
+                    current += 1;
+                    if (current === position) expression = j.field(j.get(actual, "const"), "expr");
+                }
+                if (uint32.parse(expression) === null && !this.extent(expression)) return missing("const argument of " + name);
+                parameters.add(expression);
+                continue;
+            }
             const part = this.read(arg, "inner");
             if (!part.error.isEmpty || part.conversion !== "direct") { return missing("converted argument of " + name); }
             parameters.add(part.text);
@@ -338,6 +362,7 @@ export class Forms {
         if (value.text === "void") { return missing("unit element"); }
         const conversion = this.leaf(value);
         value.conversion = conversion;
+        const copied = kind === "option" && value.copy && value.text !== "string" && value.text !== "Position";
         if (kind === "option") {
             if (value.text.split(" | null").count > 1) { return missing("absence inside absence"); }
             if (!value.origin.isEmpty) {
@@ -350,7 +375,7 @@ export class Forms {
             value.text = text + "[" + length + "]";
         }
         if (value.conversion !== "direct") { value.conversion = converted(kind, value); }
-        value.copy = false;
+        value.copy = copied;
         return move(value);
     }
 

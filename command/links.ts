@@ -111,6 +111,11 @@ function declaration(program: Program, row: External, module: string): Declarati
     const waits = program.types.kind(signature.result).same(kindTask);
     let wanted = new Declaration(path, 0, result, row.rules.effects.mayFail, waits);
     wanted.receiver = signature.receiver;
+    if (owner !== null) {
+        for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+            wanted.ownerArguments.add(textOfType(program, program.types.argument(owner, i)));
+        }
+    }
     const condition = row.rules.effects.condition;
     if (condition !== null) wanted.requires = condition;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {

@@ -59,12 +59,12 @@ export function scalar(name: string): string {
 }
 
 export function runtime(name: string): string {
-    if (name === "tsonic_runtime::F16") { return "float16"; }
-    if (name === "tsonic_runtime::BF16") { return "bfloat16"; }
-    if (name === "tsonic_runtime::Text") { return "string"; }
-    if (name === "tsonic_runtime::Position") { return "Position"; }
-    if (name === "tsonic_runtime::Failure") { return "Error"; }
-    if (name === "tsonic_runtime::Unknown") { return "Unknown"; }
+    if (name === "tsonic_runtime::F16" || name === "tsonic_runtime::small::F16") { return "float16"; }
+    if (name === "tsonic_runtime::BF16" || name === "tsonic_runtime::small::BF16") { return "bfloat16"; }
+    if (name === "tsonic_runtime::Text" || name === "tsonic_runtime::text::Text") { return "string"; }
+    if (name === "tsonic_runtime::Position" || name === "tsonic_runtime::position::Position") { return "Position"; }
+    if (name === "tsonic_runtime::Failure" || name === "tsonic_runtime::fault::Failure") { return "Error"; }
+    if (name === "tsonic_runtime::Unknown" || name === "tsonic_runtime::unknown::Unknown") { return "Unknown"; }
     return "";
 }
 

@@ -97,7 +97,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
         item.link.parameters.add(forms.bounds.names[i]);
         item.facts.add(new Fact("type", i, "takes", "any", ""));
     }
-    item.operation(result.failure !== "none");
+    item.operation(!result.waits && result.failure !== "none");
     if (result.conversion === "never") { item.whole("ends", "no"); result.text = "never"; }
     const generic = forms.bounds.declaration;
     const member = !item.owner.isEmpty;

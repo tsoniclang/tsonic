@@ -31,6 +31,7 @@ export class CallbackShape {
 }
 
 export class Declaration {
+    ownerArguments: string[];
     callbacks: CallbackShape[];
     readonly path: string;
     readonly result: string;
@@ -45,6 +46,7 @@ export class Declaration {
     requires: string;
 
     constructor(path: string, ordinal: uint32, result: string, fails: boolean, waits: boolean) {
+        this.ownerArguments = [];
         this.callbacks = [];
         this.path = ordinal === 0 ? path : `${path}_${ordinal}`;
         this.result = result;
@@ -186,7 +188,7 @@ export function closeLink(link: Link, actuals: string[]): Match {
 function difference(declaration: Declaration, link: Link, checkBounds: boolean): string {
     if (link.receiver !== declaration.receiver) { return "receiver mode"; }
     if (link.inputs.count !== declaration.inputs.count || declaration.names.count !== link.names.count) { return "input count"; }
-    if (link.error !== "none" && !declaration.fails) { return "undeclared failure"; }
+    if (!link.waits && link.error !== "none" && !declaration.fails) { return "undeclared failure"; }
     if (link.waits !== declaration.waits) { return "waiting for the result"; }
     if (link.unsafe && declaration.requires.isEmpty) { return "missing safety condition"; }
     for (let i: uint32 = 0; i < link.inputs.count; i += 1) {
@@ -234,7 +236,22 @@ function select(lib: Library, declaration: Declaration, supplied: string[] | nul
         return new Match(null, "No native operation " + declaration.path);
     }
     const template: borrow<Link> = lib.items[found].link;
-    if (supplied !== null) { return compareTypes(template, declaration, supplied, false); }
+    if (supplied !== null) {
+        if (declaration.ownerArguments.count === 0) return compareTypes(template, declaration, supplied, false);
+        // Method parameters stay first. Only those positions appear in Rust's method turbofish.
+        const owner = lib.items[found].owner;
+        for (const item of lib.items) {
+            if (!item.type || item.id !== owner) continue;
+            if (item.link.parameters.count !== declaration.ownerArguments.count) break;
+            let combined = template.copy();
+            let values: string[] = [];
+            for (const argument of supplied) values.add(argument);
+            for (const parameter of item.link.parameters) combined.parameters.add(parameter);
+            for (const argument of declaration.ownerArguments) values.add(argument);
+            return compareTypes(combined, declaration, values, false);
+        }
+        return new Match(null, declaration.path + ": missing generic owner or wrong owner argument count");
+    }
     if (template.parameters.count !== declaration.parameters.count || declaration.parameters.count !== declaration.arguments.count) {
         return new Match(null, declaration.path + ": wrong type argument count");
     }

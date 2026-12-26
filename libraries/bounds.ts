@@ -55,6 +55,7 @@ export class Bounds {
     paths: Map<string, uint32>;
     relaxed: Set<string>;
     names: string[];
+    extents: Set<string>;
     native: string[];
     error: string;
 
@@ -67,6 +68,7 @@ export class Bounds {
         this.relaxed = new Set<string>();
         this.error = "";
         this.names = [];
+        this.extents = new Set<string>();
         this.native = [];
         const j: borrow<Json> = doc.json;
         this.lifetimes = new Set<string>();
@@ -103,6 +105,13 @@ export class Bounds {
         for (const param of j.children(j.get(generics, "params"))) {
             const kind = j.first(j.get(param, "kind"));
             if (j.key(kind) === "lifetime" && j.first(j.get(kind, "outlives")) === 0) { continue; }
+            if (j.key(kind) === "const" && j.field(j.get(kind, "type"), "primitive") === "usize") {
+                const extent = spelling(j.field(param, "name"));
+                this.extents.add(extent);
+                this.names.add(extent);
+                parameters.add(extent + " extends comptime<uint32>");
+                continue;
+            }
             if (j.key(kind) !== "type") { this.error = "unsupported " + j.key(kind) + " parameter"; continue; }
             if (j.field(kind, "is_synthetic") === "true") { continue; }
             const name = j.field(param, "name");

@@ -191,6 +191,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     lib.add(move(item));
     const type = name + (params.count === 0 ? "" : "<" + params.join(", ") + ">");
     for (const parameter of params) {
+        if (forms.bounds.extents.has(parameter)) continue;
         const field = "_holds_" + parameter;
         let hidden = new Item(lib.instance, field, home.path + "::" + field, lib.instance + "::" + home.path);
         hidden.text = "private " + field + ": " + parameter + "[];";
