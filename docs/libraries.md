@@ -208,7 +208,7 @@ Rust needs less text than Mojo for files, processes, handles and lists of bytes,
 
 | | Modules | Needs of the target |
 | --- | --- | --- |
-| 1 | `js:` without `network`, `fetch`, `websocket`, `crypto`, `intl`; `node:` with `path`, `querystring`, `assert`, `buffer`, `util`, `console`, `url`, `events` | slices 5 to 8 of [work](work.md) |
+| 1 | `js:` without `network`, `fetch`, `websocket`, `crypto`, `intl`; `node:` with `path`, `querystring`, `assert`, `buffer`, `util`, `console`, `url`, `events` | [installed client checks](work.md#verification) |
 | 2 | `fs`, `process`, `os`, `timers`, `perf_hooks`, `stream`, `readline`, `child_process`, `worker_threads` | slice 6 |
 | 3 | `intl`, `crypto`, `zlib`, compression | |
 | 4 | `network`, `net`, `dgram`, `dns`, `tls`, `fetch`, `websocket`, `http`, `https`, `http2` | the four trials of section 4 |

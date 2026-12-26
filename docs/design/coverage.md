@@ -86,6 +86,6 @@ refer to the following files.
   Do not invent an entry to force native emission. A wrong installed
   package, an unsupported declaration, a platform refusal and an internal
   defect have different owners. Retain the first responsible site.
-- The [work plan](../work.md) gives the test order and dependencies.
+- The [work plan](../work.md) lists open checks and dependencies.
   The [decision record](../decisions.md) distinguishes approval from
   proposals. Resolve open contracts before accepting the affected slice.

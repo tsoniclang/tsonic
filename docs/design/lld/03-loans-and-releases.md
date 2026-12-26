@@ -171,6 +171,12 @@ address computation. Keep the link when forming the place even across
 a move or a later use of the loan. An absent bound can reflect a proof
 in the program.
 
+Keep the backing allocation stable through the last projected loan.
+Use the element base address for disjoint list elements. Project the active
+enum payload through its address without borrowing the whole enum again.
+A temporary that supplies an address needs storage enclosing every use.
+Moving a handle cannot move the storage that the address denotes.
+
 ## 6. Moves, stores and exchange
 
 | Operation | Output |

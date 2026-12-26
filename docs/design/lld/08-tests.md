@@ -187,6 +187,14 @@ The shared compiler owns the handbook. Its checker with `--target=rust` calls `t
 
 ## 10. Combinations and lifetimes
 
+Include a recursive await cycle with an adjacent direct wait outside the
+cycle. Verify that the cycle cannot embed its own future. Cover direct and
+indirect task starts, finalizers on close, descriptor cancellation, peer
+closure and worker wakeups under epoll and kqueue. Compare the representation
+of nested futures and the storage retained by suspended generators against
+native equivalents. Exercise projected loans through a moved owner handle
+and through disjoint elements under both Miri models.
+
 The shared sets of `generated/combinations` run as on Mojo: a function that borrows, one that owns, a loan, an owner, an interface value and a guard, each in every kind of control flow, across `await` and `yield`, in a task and at the boundary of a thread.
 
 What Rust does not check has a program for each of the rules G1 to G8 whose result, trace or finding of Miri would show a broken one:

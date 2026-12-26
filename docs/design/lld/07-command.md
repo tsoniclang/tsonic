@@ -142,7 +142,7 @@ The shared command reads exports and formats JSON strings and lists. Rust suppli
 | `backend/format` | | numbers for source literals, with the function of the runtime for text |
 
 - **Offsets.** Inside of the finished command an offset counts bytes, and on Node units of UTF-16. The shared compiler converts what it gives to a caller, so both write the same lines and columns.
-- **Size.** The compiler, as the Mojo target emits it, has 277,000 lines. A generated program of 267,000 lines was built as one crate with `opt-level = 3` in 45 s, with 2.3 GB for the largest process (R25). This is below the 4 GB budget for building the distribution binary, so the command is one crate, and its `Cargo.toml` leaves the units and debug information at the defaults of Cargo. [Work](../../work.md) says when this is measured again with the real compiler, and what follows if it needs more.
+- **Size.** Build the native command as one crate. Record peak resident memory for the largest process and for the whole build, together with time and generated size. If the distribution build exceeds 4 GB, identify excessive emitted forms first. Consider a division along acyclic dependencies only after measuring the corrected output.
 
 ### Distribution
 

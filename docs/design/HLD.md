@@ -172,7 +172,7 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 
 The backend is in development. The shared compiler resolves `Promise<T>` to `Task<T>`. The same Rust representation and closing rules apply.
 A [background call](lld/05-tasks-and-threads.md) transfers its task to the thread's loop.
-A named task that needs closing must run its finalizers before the future is dropped. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
+A named task that needs closing must run its finalizers before the future is dropped. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) lists the remaining implementation and verification steps, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
 
 ## 7. Target access
 
@@ -219,4 +219,4 @@ have no independent layout yet. C exports require a unique available symbol
 and a synchronous infallible signature of C-compatible scalars. Shared assembly
 rejects duplicate exports. Rust reserves `main`. Collision checking
 against native link inputs remains open. The three staged packages above
-still lack published Rust target entries. See [remaining work](../work.md#work-after-the-first-synchronous-pass).
+still lack published Rust target entries. See [remaining work](../work.md#implementation).

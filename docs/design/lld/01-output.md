@@ -6,7 +6,7 @@ From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`,
 
 Each folder holds at most 20 units directly, preferably 15. A source, native implementation, rules and expectations with the same stem form one unit. Subfolders and public library entry files, one per public module name, do not count. All private helpers count. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
 
-This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. Directories and files are added with their slices. The test requires every implemented file and rejects unlisted additions. Remove the planned mark as each file lands. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. The test folders follow part 8. Generated output and package contents have their own inventories below.
+This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. The test requires every implemented file and rejects unlisted additions. Update this inventory together with each file change. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
       index.ts                what a caller of the backend can use

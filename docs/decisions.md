@@ -20,11 +20,11 @@ These requirements describe a backend under development.
 | `float16` and `bfloat16` are separate language numbers. `Plain` states storage eligibility. Silent copying requires its own capability. | [2 §2](design/lld/02-values.md#2-the-form-of-each-type) |
 | Preserve the check attached to each element projection. | [3 §5](design/lld/03-loans-and-releases.md#5-rules-for-loans) |
 | Install the shared npm launcher and the Rust backend separately. Select exact native binary packages by host, without a download script. Cargo remains the application builder and source package manager. | [7, Distribution](design/lld/07-command.md#distribution) |
-| Start with Linux x64 on glibc and Apple silicon macOS. No Intel Mac binary. Linux ARM64 follows as a separate row of the shared host table. | [7, Distribution](design/lld/07-command.md#distribution), [work §6](work.md#6-risks) |
+| Start with Linux x64 on glibc and Apple silicon macOS. No Intel Mac binary. Linux ARM64 follows as a separate row of the shared host table. | [7, Distribution](design/lld/07-command.md#distribution), [host checks](work.md#distribution) |
 | Both commands acquire missing or stale crate and reached native signatures automatically through Rustdoc. Use locked offline inputs and `target/tsonic/read`. Warn about build scripts and macros. No project compilation or separate preparation step. | [6 §3](design/lld/06-libraries.md#3-reading), [7 §4](design/lld/07-command.md#4-check-and-build) |
 | Keep source settings, file names, output and codes aligned with the handbook. Examples and comparisons must distinguish plans from executed evidence. | [1 §9](design/lld/01-output.md#9-files-of-a-build), [7](design/lld/07-command.md), [8 §9](design/lld/08-tests.md#9-handbook-examples) |
-| Complete design and documentation before dependent code, work in slices and run checks after substantial changes. This round ends with the documents. | [work §§1–2](work.md), [HLD §6](design/HLD.md#6-state) |
-| Separate portable and thin library assignments from work on lifetime, waiting, native state and protocol behavior. Include declaration, platform operations, cases and example for each easy assignment. | [work §9](work.md#9-assignments-for-library-and-test-work) |
+| Complete design and documentation before dependent code, work in slices and run checks after substantial changes. | [completion plan](work.md), [HLD §6](design/HLD.md#6-state) |
+| Separate portable and thin library assignments from work on lifetime, waiting, native state and protocol behavior. Include declaration, platform operations, cases and example for each easy assignment. | [library plan](libraries.md) |
 
 ## Coordination across targets
 
@@ -32,7 +32,7 @@ These requirements describe a backend under development.
 | --- | --- |
 | Use `exports` in the output manifest. Keep the Rust selection diagnostic family RUST_EXPORT. | [7 §§2,5](design/lld/07-command.md) |
 | Keep Rustdoc and the .NET native project build under the same inspection rule. Neither runs the generated application compiler. Platform tools and caches remain separate. | [6 §3](design/lld/06-libraries.md#3-reading), [7 §4](design/lld/07-command.md#4-check-and-build) |
-| Check Rust behavior against the shared specification and document differences required by the native platform. | [HLD §2](design/HLD.md#2-from-program-to-the-native-program), [work §7](work.md#7-shared-specification) |
+| Check Rust behavior against the shared specification and document differences required by the native platform. | [HLD §2](design/HLD.md#2-from-program-to-the-native-program), [verification](work.md#verification) |
 
 ## Implementation decisions
 
