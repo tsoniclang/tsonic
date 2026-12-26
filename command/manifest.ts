@@ -3,9 +3,14 @@ import { listed, quoted, texts } from "@command/output/json";
 import { rowAt, rowCount } from "@platform/list";
 import { edition, pinned } from "../libraries/cargo";
 import { version } from "../libraries/tool";
+import { Crate } from "../libraries/links";
 import { RustManifest } from "../src/project/manifest";
 
-export function manifestText(manifest: RustManifest, program: string): string {
+export function manifestText(manifest: RustManifest, program: string, crates: Crate[]): string {
+    let packages: string[] = [];
+    for (const crate of crates) {
+        packages.add(`{ "name": ${quoted(crate.name)}, "version": ${quoted(crate.version)}, "checksum": ${quoted(crate.checksum)} }`);
+    }
     let entries: string[] = [];
     for (let i: uint32 = 0; i < rowCount(manifest.exports); i += 1) {
         const row = rowAt(manifest.exports, i);
@@ -21,7 +26,7 @@ export function manifestText(manifest: RustManifest, program: string): string {
   "rust": { "version": ${quoted(pinned)}, "edition": ${quoted(edition)} },
   "runtime": ${quoted(version())},
   "files": ${texts(manifest.files)},
-  "packages": []
+  "packages": ${listed(packages)}
 }
 `;
 }

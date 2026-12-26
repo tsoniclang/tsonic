@@ -53,7 +53,8 @@ export class Rust implements Target {
         output.uses(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         if (output.refusals.count > 0) return;
         for (const file of this.files) output.uses(file);
-        links(this.reader, program, options);
+        const native = links(this.reader, program, options, plan, output);
+        if (output.refusals.count > 0) return;
         const emission = emitRust(program, options);
         const refused = emission.diagnostic;
         if (refused !== null) {
@@ -65,18 +66,20 @@ export class Rust implements Target {
         if (project !== null) {
             const reason = projectIssue(plan.folder, plan.output, project.manifest.start);
             if (reason !== null) return output.refuse("RUST_LINK", reason + "\n" + handbook);
-            write(project, output, this.program());
+            write(project, output, manifestText(project.manifest, this.program(), this.reader.crates), native);
         }
     }
 
 }
 
-function write(project: RustProject, output: mut<Output>, program: string): void {
+function write(project: RustProject, output: mut<Output>, manifest: string, native: string): void {
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
         const file = rowAt(project.files, position);
-        output.text(file.path, file.text);
+        const root = project.manifest.start ? "main.rs" : "lib.rs";
+        if (file.path === root && !native.isEmpty) output.text(file.path, file.text + "\n" + native + "\n");
+        else output.text(file.path, file.text);
     }
-    output.text("manifest.json", manifestText(project.manifest, program));
+    output.text("manifest.json", manifest);
     output.next(buildLine());
 }
 
