@@ -9,7 +9,7 @@ emit/module orders declarations. emit/body and emit/routine construct methods. e
 
 | Folder | Units |
 | --- | --- |
-| src/runtime/text/ | Pattern.cs holds immutable data. PatternCreate.cs builds instructions. PatternMatches.cs manages captures and replacement, PatternSearch.cs chooses starts, PatternSteps.cs handles execution and repetition, Unicode.cs selects tables. |
+| src/runtime/text/ | Pattern.cs holds immutable data. PatternCreate.cs builds instructions. PatternMatches.cs splits and replaces, PatternRewrite.cs calls a borrowed function and PatternIterator.cs advances lazy searches. PatternSearch.cs chooses starts, PatternSteps.cs handles captures, execution and repetition, PatternSets.cs indexes PatternData.cs. |
 
 ## 2. Method boundary
 

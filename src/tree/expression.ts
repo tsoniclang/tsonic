@@ -43,7 +43,7 @@ export class Literal implements ImplicitlyCopyable {
     }
 }
 
-export type Operand = TextLiteral | Reference | Literal | Aggregate;
+export type Operand = PatternLiteral | TextLiteral | Reference | Literal | Aggregate;
 
 export class Binary {
     left: Operand;
@@ -225,12 +225,32 @@ export class TextLiteral implements ImplicitlyCopyable {
     }
 }
 
+export class PatternLiteral implements ImplicitlyCopyable {
+    readonly id: uint32;
+    readonly value: string;
+    readonly fold: boolean;
+    readonly lines: boolean;
+    readonly dot: boolean;
+
+    constructor(id: uint32, value: string, fold: boolean, lines: boolean, dot: boolean) {
+        this.id = id;
+        this.value = value;
+        this.fold = fold;
+        this.lines = lines;
+        this.dot = dot;
+    }
+}
+
 export class TextCall {
+    owner: string;
+    callback: uint32 | null;
     brain: boolean[];
     optional: Type | null;
     readonly method: string;
     arguments: Operand[];
     constructor(method: string) {
+        this.owner = "Text";
+        this.callback = null;
         this.brain = [];
         this.optional = null;
         this.method = method;

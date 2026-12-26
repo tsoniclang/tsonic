@@ -3,6 +3,7 @@ import type { Runtime } from "./catalog.js";
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     tasks(used, files);
+    patterns(used, files);
     if (used.tasks || used.pending || used.bindings || used.numbers || used.faults || used.mutex || used.tables || used.text || used.collections) files.add("Fault.cs");
     if (used.numbers) files.add("numbers/Number.cs");
     if (used.message) files.add("text/Message.cs");
@@ -67,4 +68,18 @@ function tasks(used: Runtime, files: mut<string[]>): void {
         files.add("async/Background.cs");
         files.add("sharing/Uncaught.cs");
     }
+}
+
+function patterns(used: Runtime, files: mut<string[]>): void {
+    if (!used.matcher) return;
+    files.add("storage/Root.cs");
+    files.add("text/Pattern.cs");
+    files.add("text/PatternCreate.cs");
+    files.add("text/PatternData.cs");
+    files.add("text/PatternSets.cs");
+    files.add("text/PatternSearch.cs");
+    files.add("text/PatternSteps.cs");
+    if (used.replacements) files.add("text/PatternMatches.cs");
+    if (used.matches) files.add("text/PatternIterator.cs");
+    if (used.rewrites) files.add("text/PatternRewrite.cs");
 }

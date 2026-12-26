@@ -345,3 +345,27 @@ export async function main(): Task<void> {
 }
 `);
 });
+
+test("unicode pattern search keeps the prefix, restores captures and advances over whole scalars", () => {
+    run(String.raw`function mark(hit: Match): string { return hit.group(0) ?? "bad"; }
+export function main(): void {
+    const text = "😀AbAb";
+    const first = text.start.next();
+    if (first === null) throw new Error("position");
+    const hit = /(?<=(😀))(?<w>\p{Lowercase_Letter}b)\k<w>$/i.find(text, first);
+    if (hit === null || hit.group(1) !== "😀" || hit.group("w") !== "Ab") throw new Error("prefix");
+    const last = /(a|(b))+/.find("ba");
+    if (last === null || last.group(2) !== null) throw new Error("reset");
+    if ("😀".replaceAll(/(?:)/, "-") !== "-😀-") throw new Error("advance");
+    if ("aa".replaceAll(/a/, "$1") !== "$1$1") throw new Error("literal");
+    if ("abc".replaceAll(/\w/, mark) !== "abc") throw new Error("rewrite");
+    if ("😀".split(/(?:)/).count !== 1) throw new Error("split");
+    let count: uint32 = 0;
+    for (const part of /(?:)/.findAll("😀")) {
+        if (part.text !== "") throw new Error("empty");
+        count += 1;
+    }
+    if (count !== 2) throw new Error("last");
+}
+`);
+});

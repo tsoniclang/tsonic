@@ -208,3 +208,15 @@ emitting methods, before `emitTypes`. In slice 8 implement `selectLinks` and
 [part 1](design/lld/01-output.md#2-files) by emitting types before each
 module's bodies. Check that each reachable link and layout has one owner
 before removing the refusal.
+
+### Patterns in slice 7
+
+Literal matching, captures, lookaround, exact repetitions, Unicode sets,
+replacement and lazy enumeration use the target matcher. PatternData.cs
+comes from the host Unicode 17 tables via scripts/pattern-data.mjs.
+Dynamic construction still reaches CSHARP_UNSUPPORTED. Prepare and link
+the shared reader when the target can compile its dependencies. Never
+interpret an unchecked dynamic pattern in the instruction builder.
+The isolated .NET probe exercised a supplementary capture in lookbehind,
+case folding, a named backreference, empty split and replacement. End-to-end
+programs, callback unwinding and the differential corpus remain unrun.

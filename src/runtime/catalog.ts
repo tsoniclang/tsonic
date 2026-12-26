@@ -1,10 +1,15 @@
-import { Widening, Aggregate, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { Widening, Aggregate, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Park, Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    matcher: boolean;
+    replacements: boolean;
+    rewrites: boolean;
+    matches: boolean;
+    patterns: Map<uint32, PatternLiteral>;
     tasks: boolean;
     sequences: boolean;
     pending: boolean;
@@ -32,6 +37,11 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.matcher = false;
+        this.replacements = false;
+        this.rewrites = false;
+        this.matches = false;
+        this.patterns = new Map<uint32, PatternLiteral>();
         this.tasks = false;
         this.sequences = false;
         this.pending = false;
@@ -59,10 +69,17 @@ export class Runtime {
         this.small = false;
     }
 
+    private pattern(this: mut<Runtime>): void {
+        this.matcher = true;
+        this.text = true;
+        this.positions = true;
+    }
+
     private type(this: mut<Runtime>, type: Type): void {
         if (type.runner !== "") this.tasks = true;
         if (type.item !== "") this.sequences = true;
         if (type.keyword === "Binding") this.bindings = true;
+        if (type.keyword === "Hit" || type.keyword === "Pattern") this.pattern();
         if (type.keyword === "Position") {
             this.positions = true;
             this.text = true;
@@ -94,6 +111,10 @@ export class Runtime {
             this.type(item.type);
             for (const child of item.items) this.operand(child);
         }
+        if (is<PatternLiteral>(item)) {
+            this.pattern();
+            this.patterns.set(item.id, item);
+        }
         if (is<TextLiteral>(item)) {
             this.text = true;
             this.literals.set(item.id, item.value);
@@ -109,6 +130,24 @@ export class Runtime {
             for (const field of value.captures) if (field.loan) this.addresses = true;
         }
         if (is<CreateHandle>(value)) this.operand(value.value);
+        if (is<PatternLiteral>(value)) this.operand(value);
+        if (is<TextCall>(value) && value.owner === "Pattern") {
+            this.pattern();
+            if (value.method === "FindAll") {
+                this.tasks = true;
+                this.sequences = true;
+                this.matches = true;
+            }
+            if (value.callback !== null) {
+                this.bindings = true;
+                this.rewrites = true;
+            }
+            if (value.callback !== null || value.method === "Divide" || value.method.startsWith("Swap")) {
+                this.replacements = true;
+                this.collections = true;
+                this.textItems = true;
+            }
+        }
         if (is<TextLiteral>(value)) this.operand(value);
         if (is<TextCall>(value)) {
             this.text = true;

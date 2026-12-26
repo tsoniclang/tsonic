@@ -1,10 +1,11 @@
 import { typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { View, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { View, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
+    if (is<PatternLiteral>(value)) return `Data.P${value.id}`;
     if (is<TextLiteral>(value)) return `Data.S${value.id}`;
     if (is<Aggregate>(value)) {
         const extent = value.extent;
@@ -82,7 +83,7 @@ export function expression(value: Expression): string {
     }
     if (is<Environment>(value)) return environment(value);
     if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(value.value)}, ${value.type.cross ? "true" : "false"})`;
-    if (is<TextLiteral>(value)) return operand(value);
+    if (is<PatternLiteral>(value) || is<TextLiteral>(value)) return operand(value);
     if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(value);
     if (is<OptionalElement>(value)) {
         const source = `v${value.source}`;
@@ -183,8 +184,9 @@ function runtimeExpression(call: TextCall | MemberCall): string {
             parts.add(call.brain[i] ? `Text.Part.Brain((${text}).Bits)` : `Text.Part.Of(${text})`);
         } else parts.add(text);
     }
+    if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
     const inputs = parts.join(", ");
-    const name = is<MemberCall>(call) ? operand(call.receiver) : "Text";
+    const name = is<MemberCall>(call) ? operand(call.receiver) : call.owner;
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
     if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true);

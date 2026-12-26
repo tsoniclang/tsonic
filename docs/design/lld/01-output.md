@@ -117,7 +117,7 @@ this list against the checkout in both directions.
           array.ts
           constant.ts
           number.ts
-          pattern.ts (not written yet)
+          pattern.ts
           place.ts
           shared.ts
           text.ts
@@ -203,7 +203,7 @@ this list against the checkout in both directions.
           Cell.cs
           Object.cs
           Pending.cs
-          Root.cs (not written yet)
+          Root.cs
           TextBlock.cs
         text/
           Case.cs
@@ -212,11 +212,15 @@ this list against the checkout in both directions.
           Message.cs
           Parse.cs
           Parts.cs
-          Pattern.cs (not written yet)
-          PatternCreate.cs (not written yet)
-          PatternMatches.cs (not written yet)
-          PatternSearch.cs (not written yet)
-          PatternSteps.cs (not written yet)
+          Pattern.cs
+          PatternCreate.cs
+          PatternData.cs
+          PatternSets.cs
+          PatternIterator.cs
+          PatternRewrite.cs
+          PatternMatches.cs
+          PatternSearch.cs
+          PatternSteps.cs
           Position.cs
           Search.cs
           Text.cs
@@ -333,6 +337,7 @@ this list against the checkout in both directions.
       build.mjs
       command-package.mjs (not written yet)
       native-command.mjs (not written yet)
+      pattern-data.mjs
       pattern-reader.mjs (not written yet)
       target.mjs (not written yet)
       unicode.mjs

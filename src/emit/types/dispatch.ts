@@ -8,7 +8,7 @@ import type { Program } from "@program/rows/program";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { type Expression, Invoke, View } from "../../tree/expression.js";
+import { type Expression, Invoke, TextCall, View } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
 import { parameter } from "../slots/variable.js";
@@ -36,20 +36,26 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
             if (!is<Assign>(item)) continue;
             const value: borrow<Expression> = item.value;
             if (is<View>(value) && value.own) layout.boxes.add(value.concrete);
-            if (!is<Invoke>(value) || value.direct) continue;
-            const slot = value.slot;
-            const key = slot === null ? `D${value.method}` : `I${value.method}_${slot}`;
+            let targetType: uint32 = 0;
+            let slot: uint32 | null = null;
+            if (is<Invoke>(value) && !value.direct) {
+                targetType = value.method;
+                slot = value.slot;
+            } else if (is<TextCall>(value) && value.callback !== null) {
+                targetType = value.callback;
+            } else continue;
+            const key = slot === null ? `D${targetType}` : `I${targetType}_${slot}`;
             if (done.has(key)) continue;
             done.add(key);
-            let row = slot === null ? signature(program, layout, value.method) : delivery(program, layout, choices, value.method, slot);
-            if (row === null || (slot === null && !choices.functions.has(value.method))) {
+            let row = slot === null ? signature(program, layout, targetType) : delivery(program, layout, choices, targetType, slot);
+            if (row === null || (slot === null && !choices.functions.has(targetType))) {
                 const count = program.rows.instances.count();
                 const at = method.method < count ? program.rows.instances.at(new Id<InstanceKey>(method.method)).origin :
                     program.rows.closures.at(new Id<ClosureKey>(method.method - count)).origin;
                 return unsupported("CSHARP", slot === null ? "function value alternatives" : "interface delivery", siteOf(program, at));
             }
             const bodies = new BodyList(program);
-            if (slot === null) for (const target of choices.functions[value.method]) {
+            if (slot === null) for (const target of choices.functions[targetType]) {
                 if (bodies.code(program, target).body.captures.count !== 0) row.environments.add(target);
                 row.targets.add(target);
             }

@@ -1,13 +1,15 @@
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function plainType(kind: Kind): Type | null {
     if (kind.same(kindInterface) || kind.same(kindCallable)) return new Type("Binding");
     if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
+    if (kind.same(kindRegExp)) return new Type("Pattern");
+    if (kind.same(kindMatch)) return new Type("Hit");
     if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
@@ -31,7 +33,7 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
 // Follow only in-place ownership. An indirect edge ends the search even
 // when its payload recursively owns this type. Repeated shapes in a diamond
@@ -76,7 +78,7 @@ function elementType(program: Program, type: TypeId): Type | null {
     }
     // A zero-filled matrix duplicates independently allocated zero rows.
     if (kind.same(kindArray) && part.policy === null) return part;
-    if (part.handle === "" && (part.block || part.table || part.keyword === "Position" || !part.copyMethod() ||
+    if (part.handle === "" && (part.block || part.table || part.keyword === "Pattern" || part.keyword === "Hit" || part.keyword === "Position" || !part.copyMethod() ||
         (plainType(kind) === null && program.rows.cleanup(type) !== null))) part.policy = type.position;
     return part;
 }

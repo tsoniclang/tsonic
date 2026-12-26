@@ -1,7 +1,7 @@
 import { Assign } from "../../tree/statement.js";
 import { type Expression, Invoke, Reference } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
-import { type Constant, CallableConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
+import { type Constant, CallableConstant, PatternConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
@@ -12,7 +12,7 @@ import type { Layout } from "../../layout/layout.js";
 import { ownStruct } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { plainType, sequenceType } from "../../layout/shape.js";
-import { TextLiteral, Aggregate, Literal, type Operand } from "../../tree/expression.js";
+import { PatternLiteral, TextLiteral, Aggregate, Literal, type Operand } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
@@ -55,6 +55,7 @@ export function constants(program: Program, reach: Reach, layout: mut<Layout>, t
 
 function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Type | null {
     const row = program.rows.constants.at(id);
+    if (is<PatternConstant>(row)) return new Type("Pattern");
     if (is<TextConstant>(row)) return new Type("Text");
     if (is<ScalarConstant>(row) || is<AggregateConstant>(row) || is<AbsentConstant>(row) ||
         is<CallableConstant>(row) || is<FilledConstant>(row)) return layout.select(program, row.type);
@@ -63,6 +64,7 @@ function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Ty
 
 function active(program: Program, type: TypeId, id: ConstantId): TypeId | null {
     const value = program.rows.constants.at(id);
+    if (is<PatternConstant>(value)) return value.type;
     if (is<ScalarConstant>(value) || is<AggregateConstant>(value) || is<FilledConstant>(value) || is<AbsentConstant>(value)) return value.type;
     if (is<TextConstant>(value)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
@@ -119,6 +121,10 @@ export function constantOperand(program: Program, id: ConstantId): Operand | nul
     if (is<CallableConstant>(row)) {
         const target = row.target;
         return is<Id<InstanceKey>>(target) ? new Literal(new Type("Binding"), 0, target.position) : null;
+    }
+    if (is<PatternConstant>(row)) {
+        const flags = row.value.flags;
+        return new PatternLiteral(id.position, row.value.text, flags.ignoresCase, flags.everyLine, flags.dotAll);
     }
     if (is<TextConstant>(row)) return new TextLiteral(id.position, row.value);
     if (is<AbsentConstant>(row)) return new Literal(new Type("byte"), 0, 0);

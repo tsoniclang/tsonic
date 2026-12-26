@@ -7,6 +7,7 @@ import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import { builtError, builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
+import { patternCall } from "../values/pattern.js";
 import { createError, resourceCall } from "../values/shared.js";
 import { valueCall } from "./closure.js";
 import type { Slot } from "@core/storage/slot";
@@ -28,6 +29,8 @@ export function call(program: Program, rows: BodyRows, operation: Call, routine:
         if (target.operation.same(builtErrorText)) return createError(program, rows, operation, true);
         const resource = resourceCall(program, rows, operation, target.operation, routine);
         if (resource !== null) return move(resource);
+        const pattern = patternCall(program, rows, operation, target.operation);
+        if (pattern !== null) return move(pattern);
         const text = textCall(program, rows, operation, target);
         if (text !== null) return move(text);
         const list = listCall(program, rows, operation, target.operation);
