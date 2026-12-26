@@ -14,10 +14,8 @@ import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
 import { absence, armPath, loanArm, nullable, onlyArm, tagged } from "../../layout/union.js";
 import { Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
-import { Literal } from "../../tree/literal.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
 import { Access, place } from "./place.js";
@@ -49,13 +47,11 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Test): Assign | null {
     if (row.shape !== null) return null;
     const type = code.body.rows.places.at(row.place).type;
-    if (!program.types.kind(type).same(kindUnion)) return null;
     const value = place(tree, frame, program, code, new Access(row.place, false, false));
     if (value === null) return null;
     const result = frame.name(row.result);
     if (row.arms.count === 0 || row.arms.count === program.types.memberCount(type)) {
-        const type = new Type("bool", null, null, null);
-        return new Assign(result, tree.expressions.add(new Literal(type, 0, row.arms.count === 0 ? 0 : 1)));
+        return new Assign(result, tree.expressions.add(new Matches(value, row.arms.count !== 0)));
     }
     if (tagged(program, type)) {
         const option = nullable(program, type);

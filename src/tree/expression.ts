@@ -308,9 +308,9 @@ export class Tag implements ImplicitlyCopyable {
 
 export class Matches implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly tags: Run<Tag>;
+    readonly tags: Run<Tag> | boolean;
 
-    constructor(value: Id<Expression>, tags: Run<Tag>) {
+    constructor(value: Id<Expression>, tags: Run<Tag> | boolean) {
         this.value = value;
         this.tags = tags;
     }

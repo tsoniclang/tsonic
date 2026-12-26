@@ -201,12 +201,19 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
 
 function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     if (is<Matches>(row)) {
+        const tags = row.tags;
+        if (is<boolean>(tags)) {
+            out.text("{ let _ = &");
+            expression(out, tree, row.value);
+            out.text(tags ? "; true }" : "; false }");
+            return;
+        }
         out.text("matches!(");
         expression(out, tree, row.value);
         out.text(", ");
-        for (let i: uint32 = 0; i < row.tags.count; i += 1) {
+        for (let i: uint32 = 0; i < tags.count; i += 1) {
             if (i !== 0) out.text(" | ");
-            pattern(out, tree.tags.at(tree.tags.item(row.tags, i)), false);
+            pattern(out, tree.tags.at(tree.tags.item(tags, i)), false);
         }
         out.text(")");
         return;

@@ -390,3 +390,15 @@ export function consume(v: owned<View>): boolean { return v.text.isEmpty; }`);
     assert.match(root, /unsafe \{ a0\.project\(\)/);
     assert.match(root, /unsafe \{ a0\.transfer\(\)/);
 });
+
+test("a shape check on a closed scalar and a nullable record uses the selected arms", () => {
+    const { project, diagnostic } = emit(`
+type Score = { score: int32 };
+function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
+export function empty(n: int32): int32 { return points<int32>(n); }
+export function read(x: Score | null): int32 { return points<Score | null>(x); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /\.is_some\(\)/);
+    assert.match(text, /\.field0/);
+});

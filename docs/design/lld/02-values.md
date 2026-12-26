@@ -140,6 +140,8 @@ shown here.
 
 **A field that several members have** (`SharedStep`) is a `match` for each read or for each loan, and the loan then has the address of the field. If all members that are left have it at the same address, the optimizer joins the branches.
 
+**Closed shape tests.** With all or none of the arms selected, evaluate the place once by reference and use the known answer. A shared field in a nullable type with one value arm projects through the option payload. In a tagged union use the field position supplied for the selected arm. A shared step reaches an owned value. Only a field step may introduce another stored loan.
+
 **Copying after a test.** A `Copy` can name the whole union although `is` has excluded some arms. If all arms can be copied, the enum has `Clone`. Otherwise the copy is a `match` over the arms that are left.
 
 ## 5. Fixed arrays

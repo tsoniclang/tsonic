@@ -11,9 +11,9 @@ import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
 import { Forms } from "../types/typing.js";
-import { ArmSource, projections, selectArm } from "./arm.js";
+import { ArmSource, common, selectArm } from "./arm.js";
 import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
-import { Lent, Global, Common, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { Lent, Global, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -60,16 +60,16 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
             value = tree.expressions.add(new Load(address));
         } else if (is<ArmStep>(step)) {
-            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)));
-            const arm = selectArm(tree, new Forms(program, frame.layout), owner, step.type, access.write);
+            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)), access.write);
+            const arm = selectArm(tree, new Forms(program, frame.layout), owner, step.type);
             if (arm === null) return null;
             value = arm;
             erased = owner.loan && program.types.kind(step.type).same(kindInterface);
         } else if (is<SharedStep>(step)) {
-            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)));
-            const fields = projections(tree, new Forms(program, frame.layout), code, owner, step);
-            if (fields === null) return null;
-            value = tree.expressions.add(new Common(value, fields, access.write));
+            const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)), access.write);
+            const selected = common(tree, new Forms(program, frame.layout), code, owner, step);
+            if (selected === null) return null;
+            value = selected;
         } else if (is<FieldStep>(step)) {
             const fields = program.rows.fieldsOf(type);
             if (fields === null) return null;
@@ -85,6 +85,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (at === null) return null;
             value = tree.expressions.add(new Element(value, at, access.write));
         } else return null;
+        // Only fields can introduce another stored loan. A TargetStep
+        // and every collection or union projection reach the value itself.
+        if (!is<FieldStep>(step)) content = ownedPassing;
         type = step.type;
     }
     // A read loan targets the object. Owners and mutable loans store a box.
