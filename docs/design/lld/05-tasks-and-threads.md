@@ -210,6 +210,11 @@ identity uses the live thread, independent of managed task ids. Never infer
 * For `Atomic<T>` use sequentially consistent exchanges and reads of the
   permitted widths, widening a smaller representation internally as
   necessary. No torn values or access through an unrelated plain view.
+* Store counts and the unmanaged payload in a native block. Its release
+  policy runs at the final strong release. For a crossing mutex store
+  a typed GCHandle<Lock> inside the protected cell and dispose it even
+  on failure. Confined cells allocate no lock. A guard carries the cell
+  address under the verified loan and clears its address on transfer.
 * For `Mutex<T>` use the native lock with an owner check. Reject reentry
   by the holding thread as a language error before acquiring recursively.
   LOCK02 has already excluded certain cases. Register the guard only

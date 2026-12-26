@@ -5,7 +5,7 @@ import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet,
     builtInclude, builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
 import { tableType } from "../../layout/shape.js";
-import { Binary, DefaultValue, Literal, MapCall, Reference } from "../../tree/expression.js";
+import { Binary, DefaultValue, Literal, MemberCall, Reference } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import { Assign } from "../../tree/statement.js";
 import { operand, whole } from "../slots/operand.js";
@@ -46,7 +46,7 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
     const type = tableType(program, target.type);
     const name = method(built);
     if (type === null || name === null) return null;
-    let call = new MapCall(move(receiver), name);
+    let call = new MemberCall(move(receiver), name);
     const takes = built.same(builtPut) || built.same(builtReplace) || built.same(builtInclude);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
@@ -64,7 +64,7 @@ export function find(program: Program, rows: BodyRows, row: Find): Assign | null
     const map = placeValue(program, rows, row.map);
     const key = operand(program, rows, row.key);
     if (map === null || key === null) return null;
-    let call = new MapCall(move(map), row.fails ? "Require" : "Find");
+    let call = new MemberCall(move(map), row.fails ? "Require" : "Find");
     call.arguments.add(move(key));
     return new Assign(row.result.position, move(call));
 }

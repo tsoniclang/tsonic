@@ -274,3 +274,29 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("a weak upgrade holds the original payload and a guard releases its lock", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp sharing "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    const owner = new Shared<int32>(7);
+    const weak = owner.weak();
+    const kept = weak.upgrade();
+    const counter = new Atomic<int32>(0);
+    const mutex = new Mutex<int32>(3);
+    {
+        using guard = mutex.lock();
+        guard.value = 5;
+    }
+    {
+        using guard = mutex.lock();
+        counter.store(guard.value);
+    }
+    while (kept === null || kept.value !== 7 || counter.load() !== 5) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

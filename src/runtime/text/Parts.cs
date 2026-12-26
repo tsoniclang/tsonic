@@ -2,13 +2,6 @@ using System;
 
 namespace Tsonic.Generated;
 
-internal readonly struct TextItems : Items<Text>
-{
-    public static bool Releases => true;
-    public static Text Copy(Text value) => value.Copy();
-    public static void End(ref Text value) => value.End();
-}
-
 internal unsafe partial struct Text
 {
     internal static ListBlock<Text, TextItems> Split(Text source, Text separator)

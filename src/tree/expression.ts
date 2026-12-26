@@ -81,7 +81,7 @@ export class Allocate implements ImplicitlyCopyable {
     constructor(type: Type) { this.type = type; }
 }
 
-export type Expression = MapCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -200,7 +200,7 @@ export class TextCall {
     }
 }
 
-export class MapCall {
+export class MemberCall {
     readonly receiver: Reference;
     readonly method: string;
     arguments: Operand[];
@@ -210,5 +210,14 @@ export class MapCall {
         this.method = method;
         this.arguments = [];
         this.optional = null;
+    }
+}
+
+export class CreateHandle {
+    readonly type: Type;
+    readonly value: Operand;
+    constructor(type: Type, value: owned<Operand>) {
+        this.type = type;
+        this.value = move(value);
     }
 }

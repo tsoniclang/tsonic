@@ -6,15 +6,19 @@ export class Type implements ImplicitlyCopyable {
     view: boolean;
     textElement: boolean;
     smallElement: boolean;
+    handle: string;
+    cross: boolean;
     table: boolean;
     textKey: boolean;
     retained: boolean;
-    storage(): boolean { return this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
+    storage(): boolean { return this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
     indirect: boolean;
     address: boolean;
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }
     constructor(keyword: string) {
         this.keyword = keyword;
+        this.handle = "";
+        this.cross = false;
         this.table = false;
         this.textKey = false;
         this.retained = false;

@@ -106,7 +106,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         unpack(program, rows, operation, routine);
         return null;
     }
-    const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation) : transfer(program, rows, operation);
+    const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation, routine) : transfer(program, rows, operation);
     if (result === null) return unsupported("CSHARP", is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     routine.statements.add(move(result));
     return null;

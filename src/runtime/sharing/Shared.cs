@@ -1,0 +1,83 @@
+namespace Tsonic.Generated;
+
+internal unsafe struct Shared<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+{
+    private Block<T>* block;
+
+    internal Shared(Block<T>* owned) => block = owned;
+    internal static Shared<T, Policy> Create(T value, bool cross) => new(Block<T>.Create(value, cross));
+
+    internal readonly ref T Data => ref block->Value;
+    internal readonly bool Cross => block->Cross;
+    internal readonly bool Same(Shared<T, Policy> other) => block == other.block;
+
+    internal readonly Shared<T, Policy> Copy()
+    {
+        block->Strong.Keep(block->Cross);
+        return this;
+    }
+
+    internal readonly Weak<T, Policy> Weaken()
+    {
+        block->Weak.Keep(block->Cross);
+        return new Weak<T, Policy>(block);
+    }
+
+    internal Shared<T, Policy> Take()
+    {
+        var old = this;
+        this = default;
+        return old;
+    }
+
+    internal void Set(Shared<T, Policy> next)
+    {
+        End();
+        this = next;
+    }
+
+    internal void End()
+    {
+        var old = block;
+        block = null;
+        if (old == null || !old->Strong.Last(old->Cross)) return;
+        try { Policy.End(ref old->Value); }
+        finally { Block<T>.DropWeak(old); }
+    }
+}
+
+internal unsafe struct Weak<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+{
+    private Block<T>* block;
+
+    internal Weak(Block<T>* owned) => block = owned;
+
+    internal readonly Weak<T, Policy> Copy()
+    {
+        block->Weak.Keep(block->Cross);
+        return this;
+    }
+
+    internal readonly Shared<T, Policy>? Upgrade() =>
+        block->Strong.Keep(block->Cross) ? new Shared<T, Policy>(block) : null;
+
+    internal Weak<T, Policy> Take()
+    {
+        var old = this;
+        this = default;
+        return old;
+    }
+
+    internal void Set(Weak<T, Policy> next)
+    {
+        End();
+        this = next;
+    }
+
+    internal void End()
+    {
+        var old = block;
+        block = null;
+        Block<T>.DropWeak(old);
+    }
+}

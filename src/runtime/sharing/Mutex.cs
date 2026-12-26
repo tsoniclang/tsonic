@@ -1,0 +1,85 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace Tsonic.Generated;
+
+internal struct Protected<T> where T : unmanaged
+{
+    internal T Value;
+    internal GCHandle<Lock> LockHandle;
+    internal int Thread;
+    internal readonly Lock Gate => LockHandle.Target!;
+}
+
+internal readonly struct ReleaseMutex<T, Policy> : ReleaseItem<Protected<T>>
+    where T : unmanaged where Policy : struct, ReleaseItem<T>
+{
+    public static void End(ref Protected<T> cell)
+    {
+        try { Policy.End(ref cell.Value); }
+        finally { if (cell.LockHandle.IsAllocated) cell.LockHandle.Dispose(); }
+    }
+}
+
+internal unsafe struct Mutex<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+{
+    private Shared<Protected<T>, ReleaseMutex<T, Policy>> handle;
+
+    internal static Mutex<T, Policy> Create(T value, bool cross)
+    {
+        var cell = new Protected<T> { Value = value };
+        if (cross) cell.LockHandle = new GCHandle<Lock>(new Lock());
+        return new Mutex<T, Policy> { handle = Shared<Protected<T>, ReleaseMutex<T, Policy>>.Create(cell, cross) };
+    }
+
+    internal readonly Guard<T> Lock()
+    {
+        ref var state = ref handle.Data;
+        int thread = Environment.CurrentManagedThreadId;
+        if (handle.Cross)
+        {
+            var gate = state.Gate;
+            if (gate.IsHeldByCurrentThread) throw new Fault(Messages.Reentry);
+            gate.Enter();
+        }
+        else if (state.Thread != 0) throw new Fault(Messages.Reentry);
+        state.Thread = thread;
+        return new Guard<T>((Protected<T>*)System.Runtime.CompilerServices.Unsafe.AsPointer(ref state));
+    }
+
+    internal readonly Mutex<T, Policy> Copy() => new() { handle = handle.Copy() };
+    internal Mutex<T, Policy> Take() => new() { handle = handle.Take() };
+    internal void Set(Mutex<T, Policy> next) => handle.Set(next.handle);
+    internal void End() => handle.End();
+}
+
+// The verified loan keeps the mutex alive until the guard is released.
+internal unsafe struct Guard<T> where T : unmanaged
+{
+    private Protected<T>* state;
+    internal Guard(Protected<T>* state) => this.state = state;
+    internal readonly ref T Data => ref state->Value;
+
+    internal Guard<T> Take()
+    {
+        var old = this;
+        this = default;
+        return old;
+    }
+
+    internal void Set(Guard<T> next)
+    {
+        End();
+        this = next;
+    }
+
+    internal void End()
+    {
+        var previous = state;
+        state = null;
+        if (previous == null) return;
+        previous->Thread = 0;
+        if (previous->LockHandle.IsAllocated) previous->Gate.Exit();
+    }
+}

@@ -4,16 +4,18 @@ import type { ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
+import { SharedOwners } from "@program/targets/shared-owners";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { handleType, tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
     readonly releasing: Releasing;
+    readonly owners: SharedOwners;
     private done: Set<uint32>;
     private active: Set<uint32>;
     structs: TypeId[];
@@ -27,7 +29,9 @@ export class Layout {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             if (nativeBlock(program.types.kind(new Id<TypeRow>(i)))) own.replace(i, 1);
         }
-        this.releasing = new Releasing(program, new BodyList(program), own);
+        const bodies = new BodyList(program);
+        this.releasing = new Releasing(program, bodies, own);
+        this.owners = new SharedOwners(program, bodies);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.structs = [];
@@ -36,6 +40,12 @@ export class Layout {
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
+        let handle = handleType(program, type);
+        if (handle !== null) {
+            handle.cross = handle.handle === "Shared" || handle.handle === "Weak" ?
+                this.owners.cross(program.types.argument(type, 0)) : this.owners.reached(type);
+            return handle;
+        }
         const table = tableType(program, type);
         if (table !== null) return table;
         const sequence = sequenceType(program, type);
@@ -55,7 +65,7 @@ export class Layout {
                 const arm = program.types.member(type, i);
                 if (name.retained && this.releasing.has(arm) && !nativeBlock(program.types.kind(arm))) return null;
                 const part = this.select(program, arm);
-                if (part === null || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
+                if (part === null || part.handle === "Guard" || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);

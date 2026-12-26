@@ -188,3 +188,44 @@ class Probe
     }
 }`);
 });
+
+test("last strong claim, atomic sharing and guard reentry", () => {
+    run(["storage/Allocation.cs", "collections/Items.cs", "sharing/Count.cs", "sharing/Block.cs", "sharing/Shared.cs",
+        "sharing/Mutex.cs", "sharing/Atomic.cs", "Fault.cs"], `using System;
+namespace Tsonic.Generated;
+static class Messages { internal const string Reentry = "again"; }
+class Probe
+{
+    static void Main()
+    {
+        foreach (bool cross in new[] { false, true })
+        {
+            var a = Atomic<ulong>.Create(ulong.MaxValue, cross);
+            var b = a.Copy();
+            if (b.Load() != ulong.MaxValue) throw new Exception();
+            b.Store(2);
+            b.End();
+            if (a.Load() != 2) throw new Exception();
+            a.End();
+            var s = Shared<int, PlainItems<int>>.Create(9, cross);
+            var weak = s.Weaken();
+            var kept = weak.Upgrade().Value;
+            s.End();
+            if (kept.Data != 9) throw new Exception();
+            kept.End();
+            if (weak.Upgrade().HasValue) throw new Exception();
+            weak.End();
+            var mutex = Mutex<int, PlainItems<int>>.Create(7, cross);
+            var guard = mutex.Lock();
+            guard.Data = 42;
+            try { mutex.Lock(); throw new Exception(); }
+            catch (Fault e) when (e.Message == Messages.Reentry) {}
+            guard.End();
+            var again = mutex.Lock();
+            if (again.Data != 42) throw new Exception();
+            again.End();
+            mutex.End();
+        }
+    }
+}`);
+});

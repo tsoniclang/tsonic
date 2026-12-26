@@ -1,6 +1,6 @@
 import type { Type } from "../tree/type.js";
 import { quoted } from "./words.js";
-import { MapCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { CreateHandle, MemberCall, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
@@ -30,8 +30,9 @@ export function operand(value: Operand): string {
 }
 
 export function expression(value: Expression): string {
+    if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(value.value)}, ${value.type.cross ? "true" : "false"})`;
     if (is<TextLiteral>(value)) return operand(value);
-    if (is<TextCall>(value) || is<MapCall>(value)) return runtimeExpression(value);
+    if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(value);
     if (is<OptionalElement>(value)) {
         const source = `v${value.source}`;
         const index = value.index;
@@ -115,7 +116,7 @@ function widening(row: Widening): string {
     return `(${source}.Tag switch { ${arms.join(", ")} })`;
 }
 
-function runtimeExpression(call: TextCall | MapCall): string {
+function runtimeExpression(call: TextCall | MemberCall): string {
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
         const text = operand(call.arguments[i]);
@@ -124,7 +125,7 @@ function runtimeExpression(call: TextCall | MapCall): string {
         } else parts.add(text);
     }
     const inputs = parts.join(", ");
-    const name = is<MapCall>(call) ? operand(call.receiver) : "Text";
+    const name = is<MemberCall>(call) ? operand(call.receiver) : "Text";
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
     return optional === null ? value : `${optional.keyword}.From(${value})`;

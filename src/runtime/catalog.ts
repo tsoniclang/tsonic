@@ -1,10 +1,13 @@
-import { MapCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    shared: boolean;
+    atomic: boolean;
+    mutex: boolean;
     letters: boolean;
     message: boolean;
     parse: boolean;
@@ -24,6 +27,9 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.shared = false;
+        this.atomic = false;
+        this.mutex = false;
         this.letters = false;
         this.message = false;
         this.parse = false;
@@ -49,6 +55,9 @@ export class Runtime {
             this.text = true;
         }
         if (type.keyword === "Text") this.text = true;
+        if (type.handle !== "") this.shared = true;
+        if (type.handle === "Atomic") this.atomic = true;
+        if (type.handle === "Mutex" || type.handle === "Guard") this.mutex = true;
         if (type.table) this.tables = true;
         if (type.textElement) {
             this.textItems = true;
@@ -74,6 +83,7 @@ export class Runtime {
     }
 
     private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<CreateHandle>(value)) this.operand(value.value);
         if (is<TextLiteral>(value)) this.operand(value);
         if (is<TextCall>(value)) {
             this.text = true;
@@ -98,7 +108,7 @@ export class Runtime {
             if (value.exact) this.numbers = true;
             this.operand(value.value);
         }
-        if (is<Invoke>(value) || is<MapCall>(value) || is<TextCall>(value) || is<CollectionCall>(value)) for (const input of value.arguments) this.operand(input);
+        if (is<Invoke>(value) || is<MemberCall>(value) || is<TextCall>(value) || is<CollectionCall>(value)) for (const input of value.arguments) this.operand(input);
     }
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {

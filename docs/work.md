@@ -41,7 +41,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 4 | Maps with retained or released values, including lent lookup and cleanup on replacement | 4 |
 | 5 | Function constants, calls through values, captured environments and their release | 5 |
 | 5 | Interface construction, delivered slots, reborrowing and implicit iteration | 5 |
-| 5 | Shared and weak handles, atomics, mutexes and guards | 5 |
+| 5 | Shared and mutex payloads beyond scalars and text, including failing destruction | 5 |
 
 The first test round covers closed cases in slices 1–5. Its gate is all
 items due by slice 5. Native providers, platform exports and suspension

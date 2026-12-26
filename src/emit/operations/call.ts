@@ -6,7 +6,8 @@ import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import { builtError, builtErrorText } from "@types/builtins/operations";
-import { createError } from "../values/shared.js";
+import type { Routine } from "../../tree/routine.js";
+import { createError, resourceCall } from "../values/shared.js";
 import { BuiltInTarget, type Call } from "@core/operations/call";
 import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
@@ -15,11 +16,13 @@ import { Reference, Invoke } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
-export function call(program: Program, rows: BodyRows, operation: Call): Assign | null {
+export function call(program: Program, rows: BodyRows, operation: Call, routine: Routine): Assign | null {
     const target = operation.target;
     if (is<BuiltInTarget>(target)) {
         if (target.operation.same(builtError)) return createError(program, rows, operation, false);
         if (target.operation.same(builtErrorText)) return createError(program, rows, operation, true);
+        const resource = resourceCall(program, rows, operation, target.operation, routine);
+        if (resource !== null) return move(resource);
         const text = textCall(program, rows, operation, target);
         if (text !== null) return move(text);
         const list = listCall(program, rows, operation, target.operation);

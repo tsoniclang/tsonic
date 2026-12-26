@@ -186,12 +186,12 @@ this list against the checkout in both directions.
           NumberText.cs
           SmallFloat.cs
         sharing/
-          Atomic.cs (not written yet)
-          Block.cs (not written yet)
-          Count.cs (not written yet)
+          Atomic.cs
+          Block.cs
+          Count.cs
           Entry.cs (not written yet)
-          Mutex.cs (not written yet)
-          Shared.cs (not written yet)
+          Mutex.cs
+          Shared.cs
           Uncaught.cs (not written yet)
         storage/
           Allocation.cs
@@ -215,6 +215,7 @@ this list against the checkout in both directions.
           Position.cs
           Search.cs
           Text.cs
+          TextItems.cs
           Unicode.cs
       selection/
         arguments.ts (not written yet)

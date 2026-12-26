@@ -1,6 +1,6 @@
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
@@ -29,7 +29,7 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
 export function storage(program: Program, type: TypeId): boolean {
     return program.rows.shared(type) || retainedVariant(program, type) || nativeBlock(program.types.kind(type));
@@ -56,7 +56,7 @@ export function retainedVariant(program: Program, type: TypeId): boolean {
     if (!program.types.kind(type).same(kindUnion)) return false;
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const kind = program.types.kind(program.types.member(type, i));
-        if (kind.same(kindPosition) || kind.same(kindString)) return true;
+        if (kind.same(kindPosition) || kind.same(kindString) || handleName(kind) !== "") return true;
     }
     return false;
 }
@@ -73,5 +73,30 @@ export function tableType(program: Program, type: TypeId): Type | null {
     result.table = true;
     result.textKey = text;
     result.smallElement = value.small();
+    return result;
+}
+
+function handleName(kind: Kind): string {
+    if (kind.same(kindShared)) return "Shared";
+    if (kind.same(kindWeak)) return "Weak";
+    if (kind.same(kindAtomic)) return "Atomic";
+    if (kind.same(kindMutex)) return "Mutex";
+    if (kind.same(kindGuard)) return "Guard";
+    return "";
+}
+
+export function handleType(program: Program, type: TypeId): Type | null {
+    const kind = program.types.kind(type);
+    const name = handleName(kind);
+    if (name === "") return null;
+    const part = plainType(program.types.kind(program.types.argument(type, 0)));
+    if (part === null || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
+    const text = part.keyword === "Text";
+    const policy = text ? "TextItems" : `PlainItems<${part.keyword}>`;
+    const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${policy}`;
+    let result = new Type(`${name}<${argument}>`);
+    result.handle = name;
+    result.smallElement = part.small();
+    result.textElement = text;
     return result;
 }
