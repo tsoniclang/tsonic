@@ -110,7 +110,7 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | `&[T]`, `&mut [T]` | `Slice<T>`, `mut<Slice<T>>` | none. Left out if `T` has a conversion. |
 | `&T`, `&mut T`, `T` as an input | read, `mut<T>`, `owned<T>` | a reference for this call |
 | `&'a T`, `&'a mut T` as a result | `borrow<T, x>`, `mut<T, x>`, with the inputs that have `'a`. A number or a text is copied. | to a pointer at once |
-| `Option<&T>` | `T \| null` if `T` can be copied | a copy. Otherwise left out. |
+| `Option<&T>` | `T \| null` if `T` can be copied | Copy a copyable value. A shared loan with one source becomes `borrow<T \| null, source>`. A stored loan similarly uses `origins<T \| null, source>`. Keep the source alive across both outcomes. |
 | `Result<T, E>` | `T`, `fails yes` | section 7 |
 | a tuple | a record with `first`, `second`, … | field by field; `()` is `void` |
 | a struct, an enum | a class or a union, below | none |
@@ -436,3 +436,14 @@ Copies of shared Rust references are limited to values with an
 independent Tsonic representation. A private lifetime parameter on
 Self can name the receiver when there is no competing input. A nested
 mutation or a result referencing an unproven source remains omitted.
+
+
+For method lookup on an owned type use its implementations. An
+implementation on a reference belongs to that reference. For key lookup
+through Borrow or Equivalent, specialize the query to the map key itself.
+Retain native constraints for the closed instance. This covers text and
+integer keys without assuming heterogeneous key conversions.
+
+Project the trailing RandomState and Global defaults consistently in
+declarations and references. Omit methods that expose a custom hasher
+or allocator through those slots.

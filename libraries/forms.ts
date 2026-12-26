@@ -2,7 +2,7 @@ import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
 import { Loans } from "./lifetimes";
-import { Bounds, family, traitOf } from "./bounds";
+import { Bounds, defaults, family, traitOf } from "./bounds";
 import { argumentsOf, associated, nativePath, runtime, scalar, spelling } from "./signatures";
 
 export class Form {
@@ -11,6 +11,7 @@ export class Form {
     error: string;
     failure: string;
     origin: string;
+    payload: string;
     waits: boolean;
     copy: boolean;
     callback: string;
@@ -21,6 +22,7 @@ export class Form {
         this.error = "";
         this.failure = "none";
         this.origin = "";
+        this.payload = "";
         this.waits = false;
         this.copy = false;
         this.callback = "";
@@ -59,8 +61,10 @@ export class Forms {
     readonly bounds: Bounds;
     readonly loans: Loans;
     readonly owner: string;
+    readonly implicit: Set<string>;
 
-    constructor(doc: Document, homes: Homes, fn: uint32, owner: string) {
+    constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
+        this.implicit = defaults(doc, doc.json.get(parent, "generics"));
         this.doc = doc;
         this.homes = homes;
         this.owner = owner;
@@ -75,7 +79,8 @@ export class Forms {
         const kind = j.key(row);
         if (kind === "primitive") { return primitive(j.text(row), side); }
         if (kind === "generic") {
-            const name = j.text(row);
+            const name = this.bounds.keys.get(j.text(row)) ?? j.text(row);
+            if (this.implicit.has(name)) { return missing("explicit use of a default type parameter"); }
             const bound = this.bounds.paths.get(name) ?? 0;
             if (bound !== 0) { return this.bound(bound, side); }
             if (name === "Self" && this.owner.isEmpty) { return missing("unbound Self"); }
@@ -135,6 +140,7 @@ export class Forms {
             if (side !== "result") { return missing("nested reference to a noncopyable value"); }
             const origin = this.loans.origin(j.field(row, "lifetime"));
             if (origin.isEmpty) { return missing("result loan has no unique input origin"); }
+            child.payload = child.text;
             child.text = (write ? "mut<" : "borrow<") + child.text + ", " + origin + ">";
             child.origin = origin;
             child.conversion = write ? "mut" : "borrow";
@@ -197,8 +203,22 @@ export class Forms {
             }
         }
         if (local.isEmpty || item === 0) { return missing("no public declaration for " + name); }
+        const generics = j.get(this.doc.inner(item), "generics");
+        const implicit = defaults(this.doc, generics);
+        let slots: string[] = [];
+        for (const param of j.children(j.get(generics, "params"))) {
+            if (j.get(j.get(param, "kind"), "lifetime") === 0) { slots.add(j.field(param, "name")); }
+        }
         let parameters: string[] = [];
+        let position: uint32 = 0;
         for (const arg of args) {
+            const slot = position < slots.count ? slots[position] : "";
+            position += 1;
+            if (implicit.has(slot)) {
+                const actual = nativePath(this.doc, j.get(arg, "resolved_path"));
+                if (this.implicit.has(j.field(arg, "generic")) || actual === "std::hash::random::RandomState" || actual === "alloc::alloc::Global") { continue; }
+                return missing("nondefault allocator or hasher");
+            }
             if (arg === 0) { return missing("const argument of " + name); }
             const part = this.read(arg, "inner");
             if (!part.error.isEmpty || part.conversion !== "direct") { return missing("converted argument of " + name); }
@@ -222,6 +242,7 @@ export class Forms {
         }
         let result = direct(text, false);
         if (!origin.isEmpty) {
+            result.payload = text;
             result.origin = origin;
             result.text = "origins<" + text + ", " + origin + ">";
         }
@@ -249,12 +270,17 @@ export class Forms {
         if (kind === "option" && side === "input" && this.doc.json.get(type, "borrowed_ref") !== 0) {
             return missing("optional borrowed input needs a stable source");
         }
-        let value = this.read(type, side === "input" ? "element" : "inner");
+        const optional = kind === "option" && side === "result";
+        let value = this.read(type, optional ? "result" : side === "input" ? "element" : "inner");
         if (!value.error.isEmpty) { return move(value); }
         if (value.text === "void") { return missing("unit element"); }
         if (kind === "option") {
             if (value.text.split(" | null").count > 1) { return missing("absence inside absence"); }
-            value.text += " | null";
+            if (!value.origin.isEmpty) {
+                if (value.conversion === "mut") { return missing("optional exclusive loan"); }
+                const head = value.conversion === "borrow" ? "borrow<" : "origins<";
+                value.text = head + value.payload + " | null, " + value.origin + ">";
+            } else { value.text += " | null"; }
         } else {
             const text = value.text.split(" | ").count > 1 ? "(" + value.text + ")" : value.text;
             value.text = text + "[" + length + "]";

@@ -29,6 +29,7 @@ function methods(doc: Document, homes: Homes, inner: uint32, traits: mut<Map<uin
     for (const id of j.children(j.get(inner, "impls"))) {
         const impl = doc.inner(doc.item(j.text(id)));
         if (j.field(impl, "is_negative") === "true" || j.kind(j.get(impl, "blanket_impl")) !== "null") { continue; }
+        if (j.get(j.get(impl, "for"), "borrowed_ref") !== 0) { continue; }
         const trait = j.get(impl, "trait");
         const inherent = j.kind(trait) === "null";
         if (!inherent && nativePath(doc, trait) === "core::ops::drop::Drop") { continue; }
@@ -63,7 +64,7 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
         let member = new Item(lib.instance, spelling(name), owner.path + "::" + name, lib.instance + "::" + owner.path);
         if (repeated.has(name)) { member.reason = "ambiguous Rust method " + name; }
         else {
-            const forms = new Forms(doc, homes, doc.inner(row), type);
+            const forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
             overload(member, forms, row);
             const trait = traits.get(row);
             if (trait !== null) {
@@ -149,7 +150,7 @@ function variants(lib: mut<Library>, doc: Document, home: Home, type: string): v
 function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home): void {
     const inner = doc.inner(home.item);
     const name = spelling(home.name);
-    const forms = new Forms(doc, homes, inner, name);
+    const forms = new Forms(doc, homes, inner, name, inner);
     const copy = implementsTrait(doc, inner, "core::marker::Copy") === "yes";
     let item = new Item(lib.instance, name, home.path, "");
     item.type = true;
@@ -213,7 +214,7 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     if (kind === "enum" && union(lib, doc, homes, home)) { return; }
     if (kind === "struct" || kind === "enum") { classShape(lib, doc, homes, home); return; }
     let item = new Item(lib.instance, spelling(home.name), home.path, "");
-    const forms = new Forms(doc, homes, inner, "");
+    const forms = new Forms(doc, homes, inner, "", 0);
     if (kind === "function") { overload(item, forms, home.item); }
     else if (kind === "type_alias") {
         const form = forms.read(doc.json.get(inner, "type"), "inner");
@@ -229,7 +230,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
     const j: borrow<Json> = doc.json;
     const inner = doc.inner(home.item);
     const name = spelling(home.name);
-    const forms = new Forms(doc, homes, inner, name);
+    const forms = new Forms(doc, homes, inner, name, inner);
     let item = new Item(lib.instance, name, home.path, "");
     let members: string[] = [];
     if (j.field(inner, "is_unsafe") === "true" || j.first(j.get(inner, "bounds")) !== 0) {
@@ -242,7 +243,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
         if (j.key(fn) !== "function") { item.reason = "associated requirement without a method"; break; }
         const method = spelling(j.field(row, "name"));
         let member = new Item(lib.instance, method, home.path + "::" + method, item.id);
-        const signature = new Forms(doc, homes, fn, name);
+        const signature = new Forms(doc, homes, fn, name, inner);
         overload(member, signature, row);
         if (!member.reason.isEmpty || !member.link.receiver || member.link.unsafe) {
             item.reason = "no interface form for " + method + " " + member.reason;
@@ -275,7 +276,7 @@ function union(lib: mut<Library>, doc: Document, homes: Homes, home: Home): bool
         if (j.field(doc.inner(doc.item(j.text(id))), "kind") !== "plain") { payload = true; }
     }
     if (!payload) { return false; }
-    const forms = new Forms(doc, homes, inner, name);
+    const forms = new Forms(doc, homes, inner, name, inner);
     const args = forms.bounds.names.count === 0 ? "" : "<" + forms.bounds.names.join(", ") + ">";
     let arms: string[] = [];
     let alias = new Item(lib.instance, name, home.path, "");
