@@ -95,14 +95,15 @@ establishes a marker. Ordinary module and import checks apply.
 ## Publication
 
 `Program.attributes` has `count()`, `at(index)` and
-`find(subject, marker)` for a core marker on the given origin.
+`find(subject, marker)` for a closed `CoreMarker` on the given origin.
+`AttributePlace` identifies the permitted destinations.
 A row carries `declaration`, `subject` (the origin of the function, class
 or field), `site` (the marker origin), `place`, `member` (the field name of
 a record or a parameter name), `parameter` (its written index or null),
 `marker` (core name or item id), `library` and `count` constant arguments.
 `Program.attributes.argument(row, index)` gives the argument name (empty
 for positional arguments), text or scalar value, and origin.
-`text()` gives the text of a core request and `alignment()` its byte count.
+`Program.attributes.text(row)` and `alignment(row)` read argument zero as text or as a byte count.
 The same source identity covers all closed instances. Structural records
 do not grant their alias's requests to every equal layout. A target unable
 to preserve that distinction must refuse the request.
