@@ -62,7 +62,7 @@ function line(group, entry) {
     return '    measure::pair("' + name + '", ' + (repeats[name] ?? 1) + ", || " + hand + ", || " + generated + ");";
 }
 
-function client(group, project) {
+function client(group, project, emit = line) {
     const dir = mkdtempSync(join(tmpdir(), "rust-cost-"));
     for (const row of project.files) {
         const path = join(dir, row.path);
@@ -99,7 +99,7 @@ fn compare() {
     let text = Text::from(format!("{}{{abc}}", "prefix".repeat(2048)).as_str());
     let bytes = vec![17u8; 65536];
     let words = vec![Text::from("counted text"); 4096];
-${project.manifest.exports.map(entry => line(group, entry)).join("\n")}
+${project.manifest.exports.map(entry => emit(group, entry)).join("\n")}
 }
 `);
     return dir;
@@ -123,3 +123,19 @@ for (const group of Object.keys(pairs)) {
         assert.deepEqual(defects, []);
     });
 }
+
+test("the nested async frame stays within 1.5 times the handwritten frame", context => {
+    const project = compile("waits", ["nested"]);
+    const folder = client("waits", project, (_, entry) => {
+        assert.equal(entry.name, "nested");
+        assert.equal(entry.waits, true);
+        return `    let hand = hand::nested(black_box(7));
+    let emitted = generated::${entry.symbol}(black_box(7));
+    println!("{} {}", std::mem::size_of_val(&hand), std::mem::size_of_val(&emitted));`;
+    });
+    const run = execute(folder, "cargo", ["run", "--release", "--offline", "--quiet"]);
+    assert.equal(run.status, 0, run.stderr);
+    const [hand, emitted] = run.stdout.trim().split(" ").map(Number);
+    context.diagnostic(`nested frame in bytes, hand ${hand}, generated ${emitted}`);
+    assert.ok(hand > 0 && emitted > 0 && 2 * emitted <= 3 * hand);
+});

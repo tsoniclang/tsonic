@@ -11,12 +11,13 @@ import { Reach } from "@program/targets/reach";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindCallable, kindTask } from "@types/domains/domains";
+import { kindBoolean, kindCallable, kindTask } from "@types/domains/domains";
 import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules, installedModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
 import { closeLink, compareAt, CallbackShape, Declaration, Match } from "../libraries/native";
+import { onlyArm } from "../src/layout/union";
 import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
 import { pendingKernel } from "../src/selection/links";
@@ -89,12 +90,20 @@ function callbackShape(program: Program, type: TypeId, index: uint32, ownedInput
     return move(shape);
 }
 
+// Rust takes scalar values and their nullable forms by value in either mode.
+function scalarValue(program: Program, type: TypeId): boolean {
+    const arm = onlyArm(program, type);
+    const kind = program.types.kind(arm === null ? type : arm);
+    return kind.numeric() || kind.same(kindBoolean);
+}
+
 function declaration(program: Program, row: External, module: string): Declaration {
     const signature = row.signature;
     const owner = row.application.owner;
-    const layout = owner === null ? null : program.rows.classLayout(owner);
-    const prefix = layout === null ? "" : layout.name + "::";
-    const path = module + "::" + prefix + (row.name === "constructor" ? "new" : row.name);
+    const declaring = row.declaringClass;
+    const prefix = declaring === null ? "" : program.rows.nameOfDeclaration(declaring) + "::";
+    const name = row.constructs() ? "new" : row.name;
+    const path = module + "::" + prefix + (row.overload === 0 ? name : `${name}_${row.overload}`);
     let result = textOfType(program, signature.result);
     const origins = program.types.binding(signature.origins);
     if (!signature.content.owned() || origins.count() !== 0) {
@@ -122,7 +131,7 @@ function declaration(program: Program, row: External, module: string): Declarati
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
         let text = textOfType(program, input.type);
         if (input.content.mutable()) text = "mut<" + text + ">";
-        else if (input.content.owned() && !program.types.kind(input.type).numeric() && text !== "boolean") text = "owned<" + text + ">";
+        else if (input.content.owned() && !scalarValue(program, input.type)) text = "owned<" + text + ">";
         if (program.types.kind(input.type).same(kindCallable) && !input.content.mutable() &&
             program.types.resultBinding(input.type).access.value()) {
             const rule = row.rules.input(i);

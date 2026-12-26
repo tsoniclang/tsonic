@@ -10,7 +10,6 @@ import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/co
 import type { Program } from "@program/rows/program";
 import { kindUnion } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
-import { requirement } from "../../selection/structs.js";
 import { Address, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -48,10 +47,9 @@ function parameter(program: Program, code: Verified, at: Position): Input | null
     if (is<SlotTarget>(target)) {
         const receiver = code.body.rows.taken.at(code.body.rows.pool.at(at.call.inputs, 0));
         if (!is<Id<Slot>>(receiver)) return null;
-        const layout = program.rows.interfaceLayout(code.body.rows.slots.at(receiver).type);
-        if (layout === null) return null;
-        const signature = requirement(program, layout, target.position, null);
-        if (signature === null) return null;
+        const type = code.body.rows.slots.at(receiver).type;
+        const key = program.rows.requirementAt(type, target.position);
+        const signature = program.rows.requirements.at(key).signature;
         return program.rows.inputs.at(program.rows.pool.at(signature.inputs, at.index));
     }
     if (!is<Id<InstanceKey>>(target) && !is<Id<ExternalKey>>(target)) return null;

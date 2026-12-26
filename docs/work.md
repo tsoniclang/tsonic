@@ -82,7 +82,7 @@ refusal belongs in the pending list.
 | 2 | Independent public lifetimes, replaced providers and borrowed iterator frames need shared metadata. Check nested native conversions and callback retention through suspension. |
 | 3 | Keep the nested constant, loan projection and explicit absence tests in every round. |
 | 4 | Measure text and list extension at a write. Run the deterministic R26 distribution against Node and measure formatting costs. |
-| 5 | A public parameter requiring an interface without a delivery still needs shared signatures. Check native copy contracts and cross-thread owners and guards. |
+| 5 | Check public Rust callers supplying an interface without a local delivery, native copy contracts and cross-thread owners and guards. |
 | 6 | Task start, task cancellation and background release. Synchronous and async sequences, infallible advances, protected close, waits inside handlers and finalizers. Local signals, stall detection, worker wakeups, program hooks and shutdown. Check descriptor cancellation and peer close on Linux epoll and Darwin kqueue. Verify per-loop idle time and independent loops on worker threads. |
 | 7 | The staged reader ran with the selected pattern corpus. Compare the remaining generated pattern operations against Node. |
 | 1 and 8 | Record alias labels and duplicate symbols across independent library roots passed. Distinct aligned record aliases still require shared identity. |

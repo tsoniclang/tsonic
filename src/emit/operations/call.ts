@@ -37,15 +37,6 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     if (!is<Call>(row)) return null;
     const target = row.target;
     if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
-    // No reachable construction can supply a receiver for this trait.
-    // Inputs were evaluated by earlier operations. No signature exists.
-    if (is<SlotTarget>(target) && row.inputs.count !== 0) {
-        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 0));
-        if (is<Id<Slot>>(receiver) && !frame.layout.inhabited(code.body.rows.slots.at(receiver).type)) {
-            const empty = tree.expressions.run(new IdList<Expression>());
-            return new Evaluate(tree.expressions.add(new Builtin("unreachable!", empty, false)));
-        }
-    }
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
     if (is<SlotTarget>(target)) {
@@ -135,9 +126,11 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
         const slot = row.result;
         if (slot === null) return null;
+        const literal = args.count() === 1 && is<TextValue>(tree.expressions.at(args.at(0)));
+        const path = literal ? "tsonic_runtime::literal_failure!" : "tsonic_runtime::Failure::new";
         args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
         const parts = tree.expressions.run(args);
-        const made = tree.expressions.add(new Builtin("tsonic_runtime::Failure::new", parts, false));
+        const made = tree.expressions.add(new Builtin(path, parts, false));
         return new Assign(frame.name(slot), made);
     }
     if (is<BuiltInTarget>(target)) {

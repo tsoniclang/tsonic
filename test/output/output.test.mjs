@@ -22,11 +22,10 @@ test("integer arithmetic keeps wrapping semantics in debug builds", () => {
     assert.ok(project.files.some(file => file.text.includes(".wrapping_add(")));
 });
 
-test("unsupported output returns only the refusal", () => {
+test("a moved task can be awaited", () => {
     const { project, diagnostic } = emit("async function first(): Task<int32> { return 1; } export async function work(): Task<int32> { const t = first(); return await move(t); }");
-    assert.equal(project, null);
-    assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
-    assert.equal(diagnostic.site.source, "main.ts");
+    assert.equal(diagnostic, null);
+    assert.equal(project.manifest.exports[0].waits, true);
 });
 
 test("checked operations carry the source and propagate errors", () => {
@@ -556,7 +555,7 @@ interface Read { number(): int32; }
 class Value implements Read { number(): int32 { return 7; } }
 class Holder {
     value: Read;
-    constructor(value: Read) { this.value = value; }
+    constructor(value: owned<Read>) { this.value = move(value); }
 }
 function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
@@ -583,7 +582,7 @@ test("acknowledged writes to lists, arrays and slices keep their address and res
 
 test("the client reads public input rows without looking at generated files", async () => {
     const { invocation } = await import("../support/emission.mjs");
-    const project = { manifest: { exports: [
+    const project = { files: [], manifest: { exports: [
         { name: "later", symbol: "entry_0", types: ["&'a i32"], waits: true, fails: true },
     ] } };
     assert.match(invocation(project, { call: "later", with: [7] }),

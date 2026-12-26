@@ -33,7 +33,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         const variable = tree.expressions.add(new Variable(name));
-        const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true));
+        const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !origin(program, id, i)));
         if (value === null) return unsupported("RUST", "native input conversion", site);
         argumentsList.append(value);
     }
@@ -62,7 +62,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;
     const conversion = resultConversion(resultForm);
     if (conversion === null) return new Refusal("RUST_LINK", "Malformed native field conversion", site);
-    const converted = convert(tree, forms, raw, conversion, new Side(idResult, payload, false));
+    const converted = convert(tree, forms, raw, conversion, new Side(idResult, payload, false, true));
     if (converted === null) return unsupported("RUST", "native result conversion", site);
     let call = converted;
     if (link.waits) {
@@ -113,4 +113,16 @@ function resultConversion(result: string): string | null {
     if (rowCount(split) !== 1) return null;
     const element = rowAt(split, 0);
     return element === "string" ? "copy-string" : element;
+}
+
+function origin(program: Program, id: ExternalId, index: uint32): boolean {
+    const signature = program.rows.externals.at(id).signature;
+    const origins = program.types.binding(signature.origins);
+    const offset: uint32 = signature.receiver ? 1 : 0;
+    for (let j: uint32 = 0; j < origins.count(); j += 1) {
+        const parameter = origins.at(j).parameter;
+        const source: uint32 = parameter === null ? 0 : parameter + offset;
+        if (source === index) return true;
+    }
+    return false;
 }

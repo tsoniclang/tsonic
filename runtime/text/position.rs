@@ -25,19 +25,32 @@ pub fn start(text: &Text) -> Position { position(text, 0) }
 pub fn end(text: &Text) -> Position { position(text, text.len()) }
 
 #[inline]
+fn search(text: &str, needle: &str) -> Option<usize> {
+    if let [byte] = needle.as_bytes() {
+        text.find(char::from(*byte))
+    } else {
+        text.find(needle)
+    }
+}
+
+#[inline]
 pub fn find(text: &Text, needle: &Text) -> Option<Position> {
-    text.find(needle.as_str()).map(|byte| position(text, byte))
+    search(text, needle).map(|byte| position(text, byte))
 }
 
 #[inline]
 pub fn find_from(text: &Text, needle: &Text, from: &Position, site: &'static str) -> Result<Option<Position>, Failure> {
     let base = checked(text, from, site)?;
-    Ok(text[base..].find(needle.as_str()).map(|n| position(text, base + n)))
+    Ok(search(&text[base..], needle).map(|n| position(text, base + n)))
 }
 
 #[inline]
 pub fn find_last(text: &Text, needle: &Text) -> Option<Position> {
-    text.rfind(needle.as_str()).map(|byte| position(text, byte))
+    let byte = match needle.as_bytes() {
+        [byte] => text.rfind(char::from(*byte)),
+        _ => text.rfind(needle.as_str()),
+    }?;
+    Some(position(text, byte))
 }
 
 #[inline]
@@ -92,6 +105,18 @@ pub fn slice(text: &Text, from: &Position, to: &Position, site: &'static str) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_keeps_absolute_boundaries() {
+        let text = Text::from("a😀a");
+        for needle in ["", "a", "😀", "a😀", "z", "😀a"] {
+            let word = Text::literal(needle);
+            assert_eq!(find(&text, &word).map(|p| p.byte), text.find(needle));
+            assert_eq!(find_last(&text, &word).map(|p| p.byte), text.rfind(needle));
+            let found = find_from(&text, &word, &position(&text, 1), "p").unwrap();
+            assert_eq!(found.map(|p| p.byte), text[1..].find(needle).map(|n| n + 1));
+        }
+    }
 
     #[test]
     fn positions_retain_values_and_use_scalar_boundaries() {

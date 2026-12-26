@@ -369,7 +369,7 @@ export class Forms {
         if (value.text === "void") { return missing("unit element"); }
         const conversion = this.leaf(value);
         value.conversion = conversion;
-        const copied = kind === "option" && value.copy && value.text !== "string" && value.text !== "Position";
+        const copied = kind === "option" && copiedInput(value);
         if (kind === "option") {
             if (value.text.split(" | null").count > 1) { return missing("absence inside absence"); }
             if (!value.origin.isEmpty) {
@@ -463,8 +463,14 @@ export class Forms {
     }
 }
 
+// Text and Position can be cloned when reading a field, but Rust consumes
+// the handle when a native parameter takes it by value.
+function copiedInput(form: Form): boolean {
+    return form.copy && form.text !== "string" && form.text !== "Position";
+}
+
 export function inputText(form: Form): string {
-    if (form.copy || form.conversion === "&" || form.conversion === "&mut" || form.conversion === "str" ||
+    if (copiedInput(form) || form.conversion === "&" || form.conversion === "&mut" || form.conversion === "str" ||
         form.conversion === "ref-string" || form.conversion === "usize" || form.conversion === "isize") { return form.text; }
     return "owned<" + form.text + ">";
 }

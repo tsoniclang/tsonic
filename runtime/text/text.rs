@@ -67,6 +67,7 @@ impl Text {
         self.len += part.len();
     }
 
+    #[inline]
     pub fn extend(&mut self, part: &str) {
         if part.is_empty() { return; }
         let needed = self.len.checked_add(part.len()).unwrap_or_else(|| std::process::abort());
@@ -92,11 +93,30 @@ pub fn join(parts: &[&str]) -> Text {
     result
 }
 
+pub fn separated(parts: &[Text], separator: &Text) -> Text {
+    let Some((first, rest)) = parts.split_first() else { return Text::literal(""); };
+    if rest.is_empty() { return first.clone(); }
+    let len = rest.iter().try_fold(first.len(), |n, part| {
+        n.checked_add(separator.len())?.checked_add(part.len())
+    }).unwrap_or_else(|| std::process::abort());
+    let mut result = Text::allocate(len);
+    // The inputs stay immutable and the allocation holds exactly the checked sum.
+    unsafe {
+        result.append(first);
+        for part in rest {
+            result.append(separator);
+            result.append(part);
+        }
+    }
+    result
+}
+
 impl From<&str> for Text {
     fn from(value: &str) -> Self { join(&[value]) }
 }
 
 impl Clone for Text {
+    #[inline]
     fn clone(&self) -> Self {
         if let Some(head) = self.head {
             // This handle keeps the allocation alive while the new owner joins it.
@@ -109,6 +129,7 @@ impl Clone for Text {
 }
 
 impl Drop for Text {
+    #[inline]
     fn drop(&mut self) {
         let Some(head) = self.head else { return };
         // Only the last owner deallocates, after all accesses by earlier owners.
@@ -169,13 +190,20 @@ mod tests {
     }
 }
 
-// Only compiler-generated format arguments with pure scalar Display implementations
-// enter here. The two passes read the same captured values, without reevaluation.
-struct Length(usize);
+// Capture short templates, including every integer spelling, while measuring.
+// Longer ones replay only the pure formatting of already evaluated arguments.
+struct Measure {
+    bytes: [u8; 64],
+    len: usize,
+}
 
-impl fmt::Write for Length {
+impl fmt::Write for Measure {
     fn write_str(&mut self, value: &str) -> fmt::Result {
-        self.0 = self.0.checked_add(value.len()).ok_or(fmt::Error)?;
+        let end = self.len.checked_add(value.len()).ok_or(fmt::Error)?;
+        if end <= self.bytes.len() {
+            self.bytes[self.len..end].copy_from_slice(value.as_bytes());
+        }
+        self.len = end;
         Ok(())
     }
 }
@@ -193,9 +221,12 @@ impl fmt::Write for Buffer {
 }
 
 pub fn template(parts: fmt::Arguments<'_>) -> Text {
-    let mut length = Length(0);
+    let mut length = Measure { bytes: [0; 64], len: 0 };
     fmt::write(&mut length, parts).unwrap_or_else(|_| std::process::abort());
-    let mut buffer = Buffer(Text::allocate(length.0));
+    if length.len <= length.bytes.len() {
+        return Text::from(str::from_utf8(&length.bytes[..length.len]).unwrap());
+    }
+    let mut buffer = Buffer(Text::allocate(length.len));
     fmt::write(&mut buffer, parts).unwrap_or_else(|_| std::process::abort());
     buffer.0
 }
@@ -203,6 +234,10 @@ pub fn template(parts: fmt::Arguments<'_>) -> Text {
 #[cfg(test)]
 #[test]
 fn integer_template() {
+    for size in [0, 62, 63, 64, 65, 1000] {
+        let start = "x".repeat(size);
+        assert_eq!(template(format_args!("{start}π{}", u64::MAX)).as_str(), format!("{start}π{}", u64::MAX));
+    }
     let word = Text::literal("π");
     assert_eq!(template(format_args!("{word} {} {}", i64::MIN, true)).as_str(), "π -9223372036854775808 true");
 }

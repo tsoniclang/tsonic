@@ -193,13 +193,22 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 | --- | --- |
 | a literal | `Text::literal("…")`, which makes no block (0.7 ns) |
 | copy | one more owner (3.6 ns), nothing for a literal |
-| `===`, `compare`, `contains`, `startsWith`, `endsWith`, `find` | those of `str`. The order of UTF-8 bytes is that of the characters. |
-| `+` and templates (`Join`) | `join` of the runtime. It measures all parts, takes one block and writes them. Numbers are written into the block without a text of their own. |
+| `===`, `compare`, `contains`, `startsWith`, `endsWith`, `find` | those of `str`. A one-byte needle uses character search. The order of UTF-8 bytes is that of the characters. |
+| `+` and templates (`Join`) | `join` of the runtime. It measures all parts, takes one block and writes them. Capture up to 64 bytes of formatting while measuring. Longer templates replay only pure formatting of captured arguments. List joins include every separator in the checked sum and share a lone element. |
 | `trim`, `upper`, `lower` | the runtime with the tables of `unicode`. Rust gives the same results today (R11), but its version of Unicode follows that of the compiler, and the language fixes 17.0. |
 | `split`, `replaceAll` with a text, `toBytes`, `fromBytes`, `fromCode`, `parse` | the runtime. A part of a split text is a text with a block of its own. `fromBytes` gives `null` for bytes that are no UTF-8. |
 | `isEmpty`, `byteCount` | the count |
 | `characterCount` | `chars().count()` |
 | `slice(p)`, `slice(p, q)` | the check of the positions, then a new text of these bytes |
+
+**Lending a text field.** A direct field read (including through a receiver)
+can replace an implicit copy followed by a loan only when the shared
+`lateNesting` permits both operations at their uses. Require single-use
+temporaries, no release or flag change on those operations, and only
+scalar copies and reads up to a synchronous native call. Its first input
+must be a non-retained read, its other inputs immutable scalars, and its
+result a scalar or an owned string with no origins. Otherwise keep the copy. The nesting
+answers alone do not establish confinement.
 
 **Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. The emitter recognizes a copy of the held place, a text suffix,
 a join and a store to the same place. Format multiple suffix parts using the same rules as a normal join. A single string passes directly. Removed temporaries

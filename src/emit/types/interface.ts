@@ -1,7 +1,6 @@
 import { invocationEffect } from "../adapters/plain.js";
 import type { Releasing } from "@program/targets/releasing";
 import type { CallSignature } from "@core/storage/signature";
-import { requirement } from "../../selection/structs.js";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
@@ -38,15 +37,14 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     return new TraitMethod(path, run, result, receiver.content.mutable(), invocationEffect(forms, instance));
 }
 
-// The shared delivery fixes the order and the closed implementations. The
-// first one supplies the method signatures, including the receiver mode.
+// Requirements declare the trait. Deliveries supply only concrete implementations.
 export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<DeliveryKey>): boolean {
     const layout = forms.program.rows.interfaceLayout(id);
     if (layout === null) return false;
     let declarations = new IdList<TraitMethod>();
-    for (let j: uint32 = 0; forms.layout.inhabited(id) && j < layout.requirements.count; j += 1) {
-        const signature = requirement(forms.program, layout, j, deliveries);
-        if (signature === null) return false;
+    for (let j: uint32 = 0; j < layout.requirements.count; j += 1) {
+        const key = forms.program.rows.requirementAt(id, j);
+        const signature = forms.program.rows.requirements.at(key).signature;
         const item = method(tree, forms, signature, null);
         if (item === null) return false;
         declarations.append(tree.methods.add(item));

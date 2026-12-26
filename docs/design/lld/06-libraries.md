@@ -143,9 +143,18 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | `IntoIterator<Item = T>` | `owned<T[]>` |
 | `Into<Option<T>>` | `T \| null` |
 
+A Rust `Send` or `Sync` bound needs the corresponding positive
+`Program.sendable` or `Program.shareable` proof for the closed argument.
+A native class must also have Rustdoc evidence for its representation.
+Rust checks the actual instantiation of the emitted call.
+
 Every other type parameter stays one. Its bounds have these forms: `Clone` is `Copyable`, `Send` is `Sendable`, `Sync` is `Shareable`, `'static` says that no loan is inside, and `Sized` is always true. A trait of the crate that is an interface is that interface. Another trait leaves the function out, with its name.
 
-At a Rust boundary the compiler translates a zero extent between `Empty<T>` and `[T; 0]` before input element conversion and after result conversion. A native loan uses a zero-length array reference for the duration of the call. No element is read or constructed. A Rust `const N: usize` used for an array extent accepts a closed Tsonic `comptime<uint32>` argument. Resolve owner parameters independently from method parameters. A read of an optional scalar has the native `Option<T>` representation.
+At a Rust boundary the compiler translates a zero extent between `Empty<T>` and `[T; 0]` before input element conversion and after result conversion. A native loan uses a zero-length array reference for the duration of the call. No element is read or constructed. A Rust `const N: usize` used for an array extent accepts a closed Tsonic `comptime<uint32>` argument. Resolve owner parameters independently from method parameters. Both read and owned optional scalars use native `Option<T>` by value.
+For a native `&Option<T>` over a nullable loan, copy a present payload
+only when the shared copy contract and Rust representation allow it and
+there is no planned release. Lend that temporary for this call only.
+Refuse a returned loan whose origin is the temporary.
 
 ## 6. Facts
 
@@ -284,6 +293,7 @@ An application can.
   | --- | --- |
   | read input `x: T` (scalar values can use `x: T` directly), `mut<T>`, `owned<T>` | `x: &T`, `x: &mut T`, `x: T`, with the forms of section 5 |
   | `x: string` | `x: &Text`, `x: &str` |
+  | `x: owned<string>`, `x: owned<Position>` | `x: Text`, `x: Position` by value, including nullable forms |
   | result `borrow<T, x>` | `&'a T` with the lifetime of `x` |
   | can fail | `Result<T, E>` with any `E`, best `Failure`. A function without `Result` is allowed too. |
   | `Task<T>` | `async fn`, or a function with the result `impl Future`, also inside of a `Result` for an error before the wait |
@@ -292,7 +302,10 @@ An application can.
   | type parameter `T` | a type parameter with bounds from section 7 |
   | input with `accepts: "kernel"` | a concrete launch value with the provider contract of part 9 |
 
-- **Two functions with one name** in Tsonic are `fill` and `fill_1` in Rust, in the order of the source, as in the output.
+- **Two functions with one name** in Tsonic are `fill` and `fill_1` in Rust.
+  Use `External.overload` in source order, counting unused declarations.
+  Use `External.declaringClass` for static and instance paths, including
+  static calls with no instance. Only `constructs()` selects `new`.
 - **A declared class** is a `pub struct` with the same name. The constructor is `new`. It can have a `Drop`, which runs where the plan releases the value. A class with `identity: true` implements `PartialEq`, for example with `Arc::ptr_eq`, and `===` is `==` of Rust. Without it the declaration is RUST_LINK.
 - **Rules** are in `render.rules.json`, as part 14 says. A safe function of Rust needs `requires: "nothing"` there like every other: what holds for a crate by its signature is stated here by the author.
 - **Types of the program.** A native file cannot name a class, a record or a union of the program, because it has no type in the output that is stable. Such a declaration is RUST_LINK. A type argument can be passed through.

@@ -170,7 +170,7 @@ failure or one read of the requested element. Never initialize a temporary
 to zero or form a pointer to a substitute element.
 
 - **Blocks.** The number must not be larger than by hand, except for the block of a sequence.
-- **Size of a frame** of an async function is compared with that by hand, with a limit of 1.5 times.
+- **Size of a frame.** Measure the generated and handwritten `nested` futures with `size_of_val` before polling. The generated frame may be at most 1.5 times the handwritten size.
 - **Time of the build.** The lines for each second of `rustc` are recorded for the compiler, and a run that is 1.5 times slower than the recorded one is looked at.
 
 ## 7. Limits of a run

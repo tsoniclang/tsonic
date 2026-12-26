@@ -208,7 +208,7 @@ Each function type of the output has a name in `tsonic_types.rs`:
 
 A reachable interface has a Rust trait in `tsonic_types`. A reachable
 `Delivery` supplies one implementation per concrete type. Its functions
-are in slot order. The first delivery gives the signatures. The adapters
+are in slot order. Each slot takes its closed signature from the requirement, including the receiver mode and origins. The adapters
 accept references for the duration of the call and wrap infallible
 results in `Ok`. The implementation selects the call convention for its slot, just as a function value does. An async implementation starts its task on the current loop with the release policy of its output. A generator hands back its sequence without stepping it. In either case the body can fail later, at the wait or step. A synchronous function returning the same task type already supplies the task and starts nothing in the adapter. The following example uses an infallible cleanup.
 
@@ -242,13 +242,7 @@ results in `Ok`. The implementation selects the call convention for its slot, ju
   that walk. The typed deallocation follows every action on the payload,
   including on failure. Nonrecursive implementations finish directly.
 - **From a slice.** A slice as `Indexed<T>` has no object of a fixed size, and `dyn` needs one. If `delivery` has a slice for an interface type, the type is an enum with two arms, `Object(*const dyn …)` and `Slice(*const [T])`, and a call is a `match`. Only the interface types with such a delivery have this form.
-- **No reachable delivery.** In closed code no object can reach a call
-  through this interface. Its optional form may still carry absence. Emit
-  the trait with its end contract and no implementing methods. A slot call
-  has no successor in that arm. Keep preceding evaluations in place.
-  A Rust caller could supply a value through a public parameter. Until the
-  shared program provides signatures without a delivery, refuse that
-  boundary with `RUST_UNSUPPORTED` naming the function and the parameter.
+- A public caller can supply a trait implementation even when no local class supplies one. Emit every requirement and dispatch through the receiver. Generate concrete implementations only for reachable deliveries.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 
 ## 8. Control flow
@@ -309,7 +303,7 @@ These cannot fail, except for `Split` and a `Bound` beside them. Each is one pas
 ## 11. Errors
 
 - **`Result<T, Failure>`** is the result of every function that can fail. The facts of a body say it for operations. A release can fail too, and for a type parameter only the closed types say whether it does. So `layout/raising` adds the releases that can fail and spreads the answers from the called bodies to their callers until nothing changes. A function that cannot fail has no `Result`. Every async function and every generator has one, because it can be closed ([part 5](05-tasks-and-threads.md#6-closing)).
-- **`Failure`** is `{ report: Option<Box<Report>>, closing: bool, offered: bool }`, 16 bytes, and `Report` has the text and the place in the source, such as `main.ts:3:9`. `Result<i32, Failure>` has 16 bytes. The offered bit prevents a second offer to the entry handler. No stack is recorded. `error.message` is a copy of the text.
+- **`Failure`** is a 16-byte enum holding a boxed dynamic report, a reference to a static report at a literal throw site, or a close without a report. Each variant has its own closing and offered bits. `Report` has the text and the place in the source, such as `main.ts:3:9`. `Result<i32, Failure>` has 16 bytes. The offered bit prevents a second offer to the entry handler. No stack is recorded. `error.message` is a copy of the text.
 - An error that is made, goes through four calls and is dropped takes 17 ns (R6). The form in place would take 12, but would make every result that can fail 32 bytes long.
 - **An error of a library** is `Err(e)` of its function. `from_native(e, place)` makes a `Failure` with the place of the call and the text that the error writes. A native file can give a `Failure` itself, which goes on unchanged ([part 6](06-libraries.md#7-links-and-calls)).
 - **What nobody caught** is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
@@ -354,7 +348,7 @@ Coalescing identical routes and eliminating single-way tags are pending.
     if way == 1 { …releases further out…; return Ok(result.unwrap_unchecked()); }
 
 - `return`, `break` and `continue` of the body first release the scopes inside of the `try`, then set `way` and leave the block. The value of a `return` waits in the slot of the result.
-- **An error of a release on such a way.** If a release inside of the `try` fails after a `return`, the scopes further out release what they release for this `return`, and then its result, which nobody gets.
+- **An error of a release on such a way.** If a release inside of the `try` fails after a `return`, the scopes further out release what they release for this `return`, and then its result, which nobody gets. A failed release on a break or continue can cross more scopes than the jump. Follow the verified failure exits in order, including scopes absent from the successful jump. Never repeat a completed release.
 - **A way over a handler.** `try { return f(a); } catch { … }` releases `a` behind the `try`, because the error of this release does not belong to the handler. With labels this needs no variable: the `return` leaves the block of the handler with `break` to a block of its own, behind which the releases and the `return` stand.
 - `continuations` of `Verified` names the ways that wait. Those with the same releases further out and the same target have one number. If only one way goes on behind the finalizer, no number is written. A `match` over `way` is written for more than two.
 - Behind the finalizer each way goes on as if it began there: to the next finalizer around it, or to its target.

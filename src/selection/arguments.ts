@@ -5,7 +5,7 @@ import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindBoolean, kindString, kindSlice, kindStaticValue } from "@types/domains/domains";
+import { kindSlice, kindStaticValue } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { onlyArm } from "../layout/union.js";
@@ -103,6 +103,11 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         const allowed = program.rows.layoutCopies(type);
         return allowed !== null && allowed && (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait));
     }
+    // Rustdoc evidence for a native type cannot grant a language capability.
+    if (trait === "core::marker::Send" || trait === "core::marker::Sync") {
+        const proved = trait === "core::marker::Send" ? program.sendable(type) : program.shareable(type);
+        return proved && (id === null || bounds.conforms(id, trait));
+    }
     if (id !== null && bounds.conforms(id, trait)) return true;
     if (trait === "core::marker::Sized") return !kind.same(kindSlice);
     if (trait === "core::marker::Copy") return layout.bitwise(type);
@@ -114,10 +119,6 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         return program.copies(type);
     }
     if (trait === "'static") return layout.independent(type);
-    const primitive = kind.numeric() || kind.same(kindBoolean);
-    if (trait === "core::marker::Send" || trait === "core::marker::Sync") {
-        return primitive || kind.same(kindString);
-    }
     return false;
 }
 

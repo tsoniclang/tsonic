@@ -1,5 +1,4 @@
-import type { Body } from "@core/bodies/body";
-import { concat, decimal } from "../../platform/format.js";
+import { optionalLoan } from "./conversion.js";
 import { kindSlice, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { readPassing } from "@types/rows/type-rows";
@@ -8,7 +7,7 @@ import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import { scalarType } from "../../layout/shape.js";
 import { pointer } from "../../layout/loan.js";
 import { placeText } from "../frame/link.js";
@@ -25,11 +24,6 @@ function tied(type: Type): Type | null {
     if (type.name === "&") return new Type("&'a", type.inner, null, null);
     if (type.name === "&mut") return new Type("&'a mut", type.inner, null, null);
     return null;
-}
-
-function optionalLoan(tree: Tree, type: Type): boolean {
-    const inner = type.inner;
-    return type.name === "Option" && inner !== null && tree.types.at(inner).name === "core::ptr::NonNull";
 }
 
 // A public aggregate can be consumed or inspected without returning
@@ -103,9 +97,6 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, i));
-        // A foreign caller could supply an implementation even when no
-        // construction is reachable in the closed part of the program.
-        if (forms.layout.needsDelivery(input.type)) return missingDelivery(forms, entry, i);
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return unsupported("RUST", "public input type", site);
         const releaseInput = forms.layout.releasing.has(input.type);
@@ -124,14 +115,4 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release);
     const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
     return new Export(module, name, alias, run, boundary);
-}
-
-function missingDelivery(forms: Forms, entry: Entry, index: uint32): Refusal {
-    const instance = forms.program.rows.instances.at(entry.instance);
-    const body: borrow<Body> = instance.code.body;
-    const slot = body.rows.slots.at(body.rows.pool.at(body.inputs, index));
-    const name = slot.name;
-    const label = name === null || name.text === null ? decimal(index + 1) : name.text;
-    const detail = concat("public interface delivery for ", concat(entry.name, concat(" parameter ", label)));
-    return unsupported("RUST", detail, siteOf(forms.program, name === null ? instance.origin : name.origin));
 }

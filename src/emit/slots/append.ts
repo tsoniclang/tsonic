@@ -6,13 +6,14 @@ import { BuiltInTarget, Call } from "@core/operations/call";
 import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
 import { TextConstant } from "@core/storage/constant";
-import type { PlaceId, Taken } from "@core/storage/place";
+import type { ExternalKey } from "@core/storage/key";
+import { FieldStep, TargetStep, type PlaceId, type Taken } from "@core/storage/place";
 import { Run } from "@core/storage/run";
 import { isTemporary, type Slot } from "@core/storage/slot";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtAdd, builtAppend, builtPart, type BuiltIn } from "@types/builtins/operations";
-import { kindList, kindString } from "@types/domains/domains";
+import { kindBoolean, kindList, kindString } from "@types/domains/domains";
 import { Address, Builtin, type Expression } from "../../tree/expression.js";
 import { Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -83,12 +84,64 @@ function apply(tree: mut<Tree>, path: string, prefix: IdList<Statement>, value: 
     return new Guarded(before, action, null, empty, false);
 }
 
+// Both late reads must be legal. Confinement is a separate fact from
+// the external contract. Never lend through a retaining or returning call.
+function confined(program: Program, code: Verified, call: Call, loan: Borrow): boolean {
+    const target = call.target;
+    if (!is<Id<ExternalKey>>(target) || call.inputs.count === 0) return false;
+    const input = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, 0));
+    if (!is<Id<Slot>>(input) || !input.same(loan.result)) return false;
+    const external = program.rows.externals.at(target);
+    const signature = external.signature;
+    if (signature.receiver || external.rules.input(0).retained || program.types.binding(signature.origins).count() !== 0) return false;
+    if (!program.rows.inputs.at(program.rows.pool.at(signature.inputs, 0)).content.read()) return false;
+    const result = program.types.kind(signature.result);
+    // A fresh owned string cannot carry an input loan out of this call.
+    const text = result.same(kindString) && signature.content.owned();
+    if (!text && !result.numeric() && !result.same(kindBoolean)) return false;
+    for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
+        const arg = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        const kind = program.types.kind(arg.type);
+        if (arg.content.mutable() || (!kind.numeric() && !kind.same(kindBoolean))) return false;
+    }
+    return true;
+}
+
+function lend(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
+    const copy = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
+    const loan = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+    if (!is<Copy>(copy) || !is<Borrow>(loan) || !loan.access.read() || !once(ending, code, loan.result)) return null;
+    const field = code.body.rows.places.at(copy.place);
+    if (field.steps.count === 0 || field.steps.count > 2) return null;
+    if (field.steps.count === 2 && !is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, 0)))) return null;
+    if (!is<FieldStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, field.steps.count - 1)))) return null;
+    const source = code.body.rows.places.at(loan.place);
+    const root = source.root;
+    if (source.steps.count !== 0 || !is<Id<Slot>>(root) || !root.same(copy.result)) return null;
+    if (!ending.uses.nests(copy.result) || !ending.uses.nests(loan.result) || !clear(ending, code, block, 2)) return null;
+    for (let i: uint32 = 2; i < block.count; i += 1) {
+        const op = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
+        if (is<Call>(op)) {
+            if (!confined(program, code, op, loan)) return null;
+            const direct = new Borrow(loan.result, copy.place, loan.access, loan.view);
+            const action = transfer(tree, ending.frame, program, code, direct);
+            return action === null ? null : new Extension(action, 2);
+        }
+        if (!is<Copy>(op) && (!is<Borrow>(op) || !op.access.read())) return null;
+        const result = is<Copy>(op) ? op.result : op.result;
+        const kind = program.types.kind(code.body.rows.slots.at(result).type);
+        if (!kind.numeric() && !kind.same(kindBoolean)) return null;
+    }
+    return null;
+}
+
 export function extension(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
     if (block.count < 3) return null;
     const first = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
     if (is<ArrayBuild>(first)) return list(tree, ending, program, code, block);
     if (!is<Copy>(first) || first.written || !once(ending, code, first.result)) return null;
     if (!program.types.kind(code.body.rows.slots.at(first.result).type).same(kindString)) return null;
+    if (is<Borrow>(code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation)) return lend(tree, ending, program, code, block);
     let i: uint32 = 1;
     while (i < block.count && is<Copy>(code.body.rows.operations.at(code.body.rows.operation(block, i)).operation)) i += 1;
     if (i + 1 >= block.count) return null;
@@ -181,11 +234,15 @@ function list(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
     const write = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
     if (!is<Write>(write) || !same(code, read.place, write.place)) return null;
     const result = write.value;
-    if (!is<Id<Slot>>(result) || !result.same(first.result) || !clear(ending, code, block, i + 1)) return null;
+    if (!is<Id<Slot>>(result) || !result.same(first.result) || !clear(ending, code, block, i)) return null;
+    const id = code.body.rows.operation(block, i);
+    if (!code.reached(id) || ending.lists.of(code.facts.operations.at(id).previous) !== 0) return null;
     const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
     if (target === null) return null;
     const last = values.pop();
     const path = "tsonic_runtime::list::extend_one";
     for (let j: uint32 = 0; j < values.count(); j += 1) prefix.append(invoke(tree, path, values.at(j), target));
-    return new Extension(apply(tree, path, prefix, last, target), i + 1);
+    const action = apply(tree, path, prefix, last, target);
+    const end = ending.write(tree, program, code, id, action);
+    return end === null ? null : new Extension(end, i + 1);
 }

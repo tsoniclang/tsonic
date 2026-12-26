@@ -21,7 +21,7 @@ import { failure, Exits } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
 import { Collect, OnError, Attempt, Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { uses } from "../frame/source.js";
+import { Uses } from "../frame/source.js";
 import { detached, keptStorage } from "../slots/space.js";
 import { Frame } from "../frame/frame.js";
 import { Access, place } from "../values/place.js";
@@ -35,12 +35,12 @@ export class Ending {
 
     readonly flags: Flags;
     readonly native: Uint32Vector;
-    readonly uses: Uint32Vector;
+    readonly uses: Uses;
     readonly inputs: Uint32Vector;
 
     constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, outline: owned<Outline>) {
         this.frame = frame;
-        this.uses = uses(code);
+        this.uses = new Uses(frame.layout.contents, code);
         this.inputs = releasedInputs(program, code, frame.layout.releasing);
         const kept = keptStorage(code, frame, tree);
         const lists = new Releases(code, frame.layout.releasing, kept);
@@ -107,9 +107,11 @@ export class Ending {
         for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
             if (!this.exits.happens(exit)) continue;
             const row = code.facts.exits.at(exit);
-            if (!row.edge.way.same(behind ? wayLeft : way) || !route.includes(this.outline, row.scope)) continue;
+            const resumed = behind && row.edge.way.same(wayLeft);
+            if (!resumed && (!row.edge.way.same(way) || (behind && this.exits.abandons(code.facts, exit)))) continue;
+            if (!route.includes(this.outline, row.scope)) continue;
             if (!this.list(tree, program, code, this.lists.of(row.releases), out)) return false;
-            if (behind && !this.list(tree, program, code, this.lists.of(this.exits.late(code.facts, exit)), out)) return false;
+            if (resumed && !this.list(tree, program, code, this.lists.of(this.exits.late(code.facts, exit)), out)) return false;
         }
         return true;
     }
@@ -121,9 +123,11 @@ export class Ending {
         for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
             if (!this.exits.happens(exit)) continue;
             const row = code.facts.exits.at(exit);
-            if (!row.edge.way.same(behind ? wayLeft : way) || !route.includes(this.outline, row.scope)) continue;
+            const resumed = behind && row.edge.way.same(wayLeft);
+            if (!resumed && (!row.edge.way.same(way) || (behind && this.exits.abandons(code.facts, exit)))) continue;
+            if (!route.includes(this.outline, row.scope)) continue;
             if (this.lists.throws(this.lists.of(row.releases))) return true;
-            if (behind && this.lists.throws(this.lists.of(this.exits.late(code.facts, exit)))) return true;
+            if (resumed && this.lists.throws(this.lists.of(this.exits.late(code.facts, exit)))) return true;
         }
         return false;
     }
@@ -136,9 +140,12 @@ export class Ending {
         if (!failed && route.edge.way.same(wayLeft)) {
             for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
                 const row = code.facts.exits.at(exit);
-                if (!row.edge.way.same(wayLeft) || !route.includes(this.outline, row.scope)) continue;
-                const late = this.exits.late(code.facts, exit);
-                if (!this.list(tree, program, code, this.lists.of(late), extra)) return null;
+                // A failed break or continue can leave enclosing scopes that
+                // the successful jump never crossed. Follow every failure
+                // exit here, including an abandoned return value.
+                if (!this.exits.matters(exit) || !row.edge.way.same(wayReleased)) continue;
+                if (!path.includes(this.outline, row.scope)) continue;
+                if (!this.list(tree, program, code, this.lists.of(row.releases), extra)) return null;
             }
         } else if (!failed && !this.steps(tree, program, code, path, extra)) return null;
         const target = handler !== null && handler !== 0 ? null : path.to;

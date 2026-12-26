@@ -7,14 +7,7 @@ pub fn split(text: &Text, separator: &Text, site: &'static str) -> Result<Vec<Te
     Ok(parts)
 }
 
-pub fn join(parts: &[Text], separator: &Text) -> Text {
-    let mut result = Text::literal("");
-    for (i, part) in parts.iter().enumerate() {
-        if i != 0 { result.extend(separator); }
-        result.extend(part);
-    }
-    result
-}
+pub use crate::text::separated as join;
 
 pub fn replace_all(text: &Text, needle: &Text, replacement: &Text, site: &'static str) -> Result<Text, Failure> {
     if needle.is_empty() { return Err(fault::emptyseparator(site)); }
@@ -41,6 +34,11 @@ mod tests {
         let parts = split(&value, &comma, "p").unwrap();
         assert_eq!(parts.len(), 4);
         assert_eq!(join(&parts, &comma), value);
+        assert_eq!(join(&[], &comma).as_str(), "");
+        let mut single = join(&parts[1..2], &comma);
+        single.extend("!");
+        assert_eq!(parts[1].as_str(), "a");
+        assert_eq!(join(&parts, &Text::literal("π")).as_str(), "πaππ");
         let result = replace_all(&value, &comma, &Text::literal("$,"), "p").unwrap();
         assert_eq!(result.as_str(), "$,a$,$,");
         assert!(split(&value, &Text::literal(""), "p").is_err());
