@@ -45,6 +45,12 @@ classify over/underflow against the requested format or report a resource error.
   of a shift and of `**` receive the expected type of the result, whatever their form:
   `return (ready ? 1 : 0) | flags`. It never selects an overload by return type. Once a binding
   or computation has a type, it is not a literal at a subsequent use.
+- In `test ? first : second` an expected type takes precedence. Otherwise,
+  when just one arm is a numeric literal or a built-in calculation on
+  literals alone, it takes the numeric type of the other arm, as beside
+  an operator. This includes signs and parentheses. Nested choices resolve
+  from the inside out. Two literal arms keep their usual defaults. Both
+  arms must fit, even when the test is known.
 - Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.

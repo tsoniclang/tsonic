@@ -323,6 +323,246 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A conditional checks a numeric literal arm in the type of the other arm, after any expected type",
+      "cases": [
+        {
+          "name": "int8-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: int8 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "int16-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: int16 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "int32-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: int32 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "int64-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: int64 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "uint8-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: uint8 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "uint16-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: uint16 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "uint32-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: uint32 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "uint64-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: uint64 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "float32-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: float32 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "float64-in-either-arm",
+          "source": [
+            "export function run(c: boolean): int32 {",
+            "    const x: float64 = 8;",
+            "    const a = c ? (1 + 2) : x;",
+            "    const b = c ? x : (+4);",
+            "    return int32(a * 10 + b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+        },
+        {
+          "name": "nested-float",
+          "source": [
+            "export function run(c: boolean, d: boolean): float32 {",
+            "    const x: float32 = 2.5;",
+            "    const n = c ? -1 : d ? 1 : x;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, false], "gives": -1}, {"call": "run", "with": [false, true], "gives": 1}, {"call": "run", "with": [false, false], "gives": 2.5}]
+        },
+        {
+          "name": "field-of-narrowed-record",
+          "source": [
+            "type Rate = { value: uint8 };",
+            "export function run(which: boolean): uint8 {",
+            "    const x: Rate | null = which ? { value: 7 } : null;",
+            "    const n = x === null ? (250 + 10) : x.value;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 4}]
+        },
+        {
+          "name": "int64-extent",
+          "source": [
+            "const w: int64 = 3;",
+            "export function run(): uint32 {",
+            "    const row = new int32[(w === 0 ? 0 : w)]();",
+            "    return row.slice(0).count;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "uint8-extent",
+          "source": [
+            "const w: uint8 = 3;",
+            "export function run(): uint32 {",
+            "    const row = new int32[(w === 0 ? 0 : w)]();",
+            "    return row.slice(0).count;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "expected-float",
+          "source": [
+            "export function run(c: boolean): float32 {",
+            "    const n: float32 = c ? 4.5 : 1;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 4.5}, {"call": "run", "with": [false], "gives": 1}]
+        },
+        {
+          "name": "unused-arm-too-large",
+          "source": "export function run(x: uint8): uint8 { const n = true ? x : 256; return n; }",
+          "library": true,
+          "refused": [{"code": "NUM01", "at": "256", "start": 60, "end": 63, "expected": "UInt8", "actual": "Integer"}]
+        },
+        {
+          "name": "negative-on-left",
+          "source": "export function run(x: uint8): uint8 { const n = false ? (-1) : x; return n; }",
+          "library": true,
+          "refused": [{"code": "NUM01", "at": "(-1)", "start": 57, "end": 61, "expected": "UInt8", "actual": "Integer"}]
+        },
+        {
+          "name": "union-has-no-domain",
+          "source": "export function run(c: boolean, x: float32 | null): void { const n = c ? x : 0; }",
+          "library": true,
+          "refused": [{"code": "BODY03", "at": "0", "start": 77, "end": 78, "expected": "Union", "actual": "Int32", "related": [{"at": "x", "start": 73, "end": 74}]}]
+        },
+        {
+          "name": "mixed-literals",
+          "source": "export function run(c: boolean): void { const n = c ? 1 : 1.0; }",
+          "library": true,
+          "refused": [{"code": "BODY03", "at": "1.0", "start": 58, "end": 61, "expected": "Int32", "actual": "Float64", "related": [{"at": "1", "start": 54, "end": 55}]}]
+        },
+        {
+          "name": "two-domains",
+          "source": "export function run(c: boolean, x: uint8, y: int32): void { const n = c ? x : y; }",
+          "library": true,
+          "refused": [{"code": "BODY03", "at": "y", "start": 78, "end": 79, "expected": "UInt8", "actual": "Int32", "related": [{"at": "x", "start": 74, "end": 75}]}]
+        }
+      ]
     }
   ]
 }

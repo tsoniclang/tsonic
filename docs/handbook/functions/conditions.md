@@ -72,6 +72,15 @@ The right side still has to make sense at compile time. Put parentheses around m
 
 In `test ? first : second` only the selected expression runs. The expressions need a common type, a declared union or a result that adds absence. A path that cannot return supplies no value.
 
+A declared result type guides both arms. Without one, a number or a calculation on literals takes the number type of the other arm. Here the inner choice gives `1` the type of `x`, then the outer choice gives `0` that same type. Both arms must fit, even if the test is always true.
+
+```ts {file="level.ts" call="[level(false, false, 2.5), level(true, true, 2.5), level(true, false, 2.5)]" gives="[0, 1, 2.5]"}
+export function level(enabled: boolean, full: boolean, x: float32): float32 {
+    const value = enabled ? (full ? 1 : x) : 0;
+    return value;
+}
+```
+
 ```ts {file="divide.ts" call='[average(12,3),average(12,0)]' gives='[4,0]'}
 export function average(sum: int32, count: int32): int32 {
     return count === 0 ? 0 : sum / count;

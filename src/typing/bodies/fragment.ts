@@ -23,7 +23,7 @@ import { held } from "../inference/interfaces.js";
 import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
-import { checkExpression, selectPath, sizeRequest } from "../expressions/spine.js";
+import { checkExpression, selectPath } from "../expressions/spine.js";
 import { resolve } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
@@ -152,7 +152,7 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) return null;
-    const request = context.bindings.computedExtent(node) ? sizeRequest(context, node) : new Request(source, expected, false, false);
+    const request = new Request(source, expected, false, false);
     const id = checkExpression(context, rows, request, reports);
     if (id === null || rows.faulty()) return null;
     const type = expected ?? rows.expressions.at(id).type;

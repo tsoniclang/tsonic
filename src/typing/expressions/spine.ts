@@ -140,6 +140,22 @@ class Spine {
         return true;
     }
 
+    private conditional(this: mut<Spine>, context: Context, request: Request, data: Conditional, reports: mut<Reports>): void {
+        const node = request.node;
+        const syntax = context.bindings.syntax();
+        const yes = request.arm(data.consequent.of(node), request.expected);
+        const no = request.arm(data.alternative.of(node), request.expected);
+        const left = request.expected === null && this.calls.stack.peers.inspect(syntax, yes.node, reports) !== null;
+        if (reports.stopped()) return;
+        const right = request.expected === null && this.calls.stack.peers.inspect(syntax, no.node, reports) !== null;
+        if (reports.stopped()) return;
+        const reverse = left && !right;
+        const other = new Otherwise(reverse ? yes : no, reverse, left !== right);
+        this.calls.stack.push(new Alternatives(request, reverse));
+        this.calls.stack.push(new Then(reverse ? no : yes, other));
+        this.calls.stack.push(request.child(data.test.of(node), null));
+    }
+
     // The test and the first arm are there. The other arm is still a request.
     private fallback(this: mut<Spine>, context: mut<Context>, rows: TypedRows, task: Fallback, reports: mut<Reports>): void {
         let arms = new Arms(context, rows, task.choice.test, reports);
@@ -147,8 +163,8 @@ class Spine {
         this.calls.stack.results.append(task.choice.test);
         this.calls.stack.results.append(task.choice.present);
         appendRow(this.forks, move(arms));
-        this.calls.stack.push(new Alternatives(task.request));
-        this.calls.stack.push(new Otherwise(task.choice.fallback));
+        this.calls.stack.push(new Alternatives(task.request, false));
+        this.calls.stack.push(new Otherwise(task.choice.fallback, false, false));
     }
 
     private next(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Pair, reports: mut<Reports>): void {
@@ -231,11 +247,7 @@ class Spine {
             const group = data.operator.same(unaryGroupedExpression);
             this.calls.stack.push(group ? request.arm(operand, request.expected) : request.child(operand, own ? null : request.expected));
         } else if (is<Conditional>(data)) {
-            const yes = request.arm(data.consequent.of(node), request.expected);
-            const no = request.arm(data.alternative.of(node), request.expected);
-            this.calls.stack.push(new Alternatives(request));
-            this.calls.stack.push(new Then(yes, no));
-            this.calls.stack.push(request.child(data.test.of(node), null));
+            this.conditional(context, request, data, reports);
         } else if (is<Index>(data)) {
             this.calls.stack.push(new Subscript(node));
             this.calls.stack.push(new Selector(request, data.index.of(node)));
@@ -361,7 +373,8 @@ class Spine {
         }
         let arms = popRow(this.forks);
         arms.capture(context, rows, value, reports);
-        const operands = new Operands(this.calls.stack.results.pop(), value);
+        const first = this.calls.stack.results.pop();
+        const operands = task.rightFirst ? new Operands(value, first) : new Operands(first, value);
         const result = operands.choice(context, rows, task.request, this.calls.stack.results.pop(), reports);
         move(arms).finish(context, result, reports);
         return result;
@@ -417,16 +430,19 @@ class Spine {
             else if (is<Then>(task)) {
                 const test = this.calls.stack.results.at(this.calls.stack.results.count() - 1);
                 let arms = new Arms(context, rows, test, reports);
-                arms.enter(context, true);
+                arms.enter(context, !task.second.yes);
                 appendRow(this.forks, move(arms));
-                this.calls.stack.push(new Otherwise(task.no));
-                this.calls.stack.push(task.yes);
+                this.calls.stack.push(task.second);
+                this.calls.stack.push(task.first);
             } else if (is<Otherwise>(task)) {
                 let arms = popRow(this.forks);
-                arms.capture(context, rows, this.calls.stack.results.at(this.calls.stack.results.count() - 1), reports);
-                arms.enter(context, false);
+                const first = this.calls.stack.results.at(this.calls.stack.results.count() - 1);
+                arms.capture(context, rows, first, reports);
+                arms.enter(context, task.yes);
                 appendRow(this.forks, move(arms));
-                this.calls.stack.push(task.arm);
+                const type = rows.expressions.at(first).type;
+                const numeric = task.peer && context.headers.types().numbers(type) !== null;
+                this.calls.stack.push(numeric ? task.request.arm(task.request.node, type) : task.request);
             }
             else if (is<LiteralInput>(task)) {
                 if (reports.admitWork(chargeExpression, 1, context.bindings.syntax().span(task.node))) {
@@ -494,15 +510,6 @@ function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, id: Exp
     return context.extents.insert(path.position, 1, node.position) ?? node.position;
 }
 
-// The early question and the enclosing body give literals in a conditional the same context.
-// This is a hint for the arms. The result keeps its own domain until fitting.
-export function sizeRequest(context: Context, node: NodeId): Request {
-    const syntax = context.bindings.syntax();
-    const hint = is<Conditional>(syntax.production(ungroup(syntax, node)))
-        ? context.headers.types().existingPrimitive(kindUInt32) : null;
-    return new Request(node, hint, false, false);
-}
-
 // A size is a request, without a run-time operand of the containing expression.
 export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, reports: mut<Reports>): void {
     const direct = context.bindings.computedExtent(target);
@@ -511,7 +518,7 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         const node = direct ? target : context.headers.input(target, i);
         if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) continue;
         const first = rows.expressions.count();
-        const request = sizeRequest(context, node);
+        const request = new Request(node, null, false, false);
         const id = checkExpression(context, rows, request, reports);
         if (id === null || rows.faulty()) return;
         const type = rows.expressions.at(id).type;
