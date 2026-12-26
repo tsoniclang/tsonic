@@ -78,8 +78,11 @@ static class Probe
 
     static uint Direct()
     {
-        unsafe { NativeMemory.Copy(input, output, expected * sizeof(uint)); }
-        unsafe { return output[expected - 1]; }
+        unsafe
+        {
+            NativeMemory.Copy(input, output, expected * sizeof(uint));
+            return output[expected - 1];
+        }
     }
 
     static void Main()
