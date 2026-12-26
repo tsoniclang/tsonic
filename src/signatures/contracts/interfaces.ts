@@ -278,20 +278,23 @@ export class Witnesses {
     }
 }
 
-// A call through the interface cannot show a condition or a list of values, so a method of a library that has one supplies nothing.
+// A caller can acknowledge a condition stated on the interface. It cannot see a list of permitted input values.
 export function checkSuppliers(bindings: Bindings, evidence: MemberEvidence, rows: Declarations, reports: mut<Reports>): boolean {
     for (let pair: uint32 = 0; pair < evidence.count(); pair += 1) {
         const supplier = evidence.supplier(pair);
         const header = rows.at(supplier);
         if (!is<CallableHeader>(header)) continue;
+        const contract = evidence.required(pair);
+        const items = bindings.syntax().items;
+        const acknowledged = items.obligation(bindings.definition(contract).position) !== null;
         if (header.external === null) {
-            if (bindings.syntax().items.obligation(bindings.definition(supplier).position) === null) continue;
+            if (acknowledged || items.obligation(bindings.definition(supplier).position) === null) continue;
         } else {
             const rules = rows.rules(header.external);
-            if (!rules.unsafe && !rules.limited()) continue;
+            if ((!rules.unsafe || acknowledged) && !rules.limited()) continue;
         }
         const site = bindings.syntax().span(bindings.definition(supplier));
-        const required = bindings.syntax().span(bindings.nameNode(evidence.required(pair)));
+        const required = bindings.syntax().span(bindings.nameNode(contract));
         if (!reports.report(Finding.plain(issueEXTERNAL02, site, required))) return false;
     }
     return true;

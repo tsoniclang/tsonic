@@ -19,7 +19,7 @@ import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
-import { classRole } from "../syntax/tokens/declaration-roles.js";
+import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
 import { Constructor, Contract, externalOperation, Field, Parameter, Routine } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
 import { externalClass, Identifier } from "../syntax/nodes/production.js";
@@ -407,7 +407,8 @@ function coded(syntax: Syntax, node: NodeId): boolean {
 function checkedCall(syntax: Syntax, node: NodeId): boolean {
     const data = syntax.production(node);
     if (is<Constructor>(data)) return data.body !== null;
-    return is<Routine>(data) && data.body !== null && data.modifiers.decorator === null
+    return is<Routine>(data) && (data.body !== null || data.modifiers.role.same(routineRequirement))
+        && data.modifiers.decorator === null
         && is<Identifier>(syntax.production(data.name.of(node)));
 }
 
