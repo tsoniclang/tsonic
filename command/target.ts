@@ -1,3 +1,4 @@
+import { internalCode } from "../src/selection/diagnostic";
 import { manifestText } from "./manifest";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
@@ -54,7 +55,12 @@ export class CSharp implements Target {
             for (const name of readFileSync(index, "utf8").split("\n")) {
                 if (name.isEmpty) continue;
                 if (!name.endsWith(".cs") || name.startsWith("/") || name.contains("..") || name.contains("\\") || name.contains(":")) {
-                    output.refuse("CSHARP_UNSUPPORTED", "Invalid pattern reader inventory.");
+                    output.refuse("CSHARP_PROJECT", "Invalid pattern reader inventory at " + index + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
+                    return;
+                }
+                const source = join(runtime(), name);
+                if (!isFile(source)) {
+                    output.refuse("CSHARP_PROJECT", "Missing pattern source " + source + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
                     return;
                 }
                 options.reader.add(name);
@@ -112,7 +118,10 @@ function write(project: CSharpProject, refs: References, output: mut<Output>): v
 
 function report(refused: Refusal, output: mut<Output>): void {
     const site = refused.site;
-    if (site === null) output.refuse(refused.code, refused.message);
+    if (refused.code === internalCode) {
+        if (site === null) output.fail(refused.message);
+        else output.fail(`${refused.message} at ${site.instance}/${site.source} (offset ${site.start})`);
+    } else if (site === null) output.refuse(refused.code, refused.message);
     else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
 }
 

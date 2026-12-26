@@ -4,7 +4,10 @@ import { type ArmTest, type Expression, type Operand, Reference } from "./expres
 export class Line implements ImplicitlyCopyable {
     readonly path: string;
     readonly line: uint32;
+    readonly hidden: boolean;
     constructor(path: string, line: uint32) {
+        this.hidden = path.isEmpty || line > 16707565 || path.contains('"') || path.contains("\n") || path.contains("\r")
+            || path.contains("\u0085") || path.contains("\u2028") || path.contains("\u2029");
         this.path = path;
         this.line = line;
     }

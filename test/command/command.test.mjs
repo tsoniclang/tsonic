@@ -57,7 +57,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
         invoke(cwd, "build", 0);
         assert.ok(existsSync(join(cwd, "out/csharp/runtime/reader/Bridge.cs")));
     } else {
-        assert.match(invoke(cwd, "build", 1), /CSHARP_UNSUPPORTED/);
+        assert.match(invoke(cwd, "build", 1), /CSHARP_PROJECT.*reader.*TSONIC_CSHARP_RUNTIME/);
         assert.equal(readFileSync(file, "utf8"), asyncSource);
     }
     writeFileSync(source, 'export function main(): void { if (!/x/.test("x")) throw new Error("test"); }');
@@ -300,7 +300,7 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
     assert.match(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"),
         /public static byte Symbol\d+\(byte v\d+\) => F\d+\(v\d+ != 0\) \? \(byte\)1 : \(byte\)0;/);
     writeFileSync(file,'attr(cname("twice_text")); export function twice(n: string): string { return n + n; }');
-    assert.match(invoke(cwd,"build",1),/CSHARP_UNSUPPORTED/);
+    assert.match(invoke(cwd,"build",1),/CSHARP_ATTRIBUTE.*cname.*scalar bridge/);
 });
 
 test("closed assembly methods retain receiver and method substitutions", () => {
@@ -466,12 +466,13 @@ test("requests without a distinct CLR destination fail at the marker", () => {
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const file = join(cwd, "src/main.ts");
     for (const [marker, body] of [
+        ["Description", 'attr({ n: Description("x") }); type A = { n: int32 }; export function main(): void { const a: A = { n: 1 }; }'],
         ["Description", 'attr(Description("alias")); type A = { n: int32 }; export function main(): void { const a: A = { n: 1 }; }'],
         ["Description", 'attr({ constructor: Description("ctor") }); class A { constructor() {} } export function main(): void { const a = new A(); }'],
         ["DefaultProperty", 'attr(DefaultProperty("n")); class A { n: int32; constructor() { this.n = 1; } } export function main(): void { const a = new A(); }'],
     ]) {
         writeFileSync(file, `import { ${marker} } from "System.ComponentModel";\n${body}`);
-        assert.match(invoke(cwd,"build",1), /CSHARP_UNSUPPORTED/);
+        assert.match(invoke(cwd,"build",1), /CSHARP_ATTRIBUTE/);
     }
 });
 

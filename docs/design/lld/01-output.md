@@ -254,6 +254,7 @@ this list against the checkout in both directions.
           TextItems.cs
           Unicode.cs
       selection/
+        diagnostic.ts
         delegate.ts
         publication.ts
         attributes.ts
@@ -263,7 +264,6 @@ this list against the checkout in both directions.
         generic.ts
         closures.ts (not written yet)
         constructors.ts (not written yet)
-        diagnostic.ts (not written yet)
         exports.ts
         links.ts
         modules.ts
@@ -397,6 +397,7 @@ this list against the checkout in both directions.
         command.test.mjs
         installation.test.mjs
         providers.test.mjs
+        native.test.mjs
         contract.test.mjs (not written yet)
       cost/
         Measure.cs
@@ -504,7 +505,9 @@ and all ordinary compiler diagnostics. New project instructions explain
 these settings. Existing projects retain their analyzer choices.
 
 Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`.
-Skip pure moves, labels and declarations. Give the path on the first
+Skip pure moves, labels and declarations. For an invalid directive path
+(quote or line separator) or a line outside the CLR range, retain the
+original site on Line and in an escaped source comment. Hide that span. Give the path on the first
 mapping in each method and when it changes. Count physical lines between
 calls. Use a number-only directive when the logical line would drift,
 including two calls on one source line. Map to the actual source in force, with a path relative to the generated

@@ -110,14 +110,15 @@ class Mapping {
     write(this: mut<Mapping>, lines: mut<string[]>, item: Statement): void {
         const site = this.site;
         if (site !== null && mapped(item)) {
-            if (site.path.isEmpty) {
+            if (site.hidden) {
+                if (!site.path.isEmpty) lines.add(`// source ${site.line} ${quoted(site.path)}`);
                 if (this.next !== 0 || this.path !== "") lines.add("#line hidden");
                 this.path = "";
             } else if (site.path !== this.path) {
                 lines.add(`#line ${site.line} "${site.path}"`);
                 this.path = site.path;
             } else if (site.line !== this.next) lines.add(`#line ${site.line}`);
-            this.next = site.path.isEmpty ? 0 : site.line;
+            this.next = site.hidden ? 0 : site.line;
         }
         if (this.next !== 0) this.next += 1;
     }

@@ -559,3 +559,17 @@ export declare function call(x: Runs): int32;`);
     assert.doesNotMatch(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"), /new Callback[0-9]+/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
 });
+
+test("unquotable source paths keep escaped sites outside C# line directives", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"odd source "));
+    invoke(cwd,"new",0);
+    application(cwd);
+    const name = 'src/odd"file.ts';
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:name,targets:["csharp"]}));
+    writeFileSync(join(cwd,name),`function check(n: int32): int32 { return n + 1; }
+export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    assert.match(code,/\/\/ source .*odd\\"file/);
+    assert.doesNotMatch(code,/#line .*odd/);
+});

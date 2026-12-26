@@ -50,9 +50,8 @@ case. Never retry with a changed expected result. Exercise `everyOutput`
 with `emit(program, positions)`, `single` and `check` for all additional
 library roots. Compile against the real references.
 
-During construction allow only the exact pending case names that return
-CSHARP_UNSUPPORTED. An unexpected success, any other refusal or a newly
-pending case fails the gate. Remove each pending name with its slice.
+No shared case may be pending. An unexpected success, unexpected refusal
+or internal failure fails the gate.
 Use the common fixture declarations and ownership facts. Exported call
 tests need a C# caller too. Include the shared integrated witness, the
 handbook applications, whole projects and generated cases. Save the

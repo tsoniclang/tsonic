@@ -4,8 +4,8 @@ Shared sources under `spec/current/lld/target-access/` are
 [27-attributes.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md), [28-access.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md), [29-simd.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) and [30-memory.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md).
 
 The C# backend is under development. It consumes the shared Core and
-reader contracts. Ordinary accesses retain their checks. Unsupported new operations stop at selection
-with `CSHARP_UNSUPPORTED`. Never recognize one by spelling or file name.
+reader contracts. Ordinary accesses retain their checks. Report CSHARP_ATTRIBUTE for an incompatible C ABI or
+for an erased or incompatible metadata target. Never infer a marker by spelling or file name.
 The C# compiler consumes the same closed rows in every application and provider.
 
 ## 1. A single access

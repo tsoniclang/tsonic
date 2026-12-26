@@ -7,7 +7,7 @@ import { needsAddress } from "./properties.js";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
 import { type Attribute as Request, attrField, attrClass, attrRecord, attrParameter, attrConstructor, attrAlign, attrCname, attrInline, attrDeprecated } from "@program/rows/attributes";
-import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
 import { fieldAt, fieldRun } from "../layout/class.js";
@@ -184,7 +184,7 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
         const core = row.core;
         if (core !== null && core.same(attrCname)) {
             if (symbol(program, options, row, tree)) continue;
-            return unsupported("CSHARP", "cname needs a selected nonfailing synchronous scalar library entry", siteOf(program, row.site));
+            return new Refusal("CSHARP_ATTRIBUTE", `cname on ${row.label} needs a selected nonfailing synchronous library function with C scalar parameters and a scalar or void result. Text has no C length or ownership contract. Export a scalar bridge.`, siteOf(program, row.site));
         }
         if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;
         const member = row.place.same(attrField) && !row.member.isEmpty;
@@ -194,12 +194,15 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
             continue;
         }
         if (member) {
-            return unsupported("CSHARP", "attribute on a structural record member", siteOf(program, row.site));
+            return new Refusal("CSHARP_ATTRIBUTE", `${row.label}.${row.member} shares its CLR field with structurally equal records. Put ${row.marker} on a field of a named class.`, siteOf(program, row.site));
         }
         const shape = row.place.same(attrClass) || row.place.same(attrField);
         const ok = shape ? declarations(program, options, row, new Subjects(layout, tree), types) :
             !row.place.same(attrRecord) && methods(program, options, row, tree);
-        if (!ok) return unsupported("CSHARP", "attribute " + row.marker + " on " + row.place.name, siteOf(program, row.site));
+        if (!ok) {
+            const why = row.place.same(attrRecord) ? "has no distinct CLR type" : "has no compatible CLR " + row.place.name;
+            return new Refusal("CSHARP_ATTRIBUTE", `${row.label} ${why} for ${row.marker}. Use a named class and a supported attribute target.`, siteOf(program, row.site));
+        }
     }
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         if (armBuilder(tree.methods[i])) tree.methods[i].attributes.add(new Attribute(null, "inline"));

@@ -63,7 +63,7 @@ program behavior.
 
 ### Current implementation limits for target access
 
-C# consumes `Bound.check(test)` and typed attribute requests. Class payloads accept explicit alignment. The C ABI accepts integer, boolean and float32/64 arguments and results, plus void results. Signatures without a defined C representation receive `CSHARP_UNSUPPORTED`. Reader-backed attributes currently
+C# consumes `Bound.check(test)` and typed attribute requests. Class payloads accept explicit alignment. The C ABI accepts integer, boolean and float32/64 arguments and results, plus void results. Signatures without a defined C representation receive `CSHARP_ATTRIBUTE`. Reader-backed attributes currently
 require representable C# identifiers, constants and CLR destinations.
 Structural aliases and their members lack distinct CLR metadata owners.
 Generated constructors are methods and generated class layouts are structs. Part 27 requires a marker-site refusal when the requested metadata owner is absent. The command regressions cover aliases, constructor-only and class-only destinations.
@@ -86,7 +86,7 @@ installed editor setup remains in slice 10.
 | 8. Assemblies and packages | Pack discovery, PE and CLI metadata, descriptions, overloads, guarantees, user project references, asset verification, native facts, exported library and hosted dispatcher. | Prove exact resolution on compiled fixtures. Restore and install a package. Compare restored assets and missing references. Consume a library from C#. Verify local native mismatches during the user build. |
 | 9. Self-build | Complete the private catalog, filesystem and command host, comparison harness and compiler bootstrapping. | Generations 1–3 match byte for byte. Run the catalog and common corpus on generated compilers. Isolate every defect found. |
 | 10. Installation and libraries | Platform archives and launchers, npm libraries with native project references, reference inventory, local service fixtures and common clients. Start with portable modules, then stateful providers and full projects. | A clean install and standalone compiler on both hosts, real NativeAOT clients, matching signatures, documented platform limitations and complete evidence for each supported module. |
-| 11. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No CSHARP_UNSUPPORTED or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
+| 11. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No temporary refusal or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
 
 Use `npm test` as the future local entry for the checks in [part 8](design/lld/08-tests.md).
 Keep ordinary package commands usable outside the repository. The SDK
@@ -197,7 +197,7 @@ cannot settle it.
 The command and emitter share one selection. OutputNames tracks physical
 owners. Supply checks declaration ids once per closed use. The backend
 reserves method signatures, slots and module constants, emits types, then
-emits method bodies. A late structural layout receives CSHARP_UNSUPPORTED.
+emits method bodies. A late structural layout is an internal error.
 Local project functions and exact static CLR methods accept ordinary numeric,
 boolean and text arguments with value results. The command tests cover a
 missing file and repeated use. The following sections track partial support for providers and assembly calls.
@@ -209,7 +209,7 @@ Literal matching, captures, lookaround, exact repetitions, Unicode sets,
 replacement and lazy enumeration use the target matcher. PatternData.cs
 comes from the host Unicode 17 tables via scripts/pattern-data.mjs.
 Dynamic construction links the shared reader when staged. A missing reader
-still reaches CSHARP_UNSUPPORTED. Generation and execution are pending. Never
+still reached a temporary refusal. Generation and execution are pending. Never
 interpret an unchecked dynamic pattern in the instruction builder.
 The isolated .NET probe exercised a supplementary capture in lookbehind,
 case folding, a named backreference, empty split and replacement. End-to-end

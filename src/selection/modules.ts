@@ -1,3 +1,4 @@
+import { internal } from "./diagnostic.js";
 import { prepareShapes } from "../layout/shape.js";
 import { Shapes, type ShapeTable } from "../layout/size.js";
 import type { Publication } from "../tree/publication.js";
@@ -5,7 +6,7 @@ import { publications } from "./publication.js";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindVoid, kindTask } from "@types/domains/domains";
 import type { CSharpOptions } from "./options.js";
 import { selectExports } from "./exports.js";
@@ -44,7 +45,7 @@ export function selectProgram(program: Program, options: CSharpOptions): Selecti
     const result = instance.signature.result;
     const waits = program.types.kind(result).same(kindTask);
     if (!program.types.kind(waits ? program.types.argument(result, 0) : result).same(kindVoid) || instance.signature.inputs.count !== 0) {
-        return unsupported("CSHARP", "entry other than main(): void or Task<void>", siteOf(program, instance.origin));
+        return internal("entry other than main(): void or Task<void>", siteOf(program, instance.origin));
     }
     return new Selection(main.position, waits, move(reach), move(table));
 }

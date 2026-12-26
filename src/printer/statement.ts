@@ -134,7 +134,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     if (is<Resume>(value)) return `if (pending${value.id} != null) throw pending${value.id};`;
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
-    if (is<Line>(value)) return value.path.isEmpty ? "#line hidden" : `#line ${value.line} "${value.path}"`;
+    if (is<Line>(value)) return value.hidden ? "#line hidden" : `#line ${value.line} "${value.path}"`;
     if (is<Assign>(value)) return assignment(symbols, value, waits);
     if (is<Return>(value)) {
         const resultType = row.outcome ?? row.result;

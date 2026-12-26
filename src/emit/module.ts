@@ -1,3 +1,4 @@
+import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
 import { lendReads } from "./slots/lending.js";
 import { foldAccessors } from "./slots/accessor.js";
@@ -20,7 +21,7 @@ import type { Closure, Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Reach } from "@program/targets/reach";
 import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
@@ -33,20 +34,20 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     const at = siteOf(program, instance.origin);
     let result = layout.select(program, instance.signature.result);
     if (result === null) {
-        return unsupported("CSHARP", "method result", at);
+        return internal("method result", at);
     }
     result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
     let routine = new Routine(method, result);
     routine.sourceModule = program.site(instance.origin).module.position;
     if (instance.form.yields) {
-        if (result.item === "") return unsupported("CSHARP", "sequence item", at);
+        if (result.item === "") return internal("sequence item", at);
         routine.outcome = new Type("Unit");
     } else if (instance.form.waits) {
-        if (result.runner === "") return unsupported("CSHARP", "async result", at);
+        if (result.runner === "") return internal("async result", at);
         const payload = program.types.argument(instance.signature.result, 0);
         const kind = program.types.kind(payload);
         const inner = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : layout.select(program, payload);
-        if (inner === null) return unsupported("CSHARP", "task payload", at);
+        if (inner === null) return internal("task payload", at);
         routine.outcome = inner;
     }
     const body: borrow<Body> = instance.code.body;
@@ -55,7 +56,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         const type = program.types.kind(slot.type).same(kindNever) ? new Type("byte") : layout.select(program, slot.type);
         if (type === null || type.keyword === "void") {
             const name = slot.name;
-            return unsupported("CSHARP", "slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
+            return internal("slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
         routine.slots.add(variable(slot, type));
     }
@@ -76,7 +77,7 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     const plan = new Plan(program, instance.code, layout, choices);
     lendReads(plan, routine);
     const missing = releaseIssue(plan);
-    if (missing !== null) return unsupported("CSHARP", missing, at);
+    if (missing !== null) return internal(missing, at);
     let frame = new Frame(plan);
     const refused = scope(frame, rootScope(), body.root, routine);
     if (refused !== null) return refused;

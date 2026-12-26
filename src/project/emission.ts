@@ -1,3 +1,4 @@
+import { internal } from "../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import type { Publication } from "../tree/publication.js";
@@ -10,7 +11,7 @@ import { Runtime } from "../runtime/catalog.js";
 import { textData } from "../printer/words.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
-import { Refusal, unsupported } from "@program/targets/refusal";
+import { Refusal } from "@program/targets/refusal";
 import { Shapes } from "../layout/size.js";
 import { Layout } from "../layout/layout.js";
 import { printTypes } from "../printer/struct.js";
@@ -76,7 +77,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let types = emitTypes(program, layout);
     const missing = emitModule(program, reach, layout, tree);
     if (missing !== null) return refused(missing);
-    if (types.count !== layout.structs.count) return refused(unsupported("CSHARP", "late aggregate layout", null));
+    if (types.count !== layout.structs.count) return refused(internal("late aggregate layout", null));
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) return refused(issue);
     let used = new Runtime();
@@ -93,7 +94,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (selection.main === null && used.text) used.boundary = true;
     let project = new CSharpProject(runtimeFiles(used));
     if (used.reader) {
-        if (options.reader.count === 0) return refused(unsupported("CSHARP", "dynamic pattern reader", null));
+        if (options.reader.count === 0) return refused(new Refusal("CSHARP_PROJECT", "Missing dynamic pattern reader. Reinstall the C# command or set TSONIC_CSHARP_RUNTIME to a prepared runtime containing reader/files.txt.", null));
         let known = new Set<string>();
         for (const file of project.runtime) known.add(file);
         for (const file of options.reader) if (known.add(file)) project.runtime.add(file);

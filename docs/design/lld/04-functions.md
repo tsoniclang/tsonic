@@ -221,7 +221,7 @@ before isolating the names. The library shares the application's runtime and
 fault constants. Reject a dependency on the matcher or another package.
 The command supplies the installed file inventory to the emitter. Only
 `Pattern.Create` includes it. An unprepared bootstrap refuses dynamic
-construction with `CSHARP_UNSUPPORTED`.
+construction with `CSHARP_PROJECT` and the runtime preparation step.
 
 The matcher implements ECMA-262 edition 15 §22.2 in Unicode mode without
 Annex B. Only flags `i`, `m` and `s` are accepted. `System.Text.RegularExpressions`

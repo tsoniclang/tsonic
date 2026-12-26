@@ -1,3 +1,4 @@
+import { internal } from "../selection/diagnostic.js";
 import { bindRead } from "./slots/lending.js";
 import { catchForm } from "@program/targets/regions";
 import { Start, Yield, Advance, Await, Background } from "@core/operations/control";
@@ -18,7 +19,7 @@ import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
 import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
 import { Return, Try, Catch, Guard, Finalize, Raise, Unreachable, Else, End, If, Goto, Label, loopTest, loopStep, loopDone, giveResult, Line } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
@@ -50,15 +51,12 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>, guarde
     const root = frame.plan.sourceRoot;
     const path = module.language() || root.isEmpty ? "" : module.path.startsWith("/") ? module.path : root + module.path;
     const line: uint32 = module.language() ? 0 : program.position(site.module, site.start).line;
-    if (path.contains('"') || path.contains("\n") || path.contains("\r") || line >= 16707565) {
-        return unsupported("CSHARP", "source location outside #line syntax", siteOf(program, row.origin));
-    }
     routine.statements.add(new Line(path, line + 1));
     if (is<Scope>(operation)) return scope(frame, operation.mark, operation.body, routine);
     if (is<Choose>(operation)) {
         const other = operation.no;
         const test = operand(frame.plan.shapes, rows, operation.test);
-        if (test === null) return unsupported("CSHARP", "branch operand", siteOf(program, row.origin));
+        if (test === null) return internal("branch operand", siteOf(program, row.origin));
         append(frame.plan.nesting, routine, new If(move(test)));
         edge(frame, id, wayYes, routine);
         const yes = writeStatements(frame, operation.yes, routine);
@@ -87,7 +85,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>, guarde
         const exit = operation.exit;
         if (is<ThrowExit>(exit)) {
             const error = exit.error;
-            if (!is<Id<Slot>>(error)) return unsupported("CSHARP", "constant error", siteOf(program, row.origin));
+            if (!is<Id<Slot>>(error)) return internal("constant error", siteOf(program, row.origin));
             routine.statements.add(new Raise(error.position));
         } else frame.guards.leave(code, id, operation, routine);
         return null;
@@ -123,11 +121,11 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     if (is<Await | Background | Start | Yield>(operation)) {
         if (suspend(frame, id, operation, routine)) return null;
-        return unsupported("CSHARP", "suspension operand", siteOf(program, row.origin));
+        return internal("suspension operand", siteOf(program, row.origin));
     }
     if (is<InterfaceBuild>(operation)) {
         if (view(frame.plan, operation, routine)) return null;
-        return unsupported("CSHARP", "interface ownership or receiver storage", siteOf(program, row.origin));
+        return internal("interface ownership or receiver storage", siteOf(program, row.origin));
     }
     if (is<ClosureBuild>(operation)) {
         environment(frame.plan, id, operation, routine);
@@ -135,23 +133,23 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     if (is<ArrayBuild>(operation) || is<ArrayFill>(operation)) {
         if (array(frame.plan.shapes, rows, operation, routine)) return null;
-        return unsupported("CSHARP", "array construction", siteOf(program, row.origin));
+        return internal("array construction", siteOf(program, row.origin));
     }
     if (is<Split>(operation)) {
         if (split(frame.plan.shapes, rows, operation, routine)) return null;
-        return unsupported("CSHARP", "slice split", siteOf(program, row.origin));
+        return internal("slice split", siteOf(program, row.origin));
     }
     if (is<Bound>(operation) && !operation.check(frame.plan.test)) return null;
     if (is<UnpackList>(operation)) {
         if (unpackList(frame.plan.shapes, rows, operation, routine)) return null;
-        return unsupported("CSHARP", "list pattern", siteOf(program, row.origin));
+        return internal("list pattern", siteOf(program, row.origin));
     }
     if (is<Unpack>(operation)) {
         unpack(program, rows, operation, routine);
         return null;
     }
     let result = is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation) : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices) : transfer(frame.plan.shapes, rows, operation);
-    if (result === null) return unsupported("CSHARP", is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
+    if (result === null) return internal(is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     bindRead(result, routine);
     append(frame.plan.nesting, routine, move(result));
     return null;

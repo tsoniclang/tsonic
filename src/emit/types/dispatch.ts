@@ -1,3 +1,4 @@
+import { internal } from "../../selection/diagnostic.js";
 import { resultType } from "../../layout/loan.js";
 import { optionalText } from "../../layout/union.js";
 import { delivery } from "./interface.js";
@@ -6,7 +7,7 @@ import { Id } from "@base/identity/id";
 import { BodyList } from "@program/rows/body-list";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
+import { siteOf, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { type Expression, Invoke, TextCall, View } from "../../tree/expression.js";
@@ -55,7 +56,7 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
                 const count = program.rows.instances.count();
                 const at = method.method < count ? program.rows.instances.at(new Id<InstanceKey>(method.method)).origin :
                     program.rows.closures.at(new Id<ClosureKey>(method.method - count)).origin;
-                return unsupported("CSHARP", slot === null ? "function value alternatives" : "interface delivery", siteOf(program, at));
+                return internal(slot === null ? "function value alternatives" : "interface delivery", siteOf(program, at));
             }
             if (slot === null) alternatives(program, choices, row, targetType);
             tree.dispatches.add(move(row));
@@ -75,7 +76,7 @@ function providers(program: Program, layout: mut<Layout>, choices: Alternatives,
             if (input.conversion !== "Method") ids.add(id);
             else if (done.add(`I${id}_0`)) {
                 const method = delivery(program, layout, choices, id, 0);
-                if (method === null) return unsupported("CSHARP", "callback delivery", null);
+                if (method === null) return internal("callback delivery", null);
                 tree.dispatches.add(move(method));
             }
         }
@@ -90,7 +91,7 @@ function providers(program: Program, layout: mut<Layout>, choices: Alternatives,
     for (const id of ids) {
         if (!done.add(`D${id}`)) continue;
         let call = signature(program, layout, id);
-        if (call === null) return unsupported("CSHARP", "callback signature", null);
+        if (call === null) return internal("callback signature", null);
         alternatives(program, choices, call, id);
         tree.dispatches.add(move(call));
     }

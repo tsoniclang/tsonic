@@ -1,3 +1,4 @@
+import { internal } from "../../selection/diagnostic.js";
 import type { Shapes } from "../../layout/size.js";
 import { Assign } from "../../tree/statement.js";
 import { type Expression, Invoke, Reference } from "../../tree/expression.js";
@@ -6,7 +7,7 @@ import { type Constant, CallableConstant, PatternConstant, TextConstant, AbsentC
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
-import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
+import { siteOf, type Refusal } from "@program/targets/refusal";
 import { kindArray, kindList, kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
@@ -27,7 +28,7 @@ export function constants(program: Program, reach: Reach, layout: mut<Layout>, t
         const type = layout.select(program, row.type);
         const value = constantOperand(layout.shapes, row.value);
         if (type === null || value === null) {
-            return unsupported("CSHARP", "module constant storage", siteOf(program, row.origin));
+            return internal("module constant storage", siteOf(program, row.origin));
         }
         tree.constants.add(new Data(row.value.position, type, move(value)));
     }
@@ -55,7 +56,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
         const id = new Id<Constant>(position);
         const type = constantType(program, layout, id);
         const value = constantOperand(layout.shapes, id);
-        if (type === null || value === null) return unsupported("CSHARP", "lent constant storage", null);
+        if (type === null || value === null) return internal("lent constant storage", null);
         tree.constants.add(new Data(position, type, move(value)));
     }
     return null;
