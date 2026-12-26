@@ -101,6 +101,8 @@ export function areas(): string {
 
 A test around a request cannot change the actual value being supplied. Here the local is known to be absent. Even though the program returns first, the compiler must process the request.
 
+When a recursive call counts down from a static parameter `N`, use `const next = N === 0 ? 0 : N - 1;` for its next argument so that the compiler stops forming new instances at zero.
+
 ```ts {file="outside.ts" refused="CONST03"}
 function square(n: uint32): uint32 { return n * n; }
 
