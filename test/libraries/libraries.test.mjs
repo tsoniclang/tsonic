@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {cpSync, mkdirSync, mkdtempSync, writeFileSync} from "node:fs";
+import {cpSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {dirname, join} from "node:path";
 import {test} from "node:test";
@@ -29,7 +29,8 @@ test("restore identifies the project and separates compile and runtime assets", 
     for (const name of ["ref.dll","run.dll"]) writeFileSync(join(folder,"lib",name), "bytes");
     writeFileSync(location, JSON.stringify(data));
     assert.deepEqual(assets(file, "net11.0"), [
-        location, "compile","Lib/1",join(folder,"lib/ref.dll"), "runtime","Lib/1",join(folder,"lib/run.dll")
+        location, "compile","Lib/1",realpathSync(join(folder,"lib/ref.dll")),
+        "runtime","Lib/1",realpathSync(join(folder,"lib/run.dll"))
     ]);
     assert.throws(() => assets(file, "net11.0/linux-x64"), /No restored/);
     data.targets["net11.0"]["Lib/1"].compile = {"../outside.dll": {}};
@@ -42,7 +43,7 @@ test("input byte budget applies before reading the image", () => {
     const {file} = project();
     writeFileSync(file, Buffer.from([0, 128, 255]));
     assert.throws(() => image(file, 2), /budget/);
-    assert.deepEqual(image(file, 3), [0, 128, 255]);
+    assert.deepEqual([...image(file, 3)], [0, 128, 255]);
     assert.notEqual(digest(image(file, 3)), digest([0, 128, 254]));
 });
 

@@ -165,7 +165,7 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.equal(code.match(/global::render\.width\(/g)?.length, 1);
-    assert.match(code, /Text\.Export/);
+    assert.match(code, /global::render\.width\(new Text\.Input\(a0\)\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
 

@@ -22,8 +22,16 @@ test("the SDK compiles all additional shared roots as internal functions", async
     const failures = [];
     for (const row of await readCases()) {
         const { wrong } = await everyOutput(api, [row], {
-            emit: selected,
-            single: () => false,
+            emit(program, positions) {
+                // A declaration-only case or open generic can have no closed roots.
+                // A case with a requested call must still supply an entry.
+                if (!positions.length) {
+                    assert.deepEqual(row.content.accepted, [], row.name);
+                    return null;
+                }
+                return selected(program, positions);
+            },
+            single: output => output === null,
             check({ project, diagnostic }) {
                 if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
                 rows.push({ name: row.name, calls: [], output: project });
