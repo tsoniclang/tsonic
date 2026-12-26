@@ -203,7 +203,7 @@ function libraries(sources) {
         if (!existsSync(manifest)) throw new Error(`Missing ${name} in ${source}. Set ${key} to its folder.`);
         const pkg = JSON.parse(readFileSync(manifest, "utf8"));
         if (pkg.name !== name || !pkg.version) throw new Error(`Expected ${name} with a version in ${manifest}`);
-        packages.push({ name, version: pkg.version, source, direct, imports: new Set(imports), files: pkg.files, dependencies: pkg.dependencies ?? {} });
+        packages.push({ name, version: pkg.version, source, direct, files: pkg.files, dependencies: pkg.dependencies ?? {} });
     }
     return packages;
 }

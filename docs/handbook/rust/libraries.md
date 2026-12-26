@@ -89,12 +89,12 @@ feature on a crate, combine them as in `--features http,crypto`.
 | `node:crypto` | `cargo add --path node_modules/@tsonic/node-rust --features crypto` |
 | `node:zlib` | `cargo add --path node_modules/@tsonic/node-rust --features zlib` |
 | `node:worker_threads` | `cargo add --path node_modules/@tsonic/node-rust --features worker_threads` |
-| `js:url` | `cargo add --path node_modules/@tsonic/globals-rust --features url` |
-| `js:fetch` | `cargo add --path node_modules/@tsonic/globals-rust --features fetch` |
-| `js:websocket` | `cargo add --path node_modules/@tsonic/globals-rust --features websocket` |
-| `js:crypto` | `cargo add --path node_modules/@tsonic/globals-rust --features crypto` |
+| `js:url`, or `URL` and `URLSearchParams` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-rust --features url` |
+| `js:fetch`, or `fetch`, `Request`, `Response`, `Blob` and `File` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-rust --features fetch` |
+| `js:websocket`, or `WebSocket` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-rust --features websocket` |
+| `js:crypto`, or `crypto` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-rust --features crypto` |
 | `js:intl` | `cargo add --path node_modules/@tsonic/globals-rust --features intl` |
-| `js:streams` for compression | `cargo add --path node_modules/@tsonic/globals-rust --features compression` |
+| `js:streams` for compression, or `CompressionStream` and `DecompressionStream` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-rust --features compression` |
 
 Run `cargo fetch` after updating your dependencies. The reader reports
 missing features for the operations that the program uses.

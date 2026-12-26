@@ -75,14 +75,17 @@ export function application(projects) {
     return { files, entry };
 }
 
-function run(folder, [file, ...args]) {
+async function run(folder, [file, ...args], enableFeatures) {
     const env = { ...process.env, CARGO_NET_OFFLINE: "true", DOTNET_CLI_TELEMETRY_OPTOUT: "1" };
-    return new Promise(done => execFile(file, args, { cwd: folder, env, timeout: 180000, maxBuffer: 8 << 20 },
-        (error, output, errors) => done({ status: error === null ? 0 : error.code, output, text: output + errors })));
+    for (;;) {
+        const result = await new Promise(done => execFile(file, args, { cwd: folder, env, timeout: 180000, maxBuffer: 8 << 20 },
+            (error, output, errors) => done({ status: error === null ? 0 : error.code, output, text: output + errors })));
+        if (result.status === 0 || !enableFeatures || !await enableFeatures(result.text)) return result;
+    }
 }
 
-async function checked(folder, argv) {
-    const result = await run(folder, argv);
+async function checked(folder, argv, enableFeatures) {
+    const result = await run(folder, argv, enableFeatures);
     if (result.status !== 0) throw new Error(argv.join(" ") + "\n" + result.text);
     return result.output;
 }
@@ -103,15 +106,14 @@ async function dotnet(folder, packages) {
     await checked(folder, ["dotnet", "restore", "--nologo", "-v:q", "-p:NuGetAudit=false", "--source", folder]);
 }
 
-async function crate(folder, { name, imports }) {
+async function crate(folder, { name }) {
     const path = "node_modules/" + name;
     const manifest = path + "/Cargo.toml";
     const metadata = await checked(folder, ["cargo", "metadata", "--offline", "--no-deps",
         "--format-version", "1", "--manifest-path", manifest]);
     const data = JSON.parse(metadata).packages.find(pkg => pkg.manifest_path === join(folder, manifest));
     if (!data) throw new Error("No Cargo package at " + manifest);
-    const features = Object.keys(data.features).filter(key => imports.has("node:" + key) || imports.has("js:" + key));
-    return data.name + ' = { path = "' + path + '", features = ' + JSON.stringify(features) + ' }';
+    return { name: data.name, path, available: new Set(Object.keys(data.features)) };
 }
 
 async function cargo(folder, packages) {
@@ -124,8 +126,9 @@ async function cargo(folder, packages) {
     const settings = join(folder, "tsonic.json");
     const data = existsSync(settings) ? read(settings) : {};
     const output = (data.targets?.rust?.output ?? data.output ?? "out/{target}").replaceAll("{target}", "rust");
-    const dependencies = [];
-    for (const pkg of packages) dependencies.push(await crate(folder, pkg));
+    const crates = [];
+    for (const pkg of packages) crates.push(await crate(folder, pkg));
+    const dependencies = crates.map(crate => crate.name + ' = { path = "' + crate.path + '" }');
     writeFileSync(join(folder, "Cargo.toml"), [
         "[package]", 'name = "app"', 'version = "0.1.0"', 'edition = "2024"', "",
         "[dependencies]", 'tsonic_runtime = { path = "' + path + '" }', ...dependencies, "",
@@ -133,6 +136,22 @@ async function cargo(folder, packages) {
         "[profile.release]", 'panic = "abort"', "",
     ].join("\n"));
     await checked(folder, ["cargo", "generate-lockfile", "--offline"]);
+
+    // A re-export can need a different feature from the module the example names.
+    // Each retry consumes at least one feature from the installed crate's metadata.
+    return async text => {
+        const match = /\bRUST_LINK Missing (features?) (.+?) of ([\w-]+)\. (.+)$/m.exec(text);
+        if (!match) return false;
+        const [, noun, list, name, suggestion] = match;
+        const crate = crates.find(pkg => pkg.name === name);
+        const flags = list.split(", ");
+        if (!crate || noun !== (flags.length === 1 ? "feature" : "features")) return false;
+        const value = flags.join(",");
+        if (suggestion !== "Run cargo add --path '" + crate.path + "' --features " + value) return false;
+        if (!flags.every(flag => crate.available.delete(flag))) return false;
+        await checked(folder, ["cargo", "add", "--path", crate.path, "--features", value]);
+        return true;
+    };
 }
 
 const platforms = {
@@ -159,18 +178,18 @@ export function nativeDriver(target) {
         return run(folder, platform.execute(folder));
     }
     async function compile(folder, packages, build) {
-        await platform.prepare(folder, packages);
-        return run(folder, [...command, build ? "build" : "check"]);
+        const enableFeatures = await platform.prepare(folder, packages);
+        return run(folder, [...command, build ? "build" : "check"], enableFeatures);
     }
     async function commands(folder, lines, packages) {
-        await platform.prepare(folder, packages);
+        const enableFeatures = await platform.prepare(folder, packages);
         for (const line of lines) {
             const [prefix, name, verb, ...args] = line.trim().split(/\s+/);
             if (prefix !== "npx" || name !== "tsonic" || !["new", "build", "check", "--version", "--help"].includes(verb)) {
                 throw new Error("Unrecognized handbook command " + line);
             }
             if (verb === "new" && args[0] === target) args.shift();
-            await checked(folder, [...command, verb, ...args]);
+            await checked(folder, [...command, verb, ...args], enableFeatures);
             if (verb === "build") {
                 const ran = await execute(folder);
                 if (ran.status !== 0) throw new Error(line + "\n" + ran.text);
