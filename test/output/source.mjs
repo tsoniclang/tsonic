@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import * as api from "@tsonic/rust";
+
+export function emit(text, application = false, testBuild = false) {
+    const source = api.createProject(application);
+    api.addModule(source, "project", "main.ts", Buffer.from(text));
+    api.addRoot(source, "project", "main.ts");
+    const checked = api.checkSource(source);
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    options.test = testBuild;
+    if (!application) api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
+    return api.emitRust(checked.program, options);
+}

@@ -189,7 +189,13 @@ Each function type of the output has a name in `tsonic_types.rs`:
   pointer once. Recursive and fallible releases need the extended
   entries shown above and remain refused.
 - **A loan for reading** borrows the two words. The plan of releases says who ends the value. `mut<F>` is a pointer to the variable, because another function can be stored there. A function value has 16 bytes, also in an `Option`.
-- **The environment** is a struct in the module of its closure, with a field for each capture: a value, or a loan as in a field of a class. A field has the name of what it captures, with a number if it is taken. A nested path such as `pixel.name` gives `pixel_name`.
+- **The environment** is a struct in the module of its closure, with a field for each capture: a value, or a loan as in a field of a class. The field number is the capture position. An owned capture uses the
+  field address directly as manual storage. A move reads the selected
+  place once. A replacement follows the verified release list and uses a
+  raw write, including when only some paths moved the previous value.
+  The environment stays allocated across the call. LLD 6 (ARROW02)
+  guarantees that each owned capture is whole at every return and failure.
+  No extra release of the environment belongs at a call exit.
 - **Environment in the frame** of the function that makes it, in a `Space`, if `Stays.inside` of `Program` allows it. In an async function this is a variable like every other, because its future never moves.
 - **Environment in a block** otherwise. "In a block" is always correct.
 - **Two ends.** `add_end` releases the planned captures, the last one first, and frees the automatic ones. `add_free` does the same and gives the block back. The table has the one that belongs to the place, or `nothing`. If the shared compiler knows the function of a value, its end is called directly. A capture that belongs to a group of [deep structures](03-loans-and-releases.md#9-deep-structures) makes `step` of the table point to its step.

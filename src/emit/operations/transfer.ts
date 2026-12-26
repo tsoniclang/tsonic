@@ -25,7 +25,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         const object = frame.object;
         const root = path.root;
         if (object !== null && is<Id<Slot>>(root) && root.same(object) && path.steps.count === 1) return new Initialize(variable, value);
-        if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual && path.steps.count === 0) return new Initialize(variable, value);
+        if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) return new Initialize(variable, value);
         return new Store(variable, value);
     }
     const result = frame.name(row.result);
@@ -38,7 +38,6 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     const root = path.root;
-    if (is<Move>(row) && is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).capture !== null) return null;
     const selected = tree.expressions.at(variable);
     if (is<Move>(row) && is<Common>(selected)) return null;
     if (is<Move>(row) && (is<Payload>(selected) || is<Extract>(selected))) {

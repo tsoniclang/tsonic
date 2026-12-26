@@ -278,6 +278,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         rules.ts              import order, module inventories and structure constraints
       output/
         output.test.mjs
+        source.mjs            shared source to Rust output helper
+        storage.test.mjs      move, replacement and conditional cleanup
       selection/
         selection.test.mjs
       runtime/

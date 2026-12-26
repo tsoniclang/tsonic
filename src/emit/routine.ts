@@ -98,8 +98,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const special = manual.at(i) !== 0;
         const role = slot.role;
         if (is<CaptureSlot>(role)) {
-            if (receiver === null || special) return unsupported("RUST", "conditional capture storage", place);
-            tree.bindings.add(new Binding(null, false, new Member(receiver, role.position)));
+            if (receiver === null) return unsupported("RUST", "missing capture environment", place);
+            tree.bindings.add(new Binding(null, slot.content.owned(), new Member(receiver, role.position)));
             continue;
         }
         const binding = tree.bindings.add(new Binding(null, special, null));
