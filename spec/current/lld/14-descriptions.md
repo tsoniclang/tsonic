@@ -124,7 +124,16 @@ A test compares the selected with the full description: the same program has the
 
 **What the platform guarantees in general is a statement.** Safe Rust guarantees that a loan goes only where its lifetime allows. Section 6 lists these guarantees. They are the only general statements that a target makes.
 
-Who can state facts: the target from the platform's data, and the author of a native file in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
+The target states facts from the platform's data. An author can state facts in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
+
+For a function, method (including a static method) or constructor with a
+Tsonic body, the only permitted rule is `{ "requires": { "text": "…" } }`.
+Use the same `stateRequires` on the whole operation. Check the body and
+all its effects as usual. Require `unsafe` at the direct call or construction
+(UNSAFE01). This acknowledgement does not cover arguments or calls inside
+the body. Refuse a function value or interface implementation that would
+lose the condition and a hook with no explicit call to acknowledge.
+A name without a declaration still gives IN10.
 
 **The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
 - `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`. A field of an external class may be named as `Class.field` for its uniformity statement. It has no argument list.
