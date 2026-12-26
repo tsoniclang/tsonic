@@ -4,6 +4,15 @@ import { runSet } from "./run.mjs";
 // Random programs that release nested values of which some fail, with the result that the order of release gives.
 
 // The first yield always succeeds. Only releasing the suspended sequence runs its finalizer.
+export function closing(message) {
+    return {
+        type: "Sequence<int32>",
+        start: `import { started } from "./boundary";
+function* pending(): Sequence<int32> { try { yield 1; } finally { throw new Error(${JSON.stringify(message)}); } }
+function start(): Sequence<int32> { return started(pending()); }`,
+    };
+}
+
 export const sequences = {
     modules: { boundary: true },
     source: `import { started } from "./boundary";

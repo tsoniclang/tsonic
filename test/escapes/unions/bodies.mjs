@@ -5,8 +5,8 @@
 
 // In one program of four the release of `P` fails.
 const plain = "class P { d: int32; constructor(d: int32) { this.d = d; } }", failing = "class P { d: int32; constructor(d: int32) { this.d = d; } @drop end(this: mut<P>): void { const t = start(); } }";
-const head = `async function none(): Task<void> {}
-async function start(): Task<void> { try { await none(); } finally { throw new Error("start"); } }
+const head = fixture => `async function none(): Task<void> {}
+${fixture?.start ?? 'async function start(): Task<void> { try { await none(); } finally { throw new Error("start"); } }'}
 class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
 type Logs = Shared<Log>;
 function mark(log: Logs, d: int32): void { log.value.n.store((log.value.n.load() * 31 + d) % 1000003); }
@@ -55,7 +55,8 @@ export function random(seed) {
 }
 
 class Bodies {
-    constructor(pick, how) {
+    constructor(pick, how, fixture) {
+        this.fixture = fixture;
         this.pick = pick;
         this.how = how;
         this.arms = how.generic ? open : closed;
@@ -67,7 +68,7 @@ class Bodies {
         this.digits = 0;
         this.flags = 0;
         this.locals = 0;
-        this.head = `${this.pick(4) === 0 ? failing : plain}\n${head}`;
+        this.head = `${this.pick(4) === 0 ? failing : plain}\n${head(fixture)}`;
     }
 
     one(row) { return row[this.pick(row.length)]; }
@@ -319,9 +320,9 @@ async function g(log: owned<Logs>${kept(count)}): Task<K | Bad> { return await f
     sequence: { at: ["a", "b"], known: true, leaves: "nothing", waits: "yield", around: (body, first, count) =>
         `function* f(log: owned<Logs>${kept(count)}): Sequence<int32> { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} }\n${
             main(`let left = way >> ${count}; for (const n of f(copy(log)${answers(count)})) { mark(log, 300 + n); if (left === 1) break; left = left === 0 ? 0 : left - 1; }`)}`, more: 2 },
-    task: { at: ["a", "b"], known: true, leaves: "nothing", waits: "await", around: (body, first, count) =>
+    task: { at: ["a", "b"], known: true, leaves: "nothing", waits: "await", around: (body, first, count, fixture) =>
         `async function f(log: owned<Logs>${kept(count)}): Task<void> { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} }\n${
-            main(`const t = f(copy(log)${answers(count)}); mark(log, 66); if (((way >> ${count}) & 1) === 0) { await move(t); }`, "async")}`, more: 1 },
+            main(`const t = f(copy(log)${answers(count)}); mark(log, 66); if (((way >> ${count}) & 1) === 0) { await move(t); }${fixture ? " else { await none(); await move(t); }" : ""}`, "async")}`, more: 1 },
     generic: { at: ["a", "b"], known: true, leaves: "nothing", generic: true, type: "T | K | P | null", around: (body, first, count) =>
         `class X { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<X>): void { mark(this.log, this.d); } }
 function f<T>(log: Logs, given: mut<T[]>, taken: mut<T[]>${inputs(count)}): void { let a: T | K | P | null = ${first[0]}; let b: T | K | P | null = ${first[1]}; ${body} }
@@ -361,13 +362,13 @@ function made(form, bodies, body, first) {
     const outside = place.known || place.fresh ? first : first.map(text => text.replace(/\bc(\d)\b/g, "((way >> $1) & 1) === 1"));
     const inner = form === "object" ? first.map(text => text) : outside;
     const text = textOf(body).slice(2, -2);
-    return { name: form, source: `${bodies.head}${place.around(text, inner, count)}\n`, ways: 1 << count + (place.more ?? 0), body, with: other => made(form, bodies, other, first) };
+    return { name: form, source: `${bodies.head}${place.around(text, inner, count, bodies.fixture)}\n`, ways: 1 << count + (place.more ?? 0), body, with: other => made(form, bodies, other, first) };
 }
 
-export function* programs(count, seed = 1, wanted = forms) {
+export function* programs(count, seed = 1, wanted = forms, fixture) {
     const pick = random(seed);
     for (let done = 0; done < count; ) {
-        const form = wanted[pick(wanted.length)], place = places[form], bodies = new Bodies(pick, { type: "U", ...place });
+        const form = wanted[pick(wanted.length)], place = places[form], bodies = new Bodies(pick, { type: "U", ...place }, fixture);
         const env = new Map(), first = [];
         for (const x of place.at) {
             const [text, arms] = bodies.value(new Map(), x);
