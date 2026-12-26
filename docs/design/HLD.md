@@ -6,12 +6,10 @@ The target takes a closed Tsonic program and produces C# source and an SDK
 project for .NET 11. The SDK builds a library for a C# caller or publishes
 a native application. The repository contains a design and [handwritten
 trials](measurements.md). It has no working backend or released compiler
-package. Implementation awaits the owner's decision.
+package. Implementation has started.
 
-**Open memory decision.** This design recommends native memory owned by
-Tsonic for lists, immutable text storage and heap objects, including the
-storage of captured values. Jeswin has yet to confirm it. Parts 2–6 describe
-that proposal throughout. There is one representation for a closed type.
+Tsonic owns native storage for lists, immutable texts, objects and capture
+environments. There is one representation for a closed type.
 No setting selects an alternative heap. No allocator optimization has been
 approved by choosing this representation.
 
@@ -88,13 +86,13 @@ compiles the generated application.
 | --- | --- |
 | Calls | Static closed C# methods and direct calls where known. Type numbers and switches only for closed sets with different environments or suppliers. At the boundary use delegates and CLR interfaces where their lifetimes are representable. |
 | Values | Primitive CLR widths, in-place structs, explicit discriminants and typed payloads. A default object representation or boxed union would lose stable writable payload locations and add allocation. Use bits for bfloat16 where the SDK has no exact primitive. |
-| Storage | Under the proposal use `NativeMemory` for addressable payloads, one native representation inside and outside containers and rooted handles only at the managed boundary. The GC still owns ordinary .NET objects, exceptions and async machinery. A raw address into movable memory cannot survive collection. |
+| Storage | Use `NativeMemory` for addressable payloads, one native representation inside and outside containers and rooted handles only at the managed boundary. The GC still owns ordinary .NET objects, exceptions and async machinery. A raw address into movable memory cannot survive collection. |
 | Errors | C# exceptions and protected regions. Filter out internal close signals. Keep pending exits where a source finalizer can replace a return, which a direct C# `finally` cannot express. Every release runs in the verified order. |
 | Iteration | Use C# iterators where their deferred entry, legal yield sites and disposal match. A producer with suspension in a handler or an interruptible wait needs the protocol of part 5. |
 | Tasks | Native .NET 11 runtime async. A thread-owned dispatcher resumes waits on their owner. Lose a task owner and inject close at the innermost wait. A call as a statement instead hands its task to that thread. Keep nested tasks and results with a `then` method as values. |
 | Shared state | `Thread`, `Interlocked` and native lock primitives, with the language's guard against same-thread reentry. Last-owner cleanup and weak upgrade cannot depend on a collector. |
 | Text, maps and patterns | UTF-16 storage with scalar positions. Unicode 17.0, number text, insertion order across removals and the shared pattern semantics are fixed. Use platform primitives wherever they produce those results. |
-| Devices | Proposed WebGPU provider with WGSL from closed device bodies. No device simulation, host function dispatch in a shader or silent fallback to smaller precision. Matrix units remain deferred. |
+| Devices | WebGPU provider with WGSL from closed device bodies. No device simulation, host function dispatch in a shader or silent fallback to smaller precision. Matrix units remain deferred. |
 
 Use the platform result where the language leaves room, including ordinary
 math library rounding, elapsed time and completion of an already-ready wait.
@@ -130,7 +128,7 @@ device tools with each toolchain upgrade.
 ## 6. Organization and release
 
 Use one subject per file, at most 600 lines, preferably 500. At most 20
-direct units per folder, preferably 15. Same-stem native companions and
+direct units per folder, preferably 15. Exclude one public library entry file per module name. Same-stem native companions and
 facts count together. Group by subject, omit repeated prefixes, and keep
 tests in their subject folders. No numbered source shards. The numbers
 on the design parts are navigation. The directory inventories in parts

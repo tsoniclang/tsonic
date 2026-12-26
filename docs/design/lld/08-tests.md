@@ -6,7 +6,7 @@ These are requirements for implementation. The [measurements](../measurements.md
 are trials of individual choices. No target test results exist.
 
 Keep each handwritten file at or below 600 lines. A folder holds at most
-20 direct units. Subfolders do not count. Companions of the same module,
+20 direct units. Subfolders and one public entry file per library module do not count. Companions of the same module,
 including `.ts`, `.rules.json` and `.cs`, count as one. Use subject folders,
 including under `test/`. Do not split a large source into numbered parts.
 Generated program files are output. Splitting those follows part 1.

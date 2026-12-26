@@ -2,11 +2,11 @@
 
 ## 1. Status and boundary
 
-C# is a planned consumer of shared part 25. The first proposed provider
+C# is a planned consumer of shared part 25. The first provider
 is a native [WebGPU](https://www.w3.org/TR/webgpu/) library with a C ABI
 called from C# and [WGSL](https://www.w3.org/TR/WGSL/) compute shaders.
 It permits a native application on both planned hosts without a runtime
-compiler for managed code. Choice of provider, exact ABI, licensing and
+compiler for managed code. Exact ABI, licensing and
 hardware coverage remain open. There is no C# device result yet. The
 first implementation of the common contract runs on Mojo.
 

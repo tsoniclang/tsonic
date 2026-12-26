@@ -38,7 +38,7 @@ operation during construction uses the temporary unsupported code only.
 | 14 Descriptions | Declared facts for operations and types, native obligations, omissions and preconditions | [6](lld/06-libraries.md). Inspect real metadata. Verify selected overload and assembly, implicit uses, callbacks, spans, options, tuples and records of outputs. |
 | 15 Iteration and async | `Indexed`, sequences, async entry and arrows, background statements, `Unknown` and error text | [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md), [6](lld/06-libraries.md). Check close before first use, step failure, nested tasks and exact unboxing. |
 | 16 Libraries | `js:`, `node:`, ordinary providers, ambient resolution and export limits | [Libraries](../libraries.md). Compare both scopes, direct and ambient clients, JSON as a package and deliberate platform differences. |
-| 17 Arrays | Extents, `Index`, growable and fixed storage, parts, exchange, spread and split | [2](lld/02-values.md), [6](lld/06-libraries.md). Test capacity, mixed ownership, bounds and visible array identity. Full managed-array transfer needs the decision below. |
+| 17 Arrays | Extents, `Index`, growable and fixed storage, parts, exchange, spread and split | [2](lld/02-values.md), [6](lld/06-libraries.md). Test capacity, mixed ownership, bounds and visible array identity. A full native block still needs conversion. |
 | 18 Text and maps | Unicode, positions, number formatting, parsing, key types, absence and collection order | [2](lld/02-values.md). Check supplementary characters, joining, changed order after reinsertion and absence versus stored null. |
 | 19 Regular expressions | Valid grammar, flags and match contract | [4](lld/04-functions.md). Shared reader, platform matcher and independent corpus, including lookbehind, zero width and capture reset. |
 | 20 Records and patterns | Canonical fields, declared layouts, `has`, matched arms and written destructuring order | [2](lld/02-values.md), [4](lld/04-functions.md). One closed struct, direct or selected field access, list tails, skipped items, loop patterns and lowered switches. |
@@ -50,12 +50,11 @@ operation during construction uses the temporary unsupported code only.
 
 ## Outstanding alignment
 
-* Shared part 17 describes a managed array as list backing. The proposed
+* Shared part 17 describes a managed array as list backing. The
   native representation requires a copy to an exact CLR array even when
   full. Retain explicit conversion, visible alias and mutation behavior.
-* Parts 13 and 16 require a common layout decision for the 28 top-level
-  `node:` modules under the 20-unit limit. Collection counts are `uint32`.
-  A program that grows beyond that needs the common overflow policy.
+* Growth beyond a `uint32` count exhausts storage and ends the program.
+  Exempt one public entry file per library module from the 20-unit count.
 * Parts 13 and 21 still describe a separate CIL target and manual native
   build in places. The agreed command refreshes the user's native library
   only at emission and needs a way to return the SDK's diagnostics verbatim.

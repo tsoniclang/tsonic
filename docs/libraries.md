@@ -41,13 +41,8 @@ subpaths. A public module forwards or implements its contract. Keep
 ordinary computation, validation and typed state machines in Tsonic.
 Use [native files and checked facts](design/lld/06-libraries.md) for
 platform calls. The private module paths below are relative to `src/`.
-The 37 `node:` modules currently require 28 direct units under `src/`,
-where the limit is 20. These are logical paths. Before creating that
-package, settle the public-entry layout in shared part 13. One option
-is a single explicitly selected `{path}/index.ts` pattern for public
-entries, with no second lookup. It needs a common decision on identity
-and private paths. No C# exception to the limit or to N1. The 19 `js:`
-modules fit if support code stays in subject folders.
+Exclude one public library entry file per module name from the
+20-unit limit. Count private helpers and implementation units normally.
 
 A native stem has `.ts`, `.rules.json` and `.cs` with matching spelling.
 A portable helper needs only `.ts`. Include every private module in

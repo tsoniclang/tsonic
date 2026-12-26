@@ -1,6 +1,6 @@
 # 2. Values and storage
 
-**Pending owner decision.** The following is the native-memory proposal.
+Tsonic owns native memory for lists, text and objects.
 Its comparison with managed storage is in [measurements](../measurements.md),
 sections 3–10. It does not require a change to source-level ownership.
 
@@ -171,9 +171,7 @@ from the physical absence of GC references.
   the closed element, including an absent tag.
 * Counts of lists, maps and sets are `uint32`. Check proposed count and
   allocation size in wider arithmetic before growth. Never truncate a
-  count. The proposed common rule for exceeding the representable count
-  is exhausted storage. This needs a shared decision. A catchable error
-  would also need changed failure facts and cleanup edges.
+  count. Exceeding the representable count exhausts storage and ends the program.
 * `T[]` is one owner of a pointer, unsigned count and capacity. Grow in one
   allocation per reserve, computing byte size at native width. Move existing
   elements without copying ownership or running hooks. `clear` retains

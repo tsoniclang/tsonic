@@ -3,10 +3,7 @@
 ## 1. Starting point
 
 This branch has [trials](design/measurements.md) and a [design](design/HLD.md).
-No slice below claims executable target support. The first decision is
-whether to use native storage for lists, texts and objects. The layout,
-loan and interop slices depend on it. Record the decision and reconcile
-shared part 17 before making the representation permanent.
+No slice below claims executable target support. Native storage for lists, text and objects is decided.
 
 Do each slice as a complete change, including its cases. Run the checks
 at the end of the slice. Keep a failure as a small reproducible case.
@@ -21,8 +18,7 @@ operations used by the shared command available from the ordinary C#
 provider, together with the native build invocation used by this target.
 Check transitive dependencies and required contracts at that point.
 Slice 10 completes their public scope. No compiler-only replacement
-provider. Settle the 28-entry Node layout in [libraries §2](libraries.md)
-before laying out that package.
+provider. Public library entry files, one per module name, are exempt from the 20-unit limit.
 
 ## 2. Slices
 

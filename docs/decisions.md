@@ -30,14 +30,9 @@ changes a language guarantee or authorizes a release.
 | 2026-12-26 | Keep the target structure and names aligned with the other backends. Explain platform differences. Limit files to 600 lines and folders to 20 direct units. | [HLD §§2,6](design/HLD.md), [8 §1](design/lld/08-tests.md) |
 | 2026-12-26 | Install the launcher and C# backend separately through npm. Exact binary packages for Linux x64 glibc and macOS arm64. Linux arm64 follows later. Keep the SDK and application packages separate. | [7 §§1,5](design/lld/07-command.md) |
 | 2026-12-26 | Both commands refresh a reached stale or missing native C# library in Release with `--no-restore`. Preserve SDK errors. Neither compiles the generated application. | [6 §3](design/lld/06-libraries.md), [7 §3](design/lld/07-command.md) |
-| 2026-12-26 | Complete design before implementation. Keep portable work and cases with finished models separate from new lifetime, threading or representation decisions. Stop this phase after documentation. | [Work §§1–6](work.md) |
+| 2026-12-26 | Complete design before implementation. Keep portable work and cases with finished models separate from new lifetime, threading or representation decisions. Implementation follows the design. | [Work §§1–6](work.md) |
+| 2026-12-26 | Tsonic owns native storage for lists, text and objects. Start with direct allocation. | [2](design/lld/02-values.md) |
+| 2026-12-26 | Exceeding a `uint32` count exhausts storage and terminates the program. One public entry file per library module is exempt from the 20-unit count. | [2](design/lld/02-values.md), [Libraries](libraries.md) |
+| 2026-12-26 | Start with native WebGPU and WGSL. Refuse unsupported forms with CSHARP_KERNEL. | [9](design/lld/09-kernels.md) |
 
-## Proposals requiring review
-
-| Date | Proposal and decision needed | Design |
-| --- | --- | --- |
-| 2026-12-26 | Use Tsonic-owned native storage for lists, immutable texts and objects. Pending Jeswin's confirmation. Decide with the measured cost of managed conversion, memory pressure, final release and cross-thread reclamation visible. Start with direct allocation. | [HLD §§1,5](design/HLD.md), [measurements](design/measurements.md), [2](design/lld/02-values.md), [6 §4](design/lld/06-libraries.md) |
-| 2026-12-26 | Validate the proposed inline array threshold, foreign signatures, dispatcher for hosted entries, supported overload expansion, exact assembly checks and native error reporting against the SDK and common command. | [1 §5](design/lld/01-output.md), [5 §5](design/lld/05-tasks-and-threads.md), [6](design/lld/06-libraries.md) |
-| 2026-12-26 | Confirm the shared response to growth above `uint32` count. Resolve the 28 top-level Node entries under the 20-unit rule before selecting physical module paths. | [2 §5](design/lld/02-values.md), [Libraries §2](libraries.md) |
-| 2026-12-26 | Evaluate native WebGPU with WGSL. Verify floating values, ordering, cross-group fence, uniformity and vendor extensions before committing to a complete provider. | [9 §§6–8](design/lld/09-kernels.md) |
-| 2026-12-26 | Confirm NuGet ids, installed layouts, native dependencies and their licenses during package preparation. | [Libraries §§1–2](libraries.md) |
+Validate layout thresholds, hosting, overload expansion, SDK inputs, package ids and licenses before release.

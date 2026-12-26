@@ -172,7 +172,7 @@ a read method. Use closed generic substitutions and enforce every native
 constraint. Never conflate two native types because they have the same
 Tsonic spelling.
 
-**Arrays under the pending storage proposal.** For `ReadOnlySpan<T>` and
+**Arrays under the native storage model.** For `ReadOnlySpan<T>` and
 `Span<T>` borrow compatible storage directly. A CLR `T[]` has a distinct
 managed identity. A result is a handle. A changing array input requires
 that handle. `toArray()` creates one with exactly the live elements.
@@ -182,8 +182,7 @@ same handle. An operation accepting a by-value list copy can receive a
 fresh exact-length array. A consuming `move` also ends the native list,
 including unused capacity. Even a full native block must be converted.
 No spare capacity or pointer becomes visible. Shared part 17 §5 currently
-describes transfer of a full managed block. That line needs updating if
-the native proposal is accepted. Distinguish these array conversions
+describes transfer of a full managed block. Use a copy for full native blocks too. Distinguish these array conversions
 from ordinary language operations. They are boundary links.
 
 **Selection.** Keep the native signature for each exposed form and the

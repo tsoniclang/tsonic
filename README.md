@@ -13,5 +13,4 @@ packages are planned.
 - [Work plan](docs/work.md) and [tests and self-build](docs/design/lld/08-tests.md)
 - [Trial measurements and limits](docs/design/measurements.md)
 
-The proposed storage for lists, text and objects uses native memory.
-That choice awaits Jeswin's confirmation.
+Tsonic owns native storage for lists, text and objects.

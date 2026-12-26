@@ -4,7 +4,7 @@
 
 The shared compiler owns every legal access and each release of a language
 value. This layer assigns stable storage and implements the checked edges.
-It assumes the [proposed native memory model](02-values.md).
+It assumes the [native memory model](02-values.md).
 
 | Folder | Files |
 | --- | --- |
