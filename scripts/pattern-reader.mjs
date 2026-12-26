@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { execFileSync } from "node:child_process";
+import { generatedHeader } from "../src/project/files.ts";
 import { commandPackage } from "./command-package.mjs";
 
 const entry = `import { readFlags } from "./frontend/patterns/flags";
@@ -66,19 +67,23 @@ internal partial struct Pattern
 }
 
 // Keep the compiler's module and layout ordinals local to the embedded library.
-function embed(file, code) {
-    // The reader sources are not part of the consuming project.
-    code = code.replace(/^[ \t]*#line [^\n]*$/gm, "");
+export function embed(file, code, owner) {
+    const root = "namespace Tsonic.Generated;";
+    const nested = "namespace Tsonic.Generated.PatternReader;";
     if (file === "generated/Exports.cs") {
-        const header = "using global::Tsonic.Generated;";
-        if (!code.includes(header) || !code.includes("public static class ")) throw new Error("Unknown reader exports");
-        return code.replace(header,header + "\nusing global::Tsonic.Generated.PatternReader;")
-            .replaceAll("public static class ", "internal static class ")
-            .replace("namespace Tsonic.Exports.", "namespace Tsonic.Generated.PatternReader.Exports.");
+        const space = owner.slice(0,owner.lastIndexOf("."));
+        const name = owner.slice(space.length + 1);
+        const using = "using global::Tsonic.Generated;\n";
+        const header = generatedHeader + using + `namespace ${space};\npublic static class @${name}\n`;
+        if (!code.startsWith(header)) throw new Error("Unknown reader exports");
+        return generatedHeader + using + "using global::Tsonic.Generated.PatternReader;\n" +
+            `namespace ${space.replace("Tsonic.Exports.", "Tsonic.Generated.PatternReader.Exports.")};\n` +
+            `internal static class @${name}\n` + code.slice(header.length);
     }
-    const header = "namespace Tsonic.Generated;";
+    const header = generatedHeader + root + "\n";
     if (!code.startsWith(header)) throw new Error("Unknown generated reader file " + file);
-    return "namespace Tsonic.Generated.PatternReader;" + code.slice(header.length);
+    // The reader sources are not part of the consuming project.
+    return generatedHeader + nested + "\n" + code.slice(header.length).replace(/^[ \t]*#line [^\n]*$/gm, "");
 }
 
 export async function prepareReader(command, folder, runtime) {
@@ -88,7 +93,8 @@ export async function prepareReader(command, folder, runtime) {
     const out = join(folder,"out/csharp");
     const manifest = JSON.parse(await readFile(join(out,"manifest.json"),"utf8"));
     if (manifest.host || manifest.packages.length || manifest.exports.length !== 1 ||
-        manifest.exports[0].name !== "validate" || manifest.exports[0].waits)
+        !/^Tsonic\.Exports\.Package(?:_\d+)+\.check$/.test(manifest.exports[0].type) ||
+        manifest.exports[0].method !== "validate" || manifest.exports[0].name !== "validate" || manifest.exports[0].waits)
         throw new Error("Expected one synchronous, self-contained pattern reader");
     const dest = join(runtime,"reader");
     await mkdir(dest,{recursive:true});
@@ -102,7 +108,7 @@ export async function prepareReader(command, folder, runtime) {
             names.push(file.slice(8));
         } else {
             const base = posix.basename(file);
-            await writeFile(join(dest,base),embed(file,await readFile(join(out,file),"utf8")));
+            await writeFile(join(dest,base),embed(file,await readFile(join(out,file),"utf8"),manifest.exports[0].type));
             names.push("reader/" + base);
         }
     }
