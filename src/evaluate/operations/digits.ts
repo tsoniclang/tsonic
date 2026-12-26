@@ -52,12 +52,6 @@ class Interval {
         return this.closed ? order >= 0 : order > 0;
     }
 
-    // Whether ten times the value and its upper bound are still less than one unit.
-    small(): boolean {
-        const order = compareWide(multiplyWide(addWide(this.value, this.above), wideWord(10)), this.unit);
-        return this.closed ? order < 0 : order <= 0;
-    }
-
     grow(this: mut<Interval>, factor: Wide): void { this.unit = multiplyWide(this.unit, factor); }
 
     next(this: mut<Interval>): uint32 {
@@ -99,11 +93,13 @@ function shortest(interval: mut<Interval>): Shortest {
         interval.scale(factor);
         point -= jump;
     }
-    while (interval.high()) {
+    // Choose the decade of the value. If its interval includes the next power of ten,
+    // the last digit in this decade can still be closer, e.g. 9e-41 for the least bfloat16.
+    while (compareWide(interval.value, interval.unit) >= 0) {
         interval.grow(ten);
         point += 1;
     }
-    while (interval.small()) {
+    while (compareWide(multiplyWide(interval.value, ten), interval.unit) < 0) {
         interval.scale(ten);
         point -= 1;
     }
@@ -119,7 +115,12 @@ function shortest(interval: mut<Interval>): Shortest {
         // The nearer one of the two, and in the middle between them the even one.
         const order = compareWide(shiftLeftWide(interval.value, 1), interval.unit);
         const up = high && (!low || order > 0 || (order === 0 && (digit & 1) !== 0));
-        digits.append(up ? digit + 1 : digit);
+        // A carry past nine can only occur on the first digit. Otherwise high() would
+        // already have accepted the shorter prefix with its last digit rounded up.
+        if (up && digit === 9) {
+            digits.append(1);
+            point += 1;
+        } else digits.append(up ? digit + 1 : digit);
         return new Shortest(move(digits), point);
     }
 }
