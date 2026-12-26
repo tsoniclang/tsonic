@@ -37,3 +37,5 @@ pub use position::Position;
 
 #[path = "collections/map.rs"]
 pub mod map;
+#[path = "text/unicode.rs"]
+mod unicode;

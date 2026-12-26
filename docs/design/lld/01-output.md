@@ -186,7 +186,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         position.rs           places in a text
         split.rs              split, join, replaceAll
         text.rs               the form of a text, copies, comparison, extension in place
-        unicode.rs            tables of Unicode 17.0 (not written yet)
+        unicode.rs            tables of Unicode 17.0
         words.rs              trim, upper, lower, counts, bytes, characters
     libraries/                reading crates, beside src
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate (not written yet)
@@ -243,7 +243,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler (not written yet)
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
-      unicode.mjs             writes unicode.rs from the tables of the shared compiler (not written yet)
+      unicode.mjs             writes unicode.rs from the tables of the shared compiler
     command/
       build.ts                the build line for an application
       project.ts              check the Cargo target path and release profile

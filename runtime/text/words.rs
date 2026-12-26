@@ -50,3 +50,75 @@ mod tests {
         assert_eq!(from_bytes(&bytes(&text)), Some(text));
     }
 }
+
+use crate::unicode::{CASED, IGNORED, LOWER, LOWER_GROUPS, UPPER, UPPER_GROUPS};
+
+fn blank(c: char) -> bool {
+    matches!(c as u32, 9..=13 | 0x20 | 0x85 | 0xa0 | 0x1680 | 0x2000..=0x200a
+        | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000)
+}
+
+pub fn trim(text: &Text) -> Text {
+    let part = text.trim_matches(blank);
+    if part.len() == text.len() { text.clone() } else { Text::from(part) }
+}
+
+fn contains_scalar(rows: &[(u32, u32)], code: u32) -> bool {
+    let limit = rows.partition_point(|row| row.0 <= code);
+    if limit == 0 { return false; }
+    let (start, count) = rows[limit - 1];
+    code - start < count
+}
+
+fn append_code(out: &mut Text, code: u32) {
+    let mut bytes = [0; 4];
+    out.extend(char::from_u32(code).unwrap().encode_utf8(&mut bytes));
+}
+
+fn change(out: &mut Text, code: u32, rows: &[(u32, u32, u32, i32)], groups: &[(u32, [u32; 3])]) {
+    if let Ok(i) = groups.binary_search_by_key(&code, |row| row.0) {
+        for part in groups[i].1 {
+            if part != 0 { append_code(out, part); }
+        }
+        return;
+    }
+    let limit = rows.partition_point(|row| row.0 <= code);
+    if limit != 0 {
+        let (start, count, step, delta) = rows[limit - 1];
+        let distance = code - start;
+        if distance.is_multiple_of(step) && distance / step < count {
+            append_code(out, code.checked_add_signed(delta).unwrap());
+            return;
+        }
+    }
+    append_code(out, code);
+}
+
+pub fn upper(text: &Text) -> Text {
+    let mut out = Text::literal("");
+    for c in text.chars() { change(&mut out, c as u32, UPPER, UPPER_GROUPS); }
+    out
+}
+
+pub fn lower(text: &Text) -> Text {
+    let mut out = Text::literal("");
+    let mut after_cased = false;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == 'Σ' && after_cased {
+            let next = chars.clone().find(|&letter| !contains_scalar(IGNORED, letter as u32));
+            out.extend(if next.is_some_and(|x| contains_scalar(CASED, x as u32)) { "σ" } else { "ς" });
+        } else {
+            change(&mut out, c as u32, LOWER, LOWER_GROUPS);
+        }
+        if !contains_scalar(IGNORED, c as u32) { after_cased = contains_scalar(CASED, c as u32); }
+    }
+    out
+}
+
+#[test]
+fn contextual_and_expanding_case() {
+    assert_eq!(upper(&Text::literal("straße ﬃ")).as_str(), "STRASSE FFI");
+    assert_eq!(lower(&Text::literal("Σ ΟΣ ΟΣ'Α Ο'Σ İ")).as_str(), "σ ος οσ'α ο'ς i\u{307}");
+    assert_eq!(trim(&Text::literal("\u{85}\u{feff} \u{3000}")).as_str(), "\u{feff}");
+}

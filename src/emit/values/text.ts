@@ -1,4 +1,4 @@
-import { type BuiltIn, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
+import { type BuiltIn, builtTrim, builtUpper, builtLower, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
     builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtCodeAt, builtWidth, builtStart,
     builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
     builtFindLast, builtJoin, builtSplit, builtReplaceAll, builtErrorText, builtFind, builtSlice } from "@types/builtins/operations";
@@ -44,6 +44,9 @@ export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
 }
 
 export function textFunction(op: BuiltIn, count: uint32): string | null {
+    if (op.same(builtTrim)) return "tsonic_runtime::words::trim";
+    if (op.same(builtUpper)) return "tsonic_runtime::words::upper";
+    if (op.same(builtLower)) return "tsonic_runtime::words::lower";
     if (op.same(builtIsEmpty)) return "tsonic_runtime::words::is_empty";
     if (op.same(builtUnits)) return "tsonic_runtime::words::byte_count";
     if (op.same(builtByteCount)) return "tsonic_runtime::words::byte_count";
