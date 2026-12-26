@@ -1,0 +1,241 @@
+// The allocation stays pinned while the sequence handle moves. Only the
+// producer holds Items, and only the consumer may poll or close the frame.
+use crate::Failure;
+use std::cell::Cell;
+use std::future::{Future, poll_fn};
+use std::pin::Pin;
+use std::ptr::NonNull;
+use std::task::{Context, Poll, Waker};
+
+struct Channel<T> {
+    item: Cell<Option<T>>,
+    closing: Cell<bool>,
+}
+
+pub struct Items<T>(NonNull<Channel<T>>);
+
+impl<T> Items<T> {
+    fn channel(&self) -> &Channel<T> {
+        // The constructor requires that the producer retain the only handle.
+        unsafe { self.0.as_ref() }
+    }
+
+    pub fn check(&self) -> Result<(), Failure> {
+        if self.channel().closing.get() {
+            Err(Failure::close())
+        } else {
+            Ok(())
+        }
+    }
+
+    pub async fn give(&self, value: T) -> Result<(), Failure> {
+        let mut next = Some(value);
+        poll_fn(|_| {
+            if let Some(item) = next.take() {
+                self.channel().item.set(Some(item));
+                Poll::Pending
+            } else {
+                Poll::Ready(self.check())
+            }
+        })
+        .await
+    }
+}
+
+type Step<T> = unsafe fn(NonNull<Head<T>>, &mut Context<'_>) -> Poll<Result<Option<T>, Failure>>;
+
+#[repr(C)]
+struct Head<T> {
+    channel: Channel<T>,
+    poll: Step<T>,
+    free: unsafe fn(NonNull<Head<T>>),
+}
+
+#[repr(C)]
+struct Block<T, F> {
+    head: Head<T>,
+    frame: Option<F>,
+}
+
+unsafe fn step<T, F>(
+    head: NonNull<Head<T>>,
+    cx: &mut Context<'_>,
+) -> Poll<Result<Option<T>, Failure>>
+where
+    F: Future<Output = Result<(), Failure>>,
+{
+    // repr(C) puts the header first. Borrow only the frame while polling:
+    // the producer accesses the disjoint channel through its original pointer.
+    let block = head.cast::<Block<T, F>>().as_ptr();
+    let frame = unsafe { &mut (*block).frame };
+    let future = frame
+        .as_mut()
+        .expect("producer was installed before polling");
+    match unsafe { Pin::new_unchecked(future) }.poll(cx) {
+        Poll::Ready(result) => Poll::Ready(result.map(|()| None)),
+        Poll::Pending => match unsafe { &(*block).head.channel }.item.take() {
+            Some(value) => Poll::Ready(Ok(Some(value))),
+            None => Poll::Pending,
+        },
+    }
+}
+
+unsafe fn free<T, F>(head: NonNull<Head<T>>) {
+    // The producer cannot be polled after the owner removes its handle.
+    unsafe { drop(Box::from_raw(head.cast::<Block<T, F>>().as_ptr())) }
+}
+
+struct Owner<T>(Option<NonNull<Head<T>>>);
+
+impl<T> Owner<T> {
+    fn finish(&mut self) {
+        if let Some(head) = self.0.take() {
+            unsafe { (head.as_ref().free)(head) };
+        }
+    }
+
+    fn poll(&mut self, cx: &mut Context<'_>) -> Poll<Result<Option<T>, Failure>> {
+        let Some(head) = self.0 else {
+            return Poll::Ready(Ok(None));
+        };
+        let result = unsafe { (head.as_ref().poll)(head, cx) };
+        if matches!(result, Poll::Ready(Err(_) | Ok(None))) {
+            self.finish();
+        }
+        result
+    }
+
+    fn close(&mut self) -> Result<(), Failure> {
+        let Some(head) = self.0 else { return Ok(()) };
+        unsafe { head.as_ref() }.channel.closing.set(true);
+        match self.poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(Err(failure)) if failure.closing && failure.place().is_none() => Ok(()),
+            Poll::Ready(Err(failure)) => Err(failure),
+            Poll::Ready(Ok(None)) => Ok(()),
+            _ => panic!("generator suspended during close"),
+        }
+    }
+}
+
+impl<T> Drop for Owner<T> {
+    fn drop(&mut self) {
+        self.finish();
+    }
+}
+
+fn make<T, F>(build: impl FnOnce(Items<T>) -> F) -> Owner<T>
+where
+    F: Future<Output = Result<(), Failure>>,
+{
+    let channel = Channel {
+        item: Cell::new(None),
+        closing: Cell::new(false),
+    };
+    let head = Head {
+        channel,
+        poll: step::<T, F>,
+        free: free::<T, F>,
+    };
+    let raw = Box::into_raw(Box::new(Block::<T, F> { head, frame: None }));
+    // Install the owner before calling build so a panic frees the empty block.
+    let owner = Owner(Some(NonNull::new(raw).unwrap().cast()));
+    let items = Items(unsafe { NonNull::new_unchecked(&raw mut (*raw).head.channel) });
+    let frame = build(items);
+    unsafe {
+        (*raw).frame = Some(frame);
+    }
+    owner
+}
+
+pub struct Sequence<T>(Owner<T>);
+pub struct AsyncSequence<T>(Owner<T>);
+
+/// # Safety
+/// The builder must retain Items exclusively within its returned frame.
+/// Its borrows must outlive the sequence. Check for close before the body,
+/// and suspend only at give. Every close must finish in one poll.
+pub unsafe fn sequence<T, F>(build: impl FnOnce(Items<T>) -> F) -> Sequence<T>
+where
+    F: Future<Output = Result<(), Failure>>,
+{
+    Sequence(make(build))
+}
+
+/// # Safety
+/// As for sequence. External waits must also observe close and finish
+/// synchronously when the producer is polled with the closing flag set.
+pub unsafe fn async_sequence<T, F>(build: impl FnOnce(Items<T>) -> F) -> AsyncSequence<T>
+where
+    F: Future<Output = Result<(), Failure>>,
+{
+    AsyncSequence(make(build))
+}
+
+impl<T> Sequence<T> {
+    pub fn next(&mut self) -> Result<Option<T>, Failure> {
+        let Poll::Ready(result) = self.0.poll(&mut Context::from_waker(Waker::noop())) else {
+            panic!("synchronous generator waited without yielding");
+        };
+        result
+    }
+
+    pub fn close(mut self) -> Result<(), Failure> {
+        self.0.close()
+    }
+}
+
+impl<T> AsyncSequence<T> {
+    pub async fn next(&mut self) -> Result<Option<T>, Failure> {
+        poll_fn(|cx| self.0.poll(cx)).await
+    }
+
+    pub fn close(mut self) -> Result<(), Failure> {
+        self.0.close()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_before_first_or_between_items() {
+        for started in [false, true] {
+            let seen = &Cell::new(0);
+            let mut stream = unsafe {
+                sequence(|items| async move {
+                    let result = async {
+                        items.check()?;
+                        seen.set(1);
+                        items.give(7).await?;
+                        seen.set(2);
+                        Ok(())
+                    }
+                    .await;
+                    seen.set(seen.get() + 10);
+                    result
+                })
+            };
+            assert_eq!(seen.get(), 0);
+            if started {
+                assert_eq!(stream.next().unwrap(), Some(7));
+            }
+            stream.close().unwrap();
+            assert_eq!(seen.get(), if started { 11 } else { 10 });
+        }
+    }
+
+    #[test]
+    fn async_stream_exhausts_once() {
+        let mut stream = unsafe {
+            async_sequence(|items| async move {
+                items.check()?;
+                items.give("word").await
+            })
+        };
+        assert_eq!(crate::turns::drive(stream.next()).unwrap(), Some("word"));
+        assert_eq!(crate::turns::drive(stream.next()).unwrap(), None);
+        assert_eq!(crate::turns::drive(stream.next()).unwrap(), None);
+        stream.close().unwrap();
+    }
+}

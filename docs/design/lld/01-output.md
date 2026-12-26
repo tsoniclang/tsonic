@@ -152,7 +152,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         inbox.rs              what arrives from other threads, and the lock (not written yet)
         poller.rs             waiting for descriptors (not written yet)
         pool.rs               the threads for blocking work (not written yet)
-        sequence.rs           sequences and async sequences (not written yet)
+        sequence.rs           sequences and async sequences
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close (not written yet)
         times.rs              the times that are waited for (not written yet)
@@ -191,26 +191,26 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         unicode.rs            tables of Unicode 17.0
         words.rs              trim, upper, lower, counts, bytes, characters
     libraries/                reading crates, beside src
-      bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate (not written yet)
+      bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node
       bytes.rules.json        the statements about it
       cargo.ts                what cargo metadata gives: packages, versions, features, places
-      describe.ts             the answer to the shared compiler (not written yet)
-      document.ts             the items of one crate, as rows (not written yet)
-      forms.ts                the form of a type in Tsonic, and its conversion (not written yet)
-      overloads.ts            what a function, a method or a constructor of Rust is in Tsonic (not written yet)
-      homes.ts                the public path, the names and the ids of the declarations (not written yet)
-      json.ts                 the form in which cargo and rustdoc answer (not written yet)
-      lifetimes.ts            where a loan of an input can go (not written yet)
-      links.ts                the function behind each id, and what a call needs (not written yet)
-      native.ts               a native file against its declarations (not written yet)
-      shapes.ts               structs, enums, traits and constants of a crate in Tsonic (not written yet)
+      describe.ts             the answer to the shared compiler
+      document.ts             the items of one crate, as rows
+      forms.ts                the form of a type in Tsonic, and its conversion
+      overloads.ts            what a function, a method or a constructor of Rust is in Tsonic
+      homes.ts                the public path, the names and the ids of the declarations
+      json.ts                 the form in which cargo and rustdoc answer
+      lifetimes.ts            where a loan of an input can go
+      links.ts                the function behind each id, and what a call needs
+      native.ts               a native file against its declarations
+      shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
       tool.mjs                the same functions on Node, only for building
       tool.rs                 the same functions in the finished command (not written yet)
       tool.rules.json         the statements about them
-      signatures.ts           the form of a type of Rust in Tsonic (not written yet)
+      signatures.ts           the form of a type of Rust in Tsonic
     compiler/
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
@@ -270,7 +270,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         programs.test.mjs
         memory.test.mjs
       libraries/
-        libraries.test.mjs (not written yet)
+        libraries.test.mjs
       command/
         command.test.mjs
         contract.test.mjs (not written yet)
