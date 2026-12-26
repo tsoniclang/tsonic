@@ -1,14 +1,15 @@
+import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import type { Constant } from "@core/storage/constant";
-import { ArmStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
+import { ArmStep, EntryStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { armPath, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { Address, Builtin, Extract, Tag, Element, Payload, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -51,6 +52,16 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (fields === null) return null;
             content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
             value = tree.expressions.add(new Field(value, step.position));
+        } else if (is<EntryStep>(step)) {
+            if (step.key && access.write) return null;
+            let args = new IdList<Expression>();
+            args.append(tree.expressions.add(new Address(value, access.write, true)));
+            args.append(tree.expressions.add(new Variable(frame.name(step.entry))));
+            const item = access.write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
+            const name = step.key ? "tsonic_runtime::map::key" : item;
+            const run = tree.expressions.run(args);
+            const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
+            value = tree.expressions.add(new Load(pointerToEntry));
         } else if (is<ElementStep>(step) && (program.types.kind(type).same(kindList) || program.types.kind(type).same(kindArray) || program.types.kind(type).same(kindSlice))) {
             const index = step.index;
             const at = is<Id<Constant>>(index) ? constant(tree, program, index) : tree.expressions.add(new Variable(frame.name(index)));

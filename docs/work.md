@@ -66,6 +66,21 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 | unions | 4 | 3 | 100 | 19 | 12 | 2 | | |
 | unknown | | | | | | | | 13 |
 
+### Open cases before the first test round
+
+Keep this list until slices 1 to 5 are complete. The closing slice owns
+the implementation and its test cases. Return `RUST_UNSUPPORTED` at
+the source operation or type while support is missing. The first test
+round waits for this list to empty and for permission to use the machine.
+
+| Closing slice | Remaining work |
+| --- | --- |
+| 1 | Audit numeric conversions, constant forms, templates and command entry shapes against the shared tables. |
+| 2 | Borrowed public results and nested field loans, remaining adapter conversions, fallible release hooks and partially constructed owners on all exits. |
+| 3 | Recursive layouts, boxed edges, iterative release, nested constant and union projections. |
+| 4 | Map and list mutations with release hooks, Unicode tables, decimal parsing and shortest formatting. |
+| 5 | Closure environments, interface dispatch, independent copy policies, shared and weak owners, atomics and locks. |
+
 ### Slice 1: from the command to a program
 
 | | |

@@ -9,7 +9,10 @@ export class Type implements ImplicitlyCopyable {
 
     readonly extent: uint32 | null;
 
-    constructor(name: string, inner: Id<Type> | null, extent: uint32 | null) {
+    readonly second: Id<Type> | null;
+
+    constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+        this.second = second;
         this.extent = extent;
         this.inner = inner;
         this.name = name;

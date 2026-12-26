@@ -7,7 +7,7 @@ import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { onlyArm, tagged } from "../layout/union.js";
-import { kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindMap, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Collect types only for emitted routines. A queue permits mutually recursive layouts.
@@ -28,6 +28,10 @@ export class OutputStructs {
         }
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
             const type = this.types.at(i);
+            if (program.types.kind(type).same(kindMap)) {
+                this.add(program, program.types.argument(type, 1));
+                continue;
+            }
             if (tagged(program, type)) {
                 for (let m: uint32 = 0; m < program.types.memberCount(type); m += 1) {
                     this.add(program, program.types.member(type, m));
@@ -52,6 +56,6 @@ export class OutputStructs {
         }
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
-        if (tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
+        if (program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null) this.types.append(id);
     }
 }

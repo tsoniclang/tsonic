@@ -5,7 +5,7 @@ import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
-import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
+import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { Split } from "@core/operations/split";
@@ -24,6 +24,7 @@ import type { Ending } from "./releases/ending.js";
 import { call } from "./operations/call.js";
 import { compute } from "./operations/compute.js";
 import { transfer } from "./operations/transfer.js";
+import { find } from "./operations/map.js";
 import { bound, split } from "./operations/list.js";
 import { array } from "./values/array.js";
 import { test, widen } from "./values/union.js";
@@ -96,6 +97,7 @@ export class Writer {
             return new Construction(this.frame.name(op.result), structPath(op.type), fields.count === 0);
         }
         if (is<Split>(op)) return split(tree, this.frame, program, code, id);
+        if (is<Find>(op)) return find(tree, this.frame, program, code, id);
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);
         if (is<ArrayBuild>(op) || is<ArrayFill>(op)) return array(tree, this.frame, program, code, op);
         if (is<Test>(op)) return test(tree, this.frame, program, code, op);

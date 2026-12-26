@@ -222,13 +222,13 @@ where their respective contracts call for them.
 
 ## 8. Maps and sets
 
-`Map<K, V>` is a list of entries in the order of their keys and a table of positions. A set has entries without a value.
+`Map<K, V>` is a list of entries in insertion order and a table of positions. A set has entries without a value.
 
 - `Find` is one search and gives the position of the entry or none. The step to the value uses the position, so there is no second search.
-- A key that is removed leaves a gap. The gaps are closed when more than half of the entries are gaps, at the next change and never in a loop.
+- A key that is removed leaves a gap. The gaps are closed when more than half of the entries are gaps, at the next change and never during iteration. When gaps alone would exhaust the 32-bit position space, compact before extending the storage. The sentinel is `u32::MAX`. The last index of a full collection is one less.
 - `replace`, and `remove` of a map, give the old value by a move, or `None`. `add` and `remove` of a set say whether the key is new or was there. `reserve(n)` asks for `n` live entries in all, allowing for holes in the list and the load limit of the table.
 - `clear` releases from the last to the first, in each entry the value before the key, and keeps the memory.
-- Keys are texts, whole numbers and truth values, as part 18 says. The hash function multiplies and folds words of 8 bytes and begins with a random number of the process, so that nobody outside can choose keys that all fall into one place.
+- Keys are texts, whole numbers and truth values, as part 18 says. The hash function multiplies and folds words of 8 bytes and begins with a random number of the process, so that the starting state varies between processes. Linear probing stops at a free slot. Deletion shifts a following slot into the gap only if its probe sequence crosses that gap.
 
 `HashMap` has no order. The crate `indexmap` has the same form as ours, but removing an entry either puts the last one in its place or moves all later ones: 376,000 ns with 200,000 entries (R14).
 

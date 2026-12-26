@@ -6,6 +6,7 @@ import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
 import type { Slot } from "@core/storage/slot";
 import { textFunction } from "../values/text.js";
+import { mapFunction } from "./map.js";
 import { listFunction } from "./list.js";
 import { builtError } from "@types/builtins/operations";
 import { BuiltInTarget, Call } from "@core/operations/call";
@@ -49,7 +50,8 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     }
     if (is<BuiltInTarget>(target)) {
         const text = textFunction(target.operation, row.inputs.count);
-        const name = text === null ? listFunction(program, code, row, target) : text;
+        const other = text === null ? mapFunction(program, target) : text;
+        const name = other === null ? listFunction(program, code, row, target) : other;
         if (name === null) return null;
         const fails = target.operation.fails(row.inputs.count);
         if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));

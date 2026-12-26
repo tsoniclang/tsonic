@@ -1,0 +1,258 @@
+// Positions remain stable until a structural change. NONE is outside the range
+// even for a full collection, whose last live index is u32::MAX - 1.
+use crate::{Failure, fault, list};
+use std::borrow::Borrow;
+use std::hash::{BuildHasher, Hash, Hasher, RandomState};
+use std::sync::LazyLock;
+
+const NONE: u32 = u32::MAX;
+static SEED: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one(0u8));
+
+struct Words(u64);
+
+impl Words {
+    fn mix(&mut self, word: u64) {
+        let product = u128::from(self.0 ^ word) * 0xa076_1d64_78bd_642f_u128;
+        self.0 = product as u64 ^ (product >> 64) as u64;
+    }
+}
+
+impl Hasher for Words {
+    fn finish(&self) -> u64 { self.0 }
+
+    fn write(&mut self, bytes: &[u8]) {
+        let mut chunks = bytes.chunks_exact(8);
+        for chunk in &mut chunks {
+            self.mix(u64::from_le_bytes(chunk.try_into().unwrap()));
+        }
+        let tail = chunks.remainder();
+        let mut word = [0; 8];
+        word[..tail.len()].copy_from_slice(tail);
+        word[7] = tail.len() as u8;
+        self.mix(u64::from_le_bytes(word));
+    }
+}
+
+fn hash<K: Hash>(key: &K) -> usize {
+    let mut state = Words(*SEED);
+    key.hash(&mut state);
+    state.finish() as usize
+}
+
+#[derive(Clone)]
+struct Entry<K, V> {
+    value: V,
+    key: K,
+    hash: usize,
+}
+
+#[derive(Clone)]
+pub struct Map<K, V> {
+    entries: Vec<Option<Entry<K, V>>>,
+    slots: Vec<u32>,
+    live: u32,
+}
+
+pub type Set<K> = Map<K, ()>;
+
+pub fn new<K, V>() -> Map<K, V> {
+    Map { entries: Vec::new(), slots: Vec::new(), live: 0 }
+}
+
+impl<K, V> Map<K, V> {
+    fn entry(&self, index: u32) -> &Entry<K, V> {
+        self.entries[index as usize].as_ref().unwrap()
+    }
+
+    fn probe(&self, code: usize, key: &K) -> usize where K: Eq {
+        let mask = self.slots.len() - 1;
+        let mut at = code & mask;
+        while self.slots[at] != NONE {
+            let entry = self.entry(self.slots[at]);
+            if entry.hash == code && entry.key == *key { break; }
+            at = (at + 1) & mask;
+        }
+        at
+    }
+
+    fn rebuild(&mut self, capacity: usize) {
+        self.slots.resize(capacity, NONE);
+        self.slots.fill(NONE);
+        let mask = capacity - 1;
+        for (index, item) in self.entries.iter().enumerate() {
+            let Some(entry) = item else { continue };
+            let mut at = entry.hash & mask;
+            while self.slots[at] != NONE { at = (at + 1) & mask; }
+            self.slots[at] = index as u32;
+        }
+    }
+
+    // Move the hole along its probe cluster. Only shift a slot when a
+    // lookup from its home bucket would cross the hole before reaching it.
+    fn erase(&mut self, mut hole: usize) {
+        let mask = self.slots.len() - 1;
+        let mut next = (hole + 1) & mask;
+        while self.slots[next] != NONE {
+            let home = self.entry(self.slots[next]).hash & mask;
+            if (hole.wrapping_sub(home) & mask) < (next.wrapping_sub(home) & mask) {
+                self.slots[hole] = self.slots[next];
+                hole = next;
+            }
+            next = (next + 1) & mask;
+        }
+        self.slots[hole] = NONE;
+    }
+
+    fn prepare(&mut self, total: usize) {
+        let live = self.live as usize;
+        let gaps = self.entries.len() - live;
+        let compact = gaps > live || total + gaps > NONE as usize;
+        if compact { self.entries.retain(Option::is_some); }
+        let needed = total.max(live) + self.entries.len() - live;
+        list::reserve(&mut self.entries, list::count(needed));
+        let mut capacity = self.slots.len().max(8);
+        while capacity - capacity / 4 < total { capacity *= 2; }
+        if compact || capacity != self.slots.len() { self.rebuild(capacity); }
+    }
+}
+
+pub fn reserve<K, V>(map: &mut Map<K, V>, total: u32) {
+    map.prepare(total as usize);
+}
+
+pub fn length<K, V>(map: &Map<K, V>) -> u32 { map.live }
+
+pub fn clear<K, V>(map: &mut Map<K, V>) {
+    while map.entries.pop().is_some() {}
+    map.slots.fill(NONE);
+    map.live = 0;
+}
+
+impl<K, V> Drop for Map<K, V> {
+    fn drop(&mut self) {
+        while self.entries.pop().is_some() {}
+    }
+}
+
+pub fn find<K: Eq + Hash, V>(map: &Map<K, V>, key: &K) -> u32 {
+    if map.live == 0 { return NONE; }
+    map.slots[map.probe(hash(key), key)]
+}
+
+pub fn require<K: Eq + Hash, V>(map: &Map<K, V>, key: &K, site: &'static str) -> Result<u32, Failure> {
+    let index = find(map, key);
+    if found(index) { Ok(index) } else { Err(fault::missingkey(site)) }
+}
+
+pub fn found(index: u32) -> bool { index != NONE }
+
+fn scan<K, V>(map: &Map<K, V>, start: usize) -> u32 {
+    for index in start..map.entries.len() {
+        if map.entries[index].is_some() { return index as u32; }
+    }
+    NONE
+}
+
+pub fn first<K, V>(map: &Map<K, V>) -> u32 { scan(map, 0) }
+pub fn following<K, V>(map: &Map<K, V>, previous: u32) -> u32 { scan(map, previous as usize + 1) }
+
+pub fn key<K, V>(map: &Map<K, V>, index: u32) -> *const K {
+    &raw const map.entry(index).key
+}
+
+pub fn value<K, V>(map: &Map<K, V>, index: u32) -> *const V {
+    &raw const map.entry(index).value
+}
+
+pub fn value_mut<K, V>(map: &mut Map<K, V>, index: u32) -> *mut V {
+    &raw mut map.entries[index as usize].as_mut().unwrap().value
+}
+
+pub fn get<K: Eq + Hash, V: Clone>(map: &Map<K, V>, key: impl Borrow<K>) -> Option<V> {
+    let index = find(map, key.borrow());
+    found(index).then(|| map.entry(index).value.clone())
+}
+
+pub fn replace<K: Eq + Hash + Clone, V>(map: &mut Map<K, V>, key: impl Borrow<K>, value: V) -> Option<V> {
+    let key = key.borrow();
+    let code = hash(key);
+    let total = map.live as usize;
+    map.prepare(total.saturating_add(1).min(NONE as usize));
+    let at = map.probe(code, key);
+    let index = map.slots[at];
+    if found(index) {
+        let entry = map.entries[index as usize].as_mut().unwrap();
+        return Some(std::mem::replace(&mut entry.value, value));
+    }
+    map.live = list::count(total + 1);
+    map.slots[at] = list::count(map.entries.len());
+    map.entries.push(Some(Entry { value, key: key.clone(), hash: code }));
+    None
+}
+
+pub fn put<K: Eq + Hash + Clone, V>(map: &mut Map<K, V>, key: impl Borrow<K>, value: V) {
+    drop(replace(map, key, value));
+}
+
+pub fn take<K: Eq + Hash, V>(map: &mut Map<K, V>, key: impl Borrow<K>) -> Option<V> {
+    if map.live == 0 { return None; }
+    map.prepare(map.live as usize);
+    let key = key.borrow();
+    let at = map.probe(hash(key), key);
+    let index = map.slots[at];
+    if !found(index) { return None; }
+    map.erase(at);
+    map.live -= 1;
+    Some(map.entries[index as usize].take().unwrap().value)
+}
+
+pub fn include<K: Eq + Hash + Clone>(set: &mut Set<K>, key: impl Borrow<K>) -> bool {
+    replace(set, key, ()).is_none()
+}
+
+pub fn exclude<K: Eq + Hash>(set: &mut Set<K>, key: impl Borrow<K>) -> bool {
+    take(set, key).is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, PartialEq, Eq)]
+    struct Collision(u32);
+
+    impl Hash for Collision {
+        fn hash<H: Hasher>(&self, state: &mut H) { state.write_u8(0); }
+    }
+
+    #[test]
+    fn deletion_preserves_probe_chain_and_insertion_order() {
+        let mut map = new();
+        for i in 0..32 { put(&mut map, Collision(i), i); }
+        assert_eq!(replace(&mut map, Collision(7), 40), Some(7));
+        for i in 0..25 { assert!(take(&mut map, &Collision(i)).is_some()); }
+        reserve(&mut map, 100);
+        put(&mut map, Collision(0), 44);
+        let mut position = first(&map);
+        for i in 25..32 {
+            assert_eq!(map.entry(position).key.0, i);
+            assert_eq!(get(&map, Collision(i)), Some(i));
+            position = following(&map, position);
+        }
+        assert_eq!(map.entry(position).value, 44);
+        assert!(!found(following(&map, position)));
+        assert!(require(&map, &Collision(1), "site").is_err());
+        clear(&mut map);
+        assert_eq!(length(&map), 0);
+        assert!(!found(first(&map)));
+    }
+
+    #[test]
+    fn set_reports_membership_changes() {
+        let mut set: Set<u32> = new();
+        assert!(include(&mut set, 1));
+        assert!(!include(&mut set, 1));
+        assert!(exclude(&mut set, 1));
+        assert!(!exclude(&mut set, 1));
+    }
+}

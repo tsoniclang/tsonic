@@ -96,7 +96,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           closure.ts            function values and calls of them (not written yet)
           compute.ts            arithmetic, comparisons and tests as an operation
           list.ts               operations of lists and slices
-          map.ts                operations of maps and sets (not written yet)
+          map.ts                operations of maps and sets
           parts.ts              taking a record, an array or a list apart (not written yet)
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
@@ -159,7 +159,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         wait.rs               what a native file can wait for (not written yet)
       collections/          lists, slices and maps
         list.rs               what a list needs beside Vec
-        map.rs                the map and the set in the order of their keys (not written yet)
+        map.rs                the map and the set in the order of their keys
         slice.rs              parts of a list
       numbers/              numbers and conversions
         number.rs             conversions, checked arithmetic, powers

@@ -39,7 +39,7 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     if (value === null) return null;
     const result = frame.name(row.result);
     if (row.arms.count === 0 || row.arms.count === program.types.memberCount(type)) {
-        const type = new Type("bool", null, null);
+        const type = new Type("bool", null, null, null);
         return new Assign(result, tree.expressions.add(new Literal(type, 0, row.arms.count === 0 ? 0 : 1)));
     }
     if (tagged(program, type)) {

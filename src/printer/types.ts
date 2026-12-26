@@ -23,8 +23,13 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     }
     out.text(type.name);
     if (inner === null) return;
-    const generic = type.name === "Vec" || type.name === "Option";
+    const generic = type.name === "tsonic_runtime::map::Map" || type.name === "tsonic_runtime::map::Set" || type.name === "Vec" || type.name === "Option";
     out.text(generic ? "<" : " ");
     printType(out, tree, tree.types.at(inner));
+    const second = type.second;
+    if (second !== null) {
+        out.text(", ");
+        printType(out, tree, tree.types.at(second));
+    }
     if (generic) out.text(">");
 }

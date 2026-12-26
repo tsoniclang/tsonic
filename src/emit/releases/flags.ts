@@ -31,7 +31,7 @@ export class Flags {
         for (let i = this.plan.begin(scope); i !== 0; i = this.plan.next(i - 1)) {
             const id = new Id<Flag>(i - 1);
             const name = this.names.at(id.position);
-            const type = new Type("bool", null, null);
+            const type = new Type("bool", null, null, null);
             out.append(tree.addStatement(new Declare(new Parameter(name, type))));
             out.append(this.set(tree, id, code.facts.flags.at(id).start));
         }
@@ -42,7 +42,7 @@ export class Flags {
     }
 
     set(tree: mut<Tree>, flag: FlagId, value: boolean): Id<Statement> {
-        const literal = tree.expressions.add(new Literal(new Type("bool", null, null), 0, value ? 1 : 0));
+        const literal = tree.expressions.add(new Literal(new Type("bool", null, null, null), 0, value ? 1 : 0));
         return tree.addStatement(new Assign(this.names.at(flag.position), literal));
     }
 
