@@ -40,7 +40,7 @@ export class Homes {
             let cycle = item === doc.root;
             const parts = path.split("::");
             for (let i: uint32 = 1; i < parts.count; i += 1) {
-                if (this.modules.has(ancestor) && modules.get(ancestor) === item) { cycle = true; }
+                if (this.modules.has(ancestor) && (modules.get(ancestor) ?? 0) === item) { cycle = true; }
                 ancestor += "::" + parts[i];
             }
             if (cycle) { continue; }
