@@ -563,7 +563,28 @@ representable, escaping keywords. Reject a public collision with CSHARP_EXPORT. 
 that need thread dispatch, include the public host type from part 5 in the
 same namespace and give its full name in the manifest.
 
-## 5. User build
+## 5. Public CLR signatures for 0.3.0
+
+P means the public form of a component. These rules govern the C# caller only. Reject the first incompatible child at its declaration with CSHARP_EXPORT. Part 06 covers the reverse direction at native calls.
+
+| Tsonic | CLR form and direction | Lifetime and cost |
+| --- | --- | --- |
+| Numbers, boolean, Index, unknown | CLR scalar or object, both ways | Copy bits or retain the object. Check the index bound. Constant time. |
+| Text, optional values | string, nullable P | Copy text by length. Use null only for absence. |
+| Arrays, lists, data records | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
+| Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
+| Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous layout-compatible data with no retention. Otherwise P[]. | Pin only for the call. Otherwise copy in order, keep storage through completion and write mutable elements back before release. |
+| Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
+| Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> in. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. CLR order is unspecified. Export an array when order matters. |
+| Sequence, AsyncSequence | IEnumerable<P>, IAsyncEnumerable<P> out only | Each step copies the item. Dispose or DisposeAsync closes the cursor once. Accept arrays instead of input cursors. |
+| Reference class | Sealed handle named for the source class, both ways | One handle per live identity. Borrow for a call or transfer the owner. IDisposable runs the same release as source scope exit. Constant time excluding cleanup. Use exported functions for operations. |
+| Error | System.Exception | Copy message text in either direction. |
+| Task | Task or Task<P> result | Keep imported loans through completion. Await before passing an input. A CLR ref requires proof of synchronous completion. |
+| Function, interface | Immediate delegate input or consuming single-method delegate input | Root through use. End the consumed target once. Return data instead of a callable. |
+| Shared, Weak, Atomic, Mutex | No copied representation | Export operations on an owning handle. A copy loses synchronization or identity. |
+| Position, RegExp, Match, bare null | No standalone representation | Export offsets, pattern text or matched data. Use a nullable value for absence. |
+
+## 6. User build
 
 The user references native npm library projects from their project.
 Read restored assets for external library metadata. The user is responsible
