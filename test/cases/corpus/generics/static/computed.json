@@ -407,7 +407,7 @@
             "export function run(): uint32 { return f<2147483648>(); }"
           ],
           "library": true,
-          "refused": [{"code":"CONST04","at":"f<2147483648>()","start":210,"end":225,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"const width = checked(N * 2);","start":117,"end":146},{"at":"N * 2","start":139,"end":144}]}]
+          "refused": [{"code":"CONST04","at":"f<2147483648>()","start":210,"end":225,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"width","start":159,"end":164},{"at":"const width = checked(N * 2);","start":117,"end":146},{"at":"N * 2","start":139,"end":144}]}]
         },
         {
           "name": "static-negative",

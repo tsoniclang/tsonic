@@ -34,8 +34,10 @@ export function checkPrerequisites(client, check, accepted) {
     });
 
     test("wrong domains and failed initializers are reported at the dependency that failed", () => {
+        const fitting = `${dim} type A = Dim<size>; type B = A; const size: int32 = 4; export function run(): void {}`;
+        accepted(check({ "entry.ts": fitting }));
         for (const [definition, code, at] of [
-            ["int32 = 4", "KIND03", "size>"],
+            ["int32 = -1", "CONST03", "size>"],
             ["boolean = true", "KIND03", "size>"],
             ["uint32 = true", "BODY02", "true"],
             ["uint32 = 1 / 0", "CONST04", "size:"],

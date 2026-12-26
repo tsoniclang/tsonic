@@ -4,7 +4,7 @@ import { UnaryOperator, unaryAwait, unaryLogicalNot, BinaryOperator, binaryAdd, 
     binaryShiftRight, binaryShiftRightUnsigned, binaryPower } from "../tokens/operation-roles.js";
 import { is, type uint32 } from "../../platform/core.js";
 import type { Children } from "../events/events.js";
-import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, FieldValue, Index, Member, RecordLiteral, Spread, Template, Unary,
+import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, FieldValue, Index, RecordLiteral, Spread, Template, Unary,
     type Expression } from "../nodes/expression.js";
 import { matches, ArrowHead, CallHead, openArray, openConstruct, openField, openIndex, openRecord, openSpread, openTemplate,
     type Operation } from "../grammar/precedence.js";
@@ -24,8 +24,6 @@ function arithmetic(operation: BinaryOperator): boolean {
         || operation.same(binaryBitXor)
         || operation.same(binaryShiftRightUnsigned) || operation.same(binaryPower);
 }
-
-export function member(parts: Children): Member { return new Member(parts.at(0), parts.at(1)); }
 
 export function fieldValue(parts: Children): FieldValue { return new FieldValue(parts.at(0), parts.at(1)); }
 

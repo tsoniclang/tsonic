@@ -76,7 +76,7 @@ export class Resolution {
             const end = syntax.subtreeEnd(start);
             for (let n = start.position; n < end; n += 1) {
                 const value = this.values.at(new Id<Node>(n));
-                if (is<LocalValue>(value) && value.site.position < start.position) this.inputs.require(value.site);
+                if (is<LocalValue>(value) && value.site.position < start.position) this.inputs.require(value.site, site);
             }
         }
     }

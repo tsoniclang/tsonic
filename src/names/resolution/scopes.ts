@@ -185,7 +185,8 @@ export class Bindings {
     wildcardOwner(site: NodeId): NodeId | null { return this.rows.inputs.wildcard(site); }
 
     staticBound(binder: NodeId): NodeId | null { return this.rows.inputs.staticBound(this.tree, binder); }
-    inputLocal(site: NodeId): boolean { return this.rows.inputs.local(site); }
+    inputLocal(site: NodeId): boolean { return this.rows.inputs.caller(site) !== null; }
+    inputCaller(site: NodeId): NodeId | null { return this.rows.inputs.caller(site); }
     hasInputCandidates(): boolean { return this.rows.inputs.hasCandidates(); }
     beforeExtent(end: uint32): uint32 | null { return this.rows.inputs.before(end); }
     computedExtent(site: NodeId): boolean { return this.rows.inputs.computed(site); }

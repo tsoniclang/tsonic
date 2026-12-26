@@ -298,9 +298,15 @@ export class Execution {
             const syntax = this.bindings.syntax();
             const site = this.place(headers, position);
             if (is<Escaped>(result)) {
+                let requests = createList<Span>();
                 const application = this.requests.application(position);
-                const selection = application === null ? null : application.site;
-                reports.report(failure(syntax, site, done.machine.trail(result.trail), result, selection));
+                let caller = this.bindings.inputCaller(this.requests.site(this.bindings, position));
+                while (caller !== null) {
+                    appendRow(requests, syntax.span(caller));
+                    caller = this.bindings.inputCaller(caller);
+                }
+                if (application !== null) appendRow(requests, application.site);
+                reports.report(failure(syntax, site, done.machine.trail(result.trail), result, requests));
             } else {
                 const blocked = is<Prohibited>(result) ? memberFailure(this.bindings, headers, site, done.machine, result)
                     ?? argumentFailure(this.requests, syntax, site, done.machine, result) : null;

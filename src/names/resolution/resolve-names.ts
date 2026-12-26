@@ -171,6 +171,7 @@ export class Resolver {
     private candidate(this: mut<Resolver>, owner: DeclarationId, site: NodeId, binder: NodeId | null): void {
         const syntax: borrow<Syntax> = this.syntax;
         const data = syntax.production(site);
+        if (is<Member>(data)) this.rows.inputs.expression(syntax, site);
         if (!is<Identifier>(data) || !data.role.same(typeNameRole) || this.rows.inputs.wildcard(site) !== null) return;
         if (binder !== null && boundCount(syntax, binder) !== 1) return;
         const written = pointed(syntax.spelling(site, data));
@@ -190,7 +191,6 @@ export class Resolver {
             if (is<ConstantValue>(value)) this.rows.inputs.add(site, value, binder);
         }
     }
-
     private extent(this: mut<Resolver>, owner: DeclarationId, site: NodeId): void {
         this.rows.inputs.markExtent(site);
         this.candidate(owner, site, null);

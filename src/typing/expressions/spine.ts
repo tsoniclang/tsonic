@@ -32,7 +32,7 @@ import { bound } from "../calls/effects.js";
 import { performed } from "../calls/externals.js";
 import { guardName } from "../branches/guards.js";
 import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
-    OpenCalculation, Projection, Read, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
+    OpenCalculation, Projection, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
 import { required } from "./computed.js";
 import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
@@ -473,14 +473,13 @@ function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, 
     }
 }
 
-// A field of an immutable local denotes one input in both a written type and a construction.
-function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, meaning: Meaning): uint32 {
-    if (!is<Projection>(meaning)) return node.position;
-    const base = rows.expressions.at(meaning.base).meaning;
-    if (!is<Read>(base)) return node.position;
-    const local = rows.locals.at(base.local);
-    if (local.mutable) return node.position;
-    return context.extents.insert(local.site.position, meaning.name + 1, node.position) ?? node.position;
+// Both spellings of a record projection have the same storage path.
+function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, id: ExpressionId): uint32 {
+    const field = rows.expressions.at(id).meaning;
+    if (!is<Projection>(field)) return node.position;
+    const path = rows.places.stable(id);
+    if (path === null) return node.position;
+    return context.extents.insert(path.position, 1, node.position) ?? node.position;
 }
 
 // A size is a request, without a run-time operand of the containing expression.
@@ -497,7 +496,7 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         if (id === null || rows.faulty()) return;
         const type = rows.expressions.at(id).type;
         const meaning = rows.expressions.at(id).meaning;
-        const site = inputSite(context, rows, node, meaning);
+        const site = inputSite(context, rows, node, id);
         if (!is<Required>(meaning)) rows.expression(node, type, new Required(first, id, false));
         const term = context.headers.editTypes().computation(context.declaration, site, type);
         context.extents.insert(node.position, 0, term.position);

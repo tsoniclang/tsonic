@@ -215,6 +215,8 @@ An array extent and a static argument ask [evaluation](07-evaluation.md#values-r
 
 A static use never supplies an expected type to the initializer of a named constant. A local keeps the identity of its initializer on the root of its storage. A move ends it. Join by agreement on every incoming path, including loop entries. The check is on the name used at the static place, including inside an arrow. A constant initialized before the move keeps its own value. A missing value after a move gives LOCAL01 related to the declaration. It rules out that interpretation alone. Body annotations, constructor heads, calls and patterns use the same environment.
 
+At the instance limit, report the call that needs the next instance and the chain of calls that requested it, from the outermost to that call. Reuse the request links from instance selection.
+
 For an open calculation use the defining site and the required domain. A reference to a named constant has the identity of the declaration. A direct expression in a construction has the identity of that expression. Projecting a field retains its path. A use of the same parameter without a conversion keeps that parameter. An open conversion has to wait for the value. Do no algebra, comparison of expression trees or inversion during inference. Distinct opaque terms do not unify. `Index<size>` works on `T[size]` with the same term.
 
 The term is local to the declaring body. Nested arrows can use it within that body. Check the completed result including inferred arrows, aggregates and their components at the boundary of the declaring body. Refuse a term that would escape, naming the declaration and the escaping use. A written field or signature has no access to that local.

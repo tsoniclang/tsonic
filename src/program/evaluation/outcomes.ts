@@ -14,8 +14,8 @@ import { Account, resourceFrames, resourceSteps, type Shortage } from "../../eva
 import { Machine } from "../../evaluate/state/machine.js";
 import { Escaped, Prohibited, Refused, type Trail } from "../../evaluate/state/outcome.js";
 import type { TrailId } from "../../evaluate/state/value.js";
-import { is, move, type mut } from "../../platform/core.js";
-import { appendRow, createList } from "../../platform/list.js";
+import { is, move, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { requestWidth } from "../../platform/input.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { EvaluationLimits } from "../../source/limits.js";
@@ -41,15 +41,25 @@ function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null
     return Charge.evaluation(syntax.span(trail.at(0).node), requests, trail.count());
 }
 
-export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null, selection: Span | null): Finding {
-    const count = selection === null ? trail.count() - 1 : trail.count();
-    const first = selection === null ? syntax.span(trail.at(count).node) : site;
+export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null, requests: List<Span> | null): Finding {
+    const depth: uint32 = requests === null ? 0 : rowCount(requests);
+    const count = depth === 0 ? trail.count() - 1 : trail.count();
+    let first = depth === 0 ? syntax.span(trail.at(count).node) : site;
+    let primary = site;
     let rest = createList<Span>();
+    if (requests !== null && depth !== 0) {
+        primary = rowAt(requests, depth - 1);
+        if (depth > 1) {
+            first = rowAt(requests, depth - 2);
+            for (let i = depth - 2; i > 0; i -= 1) appendRow(rest, rowAt(requests, i - 1));
+            appendRow(rest, site);
+        }
+    }
     for (let i = count; i > 0; i -= 1) {
         const span = syntax.span(trail.at(i - 1).node);
         if (!span.key().language()) appendRow(rest, span);
     }
-    if (is<Escaped>(result)) return Finding.fault(selection ?? site, first, move(rest), result.fault.label, result.text);
+    if (is<Escaped>(result)) return Finding.fault(primary, first, move(rest), result.fault.label, result.text);
     const refused = result !== null && result.made ? issueCODE03 : issueCONST03;
     return Finding.traced(result === null ? issueCONST02 : refused, site, first, move(rest));
 }

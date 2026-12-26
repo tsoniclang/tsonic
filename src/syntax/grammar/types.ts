@@ -1,4 +1,4 @@
-import { NameRole, typeNameRole, typeHeadName, Primitive, primitiveSelfType, primitiveVoidType,
+import { NameRole, valueNameRole, typeNameRole, typeHeadName, Primitive, primitiveSelfType, primitiveVoidType,
     primitiveBooleanType, primitiveStringType, primitiveNeverType, primitiveNullType, primitiveUndefinedType,
     StaticAtom, openExtent, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "../tokens/leaves.js";
 import { signatureParameter, sequenceEntries, sequenceEntry, sequenceTypeParameters, sequenceRecord, sequenceRecordField } from "../tokens/declaration-roles.js";
@@ -8,14 +8,14 @@ import { FunctionType } from "../nodes/type-syntax.js";
 import { issueSYN03, issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeParameter, chargeType } from "../../diagnostics/dimensions.js";
 import { type Expectation, type TypeProduction } from "../../platform/vocabulary.js";
-import { tokenAmp, tokenArrow, tokenAssign, tokenBooleanType, tokenColon, tokenComma, tokenGreater, tokenInteger,
+import { tokenAmp, tokenArrow, tokenAssign, tokenBooleanType, tokenColon, tokenComma, tokenDot, tokenGreater, tokenInteger,
     tokenLBrace, tokenLBracket, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
     tokenVoid, tokenWord } from "../tokens/terminals.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { Children, type Completions } from "../events/events.js";
-import { binding, failure, unsupported, keyword, memberBinding, readPointedName, reserved, word } from "./grammar.js";
+import { binding, failure, unsupported, keyword, memberBinding, readPointedName, selection, reserved, word } from "./grammar.js";
 import type { Scanner } from "../tokens/scan.js";
 
 export function builtin(scanner: Scanner): Primitive | null {
@@ -323,7 +323,28 @@ class TypeParser {
     }
 
     argument(this: mut<TypeParser>, depth: uint32): boolean {
+        // A single qualifier can still denote a type. A longer path is a succession of value selections.
+        if (this.scanner.kind().same(tokenWord)) {
+            const saved = this.scanner.bookmark();
+            const path = this.scanner.preview() && this.scanner.kind().same(tokenDot) && this.scanner.preview()
+                && word(this.scanner.kind()) && this.scanner.preview() && this.scanner.kind().same(tokenDot);
+            this.scanner.restore(saved);
+            if (path) return this.path(depth);
+        }
         return this.alternatives(depth, scanner => argumentForm(scanner));
+    }
+
+    private path(this: mut<TypeParser>, depth: uint32): boolean {
+        if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+        this.events.text(valueNameRole, this.scanner.span(), this.scanner.decodedName());
+        if (!this.next()) return false;
+        let level = depth;
+        while (this.scanner.kind().same(tokenDot)) {
+            level += 1;
+            if (!this.reports.checkDepth(chargeType, level, this.scanner.span())
+                || !selection(this.scanner, this.events, this.reports)) return false;
+        }
+        return true;
     }
 
     private alternatives(this: mut<TypeParser>, depth: uint32, read: AtomReader): boolean {

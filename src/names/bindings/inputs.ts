@@ -193,13 +193,13 @@ export class Inputs {
 
     add(this: mut<Inputs>, site: NodeId, source: InputSource, binder: NodeId | null): void {
         if (binder !== null) this.formals.insert(site.position, 0, binder.position);
-        if (is<LocalValue>(source)) this.require(source.site);
+        if (is<LocalValue>(source)) this.require(source.site, site);
         this.candidates.insert(site.position, 0, rowCount(this.sources));
         appendRow(this.sources, source);
     }
 
-    require(this: mut<Inputs>, local: NodeId): void {
-        if (this.locals.insert(local.position, 0, 0) === null) this.required.append(local);
+    require(this: mut<Inputs>, local: NodeId, from: NodeId): void {
+        if (this.locals.insert(local.position, 0, from.position) === null) this.required.append(local);
     }
 
     expression(this: mut<Inputs>, syntax: Syntax, site: NodeId): void {
@@ -215,7 +215,10 @@ export class Inputs {
     extent(site: NodeId): boolean { return this.extents.lookup(site.position, 0) !== null; }
     pending(site: NodeId): boolean { return this.formals.lookup(site.position, 0) !== null; }
 
-    local(site: NodeId): boolean { return this.locals.lookup(site.position, 0) !== null; }
+    caller(site: NodeId): NodeId | null {
+        const from = this.locals.lookup(site.position, 0);
+        return from === null ? null : new Id<Node>(from);
+    }
 
     hasCandidates(): boolean {
         return this.candidates.count() !== 0;

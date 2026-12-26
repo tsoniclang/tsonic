@@ -187,6 +187,20 @@ export class Demand {
         return this.enter(key, site, place, true, reports);
     }
 
+    // Only a refused application needs a materialized path of requests.
+    private exhausted(place: Span, reports: mut<Reports>): void {
+        let inner = createList<Span>();
+        let position = this.asker;
+        while (position !== null) {
+            const edge = this.followed.requests.at(new Id<InstanceKey>(position));
+            appendRow(inner, edge.place);
+            position = edge.asker;
+        }
+        let requests = createList<Span>();
+        for (let i = rowCount(inner); i > 0; i -= 1) appendRow(requests, rowAt(inner, i - 1));
+        reports.instanceLimit(place, requests);
+    }
+
     // An application of the evaluation. The program checks it and does not have it.
     review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void { this.enter(key, site, site, false, reports); }
 
@@ -194,7 +208,10 @@ export class Demand {
         const previous = this.followed.keys.lookup(key);
         if (previous !== null) return previous;
         // A private definition can still request an unbounded family of applications.
-        if (charge && !this.symbolic && !reports.admitInstance(site)) return null;
+        if (charge && !this.symbolic && !reports.takeInstance()) {
+            this.exhausted(place, reports);
+            return null;
+        }
         this.followed.requests.append(new Reason(site, place, this.asker));
         return this.followed.keys.intern(key);
     }

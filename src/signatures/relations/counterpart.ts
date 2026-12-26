@@ -218,7 +218,9 @@ export class Comparison {
             return is<ConstructorType>(right) && left.arity === right.arity && this.declaration(sides, left.declaration, right.declaration);
         }
         if (is<StaticCalculation>(left)) {
-            return is<StaticCalculation>(right) && left.site === right.site && left.domain.same(right.domain);
+            if (!is<StaticCalculation>(right) || !left.domain.same(right.domain)) return false;
+            if (left.parameter === null) return right.parameter === null && left.site === right.site;
+            return right.parameter !== null && left.slot === right.slot && this.declaration(sides, left.declaration, right.declaration);
         }
         if (is<StaticValue>(left)) {
             return is<StaticValue>(right) && left.domain.same(right.domain) && left.bits.low === right.bits.low
