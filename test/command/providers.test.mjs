@@ -458,3 +458,40 @@ public static class point {
     assert.doesNotMatch(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"), /\.@holds/);
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
 });
+
+test("recursive fixed initializers own lists and lend stable constant cells", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "nested fixed "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"), `
+type Row = int32[];
+type Rows = Row[1];
+type V = Row | null;
+const t: Rows = [[1]];
+function make(): Rows { return [[2]]; }
+function sparse(): V[3] {
+    let values = new V[3]();
+    values[1] = [7];
+    return move(values);
+}
+function fresh(): Rows { return comptime(make()); }
+function first(a: Rows): int32 { return a[0][0]; }
+function read(i: uint32): int32 { return t[i][0]; }
+export function main(): void {
+    let x = fresh();
+    x[0].add(3);
+    const y = fresh();
+    if (x[0].count !== 2 || first(y) !== 2 || y[0].count !== 1) throw new Error("fresh");
+    if (read(0) !== 1 || first(comptime(make())) !== 2) throw new Error("read");
+    const empty = new Row[0]();
+    const maybe = new V[1]();
+    const changed = comptime(sparse());
+    const middle: borrow<V> = changed[1];
+    if (changed[0] !== null || middle === null || middle[0] !== 7 || changed[2] !== null) throw new Error("sparse");
+    for (const item of empty) throw new Error("unexpected item");
+    if (maybe[0] !== null) throw new Error("zero");
+}
+`);
+    invoke(cwd,"build",0);
+    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
+});

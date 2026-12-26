@@ -593,3 +593,6 @@ Lena measured 820 identical output files with Node and NativeAOT on Linux x64
 Native field validation uses one SDK reader per command with reached fields.
 The regression covers a missing public member, width mismatch, C# alias and
 private containment omitted in both source binding and generated adapters.
+
+Build 71 passed the Release probe for fixed arrays of lists, module reads,
+fresh and lent comptime values, empty arrays, null and sparse replacements.

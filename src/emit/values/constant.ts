@@ -7,7 +7,7 @@ import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
-import { kindRegExp, kindArray, kindList, kindString } from "@types/domains/domains";
+import { kindArray, kindList, kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { ownStruct } from "../../layout/class.js";
@@ -87,7 +87,7 @@ export function zeroArray(shapes: Shapes, id: TypeId): Aggregate | null {
     const program: borrow<Program> = shapes.program;
     const type = sequenceType(shapes, id);
     const size = program.types.size(program.types.extent(id));
-    if (type === null || type.policy !== null || size === null) return null;
+    if (type === null || size === null) return null;
     let result = new Aggregate(type);
     result.extent = size;
     const inner = program.types.argument(id, 0);
@@ -103,8 +103,9 @@ export function zeroArray(shapes: Shapes, id: TypeId): Aggregate | null {
 function array(shapes: Shapes, row: AggregateConstant | FilledConstant): Aggregate | null {
     const program: borrow<Program> = shapes.program;
     const type = sequenceType(shapes, row.type);
-    const pattern = program.types.kind(program.types.argument(row.type, 0)).same(kindRegExp);
-    if (type === null || type.policy !== null && !pattern && (is<FilledConstant>(row) || row.components.count !== 0)) return null;
+    if (type === null) return null;
+    // Initial transfers a fresh claim, ending any displaced default. Only
+    // nested zero arrays need a seed. Null is the zero tag of every union.
     let result = is<FilledConstant>(row) ? zeroArray(shapes, row.type) : new Aggregate(type);
     if (result === null) return null;
     if (is<AggregateConstant>(row)) result.extent = row.components.count;

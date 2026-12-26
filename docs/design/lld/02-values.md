@@ -61,6 +61,11 @@ binding's pending action.
 ## 2. Owners and managed roots
 
 A taken aggregate constant constructs fresh objects for each component.
+Fixed arrays and lists use the same recursive initializer for each child,
+including cells with a release policy. Start empty arrays without a seed.
+The zero tag denotes null. For a nested zero array, fill with independent
+copies of its seed and end the seed once. A sparse replacement ends the
+displaced value and installs the new claim without copying it.
 A lent constant can supply a result that outlives the call. Collect its id
 from the lowered references after method emission, deduplicate with module
 constants and give it one permanent native cell. Handle a closed union by
