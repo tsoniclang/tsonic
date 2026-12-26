@@ -68,7 +68,9 @@ for each mode. A passing default run alone cannot establish full coverage.
 - **An ended task** goes on at once ([part 5](05-tasks-and-threads.md#4-await)), as on Mojo. Exact traces for immediate close go in Rust programs. A shared case always has one expected result on every target.
 - **No lost block.** `support/heap.rs` compares live blocks and bytes before and after each call, including
   release of the result or failure. It checks allocation size and alignment
-  on deallocation. The client initializes standard output, the current
+  on deallocation with a header in ordinary builds. Under Miri the same
+  counters apply but System gets the exact payload and layout, so Miri
+  checks allocation boundaries, alignment and provenance directly. The client initializes standard output, the current
   thread handle and emitted lazy statics outside the count. The file
   metadata lists these statics directly from the output tree. The cost
   client uses the ordinary allocator.
