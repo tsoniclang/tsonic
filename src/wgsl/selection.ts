@@ -1,3 +1,4 @@
+import type { Body } from "../core/bodies/body.js";
 import { concat, decimal } from "./tree.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import { type origins, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -55,6 +56,7 @@ function include(target: mut<Tree>, source: Tree): void {
 }
 
 export class Module {
+    private decoded: Uint32Vector;
     private visited: Uint32Vector;
     private linked: Uint32Vector;
     private bodies: BodyList;
@@ -67,6 +69,7 @@ export class Module {
     tree: Tree;
 
     constructor(program: Program, profile: Profile) {
+        this.decoded = zeros(1);
         this.visited = zeros(rowCount(program.kernels.devices));
         this.linked = zeros(program.rows.externals.count());
         this.bodies = new BodyList(program);
@@ -87,7 +90,7 @@ export class Module {
         const device = rowAt(program.kernels.devices, index);
         const code = this.bodies.code(program, device.body);
         let routine = new Routine(index, request.launch, answers, request.profile);
-        if (!routine.lower(code, this.types, this.variant.sites)) {
+        if (!routine.lower(code, this.types, this.variant.sites, program)) {
             const error = routine.tree.failure;
             return error === null ? limitation("Device signature or local has no shader type") : error;
         }
@@ -112,11 +115,35 @@ export class Module {
         return null;
     }
 
-    private arguments(this: mut<Module>, launch: KernelLaunch): string | null {
-        const device = rowAt(this.types.program.kernels.devices, launch.entry);
-        const code = this.bodies.code(this.types.program, device.body);
-        if (code.body.inputs.count > 1 || code.body.captures.count !== rowCount(launch.captures)) return null;
-        let args = code.body.inputs.count === 0 ? "" : "position";
+    private environment(this: mut<Module>, launch: KernelLaunch, fixed: uint32, entry: boolean, program: Program): string | null {
+        const fn = rowAt(program.kernels.functions, fixed);
+        const body: borrow<Body> = this.bodies.code(program, fn.body).body;
+        let args = entry && body.inputs.count !== 0 ? "position" : "";
+        if (entry && body.inputs.count > 1) return null;
+        for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+            const slot = body.rows.pool.at(body.captures, i);
+            const nested = program.kernels.fixed(fn.bindings, slot);
+            let value = "";
+            if (nested !== null) {
+                const child = this.environment(launch, nested, false, program);
+                if (child === null) return null;
+                value = child;
+            } else {
+                const next = this.decoded.at(0);
+                if (next >= rowCount(launch.captures)) return null;
+                const capture = rowAt(launch.captures, next);
+                if (capture.fixed !== fixed || capture.position !== i) return null;
+                const member = rowAt(this.captures, next);
+                value = concat(concat("decode", decimal(member.layout)), concat("(", concat(decimal(member.offset), "u)")));
+                this.decoded.replace(0, next + 1);
+            }
+            args = concat(args, concat(args === "" ? "" : ", ", value));
+        }
+        return entry ? args : concat(concat("Env", decimal(fixed)), concat("(", concat(args, ")")));
+    }
+
+    private arguments(this: mut<Module>, launch: KernelLaunch, program: Program): string | null {
+
         let size: uint32 = 0;
         for (let i: uint32 = 0; i < rowCount(launch.captures); i += 1) {
             const capture = rowAt(launch.captures, i);
@@ -127,14 +154,14 @@ export class Module {
             if (offset === null || row.size > 0xffff_ffff - offset) return null;
             size = offset + row.size;
             appendRow(this.captures, new Member(id, offset));
-            args = concat(args, concat((args === "" ? "" : ", "), concat(concat(concat(concat("decode", decimal(id)), "("), decimal(offset)), "u)")));
         }
         const bytes = aligned(size, 4);
         if (bytes === null) return null;
         const profile: borrow<Profile> = this.types.profile;
         appendRow(this.bindings, new Binding(profile.group, profile.first, "captures", bytes === 0 ? 4 : bytes, false));
         appendRow(this.bindings, new Binding(profile.group, profile.first + 1, "faults", 16, true));
-        return args;
+        const args = this.environment(launch, launch.kernel, true, program);
+        return this.decoded.at(0) === rowCount(launch.captures) ? args : null;
     }
 
     lower(this: mut<Module>, request: Request, answers: Uint32Vector): Restriction | null {
@@ -156,7 +183,7 @@ export class Module {
         }
         const failed = this.visit(request, answers, launch.entry);
         if (failed !== null) return failed;
-        const args = this.arguments(launch);
+        const args = this.arguments(launch, request.program);
         if (args === null) return limitation("No representation for the entry environment");
         for (let i: uint32 = 0; i < rowCount(profile.bindings); i += 1) appendRow(this.bindings, rowAt(profile.bindings, i));
         this.tree.line(null, profile.prelude);

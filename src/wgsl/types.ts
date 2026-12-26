@@ -1,9 +1,13 @@
+import { BodyList } from "../program/rows/body-list.js";
+import type { Body } from "../core/bodies/body.js";
+import type { SlotId } from "../core/storage/slot.js";
+import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import { concat, decimal } from "./tree.js";
 import type { Field } from "../core/storage/layout.js";
 import { type borrow, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import type { Program } from "../program/rows/program.js";
-import { kindArray, kindUnion, kindAbsence } from "../types/domains/domains.js";
+import { kindVoid, kindArray, kindUnion, kindAbsence } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { Layouts } from "./layout.js";
 import { bits, narrow, scalar } from "./numbers.js";
@@ -14,12 +18,42 @@ export class Types {
     readonly program: borrow<Program, program>;
     readonly profile: borrow<Profile, profile>;
     layouts: Layouts;
+    environments: Uint32Vector;
+    bodies: BodyList;
     declarations: Tree;
     constructor(program: Program, profile: Profile) {
         this.program = program;
         this.profile = profile;
+        this.environments = zeros(rowCount(program.kernels.functions));
+        this.bodies = new BodyList(program);
         this.layouts = new Layouts();
         this.declarations = new Tree(profile.budget);
+    }
+
+    slot(this: mut<Types>, instance: uint32, id: SlotId, type: TypeId, program: Program): string | null {
+        const fixed = rowAt(this.program.kernels.devices, instance).values.lookup(id.position, 0);
+        return fixed === null ? this.register(type) : this.environment(fixed, program);
+    }
+
+    private environment(this: mut<Types>, fixed: uint32, program: Program): string | null {
+        const name = concat("Env", decimal(fixed));
+        if (this.environments.at(fixed) === 2) return name;
+        if (this.environments.at(fixed) === 1) return null;
+        this.environments.replace(fixed, 1);
+        const fn = rowAt(program.kernels.functions, fixed);
+        const body: borrow<Body> = this.bodies.code(program, fn.body).body;
+        let fields = "";
+        for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+            const slot = body.rows.pool.at(body.captures, i);
+            const nested = program.kernels.fixed(fn.bindings, slot);
+            const type = nested === null ? this.register(body.rows.slots.at(slot).type) : this.environment(nested, program);
+            if (type === null) return null;
+            fields = concat(fields, concat(concat(concat("f", decimal(i)), ":"), concat(type, ",")));
+        }
+        if (fields === "") fields = "empty:u32,";
+        this.declarations.line(null, concat(concat("struct ", name), concat(" { ", concat(fields, " }"))));
+        this.environments.replace(fixed, 2);
+        return name;
     }
 
     name(type: TypeId): string | null {
@@ -40,6 +74,7 @@ export class Types {
     }
 
     register(this: mut<Types>, type: TypeId): string | null {
+        if (this.program.types.kind(type).same(kindVoid)) return "";
         const first = rowCount(this.layouts.rows);
         if (this.layouts.layout(this.program, type) === null) return null;
         for (let i = first; i < rowCount(this.layouts.rows); i += 1) {

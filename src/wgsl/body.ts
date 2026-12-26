@@ -1,11 +1,13 @@
+import type { Program } from "../program/rows/program.js";
+import { BodyList } from "../program/rows/body-list.js";
 import type { Body } from "../core/bodies/body.js";
 import { concat, decimal } from "./tree.js";
 import { Id } from "../base/identity/id.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import type { Verified } from "../core/bodies/verified.js";
-import { ArrayBuild, ArrayFill, Begin, Complete, Widen } from "../core/operations/build.js";
-import { Call, externalOfTarget } from "../core/operations/call.js";
+import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, Widen } from "../core/operations/build.js";
+import { Call, externalOfTarget, ValueTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Unary } from "../core/operations/compute.js";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope } from "../core/operations/control.js";
 import type { Operation, OperationId } from "../core/operations/operation.js";
@@ -46,14 +48,14 @@ export class Routine {
         this.loops = new Uint32Vector(budget);
     }
 
-    lower(this: mut<Routine>, code: Verified, types: mut<Types>, faults: mut<Faults>): boolean {
+    lower(this: mut<Routine>, code: Verified, types: mut<Types>, faults: mut<Faults>, program: Program): boolean {
         const body: borrow<Body> = code.body;
         const rows: borrow<BodyRows> = body.rows;
 
         let parameters = "";
         for (let i: uint32 = 0; i < body.inputs.count + body.captures.count; i += 1) {
             const slot = i < body.inputs.count ? rows.pool.at(body.inputs, i) : rows.pool.at(body.captures, i - body.inputs.count);
-            const name = types.register(rows.slots.at(slot).type);
+            const name = types.slot(this.instance, slot, rows.slots.at(slot).type, program);
             if (name === null) return false;
             parameters = concat(parameters, concat((i === 0 ? "" : ", "), concat(concat(concat("a", decimal(slot.position)), ": "), name)));
         }
@@ -64,7 +66,7 @@ export class Routine {
         this.tree.line(null, concat(concat(concat(concat(concat(concat("fn device", decimal(this.instance)), "("), parameters), ")"), suffix), " {"));
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
             const slot = rows.slots.at(new Id<Slot>(i));
-            const name = types.register(slot.type);
+            const name = types.slot(this.instance, new Id<Slot>(i), slot.type, program);
             if (name === null || name === "" || (name === "f32" && !this.profile.exactFloat)) return false;
             this.tree.line(null, concat(concat(concat(concat("var v", decimal(i)), ": "), name), ";"));
         }
@@ -150,6 +152,21 @@ export class Routine {
     }
 
     private transfer(this: mut<Routine>, at: Location, op: Operation, values: mut<Values>, types: Types): boolean {
+        if (is<ClosureBuild>(op)) {
+            const device = rowAt(types.program.kernels.devices, this.instance);
+            const fixed = device.functions.lookup(at.operation, 0);
+            if (fixed === null) return false;
+            let args = "";
+            for (let i: uint32 = 0; i < op.captures.count; i += 1) {
+                const capture = values.rows.captures.at(values.rows.pool.at(op.captures, i));
+                const value = values.taken(capture.value);
+                if (value === null) return false;
+                args = concat(args, concat(i === 0 ? "" : ", ", value));
+            }
+            const name = concat("Env", decimal(fixed));
+            this.tree.assign(at, concat("v", decimal(op.result.position)), new Expression(name, concat(name, concat("(", concat(args, ")")))));
+            return true;
+        }
         if (is<Complete>(op) || is<Unpin>(op)) return true;
         if (is<Write>(op) || is<Copy>(op) || is<Move>(op) || is<Borrow>(op) || is<Pin>(op)) {
             const place = is<Write>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place :
@@ -304,6 +321,19 @@ export class Routine {
             const value = values.taken(values.rows.taken.at(values.rows.pool.at(call.inputs, i)));
             if (value === null) return false;
             args = concat(args, concat((i === 0 ? "" : ", "), value));
+        }
+        const target = call.target;
+        if (external === null && is<ValueTarget>(target)) {
+            const fixed = device.functions.lookup(id.position, 0);
+            if (fixed === null) return false;
+            const fn = rowAt(values.program.kernels.functions, fixed);
+            const bodies = new BodyList(values.program);
+            const count = bodies.code(values.program, fn.body).body.captures.count;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const env = values.taken(target.callee);
+                if (env === null) return false;
+                args = concat(args, concat(args === "" ? "" : ", ", concat(env, concat(".f", decimal(i)))));
+            }
         }
         if (site) args = concat(args, concat((args === "" ? "" : ", "), concat(decimal(faults.register(at, "native")), "u")));
         this.tree.line(at, concat(concat(concat(concat(prefix, callee), "("), args), ");"));
