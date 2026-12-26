@@ -105,8 +105,9 @@ export class Reach {
             const row = program.rows.constants.at(next);
             if (is<CallableConstant>(row)) {
                 const target = row.target;
-                if (is<Id<InstanceKey>>(target)) this.instance(program, from, target);
-                else this.external(target, origin);
+                if (is<Id<InstanceKey>>(target)) {
+                    if (!program.kernels.deviceOnly(target.position)) this.instance(program, from, target);
+                } else this.external(target, origin);
             } else if (is<AggregateConstant>(row)) {
                 const components = row.components;
                 for (let position = components.count; position > 0; position -= 1) open.append(program.rows.pool.at(components, position - 1));
@@ -200,8 +201,10 @@ export class Reach {
     // The function is written where it is built. It releases what it owns.
     private closure(this: mut<Reach>, program: Program, rows: BodyRows, from: ModuleId, build: ClosureBuild): void {
         const body = program.rows.instances.count() + build.body.position;
-        this.bodies.append(body);
-        this.homes.append(from);
+        if (!program.kernels.deviceOnly(body)) {
+            this.bodies.append(body);
+            this.homes.append(from);
+        }
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
             const value = rows.captures.at(rows.pool.at(build.captures, position)).value;
             const slot = rows.slots.at(value);

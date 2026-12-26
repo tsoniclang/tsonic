@@ -4,7 +4,6 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Graph } from "../../base/order/graph.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Fillers } from "../../core/bodies/fillers.js";
-
 import { Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { ExternalKey, InstanceKey } from "../../core/storage/key.js";
@@ -20,7 +19,7 @@ import { kindCallable } from "../../types/domains/domains.js";
 import { BodyList } from "../rows/body-list.js";
 import { KernelInstance, KernelLaunch, Kernels } from "../rows/kernels.js";
 import type { Program } from "../rows/program.js";
-import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource } from "./functions.js";
+import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource, separateHosts } from "./functions.js";
 
 function kernelInputs(program: Program): PairIndex {
     let inputs = new PairIndex();
@@ -312,5 +311,6 @@ export function prepareKernels(program: Program, bindings: Bindings, reports: mu
     if (!demands.run(program, bodies, native, kernels, bindings, reports)) return null;
     let selection = new Selection();
     if (!selection.run(program, bodies, bindings, demands, native, kernels, reports)) return null;
+    if (rowCount(kernels.functions) !== 0) separateHosts(program, bodies, native, kernels);
     return move(kernels);
 }

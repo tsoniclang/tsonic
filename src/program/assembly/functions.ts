@@ -1,16 +1,19 @@
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
+import { zeros } from "../../base/identity/uint32-vector.js";
+import { Graph } from "../../base/order/graph.js";
+import { Inputs } from "../../core/bodies/inputs.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { behind, type Fillers } from "../../core/bodies/fillers.js";
+import { behind, filled, type Fillers } from "../../core/bodies/fillers.js";
 import { ClosureBuild, Widen } from "../../core/operations/build.js";
-import { bodyOfTarget, type Call } from "../../core/operations/call.js";
+import { bodyOfTarget, Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { CallableConstant } from "../../core/storage/constant.js";
-import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
-import { type Slot, type SlotId } from "../../core/storage/slot.js";
+import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { issueKERNEL03 } from "../../diagnostics/codes.js";
 import { chargePublication, chargeSpecialization } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -19,8 +22,10 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, rowAt, rowCount } from "../../platform/list.js";
 import { kindCallable } from "../../types/domains/domains.js";
-import type { BodyList } from "../rows/body-list.js";
+import { type BodyList, SlotSpace } from "../rows/body-list.js";
 import { FixedFunction, KernelBinding, KernelCapture, type KernelLaunch, type Kernels } from "../rows/kernels.js";
+import type { Entry } from "../rows/boundary.js";
+import { Operands } from "../rows/operands.js";
 import type { Program } from "../rows/program.js";
 
 export function calleeBody(bodies: BodyList, call: Call): uint32 | null {
@@ -163,4 +168,97 @@ export function collectCaptures(program: Program, bodies: BodyList, bindings: Bi
         else if (!collectCaptures(program, bodies, bindings, kernels, inner, launch, depth + 1, reports)) return false;
     }
     return true;
+}
+
+// Host uses flow backwards through function values. Formals of a forwarding function can have both ordinary
+// and kernel uses. A launch alone creates no edge to a function's host code. Its values still have host lifetimes.
+function use(program: Program, rows: BodyRows, space: SlotSpace, edges: mut<Graph>, owner: uint32,
+    consumer: uint32, value: Taken): void {
+    if (is<Id<Slot>>(value)) {
+        if (program.types.kind(rows.slots.at(value).type).same(kindCallable)) edges.connect(consumer, space.at(owner, value));
+        return;
+    }
+    const constant = program.rows.constants.at(value);
+    if (!is<CallableConstant>(constant)) return;
+    const target = constant.target;
+    if (is<Id<InstanceKey>>(target)) edges.connect(consumer, space.count + target.position);
+}
+
+function hostCall(program: Program, bodies: BodyList, rows: BodyRows, space: SlotSpace, native: PairIndex, kernels: Kernels,
+    edges: mut<Graph>, owner: uint32, call: Call): void {
+    const caller = space.count + owner;
+    const body = calleeBody(bodies, call);
+    const external = externalOfTarget(call.target);
+    const target = call.target;
+    if (body !== null) edges.connect(caller, space.count + body);
+    if (is<ValueTarget>(target)) use(program, rows, space, edges, owner, caller, target.callee);
+    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+        if (external !== null && native.lookup(external.position, i) !== null) continue;
+        const consumer = body !== null && kernels.kernelInput(body, i) ? space.listed(program, bodies, body, false, i) : caller;
+        use(program, rows, space, edges, owner, consumer, argument(rows, call, i));
+    }
+}
+
+function hostUses(program: Program, bodies: BodyList, space: SlotSpace, native: PairIndex, kernels: Kernels,
+    edges: mut<Graph>, owner: uint32): void {
+    const code = bodies.code(program, owner);
+    const rows: borrow<BodyRows> = code.body.rows;
+    const caller = space.count + owner;
+    edges.connect(caller, space.result(program, bodies, owner));
+    let inputs = new Inputs();
+    let operands = new Operands();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = rows.operations.at(id).operation;
+        if (is<Call>(op)) {
+            hostCall(program, bodies, rows, space, native, kernels, edges, owner, op);
+            continue;
+        }
+        if (is<ClosureBuild>(op)) {
+            const body = bodies.closure(op.body);
+            edges.connect(space.at(owner, op.result), space.count + body);
+            for (let i: uint32 = 0; i < op.captures.count; i += 1) {
+                const value = rows.captures.at(rows.pool.at(op.captures, i)).value;
+                use(program, rows, space, edges, owner, space.listed(program, bodies, body, true, i), value);
+            }
+            continue;
+        }
+        const result = filled(rows, op);
+        const consumer = result !== null && program.types.kind(rows.slots.at(result).type).same(kindCallable)
+            ? space.at(owner, result) : caller;
+        inputs.read(rows, op);
+        for (let i: uint32 = 0; i < inputs.count(); i += 1) use(program, rows, space, edges, owner, consumer, inputs.at(i).slot);
+        operands.read(rows, op);
+        for (let i: uint32 = 0; i < operands.values.count(); i += 1) use(program, rows, space, edges, owner, consumer, operands.values.at(i));
+        for (let i: uint32 = 0; i < operands.globals.count(); i += 1) {
+            const value = program.rows.moduleConstants.at(operands.globals.at(i)).value;
+            use(program, rows, space, edges, owner, consumer, value);
+        }
+    }
+}
+
+// Only a function selected for a device can lose its host body. Ordinary declarations and interface dispatch remain roots.
+export function separateHosts(program: Program, bodies: BodyList, native: PairIndex, kernels: mut<Kernels>): void {
+    const space = new SlotSpace(program, bodies);
+    let edges = new Graph(space.count + bodies.count);
+    let marks = zeros(space.count + bodies.count);
+    let candidates = new PairIndex();
+    for (let i: uint32 = 0; i < rowCount(kernels.devices); i += 1) candidates.insert(rowAt(kernels.devices, i).body, 0, 0);
+    for (let i: uint32 = 0; i < rowCount(kernels.functions); i += 1) candidates.insert(rowAt(kernels.functions, i).body, 0, 0);
+    for (let body: uint32 = 0; body < bodies.count; body += 1) {
+        if (candidates.lookup(body, 0) === null) marks.replace(space.count + body, 1);
+        hostUses(program, bodies, space, native, kernels, edges, body);
+    }
+    if (program.main !== null) marks.replace(space.count + program.main.position, 1);
+    for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+        marks.replace(space.count + program.rows.entries.at(new Id<Entry>(i)).instance.position, 1);
+    }
+    for (let i: uint32 = 0; i < program.rows.deliveries.count(); i += 1) {
+        const methods = program.rows.deliveries.at(new Id<DeliveryKey>(i)).functions;
+        for (let j: uint32 = 0; j < methods.count; j += 1) marks.replace(space.count + program.rows.pool.at(methods, j).position, 1);
+    }
+    edges.spread(marks);
+    for (let i: uint32 = 0; i < candidates.count(); i += 1) {
+        const body = candidates.leftAt(i);
+        if (marks.at(space.count + body) === 0) kernels.exclusive.insert(body, 0, 0);
+    }
 }
