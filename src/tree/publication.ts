@@ -9,6 +9,7 @@ export class Publication {
     readonly result: Transport;
     inputs: Transport[];
     shapes: Projection[];
+    textLoan: boolean;
     fails: boolean;
     waits: boolean;
 
@@ -21,13 +22,14 @@ export class Publication {
         this.result = result;
         this.inputs = [];
         this.shapes = [];
+        this.textLoan = false;
         this.fails = false;
         this.waits = false;
     }
 }
 
 export class Projection {
-    readonly slot: Transport;
+    slot: Transport;
     fields: Transport[];
     names: string[];
     tags: uint32[];

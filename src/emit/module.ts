@@ -1,3 +1,4 @@
+import type { Adapter } from "../tree/binding.js";
 import { lendReads } from "./slots/lending.js";
 import { foldAccessors } from "./slots/accessor.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
@@ -100,8 +101,25 @@ export function reserveModule(program: Program, reach: Reach, layout: mut<Layout
     return move(tree);
 }
 
+function missingReceiver(choices: Alternatives, row: Adapter): boolean {
+    for (const input of row.inputs) {
+        const id = input.callback;
+        if (input.conversion === "Method" && id !== null && !choices.deliveries.has(id)) return true;
+    }
+    return false;
+}
+
 export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
-    const choices = new Alternatives(program, reach);
+    let choices = new Alternatives(program, reach);
+    // An exported interface may have a host receiver and no in-program class.
+    for (const host of tree.hosts) {
+        if (host.value.conversion === "Delegate" && !choices.deliveries.has(host.key)) {
+            choices.deliveries.set(host.key, new Set<uint32>());
+        }
+    }
+    for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
+        if (missingReceiver(choices, tree.adapters[i])) tree.adapters[i].impossible = true;
+    }
     const bodies = new BodyList(program);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const method = tree.methods[i].method;

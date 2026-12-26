@@ -471,20 +471,18 @@ uses Single with rounding on import. A list of never accepts only an
 empty byte array. Report CSHARP_EXPORT with the module, function and
 input position or result for a shape without a public representation.
 
-A selected value record or ordinary data class projects to a public
-struct with one property per owned field. A nested collection projects
-to a jagged array. Import and export copy the contents. Release partial
-imports on failure. A union whose arms have distinct managed types uses
-object with exact type tests and a null case only where admitted. Reject
-a wrong arm before calling the body. Reject recursive projections,
-reference identity, custom cleanup, loans inside records, fields without
-a legal property name, separate large storage and indistinguishable arms
-with CSHARP_EXPORT. In particular, a mutable list of owners with a
-user drop hook has no public CLR array projection. Assigning CLR fields
-cannot recreate the incoming claims or account for removed elements
-during writeback. Select an internal root and pass the generated list
-by reference to test the source operation. The public restriction also
-applies to empty inputs because the signature covers every list.
+A record or ordinary data class projects to a struct with properties.
+Encode non-ASCII or conflicting names by code point like entry names.
+Copy scalar read fields and returned text before releasing their origins.
+A projected record with a borrowed field is output only. Copy nested
+collections into jagged arrays. Release partial imports on failure.
+Use object and exact arm tests for distinct CLR types. Reject recursive
+shapes, identity, custom cleanup, separate storage and ambiguous arms.
+An immediate function input borrows a delegate until completion. A
+consuming single-method interface takes a delegate and ends it after
+invocation or unused release. Both reuse provider dispatch. If no class
+or host can supply an interface, evaluate the call inputs but omit the
+impossible native invocation and callback implementation.
 
 On the installed context IServiceProvider exposes the delegate
 `Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>`.

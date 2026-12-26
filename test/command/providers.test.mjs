@@ -495,3 +495,67 @@ export function main(): void {
     invoke(cwd,"build",0);
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
 });
+
+test("managed projections copy scalar and text loans and distinguish lent and consumed callbacks", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "managed projections "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const names = ["view", "run", "apply", "first", "read"];
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({
+        targets:{csharp:{exports:{"src/main.ts":names}}}
+    }));
+    writeFileSync(join(cwd,"src/main.ts"), `class View {
+    n: borrow<int32, x>;
+    constructor(x: int32) { this.n = x; }
+}
+export function view(x: int32): origins<View, x> { return new View(x); }
+interface Sink { take(this: owned<this>): int32; }
+export function run(s: owned<Sink>): int32 { return move(s).take(); }
+export function apply(f: (x:int32)=>int32): int32 { return f(1); }
+export function first(xs: string[]): borrow<string,xs> { return xs[0]; }
+export function read(p:{é:int32}):int32 { return p.é; }
+`);
+    invoke(cwd,"build",0);
+    const manifest = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
+    const owner = manifest.exports[0].type;
+    writeFileSync(join(cwd,"Probe.cs"), `using System;
+class Probe : IDisposable {
+    int count;
+    public void Dispose() { ++count; }
+    int Take() => 9;
+    int Add(int x) => x + 4;
+    static void Main() {
+        var p = new Probe();
+        if (${owner}.view(27).n != 27) throw new Exception("scalar");
+        if (${owner}.first(["ab", "c"]) != "ab") throw new Exception("text");
+        if (${owner}.read(new() { Encoded_233 = 5 }) != 5) throw new Exception("name");
+        if (${owner}.apply(p.Add) != 5 || p.count != 0) throw new Exception("lent");
+        if (${owner}.run(p.Take) != 9 || p.count != 1) throw new Exception("owned");
+    }
+}`);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
+});
+
+test("a null-only interface does not require a native callback implementation", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"empty receivers "));
+    invoke(cwd,"new",0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"), `import { Runs, call } from "./boundary";
+function f(x: Runs | null): int32 {
+    if (x === null) return 0;
+    return call(x);
+}
+export function main(): void { if (f(null) !== 0) throw new Error("called"); }`);
+    writeFileSync(join(cwd,"src/boundary.ts"),`export interface Runs { run(): int32; }
+export declare function call(x: Runs): int32;`);
+    writeFileSync(join(cwd,"src/boundary.rules.json"), JSON.stringify({
+        call:{thread:"any", requires:"nothing", fails:false,
+            inputs:[{escapes:"no",calls:["during","repeated"],accepts:"native"}]}
+    }));
+    writeFileSync(join(cwd,"src/boundary.cs"), `public static class boundary {
+        public static int call(System.Func<int> f) => f();
+    }`);
+    invoke(cwd,"build",0);
+    assert.doesNotMatch(readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8"), /new Callback[0-9]+/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
+});

@@ -56,7 +56,7 @@ function exported(program: Program, id: TypeId, mode: PassingMode, later: boolea
     return slot;
 }
 
-function singleMethod(program: Program, id: TypeId): Transport | null {
+function singleMethod(program: Program, id: TypeId, consuming: boolean): Transport | null {
     const row: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(id);
     if (row === null || row.requirements.count !== 1) return null;
     const sig = program.rows.requirements.at(program.rows.requirementAt(id, 0)).signature;
@@ -67,7 +67,7 @@ function singleMethod(program: Program, id: TypeId): Transport | null {
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, j));
         if (input.content.mutable()) return null;
         if (j === 0) {
-            if (!input.content.read()) return null;
+            if (consuming ? !input.content.owned() : !input.content.read()) return null;
             continue;
         }
         const part = transport(program, input.type);
@@ -79,6 +79,20 @@ function singleMethod(program: Program, id: TypeId): Transport | null {
     let slot = new Transport(type, type, 0, name(args, spelling(result)));
     slot.callback = id.position;
     slot.conversion = "Method";
+    return slot;
+}
+
+// Public delegates enter the same dispatch table as provider delegates.
+export function hostInput(program: Program, id: TypeId, mode: PassingMode): Transport | null {
+    if (mode.mutable()) return null;
+    const method = program.rows.interfaceLayout(id) !== null;
+    if (method && !mode.owned() || !method && !mode.read()) return null;
+    const selected = method ? singleMethod(program, id, true) : exported(program, id, mode, false);
+    if (selected === null || !method && program.types.parameterCount(id) > 16) return null;
+    const binding = new Type("Binding");
+    let slot = new Transport(binding, binding, 0, selected.native);
+    slot.callback = id.position;
+    slot.conversion = method ? "Delegate" : "LentDelegate";
     return slot;
 }
 
@@ -103,7 +117,7 @@ function record(layout: mut<Layout>, program: Program, id: TypeId, slot: Transpo
 export function callback(program: Program, layout: mut<Layout>, id: TypeId, mode: PassingMode, rules: ParameterRule): Transport | null {
     if (!rules.calls.stated || rules.calls.refusal !== null) return null;
     if (rules.calls.later && !rules.retained) return null;
-    if (mode.read() && !rules.calls.later && program.rows.interfaceLayout(id) !== null) return singleMethod(program, id);
+    if (mode.read() && !rules.calls.later && program.rows.interfaceLayout(id) !== null) return singleMethod(program, id, false);
     const field = member(program, id);
     if (field !== null && mode.owned() && !rules.calls.later) return record(layout, program, id, exported(program, field, mode, false));
     if (!program.types.kind(id).same(kindList)) return exported(program, id, mode, rules.calls.later);

@@ -26,22 +26,31 @@ internal unsafe struct Binding : PendingAction
 
     // An owned delegate whose target implements IDisposable transfers
     // disposal to the binding. The handle is not an address into the GC heap.
-    internal static Binding Import(System.Delegate function)
+    internal static Binding Import(System.Delegate function) => Pin(function, true);
+    internal static Binding Lend(System.Delegate function) => Pin(function, false);
+
+    private static Binding Pin(System.Delegate function, bool owned)
     {
         System.ArgumentNullException.ThrowIfNull(function);
-        if (function.Target is CallbackOwner owner && function.GetInvocationList().Length == 1)
+        if (owned && function.Target is CallbackOwner owner && function.GetInvocationList().Length == 1)
             return owner.Transfer();
         var handle = GCHandle.Alloc(function);
         try
         {
             var value = Allocation.Create<GCHandle>(1);
             *value = handle;
-            return new Binding(DelegateTag) { payload = value, finish = &ReleaseDelegate, allocated = true };
+            return new Binding(DelegateTag) { payload = value, finish = owned ? &ReleaseDelegate : &ReleaseLoan, allocated = true };
         }
         catch { handle.Free(); throw; }
     }
 
     internal readonly T Function<T>() where T : System.Delegate => (T)Data<GCHandle>().Target!;
+
+    private static void ReleaseLoan(ref Pending pending)
+    {
+        pending.Data<GCHandle>().Free();
+        pending.Pop();
+    }
 
     private static void ReleaseDelegate(ref Pending pending)
     {

@@ -584,9 +584,7 @@ retain the dispatcher. The seven structure checks passed.
   Keep managed Release results distinct from native publications and
   schedule the Darwin checks with the coordinator.
 
-Build 49 checked framework selection through Directory.Build.props without restore.
-Build 50 checked generator exit and signed division. Builds 55 and 57 checked
-named union reads and copies. Build 67 caches aggregate layouts and placement.
+Build 67 caches aggregate layouts and placement.
 Lena measured 820 identical output files with Node and NativeAOT on Linux x64
 (22.47 and 41.04 seconds respectively, one run each, shared 1110ceba5).
 
@@ -596,3 +594,6 @@ private containment omitted in both source binding and generated adapters.
 
 Build 71 passed the Release probe for fixed arrays of lists, module reads,
 fresh and lent comptime values, empty arrays, null and sparse replacements.
+
+Build 73 passed Release probes of projected read fields, text, Unicode
+names, borrowed and consumed callbacks and a null-only native interface.

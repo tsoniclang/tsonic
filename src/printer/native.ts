@@ -204,14 +204,14 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     let inputs: string[] = [];
     let cleanup: string[] = [];
     let before: string[] = [];
-    prepare(row, inputs, before);
-    if (row.exclusive) {
+    if (!row.impossible) prepare(row, inputs, before);
+    if (!row.impossible && row.exclusive) {
         before.add(`receiver = ${inputs[0]};`);
         before.add("loaded = true;");
         inputs[0] = "receiver";
         cleanup.add("if (loaded) a0.Set(Managed.Wrap(receiver));");
     }
-    additional(row, inputs);
+    if (!row.impossible) additional(row, inputs);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         const type = typeName(input.type);
@@ -219,11 +219,11 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         if (input.type.storage() && input.mode === "") cleanup.add(`a${i}.End();`);
     }
     const result = typeName(row.result.type);
-    const call = row.access.startsWith("instance") ? instance(row, inputs) :
+    const call = row.impossible ? "" : row.access.startsWith("instance") ? instance(row, inputs) :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
-    const expression = row.outputs.count === 0 ? returned(row.result, call) : collect(row, call, before);
-    const statement = result === "void" ? expression : "return " + expression;
+    const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? returned(row.result, call) : collect(row, call, before);
+    const statement = row.impossible || result === "void" ? expression : "return " + expression;
     const modifier = row.elementPolicy.isEmpty ? "" : "unsafe ";
     lines.add(`    private static ${modifier}${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");

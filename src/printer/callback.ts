@@ -1,5 +1,6 @@
+import { Type } from "../tree/type.js";
 import { returned, converted } from "./native.js";
-import type { DelegateCall } from "../tree/binding.js";
+import { DelegateCall, Transport } from "../tree/binding.js";
 import type { Dispatch, Tree } from "../tree/tree.js";
 
 function managed(keyword: string): string {
@@ -60,10 +61,25 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
             if (id !== null) ids.add(id);
         }
         let lines: string[] = [];
-        receive(lines, call);
+        receive(lines, call, false);
         groups.add(move(lines));
     }
     for (const row of tree.dispatches) {
+        const host = tree.hosts.get(row.id);
+        if (host !== null && emitted.add(row.id)) {
+            let body: string[] = [];
+            const result = new Transport(row.result, row.result, 0, managed(row.result.keyword));
+            let call = new DelegateCall(row.id, host.native, result);
+            for (const arg of row.inputs) {
+                const tag = row.optionalTexts.get(call.inputs.count);
+                const part = tag === null ? arg.type : new Type("Text");
+                let input = new Transport(arg.type, part, tag ?? 0, managed(part.keyword));
+                input.mode = arg.mode;
+                call.inputs.add(input);
+            }
+            receive(body, call, row.slot !== null);
+            groups.add(move(body));
+        }
         if ((row.slot !== null && row.slot !== 0) || !ids.has(row.id)) continue;
         let lines: string[] = [];
         lines.add(`    private sealed class Callback${row.id}(Binding value, bool owns) : CallbackOwner(value, owns) {`);
@@ -73,11 +89,12 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     }
 }
 
-function receive(lines: mut<string[]>, call: DelegateCall): void {
+function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean): void {
     let signature: string[] = ["Binding target"];
     let values: string[] = [];
     let prepare: string[] = [];
     let releases: string[] = [];
+    if (consumes) releases.add("target.End();");
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
         const input = call.inputs[i];
         signature.add(`${input.mode}${input.type.keyword} a${i}`);

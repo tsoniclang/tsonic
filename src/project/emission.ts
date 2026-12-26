@@ -69,6 +69,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let tree = reserveModule(program, reach, layout);
     if (is<Refusal>(tree)) return refused(tree);
     tree.adapters = move(adapters);
+    for (const publication of selection.publications) for (const input of publication.inputs) {
+        const id = input.callback;
+        if (id !== null) tree.hosts.set(id, input);
+    }
     let types = emitTypes(program, layout);
     const missing = emitModule(program, reach, layout, tree);
     if (missing !== null) return refused(missing);

@@ -10,7 +10,7 @@ function read(field: Transport, source: string): string {
     return returned(field, source);
 }
 
-function variant(lines: mut<string[]>, shape: Projection): void {
+function importVariant(lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const type = slot.type.keyword;
     lines.add(`    internal static ${type} Import(object? source) => source switch {`);
@@ -22,6 +22,11 @@ function variant(lines: mut<string[]>, shape: Projection): void {
         lines.add(`        ${field.native} item => new ${type} { Tag = ${tag}U, Data = new ${type}.Payload { a${tag} = ${value} } },`);
     }
     lines.add("        _ => throw new global::System.ArgumentException(nameof(source)) };");
+}
+
+function variant(lines: mut<string[]>, shape: Projection): void {
+    if (!shape.slot.exportOnly) importVariant(lines, shape);
+    const type = shape.slot.type.keyword;
     lines.add(`    internal static object? Export(${type} source) => source.Tag switch {`);
     if (shape.absent) lines.add("        0 => null,");
     for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
@@ -32,7 +37,7 @@ function variant(lines: mut<string[]>, shape: Projection): void {
     lines.add("        _ => throw new global::System.Diagnostics.UnreachableException() };");
 }
 
-function copy(lines: mut<string[]>, shape: Projection): void {
+function importValue(lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const type = slot.type.keyword;
     lines.add(`    internal static ${type} Import(${slot.native} source) {`);
@@ -51,6 +56,12 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     if (slot.type.storage()) lines.add("        return value.Take(); } finally { value.End(); }");
     else lines.add("        return value;");
     lines.add("    }");
+}
+
+function copy(lines: mut<string[]>, shape: Projection): void {
+    const slot = shape.slot;
+    const type = slot.type.keyword;
+    if (!slot.exportOnly) importValue(lines, shape);
     lines.add(`    internal static ${slot.native} Export(${type} source) {`);
     if (slot.type.block) {
         const child = shape.fields[0];
@@ -59,7 +70,8 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     } else {
         lines.add(`        var value = new ${slot.native}();`);
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
-            lines.add(`        value.@${shape.names[i]} = ${converted(shape.fields[i], `source.f${i}`)};`);
+            const source = `source.f${i}` + (shape.fields[i].mode === "loan" ? ".Value" : "");
+            lines.add(`        value.@${shape.names[i]} = ${converted(shape.fields[i], source)};`);
         }
     }
     lines.add("        return value;");

@@ -1,3 +1,4 @@
+import { hostInput } from "./delegate.js";
 import type { Shapes } from "../layout/size.js";
 import type { Field } from "@core/storage/layout";
 import type { Cleanup } from "@core/storage/layout";
@@ -5,7 +6,7 @@ import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
+import { kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 import { managedType, aggregateType, sequenceType } from "../layout/shape.js";
@@ -84,7 +85,8 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     const sig = instance.signature;
     const module = program.rows.modules.at(entry.root).name;
     const owner = "Module" + encoded(module);
-    if (sig.receiver || !sig.content.owned()) {
+    const textLoan = sig.content.read() && program.types.kind(sig.result).same(kindString);
+    if (sig.receiver || !sig.content.owned() && !textLoan) {
         return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} has no public name or owned function result.`, at);
     }
     const waits = program.types.kind(sig.result).same(kindTask);
@@ -95,19 +97,20 @@ function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
     if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
         row.native = "Encoded" + encoded(entry.name);
     }
+    row.textLoan = textLoan;
     row.fails = instance.code.facts.fails;
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
-        let field = forms.select(shapes, input.type);
-        if (field === null || field.native === "void") {
+        let field = hostInput(program, input.type, input.content) ?? forms.select(shapes, input.type);
+        if (field === null || field.native === "void" || field.exportOnly) {
             return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} has no public value representation.`, at);
         }
         if (input.content.mutable()) {
             if (waits) return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} cannot retain a CLR ref across a task.`, at);
             field.mode = "ref ";
         }
-        if (input.content.read()) field.mode = "in ";
+        if (input.content.read() && field.callback === null) field.mode = "in ";
         row.inputs.add(field);
     }
     row.shapes = replace(forms.rows, []);
@@ -152,6 +155,7 @@ class Forms {
             const child = this.select(shapes, program.types.argument(id, 0));
             if (child === null || child.native === "void") return null;
             slot.native = child.native + "[]";
+            slot.exportOnly = child.exportOnly;
             if (kind.same(kindArray)) {
                 slot.extent = program.types.size(program.types.extent(id));
                 if (slot.extent === null) return null;
@@ -162,7 +166,11 @@ class Forms {
         } else if (type.union) {
             slot.native = "object?";
             if (!this.variant(shapes, id, slot)) return null;
-        } else if (!this.record(shapes, id, slot)) return null;
+            slot = this.rows[this.rows.count - 1].slot;
+        } else {
+            if (!this.record(shapes, id, slot)) return null;
+            slot = this.rows[this.rows.count - 1].slot;
+        }
         this.active.remove(id.position);
         return slot;
     }
@@ -179,6 +187,7 @@ class Forms {
             }
             const field = this.select(shapes, arm);
             if (field === null || field.native === "void" || field.native.endsWith("?") || !names.add(field.native)) return false;
+            if (field.exportOnly) shape.slot.exportOnly = true;
             shape.tags.add(armTag(program, arm));
             shape.fields.add(field);
         }
@@ -191,15 +200,26 @@ class Forms {
         const cleanup: borrow<Cleanup | null> = program.rows.cleanup(id);
         if (cleanup !== null && cleanup.hook !== null) return false;
         let shape = new Projection(slot);
+        let slotCopy = slot;
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: borrow<Field> = fieldAt(program, id, i);
-            if (!field.content.owned() || !identifier(field.name) || field.name === slot.native) return false;
+            if (field.content.mutable()) return false;
             const child = this.select(shapes, field.type);
             if (child === null || child.native === "void") return false;
-            shape.names.add(field.name);
-            shape.fields.add(child);
+            let part = child;
+            if (field.content.read()) {
+                if (part.type.storage() || part.type.union || part.conversion.startsWith("Projection")) return false;
+                part.mode = "loan";
+                slotCopy.exportOnly = true;
+            }
+            if (part.exportOnly) slotCopy.exportOnly = true;
+            const name = !identifier(field.name) || field.name === slot.native || field.name.startsWith("Encoded_") ?
+                "Encoded" + encoded(field.name) : field.name;
+            shape.names.add(name);
+            shape.fields.add(part);
         }
+        shape.slot = slotCopy;
         this.rows.add(move(shape));
         return true;
     }

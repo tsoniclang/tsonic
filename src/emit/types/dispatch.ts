@@ -68,6 +68,7 @@ function providers(program: Program, layout: mut<Layout>, choices: Alternatives,
     let ids = new Set<uint32>();
     let imported = new Set<uint32>();
     for (const adapter of tree.adapters) {
+        if (adapter.impossible) continue;
         for (const input of adapter.inputs) {
             const id = input.callback;
             if (id === null) continue;
@@ -94,7 +95,7 @@ function providers(program: Program, layout: mut<Layout>, choices: Alternatives,
         tree.dispatches.add(move(call));
     }
     for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
-        if (tree.dispatches[i].slot === null && imported.has(tree.dispatches[i].id)) tree.dispatches[i].managed = true;
+        if (tree.hosts.has(tree.dispatches[i].id) || tree.dispatches[i].slot === null && imported.has(tree.dispatches[i].id)) tree.dispatches[i].managed = true;
     }
     return null;
 }

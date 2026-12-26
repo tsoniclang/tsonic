@@ -1,4 +1,4 @@
-import type { Adapter } from "./binding.js";
+import type { Adapter, Transport } from "./binding.js";
 import type { Deprecation } from "./attribute.js";
 import type { Operand } from "./expression.js";
 import type { Routine, Variable } from "./routine.js";
@@ -53,6 +53,7 @@ export class Data {
 }
 
 export class Tree {
+    hosts: Map<uint32, Transport>;
     adapters: Adapter[];
     notes: Deprecation[];
     policies: Routine[];
@@ -61,5 +62,5 @@ export class Tree {
     constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
-    constructor() { this.adapters = []; this.notes = []; this.policies = []; this.environments = []; this.steps = []; this.constants = []; this.methods = []; this.dispatches = []; }
+    constructor() { this.hosts = new Map<uint32, Transport>(); this.adapters = []; this.notes = []; this.policies = []; this.environments = []; this.steps = []; this.constants = []; this.methods = []; this.dispatches = []; }
 }

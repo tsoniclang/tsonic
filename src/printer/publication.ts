@@ -37,6 +37,7 @@ class Arguments {
         if (!slot.type.block && width !== null) {
             this.conversions.add(`            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException(nameof(a${i}));`);
         }
+        if (waits && slot.conversion === "LentDelegate") this.waits = true;
         const stable = waits && slot.mode !== "";
         if (!stable && !slot.type.storage() && slot.armIndex === 0 && slot.type.keyword !== "BFloat" && !slot.conversion.startsWith("Projection")) {
             this.args.add(`${slot.mode}a${i}`);
@@ -49,12 +50,12 @@ class Arguments {
             this.locals.add(`        Owner t${i} = Owner.Create<${type}>();`);
             this.ends.add(`            t${i}.End();`);
         } else this.locals.add(`        ${type} t${i} = default;`);
-        const source = returned(slot, `a${i}`);
+        const source = slot.conversion === "LentDelegate" ? `Binding.Lend(a${i})` : returned(slot, `a${i}`);
         this.conversions.add(`            ${name} = ${source};`);
         if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
         if (mutable) this.writes.add(`            a${i} = ${converted(slot, name)};`);
         if (slot.type.union && slot.mode === "in ") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
-        else if (slot.type.storage() && slot.mode === "") this.args.add(`${name}.Take()`);
+        else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") this.args.add(`${name}.Take()`);
         else this.args.add(`${slot.mode}${name}`);
     }
 }
@@ -81,7 +82,8 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     } else if (empty) lines.add(`            ${call};`);
     else {
         lines.add(`            var result = ${call};`);
-        if (row.result.type.storage()) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
+        if (row.textLoan) lines.add("            return Text.Export(result.Value);");
+        else if (row.result.type.storage()) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
         else lines.add(`            return ${exported};`);
     }
     if (plan.writes.count !== 0) {
