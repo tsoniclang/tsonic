@@ -3,7 +3,7 @@ import type { Call } from "@core/operations/call";
 import type { Program } from "@program/rows/program";
 import type { Routine } from "../../tree/routine.js";
 import { type BuiltIn, builtLoad, builtStore, builtLock, builtWeaken, builtUpgrade, builtAtomic, builtShared, builtMutex } from "@types/builtins/operations";
-import { CreateHandle, MemberCall, Failure, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
+import { CreateHandle, MemberCall, Reference, TextLiteral } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
@@ -11,13 +11,12 @@ export function createError(program: Program, rows: BodyRows, operation: Call, r
     const result = operation.result;
     if (result === null || operation.inputs.count !== 1) return null;
     let value = whole(program, rows.taken.at(rows.pool.at(operation.inputs, 0)));
-    if (is<TextLiteral>(value) && !read) return new Assign(result.position, new Failure(value.value));
-    if (!is<Reference>(value)) return null;
-    value.take = !read;
-    let call = new TextCall(read ? "ErrorText" : "Error");
-    call.arguments.add(move(value));
-    let assign = new Assign(result.position, move(call));
-    assign.install = read;
+    if (is<Reference>(value)) {
+        value.take = !read;
+        value.retain = read;
+    } else if (!is<TextLiteral>(value)) return null;
+    let assign = new Assign(result.position, move(value));
+    assign.install = true;
     return move(assign);
 }
 

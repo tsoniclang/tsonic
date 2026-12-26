@@ -116,8 +116,8 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         return unsupported("CSHARP", "interface ownership or receiver storage", siteOf(program, row.origin));
     }
     if (is<ClosureBuild>(operation)) {
-        if (environment(frame.plan, id, operation, routine)) return null;
-        return unsupported("CSHARP", "mutable capture of an error", siteOf(program, row.origin));
+        environment(frame.plan, id, operation, routine);
+        return null;
     }
     if (is<ArrayBuild>(operation) || is<ArrayFill>(operation)) {
         if (array(program, rows, operation, routine)) return null;

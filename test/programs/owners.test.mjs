@@ -460,3 +460,23 @@ export function main(): void {
     if (consume(move(rows)) !== 3 || consume(move(fixed)) !== 2) throw new Error("owner");
 }`);
 });
+
+test("an error stored in a record, a list and a union retains its message", () => {
+    run(`type Row = { message: Error, id: int32 };
+function get(value: Error | string): string {
+    if (is<Error>(value)) return value.message;
+    return value;
+}
+async function fetch(): Task<Error> { return new Error("original"); }
+export async function main(): Task<void> {
+    const error = await fetch();
+    let rows: Row[] = [];
+    rows.add({ message: move(error), id: 1 });
+    if (get(rows[0].message) !== "original" || get("other") !== "other") throw new Error("wrong tag");
+    try { throw new Error(rows[0].message.message); }
+    catch (e) {
+        rows.clear();
+        if (e.message !== "original") throw new Error("catch");
+    }
+}`);
+});

@@ -1,6 +1,6 @@
 import { Widening, Aggregate, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
-import { Park, Assign, Guard, Try } from "../tree/statement.js";
+import { Raise, Catch, Park, Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
@@ -10,7 +10,6 @@ export class Runtime {
     textArrays: boolean;
     imports: boolean;
     boundary: boolean;
-    faultRoot: boolean;
     reader: boolean;
     matcher: boolean;
     replacements: boolean;
@@ -49,7 +48,6 @@ export class Runtime {
         this.textArrays = false;
         this.imports = false;
         this.boundary = false;
-        this.faultRoot = false;
         this.reader = false;
         this.matcher = false;
         this.replacements = false;
@@ -118,7 +116,6 @@ export class Runtime {
         if (type.indirect) this.objects = true;
         if (type.block || type.view) this.collections = true;
         if (type.smallElement || type.small()) this.small = true;
-        if (type.keyword === "Fault") this.faults = true;
     }
 
     private operand(this: mut<Runtime>, item: Operand): void {
@@ -171,7 +168,6 @@ export class Runtime {
         if (is<TextCall>(value)) {
             this.text = true;
             if (value.method === "Upper" || value.method === "Lower") this.letters = true;
-            if (value.method === "Error" || value.method === "ErrorText") this.message = true;
             if (value.method.startsWith("Parse")) this.parse = true;
             if (value.method === "Concat") this.format = true;
             if (value.method === "ToBytes" || value.method === "FromBytes") {
@@ -227,15 +223,16 @@ export class Runtime {
             for (const field of type.fields) this.type(field);
         }
         for (const method of tree.methods) {
-            for (const index of method.captures) {
-                if (method.slots[index].type.keyword === "Fault") this.faultRoot = true;
-            }
             if (method.fallible) this.faults = true;
             this.type(method.result);
             const outcome = method.outcome;
             if (outcome !== null) this.type(outcome);
             for (const slot of method.slots) this.type(slot.type);
             for (const item of method.statements) {
+                if (is<Raise>(item) || is<Catch>(item)) {
+                    this.message = true;
+                    this.text = true;
+                }
                 if (is<Try>(item) || is<Guard>(item)) this.faults = true;
                 if (is<Park>(item)) {
                     const input: borrow<Operand | null> = item.item;

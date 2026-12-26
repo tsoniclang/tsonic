@@ -34,8 +34,6 @@ A refusal is temporary. A successful source check does not close a row.
 | --- | --- | --- |
 | 2 | Large reference payloads and CLR member attributes on separately backed values | 3 |
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
-| 5 | Mutable error captures and nested managed fields | 5 |
-| 5 | Mixed payloads with managed fields | 5 |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
 | 2 | `attr` on structural aliases and CLR constructors, stronger alignment, native symbols and class-only destinations | 2 with reader integration before the first round |
 | 3 | Unfilled storage, pointers and allocator pairing | 3 |
@@ -56,7 +54,7 @@ The task wrapper, thread loop, completion registration, background handoff,
 immediate close chain and stable activation storage are written. The native
 recipient currently requires a late result that allows off-thread disposal.
 Integrating actual native calls, worker entries, generated producers, hosted
-exports, borrowed errors and measuring slot placement are still open.
+exports and measuring slot placement are still open.
 Check nested close, redirecting finalizers and all shared suspension cases
 in the deferred round. Individual .NET probes do not establish end-to-end
 program behavior.

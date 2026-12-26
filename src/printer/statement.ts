@@ -86,9 +86,9 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     }
     if (is<Catch>(value)) {
         const filter = waits ? ` when (closing${value.slot} == Interrupted)` : "";
-        return `} catch (Fault caught${value.slot})${filter} { v${value.slot} = caught${value.slot};`;
+        return `} catch (Fault caught${value.slot})${filter} { v${value.slot}.Set(Text.ErrorText(caught${value.slot}));`;
     }
-    if (is<Raise>(value)) return `throw v${value.slot};`;
+    if (is<Raise>(value)) return `throw Text.Error(v${value.slot}.Take());`;
     if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : "Fault"}? pending${value.id} = null; try {`;
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
     if (is<Finalize>(value)) {

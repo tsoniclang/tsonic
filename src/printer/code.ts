@@ -1,7 +1,6 @@
 import { typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
-import { quoted } from "./words.js";
-import { View, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, Failure, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { View, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(value: Operand): string {
@@ -110,7 +109,6 @@ export function expression(value: Expression): string {
     if (is<Widening>(value)) return widening(value);
     if (is<Aggregate>(value)) return operand(value);
     if (is<Allocate>(value)) return `Owner.Create<${value.type.keyword}>()`;
-    if (is<Failure>(value)) return `new Fault(${quoted(value.message)})`;
     if (is<NumericCall>(value)) return numericCall(value);
     if (is<Cast>(value)) return castExpression(value);
     if (is<DefaultValue>(value)) return "default";
@@ -232,7 +230,7 @@ function environment(value: Environment): string {
     for (let i: uint32 = 0; i < value.captures.count; i += 1) {
         const capture = value.captures[i];
         const slot = `v${capture.source}`;
-        const input = capture.fault ? `new Root<Fault.Cell>(new Fault.Cell(${slot}))` : capture.loan ? `Address.Of(in ${slot})` : capture.take ? slot + ".Take()" : slot;
+        const input = capture.loan ? `Address.Of(in ${slot})` : capture.take ? slot + ".Take()" : slot;
         fields.add(`f${i} = ${input}`);
     }
     const data = `new E${value.method} { ${fields.join(", ")} }`;

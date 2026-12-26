@@ -8,7 +8,7 @@ function fields(lines: mut<string[]>, row: Routine): void {
     lines.add("        private struct Slots {");
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
         const slot = row.slots[i];
-        if (slot.captured || row.omitted.has(i) || slot.type.keyword === "Fault") continue;
+        if (slot.captured || row.omitted.has(i)) continue;
         const name = typeName(slot.type);
         const storage = slot.mode === "" ? name : `Address<${name}>`;
         lines.add(`            internal ${storage} f${i};`);
@@ -21,10 +21,6 @@ function fields(lines: mut<string[]>, row: Routine): void {
         const slot = row.slots[i];
         if (slot.captured || row.omitted.has(i)) continue;
         const name = typeName(slot.type);
-        if (name === "Fault") {
-            lines.add(`        internal Fault v${i} = null!;`);
-            continue;
-        }
         const place = `slots.Data<Slots>().f${i}`;
         const suffix = slot.mode === "" ? "" : ".Value";
         if (slot.mode !== "") lines.add(`        internal ref Address<${name}> loan${i} => ref ${place};`);
@@ -34,7 +30,7 @@ function fields(lines: mut<string[]>, row: Routine): void {
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
-        const suffix = slot.type.keyword === "Fault" ? ".Value.Item" : slot.mode === "" ? "" : ".Value";
+        const suffix = slot.mode === "" ? "" : ".Value";
         lines.add(`        private ref ${typeName(slot.type)} v${index} => ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
 }

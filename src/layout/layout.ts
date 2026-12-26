@@ -97,7 +97,7 @@ export class Layout {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
                 const part = this.select(program, arm);
-                if (part === null || part.keyword === "Fault") return null;
+                if (part === null) return null;
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);
@@ -119,7 +119,7 @@ export class Layout {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
-            if (part === null || part.keyword === "Fault") return false;
+            if (part === null) return false;
         }
         return true;
     }

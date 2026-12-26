@@ -25,7 +25,7 @@ export function constants(program: Program, reach: Reach, layout: mut<Layout>, t
         emitted.add(row.value.position);
         const type = layout.select(program, row.type);
         const value = constantOperand(program, row.value);
-        if (type === null || type.keyword === "Fault" || value === null) {
+        if (type === null || value === null) {
             return unsupported("CSHARP", "module constant storage", siteOf(program, row.origin));
         }
         tree.constants.add(new Data(row.value.position, type, move(value)));

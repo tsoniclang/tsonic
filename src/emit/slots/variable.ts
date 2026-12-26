@@ -17,6 +17,6 @@ export function variable(slot: Slot, type: Type): Variable {
 export function parameter(type: Type, access: PassingMode, scope: uint32): Variable {
     if (type.union && access.read()) return new Variable(new Type("UnionLoan"), "", scope);
     let slot = type;
-    slot.borrowed = access.read() && (type.keyword === "Binding" || type.keyword === "Fault");
+    slot.borrowed = access.read() && type.keyword === "Binding";
     return new Variable(slot, type.view || slot.borrowed ? "" : mode(access), scope);
 }

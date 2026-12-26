@@ -2,11 +2,6 @@
 
 ## 1. Files and choice
 
-An immutable loan of an error carries the managed exception reference by
-value. Keep that reference in a managed field across suspension. The
-shared access rules still govern its origin and lifetime. A mutable loan
-needs addressable storage and remains refused across suspension.
-
 Use .NET 11 runtime async, as in [the trial](../measurements.md#13-tasks).
 A thread has one dispatcher. The target supplies an awaitable at a pending
 operation, ownership of the outcome and a way to close. The C# compiler and
@@ -87,8 +82,8 @@ execution. A take empties the source. Detaching converts the root to a
 managed reference and frees the handle before handing the execution to
 the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
 The first implementation gives all addressable slots one stable native
-block and reprojects each use. A managed error remains on the execution
-object. The block ends after the final cleanup. Use narrower placement
+block and reprojects each use. A pending exception remains on the execution
+object. Language error slots hold the same native text as in synchronous code. The block ends after the final cleanup. Use narrower placement
 once the shared crossing information and measurement justify it.
 
 Save the closing state at entry to each source handler's protected body.

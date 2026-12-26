@@ -14,7 +14,7 @@ export function plainType(kind: Kind): Type | null {
     if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
-    if (kind.same(kindError)) return new Type("Fault");
+    if (kind.same(kindError)) return new Type("Text");
     if (kind.same(kindVoid)) return new Type("void");
     if (kind.same(kindBoolean)) return new Type("bool");
     if (kind.same(kindInt8)) return new Type("sbyte");
@@ -34,7 +34,7 @@ export function plainType(kind: Kind): Type | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
 
 // Follow only in-place ownership. An indirect edge ends the search even
 // when its payload recursively owns this type. Repeated shapes in a diamond
@@ -119,7 +119,7 @@ export function taskType(program: Program, type: TypeId): Type | null {
     const inner = program.types.argument(type, 0);
     const kind = program.types.kind(inner);
     const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : elementType(program, inner);
-    if (part === null || part.keyword === "Fault" || part.handle === "Guard") return null;
+    if (part === null || part.handle === "Guard") return null;
     const args = `${part.keyword}, ${policy(part)}`;
     const generator = steps(program.types.kind(type));
     let result = new Type(generator ? `Cursor<${part.keyword}>` : `Job<${args}>`);
@@ -139,7 +139,7 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
     const element = program.types.argument(type, 0);
     const part = elementType(program, element);
-    if (part === null || part.handle === "Guard" || part.keyword === "Fault" || part.keyword === "void") return null;
+    if (part === null || part.handle === "Guard" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
     const text = part.keyword === "Text";
     let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy(part)}>`);
@@ -171,7 +171,7 @@ export function tableType(program: Program, type: TypeId): Type | null {
     if (!kind.same(kindMap) && !kind.same(kindSet)) return null;
     const key = plainType(program.types.kind(program.types.argument(type, 0)));
     const value = kind.same(kindSet) ? new Type("byte") : elementType(program, program.types.argument(type, 1));
-    if (key === null || value === null || value.handle === "Guard" || value.keyword === "Fault" || value.keyword === "void") return null;
+    if (key === null || value === null || value.handle === "Guard" || value.keyword === "void") return null;
     const text = key.keyword === "Text";
     const keys = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
     const items = policy(value);
@@ -201,7 +201,7 @@ export function handleType(program: Program, type: TypeId): Type | null {
     if (name === "") return null;
     const inner = program.types.argument(type, 0);
     const part = elementType(program, inner);
-    if (part === null || part.keyword === "Fault" || part.keyword === "void") return null;
+    if (part === null || part.keyword === "void") return null;
     const text = part.keyword === "Text";
     const items = policy(part);
     const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${items}`;

@@ -113,7 +113,7 @@ export class Allocate implements ImplicitlyCopyable {
     constructor(type: Type) { this.type = type; }
 }
 
-export type Expression = View | Environment | CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | Failure | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = View | Environment | CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -145,11 +145,6 @@ export class Cast {
         this.truncating = truncating;
         this.via = "";
     }
-}
-
-export class Failure implements ImplicitlyCopyable {
-    readonly message: string;
-    constructor(message: string) { this.message = message; }
 }
 
 export class Aggregate {
@@ -288,9 +283,7 @@ export class CaptureValue implements ImplicitlyCopyable {
     readonly source: uint32;
     readonly loan: boolean;
     readonly take: boolean;
-    readonly fault: boolean;
-    constructor(source: uint32, loan: boolean, take: boolean, fault: boolean) {
-        this.fault = fault;
+    constructor(source: uint32, loan: boolean, take: boolean) {
         this.source = source;
         this.loan = loan;
         this.take = take;

@@ -133,7 +133,7 @@ clears detached ranges before ending the source.
 | `float16`, `bfloat16`, `float32`, `float64` | `Half`, a 16-bit struct carrying bfloat16 bits, `float`, `double` |
 | `boolean` | `bool` in CLR code, a canonical 0 or 1 in storage |
 | `void`, `never` | No data. A path returning normally from a verified nonreturning operation violates its contract. |
-| `Error` | An exception or captured text with a stable message. No program-defined fields. |
+| `Error` | The native text of the message. Use an exception only while propagating a failure. No program-defined fields. |
 | `Unknown` | Opaque object root. The payload can be absent even when the box is present. |
 
 Keep the exact integer or IEEE bits from closed constants, including negative

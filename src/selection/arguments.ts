@@ -1,5 +1,5 @@
 import type { Program } from "@program/rows/program";
-import { kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
+import { kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { platformOwner } from "../layout/class.js";
@@ -14,7 +14,7 @@ export function transport(program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);
     if (kind.same(kindAbsence) || kind.same(kindIndex) || kind.same(kindEntry)) return null;
     const type = plainType(kind);
-    if (type === null || type.keyword === "Fault" || type.keyword === "BFloat") return null;
+    if (type === null || kind.same(kindError) || type.keyword === "BFloat") return null;
     return type.storage() && type.keyword !== "Text" ? null : type;
 }
 
