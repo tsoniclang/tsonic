@@ -52,7 +52,7 @@
             "export function run(): int32 { return 6; }"
           ],
           "library": true,
-          "refused": [{"code": "ATTR02", "at": "tag()", "start": 9, "end": 14, "reason": "tag is not an attribute for a function"}]
+          "refused": [{"code": "ATTR02", "at": "tag()", "start": 29, "end": 34, "reason": "tag is not an attribute for a function"}]
         },
         {
           "name": "wrong-message-type",
@@ -114,19 +114,24 @@
           "refused": [{"code": "ATTR02", "at": "cname(\"id\")", "start": 5, "end": 16, "reason": "cname needs a single function without type parameters"}]
         },
         {
-          "name": "described-marker-alias",
+          "name": "a-named-function-is-not-a-described-marker",
           "modules": [
             {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"./mapping\";", "attr(Data(\"points\", { schema: \"public\" }));", "class Point { x: int32; constructor(x: int32) { this.x = x; } }", "export function run(): int32 { return 6; }"]},
             {"instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts", "text": ["export declare function Table(name: string): void;"], "named": [{"id": "Table", "name": "Table", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}]}
           ],
           "library": true,
-          "accepted": ["run"]
+          "refused": [{"code": "EXTERNAL02", "module": ["app", "mapping"], "at": "export declare function Table(name: stri…", "start": 0, "end": 50}]
         },
         {
           "name": "wrong-place",
           "modules": [
-            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"./mapping\";", "attr(Data(\"points\"));", "export function run(): int32 { return 6; }"]},
-            {"instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts", "text": ["export declare function Table(name: string): void;"], "named": [{"id": "Table", "name": "Table", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}]}
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"table-map\";", "attr(Data(\"points\"));", "export function run(): int32 { return 6; }"]}
+          ],
+          "maps": [["app", "table-map", ["reader", "mapping"]]],
+          "libraries": [
+            {"instance": "reader", "module": "mapping", "native": "Mapping", "content": "1", "items": [
+              {"id": "mapping.Table", "name": "Table", "text": "export declare function Table(name: string): void;", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}
+            ]}
           ],
           "library": true,
           "refused": [{"code": "ATTR02", "at": "Data(\"points\")", "start": 48, "end": 62, "reason": "Table is not an attribute for a function"}]
@@ -134,8 +139,13 @@
         {
           "name": "wrong-signature",
           "modules": [
-            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"./mapping\";", "attr(Data(4));", "class Point { x: int32; constructor(x: int32) { this.x = x; } }", "export function run(): int32 { return 6; }"]},
-            {"instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts", "text": ["export declare function Table(name: string): void;"], "named": [{"id": "Table", "name": "Table", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}]}
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"table-map\";", "attr(Data(4));", "class Point { x: int32; constructor(x: int32) { this.x = x; } }", "export function run(): int32 { return 6; }"]}
+          ],
+          "maps": [["app", "table-map", ["reader", "mapping"]]],
+          "libraries": [
+            {"instance": "reader", "module": "mapping", "native": "Mapping", "content": "1", "items": [
+              {"id": "mapping.Table", "name": "Table", "text": "export declare function Table(name: string): void;", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}
+            ]}
           ],
           "library": true,
           "refused": [{"code": "ATTR03", "at": "Data(4)", "start": 48, "end": 55, "reason": "Available attribute forms Table(string)"}]

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evaluationProblems } from "./evaluation.mjs";
-import { current } from "./current.mjs";
+import * as host from "@tsonic/host";
+import { describedAttribute } from "./attributes.mjs";
+import { current, outcomeOf } from "./current.mjs";
 import { formOf } from "./comparison/forms.mjs";
 import { intended, reasonOf } from "./comparison/intended.mjs";
 import { judge } from "./comparison/judge.mjs";
@@ -41,6 +43,10 @@ function missingRuns(groups, references) {
     }
     return missing;
 }
+
+test("an imported marker accepts a constant and a named argument through an alias", () => {
+    assert.deepEqual(outcomeOf(host, describedAttribute(host)), { accepted: ["run"] });
+});
 
 test("each budget has one pair of boundary checks", () => {
     const selected = [...cases.values()].flatMap(row => row.cuts ?? []);
