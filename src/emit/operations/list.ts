@@ -7,7 +7,7 @@ import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtAppend, builtAppendOwned, builtPop, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange,
     builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
-import { sequenceType } from "../../layout/shape.js";
+import { sequenceType, storage } from "../../layout/shape.js";
 import { armTag } from "../../layout/union.js";
 import { CollectionCall, Literal, OptionalElement, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
@@ -38,13 +38,14 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
     if (!is<Id<Slot>>(source)) return null;
     const type = sequenceType(program, rows.slots.at(source).type);
     if (type === null) return null;
+    if (type.policy !== null && (built.same(builtResize) || built.same(builtAppend))) return null;
     if (built.same(builtPop)) {
         const slot = row.result;
         if (slot === null) return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
         const element = program.types.argument(rows.slots.at(source).type, 0);
         const result = new Type(`T${rows.slots.at(slot).type.position}`);
         let pop = new Assign(slot.position, new OptionalElement(source.position, null, result, armTag(program, element)));
-        pop.install = type.ownsElements();
+        pop.install = storage(program, rows.slots.at(slot).type);
         return move(pop);
     }
     let call = new CollectionCall(source.position, "", name);
@@ -56,6 +57,7 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
         call.arguments.add(move(value));
     }
     const result = row.result;
+    if (result === null && built.same(builtRemove) && (type.ownsElements() || type.policy !== null)) return null;
     let assign = new Assign(result === null ? null : result.position, move(call));
     assign.install = type.ownsElements() && built.same(builtRemove);
     return move(assign);

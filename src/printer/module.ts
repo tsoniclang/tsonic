@@ -1,4 +1,4 @@
-import { work } from "./work.js";
+import { work, policy } from "./work.js";
 import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
@@ -61,6 +61,7 @@ export function printModule(tree: Tree): string {
         lines.add(`        static C${item.id}() { Storage = ${operand(item.value)}; }`);
         lines.add("    }");
     }
+    for (const item of tree.policies) policy(lines, item);
     if (tree.steps.count !== 0) work(lines, tree.steps);
     for (const row of tree.dispatches) dispatch(lines, row);
     for (const row of tree.methods) method(lines, row);

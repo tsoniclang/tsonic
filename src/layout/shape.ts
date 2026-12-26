@@ -50,7 +50,21 @@ export function dataRecord(program: Program, type: TypeId): Type | null {
     return result;
 }
 
+// A closed record or object that needs a user release gets a named
+// policy. Its representation is still the one used for ordinary calls.
+function elementRecord(program: Program, type: TypeId): Type | null {
+    const data = dataRecord(program, type);
+    if (data !== null) return data;
+    if (!ownStruct(program, type)) return null;
+    let result = new Type(program.rows.shared(type) ? "Owner" : `T${type.position}`);
+    result.indirect = program.rows.shared(type);
+    result.policy = type.position;
+    return result;
+}
+
 function policy(part: Type): string {
+    const id = part.policy;
+    if (id !== null && part.handle === "") return `M0.R${id}`;
     if (part.keyword === "Text") return "TextItems";
     if (part.storage()) return `StoredItems<${part.keyword}>`;
     return `PlainItems<${part.keyword}>`;
@@ -68,11 +82,13 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     const element = program.types.argument(type, 0);
     const item = program.types.kind(element);
     const part = blockKind(item) ? sequenceType(program, element) :
-        plainType(item) ?? handleType(program, element) ?? dataRecord(program, element);
+        plainType(item) ?? handleType(program, element) ?? elementRecord(program, element);
     if (part === null || part.handle === "Guard" || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
+    if (part.block && part.policy !== null) return null;
     const view = kind.same(kindSlice);
     const text = part.keyword === "Text";
     let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy(part)}>`);
+    result.policy = part.handle === "" ? part.policy : null;
     result.textElement = text || part.textElement;
     result.elementHandle = part.handle === "" ? part.elementHandle : part.handle;
     result.retainedElement = part.storage();
@@ -112,7 +128,7 @@ export function retainedVariant(program: Program, type: TypeId): boolean {
 }
 
 function tableElement(program: Program, type: TypeId): Type | null {
-    return plainType(program.types.kind(type)) ?? handleType(program, type) ?? dataRecord(program, type);
+    return plainType(program.types.kind(type)) ?? handleType(program, type) ?? elementRecord(program, type);
 }
 
 export function tableType(program: Program, type: TypeId): Type | null {
@@ -125,6 +141,7 @@ export function tableType(program: Program, type: TypeId): Type | null {
     const keys = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
     const items = policy(value);
     let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${keys}, ${items}>`);
+    result.policy = value.handle === "" ? value.policy : null;
     result.elementHandle = value.handle;
     result.retainedElement = value.storage();
     result.textElement = value.keyword === "Text" || value.textElement;
@@ -147,14 +164,17 @@ export function handleType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     const name = handleName(kind);
     if (name === "") return null;
-    const part = plainType(program.types.kind(program.types.argument(type, 0)));
+    const inner = program.types.argument(type, 0);
+    const part = plainType(program.types.kind(inner)) ?? elementRecord(program, inner);
     if (part === null || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
     const text = part.keyword === "Text";
-    const policy = text ? "TextItems" : `PlainItems<${part.keyword}>`;
-    const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${policy}`;
+    const items = policy(part);
+    const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${items}`;
     let result = new Type(`${name}<${argument}>`);
     result.handle = name;
+    result.policy = part.policy;
+    result.retainedElement = part.storage();
     result.smallElement = part.small();
-    result.textElement = text;
+    result.textElement = text || part.textElement;
     return result;
 }

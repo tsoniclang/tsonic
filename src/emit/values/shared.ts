@@ -38,7 +38,7 @@ export function resourceCall(program: Program, rows: BodyRows, operation: Call, 
     if (built.same(builtShared) || built.same(builtAtomic) || built.same(builtMutex)) {
         if (slot === null) return null;
         const type = routine.slots[slot.position].type;
-        if (is<Reference>(source) && type.textElement) source.take = true;
+        if (is<Reference>(source) && type.ownsElements()) source.take = true;
         let init = new Assign(slot.position, new CreateHandle(type, move(source)));
         init.install = true;
         return move(init);

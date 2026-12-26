@@ -70,7 +70,7 @@ function active(program: Program, type: TypeId, id: ConstantId): TypeId | null {
 export function zeroArray(program: Program, id: TypeId): Aggregate | null {
     const type = sequenceType(program, id);
     const size = program.types.size(program.types.extent(id));
-    if (type === null || size === null) return null;
+    if (type === null || type.policy !== null || size === null) return null;
     let result = new Aggregate(type);
     result.extent = size;
     const inner = program.types.argument(id, 0);
@@ -85,7 +85,7 @@ export function zeroArray(program: Program, id: TypeId): Aggregate | null {
 
 function array(program: Program, row: AggregateConstant | FilledConstant): Aggregate | null {
     const type = sequenceType(program, row.type);
-    if (type === null) return null;
+    if (type === null || type.policy !== null && (is<FilledConstant>(row) || row.components.count !== 0)) return null;
     let result = is<FilledConstant>(row) ? zeroArray(program, row.type) : new Aggregate(type);
     if (result === null) return null;
     if (is<AggregateConstant>(row)) result.extent = row.components.count;

@@ -6,6 +6,7 @@ export class Type implements ImplicitlyCopyable {
     block: boolean;
     view: boolean;
     elementHandle: string;
+    policy: uint32 | null;
     retainedElement: boolean;
     textElement: boolean;
     ownsElements(): boolean { return this.retainedElement; }
@@ -22,6 +23,7 @@ export class Type implements ImplicitlyCopyable {
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }
     constructor(keyword: string) {
         this.keyword = keyword;
+        this.policy = null;
         this.handle = "";
         this.cross = false;
         this.table = false;

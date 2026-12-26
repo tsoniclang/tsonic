@@ -184,6 +184,12 @@ from the physical absence of GC references.
 
 The initial specialization uses ListBlock<T, Policy>. PlainItems has
 no release cost. TextItems retains a text on copy and ends it on release.
+For a move-only class or record use one closed `M0.Rn` per payload
+identity shared by list, map, mutex and shared storage. Its `End` runs the
+same release plan as a local. Selection must refuse any operation requiring
+an unavailable copy before printing. The runtime invariant check cannot
+be a source-language failure. A removed element is transferred, and
+replacement installs the new value before releasing the previous one.
 Append transfers an owned block’s elements without retaining them. A
 destructuring pattern empties a transferred position before ending the
 source block. The same block representation serves both dynamic

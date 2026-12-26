@@ -1,6 +1,6 @@
 namespace Tsonic.Generated;
 
-// Non-throwing element operations. Types with hooks need the verified release plan.
+// A generated policy uses the verified release plan for a closed element.
 internal interface ReleaseItem<T> where T : unmanaged
 {
     static abstract void End(ref T value);
@@ -9,7 +9,9 @@ internal interface ReleaseItem<T> where T : unmanaged
 internal interface Items<T> : ReleaseItem<T> where T : unmanaged
 {
     static abstract bool Releases { get; }
-    static abstract T Copy(T value);
+    // No copy instruction can reach a move-only policy. A violation is
+    // a compiler defect and cannot be caught as a source-language failure.
+    static virtual T Copy(T value) => throw new System.InvalidOperationException("Copy of a move-only element");
 }
 
 internal readonly struct PlainItems<T> : Items<T> where T : unmanaged

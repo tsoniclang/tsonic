@@ -42,7 +42,7 @@ function clear(slot: uint32, routine: mut<Routine>): void {
 export function unpackList(program: Program, rows: BodyRows, row: UnpackList, routine: mut<Routine>): boolean {
     const type = rows.slots.at(row.value).type;
     const form = sequenceType(program, type);
-    if (form === null || !form.block) return false;
+    if (form === null || !form.block || form.policy !== null) return false;
     const slot = row.value.position;
     const count = row.count;
     const skipped = row.others.skipped;

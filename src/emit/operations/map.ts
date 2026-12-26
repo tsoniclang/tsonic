@@ -4,7 +4,7 @@ import type { Find } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet,
     builtInclude, builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
-import { tableType } from "../../layout/shape.js";
+import { tableType, storage } from "../../layout/shape.js";
 import { Binary, DefaultValue, Literal, MemberCall, Reference } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import { Assign } from "../../tree/statement.js";
@@ -46,6 +46,7 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
     const type = tableType(program, target.type);
     const name = method(built);
     if (type === null || name === null) return null;
+    if (type.policy !== null && built.same(builtGet)) return null;
     let call = new MemberCall(move(receiver), name);
     const takes = built.same(builtPut) || built.same(builtReplace) || built.same(builtInclude);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
@@ -55,12 +56,12 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
         call.arguments.add(move(value));
     }
     const optional = built.same(builtGet) || built.same(builtReplace) || built.same(builtTake);
-    if (slot === null && optional && type.ownsElements()) return null;
+    if (slot === null && optional && (type.ownsElements() || type.policy !== null)) return null;
     if (slot !== null && optional) {
         call.optional = new Type(`T${rows.slots.at(slot).type.position}`);
     }
     let result = new Assign(slot === null ? null : slot.position, move(call));
-    result.install = optional && type.ownsElements();
+    result.install = optional && slot !== null && storage(program, rows.slots.at(slot).type);
     return move(result);
 }
 

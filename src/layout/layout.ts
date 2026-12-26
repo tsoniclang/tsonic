@@ -21,6 +21,7 @@ export class Layout {
     readonly owners: SharedOwners;
     private done: Set<uint32>;
     private active: Set<uint32>;
+    policies: Set<uint32>;
     structs: TypeId[];
 
     constructor(program: Program) {
@@ -39,6 +40,7 @@ export class Layout {
         this.owners = new SharedOwners(program, bodies);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
+        this.policies = new Set<uint32>();
         this.structs = [];
     }
 
@@ -49,18 +51,19 @@ export class Layout {
         if (scalar !== null) return scalar;
         let handle = handleType(program, type);
         if (handle !== null) {
+            if (!this.element(program, handle, program.types.argument(type, 0))) return null;
             handle.cross = handle.handle === "Shared" || handle.handle === "Weak" ?
                 this.owners.cross(program.types.argument(type, 0)) : this.owners.reached(type);
             return handle;
         }
         const table = tableType(program, type);
         if (table !== null) {
-            if (program.types.kind(type).same(kindMap) && this.select(program, program.types.argument(type, 1)) === null) return null;
+            if (program.types.kind(type).same(kindMap) && !this.element(program, table, program.types.argument(type, 1))) return null;
             return table;
         }
         const sequence = sequenceType(program, type);
         if (sequence !== null) {
-            if (this.select(program, program.types.argument(type, 0)) === null) return null;
+            if (!this.element(program, sequence, program.types.argument(type, 0))) return null;
             return sequence;
         }
         const union = tagged(program, type);
@@ -85,6 +88,15 @@ export class Layout {
         this.done.add(type.position);
         this.structs.add(type);
         return name;
+    }
+
+    private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {
+        if (this.select(program, type) === null) return false;
+        const policy = container.policy;
+        if (policy === null) return true;
+        if (this.releasing.throws(type)) return false;
+        this.policies.add(policy);
+        return true;
     }
 
     private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {

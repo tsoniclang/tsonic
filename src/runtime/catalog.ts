@@ -132,6 +132,7 @@ export class Runtime {
 
     include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
         this.pending = tree.steps.count !== 0;
+        for (const item of tree.policies) this.type(item.result);
         for (const data of tree.constants) {
             this.objects = true;
             this.type(data.type);

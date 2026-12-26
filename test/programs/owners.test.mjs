@@ -47,3 +47,40 @@ export function main(): void {
 }
 `);
 });
+
+test("shared payload, list clear and map replacement run the element hook once", () => {
+    run(`class Ticket {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Ticket>): void {
+        while (this.id === 0) {}
+        this.id = 0;
+    }
+}
+export function main(): void {
+    let tickets: Ticket[] = [];
+    tickets.add(new Ticket(1));
+    tickets.add(new Ticket(2));
+    let map = new Map<int32, Ticket>();
+    map.set(7, tickets.remove(0));
+    map.set(7, new Ticket(3));
+    const a = new Shared<Ticket>(new Ticket(4));
+    const b = copy(a);
+    tickets.clear();
+    map.clear();
+}
+`);
+});
+
+test("a list of native owners transfers exactly one selected object", () => {
+    run(`@reference class Box {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+}
+export function main(): void {
+    let items = [new Box(1), new Box(2)];
+    const first = items.remove(0);
+    while (first.id !== 1 || items[0].id !== 2) {}
+}
+`);
+});

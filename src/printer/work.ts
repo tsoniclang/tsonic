@@ -44,3 +44,17 @@ export function work(lines: mut<string[]>, steps: Routine[]): void {
     lines.add("    }");
     for (const row of steps) step(lines, row);
 }
+
+// The same plan releases a list element, map value or final shared payload.
+export function policy(lines: mut<string[]>, row: Routine): void {
+    const type = typeName(row.result);
+    lines.add(`    internal readonly struct R${row.method} : Items<${type}>`);
+    lines.add("    {");
+    lines.add("        public static bool Releases => true;");
+    lines.add(`        public static void End(ref ${type} v0)`);
+    lines.add("        {");
+    for (const item of row.statements) lines.add("            " + statement(item, row.result));
+    lines.add("            v0 = default;");
+    lines.add("        }");
+    lines.add("    }");
+}
