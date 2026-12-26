@@ -60,16 +60,9 @@ export class Writer {
             if (!code.reached(id)) return pruned(tree, out, i);
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
-            if (is<Borrow>(op) && op.access.mutable() && block.count - i >= 9) {
-                const action = update(tree, this.ending, program, code, new Block(block.first + i, 9));
-                if (action !== null) {
-                    out.append(tree.addStatement(action));
-                    i += 8;
-                    continue;
-                }
-            }
-            if (is<Copy>(op) || is<ArrayBuild>(op) || is<Call>(op)) {
-                const append = extension(tree, this.ending, program, code, new Block(block.first + i, block.count - i));
+            if (is<Copy | ArrayBuild | Call | Borrow>(op)) {
+                const rest = new Block(block.first + i, block.count - i);
+                const append = is<Borrow>(op) ? update(tree, this.ending, program, code, rest) : extension(tree, this.ending, program, code, rest);
                 if (append !== null) {
                     out.append(tree.addStatement(append.statement));
                     i += append.count - 1;

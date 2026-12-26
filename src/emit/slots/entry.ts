@@ -17,11 +17,11 @@ import { opAdd } from "@syntax/tokens/operators";
 import { builtGet, builtPut } from "@types/builtins/operations";
 import { modeWrapping } from "@types/domains/operators";
 import { Address, Builtin, type Expression } from "../../tree/expression.js";
-import { Evaluate, type Statement } from "../../tree/statement.js";
+import { Evaluate } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { Access, place } from "../values/place.js";
-import { clear, once, uses } from "./append.js";
+import { clear, Extension, once, uses } from "./append.js";
 import { taken } from "./operand.js";
 
 function sameKey(code: Verified, a: PlaceId, b: PlaceId): boolean {
@@ -58,7 +58,8 @@ function fallback(ending: Ending, code: Verified, branch: Choose, old: Id<Slot>,
     return other;
 }
 
-export function update(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Statement | null {
+export function update(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
+    if (block.count < 9) return null;
     const sum = code.body.rows.operations.at(code.body.rows.operation(block, 7)).operation;
     if (!is<Arithmetic>(sum) || sum.fails || !sum.operator.same(opAdd) || !sum.policy.same(modeWrapping)) return null;
     const delta = sum.right;
@@ -67,7 +68,7 @@ export function update(tree: mut<Tree>, ending: Ending, program: Program, code: 
     const key = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
     const src = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
     const read = code.body.rows.operations.at(code.body.rows.operation(block, 3)).operation;
-    if (!is<Borrow>(dst) || !is<Copy>(key) || key.written || !is<Borrow>(src) || !src.access.read()) return null;
+    if (!is<Borrow>(dst) || !dst.access.mutable() || !is<Copy>(key) || key.written || !is<Borrow>(src) || !src.access.read()) return null;
     if (!is<Copy>(read) && !is<Borrow>(read)) return null;
     if (is<Copy>(read) ? read.written : !read.access.read()) return null;
     const kind = program.types.kind(code.body.rows.slots.at(key.result).type);
@@ -109,5 +110,6 @@ export function update(tree: mut<Tree>, ending: Ending, program: Program, code: 
     args.append(last);
     const inputs = tree.expressions.run(args);
     const action = new Evaluate(tree.expressions.add(new Builtin("tsonic_runtime::map::add_copy", inputs, false)));
-    return ending.write(tree, program, code, code.body.rows.operation(block, 8), action);
+    const end = ending.write(tree, program, code, code.body.rows.operation(block, 8), action);
+    return end === null ? null : new Extension(end, 9);
 }
