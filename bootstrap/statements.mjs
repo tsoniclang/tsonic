@@ -4,7 +4,7 @@
 const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
 const condition = value => typeof value === "string" ? [value, null] : ["text", value.text];
 
-const wholeFacts = ["fails", "ends", "reenters", "category", "identity", "release", "sendable", "shareable"];
+const wholeFacts = ["fails", "ends", "reenters", "device", "encoded", "deviceRole", "devicePlace", "deviceFeature", "category", "identity", "release", "sendable", "shareable"];
 
 function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...whole }) {
     for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];

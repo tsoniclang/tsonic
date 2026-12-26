@@ -399,7 +399,9 @@ export class Layouts {
         let parts = new IdList<CleanupPart>();
         const fields = this.fields(headers, type, parts, rows);
         const category = header.rule === null ? null : header.rule.category;
-        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner));
+        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner),
+            header.rule !== null && header.rule.device, header.rule !== null && header.rule.encoded,
+            header.rule === null ? null : header.rule.deviceFeature);
         const layout = new ClassLayout(origin, type, text, form, fields);
         rows.addClass(layout);
         if (this.releasesValue(type)) {

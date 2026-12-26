@@ -49,7 +49,14 @@ export class ClassForm implements ImplicitlyCopyable {
     // The id that a target gave to the type of a library, or null.
     readonly external: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null) {
+    readonly device: boolean;
+    readonly encoded: boolean;
+    readonly deviceFeature: string | null;
+
+    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: boolean, encoded: boolean, deviceFeature: string | null) {
+        this.deviceFeature = deviceFeature;
+        this.device = device;
+        this.encoded = encoded;
         this.reference = reference;
         this.category = category;
         this.compares = compares;
