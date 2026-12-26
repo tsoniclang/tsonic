@@ -313,3 +313,12 @@ selector before control transfers to the enclosing finalizer.
 The emitter consumes the verified place, loan and control-flow rows. Omit declarations with no emitted use. For a transient place operate on the original receiver, field or element. Preserve the selected address across later evaluations that may change its base. Evaluate every receiver, index, check and right-hand side exactly once in the specified order. A discarded binding may still evaluate, check, fail or clean up. Never discard those operations.
 
 Declare a scoped ref or ref readonly at its defining operation where that operation dominates its uses in one legal C# scope. Respect labels, handlers, loops, readonly access, suspension and last use. Do not use a dummy owner. A retained loan uses the existing proven stable location. A byref with several incoming definitions may require a declaration before control flow. A null byref sentinel may remain only when no earlier legal initialization exists and every read is dominated by a real binding. A sentinel is never read, returned, captured or used as a place.
+
+## Unconditional cleanup
+
+Use the shared ordered pairs of release list and late list. A finally
+region with exactly one pair executes it directly. It has no selector
+and a checked operation needs no failure handler solely to select it.
+Keep flag updates, enclosing selections, and the distinction between
+normal and failing exits in a failure-only region. Do not move cleanup
+across any handler, hook, callback or other live slot.

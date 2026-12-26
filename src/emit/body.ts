@@ -164,7 +164,9 @@ export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: m
         if (refused !== null) return refused;
     } else {
         const cases = frame.numbers.cases(frame.plan.releases, mark, region);
-        routine.selectors.add(mark.position);
+        // A single finally case runs without inspecting the incoming edge.
+        if (cases.count() === 1 && !region.form.same(catchForm)) frame.unconditional.add(mark.position);
+        else routine.selectors.add(mark.position);
         const before = blockPart(frame, block, 0, region.first, routine);
         if (before !== null) return before;
         if (cases.count() > 1) frame.open.add(mark);

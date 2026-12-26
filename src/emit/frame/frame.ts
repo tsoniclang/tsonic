@@ -8,11 +8,13 @@ export class Frame {
     numbers: Numbers;
     guards: Finalizers;
     open: ScopeId[];
+    unconditional: Set<uint32>;
 
     constructor(plan: Plan) {
         this.plan = plan;
         this.numbers = new Numbers(plan.code, plan.outline, plan.exits);
         this.open = [];
+        this.unconditional = new Set<uint32>();
         this.guards = new Finalizers();
     }
 }

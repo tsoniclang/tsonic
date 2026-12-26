@@ -21,7 +21,7 @@ export function needsHandler(frame: Frame, id: OperationId): boolean {
     let next = frame.plan.exits.first(id);
     while (next !== null) {
         const exit = frame.plan.code.facts.exits.at(next);
-        if (exit.edge.way.same(wayFailed) && frame.numbers.at(next) !== null) return true;
+        if (exit.edge.way.same(wayFailed) && !frame.unconditional.has(exit.scope.position) && frame.numbers.at(next) !== null) return true;
         next = frame.plan.exits.after(next);
     }
     return false;
@@ -33,7 +33,7 @@ function select(frame: Frame, id: OperationId, way: EdgeWay, routine: mut<Routin
         const current = next;
         next = frame.plan.exits.after(current);
         const exit = frame.plan.code.facts.exits.at(current);
-        if (!exit.edge.way.same(way)) continue;
+        if (!exit.edge.way.same(way) || frame.unconditional.has(exit.scope.position)) continue;
         const number = frame.numbers.at(current);
         if (number !== null) routine.statements.add(new SelectCase(exit.scope.position, number, false));
     }
