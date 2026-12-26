@@ -299,6 +299,13 @@ Everything that ends later ends outside of the program: a descriptor, a time, an
 - Each of the calls with `?` begins with `Loop::current`, so on a thread without a loop it fails and registers nothing.
 - **The rest is written in Tsonic.** A socket needs a few native functions that do not wait, and `readable`.
 - **A descriptor** has at most one wait for reading and one for writing. A second one is an error. The future takes its registration back when it is dropped.
+`wait::timer` takes a `std::time::Duration` and a thread-local
+`FnMut() -> Result<Option<Duration>, Failure> + 'static`. It returns
+`Result<wait::Timer, Failure>`. Both `refresh(&self, delay: Duration)`
+and `cancel(&self)` return unit. A handler error ends the registration
+and reaches the loop unchanged. The future returned by `sleep` has
+output `Result<(), Failure>`.
+
 - **A handler** can own a function value of the program. It is ended once, on this thread, after a call that is running has returned: after its last call, a failure, `cancel` from a handler or the end of the loop. `cancel` from outside puts it aside for the next turn. A failure of its end goes the way of an uncaught error.
 - **The pool** belongs to the process and has at most 4 threads, each started when there is work and all others are busy. Work that runs when a loop ends is not waited for: its thread drops the result.
 - **State of a library** is a `thread_local!` or a `static` of its native file, as in every crate. If it has to be released before the loop ends, because it owns function values of the program, the file registers `wait::at_end(f)`. These functions run at the end of the loop, the last one first.

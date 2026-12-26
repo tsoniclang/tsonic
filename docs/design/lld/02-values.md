@@ -436,3 +436,9 @@ are numbers, false, absence or arrays of zeros, so none owns storage.
 This keeps a sparse array of nullable text in a static initializer.
 Rust cannot evaluate the destructor of an overwritten Option<Text>
 there even when its value is None.
+
+Use `core::convert::Infallible` for `never` in a type position, including
+inside Result. A native diverging expression coerces to it. If the
+verified call has no normal successor, finish the success path with
+`unreachable!()` after emitting its failure and release edges. A violated
+native non-return promise must never lead to unchecked execution.

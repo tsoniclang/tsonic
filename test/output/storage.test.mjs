@@ -461,3 +461,15 @@ export function inspect(values: owned<View[2]>): boolean { return values[0].text
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /a0: tsonic_runtime::Borrowed<'_, \[crate::tsonic_types::T\d+; 2\]>/);
 });
+
+test("a call with no normal successor leaves its error edge inside the handler", () => {
+    const { project, diagnostic } = emit(`
+function stop(): never { throw new Error("stop"); }
+export function answer(): int32 {
+    try { stop(); } catch (error) { return 42; }
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /Result<core::convert::Infallible, tsonic_runtime::Failure>/);
+    assert.match(text, /break 'catch\d+ error;[\s\S]*?unreachable!\(\)/);
+});

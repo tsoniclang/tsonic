@@ -15,6 +15,9 @@ trait Answer {
     fn json(&self) -> String;
     fn row(&self) -> String { format!("{{\"gives\":{}}}", self.json()) }
 }
+impl Answer for core::convert::Infallible {
+    fn json(&self) -> String { match *self {} }
+}
 impl Answer for () {
     fn json(&self) -> String { String::from("null") }
     fn row(&self) -> String { String::from("{}") }

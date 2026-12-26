@@ -22,8 +22,8 @@ import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
 import { extension } from "./slots/append.js";
 import { literal } from "./slots/literal.js";
-import { Method, Variable } from "../tree/expression.js";
-import { ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { Builtin, type Expression, Method, Variable } from "../tree/expression.js";
+import { Evaluate, ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -105,6 +105,9 @@ export class Writer {
                 const end = this.ending.write(tree, program, code, id, action);
                 if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
+                if (is<Call>(op) && !code.facts.operations.at(id).completes) {
+                    out.append(tree.addStatement(noSuccess(tree)));
+                }
             }
         }
         return null;
@@ -258,4 +261,9 @@ export class Writer {
         }
         return move(rows);
     }
+}
+
+function noSuccess(tree: mut<Tree>): Evaluate {
+    const args = tree.expressions.run(new IdList<Expression>());
+    return new Evaluate(tree.expressions.add(new Builtin("unreachable!", args, false)));
 }
