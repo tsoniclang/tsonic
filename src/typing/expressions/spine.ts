@@ -494,6 +494,15 @@ function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, id: Exp
     return context.extents.insert(path.position, 1, node.position) ?? node.position;
 }
 
+// The early question and the enclosing body give literals in a conditional the same context.
+// This is a hint for the arms. The result keeps its own domain until fitting.
+export function sizeRequest(context: Context, node: NodeId): Request {
+    const syntax = context.bindings.syntax();
+    const hint = is<Conditional>(syntax.production(ungroup(syntax, node)))
+        ? context.headers.types().existingPrimitive(kindUInt32) : null;
+    return new Request(node, hint, false, false);
+}
+
 // A size is a request, without a run-time operand of the containing expression.
 export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, reports: mut<Reports>): void {
     const direct = context.bindings.computedExtent(target);
@@ -502,9 +511,8 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         const node = direct ? target : context.headers.input(target, i);
         if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) continue;
         const first = rows.expressions.count();
-        const hint = is<Conditional>(context.bindings.syntax().production(node))
-            ? context.headers.types().existingPrimitive(kindUInt32) : null;
-        const id = checkExpression(context, rows, new Request(node, hint, false, false), reports);
+        const request = sizeRequest(context, node);
+        const id = checkExpression(context, rows, request, reports);
         if (id === null || rows.faulty()) return;
         const type = rows.expressions.at(id).type;
         const meaning = rows.expressions.at(id).meaning;
