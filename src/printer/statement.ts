@@ -1,4 +1,5 @@
-import type { Type } from "../tree/type.js";
+import type { Routine } from "../tree/routine.js";
+import type { Symbols } from "./types.js";
 import { Binary, Cast, type Operand, type Expression, type Reference } from "../tree/expression.js";
 import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
@@ -6,8 +7,8 @@ import { expression, operand } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
-function release(value: ReleaseValue): string {
-    const place = operand(value.place);
+function release(symbols: Symbols, value: ReleaseValue): string {
+    const place = operand(symbols, value.place);
     const group = value.group;
     const hook = value.hook;
     let call = hook === null ? "" : `F${hook}(ref ${place});`;
@@ -35,15 +36,15 @@ function suspension(value: Background | Wait | OnClose): string {
     return leaveWait;
 }
 
-function producer(value: Park | EndPark, iterator: boolean): string {
+function producer(symbols: Symbols, value: Park | EndPark, iterator: boolean): string {
     if (is<EndPark>(value)) {
         if (!iterator) return "} } }";
         return value.start ? "yield break; }" : "} }";
     }
     const item: borrow<Operand | null> = value.item;
     if (item === null) return iterator ? "if (Interrupted) {" : enterWait + "await Open(); " + leaveWait;
-    if (iterator) return `try { yield return ${operand(item)}; } finally { if (Interrupted) {`;
-    return enterWait + `await Offer(${operand(item)}); ` + leaveWait;
+    if (iterator) return `try { yield return ${operand(symbols, item)}; } finally { if (Interrupted) {`;
+    return enterWait + `await Offer(${operand(symbols, item)}); ` + leaveWait;
 }
 
 function advance(value: RequestItem | IfEnded | ReceiveItem): string {
@@ -91,17 +92,19 @@ function selection(value: SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | 
     return "if (releaseError != null) { var last = releaseError; releaseError = null; throw last; }";
 }
 
-export function statement(value: Statement, resultType: Type, waits: boolean, iterator: boolean, named: boolean): string {
+export function statement(symbols: Symbols, row: Routine, value: Statement, named: boolean): string {
+    const waits = row.outcome !== null && row.immediate === null && !row.directIterator;
+    const iterator = row.iterator;
     if (iterator && !waits && is<EndPark>(value)) return "";
     if (iterator && !waits && is<Park>(value)) {
         const item: borrow<Operand | null> = value.item;
-        return item === null ? "" : `yield return ${operand(item)};`;
+        return item === null ? "" : `yield return ${operand(symbols, item)};`;
     }
-    if (is<Park | EndPark>(value)) return producer(value, iterator);
+    if (is<Park | EndPark>(value)) return producer(symbols, value, iterator);
     if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
     if (is<SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
-    if (is<ReleaseValue>(value)) return release(value);
+    if (is<ReleaseValue>(value)) return release(symbols, value);
     if (is<Storage>(value)) return "try {";
     if (is<StorageEnd>(value)) return endStorage(value);
     if (is<Try>(value)) {
@@ -132,15 +135,16 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return value.path.isEmpty ? "#line hidden" : `#line ${value.line} "${value.path}"`;
-    if (is<Assign>(value)) return assignment(value, waits);
+    if (is<Assign>(value)) return assignment(symbols, value, waits);
     if (is<Return>(value)) {
+        const resultType = row.outcome ?? row.result;
         const slot = value.slot;
         if (iterator) return "yield break;";
         if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
         if (resultType.address) return `return Address.Of(in v${slot});`;
         return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
     }
-    if (is<If>(value)) return `if (${expression(value.test)}) {`;
+    if (is<If>(value)) return `if (${expression(symbols, value.test)}) {`;
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
     if (is<Goto>(value)) return `goto ${label(value.target)};`;
@@ -158,13 +162,13 @@ function guarded(assign: string, fault: string): string {
     return `try { ${assign} } catch (global::System.OverflowException) { throw new Fault(Messages.${fault}); }`;
 }
 
-function assignment(value: Assign, waits: boolean): string {
+function assignment(symbols: Symbols, value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
-    if (waits && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(value.value)});`;
-    if (target !== null && target.address) return `${operand(target)} = Address.Of(in ${expression(value.value)});`;
-    if (value.install && target !== null) return `${operand(target)}.Set(${expression(value.value)});`;
-    if (value.install) return expression(value.value) + ".End();";
-    const assign = (target === null ? "" : operand(target) + (value.bind ? " = ref " : " = ")) + expression(value.value) + ";";
+    if (waits && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value)});`;
+    if (target !== null && target.address) return `${operand(symbols, target)} = Address.Of(in ${expression(symbols, value.value)});`;
+    if (value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value)});`;
+    if (value.install) return expression(symbols, value.value) + ".End();";
+    const assign = (target === null ? "" : operand(symbols, target) + (value.bind ? " = ref " : " = ")) + expression(symbols, value.value) + ";";
     const rhs: borrow<Expression> = value.value;
     if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow");
     if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow");

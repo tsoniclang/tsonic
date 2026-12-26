@@ -466,6 +466,12 @@ independently for C#, XML and JSON. Fix UTF-8, LF and invariant numbers.
 
 ## 3. Names and source locations
 
+Keep installed aggregate layouts by TypeId for this emission. A recursive
+edge cannot expose an incomplete layout. Borrow field rows from the program
+during selection. The printer shares local spellings, default declarations
+and module constant references within one output, indexed by slot or
+constant id. No name table survives into the next project.
+
 Use a stable module ordinal, readable source stem and unique id within the
 unit. A type, constant, function, closure, local and label
 each have a distinct prefix. Use the closed row id for overloaded methods,

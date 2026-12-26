@@ -429,15 +429,26 @@ a direct owned field or an active arm, optionally after the input loan.
 The source must be a value without identity. A copied record, union or text
 can instead bind a scoped ref readonly local when every use tests, compares,
 copies, initializes its one constant name, or supplies a read loan with
-one nested use by a synchronous direct scalar reader. The reader has only
+one nested use or immediate consumption by a synchronous direct scalar reader. The reader has only
 read inputs and an owned numeric or boolean result without origins.
 Check every use of the name too. The caller keeps the root alive throughout.
 No independent owner is installed or ended. Explicit copies, language
 cleanup, changes through aliases, moves and retained arguments keep the
 ordinary path. A borrowed union input keeps its existing descriptor ABI.
+An explicit read loan introduced directly from a read input may also
+provide a narrowed arm through a single constant initializer. A ref bound
+in its original statement never moves a read across a sibling argument.
 
 A union end selects the active payload by tag. Zero owns no payload.
 A record with several independently testable owners may clear the row
 once when every field is inactive. A literal text or position needs no
 count change. Lists and maps check allocation, including reserved empty
 containers. Unknown or indirect storage keeps ordinary end order.
+
+
+An empty list literal installs the default descriptor. Adding an element
+to a full one-element list with stride at most 16 bytes grows it to four
+slots. Explicit reserve and fixed array initialization are unchanged.
+A record copy constructs each field once. A union copy duplicates the
+active retained payload directly into a fresh value. A move-only arm
+cannot be copied and the scalar path needs no field operations.

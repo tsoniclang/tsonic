@@ -1,4 +1,7 @@
-# C# implementation plan
+# C# implementation history
+
+Earlier entries record the state at the time of each slice. For current
+support see [coverage](design/coverage.md) and the [remaining checks](#deferred-checks-after-the-rust-and-c-hold).
 
 ## 1. Starting point
 

@@ -153,13 +153,11 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     if (item.type.copyMethod()) {
         lines.add(`    internal readonly ${name} Copy()`);
         lines.add("    {");
-        if (item.type.separate) {
-            lines.add("        if (data == null) return default;");
-            lines.add(`        var value = new ${name}();`);
-        } else lines.add("        var value = this;");
+        if (item.type.separate) lines.add("        if (data == null) return default;");
+        lines.add(`        var value = new ${name}();`);
         for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-            if (item.fields[i].storage()) lines.add(`        value.f${i} = f${i}.Copy();`);
-            else if (item.type.separate) lines.add(`        value.f${i} = f${i};`);
+            const copy = item.fields[i].storage() ? ".Copy()" : "";
+            lines.add(`        value.f${i} = f${i}${copy};`);
         }
         lines.add("        return value;");
         lines.add("    }");
@@ -185,13 +183,18 @@ function variantCopy(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.add(`    internal readonly ${name} Copy()`);
     lines.add("    {");
-    lines.add("        var value = this;");
+    // Construct only the active owner. Copying a whole payload first
+    // moves the largest arm even when the active one is a small handle.
+    lines.add("        switch (Tag)");
+    lines.add("        {");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        const armIndex = item.tags[i];
-        if (!item.fields[i].copyMethod()) lines.add(`        if (Tag == ${armIndex}U) throw new global::System.Diagnostics.UnreachableException();`);
-        else if (item.fields[i].storage()) lines.add(`        if (Tag == ${armIndex}U) value.Data.a${armIndex} = Data.a${armIndex}.Copy();`);
+        const arm = item.tags[i];
+        const part = item.fields[i];
+        if (!part.copyMethod()) lines.add(`            case ${arm}U: throw new global::System.Diagnostics.UnreachableException();`);
+        else if (part.storage()) lines.add(`            case ${arm}U: return new ${name} { Tag = ${arm}U, Data = new Payload { a${arm} = Data.a${arm}.Copy() } };`);
     }
-    lines.add("        return value;");
+    lines.add("            default: return this;");
+    lines.add("        }");
     lines.add("    }");
 }
 

@@ -6,7 +6,7 @@ import { work, policy } from "./work.js";
 import { type Expression, Invoke, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
 import { invocation, operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
-import { typeName, localsByType } from "./types.js";
+import { Symbols, typeName, localsByType } from "./types.js";
 import { type Type } from "../tree/type.js";
 import { type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, IfReleaseFailed, Wait, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import { adapter } from "./native.js";
@@ -43,7 +43,7 @@ function wrapper(lines: mut<string[]>, row: Routine, result: Type, signature: st
     lines.add("    {");
 }
 
-function method(lines: mut<string[]>, row: Routine): void {
+function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const symbol = row.symbol;
     if (symbol !== null) nativeSymbol(lines, row, symbol);
     let args: string[] = [];
@@ -69,16 +69,16 @@ function method(lines: mut<string[]>, row: Routine): void {
         lines.add(`    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`);
         lines.add("    {");
     }
-    if (outcome === null || row.immediate !== null || row.directIterator) locals(lines, row, inputs);
+    if (outcome === null || row.immediate !== null || row.directIterator) locals(symbols, lines, row, inputs);
     else activation(lines, row, outcome);
-    body(lines, row);
+    body(symbols, lines, row);
     lines.add("#line default");
     if (outcome !== null && row.immediate === null && !row.directIterator) lines.add("        } finally { slots.End(); } }");
     lines.add("    }");
 }
 
-function locals(lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
-    localsByType(lines, row, inputs);
+function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
+    localsByType(symbols, lines, row, inputs);
     for (const id of row.environments) lines.add(`        E${id} storage${id} = default;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
@@ -123,8 +123,7 @@ class Mapping {
     }
 }
 
-function body(lines: mut<string[]>, row: Routine): void {
-    const outcome = row.outcome;
+function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.fallible) lines.add("        Fault? releaseError = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
@@ -147,7 +146,7 @@ function body(lines: mut<string[]>, row: Routine): void {
             mapping.write(lines, item);
             const target = end.result;
             const prefix = target === null ? "" : `v${target} = `;
-            lines.add(levels[levels.count - 1] + prefix + invocation(item.value, true) + ";");
+            lines.add(levels[levels.count - 1] + prefix + invocation(symbols, item.value, true) + ";");
             terminal = false;
             i = wait + 3;
             continue;
@@ -160,7 +159,7 @@ function body(lines: mut<string[]>, row: Routine): void {
         const indent = levels[levels.count - 1];
         const named = is<Label>(item) ? targets.has(label(item)) : is<Finalize>(item) ? targets.has(`finish${item.id}`) : true;
         if (terminal && is<Unreachable>(item)) continue;
-        const code = statement(item, outcome ?? row.result, outcome !== null && pairs === null && !row.directIterator, row.iterator, named);
+        const code = statement(symbols, row, item, named);
         if (code.isEmpty) continue;
         mapping.write(lines, item);
         terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);
@@ -196,6 +195,7 @@ function append(parts: mut<Part[]>, current: uint32, member: string[]): uint32 {
 }
 
 export function printModule(tree: Tree): Part[] {
+    const symbols = new Symbols(tree);
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
     for (const row of tree.methods) {
@@ -209,17 +209,17 @@ export function printModule(tree: Tree): Part[] {
         shared = parts.count;
         parts.add(new Part(null, 0));
     }
-    helpers(parts, shared, tree);
+    helpers(symbols, parts, shared, tree);
     for (const row of tree.methods) {
         let lines: string[] = [];
-        method(lines, row);
+        method(symbols, lines, row);
         const position = positions.get(row.sourceModule) ?? 0;
         positions.set(row.sourceModule, append(parts, position, lines));
     }
     return move(parts);
 }
 
-function helpers(parts: mut<Part[]>, initial: uint32, tree: Tree): void {
+function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
     let shared = initial;
     let lines: string[] = [];
     for (const note of tree.notes) lines.add(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
@@ -231,23 +231,23 @@ function helpers(parts: mut<Part[]>, initial: uint32, tree: Tree): void {
         lines.add("    {");
         lines.add(`        internal static readonly Owner Cell = Owner.Create<${type}>();`);
         lines.add(`        internal static ref ${type} Storage => ref Cell.Data<${type}>();`);
-        lines.add(`        static C${item.id}() { Storage = ${operand(item.value)}; }`);
+        lines.add(`        static C${item.id}() { Storage = ${operand(symbols, item.value)}; }`);
         lines.add("    }");
         shared = append(parts, shared, lines);
     }
     for (const row of tree.policies) {
         lines = [];
-        policy(lines, row);
+        policy(symbols, lines, row);
         shared = append(parts, shared, lines);
     }
     for (const row of tree.environments) {
         lines = [];
-        work(lines, row, true);
+        work(symbols, lines, row, true);
         shared = append(parts, shared, lines);
     }
     for (const row of tree.steps) {
         lines = [];
-        work(lines, row, false);
+        work(symbols, lines, row, false);
         shared = append(parts, shared, lines);
     }
     for (const row of tree.adapters) {

@@ -1,5 +1,28 @@
 import type { Type } from "../tree/type.js";
-import type { Routine } from "../tree/routine.js";
+import type { Tree } from "../tree/tree.js";
+import type { Routine, Variable } from "../tree/routine.js";
+
+// Slot numbers restart at zero in every routine. Share their spellings
+// across this output without keeping any names alive between projects.
+export class Symbols {
+    slots: string[];
+    defaults: string[];
+    constants: Map<uint32, string>;
+
+    constructor(tree: Tree) {
+        this.slots = ["v0"];
+        this.defaults = ["v0 = default!"];
+        this.constants = new Map<uint32, string>();
+        for (const item of tree.constants) this.constants.set(item.id, `C${item.id}.Storage`);
+        for (const row of tree.methods) {
+            while (this.slots.count < row.slots.count) {
+                const name = `v${this.slots.count}`;
+                this.slots.add(name);
+                this.defaults.add(name + " = default!");
+            }
+        }
+    }
+}
 
 export function typeName(type: Type): string {
     const name = type.indirect ? "Owner" : type.keyword;
@@ -8,11 +31,11 @@ export function typeName(type: Type): string {
 
 // Uninitialized slots can cross labels. Keep their default initialization
 // before control flow, and never mix ref bindings with value declarations.
-export function localsByType(lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
+export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     let declarations: string[][] = [];
     let positions = new Map<string, uint32>();
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
-        const variable = row.slots[slot];
+        const variable: borrow<Variable> = row.slots[slot];
         if (row.omitted.has(slot) || variable.captured || inputs.has(slot)) continue;
         const type = typeName(variable.type);
         if (variable.mode !== "") {
@@ -21,7 +44,7 @@ export function localsByType(lines: mut<string[]>, row: Routine, inputs: Set<uin
             continue;
         }
         const index = positions.get(type);
-        const name = `v${slot} = default!`;
+        const name: borrow<string> = symbols.defaults[slot];
         if (index === null) {
             positions.set(type, declarations.count);
             declarations.add([name]);
