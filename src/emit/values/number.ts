@@ -8,7 +8,7 @@ import { opAdd, opSubtract, opMultiply, opBitAnd, opBitOr, opBitXor, opDivide, o
 import { convertTruncateOrFault, floating } from "@types/domains/domains";
 import { modeChecked } from "@types/domains/operators";
 import { plainType } from "../../layout/shape.js";
-import { Binary, Cast, NumericCall } from "../../tree/expression.js";
+import { Binary, Cast, Literal, NumericCall, type Operand } from "../../tree/expression.js";
 import { NumericMethod } from "../../tree/operator.js";
 import { Assign } from "../../tree/statement.js";
 import { operand } from "../slots/operand.js";
@@ -40,15 +40,29 @@ function numericMethod(row: Arithmetic): NumericMethod | null {
     return null;
 }
 
+// The CLR traps on signed minimum divided by -1 even in unchecked code.
+// Test the bits in the selected width, including narrow promoted operands.
+function ordinaryDivision(row: Arithmetic, divisor: Operand): boolean {
+    if (!row.operator.same(opDivide) && !row.operator.same(opRemainder)) return false;
+    if (floating(row.domain) || !is<Literal>(divisor)) return false;
+    if (divisor.low === 0 && divisor.high === 0) return false;
+    if (!signedInteger(row.domain)) return true;
+    const name = divisor.type.keyword;
+    if (name === "sbyte") return (divisor.low & 255) !== 255;
+    if (name === "short") return (divisor.low & 65535) !== 65535;
+    return divisor.low !== 4294967295 || (name === "long" && divisor.high !== 4294967295);
+}
+
 export function binaryNumber(program: Program, rows: BodyRows, row: Arithmetic): Assign | null {
     const left = operand(program, rows, row.left);
     const right = operand(program, rows, row.right);
     const type = plainType(program.types.kind(rows.slots.at(row.result).type));
     if (left === null || right === null || type === null) return null;
-    const op = arithmetic(row);
+    const direct = ordinaryDivision(row, right);
+    const op = direct ? (row.operator.same(opDivide) ? "/" : "%") : arithmetic(row);
     if (op !== null) {
         let value = new Binary(move(left), op, move(right), type);
-        value.exact = row.policy.same(modeChecked);
+        value.exact = !direct && row.policy.same(modeChecked);
         return new Assign(row.result.position, move(value));
     }
     const method = numericMethod(row);

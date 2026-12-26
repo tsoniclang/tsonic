@@ -399,3 +399,7 @@ the current range, live bit and key. Otherwise repeat the ordinary search.
 Text parts are read by reference and release each source claim once.
 TextBlock initializes its header and writers fill the entire visible range
 before exposure. Unused capacity is never readable as text.
+
+An integer quotient or remainder by a nonzero literal other than signed
+minus one uses the CLR operator at the selected width. Keep the runtime
+zero and signed-minimum rules for every unproven divisor.

@@ -111,16 +111,18 @@ export class RequestItem implements ImplicitlyCopyable {
 }
 
 export class IfEnded implements ImplicitlyCopyable {
+    readonly waits: boolean;
     readonly result: uint32;
     readonly operation: uint32 | null;
-    constructor(result: uint32, operation: uint32 | null) { this.result = result; this.operation = operation; }
+    constructor(result: uint32, operation: uint32 | null, waits: boolean) { this.waits = waits; this.result = result; this.operation = operation; }
 }
 
 export class ReceiveItem implements ImplicitlyCopyable {
     readonly cursor: uint32;
+    readonly waits: boolean;
     readonly result: uint32;
     readonly install: boolean;
-    constructor(cursor: uint32, result: uint32, install: boolean) {
+    constructor(cursor: uint32, result: uint32, install: boolean, waits: boolean) { this.waits = waits;
         this.cursor = cursor;
         this.result = result;
         this.install = install;

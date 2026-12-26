@@ -48,7 +48,7 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
         routine.statements.add(new EndCondition(true));
         routine.statements.add(new End());
     }
-    routine.statements.add(new IfEnded(op.result.position, guarded ? id.position : null));
+    routine.statements.add(new IfEnded(op.result.position, guarded ? id.position : null, op.waits));
 }
 
 // Try/Cleanup pairs are nested independently of the source guards.

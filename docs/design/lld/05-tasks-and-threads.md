@@ -174,8 +174,9 @@ be possible to interrupt that wait immediately. A foreign
 `IAsyncEnumerable<T>` has no such contract. See trial section 13 on
 disposing while a move is pending.
 
-`Advance` takes the sequence while stepping. On an item return the cursor
-to its slot before entering the body. Item ownership belongs to this
+A synchronous `Advance` has exclusive use of the sequence slot and steps
+it in place. Only an asynchronous step takes the cursor across the wait
+and restores it before entering the body. Item ownership belongs to this
 iteration. On end consume the cursor and run the supplied end block,
 including its leave. On failure consume the cursor and throw on the
 step's edge. Break, return and a failing loop body close the remaining

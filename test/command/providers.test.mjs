@@ -283,3 +283,31 @@ test("evaluated framework and pack identity without imports or restore", () => {
     const manifest = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json")));
     assert.deepEqual(manifest.framework,{target:"net11.0",sdk:"11.0.100",referencePack:"11.0.0"});
 });
+
+test("a synchronous cursor steps in place and literal division keeps exceptional cases guarded", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"direct operators "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), `function* values(n: owned<int64>): Sequence<int64> {
+    yield n / 2;
+    yield n % 2;
+}
+function variable(x: int64, d: int64): int64 { return x / d; }
+export function main(): void {
+    let sum: int64 = 0;
+    for (const value of values(9)) sum += value;
+    if (sum !== 5 || variable(10, 2) !== 5) throw new Error("arithmetic");
+    for (const value of values(8)) { if (value === 4) break; }
+    try { variable(8, 0); } catch (error) { return; }
+    throw new Error("missing zero check");
+}`);
+    invoke(cwd,"build",0);
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    assert.match(code,/\.MoveNext\(out var turn/);
+    assert.doesNotMatch(code,/\.Take\(\)\.Next\(\)/);
+    assert.equal(code.match(/Number\.Divide\(/g)?.length,1);
+    assert.match(code,/v\d+ % unchecked/);
+    assert.match(code,/v\d+ \/ unchecked/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+});

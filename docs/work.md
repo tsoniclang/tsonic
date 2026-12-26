@@ -585,3 +585,7 @@ The focused build 49 probe verified check and build against a framework
 selected through Directory.Build.props without restore. Both rejected
 net8.0 and accepted net11.0. The native assets helper independently read
 SDK 11.0.100 and reference pack 11.0.0 with 176 reference files on Linux.
+
+Focused Release check on build 50 passed. Synchronous iteration exhausted
+one generator and left another by break. Long division and remainder by
+two used the C# operators and the variable divisor kept its zero failure.

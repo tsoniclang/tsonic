@@ -151,6 +151,8 @@ internal struct Cursor<T> where T : unmanaged
         }
     }
 
+    internal bool MoveNext(out T item) => Read(Begin(), out item);
+
     internal Turn<T> Next() => Receive(Begin());
 
     internal Advance<T> Next(Flow owner)
@@ -159,14 +161,14 @@ internal struct Cursor<T> where T : unmanaged
         return new(owner, Take(), source);
     }
 
-    internal Turn<T> Receive(Source<T> source)
+    internal Turn<T> Receive(Source<T> source) =>
+        Read(source, out var item) ? new(Take(), item) : default;
+
+    private bool Read(Source<T> source, out T item)
     {
-        try
-        {
-            if (source.Read(out var item)) return new(Take(), item);
-            return default;
-        }
-        finally { if (Live) root.Free(); }
+        bool more = false;
+        try { return more = source.Read(out item); }
+        finally { if (!more) root.Free(); }
     }
 
     internal void Forget() => root.Free();

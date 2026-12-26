@@ -53,15 +53,16 @@ function advance(value: RequestItem | IfEnded | ReceiveItem): string {
         const id = value.operation;
         // Exhaustion leaves the protected region by a jump before item delivery.
         const done = id === null ? "" : ` done${id} = true;`;
-        return `if (!${turn}.More) {${done}`;
+        return value.waits ? `if (!${turn}.More) {${done}` : `if (!more${target}) {${done}`;
     }
     const cursor = `v${value.cursor}`;
     if (is<RequestItem>(value)) {
-        if (!value.waits) return `var ${turn} = ${cursor}.Take().Next();`;
+        if (!value.waits) return `bool more${target} = ${cursor}.MoveNext(out var ${turn});`;
         return `Turn<${value.item}> ${turn}; ${enterWait}${turn} = await ${cursor}.Take().Next(this);`;
     }
-    const take = value.install ? `v${target}.Set(${turn}.Item);` : `v${target} = ${turn}.Item;`;
-    return `${cursor} = ${turn}.Rest; ${take}`;
+    const item = value.waits ? turn + ".Item" : turn;
+    const take = value.install ? `v${target}.Set(${item});` : `v${target} = ${item};`;
+    return value.waits ? `${cursor} = ${turn}.Rest; ${take}` : take;
 }
 
 function selection(value: SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate, waits: boolean): string {

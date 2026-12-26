@@ -100,7 +100,7 @@ function advance(frame: mut<Frame>, id: OperationId, operation: Advance, routine
     if (refused !== null) return refused;
     routine.statements.add(new End());
     const result = operation.result.position;
-    routine.statements.add(new ReceiveItem(operation.sequence.position, result, routine.slots[result].type.storage()));
+    routine.statements.add(new ReceiveItem(operation.sequence.position, result, routine.slots[result].type.storage(), operation.waits));
     return null;
 }
 
