@@ -8,10 +8,8 @@ What `tsonic-rust` adds to the command line of the shared compiler. [Part 21](ht
 | --- | --- | --- |
 | `main` | the start: makes the target, runs the shared command, ends with its code | everything else |
 | `target` | the class that implements `Target`: which file answers which question | the answers |
-| `settings` | the fields of `rust` in `tsonic.json` | `output`, which every target has |
 | `describe` | the versions of Rust, the edition and the runtime; the rows of the reader as calls of `Answer` | reading a crate |
 | `links` | the rows of the reader and the functions of native files as links of the backend | which functions are reached |
-| `manifest` | the text of `manifest.json` | its data, which `project/manifest` has |
 | `build` | the line for `cargo` that `build` prints | running it |
 | `create` | the files of `new` | |
 
@@ -26,7 +24,7 @@ The key is `rust`. An application with the default settings has
 The shared command reads `name`, `main`, `targets`, `source`, `files`,
 `native`, `output`, `ambient` and `internal`. The default source folder
 is `src`. The object form of `targets` can override the output for Rust.
-Only `exports` belongs to this backend.
+The shared command also reads the target export selection.
 
 | Field | Default | Meaning |
 | --- | --- | --- |

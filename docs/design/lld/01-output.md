@@ -11,8 +11,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     src/
       index.ts                what a caller of the backend can use (not written yet)
       tree/                   Rust as data
-        binding.ts            bindings: a wanted name, or none (not written yet)
-        block.ts              the statements of a block (not written yet)
+        binding.ts            bindings: a wanted name, or none
+        block.ts              the statements of a block
         expression.ts         expressions (not written yet)
         intrinsic.ts          names of Rust and its library that generated code uses (not written yet)
         item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static (not written yet)
@@ -20,8 +20,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         operator.ts           operators (not written yet)
         precedence.ts         binding strength (not written yet)
         routine.ts            inputs, result, error, body, whether it is async (not written yet)
-        rows.ts               rows of one type with lists of them (not written yet)
-        run.ts                a list in the pool of one row type (not written yet)
+        rows.ts               rows of one type with lists of them
+        run.ts                a list in the pool of one row type
         statement.ts          statements (not written yet)
         tree.ts               one output module (not written yet)
         type.ts               types of Rust (not written yet)
@@ -36,7 +36,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         struct.ts             structs, traits and their impl blocks (not written yet)
         types.ts              types (not written yet)
         words.ts              reserved words, identifiers with r#, quoting (not written yet)
-        writer.ts             the growing text with its indentation (not written yet)
+        writer.ts             the growing text with its indentation
       runtime/                the crate tsonic_runtime
         Cargo.toml            its name, version and the one crate that it needs, libc
         lib.rs                the modules, and the names that native files use (not written yet)
@@ -104,15 +104,15 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         arguments.ts          native class arguments, release plans and bounds at the use (not written yet)
         closures.ts           the names of the arrows and of their environments (not written yet)
         constructors.ts       which functions are constructors, and of which struct (not written yet)
-        exports.ts            the functions that a caller of the output can use (not written yet)
+        exports.ts            the functions that a caller of the output can use
         kernels.ts            selections of host and device instances and native limits (not written yet)
         links.ts              external operations and what implements them (not written yet)
         modules.ts            which module becomes which file, and its name in the crate (not written yet)
         names.ts              the name of each function and constant in its module or class (not written yet)
         native.ts             native files and how the output names them (not written yet)
-        options.ts            what the caller selects (not written yet)
+        options.ts            what the caller selects
         structs.ts            which classes, records, unions and function types the output has, and in which file (not written yet)
-        taken.ts              the names that are taken in several places (not written yet)
+        taken.ts              the names that are taken in several places
       emit/                   from operations to the tree
         body.ts               one body, operation by operation (not written yet)
         module.ts             one output module (not written yet)
@@ -146,7 +146,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           transfer.ts           moves, copies, loans, stores (not written yet)
         releases/             the release plan and its edges
           ending.ts             how one value ends: a call of its release (not written yet)
-          flags.ts              owners that are there only on some ways (not written yet)
+          flags.ts              storage, names and assignments for shared release flags (not written yet)
           handler.ts            the labelled blocks around statements that release the same when they fail (not written yet)
           release.ts            the lists of releases of a body (not written yet)
           step.ts               the steps of a release of any depth (not written yet)
@@ -184,14 +184,14 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           view.ts               interface values (not written yet)
       project/                from modules to files
         emission.ts           the order of the steps, and the result (not written yet)
-        files.ts              a generated file (not written yet)
-        manifest.ts           the data of manifest.json (not written yet)
+        files.ts              a generated file
+        manifest.ts           the data of manifest.json
         start.ts              startModule for main.rs or lib.rs (not written yet)
     libraries/                reading crates, beside src
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate (not written yet)
-      bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust. (not written yet)
-      bytes.mjs               the same function on Node (not written yet)
-      bytes.rules.json        the statements about it (not written yet)
+      bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
+      bytes.mjs               the same function on Node
+      bytes.rules.json        the statements about it
       cargo.ts                what cargo metadata gives: packages, versions, features, places (not written yet)
       describe.ts             the answer to the shared compiler (not written yet)
       document.ts             the items of one crate, as rows (not written yet)
