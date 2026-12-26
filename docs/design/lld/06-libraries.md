@@ -288,3 +288,19 @@ described modules, items, referenced types, facts and omitted names. Link
 rows keep the declaration id, declaring assembly, declaring type, native
 member, signature and conversion of each input, result and hidden output,
 with the lifetime and disposal evidence. They contain no emitter nodes.
+
+### Physical reader boundary
+
+The bootstrap reads files, hashes their bytes and decodes restored JSON
+through the host. Only the reader in Tsonic interprets PE, metadata,
+attributes and signatures. It accepts bounded file images, maps RVAs
+only within backed section data and refuses an invalid index or
+unsupported table layout. Compressed metadata uses ECMA-335 partition II
+table numbers and heap flags. No reflection, assembly resolution hook or
+SDK process runs. A bad image reports its path. Omit an unrepresentable
+member independently of the rest of its type.
+
+Select public names before reading member signatures. The command passes
+the selected names and member spellings and applies the returned facts,
+references and omissions. Keep native links outside the shared answer.
+The project owns the byte and work budgets for all its assemblies.
