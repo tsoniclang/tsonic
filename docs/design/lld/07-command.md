@@ -96,6 +96,8 @@ in package.json. Install them through npm on every target. Each native
 project declares its own .NET dependencies and versions for NuGet. Use MSBuild properties for
 platform options. No compiler switch grants trust to native code.
 
+Each provider project selects runtime assets by the program RID and copies them beside the program on build and publish, including NativeAOT. A program using both packages gets one copy of an identical shared asset. Users install no separate DNS or HTTP/2 library.
+
 ## 3. Target and phases
 
 | File in `command/` | Owns |

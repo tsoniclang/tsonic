@@ -91,6 +91,8 @@ id as `render.ts`.
    The shared command resolves relative names, library names, ambient names
    and visibility. For example an absent `node:fs` gives LINK07. A bare
    namespace is passed to the platform after shared lookup.
+   The provider project owns native dependencies and their versions. Packages ship c-ares and nghttp2 (ABI 14, version 1.69 or later) for linux-x64 and osx-arm64. Both C# library packages also ship libcrypto 3 for osx-arm64. Store shared libraries under `runtimes/<rid>/native` and include their licences. Build from pinned releases with checked SHA-256 values. The package check verifies the files and versions. Load bundled libraries on first use only from beside the program. Report the requested operation and missing library directly. Linux uses the system libcrypto.so.3. Updating bundled OpenSSL for a security release requires a new package release.
+
 3. A .NET namespace is one described module across assemblies. For
    `import { File } from "System.IO"` follow the public type and forwards to
    the definition. Keep the facade for reference and the actual identity
