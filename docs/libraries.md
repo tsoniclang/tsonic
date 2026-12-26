@@ -86,17 +86,29 @@ preserving its public entry and imports. Apply the limits of part 1 to
 every authored file and folder. Shared part 13 requires 28
 distinct public root files for the present `node:` scope alone. One public entry per module name is exempt from the 20-unit count. Internal modules count normally.
 
-**Groups of dependencies are features of Cargo.** A program that only needs `node:path` should not have to build OpenSSL:
+**Cargo features.** Both providers have an empty default feature set.
+Choose the features needed by the reached native files. For example,
+an application using all three Node facilities and URL conversion in
+the JavaScript globals package adds these path dependencies.
 
-| Feature | Modules | Brings |
+    cargo add --path node_modules/@tsonic/node-rust --features url,util,readline
+    cargo add --path node_modules/@tsonic/globals-rust --features url
+
+| Provider | Features | Dependencies or implied features |
 | --- | --- | --- |
-| `tls` | `crypto`, `tls`, `https`, `http2`, `js:crypto`, `js:fetch` for `https:` | `openssl` |
-| `http2` | `node:http2` | `tls`, `libnghttp2-sys` |
-| `compression` | `zlib`, `js:streams` for compression, `content-encoding` | `libz-sys`, `brotli`, `zstd-safe` |
-| `dns` | `resolve` and the other queries of `node:dns` | `c-ares` |
-| none | everything else | `tsonic_runtime`, `libc`, `socket2` |
+| Both | `url` | IDNA host conversion for `node:url` and `js:url` |
+| Node | `util`, `readline` | Legacy decoding needs encoding_rs. Readline also needs unicode-width. |
+| Both | `sockets`, `tls` | socket2, plus OpenSSL for TLS |
+| Both | `crypto` | OpenSSL and zeroize |
+| Node | `net`, `dgram`, `dns` | TLS for net, sockets for datagrams, sockets and c-ares for DNS |
+| Node | `http`, `https`, `http2` | HTTP includes TLS and httpdate. HTTPS adds crypto. HTTP/2 adds cc. |
+| Node | `zlib`, `worker_threads` | libz-sys, brotli and zstd-safe for compression, rustix for workers |
+| Globals | `compression`, `intl` | libz-sys and brotli-decompressor for compression, libloading for Intl |
+| Globals | `fetch`, `websocket` | Both enable url, tls and crypto. Fetch also enables compression. |
 
-Separate the HTTP/2 dependency behind `http2`, which enables `tls` as well. All features are in `default`. A user writes `default-features = false` and the features that are wanted. A line in `src/native.rs` has `#[cfg(feature = "tls")]`. A program that reaches a function of a feature that is off gets RUST_LINK with the name of the feature ([part 6](design/lld/06-libraries.md#8-native-files)).
+The reader checks the selected modules against the crate root's feature
+conditions. RUST_LINK lists missing features and a Cargo command that
+preserves the local path ([part 6](design/lld/06-libraries.md#8-native-files)).
 
 ## 3. The loop
 

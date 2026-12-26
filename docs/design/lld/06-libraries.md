@@ -297,7 +297,7 @@ An application can.
 
   A feature always belongs to a whole native file, and this is the only form of the condition. `native` reads these lines, and `cargo metadata` gives the features that are on for the crate. Collect every reached file before reading signatures. For each dependency, report all missing features together in one RUST_LINK at the first reached declaration, with one Cargo command. Keep the path and rename of a local dependency. Only the user runs this command. The compiler neither changes the manifest nor adds features to the graph:
 
-      Missing features http2, tls of node-rust. Run cargo add node-rust --features http2,tls
+      Missing features http2, tls of node-rust. Run cargo add --path 'node_modules/@tsonic/node-rust' --features http2,tls
 
   A function that is not reached needs no feature. So a program that imports only `node:path` can leave out OpenSSL.
 - **Reading.** The signatures of the library are read from its own crate, with the features that are on. Those of an application come from a crate in `target/tsonic/read/native` that has only the lines with `#[path]` and the dependencies of the application. R20 measured 0.3 s for each prototype. The reader consumes the results as in section 3.
