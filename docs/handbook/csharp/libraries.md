@@ -58,11 +58,6 @@ The application prints `today.json 360`. See [Node modules](../libraries/modules
 for the shared API and [typed JSON](../libraries/json.md) for more on
 records and validation.
 
-The C# package does not yet offer `node:worker_threads`. Use the
-[asynchronous task API](../concurrency/tasks.md) for work on the
-calling thread. Code that requires a separate worker needs its own
-implementation.
-
 On Linux the crypto operations that use OpenSSL need the host’s
 `libcrypto.so.3`. On Apple silicon the globals package includes
 `libcrypto.3.dylib`. The Node package supplies c-ares and nghttp2.

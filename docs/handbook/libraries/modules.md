@@ -9,8 +9,8 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 [Install the Node package for your target](../modules/packages.md#match-the-import-to-the-package).
 Keep the same `node:` import on each target. The links below give the
 public signatures. For [C#](../csharp/libraries.md#install-dependencies),
-reference the provider project. The C# provider does not yet offer
-`node:worker_threads`. For [Rust](../rust/libraries.md#enable-the-features-you-use),
+reference the provider project.
+For [Rust](../rust/libraries.md#enable-the-features-you-use),
 enable the Cargo features for the modules you call.
 
 | Module | Use |

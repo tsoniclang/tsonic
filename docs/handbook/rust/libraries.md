@@ -86,15 +86,22 @@ feature on a crate, combine them as in `--features http,crypto`.
 Run `cargo fetch` after updating your dependencies. The reader reports
 missing features for the operations that the program uses.
 
-For OpenSSL, make the development headers and libraries visible to Cargo.
-HTTP/2 sessions require nghttp2 1.69 or later on the build host and the
-machine running the program. On Linux the linker uses `libnghttp2.so.14`.
-On macOS it uses `-lnghttp2`. Install arm64 dependencies for an arm64
-build. For a nonstandard installation, check the library search paths
-for both compilation and execution.
+## Native dependencies
 
-node_modules/@tsonic/globals-rust --features fetch` |
-| `js:websocket` | `cargo add --path node_modules/@tsonic/globals-rust --features websocket` |
-| `js:crypto` | `cargo add --path node_modules/@tsonic/globals-rust --features crypto` |
-| `js:intl` | `cargo add --path node_modules/@tsonic/globals-rust --features intl` |
-| `js:streams` for compression | `cargo add --path node_modules/@tsonic/globals-rust --features compression` |
+Install the system dependencies for the features you enable.
+
+| Dependency | When you need it | Ubuntu 24.04 | macOS on Apple silicon |
+| --- | --- | --- | --- |
+| C compiler | Cargo builds C sources for features such as `http2`. | `build-essential` | Xcode Command Line Tools |
+| OpenSSL 3 | The `tls` and `crypto` features and those that depend on them, including `net`, `http`, `https`, `http2`, `fetch` and `websocket`. | `libssl-dev` and `pkg-config` | `openssl@3` from Homebrew |
+| CMake | The `dns` feature builds the bundled c-ares library. | `cmake` | `cmake` from Homebrew |
+| ICU | Only at run time for `js:intl`. | `libicu74` or a newer ICU runtime | The system ICU library on macOS 27.3.1. If your system lacks the required symbols, install `icu4c` with Homebrew and add its `lib` directory to the library search path. |
+
+To build OpenSSL from source, enable the `vendored` feature of the
+`openssl` crate in your application’s `Cargo.toml`. Compression with
+zlib, Brotli or Zstandard needs no extra system packages.
+
+The `@tsonic/node-rust` package includes the nghttp2 1.72.0 sources.
+When you enable `http2`, Cargo builds them with the host C compiler.
+If you work from a source checkout, run `npm run prepare:http2` in
+the `node-rust` repository before building that feature.

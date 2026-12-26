@@ -35,6 +35,13 @@ For [Rust](../rust/build.md), install Rust 1.98.1 or later with Cargo.
 Use arm64 tools and libraries on an Apple silicon Mac. The generated
 sources use the same project and restore steps on both hosts.
 
+For [Rust libraries](../rust/libraries.md#native-dependencies), install
+a C compiler and OpenSSL 3 if your selected features require them.
+On Ubuntu 24.04, use `build-essential`, `libssl-dev` and `pkg-config`. On
+macOS, use the Xcode Command Line Tools and Homebrew’s `openssl@3`.
+Add `cmake` for DNS. Only `js:intl` needs ICU at run time. On Ubuntu
+24.04 install `libicu74`. macOS 27.3.1 supplies the required symbols.
+
 If macOS is newer than the installed SDK, the linker may warn that a Mojo object “was built for newer 'macOS' version”. The program can still run on the Mac that built it. To target macOS 11, set `MACOSX_DEPLOYMENT_TARGET=11.0` for the linker and pass `--target-triple arm64-apple-macosx11.0` to Mojo.
 
 ```sh
