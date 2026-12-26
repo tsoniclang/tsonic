@@ -11,9 +11,13 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
         let declaration = new Struct(new Type(`T${id.position}`));
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const type = fieldAt(program, id, i).type;
+            const field = fieldAt(program, id, i);
+            const type = field.type;
             const scalar = plainType(program.types.kind(type));
-            declaration.fields.add(scalar === null ? new Type(`T${type.position}`) : scalar);
+            let value = scalar === null ? new Type(`T${type.position}`) : scalar;
+            value.address = !field.content.owned();
+            value.indirect = program.rows.shared(type);
+            declaration.fields.add(value);
         }
         declarations.add(move(declaration));
     }

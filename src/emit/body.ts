@@ -15,12 +15,21 @@ import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { Unpack } from "@core/operations/parts";
 import { unpack } from "./operations/parts.js";
-import type { Finalizers } from "./control/finalizer.js";
+import type { ScopeId } from "@core/storage/marks";
+import { wayCompleted, wayLeft, wayYes, wayNo, wayFailed } from "@core/bodies/edge";
+import type { Frame } from "./frame/frame.js";
+import { restoreCases } from "./control/scope.js";
+import { declare } from "./releases/flags.js";
+import { release } from "./releases/release.js";
+import { edge, handler, needsHandler } from "./releases/handler.js";
+import { Cleanup, Rethrow } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 import { operand } from "./slots/operand.js";
 
-function write(program: Program, code: Verified, id: OperationId, routine: mut<Routine>, guards: mut<Finalizers>): Refusal | null {
+function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refusal | null {
+    const program: borrow<Program> = frame.plan.program;
+    const code: borrow<Verified> = frame.plan.code;
     const row = code.body.rows.operations.at(id);
     const operation = row.operation;
     if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
@@ -32,44 +41,42 @@ function write(program: Program, code: Verified, id: OperationId, routine: mut<R
         return unsupported("CSHARP", "source location outside #line syntax", siteOf(program, row.origin));
     }
     routine.statements.add(new Line(path, line + 1));
-    if (is<Scope>(operation)) {
-        const storage = openStorage(routine, operation.mark.position);
-        const refused = writeStatements(program, code, operation.body, routine, guards);
-        if (storage) closeStorage(routine, operation.mark.position);
-        return refused;
-    }
+    if (is<Scope>(operation)) return scope(frame, operation.mark, operation.body, routine);
     if (is<Choose>(operation)) {
         const test = operand(program, rows, operation.test);
         if (test === null) return unsupported("CSHARP", "branch operand", siteOf(program, row.origin));
         routine.statements.add(new If(move(test)));
-        const yes = writeStatements(program, code, operation.yes, routine, guards);
+        edge(frame, id, wayYes, routine);
+        const yes = writeStatements(frame, operation.yes, routine);
         if (yes !== null) return yes;
         routine.statements.add(new Else());
-        const no = writeStatements(program, code, operation.no, routine, guards);
+        edge(frame, id, wayNo, routine);
+        const no = writeStatements(frame, operation.no, routine);
         routine.statements.add(new End());
         return no;
     }
     if (is<Loop>(operation)) {
         const id = operation.mark.position;
         routine.statements.add(new Label(id, "test"));
-        const body = writeStatements(program, code, operation.body, routine, guards);
+        const body = writeStatements(frame, operation.body, routine);
         if (body !== null) return body;
         routine.statements.add(new Label(id, "step"));
-        const step = writeStatements(program, code, operation.step, routine, guards);
+        const step = writeStatements(frame, operation.step, routine);
         routine.statements.add(new Jump(new Label(id, "test")));
         routine.statements.add(new Label(id, "done"));
         return step;
     }
     if (is<Leave>(operation)) {
+        edge(frame, id, wayLeft, routine);
         const exit = operation.exit;
         if (is<ThrowExit>(exit)) {
             const error = exit.error;
             if (!is<Id<Slot>>(error)) return unsupported("CSHARP", "constant error", siteOf(program, row.origin));
             routine.statements.add(new Raise(error.position));
-        } else guards.leave(code, id, operation, routine);
+        } else frame.guards.leave(code, id, operation, routine);
         return null;
     }
-    if (is<Protect>(operation)) return protect(program, code, id, routine, guards);
+    if (is<Protect>(operation)) return protect(id, routine, frame);
     if (is<Unpack>(operation)) {
         unpack(rows, operation, routine);
         return null;
@@ -80,45 +87,88 @@ function write(program: Program, code: Verified, id: OperationId, routine: mut<R
     return null;
 }
 
-export function writeStatements(program: Program, code: Verified, block: Block, routine: mut<Routine>, guards: mut<Finalizers>): Refusal | null {
-    for (let i: uint32 = 0; i < block.count; i += 1) {
-        const id = code.body.rows.operation(block, i);
-        if (!code.reached(id)) continue;
-        const invalid = write(program, code, id, routine, guards);
+export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: mut<Routine>): Refusal | null {
+    declare(frame.plan, mark, routine);
+    const storage = openStorage(routine, mark.position);
+    const region = frame.plan.regions.at(mark);
+    if (region === null) {
+        const refused = blockPart(frame, block, 0, block.count, routine);
+        if (refused !== null) return refused;
+    } else {
+        const cases = frame.numbers.cases(frame.plan.releases, mark, region);
+        routine.selectors.add(mark.position);
+        const before = blockPart(frame, block, 0, region.first, routine);
+        if (before !== null) return before;
+        if (cases.count() > 1) frame.open.add(mark);
+        routine.statements.add(new Try());
+        const inside = blockPart(frame, block, region.first, region.last + 1, routine);
+        if (inside !== null) return inside;
+        if (cases.count() > 1) frame.open.pop();
+        handler(frame, mark, region, cases, routine);
+        const after = blockPart(frame, block, region.last + 1, block.count, routine);
+        if (after !== null) return after;
+    }
+    if (storage) closeStorage(routine, mark.position);
+    return null;
+}
+
+function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, routine: mut<Routine>): Refusal | null {
+    for (let i = first; i < end; i += 1) {
+        const id = frame.plan.code.body.rows.operation(block, i);
+        if (!frame.plan.code.reached(id)) continue;
+        const facts = frame.plan.code.facts.operations.at(id);
+        const row = frame.plan.code.body.rows.operations.at(id).operation;
+        const catches = facts.fails && needsHandler(frame, id);
+        if (catches) routine.statements.add(new Try());
+        if (facts.previous !== null) release(frame.plan, frame.plan.releases.of(facts.previous), routine);
+        const completes = facts.completes;
+        const invalid = write(id, routine, frame);
         if (invalid !== null) return invalid;
-        if (!code.facts.operations.at(id).completes) {
-            const row = code.body.rows.operations.at(id).operation;
+        if (catches) {
+            routine.statements.add(new Cleanup(true));
+            edge(frame, id, wayFailed, routine);
+            routine.statements.add(new Rethrow());
+            routine.statements.add(new End());
+        }
+        if (!completes) {
             if (!is<Leave>(row)) routine.statements.add(new Unreachable());
             break;
         }
+        edge(frame, id, wayCompleted, routine);
     }
     return null;
 }
 
-function protect(program: Program, code: Verified, id: OperationId, routine: mut<Routine>, guards: mut<Finalizers>): Refusal | null {
-    const row = code.body.rows.operations.at(id).operation;
+function writeStatements(frame: mut<Frame>, block: Block, routine: mut<Routine>): Refusal | null {
+    return blockPart(frame, block, 0, block.count, routine);
+}
+
+function protect(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refusal | null {
+    const row = frame.plan.code.body.rows.operations.at(id).operation;
     if (!is<Protect>(row)) throw new Error("Expected Protect");
     const handler = row.handler;
     const finalizer = row.finalizer;
     if (finalizer !== null) {
         routine.statements.add(new Guard(id.position));
-        guards.open(id);
+        frame.guards.open(id);
     }
     if (handler !== null) routine.statements.add(new Try());
-    const body = writeStatements(program, code, row.body, routine, guards);
+    const body = writeStatements(frame, row.body, routine);
     if (body !== null) return body;
     if (handler !== null) {
         routine.statements.add(new Catch(handler.error.position));
-        const invalid = writeStatements(program, code, handler.body, routine, guards);
+        const invalid = writeStatements(frame, handler.body, routine);
         if (invalid !== null) return invalid;
         routine.statements.add(new End());
     }
     if (finalizer !== null) {
-        guards.close();
+        frame.guards.close();
         routine.statements.add(new Finalize(id.position));
-        const invalid = writeStatements(program, code, finalizer.body, routine, guards);
+        restoreCases(frame, id, handler !== null, true, routine);
+        const invalid = writeStatements(frame, finalizer.body, routine);
         if (invalid !== null) return invalid;
-        guards.resume(code, id, routine);
+        restoreCases(frame, id, handler !== null, false, routine);
+        frame.guards.resume(frame.plan.code, id, routine);
     }
     return null;
 }

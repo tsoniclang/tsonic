@@ -19,8 +19,8 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         if (target === null || value === null) return null;
         const slot = wholeSlot(rows, row.place);
         const bind = slot !== null && !rows.slots.at(slot).content.owned();
-        const install = !bind && program.rows.shared(rows.places.at(row.place).type);
-        if (bind && !is<Reference>(value)) return null;
+        const install = !bind && !target.address && program.rows.shared(rows.places.at(row.place).type);
+        if ((target.address || bind) && !is<Reference>(value)) return null;
         if (install && is<Reference>(value)) value.take = true;
         let assign = new Assign(move(target), move(value));
         assign.bind = bind;

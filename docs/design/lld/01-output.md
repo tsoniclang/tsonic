@@ -67,11 +67,11 @@ this list against the checkout in both directions.
           finalizer.ts
           jump.ts
           part.ts (not written yet)
-          scope.ts (not written yet)
+          scope.ts
           suspend.ts (not written yet)
         frame/
           expression.ts (not written yet)
-          frame.ts (not written yet)
+          frame.ts
           link.ts (not written yet)
           source.ts (not written yet)
         module.ts
@@ -86,9 +86,9 @@ this list against the checkout in both directions.
           transfer.ts
         releases/
           ending.ts
-          flags.ts (not written yet)
-          handler.ts (not written yet)
-          release.ts (not written yet)
+          flags.ts
+          handler.ts
+          release.ts
           step.ts (not written yet)
           stepped.ts (not written yet)
         routine.ts (not written yet)
@@ -100,7 +100,7 @@ this list against the checkout in both directions.
           mention.ts (not written yet)
           moved.ts (not written yet)
           operand.ts
-          plan.ts (not written yet)
+          plan.ts
           space.ts (not written yet)
           store.ts (not written yet)
           variable.ts
@@ -198,7 +198,7 @@ this list against the checkout in both directions.
           Uncaught.cs (not written yet)
         storage/
           Allocation.cs
-          Cell.cs (not written yet)
+          Cell.cs
           Object.cs
           Pending.cs (not written yet)
           Root.cs (not written yet)

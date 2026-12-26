@@ -1,10 +1,34 @@
+import type { Type } from "../tree/type.js";
 import { Binary, Cast, type Expression, type Reference } from "../tree/expression.js";
+import { SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
 import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
 function label(value: Label): string { return `L${value.number}_${value.part}`; }
 
-export function statement(value: Statement, take: boolean): string {
+export function statement(value: Statement, resultType: Type): string {
+    if (is<SavedCase>(value)) {
+        const name = `saved${value.scope}_${value.operation}`;
+        return value.save ? `long ${name} = case${value.scope};` : `case${value.scope} = ${name};`;
+    }
+    if (is<SetFlag>(value)) {
+        const unless = value.unless;
+        const prefix = unless === null ? "" : `if (!flag${unless}) `;
+        return `${prefix}flag${value.flag} = ${value.value ? "true" : "false"};`;
+    }
+    if (is<IfFlag>(value)) return `if (flag${value.flag}) {`;
+    if (is<SelectCase>(value)) {
+        if (value.test) return `if (case${value.scope} == ${value.number}) {`;
+        return `case${value.scope} = ${value.number};`;
+    }
+    if (is<Cleanup>(value)) return value.failure ? "} catch (Fault) {" : "} finally {";
+    if (is<Rethrow>(value)) return "throw;";
+    if (is<ReleaseValue>(value)) {
+        const place = operand(value.place);
+        const hook = value.hook;
+        const call = hook === null ? "" : `F${hook}(ref ${place});`;
+        return value.free ? call + place + ".End();" : call;
+    }
     if (is<Storage>(value)) return "try {";
     if (is<StorageEnd>(value)) {
         let result = "} finally {";
@@ -24,20 +48,12 @@ export function statement(value: Statement, take: boolean): string {
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return `#line ${value.line} "${value.path}"`;
-    if (is<Assign>(value)) {
-        const target: borrow<Reference | null> = value.target;
-        if (value.install && target !== null) return `${operand(target)}.Set(${expression(value.value)});`;
-        if (value.install) return expression(value.value) + ".End();";
-        const assign = (target === null ? "" : operand(target) + (value.bind ? " = ref " : " = ")) + expression(value.value) + ";";
-        const rhs: borrow<Expression> = value.value;
-        if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow");
-        if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow");
-        return assign;
-    }
+    if (is<Assign>(value)) return assignment(value);
     if (is<Return>(value)) {
         const slot = value.slot;
         if (slot === null) return "return;";
-        return take ? `return v${slot}.Take();` : `return v${slot};`;
+        if (resultType.address) return `return Address.Of(in v${slot});`;
+        return resultType.indirect ? `return v${slot}.Take();` : `return v${slot};`;
     }
     if (is<If>(value)) return `if (${operand(value.test)}) {`;
     if (is<Else>(value)) return "} else {";
@@ -48,4 +64,16 @@ export function statement(value: Statement, take: boolean): string {
 
 function guarded(assign: string, fault: string): string {
     return `try { ${assign} } catch (global::System.OverflowException) { throw new Fault(Messages.${fault}); }`;
+}
+
+function assignment(value: Assign): string {
+    const target: borrow<Reference | null> = value.target;
+    if (target !== null && target.address) return `${operand(target)} = Address.Of(in ${expression(value.value)});`;
+    if (value.install && target !== null) return `${operand(target)}.Set(${expression(value.value)});`;
+    if (value.install) return expression(value.value) + ".End();";
+    const assign = (target === null ? "" : operand(target) + (value.bind ? " = ref " : " = ")) + expression(value.value) + ";";
+    const rhs: borrow<Expression> = value.value;
+    if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow");
+    if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow");
+    return assign;
 }

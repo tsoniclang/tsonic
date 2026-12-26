@@ -55,7 +55,7 @@ export class Jump implements ImplicitlyCopyable {
     constructor(target: Label) { this.target = target; }
 }
 
-export type Statement = Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
+export type Statement = SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
 
 export class Try implements ImplicitlyCopyable {
     constructor() {}
@@ -111,4 +111,63 @@ export class Storage implements ImplicitlyCopyable {
 export class StorageEnd {
     slots: uint32[];
     constructor() { this.slots = []; }
+}
+
+export class SetFlag implements ImplicitlyCopyable {
+    readonly flag: uint32;
+    readonly value: boolean;
+    readonly unless: uint32 | null;
+    constructor(flag: uint32, value: boolean, unless: uint32 | null) {
+        this.flag = flag;
+        this.value = value;
+        this.unless = unless;
+    }
+}
+
+export class IfFlag implements ImplicitlyCopyable {
+    readonly flag: uint32;
+    constructor(flag: uint32) { this.flag = flag; }
+}
+
+export class SelectCase implements ImplicitlyCopyable {
+    readonly scope: uint32;
+    readonly number: uint32;
+    readonly test: boolean;
+
+    constructor(scope: uint32, number: uint32, test: boolean) {
+        this.scope = scope;
+        this.number = number;
+        this.test = test;
+    }
+}
+
+export class Cleanup implements ImplicitlyCopyable {
+    readonly failure: boolean;
+    constructor(failure: boolean) { this.failure = failure; }
+}
+
+export class Rethrow implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export class ReleaseValue {
+    readonly place: Reference;
+    readonly hook: uint32 | null;
+    readonly free: boolean;
+    constructor(place: owned<Reference>, hook: uint32 | null, free: boolean) {
+        this.place = move(place);
+        this.hook = hook;
+        this.free = free;
+    }
+}
+
+export class SavedCase implements ImplicitlyCopyable {
+    readonly scope: uint32;
+    readonly operation: uint32;
+    readonly save: boolean;
+    constructor(scope: uint32, operation: uint32, save: boolean) {
+        this.scope = scope;
+        this.operation = operation;
+        this.save = save;
+    }
 }

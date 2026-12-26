@@ -2,12 +2,21 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { NumericMethod } from "./operator.js";
 import type { Type } from "./type.js";
 
+export class Member implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly position: uint32 | null;
+    constructor(name: string, position: uint32 | null) {
+        this.name = name;
+        this.position = position;
+    }
+}
+
 export class Reference {
     readonly slot: uint32;
-    fields: uint32[];
-    through: boolean;
+    fields: Member[];
+    address: boolean;
     take: boolean;
-    constructor(slot: uint32) { this.slot = slot; this.fields = []; this.through = false; this.take = false; }
+    constructor(slot: uint32) { this.slot = slot; this.fields = []; this.address = false; this.take = false; }
 }
 
 export class Literal implements ImplicitlyCopyable {
@@ -49,10 +58,12 @@ export class Invoke {
     readonly method: uint32;
     arguments: Operand[];
     modes: string[];
+    address: boolean;
     constructor(method: uint32) {
         this.method = method;
         this.arguments = [];
         this.modes = [];
+        this.address = false;
     }
 }
 

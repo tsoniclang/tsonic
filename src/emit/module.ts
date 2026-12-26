@@ -1,5 +1,5 @@
 import { rootScope } from "@core/storage/marks";
-import { openStorage, closeStorage } from "./releases/ending.js";
+import { Plan } from "./slots/plan.js";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
@@ -11,15 +11,18 @@ import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
 import { variable } from "./slots/variable.js";
-import { Finalizers } from "./control/finalizer.js";
-import { writeStatements } from "./body.js";
+import { Frame } from "./frame/frame.js";
+import { scope } from "./body.js";
 
 function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Routine | Refusal {
     const instance = program.rows.instances.at(new Id<InstanceKey>(method));
     const at = siteOf(program, instance.origin);
     if (instance.form.waits || instance.form.yields) return unsupported("CSHARP", "suspending methods", at);
-    const result = layout.select(program, instance.signature.result);
-    if (result === null || !instance.signature.content.owned()) return unsupported("CSHARP", "method result", at);
+    let result = layout.select(program, instance.signature.result);
+    if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {
+        return unsupported("CSHARP", "method result", at);
+    }
+    result.address = !instance.signature.content.owned();
     let routine = new Routine(method, result);
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
@@ -34,11 +37,10 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>): Ro
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
     }
-    let guards = new Finalizers();
-    const storage = openStorage(routine, rootScope().position);
-    const refused = writeStatements(program, instance.code, body.root, routine, guards);
+    const plan = new Plan(program, instance.code, layout);
+    let frame = new Frame(plan);
+    const refused = scope(frame, rootScope(), body.root, routine);
     if (refused !== null) return refused;
-    if (storage) closeStorage(routine, rootScope().position);
     return move(routine);
 }
 

@@ -1,6 +1,6 @@
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
-import { Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
@@ -16,12 +16,14 @@ function method(lines: mut<string[]>, row: Routine): void {
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         if (!inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
     }
+    for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
+    for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
     let levels: string[] = ["        "];
     for (const item of row.statements) {
-        if (is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
+        if (is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
         const indent = levels[levels.count - 1];
-        lines.add(indent + statement(item, row.result.indirect));
-        if (is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
+        lines.add(indent + statement(item, row.result));
+        if (is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
     }
     lines.add("#line default");
     lines.add("    }");

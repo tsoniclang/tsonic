@@ -11,8 +11,11 @@ export function operand(value: Operand): string {
     }
     if (!is<Reference>(value)) return numberText(value);
     let name = `v${value.slot}`;
-    if (value.through) name += ".Data";
-    for (const index of value.fields) name += `.f${index}`;
+    for (const member of value.fields) {
+        name += "." + member.name;
+        const position = member.position;
+        if (position !== null) name += `${position}`;
+    }
     return value.take ? name + ".Take()" : name;
 }
 
@@ -58,7 +61,8 @@ export function expression(value: Expression): string {
     if (is<Invoke>(value)) {
         let args: string[] = [];
         for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(value.arguments[i]));
-        return `F${value.method}(${args.join(", ")})`;
+        const call = `F${value.method}(${args.join(", ")})`;
+        return value.address ? call + ".Value" : call;
     }
     throw new Error("Invalid C# expression");
 }

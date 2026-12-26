@@ -8,16 +8,19 @@ export class Runtime {
     numbers: boolean;
     faults: boolean;
     objects: boolean;
+    addresses: boolean;
     small: boolean;
 
     constructor() {
         this.numbers = false;
         this.faults = false;
         this.objects = false;
+        this.addresses = false;
         this.small = false;
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
         if (type.small()) this.small = true;
         if (type.keyword === "Fault") this.faults = true;

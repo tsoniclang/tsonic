@@ -96,3 +96,26 @@ export function main(): void {
     assert.match(code, /finally \{ .*\.End\(\)/);
     execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
 });
+
+test("a user hook receives the original storage on ordinary and exceptional exits", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp hook "));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `class Count {
+    seen: mut<int32>;
+    constructor(target: mut<int32>) { this.seen = target; }
+    @drop end(this: mut<Count>): void { this.seen += 1; }
+}
+export function main(): void {
+    let n: int32 = 0;
+    try {
+        const x = new Count(n);
+        throw new Error("close");
+    } catch {}
+    while (n !== 1) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const base = join(cwd, "out/csharp");
+    execFileSync("dotnet", ["run", "--project", join(base, "Tsonic.Program.csproj")], { cwd, timeout: 30000 });
+});

@@ -5,6 +5,8 @@ import type { Type } from "./type.js";
 export class Routine {
     readonly method: uint32;
     readonly result: Type;
+    flags: uint32[];
+    selectors: uint32[];
     inputs: uint32[];
     slots: Variable[];
     statements: Statement[];
@@ -12,6 +14,8 @@ export class Routine {
     constructor(method: uint32, result: Type) {
         this.method = method;
         this.result = result;
+        this.flags = [];
+        this.selectors = [];
         this.inputs = [];
         this.slots = [];
         this.statements = [];

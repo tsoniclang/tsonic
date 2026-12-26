@@ -1,3 +1,4 @@
+import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
 
 export function printTypes(declarations: Struct[]): string {
@@ -6,7 +7,7 @@ export function printTypes(declarations: Struct[]): string {
         lines.add(`internal struct ${item.type.keyword}`);
         lines.add("{");
         for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-            lines.add(`    internal ${item.fields[i].keyword} f${i};`);
+            lines.add(`    internal ${typeName(item.fields[i])} f${i};`);
         }
         lines.add("}");
     }
