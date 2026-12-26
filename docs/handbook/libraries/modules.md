@@ -211,9 +211,11 @@ The sender’s old handle for `port2` is closed.
 
 The transfer preserves queued messages, attached ports and writes
 already in progress, in order. A message already being delivered stays
-with the current listener. On macOS, if delivery matters, wait for a
-reply before letting the sending process exit. The system can reclaim
-a port still in transit when the sender exits.
+with the current listener. On macOS, the native providers hold the
+transferred descriptors until the receiver takes them and closes the
+receipt pipe writer. If delivery matters, wait for a reply before
+letting the sending process exit. The system can reclaim a port still
+in transit when the sender exits.
 
 ## Apple silicon
 

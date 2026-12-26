@@ -242,7 +242,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/domains/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/domains/value | Exact scalar values and their domains | closed constants, which are in `core/storage/constant` because one can be a function; mutable evaluation frames |
 
-A type classification is a typed position in one fixed vocabulary. Its first
+A type classification (`Kind`) is a typed position in one fixed vocabulary. Its first
 rows are the numeric domains in the order used by number sets, followed by
 the library families and then the builtins. The two open forms, a variable
 and an application, are together at the end. The standard declarations own

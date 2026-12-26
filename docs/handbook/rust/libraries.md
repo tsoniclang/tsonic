@@ -67,6 +67,9 @@ feature on a crate, combine them as in `--features http,crypto`.
 
 | Import | Command |
 | --- | --- |
+| `node:url` | `cargo add --path node_modules/@tsonic/node-rust --features url` |
+| `node:util` | `cargo add --path node_modules/@tsonic/node-rust --features util` |
+| `node:readline` | `cargo add --path node_modules/@tsonic/node-rust --features readline` |
 | `node:dns` or `node:dns/promises` | `cargo add --path node_modules/@tsonic/node-rust --features dns` |
 | `node:dgram` | `cargo add --path node_modules/@tsonic/node-rust --features dgram` |
 | `node:net` | `cargo add --path node_modules/@tsonic/node-rust --features net` |
@@ -77,6 +80,7 @@ feature on a crate, combine them as in `--features http,crypto`.
 | `node:crypto` | `cargo add --path node_modules/@tsonic/node-rust --features crypto` |
 | `node:zlib` | `cargo add --path node_modules/@tsonic/node-rust --features zlib` |
 | `node:worker_threads` | `cargo add --path node_modules/@tsonic/node-rust --features worker_threads` |
+| `js:url` | `cargo add --path node_modules/@tsonic/globals-rust --features url` |
 | `js:fetch` | `cargo add --path node_modules/@tsonic/globals-rust --features fetch` |
 | `js:websocket` | `cargo add --path node_modules/@tsonic/globals-rust --features websocket` |
 | `js:crypto` | `cargo add --path node_modules/@tsonic/globals-rust --features crypto` |

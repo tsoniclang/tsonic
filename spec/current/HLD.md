@@ -22,7 +22,7 @@ For a new decision of the design this means:
 
 **Numbers.** Keep the native result of each operator and library function within the language rules for its type. The compatibility libraries share rounding decisions. They do not impose the other numerical behaviour of JavaScript. The language itself fixes [the text of a number](lld/18-text-and-maps.md) so a constant has the same text on every host.
 
-**Tasks.** Each target implements [background calls](lld/09-concurrency.md#background-tasks), including on workers. An owned task with an ordinary name has different closing behaviour on JavaScript and Mojo. The target designs set out the native forms, refusals and unavoidable differences. The .NET design uses runtime async on .NET 11. Rust uses `async fn` and a loop on each thread to run its futures. The common compiler requires no specific runtime.
+**Tasks.** Each target implements [background calls](lld/09-concurrency.md#background-tasks), including on workers. On Mojo, C# and Rust, a timer or listener alone does not prolong a [finished program](lld/15-iteration-and-async.md#a-main-that-waits). Node continues while referenced handles are active. The target designs set out the native forms, refusals and unavoidable differences. The .NET design uses runtime async on .NET 11. Rust uses `async fn` and a loop on each thread to run its futures. The common compiler requires no specific runtime.
 
 **Shared tests.** Each common case has one expected result for every target. Cases depending on a platform belong to that target. Never use a target branch, exception list or skip to reconcile different outcomes.
 
@@ -273,6 +273,11 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 `Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. Program supplies the closed call contract of each interface slot, including slots without a local implementation. The exact types are in the [low-level design of core and Program](lld/00-core-and-program.md). In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
 
+`Program` lends [rows and layouts](lld/00-core-and-program.md#7-program)
+to the backend. A [`Kind`](lld/01-source-to-signatures.md#6-types) is
+a position in the shared type vocabulary. A backend can copy a position
+and consult the vocabulary without copying a row.
+
 The shared compiler binds [attributes](lld/target-access/27-attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. A target uses [`Bound.check(test)`](lld/target-access/28-access.md) for each bound. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
 
 [Call conditions](lld/14-descriptions.md) belong to the selected operation, including a checked body or an interface method. They do not turn a checked body into a foreign function. [Vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md) use ordinary library declarations and target implementations. The [editor declarations](lld/21-command.md#editor-declarations) are a packaging output. Only Tsonic sources and facts enter the checker.
@@ -287,6 +292,12 @@ Each backend has its own repository and native executable. The public
 [`tsonic` script](lld/21-command.md#12-installation-with-npm) starts the selected
 compiler, or the configured compilers in project order. The [compiler build](lld/10-self-build.md#native-commands)
 is independent of the language of the generated files. All use the same frontend and [command](lld/21-command.md). The backend reads [`Program`](lld/00-core-and-program.md) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
+
+All four native commands use the [same input and output rules](lld/21-command.md#7-writing-the-output).
+The [release](lld/21-command.md#release-archives) contains 26 packages across the two hosts.
+A library records its selected export names. Targets that generate types
+use the [shared names](lld/24-native-targets.md#15-public-type-names)
+for native callers.
 
 The [JavaScript design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md#1-directory-structure) defines the reference structure. Each target lists its own files. The table gives the import order. A folder can import from earlier folders. The structure tests check this order.
 

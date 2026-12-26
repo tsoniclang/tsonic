@@ -320,6 +320,14 @@ Adding an unrelated function or type must preserve those names. The shared
 program owns identity and selection. A backend owns native syntax, placement,
 escaping and which types actually require a generated definition.
 
+Record the selected export name of each function, including a re-exported
+alias, and how a caller reaches it. Keep internal instance numbers out of
+public names. Native targets escape keywords and distinguish colliding
+names by module. Mojo records both the export name and the defining
+module’s function name. JavaScript preserves each root’s ES module
+exports. Its manifest describes passing modes and results. It generates
+no native type definitions.
+
 * `ProgramRows.aliases` is an arena of `ExportedAlias(root, name, type, origin)`.
   Follow the checked type exports of each library root in source order
   ([part 5](05-generics.md#closed-aliases-of-a-library)). An application has none.
@@ -348,6 +356,13 @@ escaping and which types actually require a generated definition.
   when declared, other aliases, and enough information to find the native
   name. Follow public parts transitively. A private implementation detail
   alone never makes a type public.
+
+The [C# boundary](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/lld/01-output.md#5-public-clr-signatures-for-030)
+projects slices, read results, maps, sets, sequences, reference handles
+and errors for CLR callers. The [Rust boundary](https://github.com/tsoniclang/tsonic-rust/blob/main/docs/design/lld/01-output.md#6-names)
+exposes `library::types` and constructors for ordinary records.
+[Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/01-output.md)
+reports public type names and their defining modules in the manifest.
 
 Exercise two selections with an unrelated earlier export, a re-exported
 alias, two aliases of one record, anonymous aggregates, instantiations and

@@ -364,6 +364,11 @@ A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, 
 
 Read only. All lists have a stable order that depends only on the sources, and not on the platform that runs the compiler. The names below describe the queries; lists are the public tables of `ProgramRows`.
 
+The program owns the rows. It lends declaration names, class, record and
+interface layouts and cleanup plans for reading. For example, `classLayout`
+gives `borrow<ClassLayout | null, this>`. Keep a loan while using a row.
+A copied id, position or `Run` still refers to the same program.
+
 | Query | Answer |
 | --- | --- |
 | `modules()` | key, path for display |
