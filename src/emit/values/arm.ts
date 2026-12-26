@@ -7,6 +7,7 @@ import type { Forms } from "../types/typing.js";
 import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
+import { kindCallable } from "@types/domains/domains";
 import { absence, loanArm, onlyArm, armPath, nullable, tagged } from "../../layout/union.js";
 import { readPassing } from "@types/rows/type-rows";
 import { pointer } from "../../layout/loan.js";
@@ -76,7 +77,9 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
     const only = onlyArm(forms.program, owner.type);
     if (only !== null && !only.same(arm)) return null;
     if (owner.loan) {
-        if (write) return null;
+        // Calling a retained function mutates its environment, never the
+        // handle in the borrowed union. Keep its existing pointer.
+        if (write && !forms.program.types.kind(arm).same(kindCallable)) return null;
         let item: Id<Expression>;
         if (only !== null) item = tree.expressions.add(new Method(owner.value, "unwrap"));
         else {

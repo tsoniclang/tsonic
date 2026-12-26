@@ -40,6 +40,9 @@ export class Layout {
     private readonly local: Uint32Vector;
     independent(type: TypeId): boolean { return this.local.at(type.position) === 0; }
 
+    private readonly delivered: Uint32Vector;
+    inhabited(type: TypeId): boolean { return this.delivered.at(type.position) !== 0; }
+
     private readonly slices: Uint32Vector;
     sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
 
@@ -60,11 +63,14 @@ export class Layout {
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, deliveries: IdList<DeliveryKey>, fields: owned<List<FieldName>>) {
         this.fields = move(fields);
+        let delivered = zeros(program.types.count());
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
             const row = program.rows.deliveries.at(deliveries.at(i));
+            delivered.replace(row.seen.position, 1);
             if (program.types.kind(row.concrete).same(kindSlice)) slices.replace(row.seen.position, 1);
         }
+        this.delivered = move(delivered);
         this.slices = move(slices);
         const places = placesOf(program);
         this.boxes = new Boxes(places);

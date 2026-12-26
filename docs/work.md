@@ -435,3 +435,26 @@ look repetitive the following groups each establish a separate guarantee.
 
 The backend’s `libraries/` reader and every module of the native runtime
 are hard. The easy work above is on library surfaces with settled cases.
+
+## First Linux round, closed synchronous programs
+
+The following operations and interface calls were refused on the first pass.
+Keep these shared cases in the regression set.
+
+- `closures/calls/changing-functions:retained-optional-callees`
+- `closures/captures/moving-copies:union`
+- `functions/control/ended-returns:never-loan-local`
+- `functions/control/ended-returns:never-loan-input`
+- `interfaces/selected-slot:call-with-no-implementer-and-no-return`
+- `interfaces/selected-slot:call-with-no-implementer-and-an-owned-argument`
+- `interfaces/selected-slot:r465-a-program-with-a-call-through-an`
+- `loans/access/begun-loans:replaced-value`
+- `loans/choices/absent-arms:place-without-the-payload-9`
+- `loans/choices/absent-arms:place-without-the-payload-10`
+- `loans/choices/absent-arms:place-without-the-payload-18`
+- `loans/choices/null-loans:lend-the-absent-member-of-another-optional`
+- `ownership/places/filled-places:place-in-its-own-value`
+- `ownership/places/filled-places:value-that-throws`
+- `ownership/transfers/choices:coalesce-absent-conditional-leaf-no-retain`
+- `unions/coalesce:coalescing-binds-before-conditional-groups-1`
+- `unions/owners-in-another-union:take-absence-from-a-different-optional`

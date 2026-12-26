@@ -7,8 +7,10 @@ import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
+import { IdList } from "@base/identity/list";
+import { absence } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
-import { type Expression, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { type Expression, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -20,6 +22,13 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
     const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
     const path = code.body.rows.places.at(id);
+    // Absence is a singleton ZST, even inside a niche-optimized Option.
+    // Its address needs alignment but no storage in the containing value.
+    if (is<Borrow>(row) && write && absence(program, path.type)) {
+        const args = tree.expressions.run(new IdList<Expression>());
+        const value = tree.expressions.add(new Builtin("core::ptr::dangling_mut::<Option<core::convert::Infallible>>", args, false));
+        return new Assign(frame.name(row.result), value);
+    }
     const view = is<Borrow>(row) && row.access.read() && program.types.kind(path.type).same(kindInterface);
     const variable = place(tree, frame, program, code, new Access(id, write, view));
     if (variable === null) return null;

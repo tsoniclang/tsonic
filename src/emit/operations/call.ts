@@ -37,6 +37,15 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     if (!is<Call>(row)) return null;
     const target = row.target;
     if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
+    // No reachable construction can supply a receiver for this trait.
+    // Inputs were evaluated by earlier operations. No signature exists.
+    if (is<SlotTarget>(target) && row.inputs.count !== 0) {
+        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 0));
+        if (is<Id<Slot>>(receiver) && !frame.layout.inhabited(code.body.rows.slots.at(receiver).type)) {
+            const empty = tree.expressions.run(new IdList<Expression>());
+            return new Evaluate(tree.expressions.add(new Builtin("unreachable!", empty, false)));
+        }
+    }
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
     if (is<SlotTarget>(target)) {
@@ -121,6 +130,15 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
+    // No reachable construction can supply a receiver for this trait.
+    // Inputs were evaluated by earlier operations. No signature exists.
+    if (is<SlotTarget>(target) && row.inputs.count !== 0) {
+        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 0));
+        if (is<Id<Slot>>(receiver) && !frame.layout.inhabited(code.body.rows.slots.at(receiver).type)) {
+            const empty = tree.expressions.run(new IdList<Expression>());
+            return new Evaluate(tree.expressions.add(new Builtin("unreachable!", empty, false)));
+        }
+    }
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {

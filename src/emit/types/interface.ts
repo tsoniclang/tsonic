@@ -44,7 +44,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     const layout = forms.program.rows.interfaceLayout(id);
     if (layout === null || layout.external !== null) return false;
     let declarations = new IdList<TraitMethod>();
-    for (let j: uint32 = 0; j < layout.requirements.count; j += 1) {
+    for (let j: uint32 = 0; forms.layout.inhabited(id) && j < layout.requirements.count; j += 1) {
         const signature = requirement(forms.program, layout, j, deliveries);
         if (signature === null) return false;
         const item = method(tree, forms, signature, null);
