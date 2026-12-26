@@ -1,6 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
-import { Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { decimal } from "../platform/format.js";
+import { Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -11,6 +12,7 @@ import type { Writer } from "./writer.js";
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
     if (is<Literal>(row)) out.text(numberText(row));
+    else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
     else if (is<Template>(row)) {
@@ -98,4 +100,25 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
         out.text(row.name);
         out.text("()");
     }
+}
+
+function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
+    if (is<Field>(row)) {
+        expression(out, tree, row.object);
+        out.text(".field");
+        out.text(decimal(row.position));
+        return;
+    }
+    out.text(row.name);
+    out.text(" { ");
+    if (row.fields.count === 0) out.text("empty: 0");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        const field = tree.initializers.at(tree.initializers.item(row.fields, i));
+        out.text("field");
+        out.text(decimal(field.position));
+        out.text(": ");
+        expression(out, tree, field.value);
+    }
+    out.text(" }");
 }

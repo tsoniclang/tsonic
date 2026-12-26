@@ -7,7 +7,17 @@ import type { Binding } from "../../tree/binding.js";
 export class Frame implements ImplicitlyCopyable {
     readonly first: uint32;
 
-    constructor(first: uint32) { this.first = first; }
+    readonly object: SlotId | null;
+
+    constructor(first: uint32, object: SlotId | null) {
+        this.first = first;
+        this.object = object;
+    }
+
+    building(slot: SlotId): boolean {
+        const object = this.object;
+        return object !== null && object.same(slot);
+    }
 
     name(slot: SlotId): Id<Binding> { return new Id<Binding>(this.first + slot.position); }
 }

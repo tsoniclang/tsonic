@@ -1,0 +1,52 @@
+import { IdList } from "@base/identity/list";
+import type { Verified } from "@core/bodies/verified";
+import { Begin, Complete } from "@core/operations/build";
+import { Write } from "@core/operations/transfer";
+import type { Block } from "@core/storage/block";
+import { FieldStep } from "@core/storage/place";
+import { is, type mut, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { structPath } from "../../layout/class.js";
+import { Initializer, ObjectValue } from "../../tree/expression.js";
+import { Assign } from "../../tree/statement.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Frame } from "../frame/frame.js";
+import { taken } from "./operand.js";
+
+export class Literal {
+    readonly statement: Assign;
+    readonly last: uint32;
+
+    constructor(statement: Assign, last: uint32) {
+        this.statement = statement;
+        this.last = last;
+    }
+}
+
+// Verified temporaries have a run of field writes followed by Complete.
+// Preserve source order even for records whose field layout is sorted.
+export function literal(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, start: Block): Literal | null {
+    const begin = code.body.rows.operations.at(code.body.rows.operation(start, 0)).operation;
+    if (!is<Begin>(begin)) return null;
+    const fields = program.rows.fieldsOf(begin.type);
+    if (fields === null || fields.count + 2 > start.count) return null;
+    let values = new IdList<Initializer>();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const write = code.body.rows.operations.at(code.body.rows.operation(start, i + 1)).operation;
+        if (!is<Write>(write)) return null;
+        const path = code.body.rows.places.at(write.place);
+        const root = path.root;
+        if (path.steps.count !== 1 || root.position !== begin.result.position) return null;
+        const field = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0));
+        if (!is<FieldStep>(field)) return null;
+        const value = taken(tree, frame, program, write.value);
+        if (value === null) return null;
+        values.append(tree.initializers.add(new Initializer(field.position, value)));
+    }
+    const last = fields.count + 1;
+    const end = code.body.rows.operations.at(code.body.rows.operation(start, last)).operation;
+    if (!is<Complete>(end) || !end.object.same(begin.result)) return null;
+    const parts = tree.initializers.run(values);
+    const value = tree.expressions.add(new ObjectValue(structPath(begin.type), parts));
+    return new Literal(new Assign(frame.name(begin.result), value), last);
+}

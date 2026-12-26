@@ -7,6 +7,7 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { contentType } from "./types/typing.js";
+import { constructed } from "../selection/constructors.js";
 import { functionName } from "../selection/names.js";
 import { Binding } from "../tree/binding.js";
 import { Routine } from "../tree/routine.js";
@@ -23,7 +24,8 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId): Refu
     const result = contentType(tree, program, instance.signature.result, instance.signature.content, false);
     if (result === null || !instance.signature.content.owned()) return unsupported("RUST", "result representation", place);
     const body: borrow<Body> = instance.code.body;
-    const frame = new Frame(tree.bindings.count());
+    const frame = new Frame(tree.bindings.count(), constructed(body));
+    if (frame.object !== null && instance.code.facts.fails) return unsupported("RUST", "failure during construction", place);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
@@ -31,7 +33,7 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId): Refu
         const type = contentType(tree, program, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
         const binding = tree.bindings.add(new Binding(null));
-        if (!is<InputSlot>(slot.role)) statements.append(tree.addStatement(new Declare(new Parameter(binding, type))));
+        if (!is<InputSlot>(slot.role) && !frame.building(new Id<Slot>(i))) statements.append(tree.addStatement(new Declare(new Parameter(binding, type))));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.rows.pool.at(body.inputs, i);

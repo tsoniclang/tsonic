@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Literal } from "./literal.js";
 import type { BinaryOperator } from "./operator.js";
@@ -139,4 +139,34 @@ export class Minus implements ImplicitlyCopyable {
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
-export type Expression = Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class Field implements ImplicitlyCopyable {
+    readonly object: Id<Expression>;
+    readonly position: uint32;
+
+    constructor(object: Id<Expression>, position: uint32) {
+        this.object = object;
+        this.position = position;
+    }
+}
+
+export class Initializer implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly value: Id<Expression>;
+
+    constructor(position: uint32, value: Id<Expression>) {
+        this.position = position;
+        this.value = value;
+    }
+}
+
+export class ObjectValue implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly fields: Run<Initializer>;
+
+    constructor(name: string, fields: Run<Initializer>) {
+        this.name = name;
+        this.fields = fields;
+    }
+}
+
+export type Expression = Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;

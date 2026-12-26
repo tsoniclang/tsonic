@@ -1,7 +1,7 @@
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -29,7 +29,15 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
-    if (is<Declare>(row)) {
+    if (is<Construction>(row)) {
+        construction(out, tree, row);
+    } else if (is<Initialize>(row)) {
+        out.text("(&raw mut ");
+        expression(out, tree, row.place);
+        out.text(").write(");
+        expression(out, tree, row.value);
+        out.text(")");
+    } else if (is<Declare>(row)) {
         out.text("let ");
         parameter(out, tree, row.variable);
     } else if (is<Store>(row)) {
@@ -80,4 +88,26 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(decimal(row.label));
     }
     out.text(";");
+}
+
+function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
+    const name = binding(tree, row.name);
+    out.text("let mut space");
+    out.text(name);
+    out.text(" = tsonic_runtime::Space::<");
+    out.text(row.type);
+    out.text(">::new();");
+    out.line();
+    out.text("let ");
+    out.text(name);
+    out.text(" = space");
+    out.text(name);
+    out.text(".at()");
+    if (row.empty) {
+        out.text(";");
+        out.line();
+        out.text("(*");
+        out.text(name);
+        out.text(").empty = 0");
+    }
 }

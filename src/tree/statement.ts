@@ -87,4 +87,26 @@ export class Store implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class Construction implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly type: string;
+    readonly empty: boolean;
+
+    constructor(name: Id<Binding>, type: string, empty: boolean) {
+        this.name = name;
+        this.type = type;
+        this.empty = empty;
+    }
+}
+
+export class Initialize implements ImplicitlyCopyable {
+    readonly place: Id<Expression>;
+    readonly value: Id<Expression>;
+
+    constructor(place: Id<Expression>, value: Id<Expression>) {
+        this.place = place;
+        this.value = value;
+    }
+}
+
+export type Statement = Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;

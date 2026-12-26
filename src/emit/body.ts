@@ -1,17 +1,19 @@
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import { ArrayBuild, Join } from "@core/operations/build";
+import { ArrayBuild, Begin, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Compare, Convert, Not, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
-import type { Block } from "@core/storage/block";
+import { Block } from "@core/storage/block";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
-import { Variable } from "../tree/expression.js";
-import { Branch, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import { structPath } from "../layout/class.js";
+import { literal } from "./slots/literal.js";
+import { Method, Variable } from "../tree/expression.js";
+import { Construction, Branch, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import { call } from "./operations/call.js";
@@ -35,7 +37,12 @@ export class Writer {
             const row = code.body.rows.operations.at(id);
             const op = row.operation;
             if (is<Bound>(op) && !op.fails) continue;
-            if (is<Scope>(op)) {
+            if (is<Begin>(op) && !this.frame.building(op.result)) {
+                const object = literal(tree, this.frame, program, code, new Block(block.first + i, block.count - i));
+                if (object === null) return unsupported("RUST", "non-contiguous literal", siteOf(program, row.origin));
+                out.append(tree.addStatement(object.statement));
+                i += object.last;
+            } else if (is<Scope>(op)) {
                 const reason = this.write(tree, program, code, op.body, out);
                 if (reason !== null) return reason;
             } else {
@@ -50,6 +57,11 @@ export class Writer {
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
         const op = code.body.rows.operations.at(id).operation;
+        if (is<Begin>(op)) {
+            const fields = program.rows.fieldsOf(op.type);
+            if (fields === null) return null;
+            return new Construction(this.frame.name(op.result), structPath(op.type), fields.count === 0);
+        }
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);
         if (is<ArrayBuild>(op)) return array(tree, this.frame, program, code, op);
         if (is<Join>(op)) return join(tree, this.frame, program, code, op);
@@ -68,7 +80,9 @@ export class Writer {
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
             if (value === null) return new Return(null, code.facts.fails, false);
-            return new Return(tree.expressions.add(new Variable(this.frame.name(value))), code.facts.fails, false);
+            const result = tree.expressions.add(new Variable(this.frame.name(value)));
+            if (this.frame.building(value)) return new Return(tree.expressions.add(new Method(result, "read")), code.facts.fails, false);
+            return new Return(result, code.facts.fails, false);
         }
         if (is<Choose>(op) || is<Loop>(op)) {
             let first = new IdList<Statement>();

@@ -3,6 +3,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { emitTypes } from "../emit/types/struct.js";
 import { emitModule } from "../emit/module.js";
 import { concat, decimal } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
@@ -60,6 +61,13 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         root.items.add(new Module(moduleName(file.id), path));
         appendRow(paths, path);
         appendRow(files, new RustFile(path, printModule(tree)));
+    }
+    const types = emitTypes(program, reach);
+    if (is<Refusal>(types)) return refused(types);
+    if (types.items.count() !== 0) {
+        root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
+        appendRow(paths, "tsonic_types.rs");
+        appendRow(files, new RustFile("tsonic_types.rs", printModule(types)));
     }
     const main = program.main;
     if (main !== null) root.items.add(startModule(program, main));

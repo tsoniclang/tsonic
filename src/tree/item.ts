@@ -1,4 +1,6 @@
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { Run } from "./run.js";
+import type { Type } from "./type.js";
 import type { Routine } from "./routine.js";
 
 export class Module implements ImplicitlyCopyable {
@@ -35,4 +37,16 @@ export class Export implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Module | Routine | Start | Export;
+export class Struct implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly fields: Run<Type>;
+    readonly copies: boolean;
+
+    constructor(name: string, fields: Run<Type>, copies: boolean) {
+        this.name = name;
+        this.fields = fields;
+        this.copies = copies;
+    }
+}
+
+export type Item = Struct | Module | Routine | Start | Export;

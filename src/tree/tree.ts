@@ -3,7 +3,7 @@ import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression } from "./expression.js";
+import type { Expression, Initializer } from "./expression.js";
 import type { Item } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
@@ -14,6 +14,7 @@ import type { Parameter, Type } from "./type.js";
 export class Tree {
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
+    initializers: Rows<Initializer>;
     types: Rows<Type>;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
@@ -21,6 +22,7 @@ export class Tree {
 
     constructor() {
         this.bindings = new Rows<Binding>();
+        this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();
         this.types = new Rows<Type>();
         this.parameters = new Rows<Parameter>();

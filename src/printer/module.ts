@@ -1,7 +1,8 @@
 import { is, type mut, type uint32 } from "@platform/core";
-import { Export, Module, Start } from "../tree/item.js";
+import { Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
+import { structure } from "./struct.js";
 import { printType } from "./types.js";
 import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
@@ -27,7 +28,8 @@ export function printModule(tree: Tree): string {
     let out = new Writer();
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<Module>(item)) {
+        if (is<Struct>(item)) structure(out, tree, item);
+        else if (is<Module>(item)) {
             out.text("#[path = \"");
             out.text(item.path);
             out.text("\"] mod ");

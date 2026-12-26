@@ -5,13 +5,13 @@ import type { Program } from "@program/rows/program";
 import { kindError, kindList, kindString } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { Address, Cloned } from "../../tree/expression.js";
-import { Assign, Store } from "../../tree/statement.js";
+import { Assign, Initialize, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
 import { Access, place } from "../values/place.js";
 
-export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Store | null {
+export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Store | null {
     const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
     const variable = place(tree, frame, program, code, new Access(row.place, write));
     if (variable === null) return null;
@@ -19,6 +19,9 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (row.view !== null) return null;
         const value = taken(tree, frame, program, row.value);
         if (value === null) return null;
+        const path = code.body.rows.places.at(row.place);
+        const object = frame.object;
+        if (object !== null && path.root.position === object.position && path.steps.count === 1) return new Initialize(variable, value);
         return new Store(variable, value);
     }
     const result = frame.name(row.result);
@@ -28,7 +31,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
     }
     const kind = program.types.kind(path.type);
-    if (is<Copy>(row) && (kind.same(kindString) || kind.same(kindError) || kind.same(kindList))) {
+    if (is<Copy>(row) && (kind.same(kindString) || kind.same(kindError) || kind.same(kindList) || program.rows.fieldsOf(path.type) !== null)) {
         return new Assign(result, tree.expressions.add(new Cloned(variable)));
     }
     return new Assign(result, variable);

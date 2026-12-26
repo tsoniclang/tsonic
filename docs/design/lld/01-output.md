@@ -33,7 +33,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         numbers.ts            numeric literals
         statement.ts          statements, with the labels of blocks and loops
         strength.ts           where parentheses are needed (not written yet)
-        struct.ts             structs, traits and their impl blocks (not written yet)
+        struct.ts             structs, traits and their impl blocks
         types.ts              types
         words.ts              reserved words, identifiers with r#, quoting
         writer.ts             the growing text with its indentation
@@ -86,7 +86,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           words.rs              trim, upper, lower, counts, bytes, characters (not written yet)
       layout/                 how values and loans are represented
         box.ts                types that contain themselves, and which arm of a union is in a block (not written yet)
-        class.ts              the struct of a class or a record: fields, what is derived (not written yet)
+        class.ts              the struct of a class or a record: fields, what is derived
         constant.ts           where a constant is (not written yet)
         device.ts             host packing from shared WGSL layouts (not written yet)
         environment.ts        the environment of each closure: in the frame or in a block (not written yet)
@@ -103,7 +103,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       selection/              what is emitted, into which file, under which name
         arguments.ts          native class arguments, release plans and bounds at the use (not written yet)
         closures.ts           the names of the arrows and of their environments (not written yet)
-        constructors.ts       which functions are constructors, and of which struct (not written yet)
+        constructors.ts       which functions are constructors, and of which struct
         exports.ts            the functions that a caller of the output can use
         kernels.ts            selections of host and device instances and native limits (not written yet)
         links.ts              external operations and what implements them (not written yet)
@@ -111,7 +111,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         names.ts              the name of each function and constant in its module or class
         native.ts             native files and how the output names them (not written yet)
         options.ts            what the caller selects
-        structs.ts            which classes, records, unions and function types the output has, and in which file (not written yet)
+        structs.ts            which classes, records, unions and function types the output has, and in which file
         taken.ts              the names that are taken in several places
       emit/                   from operations to the tree
         body.ts               one body, operation by operation
@@ -155,7 +155,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           append.ts             which joins and spreads extend their first place at its write (not written yet)
           incoming.ts           the inputs of a function and their names (not written yet)
           level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
-          literal.ts            objects that are written with all fields at once (not written yet)
+          literal.ts            objects that are written with all fields at once
           mention.ts            where a body uses each slot and each loan of it (not written yet)
           moved.ts              moves out of a place (not written yet)
           operand.ts            an operand at its use, or a name before
@@ -167,7 +167,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           arrow.ts              the code of an arrow (not written yet)
           environment.ts        the struct of what an arrow has captured, and its two ends (not written yet)
           interface.ts          the trait of an interface and its impl for each class (not written yet)
-          struct.ts             the struct of a class or a record with its release (not written yet)
+          struct.ts             the struct of a class or a record with its release
           typing.ts             the type of Rust for a value, a loan, an input and a function value
           variant.ts            the enum of a union, its loan, and the ways between two unions (not written yet)
         values/               operations on values and places

@@ -68,3 +68,15 @@ test("change through a local raw loan keeps references at the input boundary", (
     assert.match(code, /: &mut i32/);
     assert.match(code, /: \*mut i32/);
 });
+
+test("constructors initialize storage before moving the result", () => {
+    const text = "class Point { x: int32; constructor(x: int32) { this.x = x; } } " +
+        "export function value(x: int32): int32 { const p = new Point(x); return p.x; }";
+    const { project, diagnostic } = emit(text);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /pub struct T\d+/);
+    assert.match(code, /Space::<.*>::new/);
+    assert.match(code, /\.field0\).write\(/);
+    assert.match(code, /\.read\(\)/);
+});
