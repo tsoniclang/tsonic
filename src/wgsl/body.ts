@@ -1,8 +1,10 @@
 import { opPower } from "../syntax/tokens/operators.js";
 import { filled } from "../core/bodies/fillers.js";
-import { kindString, kindUnion } from "../types/domains/domains.js";
+import { kindFloat64, kindBFloat16, kindString, kindUnion } from "../types/domains/domains.js";
 import type { Program } from "../program/rows/program.js";
 import { BodyList } from "../program/rows/body-list.js";
+import { type Constant, ScalarConstant } from "../core/storage/constant.js";
+import type { Operand } from "../core/storage/place.js";
 import type { Body } from "../core/bodies/body.js";
 import { concat, decimal } from "./tree.js";
 import { Id } from "../base/identity/id.js";
@@ -25,7 +27,7 @@ import { mutablePassing, ownedPassing, type TypeId } from "../types/rows/type-ro
 import type { Profile } from "./profile.js";
 import { Faults } from "./faults.js";
 import { arithmetic, type Calculation, conversion, power, unary, relation } from "./numbers.js";
-import { Expression, FunctionHead, Invocation, Local, Location, Restriction, Statement, Tree } from "./tree.js";
+import { Expression, FunctionHead, Invocation, Let, Local, Location, Restriction, Statement, Tree } from "./tree.js";
 import type { Types } from "./types.js";
 import { Address, arm, Values } from "./values.js";
 
@@ -100,14 +102,23 @@ export class Routine {
         return this.statements(code, types, faults);
     }
 
-    private locals(code: Verified, block: Block, program: Program, locals: mut<Uint32Vector>): boolean {
+    private locals(this: mut<Routine>, code: Verified, block: Block, program: Program, locals: mut<Uint32Vector>): boolean {
         const rows: borrow<BodyRows> = code.body.rows;
         for (let i: uint32 = 0; i < block.count; i += 1) {
             const id = rows.operation(block, i);
             if (!code.reached(id)) continue;
             const op = rows.operations.at(id).operation;
             const result = filled(rows, op);
-            if (result !== null) locals.replace(result.position, 1);
+            if (result !== null) {
+                const kind = program.types.kind(rows.slots.at(result).type);
+                if (kind.same(kindFloat64) || kind.same(kindBFloat16)) {
+                    const at = new Location(this.instance, id.position, rows.operations.at(id).origin);
+                    const reason = kind.same(kindFloat64) ? "WGSL has no float64" : "WGSL has no bfloat16 arithmetic";
+                    this.tree.failure = new Restriction(at, reason, "Guard the operation or choose another provider");
+                    return false;
+                }
+                locals.replace(result.position, 1);
+            }
             if (is<Unpack>(op)) {
                 for (let j: uint32 = 0; j < op.parts.count; j += 1) locals.replace(rows.pool.at(op.parts, j).position, 1);
             } else if (is<Choose>(op)) {
@@ -370,6 +381,25 @@ export class Routine {
         return true;
     }
 
+    // Even literal operands must be runtime values. WGSL would otherwise reject a
+    // zero divisor or an overflowing constant before the source check runs.
+    private read(this: mut<Routine>, at: Location, values: Values, operand: Operand, prefix: string): string | null {
+        const text = values.operand(operand);
+        if (text === null) return null;
+        let type: TypeId | null = null;
+        if (is<Id<Constant>>(operand)) {
+            const constant = values.program.rows.constants.at(operand);
+            if (!is<ScalarConstant>(constant)) return text;
+            type = constant.type;
+        } else type = values.rows.places.at(operand).type;
+        if (type === null) return null;
+        const name = values.types.name(type);
+        if (name === null) return null;
+        const local = concat(prefix, decimal(at.operation));
+        this.tree.add(new Statement(at, new Let(local, new Expression(name, text))));
+        return local;
+    }
+
     private compute(this: mut<Routine>, at: Location, op: Arithmetic | Bound | Compare | Unary | Convert | Not,
         values: Values, types: Types, faults: mut<Faults>): boolean {
         if (is<Bound>(op)) return this.bound(at, op, values, faults);
@@ -383,7 +413,7 @@ export class Routine {
         if (is<Not>(op) || is<Unary>(op) || is<Convert>(op)) {
             const source = is<Not>(op) ? op.operand : is<Unary>(op) ? op.operand : is<Convert>(op) ? op.operand : null;
             if (source === null) return false;
-            const value = values.operand(source);
+            const value = this.read(at, values, source, "operand");
             if (value === null) return false;
             if (is<Not>(op)) {
                 this.tree.assign(at, target, new Expression(name, concat("!", value)));
@@ -392,8 +422,8 @@ export class Routine {
             const result = is<Convert>(op) ? conversion(op, kind, value) : unary(op, kind, value);
             return this.calculate(at, target, name, result, faults);
         }
-        const a = values.operand(is<Compare>(op) ? op.left : op.left);
-        const b = values.operand(is<Compare>(op) ? op.right : op.right);
+        const a = this.read(at, values, is<Compare>(op) ? op.left : op.left, "lhs");
+        const b = this.read(at, values, is<Compare>(op) ? op.right : op.right, "rhs");
         if (a === null || b === null) return false;
         if (is<Compare>(op)) {
             this.tree.assign(at, target, new Expression(name, concat(concat(concat(concat(concat(concat("(", a), " "), relation(op.relation)), " "), b), ")")));

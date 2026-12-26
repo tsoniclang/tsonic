@@ -1,4 +1,4 @@
-import { type Action, concat, Definition, NativeSpan, FunctionHead, Invocation, Local, Store } from "./tree.js";
+import { type Action, concat, Definition, NativeSpan, FunctionHead, Invocation, Let, Local, Store } from "./tree.js";
 import { type ImplicitlyCopyable, is, move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
@@ -62,6 +62,10 @@ export class Fragment {
 
 function render(action: Action): string {
     if (is<Local>(action)) return concat("var ", concat(action.name, concat(": ", concat(action.type, ";"))));
+    if (is<Let>(action)) {
+        const typed = concat(action.name, concat(": ", action.value.type));
+        return concat("let ", concat(typed, concat(" = ", concat(action.value.text, ";"))));
+    }
     if (is<Store>(action)) return concat(action.target, concat(" = ", concat(action.value.text, ";")));
     if (is<FunctionHead>(action)) {
         const result = action.result === "" ? "" : concat(" -> ", action.result);

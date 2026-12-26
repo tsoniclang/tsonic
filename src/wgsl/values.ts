@@ -14,7 +14,7 @@ import { type borrow, type ImplicitlyCopyable, is, type uint32 } from "../platfo
 import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { Program } from "../program/rows/program.js";
 import type { TypeId } from "../types/rows/type-rows.js";
-import { literal, scalar } from "./numbers.js";
+import { literal } from "./numbers.js";
 
 export class Address implements ImplicitlyCopyable {
     readonly text: string;
@@ -57,9 +57,7 @@ export class Values {
         const row = this.program.rows.constants.at(id);
         if (is<AbsentConstant>(row)) return "0u";
         if (is<ScalarConstant>(row)) {
-            const name = scalar(row.value.kind);
-            if (name === null) return null;
-            return literal(row.value.kind, row.value.bits.low);
+            return literal(row.value.kind, row.value.bits.low, row.value.bits.high);
         }
         if (is<FilledConstant>(row)) {
             const name = this.types.name(row.type);

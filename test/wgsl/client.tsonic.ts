@@ -3,7 +3,7 @@ import { KernelPlan } from "@program/rows/kernel-checks";
 import { Id } from "@base/identity/id";
 import { Origin, roleWritten } from "@core/storage/origin";
 import { is, type mut, type uint32 } from "@platform/core";
-import { appendRow, createList, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Node } from "@syntax/nodes/node";
 import { kindInt8, kindUInt16, kindUInt64 } from "@types/domains/domains";
 import { Faults } from "@wgsl/faults";
@@ -65,8 +65,9 @@ export function notes(): boolean {
 }
 
 export function lanes(): boolean {
-    const signed = literal(kindInt8, 255);
-    return signed !== null && bits(kindUInt16) === 16 && scalar(kindUInt64) === null
+    const signed = literal(kindInt8, 255, 0);
+    const wide = scalar(kindUInt64);
+    return wide !== null && wide === "u64" && signed !== null && bits(kindUInt16) === 16
         && signed === "(((bitcast<i32>(255u)) << 24u) >> 24u)"
         && new Binding(1, 2, "outbox", 4, true).declaration()
             === "@group(1) @binding(2) var<storage, read_write> outbox: array<atomic<u32>>;";
@@ -82,7 +83,7 @@ export function links(): boolean {
 }
 
 class Reject implements Validator {
-    validate(this: mut<Reject>, source: string): Invalid | null {
+    validate(this: mut<Reject>, source: string, _requirements: List<string>): Invalid | null {
         return new Invalid(0, source);
     }
 }

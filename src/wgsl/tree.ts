@@ -46,6 +46,12 @@ export class Local implements ImplicitlyCopyable {
     constructor(name: string, type: string) { this.name = name; this.type = type; }
 }
 
+export class Let implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly value: Expression;
+    constructor(name: string, value: Expression) { this.name = name; this.value = value; }
+}
+
 export class Store implements ImplicitlyCopyable {
     readonly target: string;
     readonly value: Expression;
@@ -85,7 +91,7 @@ export class Definition implements ImplicitlyCopyable {
     constructor(key: uint32, text: string) { this.key = key; this.text = text; }
 }
 
-export type Action = Definition | Local | Store | FunctionHead | Invocation | Line;
+export type Action = Definition | Local | Let | Store | FunctionHead | Invocation | Line;
 
 export class Statement implements ImplicitlyCopyable {
     readonly at: Location | null;

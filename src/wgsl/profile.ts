@@ -59,7 +59,7 @@ export class Invalid implements ImplicitlyCopyable {
 
 // Offline validator for the profile's shader dialect. Offsets are UTF-8 bytes.
 export interface Validator {
-    validate(this: mut<this>, source: string): Invalid | null;
+    validate(this: mut<this>, source: string, requirements: List<string>): Invalid | null;
 }
 
 // A specialized native definition may call the selected deviceN helpers directly.
@@ -107,6 +107,7 @@ export class Profile {
         this.first = first;
     }
     supports(name: string): boolean {
+        if (name === "float64" || name === "bfloat16" || name === "atomic64") return false;
         for (let i: uint32 = 0; i < rowCount(this.excluded); i += 1) {
             if (rowAt(this.excluded, i) === name) return false;
         }

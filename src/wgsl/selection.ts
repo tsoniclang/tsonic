@@ -1,4 +1,3 @@
-import { kindFloat16 } from "../types/domains/domains.js";
 import type { Body } from "../core/bodies/body.js";
 import { concat, decimal } from "./tree.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
@@ -227,7 +226,10 @@ export class Module {
         for (let i: uint32 = 0; i < rowCount(launch.plan.requirements); i += 1) {
             const use = rowAt(launch.plan.requirements, i);
             if (!launch.plan.enabled(answers, use.guard)) continue;
-            if (!profile.supports(use.name)) return limitation(concat("Unsupported device feature ", use.name));
+            if (!profile.supports(use.name)) {
+                const missing = use.name === "int64" ? "shader-int64" : use.name === "float16" ? "shader-f16" : use.name;
+                return limitation(concat("Unsupported device feature ", missing));
+            }
             this.variant.require(use.name);
         }
         for (let i: uint32 = 0; i < rowCount(launch.plan.accesses); i += 1) {
@@ -235,12 +237,6 @@ export class Module {
         }
         const failed = this.visit(request, answers, launch.entry);
         if (failed !== null) return failed;
-        for (let i: uint32 = 0; i < rowCount(this.types.layouts.rows); i += 1) {
-            const row = rowAt(this.types.layouts.rows, i);
-            if (row.encoding !== "bits" || !request.program.types.kind(row.type).same(kindFloat16)) continue;
-            if (!profile.supports("float16")) return limitation("Selected float16 needs shader-f16");
-            this.variant.require("float16");
-        }
         const args = this.arguments(launch, request.program);
         if (args === null) return limitation("No representation for the entry environment");
         for (let i: uint32 = 0; i < rowCount(profile.bindings); i += 1) appendRow(this.bindings, rowAt(profile.bindings, i));
