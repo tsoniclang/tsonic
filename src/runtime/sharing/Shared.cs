@@ -1,7 +1,10 @@
 namespace Tsonic.Generated;
 
-internal unsafe struct Shared<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+internal unsafe struct Shared<T, Policy> : StoredValue<Shared<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
+    public static Shared<T, Policy> Duplicate(Shared<T, Policy> value) => value.Copy();
+    public static void Release(ref Shared<T, Policy> value) => value.End();
+
     private Block<T>* block;
 
     internal Shared(Block<T>* owned) => block = owned;
@@ -46,8 +49,11 @@ internal unsafe struct Shared<T, Policy> where T : unmanaged where Policy : stru
     }
 }
 
-internal unsafe struct Weak<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+internal unsafe struct Weak<T, Policy> : StoredValue<Weak<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
+    public static Weak<T, Policy> Duplicate(Weak<T, Policy> value) => value.Copy();
+    public static void Release(ref Weak<T, Policy> value) => value.End();
+
     private Block<T>* block;
 
     internal Weak(Block<T>* owned) => block = owned;

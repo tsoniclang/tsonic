@@ -30,7 +30,7 @@ export function runtimeFiles(used: Runtime): string[] {
         files.add("collections/Entries.cs");
         if (used.textKey) files.add("collections/TextKey.cs");
     }
-    if (used.tables || used.shared || used.collections) files.add("collections/Items.cs");
+    if (used.records || used.tables || used.shared || used.collections) files.add("collections/Items.cs");
     if (used.shared) {
         files.add("sharing/Count.cs");
         files.add("sharing/Block.cs");

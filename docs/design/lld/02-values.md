@@ -74,6 +74,16 @@ CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
   visible to the source. An object that requires any such action needs
   a semantic owner or a declared platform protocol.
 
+Inline records of plain fields or retained text and positions use the same
+slot transfer rules as their fields. Emit an element policy for retained
+records. Copying a stored value retains each field, moving clears the old
+slot and ending walks fields in reverse. A record with a user hook must
+use its verified cleanup instead. A borrowed spread of plain elements and
+a transferred range use `Span.CopyTo` in chunks no wider than `int.MaxValue`.
+Retain borrowed elements with owners individually. Moving the sole source
+into a fresh empty destination transfers its allocation. Destructuring
+clears detached ranges before ending the source.
+
 ## 3. Numbers, scalars and constants
 
 | Form | CLR storage |

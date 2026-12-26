@@ -1,3 +1,4 @@
+import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Kind, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
@@ -32,8 +33,33 @@ export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || 
 
 export function nativeBlock(kind: Kind): boolean { return kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
+// An inline data record can use a static element policy if it has no hook
+// and each of its fields has an independent value representation.
+export function dataRecord(program: Program, type: TypeId): Type | null {
+    if (!ownStruct(program, type) || program.rows.shared(type)) return null;
+    const cleanup = program.rows.cleanup(type);
+    if (cleanup !== null && cleanup.hook !== null) return null;
+    let result = new Type(`T${type.position}`);
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = fieldAt(program, type, i);
+        const item = plainType(program.types.kind(field.type));
+        if (!field.content.owned() || item === null || item.keyword === "Binding" || item.keyword === "Fault" || item.keyword === "void") return null;
+        if (item.storage()) result.retained = true;
+    }
+    return result;
+}
+
+function policy(part: Type): string {
+    if (part.keyword === "Text") return "TextItems";
+    if (part.storage()) return `StoredItems<${part.keyword}>`;
+    return `PlainItems<${part.keyword}>`;
+}
+
 export function storage(program: Program, type: TypeId): boolean {
-    return program.rows.shared(type) || retainedVariant(program, type) || nativeBlock(program.types.kind(type));
+    if (program.rows.shared(type) || retainedVariant(program, type) || nativeBlock(program.types.kind(type))) return true;
+    const record = dataRecord(program, type);
+    return record !== null && record.retained;
 }
 
 export function sequenceType(program: Program, type: TypeId): Type | null {
@@ -41,14 +67,15 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
     const element = program.types.argument(type, 0);
     const item = program.types.kind(element);
-    const part = blockKind(item) ? sequenceType(program, element) : plainType(item);
-    if (part === null || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
+    const part = blockKind(item) ? sequenceType(program, element) :
+        plainType(item) ?? handleType(program, element) ?? dataRecord(program, element);
+    if (part === null || part.handle === "Guard" || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
     const text = part.keyword === "Text";
-    const policy = part.block ? `NestedItems<${part.keyword}>` : text ? "TextItems" : `PlainItems<${part.keyword}>`;
-    let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy}>`);
+    let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy(part)}>`);
     result.textElement = text || part.textElement;
-    result.nestedElement = part.block;
+    result.elementHandle = part.handle === "" ? part.elementHandle : part.handle;
+    result.retainedElement = part.storage();
     result.block = !view;
     result.view = view;
     result.smallElement = part.small() || part.smallElement;
@@ -65,20 +92,26 @@ export function retainedVariant(program: Program, type: TypeId): boolean {
     return false;
 }
 
+function tableElement(program: Program, type: TypeId): Type | null {
+    return plainType(program.types.kind(type)) ?? handleType(program, type) ?? dataRecord(program, type);
+}
+
 export function tableType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!kind.same(kindMap) && !kind.same(kindSet)) return null;
     const key = plainType(program.types.kind(program.types.argument(type, 0)));
-    const value = kind.same(kindSet) ? new Type("byte") : plainType(program.types.kind(program.types.argument(type, 1)));
-    if (key === null || value === null || value.keyword === "Binding" || value.keyword === "Position" || value.keyword === "Fault" || value.keyword === "void") return null;
+    const value = kind.same(kindSet) ? new Type("byte") : tableElement(program, program.types.argument(type, 1));
+    if (key === null || value === null || value.handle === "Guard" || value.keyword === "Binding" || value.keyword === "Position" || value.keyword === "Fault" || value.keyword === "void") return null;
     const text = key.keyword === "Text";
-    const policy = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
-    const items = value.keyword === "Text" ? "TextItems" : `PlainItems<${value.keyword}>`;
-    let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${policy}, ${items}>`);
-    result.textElement = value.keyword === "Text";
+    const keys = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
+    const items = policy(value);
+    let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${keys}, ${items}>`);
+    result.elementHandle = value.handle;
+    result.retainedElement = value.storage();
+    result.textElement = value.keyword === "Text" || value.textElement;
     result.table = true;
     result.textKey = text;
-    result.smallElement = value.small();
+    result.smallElement = value.small() || value.smallElement;
     return result;
 }
 

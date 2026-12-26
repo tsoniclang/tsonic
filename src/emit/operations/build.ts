@@ -1,3 +1,4 @@
+import { storage } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 import type { Program } from "@program/rows/program";
 import type { Begin } from "@core/operations/build";
@@ -11,5 +12,7 @@ export function begin(program: Program, row: Begin): Assign {
         assign.install = true;
         return move(assign);
     }
-    return new Assign(row.result.position, new DefaultValue());
+    let result = new Assign(row.result.position, new DefaultValue());
+    result.install = storage(program, row.type);
+    return move(result);
 }

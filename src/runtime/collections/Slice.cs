@@ -31,6 +31,18 @@ internal readonly unsafe struct Slice<T> where T : unmanaged
         return ref data[index];
     }
 
+    // The destination is a disjoint, already reserved range in the receiving list.
+    internal void CopyTo(T* destination)
+    {
+        uint start = 0;
+        while (start < count)
+        {
+            int width = (int)System.Math.Min(count - start, (uint)int.MaxValue);
+            new System.ReadOnlySpan<T>(data + start, width).CopyTo(new System.Span<T>(destination + start, width));
+            start += (uint)width;
+        }
+    }
+
     internal Slice<T> Part() => this;
     internal Slice<T> Part(uint start) => Part(start, count);
 

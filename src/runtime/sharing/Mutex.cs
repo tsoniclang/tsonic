@@ -22,8 +22,11 @@ internal readonly struct ReleaseMutex<T, Policy> : ReleaseItem<Protected<T>>
     }
 }
 
-internal unsafe struct Mutex<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+internal unsafe struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
 {
+    public static Mutex<T, Policy> Duplicate(Mutex<T, Policy> value) => value.Copy();
+    public static void Release(ref Mutex<T, Policy> value) => value.End();
+
     private Shared<Protected<T>, ReleaseMutex<T, Policy>> handle;
 
     internal static Mutex<T, Policy> Create(T value, bool cross)

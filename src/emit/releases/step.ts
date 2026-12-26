@@ -41,7 +41,7 @@ export function stepRelease(program: Program, type: TypeId, place: Reference, ro
             const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
             if (is<FieldPart>(part)) {
                 let child = location(place);
-                if (free) child.fields.add(new Member("Data", null));
+                if (program.rows.shared(type)) child.fields.add(new Member("Data", null));
                 child.fields.add(new Member("f", part.position));
                 stepRelease(program, part.type, child, routine);
             } else if (is<ArmPart>(part)) arm(program, part.type, place, routine);

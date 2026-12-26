@@ -5,6 +5,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    records: boolean;
     bindings: boolean;
     shared: boolean;
     atomic: boolean;
@@ -28,6 +29,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.records = false;
         this.bindings = false;
         this.shared = false;
         this.atomic = false;
@@ -58,9 +60,10 @@ export class Runtime {
             this.text = true;
         }
         if (type.keyword === "Text") this.text = true;
-        if (type.handle !== "") this.shared = true;
-        if (type.handle === "Atomic") this.atomic = true;
-        if (type.handle === "Mutex" || type.handle === "Guard") this.mutex = true;
+        const handle = type.handle !== "" ? type.handle : type.elementHandle;
+        if (handle !== "") this.shared = true;
+        if (handle === "Atomic") this.atomic = true;
+        if (handle === "Mutex" || handle === "Guard") this.mutex = true;
         if (type.table) this.tables = true;
         if (type.textElement) {
             this.textItems = true;
@@ -129,7 +132,10 @@ export class Runtime {
             this.type(data.type);
             this.operand(data.value);
         }
-        for (const type of types) for (const field of type.fields) this.type(field);
+        for (const type of types) {
+            if (type.type.retained && type.tags.count === 0) this.records = true;
+            for (const field of type.fields) this.type(field);
+        }
         for (const method of tree.methods) {
             this.type(method.result);
             for (const slot of method.slots) this.type(slot.type);

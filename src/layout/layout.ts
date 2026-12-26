@@ -1,3 +1,4 @@
+import { kindMap } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -11,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { handleType, tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { dataRecord, handleType, tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -50,16 +51,22 @@ export class Layout {
             return handle;
         }
         const table = tableType(program, type);
-        if (table !== null) return table;
+        if (table !== null) {
+            if (program.types.kind(type).same(kindMap) && this.select(program, program.types.argument(type, 1)) === null) return null;
+            return table;
+        }
         const sequence = sequenceType(program, type);
-        if (sequence !== null) return sequence;
+        if (sequence !== null) {
+            if (this.select(program, program.types.argument(type, 0)) === null) return null;
+            return sequence;
+        }
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
         const indirect = program.rows.shared(type);
         if (this.releasing.throws(type)) return null;
-        let name = new Type(`T${type.position}`);
+        let name = dataRecord(program, type) ?? new Type(`T${type.position}`);
         name.indirect = indirect;
-        name.retained = retainedVariant(program, type);
+        name.retained = name.retained || retainedVariant(program, type);
         if (this.done.has(type.position)) return name;
         if (this.active.has(type.position)) return null;
         this.active.add(type.position);
@@ -70,7 +77,7 @@ export class Layout {
                 const part = this.select(program, arm);
                 if (part === null || part.keyword === "Binding" || part.handle === "Guard" || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
             }
-        } else if (!this.fields(program, type)) return null;
+        } else if (!name.retained && !this.fields(program, type)) return null;
         this.active.remove(type.position);
         this.done.add(type.position);
         this.structs.add(type);

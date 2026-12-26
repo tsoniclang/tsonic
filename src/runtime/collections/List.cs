@@ -3,7 +3,7 @@ using System;
 namespace Tsonic.Generated;
 
 // The policy owns copying and release. Growth moves the existing element claims.
-internal unsafe struct ListBlock<T, Policy> : NestedBlock<ListBlock<T, Policy>> where T : unmanaged where Policy : struct, Items<T>
+internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T : unmanaged where Policy : struct, Items<T>
 {
     private T* data;
     private uint count;
@@ -146,7 +146,10 @@ internal unsafe struct ListBlock<T, Policy> : NestedBlock<ListBlock<T, Policy>> 
     internal void Range(in ListBlock<T, Policy> source, uint first, uint end)
     {
         uint limit = Math.Min(end, source.count);
-        if (first < limit) Append(0, source.Part(first, limit));
+        if (first >= limit) return;
+        Extend(0, source.Part(first, limit), true);
+        if (Policy.Releases)
+            for (uint i = first; i < limit; ++i) source.data[i] = default;
     }
 
     internal void Append(uint remaining, Slice<T> source)
@@ -159,11 +162,22 @@ internal unsafe struct ListBlock<T, Policy> : NestedBlock<ListBlock<T, Policy>> 
         ulong needed = (ulong)count + source.Count() + remaining;
         if (needed > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         Reserve((uint)needed);
-        for (uint i = 0; i < source.Count(); ++i) data[count++] = owned ? source.At(i) : Policy.Copy(source.At(i));
+        if (owned || !Policy.Releases)
+        {
+            source.CopyTo(data + count);
+            count += source.Count();
+            return;
+        }
+        for (uint i = 0; i < source.Count(); ++i) data[count++] = Policy.Copy(source.Element(i));
     }
 
     internal void AppendOwned(uint remaining, ListBlock<T, Policy> source)
     {
+        if (capacity == 0 && remaining == 0)
+        {
+            this = source;
+            return;
+        }
         Extend(remaining, source.Part(), true);
         source.count = 0;
         source.End();

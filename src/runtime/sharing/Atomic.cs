@@ -3,8 +3,11 @@ using System.Threading;
 namespace Tsonic.Generated;
 
 // The shared checker restricts T to a boolean or an integer no wider than 64 bits.
-internal unsafe struct Atomic<T> where T : unmanaged
+internal unsafe struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
 {
+    public static Atomic<T> Duplicate(Atomic<T> value) => value.Copy();
+    public static void Release(ref Atomic<T> value) => value.End();
+
     private Shared<long, PlainItems<long>> handle;
 
     private static long Pack(T input)

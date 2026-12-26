@@ -439,3 +439,25 @@ export function main(): void {
     assert.doesNotMatch(body, /\.At\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("lists retain record text and release shared handles once", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp records "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `type RecordItem = { name: string, n: int32 };
+export function main(): void {
+    let records: RecordItem[] = [];
+    let name = "ab";
+    name += "cd";
+    records.add({ name, n: 7 });
+    let items = [new Shared<int32>(3), new Shared<int32>(5)];
+    const held = copy(items[1]);
+    items.clear();
+    const item = records.remove(0);
+    while (held.value !== 5 || item.name !== "abcd" || item.n !== 7) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

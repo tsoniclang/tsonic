@@ -51,16 +51,16 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
         if (value === null) return null;
-        if (takes && ((i === 1 && type.textKey) || (i === 2 && type.textElement)) && is<Reference>(value)) value.take = true;
+        if (takes && ((i === 1 && type.textKey) || (i === 2 && type.ownsElements())) && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));
     }
     const optional = built.same(builtGet) || built.same(builtReplace) || built.same(builtTake);
-    if (slot === null && optional && type.textElement) return null;
+    if (slot === null && optional && type.ownsElements()) return null;
     if (slot !== null && optional) {
         call.optional = new Type(`T${rows.slots.at(slot).type.position}`);
     }
     let result = new Assign(slot === null ? null : slot.position, move(call));
-    result.install = optional && type.textElement;
+    result.install = optional && type.ownsElements();
     return move(result);
 }
 
