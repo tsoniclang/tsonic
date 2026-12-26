@@ -1,4 +1,7 @@
-import { decimal } from "../platform/format.js";
+import { TextIndex } from "@base/text/text-index";
+import { appendRow, createList, rowAt, rowCount } from "@platform/list";
+import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
+import { concat, decimal } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
@@ -99,12 +102,12 @@ export function printModule(tree: Tree, root: boolean): string {
             out.depth -= 1;
             out.line();
             out.text("}");
-        } else if (is<Export>(item)) exported(out, tree, item);
+        } else if (is<Export>(item)) continue;
         else if (is<Cursor>(item)) cursor(out, tree, item);
         else routine(out, tree, item);
         out.line();
     }
-    if (tree.publicNames.count() !== 0) publicTypes(out, tree);
+    if (root) scope(out, tree, "");
     return out.finish();
 }
 
@@ -120,15 +123,15 @@ function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
     out.text(item.args.count === 0 ? ";" : ">;");
 }
 
-function exported(out: mut<Writer>, tree: Tree, item: Export): void {
+function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): void {
     const row = item.boundary;
     if (row === null) {
-        out.text("pub use ");
+        out.text("pub use crate::");
         out.text(item.module);
         out.text("::");
         out.text(item.name);
         out.text(" as ");
-        out.text(item.alias);
+        out.text(name);
         out.text(";");
         return;
     }
@@ -136,7 +139,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     const site = gate.site;
     const fails = site !== null || row.fails;
     out.text(gate.waits ? "pub async fn " : "pub fn ");
-    out.text(item.alias);
+    out.text(name);
     out.text(gate.mode !== "value" ? "<'a>(" : "(");
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
@@ -179,6 +182,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
 }
 
 function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
+    out.text("crate::");
     out.text(item.module);
     out.text("::");
     out.text(item.name);
@@ -236,19 +240,50 @@ function childModule(out: mut<Writer>, item: Module): void {
     out.text(";");
 }
 
-function publicTypes(out: mut<Writer>, tree: Tree): void {
-    out.text("#[allow(deprecated)] pub mod types {");
-    out.depth += 1;
-    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
-        const name = tree.publicNames.row(i);
-        out.line();
-        out.text("pub use super::tsonic_types::");
-        out.text(name.target);
-        out.text(" as r#");
-        out.text(name.name);
-        out.text(";");
+
+// An author may export the same name from different source modules.
+// Emit shared path prefixes once for both functions and types.
+function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
+    let seen = new TextIndex(0xffff_fff0);
+    let children = createList<string>();
+    const size = unitLength(prefix);
+    for (let i: uint32 = 0; i < tree.items.count() + tree.publicNames.count(); i += 1) {
+        const item = i < tree.items.count() ? tree.items.row(i) : null;
+        if (item !== null && !is<Export>(item)) continue;
+        const index: uint32 = item === null ? i - tree.items.count() : 0;
+        const path = item === null ? concat("types::", tree.publicNames.row(index).name) : item.alias;
+        if (!startsAt(path, 0, prefix)) continue;
+        const end = findUnits(path, "::", size);
+        const name = sliceUnits(path, size, end === null ? unitLength(path) : end);
+        if (name === null) continue;
+        if (end !== null) {
+            if (seen.lookup(name) === null) {
+                seen.intern(name);
+                appendRow(children, name);
+            }
+        } else {
+            if (item !== null) exported(out, tree, item, name);
+            else {
+                out.text("#[allow(deprecated)] pub use crate::tsonic_types::");
+                out.text(tree.publicNames.row(index).target);
+                out.text(" as ");
+                out.text(name);
+                out.text(";");
+            }
+            out.line();
+        }
     }
-    out.depth -= 1;
-    out.line();
-    out.text("}");
+    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+        const child = rowAt(children, i);
+        out.text("pub mod ");
+        out.text(child);
+        out.text(" {");
+        out.depth += 1;
+        out.line();
+        scope(out, tree, concat(prefix, concat(child, "::")));
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+        out.line();
+    }
 }

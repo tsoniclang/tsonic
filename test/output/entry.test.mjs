@@ -1,3 +1,5 @@
+import * as api from "@tsonic/rust";
+import { sourceProject } from "../support/adapter.mjs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -92,15 +94,64 @@ impl Sink for Value {
 fn main() -> std::process::ExitCode {
     tsonic_runtime::start::run(|| {
         let input = Row::new(41);
-        let output: Label = library::entry_weigh(&input);
+        let output: Label = library::weigh(&input);
         assert_eq!(*output.get_grams(), 41);
         let sink: Box<dyn Sink> = Box::new(Value(42));
-        assert_eq!(library::entry_consume(Owned::new(sink, |s| s.end()))?, 42);
-        let _: fn(&library::types::Box) -> i32 = library::entry_boxValue;
+        assert_eq!(library::consume(Owned::new(sink, |s| s.end()))?, 42);
+        let _: fn(&library::types::Box) -> i32 = library::boxValue;
         Ok(())
     })
 }
 `);
     const result = execute(dir, "cargo", ["run", "--quiet", "--offline"]);
     assert.equal(result.status, 0, result.stderr);
+});
+
+test("an earlier unrelated entry does not rename public functions, records or closed applications", () => {
+    const base = `
+export class Parcel<T> { value:T; constructor(value:owned<T>){ this.value=move(value); } }
+export type Weight = { grams: uint32 };
+export function grams(value: Weight): uint32 {return value.grams;}
+export function width(value: {width:int32}): int32 {return value.width;}
+export function small(value: Parcel<int32>): int32 {return value.value;}
+export function large(value: Parcel<int64>): int64 {return value.value;}
+export function match(): int32 {return 1;}`;
+    const [original, extended] = [base, 'export function extra(r:{zone:string}): string {return copy(r.zone);}\n' + base].map(source => {
+        const {project, diagnostic} = emit(source);
+        assert.equal(diagnostic, null);
+        return Object.fromEntries(project.manifest.exports.map(e => [e.name, [e.symbol, ...e.types]]));
+    });
+    for (const [name, entry] of Object.entries(original)) assert.deepEqual(extended[name], entry);
+    assert.equal(original.match[0], "r#match");
+    assert.match(original.grams[1], /::types::Weight$/);
+    assert.match(original.width[1], /::types::Record_[a-f0-9]{8}$/);
+    assert.match(original.small[1], /::types::Parcel_[a-f0-9]{8}$/);
+    assert.notEqual(original.small[1], original.large[1]);
+});
+
+test("module collisions qualify public types and functions and preserve a re-export", () => {
+    const source = sourceProject(false);
+    api.addModule(source, "project", "row.ts", Buffer.from("export type Row = { count:int32 };"));
+    for (const path of ["left.ts", "right.ts"]) {
+        const alias = path === "left.ts" ? `
+import type { Row } from "./row";
+export type { Row as Label } from "./row";
+export function count(value:Row):int32 {return value.count;}` : "";
+        api.addModule(source, "project", path, Buffer.from(`
+${alias}
+export class Box { n:int32; constructor(n:int32){this.n=n;} }
+export function read(value:Box):int32 {return value.n;}`));
+        api.addRoot(source, "project", path);
+    }
+    const { program, diagnostics } = api.checkSource(source);
+    assert.ok(program, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = api.emitRust(program, options);
+    assert.equal(diagnostic, null);
+    const exports = Object.fromEntries(project.manifest.exports.map(e => [e.symbol, e.types[0]]));
+    assert.match(exports.count, /::types::Label$/);
+    for (const path of ["left", "right"]) {
+        assert.ok(exports[path + "::read"].endsWith("::types::" + path + "::Box"), JSON.stringify(exports));
+    }
 });

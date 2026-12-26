@@ -1,5 +1,5 @@
 import { TypeNames } from "@program/targets/type-names";
-import { publicWord } from "../selection/names.js";
+import { publicIdentifier, qualified } from "../selection/names.js";
 import { exposeTypes } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
@@ -170,8 +170,8 @@ function entryAlias(program: Program, entries: List<Entry>, entry: Entry): strin
         const other = rowAt(entries, i);
         if (other.name === entry.name && other.root.position !== entry.root.position) {
             const path = program.rows.modules.at(entry.root).name;
-            return concat("entry_", publicWord(concat(path, concat("::", entry.name))));
+            return qualified(path, entry.name);
         }
     }
-    return concat("entry_", publicWord(entry.name));
+    return publicIdentifier(entry.name);
 }

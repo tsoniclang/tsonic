@@ -13,7 +13,7 @@ import { structName } from "../layout/class.js";
 import { viewName } from "../layout/view.js";
 import { tagged, unionName, loanName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
-import { arrowName, publicWord } from "../selection/names.js";
+import { arrowName, publicIdentifier, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { PublicName } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -103,7 +103,7 @@ class Spellings {
         else this.seen.intern(name);
     }
     get(name: string, path: string): string {
-        return publicWord(this.repeated.lookup(name) === null ? name : concat(path, concat("::", name)));
+        return this.repeated.lookup(name) === null ? publicIdentifier(name) : qualified(path, name);
     }
 }
 

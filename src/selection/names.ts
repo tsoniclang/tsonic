@@ -1,5 +1,5 @@
 import type { uint32 } from "@platform/core";
-import { startsAt, findUnits, scalarAt, unitLength } from "@platform/strings";
+import { startsAt, findUnits, sliceUnits, scalarAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import { validPath } from "./links.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -28,4 +28,24 @@ export function publicWord(text: string): string {
         offset += unitWidth(c);
     }
     return result;
+}
+
+export function publicIdentifier(text: string): string {
+    const word = publicWord(text);
+    const keywords = " as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while abstract become box do final gen macro override priv try typeof unsized virtual yield ";
+    return findUnits(keywords, concat(" ", concat(word, " ")), 0) === null ? word : concat("r#", word);
+}
+
+export function qualified(path: string, name: string): string {
+    let result = "";
+    let start: uint32 = 0;
+    for (;;) {
+        const end = findUnits(path, "/", start);
+        const limit = end === null ? unitLength(path) : end;
+        const suffix = end === null && limit >= start + 3 && startsAt(path, limit - 3, ".ts");
+        const part = sliceUnits(path, start, suffix ? limit - 3 : limit);
+        if (part !== null) result = concat(result, concat(publicIdentifier(part), "::"));
+        if (end === null) return concat(result, publicIdentifier(name));
+        start = end + 1;
+    }
 }
