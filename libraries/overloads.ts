@@ -17,8 +17,9 @@ export class Group {
     add(this: mut<Group>, item: owned<Item>): void {
         const old = this.keys.get(item.key);
         if (old !== null) {
-            this.items[old].reason = "Overloads collapse to " + item.key;
-            item.reason = "Overloads collapse to " + item.key;
+            const reason = "Overloads collapse to " + item.key + " from " + this.items[old].link.signature + " and " + item.link.signature;
+            this.items[old].reason = reason;
+            item.reason = reason;
         }
         this.keys.set(item.key, this.items.count);
         this.items.add(move(item));

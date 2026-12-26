@@ -47,6 +47,7 @@ function plain(type: Type, output: boolean): Form {
         args.add(part.text);
         conversions.add(part.conversion);
     }
+    if (args.count === 0 && name.contains("\u0060")) { throw new Error("Open type in signature"); }
     if (name === "System.Nullable\u00601") {
         if (args[0].contains(" | null")) { throw new Error("Nested absence"); }
         return new Form(args[0] + " | null", "nullable(" + conversions[0] + ")", false);
@@ -56,7 +57,8 @@ function plain(type: Type, output: boolean): Form {
         const text = "Slice<" + args[0] + ">";
         return new Form(name === "System.Span\u00601" ? "mut<" + text + ">" : text, "span", false);
     }
-    if (name.startsWith("System.Threading.Tasks.Task") || name.startsWith("System.Threading.Tasks.ValueTask")) {
+    if (name === "System.Threading.Tasks.Task" || name === "System.Threading.Tasks.ValueTask" ||
+        name === "System.Threading.Tasks.Task\u00601" || name === "System.Threading.Tasks.ValueTask\u00601") {
         const result = args.count === 0 ? "void" : args[0];
         const task = "Task<" + result + ">";
         return new Form(output ? task : "owned<" + task + ">", "await(" + conversions.join(",") + ")", false);
@@ -64,7 +66,9 @@ function plain(type: Type, output: boolean): Form {
     if (name === "Array") { return new Form("ClrArray<" + args[0] + ">", "array", true); }
     if (name.startsWith("System.ValueTuple\u0060")) {
         let fields: string[] = [];
-        for (let i: uint32 = 0; i < args.count; i += 1) { fields.add(`Item${i+1}: ${args[i]}`); }
+        const labels: string[] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh"];
+        if (args.count > labels.count) { throw new Error("Nested tuple needs flattened member names"); }
+        for (let i: uint32 = 0; i < args.count; i += 1) { fields.add(labels[i] + ": " + args[i]); }
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")", false);
     }
     const suffix = args.count === 0 ? "" : "<" + args.join(", ") + ">";

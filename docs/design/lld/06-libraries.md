@@ -316,3 +316,11 @@ and enum constants use zero-input methods under the external grammar.
 A CLR struct handle has no identity. A writable receiver requires
 exclusive access. A project path supplied by plan.native is required
 before registering a native supplier.
+
+An assembly lookup indexes source spellings separately from metadata
+names. Keep the declaring type on inherited links. Visit nearer types
+first and suppress hidden signatures before comparing overloads. Resolve
+each dependency by full name across the selected images. A handle
+reference contributes its type head even when no members were requested.
+Array links use a single ClrArray<T> identity in the answer. The command
+maps that identity to the same canonical declaration across modules.

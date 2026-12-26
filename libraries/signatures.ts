@@ -2,9 +2,9 @@ import { iteration } from "./iteration";
 import { valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Document } from "./document";
-import { Signature, Type } from "./metadata/signatures";
+import { Signature, Type, fieldType } from "./metadata/signatures";
 import { Item, Fact, Link } from "./links";
-import { project } from "./forms";
+import { project, scalar } from "./forms";
 import { operation } from "./guarantees";
 import { callback } from "./callbacks";
 
@@ -56,7 +56,11 @@ class Parameters {
         const flags: uint32 = row === 0 ? 0 : source.doc.get(8, row, 0);
         const output = type.reference && (flags & 2) !== 0 && (flags & 1) === 0;
         const name = row === 0 ? `arg${index}` : source.doc.text(8, row, 2);
-        const form = project(type, output, nullable(source, method, row));
+        references(item.link, type);
+        let form = project(type, false, nullable(source, method, row));
+        if (output && form.reference && nullable(source, method, row) !== 1 && !form.text.contains(" | null")) {
+            form.text += " | null";
+        }
         if (type.reference || form.conversion === "span" || type.name.endsWith("Ptr")) { this.risky = true; }
         if (output) {
             if (name.isEmpty || name === "returned") { throw new Error("Ambiguous out name"); }
@@ -80,6 +84,9 @@ class Parameters {
 
 export function methodItem(source: Assembly, owner: string, method: uint32, sig: Signature, defaults: uint32): Item {
     const name = source.doc.text(6, method, 3);
+    for (const attr of ["RequiresDynamicCodeAttribute", "RequiresUnreferencedCodeAttribute"]) {
+        if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis." + attr)) { throw new Error(attr); }
+    }
     let item = new Item(new Link(source.id, owner, name, method));
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";
@@ -93,6 +100,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     }
     const row = parameter(source.doc, method, 0);
     if (callback(sig.result)) { throw new Error("Unknown callback result lifetime"); }
+    references(item.link, sig.result);
     const result = project(sig.result, true, nullable(source, method, row));
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
     item.id += `:${item.link.signature}:${defaults}`;
@@ -164,7 +172,41 @@ export function packed(source: Assembly, owner: string, method: uint32, sig: Sig
     }
     item.link.conversions.add(list ? "params:list" : `params:${count}`);
     item.text = head + "): " + parts[1];
-    item.key = head;
+    let forms = item.key.split(")")[0];
+    for (let i: uint32 = 0; i < total; i += 1) {
+        if (!forms.endsWith("(")) { forms += ","; }
+        forms += type;
+    }
+    item.key = forms + ")";
     item.id += `:params:${count}`;
+    return move(item);
+}
+
+function references(link: mut<Link>, type: Type): void {
+    for (const arg of type.args) { references(link, arg); }
+    const name = type.name;
+    if (name === "Array") { link.references.add("Array"); return; }
+    if (type.definition === 0 || !scalar(name).isEmpty || name.startsWith("System.ValueTuple\u0060")) { return; }
+    const form = project(type, false, 1);
+    if (form.conversion === "value" || form.conversion === "handle") { link.references.add(name); }
+}
+
+export function fieldItem(source: Assembly, owner: string, row: uint32): Item {
+    const doc: borrow<Document> = source.doc;
+    const flags = doc.get(4, row, 0);
+    const name = doc.text(4, row, 1);
+    const type = fieldType(doc, row);
+    let item = new Item(new Link(source.id, owner, name, 0));
+    item.owner = source.id + "::" + owner;
+    item.link.field = row;
+    item.link.instance = (flags & 16) === 0;
+    item.link.signature = "field:" + type.native();
+    item.id += ":" + item.link.signature;
+    const form = project(type, true, source.attrs.nullable(doc, row * 32 + 1, false));
+    item.link.result = form.conversion;
+    references(item.link, type);
+    item.key = (item.link.instance ? "" : "static ") + name + "()";
+    item.text = item.key + ": " + form.text + ";";
+    operation(item, source, type.name.endsWith("Ptr"));
     return move(item);
 }

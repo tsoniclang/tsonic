@@ -52,6 +52,7 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     if (tag === 32) { cursor.number(); return decode(doc, cursor, depth + 1); }
     if (tag !== 17 && tag !== 18 && tag !== 21) { throw new Error(`Unsupported signature element ${tag}`); }
     const kind = tag === 21 ? cursor.take() : tag;
+    if (kind !== 17 && kind !== 18) { throw new Error("Invalid constructed type"); }
     const id = cursor.number();
     const name = named(doc, id);
     if (name.isEmpty) { throw new Error("Unsupported type specification"); }
@@ -81,4 +82,12 @@ export class Signature {
         for (let i: uint32 = 0; i < count; i += 1) { this.inputs.add(decode(doc, cursor, 0)); }
         if (cursor.at !== cursor.end) { throw new Error("Trailing method signature"); }
     }
+}
+
+export function fieldType(doc: Document, row: uint32): Type {
+    let cursor = doc.blob(doc.get(4, row, 2));
+    if (cursor.take() !== 6) { throw new Error("Invalid field signature"); }
+    let value = decode(doc, cursor, 0);
+    if (cursor.at !== cursor.end || value.reference) { throw new Error("Unsupported field signature"); }
+    return move(value);
 }

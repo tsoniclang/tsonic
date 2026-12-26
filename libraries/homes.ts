@@ -21,3 +21,26 @@ export function head(source: Assembly, path: string): Item {
     if (!enumeration) { item.whole("identity", valueType(source.doc, row) ? "no" : "yes"); }
     return move(item);
 }
+
+export function arrayHead(): Item {
+    let item = new Item(new Link("net11.0", "System.Array", "", 0));
+    item.type = true;
+    item.name = "ClrArray";
+    item.id = "net11.0::System.Array::ClrArray";
+    item.text = "export declare class ClrArray<T> implements ImplicitlyCopyable";
+    item.whole("category", "handle");
+    item.whole("identity", "yes");
+    return move(item);
+}
+
+export function arrayMember(name: string, text: string): Item {
+    let item = new Item(new Link("net11.0", "System.Array", name, 0));
+    item.owner = "net11.0::System.Array::ClrArray";
+    item.link.instance = true;
+    item.link.result = "array:" + name;
+    item.text = text;
+    item.whole("thread", "program");
+    item.whole("fails", "yes");
+    item.whole("requires", "nothing");
+    return move(item);
+}

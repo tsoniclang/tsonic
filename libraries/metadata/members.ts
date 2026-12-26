@@ -2,10 +2,12 @@ import { Document } from "../document";
 import { qualified } from "../identity";
 
 export class Members {
+    paths: string[];
     names: Map<string, uint32>;
     parents: Map<uint32, uint32>;
     nested: Map<uint32, uint32>;
     constructor(doc: Document) {
+        this.paths = [];
         this.names = new Map<string, uint32>();
         this.parents = new Map<uint32, uint32>();
         this.nested = new Map<uint32, uint32>();
@@ -14,7 +16,7 @@ export class Members {
             const end = doc.limit(2, i, 5, 6);
             for (let m = doc.get(2, i, 5); m < end; m += 1) { this.parents.set(m, i); }
             const name = this.publicName(doc, i);
-            if (!name.isEmpty) { this.names.set(name, i); }
+            if (!name.isEmpty) { this.paths.add(name); this.names.set(name, i); }
         }
     }
 
