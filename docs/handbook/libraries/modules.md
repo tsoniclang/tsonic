@@ -50,6 +50,8 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 The `TextDecoder` from `node:util` uses the host ICU library for legacy encodings on Mojo. Constructing a decoder for `iso-8859-16` or `x-user-defined` gives `ERR_ENCODING_NOT_SUPPORTED` there. Node 26 accepts both labels.
 
+For `node:util` on Mojo, `%d`, `%i` and `%f` parse trimmed text with `float64.parse`, give NaN on failure and discard the fraction for `%i`.
+
 On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program. Both clocks start at program startup, but marks from one library are invisible to the other.
 
 ## Choose a JavaScript module
