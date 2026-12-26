@@ -283,9 +283,13 @@ export function checkSuppliers(bindings: Bindings, evidence: MemberEvidence, row
     for (let pair: uint32 = 0; pair < evidence.count(); pair += 1) {
         const supplier = evidence.supplier(pair);
         const header = rows.at(supplier);
-        if (!is<CallableHeader>(header) || header.external === null) continue;
-        const rules = rows.rules(header.external);
-        if (!rules.unsafe && !rules.limited()) continue;
+        if (!is<CallableHeader>(header)) continue;
+        if (header.external === null) {
+            if (bindings.syntax().items.obligation(bindings.definition(supplier).position) === null) continue;
+        } else {
+            const rules = rows.rules(header.external);
+            if (!rules.unsafe && !rules.limited()) continue;
+        }
         const site = bindings.syntax().span(bindings.definition(supplier));
         const required = bindings.syntax().span(bindings.nameNode(evidence.required(pair)));
         if (!reports.report(Finding.plain(issueEXTERNAL02, site, required))) return false;

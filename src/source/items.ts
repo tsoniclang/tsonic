@@ -2,10 +2,10 @@
 import { PairIndex } from "../base/identity/pair-index.js";
 import { TextIndex } from "../base/text/text-index.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";
-import { type AllowedValue, fits, sameKind, type Statement } from "./facts.js";
+import { type AllowedValue, fits, Requires, Residual, subjectWhole, sameKind, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
 // How a declaration stands in the text of its module.
@@ -50,6 +50,16 @@ export class Item {
 
     count(): uint32 { return rowCount(this.statements); }
     at(position: uint32): Statement { return rowAt(this.statements, position); }
+
+    // The only rule that the author can give to a function with a checked body.
+    obligation(): string | null {
+        if (this.count() !== 1) return null;
+        const row = this.at(0);
+        const rule = row.fact;
+        if (!row.subject.same(subjectWhole) || row.position !== 0 || !is<Requires>(rule)) return null;
+        const condition = rule.condition;
+        return is<Residual>(condition) ? condition.text : null;
+    }
 
     // False if the same was stated before, or if it cannot be stated about this subject.
     state(this: mut<Item>, row: Statement): boolean {
@@ -288,6 +298,11 @@ export class Items {
     // False if the declaration has an item.
     place(this: mut<Items>, definition: uint32, item: uint32): boolean {
         return this.declared.insert(definition, 0, item) === null;
+    }
+
+    obligation(definition: uint32): string | null {
+        const slot = this.placed(definition);
+        return slot === null ? null : this.at(slot).obligation();
     }
 
     placed(definition: uint32): uint32 | null { return this.declared.lookup(definition, 0); }

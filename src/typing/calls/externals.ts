@@ -7,7 +7,7 @@ import { type DeclarationId, libraryName, spelling } from "../../names/declarati
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Family } from "../../names/declarations/symbol.js";
-import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
 import { AllowedText, AllowedTruth, type AllowedValue, type Condition, Residual } from "../../source/facts.js";
@@ -107,6 +107,16 @@ function unacknowledged(context: Context, declaration: DeclarationId, rules: Ext
     return Finding.hinted(issueUNSAFE01, site, syntax.span(bindings.nameNode(declaration)), reason);
 }
 
+function bodyCondition(bindings: Bindings, declaration: DeclarationId, site: Span): Finding | null {
+    const syntax = bindings.syntax();
+    const condition = syntax.items.obligation(bindings.definition(declaration).position);
+    if (condition === null) return null;
+    let words = createText();
+    appendText(words, "This has to hold: ");
+    appendText(words, condition);
+    return Finding.hinted(issueUNSAFE01, site, syntax.span(bindings.nameNode(declaration)), finishText(words));
+}
+
 // Why the name of a function cannot be a value: a function type has no place for a condition or a list of values.
 export function refusedValue(context: Context, target: Selected, site: Span): Finding | null {
     const bindings: borrow<Bindings> = context.bindings;
@@ -116,7 +126,7 @@ export function refusedValue(context: Context, target: Selected, site: Span): Fi
         return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
     }
     const slot = target.header.external;
-    if (slot === null) return null;
+    if (slot === null) return bodyCondition(bindings, target.declaration, site);
     const rules = context.headers.rules(slot);
     const name = bindings.nameNode(target.declaration);
     const reason = rules.effects.unsupported;
@@ -195,8 +205,11 @@ export class ExternalUse implements ImplicitlyCopyable {
         const unsafe = this.invocation.acknowledged();
         const slot = this.target.header.external;
         if (slot === null) {
-            if (!unsafe) return true;
-            reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));
+            const finding = bodyCondition(context.bindings, this.target.declaration, site);
+            if (finding === null && !unsafe) return true;
+            if (finding !== null && unsafe) return true;
+            if (finding !== null) reports.report(move(finding));
+            else reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));
             return false;
         }
         const rules = context.headers.rules(slot);

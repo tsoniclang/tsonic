@@ -1,0 +1,61 @@
+{
+  "rules": [{
+    "rule": "The caller acknowledges a condition even when the operation has a Tsonic body.",
+    "cases": [
+      {
+        "name": "acknowledged-static",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return unsafe(() => Box.read(7)); }"], "named": [{"id": "Box.read", "name": "Box.read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": true
+      },
+      {
+        "name": "missing-static",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return Box.read(7); }"], "named": [{"id": "Box.read", "name": "Box.read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "Box.read(7)", "start": 187, "end": 198, "related": [{"at": "read", "start": 111, "end": 115}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "acknowledged-method",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return unsafe(() => new Box(7).get()); }"], "named": [{"id": "Box.get", "name": "Box.get", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": true
+      },
+      {
+        "name": "missing-method",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return new Box(7).get(); }"], "named": [{"id": "Box.get", "name": "Box.get", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "new Box(7).get()", "start": 187, "end": 203, "related": [{"at": "get", "start": 68, "end": 71}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "acknowledged-constructor",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return unsafe(() => new Box(7)).value; }"], "named": [{"id": "Box.constructor", "name": "Box.constructor", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": true
+      },
+      {
+        "name": "missing-constructor",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return new Box(7).value; }"], "named": [{"id": "Box.constructor", "name": "Box.constructor", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "new Box(7)", "start": 187, "end": 197, "related": [{"at": "constructor", "start": 26, "end": 37}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "body-with-an-obligation",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["function read(v: int32): int32 { return v; }", "export function run(): int32 { return unsafe(() => read(7)); }"], "named": [{"id": "read", "name": "read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": true
+      },
+      {
+        "name": "only-the-outer-call",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["function read(v: int32): int32 { return v; }", "export function run(): int32 { return unsafe(() => read(read(7))); }"], "named": [{"id": "read", "name": "read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "read(7)", "start": 101, "end": 108, "related": [{"at": "read", "start": 9, "end": 13}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "no-declaration-of-this-name",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["function read(v: int32): int32 { return v; }", "export function run(): int32 { return read(7); }"], "named": [{"id": "absent", "name": "absent", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "invalid": {"code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "absent"}
+      }
+    ]
+  }]
+}
