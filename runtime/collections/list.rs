@@ -54,8 +54,6 @@ pub fn length<T>(items: &Vec<T>) -> u32 { count(items.len()) }
 
 pub fn pop<T>(items: &mut Vec<T>) -> Option<T> { items.pop() }
 
-pub fn pop_optional<T>(items: &mut Vec<Option<T>>) -> Option<T> { items.pop().flatten() }
-
 pub fn remove<T>(items: &mut Vec<T>, index: u32, place: &'static str) -> Result<T, crate::Failure> {
     crate::slice::check(index, length(items), place)?;
     Ok(items.remove(index as usize))
@@ -123,9 +121,9 @@ mod changes {
     #[test]
     fn null_element_and_empty_list_both_give_absence() {
         let mut v = vec![Some(12), None];
-        assert_eq!(pop_optional(&mut v), None);
-        assert_eq!(pop_optional(&mut v), Some(12));
-        assert_eq!(pop_optional(&mut v), None);
+        assert_eq!(pop(&mut v).flatten(), None);
+        assert_eq!(pop(&mut v).flatten(), Some(12));
+        assert_eq!(pop(&mut v).flatten(), None);
     }
 }
 

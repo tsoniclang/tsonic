@@ -154,3 +154,20 @@ test("zero-length fields preserve a reference class's address stride", () => {
     assert.equal(diagnostic, null);
     assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /stride: .*size_of::<\(\[i32; 0\],\)>/);
 });
+
+for (const [operation, body, call] of [
+    ["destructuring", "const [x] = move(xs); return x;", "items.next()"],
+    ["pop", "return xs.pop();", "list::pop("],
+]) {
+    test(operation + " lifts a non-null element union into the nullable result enum", () => {
+        const { project, diagnostic } = emit(`
+            export function read(xs: owned<(int32 | string)[]>): int32 | string | null {
+                ${body}
+            }
+        `);
+        assert.equal(diagnostic, null);
+        const source = project.files.find(file => file.text.includes(call)).text;
+        assert.match(source, /None => None/);
+        assert.match(source, /Some\(crate::tsonic_types::Union_\d+::Arm\d+\(payload\)\) => Some\(/);
+    });
+}

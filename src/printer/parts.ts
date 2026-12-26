@@ -1,5 +1,6 @@
 import type { Id } from "@base/identity/id";
-import type { mut, uint32 } from "@platform/core";
+import type { Expression } from "../tree/expression.js";
+import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Decompose, Remainder } from "../tree/statement.js";
@@ -8,12 +9,13 @@ import { expression } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 
-function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string): void {
+function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
     out.line();
     out.text(binding(tree, target));
     const manual = tree.bindings.at(target).manual;
     out.text(manual ? ".write(" : " = ");
-    out.text(rhs);
+    if (is<string>(rhs)) out.text(rhs);
+    else expression(out, tree, rhs);
     out.text(manual ? ");" : ";");
 }
 
@@ -44,8 +46,9 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
         const target = tree.destinations.at(tree.destinations.item(row.named, i));
         gap(out, target.position - from, skipped !== null);
-        const next = row.flatten ? "items.next().flatten()" : "items.next()";
-        assign(out, tree, target.target, count === null ? "items.next().unwrap()" : next);
+        const next = target.next;
+        if (next === null) assign(out, tree, target.target, "items.next().unwrap()");
+        else assign(out, tree, target.target, next);
         from = target.position + 1;
     }
     gap(out, row.width - from, skipped !== null);

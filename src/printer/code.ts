@@ -361,6 +361,7 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     out.text(")");
     if (name === "future") out.text(" }");
     else if (name === "option(borrow)") out.text(".map(core::ptr::NonNull::from)");
+    else if (name === "option-block") out.text(".map(tsonic_runtime::Block::new)");
     else if (name === "option(copy)") out.text(".copied()");
     else if (name === "str") out.text(".as_str()");
     else if (name === "string" || name === "ref-string") out.text(".as_str().to_owned()");

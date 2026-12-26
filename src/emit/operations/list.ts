@@ -1,8 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { BuiltInTarget, Call } from "@core/operations/call";
-import { kindArray, kindList, kindSlice, kindUnion } from "@types/domains/domains";
-import { nullable } from "../../layout/union.js";
+import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { Bound } from "@core/operations/compute";
@@ -45,12 +44,7 @@ export function listFunction(program: Program, code: Verified, row: Call, target
         const source = program.types.kind(code.body.rows.slots.at(last).type);
         return source.same(kindArray) ? "tsonic_runtime::list::spread_array" : "tsonic_runtime::list::spread_list";
     }
-    const element = program.types.argument(target.type, 0);
-    if (op.same(builtPop)) {
-        if (!program.types.kind(element).same(kindUnion)) return "tsonic_runtime::list::pop";
-        if (!nullable(program, element)) return null;
-        return "tsonic_runtime::list::pop_optional";
-    }
+    if (op.same(builtPop)) return "tsonic_runtime::list::pop";
     if (policy === 2 && op.same(builtClear)) return "tsonic_runtime::list::clear_try";
     if (policy !== 0 && op.same(builtClear)) return "tsonic_runtime::list::clear_releasing";
     if (policy === 2 && op.same(builtResize)) return "tsonic_runtime::list::resize_try";

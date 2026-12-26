@@ -295,7 +295,9 @@ export class Pair implements ImplicitlyCopyable {
 export class Destination implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly target: Id<Binding>;
-    constructor(position: uint32, target: Id<Binding>) {
+    readonly next: Id<Expression> | null;
+    constructor(position: uint32, target: Id<Binding>, next: Id<Expression> | null) {
+        this.next = next;
         this.position = position;
         this.target = target;
     }
@@ -320,13 +322,11 @@ export class Decompose implements ImplicitlyCopyable {
     readonly named: Run<Destination>;
     readonly rest: Remainder | null;
     readonly width: uint32;
-    readonly flatten: boolean;
 
-    constructor(owner: Id<Expression>, named: Run<Destination>, rest: Remainder | null, width: uint32, flatten: boolean) {
+    constructor(owner: Id<Expression>, named: Run<Destination>, rest: Remainder | null, width: uint32) {
         this.owner = owner;
         this.named = named;
         this.rest = rest;
         this.width = width;
-        this.flatten = flatten;
     }
 }

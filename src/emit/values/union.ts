@@ -6,13 +6,13 @@ import { kindUnion, kindInterface } from "@types/domains/domains";
 import type { Verified } from "@core/bodies/verified";
 import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { readPassing } from "@types/rows/type-rows";
 import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
 import { absence, armPath, loanArm, nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
+import { Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, Tag } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -150,4 +150,26 @@ export function copyUnion(tree: mut<Tree>, frame: Frame, program: Program, type:
     }
     const run = tree.mappings.run(pairs);
     return tree.expressions.add(new Remap(value, run, !loan, partial));
+}
+
+// Rust returns Option<Element>. The language adds absence to the
+// element's union once, which can change the enum that owns each arm.
+export function lift(tree: mut<Tree>, forms: Forms, element: TypeId, output: TypeId, value: Id<Expression>): Id<Expression> {
+    const program: borrow<Program> = forms.program;
+    if (!program.types.kind(element).same(kindUnion)) {
+        if (!forms.layout.boxes.has(element)) return value;
+        return tree.expressions.add(new Adapt(value, "option-block"));
+    }
+    if (nullable(program, element)) return tree.expressions.add(new Method(value, "flatten"));
+    let pairs = new IdList<Mapping>();
+    const none = new Tag("", false);
+    pairs.append(tree.mappings.add(new Mapping(none, none, "same")));
+    for (let i: uint32 = 0; i < program.types.memberCount(element); i += 1) {
+        const member = program.types.member(element, i);
+        const source = new Tag(armPath(element, member), true);
+        const target = tag(program, output, member, false);
+        pairs.append(tree.mappings.add(new Mapping(source, target, "same")));
+    }
+    const run = tree.mappings.run(pairs);
+    return tree.expressions.add(new Remap(value, run, false, false));
 }

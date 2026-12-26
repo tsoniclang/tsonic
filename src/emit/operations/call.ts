@@ -8,7 +8,9 @@ import { pointer } from "../../layout/loan.js";
 import { argument, Position } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
 import { sharedFunction } from "../values/shared.js";
-import { builtUnknown } from "@types/builtins/operations";
+import { Forms } from "../types/typing.js";
+import { lift } from "../values/union.js";
+import { builtPop, builtGet, builtReplace, builtTake, builtUnknown } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction } from "../values/text.js";
@@ -157,6 +159,12 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         const call = tree.expressions.add(new Builtin(name, values, fails || policy === 2));
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
+        const op = target.operation;
+        if (op.same(builtPop) || op.same(builtGet) || op.same(builtTake) || op.same(builtReplace)) {
+            const element = program.types.argument(target.type, op.same(builtPop) ? 0 : 1);
+            const output = code.body.rows.slots.at(slot).type;
+            return new Assign(frame.name(slot), lift(tree, new Forms(program, frame.layout), element, output, call));
+        }
         return new Assign(frame.name(slot), call);
     }
     return null;
