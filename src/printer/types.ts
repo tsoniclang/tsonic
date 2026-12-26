@@ -73,7 +73,7 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 // The API describes a type by its public alias, even when the internal
 // routine is re-exported directly. Match the whole type atom, never a prefix.
-function published(tree: Tree, name: string): string {
+export function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);
         const path = concat("crate::tsonic_types::", row.target);

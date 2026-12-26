@@ -1,5 +1,5 @@
 import { Writer } from "../printer/writer.js";
-import { printType } from "../printer/types.js";
+import { printType, published } from "../printer/types.js";
 import { Enumeration, LoanEnum } from "../tree/item.js";
 import { appendRow, createList, type List } from "@platform/list";
 import { is, move, type uint32 } from "@platform/core";
@@ -28,7 +28,7 @@ export class RustFile {
     readonly variants: List<RustVariant>;
     readonly statics: List<string>;
 
-    constructor(path: string, text: string, prefix: string, tree: Tree) {
+    constructor(path: string, text: string, prefix: string, tree: Tree, root: Tree) {
         this.path = path;
         this.text = text;
         let variants = createList<RustVariant>();
@@ -36,7 +36,7 @@ export class RustFile {
         for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
             const item = tree.items.row(i);
             if (is<Enumeration>(item) || is<LoanEnum>(item)) {
-                const owner = concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name));
+                const owner = published(root, concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name)));
                 const arms = is<Enumeration>(item) ? item.arms : item.arms;
                 for (let j: uint32 = 0; j < arms.count; j += 1) {
                     const arm = tree.variants.at(tree.variants.item(arms, j));

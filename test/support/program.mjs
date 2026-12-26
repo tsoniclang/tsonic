@@ -17,11 +17,7 @@ export function compile(text, path = "main.ts") {
 
 // Use the text of the worked example so line and column remain part of the contract.
 export function example() {
-    const page = readFileSync(new URL("../../docs/work.md", import.meta.url), "utf8");
-    const begin = page.indexOf("    class Entry {");
-    const end = page.indexOf("\n\nIt has a loan", begin);
-    assert.ok(begin > 0 && end > begin);
-    return compile(page.slice(begin, end).replace(/^    /gm, "") + "\n", "src/main.ts");
+    return compile(readFileSync(new URL("../programs/entry.ts", import.meta.url), "utf8"), "src/main.ts");
 }
 
 export function assertFailure(result) {

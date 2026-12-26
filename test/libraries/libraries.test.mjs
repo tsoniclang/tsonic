@@ -273,7 +273,7 @@ export function main(): void {
     if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
         throw new Error("cross-module type");
     }
-    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].id !== child.references[0].id) {
+    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].name !== "Also" || lib.references[0].id !== child.references[0].id) {
         throw new Error("type alias changed identity");
     }
     let declarations = new Set<string>();

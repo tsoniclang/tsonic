@@ -201,3 +201,12 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         else assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
     }
 });
+
+test("loan union inputs and their variant table use the same public path", () => {
+    const {project, diagnostic} = emit("export function run(value: int32 | string): int32 { return 1; }");
+    assert.equal(diagnostic, null);
+    const type = project.manifest.exports[0].types[0];
+    const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + ">"));
+    assert.equal(arms.length, 2, type);
+    assert.match(arms[0].owner, /^crate::types::Union_[a-f0-9]{8}_Loan$/);
+});

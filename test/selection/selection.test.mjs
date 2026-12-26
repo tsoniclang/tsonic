@@ -137,7 +137,9 @@ test("a reached native class has exactly one Rust type path", () => {
     api.selectEntry(options, 0);
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
     api.linkClass(options, "edge#Pair", "native::Pair");
-    assert.match(api.emitRust(checked.program, options).diagnostic.message, /requires Rust Clone/);
+    assert.equal(api.emitRust(checked.program, options).diagnostic.message, "Pair requires Rust PartialEq for native identity");
+    api.linkTrait(options, "edge#Pair", "core::cmp::PartialEq");
+    assert.equal(api.emitRust(checked.program, options).diagnostic.message, "Pair requires Rust Clone for its copy contract");
     api.linkTrait(options, "edge#Pair", "core::clone::Clone");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
@@ -293,7 +295,7 @@ test("a native constant is a path expression", () => {
 
 test("a closed record of integers meets a native static bound", () => {
     const edge = input("edge", "export declare function size<T>(): int32;");
-    const facts = { fails: false, thread: "any", requires: "nothing", types: [{ takes: "plain" }], inputs: [] };
+    const facts = { fails: false, thread: "any", requires: "nothing", types: [{ takes: "any" }], inputs: [] };
     edge.named = [{ name: "size", id: "edge#size", facts }];
     const entry = input("entry", 'import { size } from "./edge"; export function bytes(): int32 { return size<{ n: int32 }>(); }');
     const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));

@@ -127,7 +127,7 @@ test("reached siblings share a probe, repeated package modules have one manifest
     assert.match(readFileSync(join(app, "out/rust/tsonic_types.rs"), "utf8"), /crate::app_data_native::Pair/);
     assert.match(root, /calc::take::<i32>\(/);
     assert.match(root, /calc::take::<String>\(/);
-    assert.doesNotMatch(root, /unused/);
+    assert.doesNotMatch(root, /\bapp_unused_native\b|src\/unused\.rs|\bunused\b/);
     const { packages } = JSON.parse(readFileSync(join(app, "out/rust/manifest.json"), "utf8"));
     assert.equal(packages.length, 1);
     assert.equal(packages[0].name, "reader-math");
