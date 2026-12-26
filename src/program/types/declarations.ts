@@ -22,7 +22,7 @@ import { kindTask } from "../../types/domains/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { selectedKey } from "../projection/applications.js";
-import { External } from "../rows/boundary.js";
+import { External, Overload } from "../rows/boundary.js";
 import type { ProgramRows } from "../rows/program.js";
 
 
@@ -115,5 +115,6 @@ export function publishExternal(bindings: Bindings, headers: Headers, key: Insta
     const rules = headers.rules(header.external).copied();
     const application = applicationOf(headers, key, rows);
     const declaringClass = bindings.parent(key.declaration);
-    rows.externals.append(new External(definition(bindings, key.declaration), declaringClass, application, contract, move(rules)));
+    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration));
+    rows.externals.append(new External(definition(bindings, key.declaration), overload, application, contract, move(rules)));
 }

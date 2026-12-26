@@ -185,6 +185,10 @@ export function requirement(program: Program, position: uint32, slot: uint32): s
     return program.rows.requirements.at(program.rows.pool.at<Requirement>(layout.requirements, slot)).external;
 }
 
+export function externalOverload(program: Program, position: uint32): uint32 {
+    return program.rows.externals.at(new Id<ExternalKey>(position)).overload;
+}
+
 export function externalClass(program: Program, position: uint32): string | null {
     const owner = program.rows.externals.at(new Id<ExternalKey>(position)).declaringClass;
     return owner === null ? null : program.rows.nameOfDeclaration(owner);

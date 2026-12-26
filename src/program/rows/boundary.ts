@@ -9,22 +9,35 @@ import type { ExternalRules } from "../../source/external.js";
 import type { ModuleId } from "../../source/project.js";
 import type { CallSignature, Definition } from "../../core/storage/signature.js";
 
+// Position of the operation in its declaring module or class.
+export class Overload implements ImplicitlyCopyable {
+    readonly declaringClass: DeclarationId | null;
+    readonly position: uint32;
+
+    constructor(declaringClass: DeclarationId | null, position: uint32) {
+        this.declaringClass = declaringClass;
+        this.position = position;
+    }
+}
+
 export class External {
     readonly origin: Origin;
     readonly module: ModuleId;
     readonly name: string;
     // A static member belongs to a class even when no value has its type.
     readonly declaringClass: DeclarationId | null;
+    readonly overload: uint32;
     readonly application: Application;
     readonly signature: CallSignature;
     readonly rules: ExternalRules;
 
-    constructor(definition: Definition, declaringClass: DeclarationId | null, application: Application,
+    constructor(definition: Definition, overload: Overload, application: Application,
         signature: CallSignature, rules: owned<ExternalRules>) {
         this.origin = definition.origin;
         this.module = definition.module;
         this.name = definition.name;
-        this.declaringClass = declaringClass;
+        this.declaringClass = overload.declaringClass;
+        this.overload = overload.position;
         this.application = application;
         this.signature = signature;
         this.rules = move(rules);

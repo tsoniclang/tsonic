@@ -225,6 +225,19 @@ export class Bindings {
         return this.declared.heads.families.at(family, position);
     }
 
+    // Source order in the declaring scope, before any filtering by visibility or use.
+    overloadPosition(id: DeclarationId): uint32 {
+        const operator = this.operatorMethod(id);
+        const family = operator !== null ? operator.family
+            : this.parent(id) !== null ? this.siblings(id) : this.family(nameId(this.tree, this.nameNode(id)));
+        if (family !== null) {
+            for (let i: uint32 = 0; i < family.count(); i += 1) {
+                if (this.overload(family, i).same(id)) return i;
+            }
+        }
+        throw new Error("Missing declaration in overload family");
+    }
+
     exportedValue(name: NameId): ValueBinding | null {
         return this.symbols.value(this.declared.heads, name, true);
     }

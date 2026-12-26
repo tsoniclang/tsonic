@@ -400,6 +400,22 @@ test("the answers for every program of the corpus are those of a second calculat
     assert.ok(programs > 1000, String(programs));
 });
 
+test("an external keeps the source position of its overload including unused declarations", () => {
+    const types = ["boolean", "int32", "string"];
+    const declarations = prefix => types.map(t => `${prefix}tag(x: ${t}): int32;`).join("\n");
+    const native = `${declarations("export declare function ")}
+export declare class C { ${declarations("static ")} }`;
+    const named = [{ name: "C", id: "owner", facts: { category: "owner", release: "platform" } }];
+    for (const prefix of ["", "C."]) {
+        for (const type of types) named.push({ name: `${prefix}tag(${type})`, id: "op" + (9 - named.length),
+            facts: { ...free, reenters: false, inputs: [{ keeps: false, escapes: "no" }] } });
+    }
+    const program = compile(`import { C, tag } from "./native.js";
+export function f(): int32 { return tag("x") + C.tag("x"); }`, { native, named, library: true });
+    assert.deepEqual(range(2).map(i => api.externalClass(program, i)), [null, "C"]);
+    assert.deepEqual(range(2).map(i => api.externalOverload(program, i)), [2, 2]);
+});
+
 test("static native members retain their declaring classes without any class layout", () => {
     const native = `export declare class First<T> { private data: T[]; static size(): int32; }
 export declare class Second { static size(): int32; }
@@ -410,6 +426,7 @@ export declare function size(): int32;`;
     const program = compile(`import { First, Second, size } from "./native.js";
 export function f(): int32 { return First.size() + Second.size() + size(); }`, { native, named, library: true });
     assert.equal(api.classLayouts(program), 0);
+    assert.deepEqual(range(3).map(i => api.externalOverload(program, i)), [0, 0, 0]);
     assert.deepEqual(range(3).map(i => api.externalClass(program, i)), ["First", "Second", null]);
     assert.deepEqual(range(3).map(i => api.externalConstructs(program, i)), [false, false, false]);
 });
