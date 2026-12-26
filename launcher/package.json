@@ -12,7 +12,9 @@
   "bin": {
     "tsonic": "start.mjs"
   },
+  "types": "./types/index.d.ts",
   "files": [
+    "types",
     "start.mjs",
     "program.mjs",
     "settings.mjs"

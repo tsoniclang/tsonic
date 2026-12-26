@@ -54,6 +54,10 @@ function project(...packages) {
     const optionalDependencies = Object.fromEntries(packages.flatMap(pkg => pkg.binaries));
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies, optionalDependencies }));
     npm(folder, "install");
+    const installed = join(folder, "node_modules/tsonic");
+    const types = JSON.parse(read(join(installed, "package.json"))).types;
+    assert.equal(types, "./types/index.d.ts");
+    assert.equal(read(join(installed, types)), read(join(launcher, types)));
     return folder;
 }
 

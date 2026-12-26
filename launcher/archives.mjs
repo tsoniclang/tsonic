@@ -53,6 +53,24 @@ function stage(key, project, installation) {
     return [backend, binary];
 }
 
+// Generate declarations in the staging copy. Neither npm nor the editor
+// generator needs write access to a provider checkout.
+function stageLibrary(path) {
+    const source = join(root, path), data = manifest(source);
+    const folder = join(work, "libraries", basename(path));
+    mkdirSync(folder, { recursive: true });
+    for (const name of ["package.json", "LICENSE", "README.md", ...data.files]) {
+        cpSync(join(source, name), join(folder, name), { recursive: true });
+    }
+    run(folder, process.execPath, [join(root, "tsonic/scripts/editor.mjs"), folder]);
+    const declarations = files(join(folder, "types"));
+    assert.ok(declarations.length > 0 && declarations.every(file => file.endsWith(".d.ts")), path);
+    data.files.push("types");
+    if (declarations.includes("index.d.ts")) data.types = "./types/index.d.ts";
+    writeFileSync(join(folder, "package.json"), JSON.stringify(data, null, 2) + "\n");
+    return folder;
+}
+
 function inventory(source, dry) {
     const args = ["pack", "--ignore-scripts", "--offline", "--json", "--pack-destination", packages];
     if (dry) args.push("--dry-run");
@@ -119,10 +137,14 @@ function expectedFiles(source, folder, data) {
     if (data.exports?.["./compiler"]) {
         return always.concat(binaryFiles(source, folder, basename(data.exports["./compiler"])));
     }
-    if (source === launcher) return always.concat("README.md", "start.mjs", "program.mjs", "settings.mjs");
+    if (source === launcher) {
+        assert.equal(data.types, "./types/index.d.ts");
+        return always.concat("README.md", "start.mjs", "program.mjs", "settings.mjs", "types/index.d.ts");
+    }
     if (data.optionalDependencies) return always.concat("program.mjs");
     const names = files(join(source, "src")).map(name => "src/" + name);
     if (data.files.includes("pixi.toml")) names.push("pixi.toml");
+    for (const name of files(join(source, "types"))) names.push("types/" + name);
     return always.concat("README.md", "tsonic.json", names);
 }
 
@@ -168,8 +190,11 @@ function archive(source) {
 const sources = [launcher];
 if (js) sources.push(...stage("js", "tsonic-js", js));
 if (mojo) sources.push(...stage("mojo", "tsonic-mojo", mojo));
-for (const name of ["node-js", "globals-js", "node-mojo", "globals-mojo", "libs/json", "libs/gpu"]) {
-    sources.push(join(root, name));
+for (const name of [
+    "node-js", "globals-js", "node-mojo", "globals-mojo", "libs/json",
+    "libs/simd", "libs/gpu", "libs/memory", "libs/pointers",
+]) {
+    sources.push(stageLibrary(name));
 }
 const rows = sources.map(archive);
 writeFileSync(join(work, "sizes.tsv"), rows.join("\n") + "\n");

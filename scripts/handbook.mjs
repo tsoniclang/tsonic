@@ -145,26 +145,30 @@ function libraries(sources) {
         ["js:", "GLOBALS_" + target.toUpperCase(), "globals-" + target],
         ["@tsonic/json", "JSON", "libs/json"],
         ["gpu:", "GPU", "libs/gpu"],
+        ["@tsonic/simd", "SIMD", "libs/simd"],
+        ["@tsonic/memory", "MEMORY", "libs/memory"],
+        ["@tsonic/pointers", "POINTERS", "libs/pointers"],
     ]) {
-        if (!imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix)) continue;
+        const direct = imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix);
+        if (!direct && !packages.some(pkg => Object.hasOwn(pkg.dependencies, prefix))) continue;
         const key = "TSONIC_" + field, name = "@tsonic/" + folder.split("/").at(-1);
         const source = resolve(process.env[key] ?? join(root, "..", folder));
         const manifest = join(source, "package.json");
         if (!existsSync(manifest)) throw new Error(`Missing ${name} in ${source}. Set ${key} to its folder.`);
         const pkg = JSON.parse(readFileSync(manifest, "utf8"));
         if (pkg.name !== name || !pkg.version) throw new Error(`Expected ${name} with a version in ${manifest}`);
-        packages.push({ name, version: pkg.version, source });
+        packages.push({ name, version: pkg.version, source, direct, dependencies: pkg.dependencies ?? {} });
     }
     return packages;
 }
 
 function install(place, sources) {
     const dependencies = {};
-    for (const { name, source, version } of libraries(sources)) {
+    for (const { name, source, version, direct } of libraries(sources)) {
         const destination = join(place, "node_modules", name);
         mkdirSync(dirname(destination), { recursive: true });
         symlinkSync(source, destination, "dir");
-        dependencies[name] = version;
+        if (direct) dependencies[name] = version;
     }
     if (Object.keys(dependencies).length) {
         writeFileSync(join(place, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }));
