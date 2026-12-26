@@ -148,7 +148,7 @@ test("application probe reads only selected native files and leaves the manifest
 const client = `
 import { Reader } from "./describe";
 import { Declaration, compare, closeLink } from "./native";
-import { Link } from "./links";
+import { Link, Item, Library } from "./links";
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string"];
     const fs = reader.select(".", "std::fs", requested);
@@ -159,53 +159,28 @@ function compareStandard(reader: mut<Reader>): string {
     return "";
 }
 
-export function main(): void {
-    let reader = new Reader();
-    const lib = reader.read(".", "calc");
-    if (!lib.error.isEmpty) { throw new Error(lib.error); }
-    const requested: string[] = ["pick"];
-    const child = reader.select(".", "calc::child", requested);
-    if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
-        throw new Error("cross-module type");
+function checkGeneric(lib: Library, item: Item): void {
+    let none: string[] = [];
+    if (closeLink(item.link, none).error.isEmpty) { throw new Error("missing T"); }
+    for (const type of ["int32", "string"]) {
+        const conversion = type === "string" ? "string" : "direct";
+        const input = type === "string" ? "owned<string>" : "int32";
+        let wanted = new Declaration(item.path, 0, type, false, false);
+        wanted.substitute("T", type);
+        wanted.input("value", input);
+        if (compare(lib, wanted).error.isEmpty) { throw new Error("missing Clone"); }
+        wanted.bounds.add(type + ":core::clone::Clone");
+        const matched = compare(lib, wanted);
+        const closed: borrow<Link | null> = matched.link;
+        if (closed === null) { throw new Error(matched.error); }
+        if (closed.arguments[0] !== type || closed.result !== type || closed.inputs[0] !== input ||
+            closed.conversions[0] !== conversion || closed.conversions[1] !== conversion ||
+            closed.bounds[0] !== wanted.bounds[0]) { throw new Error("closed " + type); }
     }
-    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].id !== child.references[0].id) {
-        throw new Error("type alias changed identity");
-    }
-    let declarations = new Set<string>();
-    let omitted = new Set<string>();
-    for (const item of lib.items) {
-        declarations.add(item.text);
-        if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
-        if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
-        if (item.name === "take") {
-            let none: string[] = [];
-            if (closeLink(item.link, none).error.isEmpty) { throw new Error("missing T"); }
-            for (const type of ["int32", "string"]) {
-                const conversion = type === "string" ? "string" : "direct";
-                const input = type === "string" ? "owned<string>" : "int32";
-                let wanted = new Declaration(item.path, 0, type, false, false);
-                wanted.substitute("T", type);
-                wanted.input("value", input);
-                if (compare(lib, wanted).error.isEmpty) { throw new Error("missing Clone"); }
-                wanted.bounds.add(type + ":core::clone::Clone");
-                const matched = compare(lib, wanted);
-                const closed: borrow<Link | null> = matched.link;
-                if (closed === null) { throw new Error(matched.error); }
-                if (closed.arguments[0] !== type || closed.result !== type || closed.inputs[0] !== input ||
-                    closed.conversions[0] !== conversion || closed.conversions[1] !== conversion ||
-                    closed.bounds[0] !== wanted.bounds[0]) { throw new Error("closed " + type); }
-            }
-            if (item.link.result !== "T" || item.link.arguments.count !== 0) { throw new Error("changed template"); }
-        }
-        if (item.name === "twice") {
-            const link = reader.find(item.id);
-            if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
-        }
-    }
-    for (const row of lib.omissions) { omitted.add(row.name); }
-    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
-        if (!omitted.has(name)) { throw new Error(name); }
-    }
+    if (item.link.result !== "T" || item.link.arguments.count !== 0) { throw new Error("changed template"); }
+}
+
+function checkDeclarations(declarations: Set<string>): void {
     for (const text of [
         "export declare function take<T extends Copyable>(x: owned<T>): T;",
         "export declare function width(x: Slice<uint8>): uint64;",
@@ -241,6 +216,9 @@ export function main(): void {
     ]) {
         if (!declarations.has(text)) { throw new Error(text); }
     }
+}
+
+function checkMarkers(reader: mut<Reader>): void {
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
     if (core.items.count !== 2) { throw new Error("core attributes"); }
@@ -254,6 +232,38 @@ export function main(): void {
     const debug = reader.marker(format.items[0].id);
     if (debug === null || !debug.derive || debug.path !== "core::fmt::Debug") { throw new Error("derive path"); }
     if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
+}
+
+export function main(): void {
+    let reader = new Reader();
+    const lib = reader.read(".", "calc");
+    if (!lib.error.isEmpty) { throw new Error(lib.error); }
+    const requested: string[] = ["pick"];
+    const child = reader.select(".", "calc::child", requested);
+    if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
+        throw new Error("cross-module type");
+    }
+    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].id !== child.references[0].id) {
+        throw new Error("type alias changed identity");
+    }
+    let declarations = new Set<string>();
+    let omitted = new Set<string>();
+    for (const item of lib.items) {
+        declarations.add(item.text);
+        if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
+        if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
+        if (item.name === "take") { checkGeneric(lib, item); }
+        if (item.name === "twice") {
+            const link = reader.find(item.id);
+            if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
+        }
+    }
+    for (const row of lib.omissions) { omitted.add(row.name); }
+    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
+        if (!omitted.has(name)) { throw new Error(name); }
+    }
+    checkDeclarations(declarations);
+    checkMarkers(reader);
     let wanted = new Declaration("calc::twice", 0, "int32", false, false);
     wanted.input("n", "int32");
     const found = compare(lib, wanted);

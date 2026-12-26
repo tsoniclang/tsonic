@@ -85,12 +85,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (at === null) return null;
             value = tree.expressions.add(new Element(value, at, access.write));
         } else return null;
-        // Only fields can introduce another stored loan. A TargetStep
-        // and every collection or union projection reach the value itself.
         if (!is<FieldStep>(step)) content = ownedPassing;
         type = step.type;
     }
-    // A read loan targets the object. Owners and mutable loans store a box.
     if (access.view && !erased) return unbox(tree, frame, type, value);
     return value;
 }
