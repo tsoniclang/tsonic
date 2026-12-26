@@ -3,6 +3,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
 
+function checkNode(tree: ReturnType<typeof syntaxFor>, node: ReturnType<typeof tree.child>, kind: string, position: number, span: [number, number]): void {
+    if (kind === "Block") assert.ok(tree.isBlock(node));
+    else if (kind === "VoidType") assert.equal(tree.leaf(node), kind);
+    else assert.equal(tree.role(node), kind);
+    assert.equal(node.position, position);
+    assert.equal(tree.childCount(node), 0);
+    assert.deepEqual([tree.span(node).start(), tree.span(node).end()], span);
+}
+
 test("parses two functions with spans and roles", () => {
     const source = "function helper(): void {}\nexport function main(): void {}";
     const unit = unitOf(source);
@@ -31,20 +40,12 @@ test("parses two functions with spans and roles", () => {
     const mainName = tree.child(main, 0);
     const mainResult = tree.child(main, 1);
     const mainBlock = tree.child(main, 2);
-    const checkNode = (node: typeof helperName, kind: string, position: number, start: number, end: number): void => {
-        if (kind === "Block") assert.ok(tree.isBlock(node));
-        else if (kind === "VoidType") assert.equal(tree.leaf(node), kind);
-        else assert.equal(tree.role(node), kind);
-        assert.equal(node.position, position);
-        assert.equal(tree.childCount(node), 0);
-        assert.deepEqual([tree.span(node).start(), tree.span(node).end()], [start, end]);
-    };
-    checkNode(helperName, "BindingName", 2, 9, 15);
-    checkNode(helperResult, "VoidType", 3, 19, 23);
-    checkNode(helperBlock, "Block", 4, 24, 26);
-    checkNode(mainName, "BindingName", 6, 43, 47);
-    checkNode(mainResult, "VoidType", 7, 51, 55);
-    checkNode(mainBlock, "Block", 8, 56, 58);
+    checkNode(tree, helperName, "BindingName", 2, [9, 15]);
+    checkNode(tree, helperResult, "VoidType", 3, [19, 23]);
+    checkNode(tree, helperBlock, "Block", 4, [24, 26]);
+    checkNode(tree, mainName, "BindingName", 6, [43, 47]);
+    checkNode(tree, mainResult, "VoidType", 7, [51, 55]);
+    checkNode(tree, mainBlock, "Block", 8, [56, 58]);
     assert.throws(() => tree.spelling(helper), /Expected name/);
     assert.throws(() => tree.spelling(main), /Expected name/);
     assert.equal(tree.spelling(helperName), "helper");

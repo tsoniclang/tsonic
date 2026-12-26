@@ -498,8 +498,11 @@ export class Types {
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;
 }
+export class SourcePaths {
+    private readonly brand: void; constructor(logical: string, diagnostic: string);
+}
 export class UnitSource {
-    private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText, references: null);
+    private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText, references: null);
     text(): SourceText;
     id(): ModuleId;
     key(): ModuleKey;
