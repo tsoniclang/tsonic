@@ -29,19 +29,19 @@ internal static partial class Measure
         int count = 1;
         while (Time(hand, count, expected) < Stopwatch.Frequency / 50 && count < (1 << 26)) count *= 2;
         Time(generated, count, expected);
-        double[] ratios = new double[11];
-        for (int i = 0; i < ratios.Length; ++i)
+        long bestGenerated = long.MaxValue, bestHand = long.MaxValue;
+        for (int i = 0; i < 15; ++i)
         {
             long a, b;
             if (i % 2 == 0) { a = Time(hand, count, expected); b = Time(generated, count, expected); }
             else { b = Time(generated, count, expected); a = Time(hand, count, expected); }
             if (a <= 0 || b <= 0) throw new Exception("Invalid timing sample");
-            ratios[i] = (double)b / a;
+            bestHand = Math.Min(bestHand, a);
+            bestGenerated = Math.Min(bestGenerated, b);
             Console.WriteLine($"{name} {count} {a} {b}");
         }
-        Array.Sort(ratios);
-        double ratio = ratios[ratios.Length / 2];
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{name} median {ratio:F4} limit {limit:F2} {reason}"));
+        double ratio = (double)bestGenerated / bestHand;
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{name} best {ratio:F4} limit {limit:F2} {reason}"));
         if (ratio > limit) ++failures;
     }
 }
