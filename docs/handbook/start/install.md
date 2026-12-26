@@ -16,7 +16,7 @@ Use the linked setup for your platform. Run `npm init -y` before installing Tson
 | Target | 1. Platform | 2. Tsonic |
 | --- | --- | --- |
 | [JavaScript](../javascript/build.md) | `npm init -y` | `npm install --save-dev tsonic @tsonic/javascript` then `npx tsonic new js` |
-| [Mojo](../mojo/build.md) | `pixi init -c https://conda.modular.com/max/ -c conda-forge` then `pixi add mojo` | `npm install --save-dev tsonic @tsonic/mojo` then `npx tsonic new mojo` |
+| [Mojo](../mojo/build.md) | `pixi init -c https://conda.modular.com/max/ -c conda-forge` then `pixi add "mojo==1.3.0"` | `npm install --save-dev tsonic @tsonic/mojo` then `npx tsonic new mojo` |
 | [C#](../csharp/build.md) | `dotnet new console -n app -o . -f net11.0` and configure the SDK properties | `npm install --save-dev tsonic @tsonic/csharp` then `npx tsonic new csharp` |
 | [Rust](../rust/build.md) | `cargo init --bin --name app` and configure the binary path | `npm install --save-dev tsonic @tsonic/rust` then `npx tsonic new rust` |
 
@@ -29,7 +29,9 @@ A compiled [Mojo program](../mojo/build.md) can run on macOS 11 or later if its 
 If macOS is newer than the installed SDK, the linker may warn that a Mojo object “was built for newer 'macOS' version”. The program can still run on the Mac that built it. To target macOS 11, set `MACOSX_DEPLOYMENT_TARGET=11.0` for the linker and pass `--target-triple arm64-apple-macosx11.0` to Mojo.
 
 ```sh
-MACOSX_DEPLOYMENT_TARGET=11.0 pixi run mojo build --target-triple arm64-apple-macosx11.0 -I out/mojo out/mojo/start.mojo -o app
+MACOSX_DEPLOYMENT_TARGET=11.0 pixi run mojo build \
+    --target-triple arm64-apple-macosx11.0 \
+    -I out/mojo out/mojo/start.mojo -o app
 ```
 
 Create a JavaScript project with [npm init](https://docs.npmjs.com/cli/v11/commands/npm-init/). Start in an empty folder with Node and npm installed. Skip the first command if you already have a package manifest.
