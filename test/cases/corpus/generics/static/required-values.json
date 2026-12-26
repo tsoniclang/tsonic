@@ -1,0 +1,490 @@
+{
+  "rules": [
+    {
+      "rule": "A local size supplies the same evaluated value to types, constructions, patterns and ordinary reads.",
+      "cases": [
+        {
+          "name": "closed-dimensions",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export function grid(x: int32): int32 {",
+            "    const rows = twice(1);",
+            "    const cols = rows + 1;",
+            "    let grid: int32[rows][cols] = new int32[twice(1)][twice(1) + 1]();",
+            "    grid[1][2] = x;",
+            "    return grid[1][2] + int32(grid.slice(0).count * grid[1].slice(0).count + length<cols>()) + rows;",
+            "}",
+            "export function lines(): uint32 {",
+            "    const size = twice(2);",
+            "    let pages: int32[][size] = [];",
+            "    pages.add(new int32[size]());",
+            "    pages.add([1, 2, 3, 4]);",
+            "    return pages.count + pages[0].slice(0).count + pages[1].slice(0).count;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "grid", "with": [0], "gives": 11},
+            {"call": "grid", "with": [7], "gives": 18},
+            {"call": "lines", "with": [], "gives": 10}
+          ]
+        },
+        {
+          "name": "arrow-signatures",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "",
+            "export function read(n: int32): int32 {",
+            "    const size = twice(1);",
+            "    const filled = (x: int32): int32[size] => [x, 3];",
+            "    const sum = (row: int32[size]): int32 => row[0] + row[1];",
+            "    return sum(filled(n));",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [1], "gives": 4}, {"call": "read", "with": [-5], "gives": -2}]
+        },
+        {
+          "name": "nested-fields",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "const frame = { rows: { count: twice(2) }, spare: 1 };",
+            "export function read(x: int32): int32 {",
+            "    const page = { box: frame.rows, width: frame.spare + 1 };",
+            "    let values: int32[page.box.count] = new int32[frame.rows.count]();",
+            "    values[3] = x;",
+            "    return values[3] + int32(length<page.width>() + length<frame.rows.count>());",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [2], "gives": 8}, {"call": "read", "with": [-1], "gives": 5}]
+        },
+        {
+          "name": "imports-and-renaming",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { count as side, tile } from \"./other\";",
+                "export function size(): uint32 {",
+                "    const bytes: uint8[side][tile.width] = new uint8[tile.width][side]();",
+                "    return bytes.slice(0).count * bytes[0].slice(0).count;",
+                "}",
+                "export function both(x: int32): int32 { return side + x + tile.width; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "other",
+              "logical": "other.ts",
+              "text": [
+                "function twice(n: int32): int32 { return n * 2; }",
+                "export const count = twice(2);",
+                "export const tile = { width: count };"
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "size", "with": [], "gives": 16},
+            {"call": "both", "with": [3], "gives": 11},
+            {"call": "both", "with": [-2], "gives": 6}
+          ]
+        },
+        {
+          "name": "namespace-path",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import * as dims from \"./other\";",
+                "export function size(): uint32 {",
+                "    const bytes: uint8[dims.count][dims.tile.width] = new uint8[dims.tile.width][dims.count]();",
+                "    return bytes.slice(0).count * bytes[0].slice(0).count;",
+                "}",
+                "export function both(x: int32): int32 { return dims.count + x + dims.tile.width; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "other",
+              "logical": "other.ts",
+              "text": [
+                "function twice(n: int32): int32 { return n * 2; }",
+                "export const count = twice(2);",
+                "export const tile = { width: count };"
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "size", "with": [], "gives": 16},
+            {"call": "both", "with": [3], "gives": 11},
+            {"call": "both", "with": [-2], "gives": 6}
+          ]
+        },
+        {
+          "name": "class-constant",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "class Spec { static readonly cols: int32 = twice(2); }",
+            "class Line<N extends comptime<uint32>> { width(): uint32 { return N; } }",
+            "export function create(): uint32 {",
+            "    const data: uint8[Spec.cols] = new uint8[Spec.cols]();",
+            "    return new Line<Spec.cols>().width() + data.slice(0).count;",
+            "}",
+            "export function width(): uint32 { return length<Spec.cols>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "create", "with": [], "gives": 8}, {"call": "width", "with": [], "gives": 4}]
+        },
+        {
+          "name": "type-pattern",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "",
+            "class Page<N extends comptime<uint32>> { count(): uint32 { return N; } }",
+            "function item(value: Page<2> | Page<3>): uint32 {",
+            "    const width = twice(1);",
+            "    switch (value) {",
+            "        case is<Page<width>>: return value.count();",
+            "        default: return value.count() + 10;",
+            "    }",
+            "}",
+            "export function read(tall: boolean): uint32 {",
+            "    if (tall) return item(new Page<3>());",
+            "    return item(new Page<2>());",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [true], "gives": 13}, {"call": "read", "with": [false], "gives": 2}]
+        },
+        {
+          "name": "bounds",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "",
+            "export function find(i: uint32): int32 {",
+            "    const size = twice(2);",
+            "    const left: int32[size] = [1, 2, 4, 8];",
+            "    const at: Index<size> | null = Index.from<size>(i);",
+            "    if (at === null) return -1;",
+            "    return left[at];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "find", "with": [0], "gives": 1},
+            {"call": "find", "with": [3], "gives": 8},
+            {"call": "find", "with": [4], "gives": -1}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Required expressions follow constant initializers and execute only the selected branch in the original integer type.",
+      "cases": [
+        {
+          "name": "recursion-and-loop",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function sum(n: int32): int32 {",
+            "    let answer = 0;",
+            "    for (let i = 1; i <= n; i++) answer += i;",
+            "    return answer;",
+            "}",
+            "function power(n: int32): int32 { return n === 0 ? 1 : 2 * power(n - 1); }",
+            "const scale = power(3);",
+            "export function read(): uint32 {",
+            "    const total = sum(3);",
+            "    const result = new uint8[total + scale]();",
+            "    return length<scale>() + result.slice(0).count;",
+            "}",
+            "export function ordinary(n: int32): int32 { return sum(n) + scale; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "read", "with": [], "gives": 22},
+            {"call": "ordinary", "with": [4], "gives": 18},
+            {"call": "ordinary", "with": [0], "gives": 8}
+          ]
+        },
+        {
+          "name": "choice-and-explicit",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function bad(): int32 { throw new Error(\"not selected\"); }",
+            "export function first(): uint32 {",
+            "    const size = true ? twice(3) : bad();",
+            "    return length<size>();",
+            "}",
+            "export function last(): uint32 {",
+            "    const size = comptime(false ? bad() : twice(4));",
+            "    const bytes = new uint8[comptime(twice(4))]();",
+            "    return bytes.slice(0).count + length<size>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "first", "with": [], "gives": 6}, {"call": "last", "with": [], "gives": 16}]
+        },
+        {
+          "name": "choice-by-member",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "class Tiny {}",
+            "class Full {}",
+            "function dimension(size: Tiny | Full): int32 {",
+            "    switch (size) {",
+            "        case is<Tiny>: return 1;",
+            "        case is<Full>: return 7;",
+            "    }",
+            "}",
+            "export function small(): uint32 {",
+            "    const size = dimension(new Tiny());",
+            "    return length<size>();",
+            "}",
+            "export function large(): uint32 {",
+            "    const size = dimension(new Full());",
+            "    return length<size>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "small", "with": [], "gives": 1}, {"call": "large", "with": [], "gives": 7}]
+        },
+        {
+          "name": "ten-links",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "const a = twice(1);",
+            "const b = a + 1;",
+            "const c = b + 1;",
+            "const d = c + 1;",
+            "const e = d + 1;",
+            "const f = e + 1;",
+            "const g = f + 1;",
+            "const h = g + 1;",
+            "const i = h + 1;",
+            "const j = i + 1;",
+            "",
+            "export function count(): uint32 { return length<j>(); }",
+            "export function add(n: int32): int32 { return j + n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "count", "with": [], "gives": 11},
+            {"call": "add", "with": [-2], "gives": 9},
+            {"call": "add", "with": [12], "gives": 23}
+          ]
+        },
+        {
+          "name": "same-counter",
+          "source": [
+            "class Meter { ticks: int32; constructor(n: int32) { this.ticks = n; } }",
+            "function next(m: owned<Meter>): Meter {",
+            "    let meter = move(m);",
+            "    meter.ticks++;",
+            "    return move(meter);",
+            "}",
+            "export function read(start: int32): int32 {",
+            "    const size = next(new Meter(0)).ticks;",
+            "    const row = new uint8[size]();",
+            "    const a = next(new Meter(start));",
+            "    const b = next(move(a));",
+            "    return int32(row.slice(0).count) * 100 + b.ticks;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [0], "gives": 102}, {"call": "read", "with": [2], "gives": 104}]
+        }
+      ]
+    },
+    {
+      "rule": "A required calculation reports an unavailable input, failed operation, cycle or limit at its source.",
+      "cases": [
+        {
+          "name": "runtime-input",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export function read(n: int32): uint32 {",
+            "    const size = twice(n);",
+            "    return length<size>();",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "start": 205,
+              "end": 209,
+              "at": "size",
+              "related": [{"start": 183, "end": 184, "at": "n"}, {"start": 164, "end": 186, "at": "const size = twice(n);"}]
+            }
+          ]
+        },
+        {
+          "name": "mutable-input",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export function read(): uint32 {",
+            "    let size: uint32 = 2;",
+            "    return length<size>();",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "start": 146,
+              "end": 150,
+              "at": "size",
+              "related": [{"start": 106, "end": 127, "at": "let size: uint32 = 2;"}]
+            }
+          ]
+        },
+        {
+          "name": "parameter",
+          "source": [
+            "export function read(n: uint32): uint32 {",
+            "    const row = new uint8[n]();",
+            "    return row.slice(0).count;",
+            "}"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST03", "start": 68, "end": 69, "at": "n", "related": []}]
+        },
+        {
+          "name": "indirect-move",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export function read(x: uint32): uint32 {",
+            "    const size: uint32 = 2;",
+            "    const width = size;",
+            "    const old = move(size);",
+            "    return length<width>() + old + x;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [0], "gives": 4}, {"call": "read", "with": [2], "gives": 6}]
+        },
+        {
+          "name": "moved-local",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export function read(): uint32 {",
+            "    const size: uint32 = 2;",
+            "    const old = move(size);",
+            "    return length<size>() + old;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "LOCAL01",
+              "start": 176,
+              "end": 180,
+              "at": "size",
+              "related": [{"start": 112, "end": 116, "at": "size"}]
+            }
+          ]
+        },
+        {
+          "name": "cycle",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "const area: uint32 = length<size>();",
+            "const size: uint32 = false ? 4 : area;",
+            "export function read(): uint32 { return area; }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST02",
+              "start": 75,
+              "end": 79,
+              "at": "area",
+              "related": [{"start": 97, "end": 101, "at": "size"}, {"start": 139, "end": 143, "at": "area"}]
+            }
+          ]
+        },
+        {
+          "name": "fault-behind-early-return",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function bad(): int32 { throw new Error(\"bad width\"); }",
+            "export function read(): uint32 {",
+            "    if (true) return 3;",
+            "    const size = twice(bad());",
+            "    return length<size>();",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "start": 281,
+              "end": 285,
+              "at": "size",
+              "related": [
+                {"start": 236, "end": 262, "at": "const size = twice(bad());"},
+                {"start": 255, "end": 260, "at": "bad()"},
+                {"start": 143, "end": 172, "at": "throw new Error(\"bad width\");"}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "endless",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function forever(): uint32 { while (true) {} }",
+            "export function read(): uint32 {",
+            "    const size = forever();",
+            "    return length<size>();",
+            "}"
+          ],
+          "library": true,
+          "limits": {"evaluationSteps": 1000},
+          "limited": {"dimension": "evaluationSteps"}
+        }
+      ]
+    }
+  ]
+}
