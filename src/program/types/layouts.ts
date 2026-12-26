@@ -305,7 +305,7 @@ export class Layouts {
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const id = this.bindings.fieldAt(headers.types().nominalOwner(type), slot);
-            if (headers.resolveComponent(type, id, site, reports) === null) return false;
+            if (headers.resolveComponent(this.bindings, type, id, site, reports) === null) return false;
             const field = this.field(headers, type, slot);
             if (field.content.owned()) this.contain(headers, type, field.type);
             else this.include(headers, field.type);

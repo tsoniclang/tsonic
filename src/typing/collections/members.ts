@@ -200,7 +200,7 @@ export class SelectField implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.name), syntax.span(site), "Callable"));
             return null;
         }
-        const type = context.headers.resolveComponent(value.type, field, syntax.span(site), reports);
+        const type = context.headers.resolveComponent(context.bindings, value.type, field, syntax.span(site), reports);
         if (type === null) return null;
         const access = around(context, rows, value).project(site, new PassingMode(header.access), header.frozen);
         const slot = bindings.fieldPosition(header.owner, field);

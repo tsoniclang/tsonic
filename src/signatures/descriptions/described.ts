@@ -263,7 +263,7 @@ export class TypeSearch {
                 hidden = true;
                 continue;
             }
-            const content = headers.resolveComponent(type, id, this.asked.site, reports);
+            const content = headers.resolveComponent(this.bindings, type, id, this.asked.site, reports);
             if (content === null) return false;
             const name = spelling(syntax, this.bindings.nameNode(id));
             appendRow(fields, new DescribedField(name, content));

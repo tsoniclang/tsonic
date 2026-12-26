@@ -395,3 +395,24 @@ export function make(): Item { return new Item(); }`,
         assert.equal(api.reachedBodies(reach), 3);
     }
 });
+
+test("the layout, constructor and read of a recursive callable field use one type", () => {
+    for (const ring of [["Self"], ["A", "B"], ["B", "A"], ["A", "B", "C"]]) {
+        const classes = ring.map((owner, i) => `class ${owner}<F extends typefn<1>> {
+    data: F<${ring[(i + 1) % ring.length]}<F>> | null;
+    constructor() { this.data = null; }
+}`);
+        const inputs = ring.map(name => `x${name}: ${name}<Id>`);
+        const reads = ring.map(name => `x${name}.data === null`);
+        const args = ring.map(name => `new ${name}<Id>()`);
+        const program = compile({ "entry.ts": `type Id<T> = (x: T) => T;
+${classes.join("\n")}
+function read(${inputs.join(", ")}): int32 { return ${reads.join(" && ")} ? 1 : 2; }
+export function run(): int32 { return read(${args.join(", ")}); }` });
+        for (const name of ring) {
+            const ids = [...api.fieldIdentities(program, types(program).get(name + "<Id>"))];
+            assert.equal(ids.length, 3, name);
+            assert.deepEqual(ids, [ids[0], ids[0], ids[0]], name + " " + ids);
+        }
+    }
+});

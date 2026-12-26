@@ -19,7 +19,7 @@ import { type BinderValue, type ClassValue, typeSource } from "../../names/decla
 import { atomicDomain, kindInterface, kindNominal, kindVariable } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { chargeHeaders } from "../../diagnostics/dimensions.js";
+import { chargeHeaders, chargePublication } from "../../diagnostics/dimensions.js";
 import { issueKIND01, issueORIGIN01, issueSIG07, issueSIG03 } from "../../diagnostics/codes.js";
 import { externalClass, Identifier } from "../../syntax/nodes/production.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
@@ -75,6 +75,42 @@ export class SignatureFormation {
         this.substitutions = new Substitutions(new ValueRequirements());
         this.annotations = new Annotations(nodes);
         this.pending = new SignatureWork();
+    }
+
+    // Store all the fields before projecting the origins of a callable over this or another class.
+    components(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, type: TypeId, reports: mut<Reports>): boolean {
+        const owner = types.nominalOwner(type);
+        const width = bindings.fieldCount(owner);
+        const syntax = bindings.syntax();
+        const start = types.layouts.components.count();
+        if (!reports.admitWork(chargePublication, width, syntax.span(bindings.definition(owner)))) return false;
+        for (let slot: uint32 = 0; slot < width; slot += 1) {
+            const field = bindings.fieldAt(owner, slot);
+            const node = bindings.definition(field);
+            const template = this.annotations.get(node);
+            if (template === null) throw new Error("Missing declared field type");
+            const actual = this.substitutions.member(types, type, template, reports, syntax.span(node));
+            if (actual === null) {
+                while (types.layouts.components.count() > start) types.layouts.components.pop();
+                return false;
+            }
+            types.layouts.components.insert(type.position, field.position, actual.position);
+        }
+        return true;
+    }
+
+    finishComponents(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, start: uint32, reports: mut<Reports>): boolean {
+        for (let row = start; row < types.layouts.components.count(); row += 1) {
+            const type = new Id<TypeRow>(types.layouts.components.leftAt(row));
+            if (!types.layouts.contents.applied(types.nominalOwner(type))) continue;
+            const node = bindings.syntax().definition(types.layouts.components.rightAt(row));
+            const template = this.annotations.get(node);
+            if (template === null) throw new Error("Missing declared field type");
+            const actual = this.substitutions.member(types, type, template, reports, bindings.syntax().span(node));
+            if (actual === null) return false;
+            types.layouts.components.replaceAt(row, actual.position);
+        }
+        return true;
     }
 
     work(): borrow<SignatureWork> { return this.pending; }

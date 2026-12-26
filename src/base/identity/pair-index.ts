@@ -13,7 +13,7 @@ function bucket(left: uint32, right: uint32, width: uint32): uint32 {
 class Pair {
     readonly left: uint32;
     readonly right: uint32;
-    readonly value: uint32;
+    value: uint32;
     // One more than the previous row of this bucket. Zero ends a chain.
     prior: uint32;
 
@@ -40,6 +40,11 @@ export class PairIndex {
     leftAt(row: uint32): uint32 { return rowAt(this.rows, row).left; }
     rightAt(row: uint32): uint32 { return rowAt(this.rows, row).right; }
     valueAt(row: uint32): uint32 { return rowAt(this.rows, row).value; }
+
+    replaceAt(this: mut<PairIndex>, row: uint32, value: uint32): void {
+        let pair = editRow(this.rows, row);
+        pair.value = value;
+    }
 
     lookup(left: uint32, right: uint32): uint32 | null {
         const width = this.heads.count();

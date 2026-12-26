@@ -84,7 +84,7 @@ export function fieldType(context: mut<Context>, type: TypeId, position: uint32,
     if (types.kind(type).same(kindRecord)) return types.argument(type, position);
     const field = context.bindings.fieldAt(types.nominalOwner(type), position);
     const span = context.bindings.syntax().span(site);
-    return context.headers.resolveComponent(type, field, span, reports);
+    return context.headers.resolveComponent(context.bindings, type, field, span, reports);
 }
 
 function restricted(bindings: Bindings, field: DeclarationId): boolean {

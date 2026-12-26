@@ -20,6 +20,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 
 import type { Types } from "../../types/formation/formation.js";
+import type { SignatureFormation } from "./annotations.js";
 import type { Annotations } from "../inputs/type-syntax.js";
 
 class SchemaId implements ImplicitlyCopyable {
@@ -188,10 +189,11 @@ export class Storage {
 
     // Start with the checked inventory. Follow only inline components of
     // fresh projections, never the open-ended graph behind a reference.
-    components(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
+    components(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const count = types.count();
+        const start = types.layouts.components.count();
         if (bindings.count() === 0) return true;
         const origin = syntax.span(syntax.definition(0));
         if (!reports.admitWork(chargePublication, count, origin)) return false;
@@ -218,28 +220,22 @@ export class Storage {
             } else if (kind.same(kindNominal) && listed(types, type)) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
-                if (!reports.admitWork(chargePublication, width, syntax.span(bindings.definition(owner)))) return false;
+                if (!formation.components(bindings, types, type, reports)) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) {
                     const field = bindings.fieldAt(owner, slot);
                     const node = bindings.definition(field);
                     const data = syntax.production(node);
                     if (!is<Field>(data)) throw new Error("Expected stored field");
-                    const template = annotations.get(node);
-                    if (template === null) throw new Error("Missing declared field type");
-                    const actual = this.substitutions.member(types, type, template, reports, syntax.span(node));
-                    if (actual === null) {
-                        if (reports.stopped()) return false;
-                        if (!reports.hasErrors()) throw new Error("Missing storage projection");
-                        continue;
-                    }
-                    types.layouts.components.insert(type.position, field.position, actual.position);
-                    if (!annotations.loans.access(data.annotation.of(node)).value()) continue;
+                    if (!formation.annotations.loans.access(data.annotation.of(node)).value()) continue;
+                    const position = types.layouts.components.lookup(type.position, field.position);
+                    if (position === null) throw new Error("Missing storage projection");
+                    const actual = new Id<TypeRow>(position);
                     if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
                     if (actual.position >= count) pending.append(actual);
                 }
             }
         }
-        return true;
+        return formation.finishComponents(bindings, types, start, reports);
     }
 
     close(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,

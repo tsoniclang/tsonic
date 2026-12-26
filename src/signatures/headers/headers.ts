@@ -467,8 +467,7 @@ export class HeaderTasks {
             this.members.storage.complete = true;
             return true;
         }
-        if (!reports.hasErrors() && !this.members.storage.components(bindings, this.table,
-            this.signatures.annotations, reports)) return false;
+        if (!reports.hasErrors() && !this.members.storage.components(bindings, this.table, this.signatures, reports)) return false;
         const valid = this.members.storage.close(bindings, this.table, this.signatures.annotations, reports);
         this.members.storage.complete = true;
         return valid;

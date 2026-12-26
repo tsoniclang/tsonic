@@ -374,6 +374,7 @@ export class Substitutions {
         if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
         const previous = this.cache.lookup(key, template.position);
         if (previous !== null) return new Id<TypeRow>(previous);
+        let keep: uint32 | null = null;
         let pending = createList<Step>();
         appendRow<Step>(pending, new Visit(environment, template));
         while (rowCount(pending) !== 0) {
@@ -391,9 +392,13 @@ export class Substitutions {
                 }
                 const result = this.rebuild(types, step, reports, site);
                 if (result === null) return null;
+                // Enclosing images can depend on field positions not yet available to a callable.
+                if (keep === null && is<Signature>(types.at(result).shape) && types.resultBinding(result).needsProjection()) keep = this.cache.count();
                 this.cache.insert(step.target.context.scope, step.target.type.position, result.position);
             }
         }
-        return mapped(this.cache, key, template);
+        const image = mapped(this.cache, key, template);
+        if (keep !== null) while (this.cache.count() > keep) this.cache.pop();
+        return image;
     }
 }

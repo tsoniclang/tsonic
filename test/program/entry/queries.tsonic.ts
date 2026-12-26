@@ -4,6 +4,7 @@ import type { Body } from "../../../src/core/bodies/body.js";
 import type { ClassLayout, InterfaceLayout } from "../../../src/core/storage/layout.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { Release, type ReleaseStep } from "../../../src/core/bodies/release.js";
+import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { Copy } from "../../../src/core/operations/transfer.js";
@@ -207,4 +208,25 @@ function agree(body: Body): boolean {
         if (position === 0) return false;
     }
     return block < outline.count();
+}
+
+// Read the actual identities, including the places formed by constructors and ordinary reads.
+export function fieldIdentities(program: Program, owner: uint32): List<uint32> {
+    let result = createList<uint32>();
+    const type = new Id<TypeRow>(owner);
+    const fields = program.rows.fieldsOf(type);
+    if (fields === null) throw new Error("Missing fields");
+    appendRow(result, program.rows.fields.at(program.rows.pool.at(fields, 0)).type.position);
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
+        const body: borrow<Body> = bodies.code(program, i).body;
+        for (let j: uint32 = 0; j < body.rows.places.count(); j += 1) {
+            const place = body.rows.places.at(new Id<Place>(j));
+            const root = place.root;
+            if (place.steps.count === 0 || !is<Id<Slot>>(root) || !body.rows.slots.at(root).type.same(type)) continue;
+            const step = body.rows.steps.at(body.rows.pool.at(place.steps, place.steps.count - 1));
+            if (is<FieldStep>(step) && step.position === 0) appendRow(result, place.type.position);
+        }
+    }
+    return move(result);
 }
