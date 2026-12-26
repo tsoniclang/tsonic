@@ -36,11 +36,27 @@ export function preferLocal(): string {
 
 Only Mojo can run [GPU kernels](../gpu/first.md), on a supported Linux system with a compatible device. Check the device and its features before choosing a computation.
 
+## Use native attributes
+
+A structural record alias has no separate layout for `align`.
+Use a class for a type with its own alignment. The shared
+`deprecated` marker on an alias or its field can produce a note in
+the source. Keep .NET attributes in [C# source files](../modules/targets.md).
+
+A [C symbol](../compile-time/attributes.md#export-a-symbol-on-mojo)
+requires a synchronous host function that cannot fail or require a
+dispatcher. Pass fixed-width integers, `boolean`, `float32` or
+`float64` by value and return one of those types or `void`. To pass
+text in either direction, define the encoding, buffer length, lifetime
+and ownership in a [native wrapper](libraries.md#supply-the-implementation).
+
 ## Read a refusal
 
 | Code | What to check |
 | --- | --- |
 | `MOJO_VERSION` | Run `pixi run mojo --version` in this project. Match the version required by the backend. |
+| `MOJO_DEPENDENCY` | Install the named native dependency in the project’s Pixi environment. |
 | `MOJO_LINK` | Check the package markers, the native function or struct, its conventions, overloads, failure rule and type bounds. |
+| `MOJO_ATTRIBUTE` | Check that the type has its own layout or that the function meets the C calling convention. |
 | `MOJO_EXPORT` | Check the source path, exported name and whether a Mojo caller can use that signature. |
 | `LINK10` | A library declaration needs a different signature. Expose just the operation the program can use. |

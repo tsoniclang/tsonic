@@ -46,9 +46,16 @@ lifetime proving its owner is still live.
 
 The Rust target can express [attributes](../compile-time/attributes.md)
 such as `inline` on a function and `align` on a represented type.
-The compiler checks the requested location. A `cname` changes the
-exported symbol and uses the C calling convention. It does not make an
-arbitrary Rust value suitable for a C caller.
+A structural record alias has no layout of its own. Use a class when
+the type needs its own alignment. The shared `deprecated` marker on
+an alias or its field produces a source note. Keep CLR attributes such
+as `Description` in [C# source files](../modules/targets.md).
+
+For `cname`, select a synchronous function that cannot fail. Pass
+fixed-width integers, `boolean`, `float32` or `float64` by value.
+Return one of those types or `void`. A `string` input or result needs
+a [native Rust wrapper](native-files.md) that defines the encoding,
+buffer length, lifetime and ownership for C callers.
 
 Rust rejects [GPU imports](../gpu/first.md) at compile time. Importing
 `gpu:core` without a provider gives `RUST_LINK`. Keep GPU imports in
@@ -63,6 +70,7 @@ implementation in the common file.
 | `RUST_EXPORT` | Select at least one concrete function without repeating a public name in a module. |
 | `RUST_LINK` | Check the provider path, locked dependencies, enabled features, trait bounds and native signature. |
 | `RUST_ATTRIBUTE` | Check the marker, declaration and location named by the diagnostic. |
+| `RUST_INTERNAL` | Report a compiler failure with the source, command, version and any reported offset. |
 | `LINK10` | Expose a smaller interface for an imported declaration with no Tsonic form. |
 
 A native diagnostic from Cargo can also point at a source file in an

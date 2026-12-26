@@ -23,7 +23,7 @@ Choose a wider [number type](../basics/numbers.md).
 export function price(): uint32 { return 350; }
 ```
 
-See [reading compiler errors](../start/diagnostics.md) for a report with several locations. The command also reports [limits](limits.md) and [target errors](targets.md) separately.
+See [reading compiler errors](../start/diagnostics.md) for a report with several locations. The command also reports [limits](limits.md) and [target errors](#target-errors) separately.
 
 ## Project inputs
 
@@ -264,3 +264,38 @@ The kernel checks apply to the [whole call path](../gpu/kernels.md), including o
 | `SUSPEND02` | Use `await` and `yield` only in functions that support them. |
 | `SUSPEND03` | End the borrow or release the lock before waiting. |
 | `SEND01` | Transfer only a value whose contents and cleanup can cross threads. |
+
+## Target errors
+
+For the platform rules and examples, see
+[JavaScript](../javascript/limits.md), [Mojo](../mojo/limits.md),
+[C#](../csharp/limits.md) and [Rust](../rust/limits.md).
+An internal error indicates a compiler failure. Include the source,
+command and compiler version in the report.
+
+| Code | What to check |
+| --- | --- |
+| `JS_ASYNC01` | Await the task, hand it to another owner or start background work. |
+| `JS_ASYNC02` | Put a value that a promise would unwrap into a record before returning or yielding it. |
+| `JS_ASYNC03` | Start the async sequence or transfer it to an owner that will. |
+| `JS_ATTR` | Move a native symbol or imported attribute to a file for a target that supports it. |
+| `JS_EXPORT` | Choose distinct export names and union members a JavaScript caller can distinguish. |
+| `JS_PROVIDER` | Check the native module path and the names it exports. |
+| `JS_LIMIT` | Check the reported limit and reduce the nesting of the selected types or statements. |
+| `JS_INTERNAL` | Report the compiler failure and the JavaScript generation step. |
+| `MOJO_VERSION` | Check the Mojo version in the project’s Pixi environment. |
+| `MOJO_DEPENDENCY` | Install the named native library in that environment. |
+| `MOJO_LINK` | Match the native signature, effects, conversions and type bounds. |
+| `MOJO_ATTRIBUTE` | Check the type’s layout or the [C entry point](../mojo/limits.md#use-native-attributes). |
+| `MOJO_EXPORT` | Select distinct concrete functions that Mojo callers can use. |
+| `CSHARP_PROJECT` | Check the SDK project, required properties, project references and restore output. |
+| `CSHARP_VERSION` | Check the SDK, target framework and reference pack [selected for the project](../csharp/build.md). |
+| `CSHARP_METADATA` | Check that the referenced assemblies exist and can be read. |
+| `CSHARP_LINK` | Supply the matching native implementation, namespace and project reference. |
+| `CSHARP_EXPORT` | Check the selected name and the [public input and result types](../csharp/limits.md#check-the-boundary). |
+| `CSHARP_UNSUPPORTED` | Check the native operation or attribute. Reinstall the compiler if its reader inventory is invalid. |
+| `RUST_VERSION` | Check the edition, minimum Rust version, runtime crate and documentation format. |
+| `RUST_LINK` | Check the Cargo entry, features, lockfile, type bounds and native signature. |
+| `RUST_ATTRIBUTE` | Check the marker, its placement, alignment and any C calling convention. |
+| `RUST_EXPORT` | Select distinct concrete functions from the library modules. |
+| `RUST_INTERNAL` | Report the Rust compiler failure with the module and offset if available. |

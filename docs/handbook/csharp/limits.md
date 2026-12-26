@@ -42,12 +42,53 @@ for each installed library. For example, the pointer library uses
 [the pointer lifetime rules](pointers.md) even in a test build.
 
 An `inline` request leaves the final choice to the JIT or AOT compiler.
-A managed library can expose a separate C entry point with `cname`.
-Select a synchronous function that cannot fail, with scalar inputs
-and a scalar or void result. Publish a Native AOT shared library for
-the native symbol. A normal managed call uses the managed method.
 See [attributes](../compile-time/attributes.md) for placement and
 deprecation messages.
+
+### Give metadata a distinct owner
+
+For `type Row = { n: int32 }`, the alias `Row` has no CLR type of
+its own. The field `n` has no CLR field specific to that alias either.
+A .NET attribute such as `Description("row")` on `Row` or
+`Description("count")` on `Row.n` would also affect other records
+with the same shape.
+
+Use a class when a tool needs to read the metadata. Choose an
+attribute that permits the corresponding type or field.
+
+```ts sketch
+import { Description } from "System.ComponentModel";
+
+attr(Description("row"), { n: Description("count") });
+class Row {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+
+export function count(n: int32): int32 {
+    const row = new Row(n);
+    return row.n;
+}
+```
+
+The shared `deprecated` marker on an alias or its field can still
+produce a note in the generated source.
+
+### Export a C symbol
+
+Select a synchronous library function that cannot fail. For `cname`,
+use fixed-width integers, `boolean`, `float32` or `float64` as inputs
+and a result of one of those types or `void`. The C entry represents
+a Boolean as one byte. Publish a Native AOT shared library for the
+native symbol. A normal managed call uses the managed method.
+
+A managed `string` has no automatic C representation. This applies
+to both inputs and results. For a C API that exchanges text, implement
+the boundary in a [native C# file](native-files.md). Specify the
+encoding, the length in bytes, the lifetime of the buffer and who
+releases it. Keep the conversion inside that boundary.
+
+## GPU imports
 
 C# rejects [GPU imports](../gpu/first.md) at compile time. Importing
 `gpu:core` without a provider gives `LINK07`. Keep GPU imports in
@@ -62,6 +103,7 @@ implementation in the common file.
 | `CSHARP_VERSION` | Check the selected .NET 11 SDK, reference pack and target framework. |
 | `CSHARP_METADATA` | Check the assembly named in the message and its references. Restore or rebuild the missing input. |
 | `CSHARP_LINK` | Supply one native implementation matching the declaration, including conversions and callback types. |
+| `CSHARP_UNSUPPORTED` | Check the requested native operation or attribute. For an invalid reader inventory, reinstall the matching compiler. |
 | `CSHARP_EXPORT` | Select a concrete public function with an owned result and representable inputs. |
 | `LINK10` | A declaration in an imported library has no Tsonic form. Expose a smaller operation. |
 | `EXTERNAL02` | Match the external rules to the declaration. |
