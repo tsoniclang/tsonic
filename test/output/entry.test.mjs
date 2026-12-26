@@ -215,11 +215,18 @@ test("Rust normalization cannot merge two source names or the escape prefix", ()
     const {project, diagnostic} = emit(String.raw`
 export function é():int32 { return 1; }
 export function e\u0301():int32 { return 2; }
-export function ts0_101_769_():int32 { return 3; }`);
+export function ts0_101_769_():int32 { return 3; }
+export function q\u0301():int32 { return 4; }
+export function 𐐀():int32 { return 5; }`);
     assert.equal(diagnostic, null);
     const symbols = project.manifest.exports.map(row => row.symbol);
     assert.deepEqual(symbols.slice(0, 2), ["é", "ts0_101_769_"]);
-    assert.equal(new Set(symbols.map(s => s.normalize("NFC"))).size, 3);
+    assert.equal(new Set(symbols.map(s => s.normalize("NFC"))).size, 5);
+    assert.equal(symbols[3], "q\u0301");
+    assert.equal(symbols[4], "𐐀");
+    assert.match(project.files.find(f => f.path === "lib.rs").text, /#!\[allow\(uncommon_codepoints\)\]/);
+    const ascii = emit("export function count():int32 {return 1;}").project;
+    assert.doesNotMatch(ascii.files.find(f => f.path === "lib.rs").text, /uncommon_codepoints/);
 });
 
 test("an explicit receiver inline mark suppresses the automatic hint", () => {

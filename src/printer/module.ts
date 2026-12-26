@@ -1,6 +1,6 @@
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
-import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
+import { scalarAt, findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
@@ -54,14 +54,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
 
 export function printModule(tree: Tree, root: boolean): string {
     let out = new Writer();
-    if (root) {
-        out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
-        out.line();
-        out.text("#![allow(unused_mut, unused_variables, unused_assignments, unused_labels, unused_unsafe, unused_parens)]");
-        out.line();
-        out.text("#![allow(dead_code, unreachable_code, unused_must_use, unsafe_op_in_unsafe_fn)]");
-        out.line();
-    }
+    if (root) prelude(out, tree);
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<StaticValue>(item)) storage(out, tree, item);
@@ -295,4 +288,38 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
         out.text("}");
         out.line();
     }
+}
+
+function nonAscii(name: string): boolean {
+    for (let i: uint32 = 0; i < unitLength(name); i += 1) {
+        const c = scalarAt(name, i);
+        if (c !== null && c >= 128) return true;
+    }
+    return false;
+}
+
+function unicodeExports(tree: Tree): boolean {
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<Export>(item) && nonAscii(item.alias)) return true;
+    }
+    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
+        if (nonAscii(tree.publicNames.row(i).name)) return true;
+    }
+    return false;
+}
+
+function prelude(out: mut<Writer>, tree: Tree): void {
+    // rustc ignores this lint on individual items. Keep authored names
+    // from scripts outside the Unicode general security profile.
+    if (unicodeExports(tree)) {
+        out.text("#![allow(uncommon_codepoints)]");
+        out.line();
+    }
+    out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
+    out.line();
+    out.text("#![allow(unused_mut, unused_variables, unused_assignments, unused_labels, unused_unsafe, unused_parens)]");
+    out.line();
+    out.text("#![allow(dead_code, unreachable_code, unused_must_use, unsafe_op_in_unsafe_fn)]");
+    out.line();
 }
