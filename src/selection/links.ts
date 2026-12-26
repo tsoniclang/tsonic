@@ -1,7 +1,6 @@
 import { has } from "@base/text/scalar-rows";
 import { unitWidth } from "@platform/text";
 import { rustParts, rustStarts } from "./identifiers.js";
-import { internal } from "./diagnostic.js";
 import { concat, decimal } from "../platform/format.js";
 import { kindTask } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
@@ -180,11 +179,11 @@ export function pendingKernel(program: Program, reach: Reach): Refusal | null {
         const external = program.rows.externals.at(reach.externals.at(i));
         const device = external.rules.effects.device;
         if (device !== null && device.place) {
-            return internal("the Rust package exclusion for device operations", siteOf(program, rowAt(reach.origins, i)));
+            return new Refusal("RUST_LINK", "Rust does not support GPU device operations. Use Mojo for GPU execution.", siteOf(program, rowAt(reach.origins, i)));
         }
         for (let j: uint32 = 0; j < rowCount(external.rules.inputs.parameters); j += 1) {
             if (rowAt(external.rules.inputs.parameters, j).calls.kernel) {
-                return internal("the Rust package exclusion for kernel launches", siteOf(program, rowAt(reach.origins, i)));
+                return new Refusal("RUST_LINK", "Rust does not support GPU kernel launches. Use Mojo for GPU execution.", siteOf(program, rowAt(reach.origins, i)));
             }
         }
     }

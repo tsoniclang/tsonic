@@ -78,7 +78,7 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
 function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const kind = program.types.kind(id);
-    if (kind.same(kindInterface)) return new Type(concat("Box<dyn ", concat(viewPath(id), ">")), null, null, null);
+    if (kind.same(kindInterface)) return new Type(concat("::std::boxed::Box<dyn ", concat(viewPath(id), ">")), null, null, null);
     if (kind.same(kindCallable)) return new Type(arrowPath(id), null, null, null);
     if (tagged(program, id)) {
         const choice = new Type(unionPath(id), null, null, null);
@@ -144,7 +144,7 @@ export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
     if (forms.layout.sliced(id)) return new Type(readPath(id), null, null, null);
     if (!pointer(forms.program, id, readPassing, forms.layout)) return valueType(tree, forms, id);
     const payload = forms.program.types.kind(id).same(kindInterface)
-        ? new Type(concat("dyn ", viewPath(id)), null, null, null) : valueType(tree, forms, id);
+        ? new Type(concat("(dyn ", concat(viewPath(id), " + 'static)")), null, null, null) : valueType(tree, forms, id);
     if (payload === null) return null;
     return new Type("core::ptr::NonNull", tree.types.add(payload), null, null);
 }

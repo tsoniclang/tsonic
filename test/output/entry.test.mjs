@@ -167,3 +167,37 @@ export async function* later(): AsyncSequence<int32> {yield 2;}`);
     assert.match(text, /pub type Sequence_[a-f0-9]{8} = tsonic_runtime::sequence::AsyncSequence<i32>;/);
     assert.equal(project.manifest.types.filter(e => e.category === "sequence").length, 2);
 });
+
+test("selected public cases refuse kernels and preserve Rust wrapper types and cleanup reach", async () => {
+    const {shared} = await import("../support/adapter.mjs");
+    const {readCases, projectOf} = await shared("read.mjs");
+    const {build} = await shared("current.mjs");
+    const cases = [
+        "modules/kernels/barriers:captured-choice",
+        "concurrency/sequences/results-without-values:generator-of-an-interface-gives-nothing",
+        "concurrency/sequences/results-without-values:async-generator-of-an-interface-gives-an-error",
+        "concurrency/threads/weak-after-release:generic-upgrade",
+        "loops/indexed:an-absent-value-is-tested-first",
+    ];
+    for (const {name, content} of await readCases(cases)) {
+        const {program, diagnostics} = api.checkSource(build(api, {...projectOf(content), library:true}));
+        assert.ok(program, JSON.stringify(diagnostics));
+        const options = api.createOptions();
+        const selected = name.includes("weak-after-release") ? "weak" : "run";
+        const index = api.programEntries(program).findIndex(e => e.name === selected);
+        assert.ok(index >= 0, name);
+        api.selectEntry(options, index);
+        const {project, diagnostic} = api.emitRust(program, options);
+        if (name.startsWith("modules/")) {
+            assert.equal(diagnostic.code, "RUST_LINK");
+            assert.match(diagnostic.message, /GPU/);
+            assert.equal(diagnostic.site.source, "entry.ts");
+            continue;
+        }
+        assert.equal(diagnostic, null, name);
+        const file = path => project.files.find(f => f.path === path).text;
+        if (selected === "weak") assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);
+        else if (name.startsWith("loops/")) assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);
+        else assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
+    }
+});

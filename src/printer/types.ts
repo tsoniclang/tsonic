@@ -77,6 +77,7 @@ function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);
         const path = concat("crate::tsonic_types::", row.target);
+        if (name === concat("::std::boxed::Box<dyn ", concat(path, ">"))) return concat("::std::boxed::Box<dyn crate::types::", concat(row.name, ">"));
         if (name === path) return concat("crate::types::", row.name);
         if (name === concat("dyn ", path)) return concat("dyn crate::types::", row.name);
         if (name === concat("(dyn ", concat(path, " + 'static)"))) return concat("(dyn crate::types::", concat(row.name, " + 'static)"));
