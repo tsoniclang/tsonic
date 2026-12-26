@@ -352,3 +352,36 @@ The native tool returns a flat preorder of JSON values. Each row contains a key,
 A cache entry is reusable only for an accounted graph. In particular build scripts, procedural macros, external source links, includes and environment-dependent declarations preclude reuse without an input trace. Keep Cargo outputs separate for each graph. For standard crates use matching installed rustdoc JSON when available. Missing documentation requires the matching toolchain sources. Never install components from the command.
 
 The reader publishes declarations and link recipes in one traversal. The command owns conversion to Answer and application of reached recipes to RustOptions. The reader does not import command or emitter types.
+
+### Resolution and native comparisons
+
+A declaration uses its spelling after the shared naming rule. A reserved
+identifier takes a trailing underscore. Keep the Rust spelling in the
+path. A collision leaves both choices out. A method from a trait needs
+the qualified path of its implementation. A trait name used in a path
+must itself be public. A private type behind a public alias can use the
+alias. Keep the id of the aliased item when looking up the type.
+
+An input with a scalar type and default access has no retention fact.
+State retention on owned inputs. An owned generic input can transfer a
+loan inside its value to the result. State the escape to the result
+when the shared origin rule carries that input. A result loan that
+points inside a converted temporary has no form.
+
+For a reached native operation the command supplies its checked input
+and result forms, including the receiver, the failure and wait flags,
+the native spelling in source order, bounds and the names of any
+origins. Compare the forms after substituting closed type arguments
+and renaming origin parameters by position. Names of fields are
+significant. Use the declared effects of a native operation after
+checking the Rust signature. Preserve the declaration site on any
+refusal. Library features apply to files, before the name lookup.
+
+The application probe keeps the application package name, version and
+locked dependency graph. Use a separate manifest with absolute path
+dependencies, no application targets or application build script, and
+a library root containing just the selected native module paths.
+Compare the graph before using its signatures. Reject a probe that
+cannot reproduce the selected dependencies. Never edit the original
+manifest, lock or source. Put each probe in a separate directory to
+allow simultaneous command invocations.
