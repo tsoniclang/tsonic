@@ -4,54 +4,73 @@ description: "Generate C# source for .NET and publish an application with Native
 spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 ---
 
-## Install the tools
+## Setup
 
-Use the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/) for the build host. Install the [Tsonic command](../start/install.md) and the backend separately from the SDK.
+### 1. Platform
+
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/). In an empty folder use [dotnet new](https://learn.microsoft.com/dotnet/core/tools/dotnet-new) to create the project that compiles the generated files. For an existing application keep its SDK project.
+
+```sh
+dotnet new console -n app -o . -f net11.0
+```
+
+Remove the template `Program.cs` so only the generated `Main` remains. The SDK includes local `src` and generated `out/csharp` by default. Exclude npm dependencies so the SDK does not compile provider sources twice. In `app.csproj` add this block before the closing `Project` tag.
+
+```xml
+<PropertyGroup>
+  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  <Features>$(Features);runtime-async=on</Features>
+</PropertyGroup>
+<ItemGroup>
+  <Compile Remove="node_modules/**/*.cs" />
+</ItemGroup>
+```
+
+For native publication add `<PublishAot>true</PublishAot>` inside `PropertyGroup`. For [native packages](libraries.md) add the required project references and restore them before checking.
+
+### 2. Tsonic
+
+Use `npx tsonic help csharp` after installation to print the setup steps and the address of this page.
+
+Skip `npm init` if you have a `package.json`. The JSON package is optional. The command `new` writes only `tsonic.json`, `src/main.ts` and `tsconfig.json`.
 
 ```sh
 npm init -y
 npm install --save-dev tsonic @tsonic/csharp
-npx tsonic new
+npm install @tsonic/json
+npx tsonic new csharp
 ```
 
-With several backends installed, use `npx tsonic new csharp`. The target key is `csharp`. For a program starting in `src/main.ts` the settings are as follows.
+To [add a second target](../command-line/new.md#keep-existing-files), keep your source and add `"csharp"` to `targets`.
 
-```json
-{ "main": "src/main.ts", "targets": ["csharp"] }
-```
+## Build
 
-## Generate the application
-
-Restore the project's NuGet dependencies first. For [native C# files](libraries.md), both `check` and `build` build the root library as needed to read its metadata.
+### 1. Tsonic writes the files
 
 ```sh
-dotnet restore app.csproj
 npx tsonic check
 npx tsonic build
-dotnet publish out/csharp/Tsonic.Program.csproj -c Release \
-    -o out/csharp/publish
-./out/csharp/publish/Tsonic.Program
 ```
 
-The Tsonic build writes the SDK project, `manifest.json`, C# sources under `generated` and the required runtime sources under `runtime` in `out/csharp`. The .NET SDK builds the executable. Publish on the host where you intend to run it. The next successful Tsonic build replaces even the publish directory under `out/csharp`. Copy the executable elsewhere to keep it.
+Tsonic writes C# sources in `out/csharp`, prints the next command and stops. It writes no SDK project and passes no options to the SDK.
+
+### 2. The platform builds them
+
+```sh
+dotnet build -c Release
+dotnet run -c Release --no-build
+```
+
+For a native executable, build and publish on the intended host.
+
+```sh
+dotnet publish -c Release -o publish
+./publish/app
+```
 
 ## Choose a project
 
-`new` creates a library project named `app.csproj`. Select it explicitly if several projects share the root. A project with no native files and no package dependencies can omit both the root project and the restore.
-
-```json
-{
-    "main": "src/main.ts",
-    "targets": {
-        "csharp": {
-            "project": "app.csproj",
-            "output": "out/csharp"
-        }
-    }
-}
-```
-
-To [call selected functions](first-library.md) from C#, omit `main` and name the functions under `exports`.
+Use a console project for a program and a [class library](first-library.md) for selected exports. Keep the project file outside Tsonic's output folder.
 
 ## Keep output separate
 

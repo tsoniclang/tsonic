@@ -6,6 +6,10 @@ spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
 
 ## Find the function
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | Run `cargo build` in your project. |
+
 Build the [postage library](first-library.md). In `out/rust/manifest.json` find `charge` in `exports`. Use its path in Rust with the library crate named in the Cargo manifest. Keep the Cargo library path pointed at the generated `lib.rs`. The manifest also tells you whether a call can fail or return a task.
 
 ## Match the arguments

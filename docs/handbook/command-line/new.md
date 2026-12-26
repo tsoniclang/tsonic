@@ -6,12 +6,28 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 
 ## Run the compiler in the project folder
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
+### 1. Platform
+
+Prepare your platform project with [npm, Pixi, the .NET SDK or Cargo](../start/install.md). Keep the platform manifest and tool options there.
+
+### 2. Tsonic
+
 [Install the command](../start/install.md) and each backend the project needs. Check the version and see the available commands.
 
 ```sh {project="version"}
 npx tsonic --version
 npx tsonic --help
 ```
+
+Run `npx tsonic help js` to see the setup instructions and handbook address without writing files. Substitute `mojo`, `csharp` or `rust` for another target. The command `new` also prints these instructions.
 
 With one backend installed, use `npx tsonic new`. With several installed, choose the target for the initial settings, for example `npx tsonic new rust`. The keys are `js`, `mojo`, `csharp` and `rust`. Add any other targets to [the settings](../modules/settings.md) before checking or building.
 
@@ -37,15 +53,15 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-| File | What to put there |
+The application form of `new` writes only these files.
+
+| File | Contents |
 | --- | --- |
-| `src/main.ts` | The first function your program runs |
+| `src/main.ts` | The entry function |
 | `tsonic.json` | The [entry file and targets](../modules/settings.md) |
-| `package.json` | The launcher, backends and any npm dependencies |
-| `pixi.toml` | The Mojo environment and its dependencies |
-| `app.csproj` | The root .NET library and NuGet references for C# |
-| `Cargo.toml` | The crate, runtime and output paths for Rust |
-| `tsconfig.json` or a target editor file | TypeScript editor settings |
+| `tsconfig.json` | Editor settings |
+
+Create the platform project first. Use npm for all Tsonic packages. Pixi manages Mojo and its platform dependencies, NuGet manages .NET dependencies and Cargo manages Rust crates. Tsonic does not initialize, restore or build a platform project.
 
 See the build for [JavaScript](../javascript/build.md), [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md) for the files a backend creates. The starting function has no instructions, so the program prints nothing. The compiler reads `tsonic.json`. Its meaning does not depend on the options in `tsconfig.json`.
 
@@ -98,7 +114,21 @@ Add exported functions to the index or [pass names on](../modules/reexports.md) 
 
 ## Keep existing files
 
-When settings name several targets, run `new` with each target key to fill in missing platform files. It preserves existing ones. This package keeps its own source. For JavaScript it also keeps its npm name.
+In an existing platform project keep your manifest. Install the launcher and backend locally, then run `new` if you need a starter. For example, add Tsonic to an existing Node project with these commands.
+
+```sh
+npm install --save-dev tsonic @tsonic/javascript
+npx tsonic new js
+```
+
+To add Mojo as a second target, set up the [Mojo environment](../mojo/build.md#setup) in the same folder. Keep your source and add `"mojo"` to `targets` as shown below. Install the second backend and the Mojo implementations of any imported libraries.
+
+```sh
+npm install --save-dev @tsonic/mojo
+npm install @tsonic/globals-mojo @tsonic/node-mojo
+```
+
+Here the application already uses `src/shop.ts`. Both targets will check that file.
 
 ```json {file="package.json" project="existing" target="js"}
 { "name": "shop", "private": true, "type": "module" }

@@ -6,6 +6,8 @@ spec: ["lld/13-modules.md", "lld/21-command.md"]
 
 ## Select a file by its suffix
 
+For a project with several targets, `npx tsonic check mojo` or `npx tsonic build js` selects one target for that command without changing `tsonic.json`.
+
 For JavaScript, `label.js.ts` can provide the implementation of `label.ts`. For Mojo, `label.mojo.ts` serves the same purpose. When both exist, the common file describes what callers may rely on. Write the common name in the import.
 
 ```ts {file="label.ts" project="printer"}

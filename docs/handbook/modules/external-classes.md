@@ -6,6 +6,10 @@ spec: ["lld/14-descriptions.md", "BOUNDARIES.md"]
 
 ## Leave the implementation outside the declaration
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 An external class describes operations supplied by another language. It cannot set a static constant in its declaration.
 
 ```ts {file="printer.ts" refused="SYN06"}

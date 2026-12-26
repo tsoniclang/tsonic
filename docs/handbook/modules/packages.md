@@ -6,13 +6,21 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
 
 ## Install one package
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 For JavaScript, add the source library for Node in the folder containing your application's `package.json`.
 
 ```sh
 npm install @tsonic/node-js
 ```
 
-For Mojo, add `node-mojo = "*"` under `[dependencies]` in the [Pixi project](../mojo/build.md#install-the-tools) and run `pixi install`.
+For Mojo, run `npm install @tsonic/node-mojo` in the [project folder](../mojo/build.md#setup).
 
 Import one function in `src/main.ts`. The program checks that `basename` keeps just the file name.
 
@@ -44,17 +52,17 @@ This test finishes without output. To print the result, install the globals pack
 
 Use the package name for your target when you install a library. The name to import comes from the library's `tsonic.json`.
 
-| JavaScript (npm) | Mojo (Pixi) | Import | What it supplies |
+| JavaScript (npm) | Mojo (npm) | Import | What it supplies |
 | --- | --- | --- | --- |
-| `@tsonic/node-js` | `node-mojo` | `node:path` | Operations on file names |
-| `@tsonic/globals-js` | `globals-mojo` | `js:globals` | Console, dates and other JavaScript operations |
-| `@tsonic/json` | `json` | `@tsonic/json` | Reading and writing JSON |
+| `@tsonic/node-js` | `@tsonic/node-mojo` | `node:path` | Operations on file names |
+| `@tsonic/globals-js` | `@tsonic/globals-mojo` | `js:globals` | Console, dates and other JavaScript operations |
+| `@tsonic/json` | `@tsonic/json` | `@tsonic/json` | Reading and writing JSON |
 
 ```sh
 npm install @tsonic/globals-js @tsonic/json
 ```
 
-For Mojo add `globals-mojo = "*"` and `json = "*"` under `[dependencies]`, one per line. Run `pixi install` after changing the dependencies.
+For Mojo run `npm install @tsonic/globals-mojo @tsonic/json`.
 
 A name ending in `:` supplies the modules that start with it. A library with an ordinary name supplies that name and paths below it. Importing the name alone chooses its `index.ts`.
 

@@ -6,6 +6,10 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "BOUNDARIES.md"]
 
 ## Choose where the code lives
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 A native file contains the implementation of [external declarations](external.md). On JavaScript use an ES module with the same name and the extension `.mjs`. On Mojo use `.mojo` and add `__init__.mojo` to the package folder. Here a scanner takes a line of text and calls a function once for each nonempty word.
 
 ```ts {file="scan.ts" project="words"}

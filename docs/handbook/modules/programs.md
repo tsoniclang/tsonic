@@ -6,6 +6,10 @@ spec: ["lld/13-modules.md", "lld/15-iteration-and-async.md", "lld/21-command.md"
 
 ## Choose an entry file
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 A package has a `tsonic.json` file at its root. Give it a `main` path to build a program. The path starts in the package folder. Here the source goes in `src/greeting.ts`.
 
 Install the [globals library](packages.md) for the console. The program prints one line.

@@ -1,12 +1,20 @@
 ---
 title: "Export a function"
-description: "Select a Tsonic function for a C# caller and find it in the manifest."
+description: "Select a Tsonic function for a C# caller and find it in generated C#."
 spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
 ---
 
 ## Write an exported function
 
-Use a fresh folder with [the tools for C#](build.md). A library provides functions to another program. There is no starting function called `main`.
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | Include the generated C# in your SDK project and run `dotnet build` or `dotnet publish`. |
+
+Use [the tools for C#](build.md). In a fresh folder run `dotnet new classlib -n postage -o . -f net11.0`. Remove the sample `Class1.cs`. Use the same properties and npm exclusion as in the application example. Omit `PublishAot` for this managed library. A library provides functions to another program. There is no starting function called `main`.
 
 Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents.
 
@@ -40,4 +48,4 @@ npx tsonic check
 npx tsonic build
 ```
 
-Build the managed library with `dotnet build out/csharp/Tsonic.Library.csproj -c Release`. Publish the consuming application to create a native executable. Read `out/csharp/manifest.json` for the [host call](embedding.md). The `checked` calculation can fail, so the caller must handle overflow.
+Build the managed library with `dotnet build postage.csproj -c Release`. Find the public type and method in the generated C# for the [host call](embedding.md). Publish the consuming application for native deployment.

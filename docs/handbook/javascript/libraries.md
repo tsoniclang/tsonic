@@ -6,6 +6,14 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
 
 ## Install dependencies
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | Run the emitted modules with Node. |
+
 Add application dependencies to `package.json`. The following command installs the [Node modules](../libraries/modules.md), the globals and internationalization modules, and the [JSON library](../libraries/json.md).
 
 ```sh

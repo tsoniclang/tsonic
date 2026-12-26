@@ -6,7 +6,7 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 ## Choose a Node module
 
-[Install](../modules/packages.md) `@tsonic/node-js` for JavaScript or `node-mojo` for Mojo. Both targets provide the modules below. The links give their public signatures.
+[Install](../modules/packages.md) `@tsonic/node-js` for JavaScript or `@tsonic/node-mojo` for Mojo. Both targets provide the modules below. The links give their public signatures.
 
 | Module | Use |
 | --- | --- |
@@ -63,7 +63,7 @@ On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program
 
 ## Choose a JavaScript module
 
-For the `js:` modules, install `@tsonic/globals-js` for JavaScript or `globals-mojo` for Mojo. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
+For the `js:` modules, install `@tsonic/globals-js` for JavaScript or `@tsonic/globals-mojo` for Mojo. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
 
 | Module | Use |
 | --- | --- |

@@ -6,13 +6,25 @@ spec: ["lld/21-command.md", "HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"
 
 ## Install Tsonic
 
-In a project folder with a `package.json`, install the `tsonic` command. Run `npm init -y` first in an empty folder.
+Tsonic writes source files. Your platform’s own tools set up the project, build the files and run the program.
+
+Start a JavaScript project in an empty folder.
+
+### 1. Platform
 
 ```sh
-npm install --save-dev tsonic
+npm init -y
 ```
 
-Install one or more backends. The middle column gives the name to use in `tsonic.json`.
+### 2. Tsonic
+
+```sh
+npm install --save-dev tsonic @tsonic/javascript
+npx tsonic new js
+npx tsonic build
+```
+
+Run the program with `node out/js/start.mjs`.
 
 | Target | Key | Command |
 | --- | --- | --- |
@@ -20,8 +32,6 @@ Install one or more backends. The middle column gives the name to use in `tsonic
 | [Mojo](../mojo/build.md) | `mojo` | `npm install --save-dev @tsonic/mojo` |
 | [C#](../csharp/build.md) | `csharp` | `npm install --save-dev @tsonic/csharp` |
 | [Rust](../rust/build.md) | `rust` | `npm install --save-dev @tsonic/rust` |
-
-npm selects the compiler binary for Linux x64 with glibc or macOS on Apple silicon. Install the tools for your target separately. For example, [Mojo](../mojo/build.md) needs Modular's compiler.
 
 [Run your first program](install.md) or [choose a target](../reference/targets.md) in `tsonic.json`. The `targets` field tells `npx tsonic build` which installed backends to call. A missing backend gives a message naming the package to install.
 

@@ -231,13 +231,13 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 **A link to native files.** `output.link(path, instance)` makes a link at `path` to the folder that contains all native files of a package: the part of the pattern `native` before `{path}`, in the folder of the sources. The target names the package and not the folder, so a link cannot lead anywhere else. Nothing can have a path below a link. The link is relative, and the command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
 
-A target with another build step, such as `tsonic-mojo`, prints the whole command with `next`. There is no command `options`.
+`tsonic build` writes the target files and stops. A target prints the next command as text through `next`. The user invokes the platform tools for setup, restore, compilation, publication and execution. No options are passed through. Keep platform settings in the platform manifest. Only imported type inspection can start `mojo doc`, `cargo metadata` or `rustdoc`.
 
 A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed`, library declarations in `describe` and reached native files in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](13-modules.md#8-building) govern inspection in both commands.
 
-- C# reuses current native assemblies and builds missing or stale ones under B8. SDK products stay in the native project. Missing restore data requires `dotnet restore`.
+- C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
 - Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
-- A native build or reader can execute package code ([part 14](14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
+- A type reader can execute package code ([part 14](14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
 
@@ -269,7 +269,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 
 ## 7. Writing the output
 
-**What is replaced.** The whole folder, on every target. For .NET this includes the `bin` and `obj` that `dotnet` has made in it, and `dotnet` makes them again. What has to stay is outside: `app.csproj` in the root, the native files, the assembly made from them, and every cache.
+**What is replaced.** Replace the entire target output folder. Keep platform project files, SDK intermediates, native sources, assemblies, published executables and caches outside it. No target writes a platform project file.
 
 **When it can be replaced.** `check` and `build` look at this after `emit`, and only read. Everything else is FILE04:
 
@@ -329,12 +329,16 @@ editor settings. The author sets up the platform project separately.
 `new` invokes no platform tool and neither writes nor updates package
 manifests, platform settings or tasks.
 
-After listing the files, print the same setup as `help`. Tell the author
-to set up the platform project, give `Target.setup()`, show the line for
-`targets` in `tsonic.json` and print the address of the build page using
-`Target.handbook()`. The command `help` reads no project, runs no
-platform tool and writes no files. The platform findings of `check` and
-`build` name the missing line or command and link to the same build page.
+After listing the files, `tsonic new <target>` prints the same instructions as
+`tsonic help <target>`. Help reads no project, runs no platform tool and writes
+no files. The shared command tells the author to set up the platform project,
+prints `Target.setup()`, shows the `targets` line for `tsonic.json` and prints
+`https://tsonic.org/handbook/<folder>/build/`. The target gives the folder
+through `Target.handbook()` (`javascript`, `mojo`, `csharp` or `rust`).
+
+For a missing platform setting, `check` and `build` give the exact missing
+line and the same address. For missing build products they give the command
+and the address.
 
 The shared backend cases compare the printed setup commands of both
 `new` and `help` with the first two shell blocks of that handbook page.
@@ -370,10 +374,10 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
-The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `check` and `build` with the actual command on packages for the backend. The backend test prepares its platform files before the first command and supplies the invocation and how to run the application.
+The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `help`, `check` and `build` with the actual command on packages for the backend. The backend test prepares its platform files before the first command and supplies the invocation and how to run the application.
 
 - Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
-- Compare the folder before and after `check` outside the permitted native build products and inspection cache. Check these separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
+- Compare the folder before and after `check` outside the permitted inspection cache. Check the cache separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
 - Only the backend knows a platform's launcher, process controls, packages, native files and installation. Its tests of these details use the same case reader where the observations have the same form.
 
 ## 11. Choices

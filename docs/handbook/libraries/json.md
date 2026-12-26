@@ -6,13 +6,17 @@ spec: ["lld/16-our-libraries.md", "lld/20-records-and-patterns.md", "lld/13-modu
 
 ## Read an object
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
 JSON is a separate [library](../modules/packages.md). Install it in the package that imports it.
 
 ```sh
 npm install @tsonic/json
 ```
 
-For Mojo, add `json = "*"` under `[dependencies]` in the [Pixi project](../mojo/build.md#install-the-tools) and run `pixi install`. Both targets use the same import.
+Use the same npm package and import for Mojo.
 
 Choose the expected type before reading. `parse<Order>` reads a JSON object and checks that its fields have the right types. No cast is necessary.
 

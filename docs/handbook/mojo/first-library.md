@@ -6,6 +6,14 @@ spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
 
 ## Write an exported function
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | Compile the generated source with `mojo build`. |
+
 Use a fresh folder with [the tools for Mojo](build.md). A library provides functions to another program. There is no starting function called `main`.
 
 Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents.
