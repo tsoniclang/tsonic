@@ -43,9 +43,71 @@ A successful allocation must stay aligned and separate from other live
 blocks even if the allocator moves. Release it once with its original
 address, count and allocator. Never use a released block.
 
-`AllocatedList<T, A>` and `AllocatedBox<T, A>` own their allocator.
+`AllocatedList<T, A>` and `AllocatedBox<T, A>` borrow their allocator.
 Acknowledge its contract when constructing either container. The list
 starts empty. Its `slice()` lends only the initialized prefix. End that
 loan before growing the list. A box holds one initialized value and
 provides `read()` and `write(value)`. Each container releases its final
-block before releasing the allocator.
+block before the allocator can be released.
+
+## Allocate from one block
+
+This arena buys room for eight integers once. Each request advances a
+cursor under a lock. Check the remaining room before adding the count.
+A failed request leaves the cursor and every previous piece intact.
+
+```ts {file="arena.ts" target="mojo" entry="main" result="compiles"}
+import {
+    AllocatedList, Allocator, Heap, Pointer
+} from "@tsonic/pointers";
+
+class Arena implements Allocator<int32> {
+    private heap: Heap<int32>;
+    private first: Pointer<int32>;
+    private used: Mutex<uint32>;
+
+    constructor() {
+        this.heap = new Heap<int32>();
+        this.used = new Mutex<uint32>(0);
+        this.first = this.heap.allocate(8);
+    }
+
+    allocate(count: uint32): Pointer<int32> {
+        using cursor = this.used.lock();
+        if (count > 8 - cursor.value) {
+            throw new Error("Arena full");
+        }
+        const start = int64(cursor.value);
+        const piece = unsafe(() => this.first.offset(start));
+        cursor.value += count;
+        return piece;
+    }
+
+    release(first: Pointer<int32>, count: uint32): void {
+    }
+
+    @drop
+    close(this: mut<Arena>): void {
+        unsafe(() => this.heap.release(this.first, 8));
+    }
+}
+
+export function main(): void {
+    const arena = new Arena();
+    let list = unsafe(() => new AllocatedList<int32, Arena>(arena));
+    list.reserve(2);
+    list.add(20);
+    list.add(22);
+    list.reserve(4);
+    const items = list.slice();
+    if (items[0] + items[1] !== 42) {
+        throw new Error("Lost an element");
+    }
+}
+```
+
+The first reservation takes two elements. Growing the list takes four
+more and copies the two live values. Returning the first piece does
+nothing, so only two elements remain available. The list keeps the
+arena alive through its final release. The arena returns all eight
+elements to the heap together.
