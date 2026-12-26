@@ -263,7 +263,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       runtime/
         runtime.test.mjs
       cases/
-        cases.test.mjs (not written yet)
+        cases.test.mjs
       programs/
         programs.test.mjs
         memory.test.mjs
@@ -279,7 +279,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       kernels/
         kernels.test.mjs (not written yet)
       support/
-        adapter.mjs           entries and links of the shared tests (not written yet)
+        adapter.mjs           entries and links of the shared tests
         boundary/             native operations of the shared cases
           boundary.rust.ts    links for the shared driver (not written yet)
           callbacks.rs        test callbacks (not written yet)
@@ -288,10 +288,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         build.mjs             cargo and rustc with limits
         client.mjs            clients of installed libraries (not written yet)
         command.mjs           the command, built once (not written yet)
-        emission.mjs          every accepted case with its output (not written yet)
+        emission.mjs          every accepted case with its output
         handbook.mjs          examples of the handbook (not written yet)
         heap.rs               the allocator that counts (not written yet)
-        join.mjs              many cases as one crate (not written yet)
+        join.mjs              many cases as one crate
         miri.mjs              runs in Miri
         patterns.mjs          patterns and what Node finds (not written yet)
         program.mjs           compiles the sources of a folder
