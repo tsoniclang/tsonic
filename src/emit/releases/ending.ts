@@ -145,6 +145,10 @@ export class Ending {
                 // exit here, including an abandoned return value.
                 if (!this.exits.matters(exit) || !row.edge.way.same(wayReleased)) continue;
                 if (!path.includes(this.outline, row.scope)) continue;
+                // A later segment of the jump can fail outside this catch.
+                // Its outward releases must not consume owners before a retry.
+                if (handler !== null && handler !== 0 && !this.exits.abandons(code.facts, exit)
+                    && this.handler(code, route, this.outline.scope(row.scope)) !== handler) continue;
                 if (!this.list(tree, program, code, this.lists.of(row.releases), extra)) return null;
             }
         } else if (!failed && !this.steps(tree, program, code, path, extra)) return null;

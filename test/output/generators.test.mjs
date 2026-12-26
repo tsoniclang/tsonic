@@ -49,3 +49,34 @@ test("a comptime choice assigns its result on every reachable Rust branch", () =
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /else \{\s*unreachable!\(\)/);
 });
+
+test("a failed continue releases the outer sequence only outside the retry handler", () => {
+    const { project, diagnostic } = emit(`
+function* items(n: owned<int32>): Sequence<int32> {
+    try { yield n; } finally { if (n < 0) throw new Error("close"); }
+}
+export function retry(n: int32): int32 {
+    const outer = items(n);
+    let i: int32 = 0;
+    while (i < 3) {
+        i++;
+        const request = items(i);
+        try {
+            const response = items(n);
+            if (n === 0) continue;
+        } catch (error) {
+            if (i === 1) continue;
+            throw move(error);
+        }
+    }
+    for (const item of move(outer)) return item;
+    return 0;
+}
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    const failures = [...code.matchAll(/if cleanup\.is_err\(\) \{([^}]+)\}/g)].map(match => match[1]);
+    assert.match(failures[0], /break 'catch\d+ error/);
+    assert.doesNotMatch(failures[0], /try_release/);
+    assert.match(failures[1], /try_release[\s\S]*return Err\(error\)/);
+});
