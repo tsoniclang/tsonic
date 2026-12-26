@@ -484,3 +484,13 @@ the local representation. The parameter lives through the join even
 when the append executes repeatedly. Keep the owned list for explicit
 copies, reassignment, escaping lists and all other sources. Both forms
 share checked length measurement and return owned text.
+
+### Local search offsets
+
+A pair of positions from two searches on one stable text input or
+constant read loan may use byte offsets when both optional results
+are confined to null tests and the same slice. Each offset comes from
+a UTF-8 search boundary. The proof establishes common origin, not order.
+Two independent searches may find the right delimiter first. Use
+checked subtraction for a length and preserve the original wrong-order
+failure and site. Retain ordinary positions for escaping or mixed inputs.

@@ -1,7 +1,7 @@
-import { joined } from "./joined.js";
+import { localViews } from "./joined.js";
 import type { Program } from "@program/rows/program";
 import { Call, BuiltInTarget } from "@core/operations/call";
-import { builtJoin } from "@types/builtins/operations";
+import { builtJoin, builtFind } from "@types/builtins/operations";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Inputs } from "@core/bodies/inputs";
 import type { Verified } from "@core/bodies/verified";
@@ -18,6 +18,11 @@ export class Uses {
 
     private readonly views: Uint32Vector | null;
 
+    offset(i: uint32): boolean {
+        const views: borrow<Uint32Vector | null> = this.views;
+        return views !== null && views.at(i) === 2;
+    }
+
     inferred(i: uint32): boolean {
         const views: borrow<Uint32Vector | null> = this.views;
         return views !== null && views.at(i) !== 0;
@@ -25,6 +30,7 @@ export class Uses {
 
     constructor(contents: TypeContents, code: Verified, program: Program, synchronous: boolean) {
         let joins = false;
+        let cuts = false;
         let copy = false;
         let loan = false;
         let counts = zeros(code.body.rows.slots.count());
@@ -36,6 +42,7 @@ export class Uses {
             if (is<Call>(op)) {
                 const target = op.target;
                 if (is<BuiltInTarget>(target) && target.operation.same(builtJoin)) joins = true;
+                if (is<BuiltInTarget>(target) && target.operation.same(builtFind) && op.inputs.count === 2) cuts = true;
             }
             inputs.read(code.body.rows, op);
             for (let j: uint32 = 0; j < inputs.count(); j += 1) {
@@ -44,7 +51,7 @@ export class Uses {
                 if (count < 0xffff_ffff) counts.replace(slot.position, count + 1);
             }
         }
-        this.views = synchronous && joins ? joined(program, code, counts) : null;
+        this.views = synchronous && (joins || cuts) ? localViews(program, code, counts, joins, cuts) : null;
         this.counts = move(counts);
         this.nesting = copy && loan ? lateNesting(contents, code) : null;
     }

@@ -163,8 +163,11 @@ function measured(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
     const action = call(tree, ending, program, code, id);
     if (!is<Assign>(action)) return null;
     const original = tree.expressions.at(action.value);
-    if (!is<Builtin>(original) || original.path !== "tsonic_runtime::position::slice") return null;
-    const size = new Builtin("tsonic_runtime::position::slice_byte_count", original.inputs, original.propagate);
+    if (!is<Builtin>(original)) return null;
+    const offsets = original.path === "tsonic_runtime::position::slice_offsets";
+    if (!offsets && original.path !== "tsonic_runtime::position::slice") return null;
+    const path = offsets ? "tsonic_runtime::position::offset_byte_count" : "tsonic_runtime::position::slice_byte_count";
+    const size = new Builtin(path, original.inputs, original.propagate);
     const assign = new Assign(ending.frame.name(result), tree.expressions.add(size));
     const end = ending.write(tree, program, code, id, assign);
     return end === null ? null : new Extension(end, 3);

@@ -1,3 +1,4 @@
+import { offsets } from "./offsets.js";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
@@ -6,7 +7,7 @@ import { BuiltInTarget, Call } from "@core/operations/call";
 import { Borrow, Copy, Write } from "@core/operations/transfer";
 import type { OperationRow } from "@core/operations/operation";
 import { TargetStep, type PlaceId } from "@core/storage/place";
-import { InputSlot, SlotUse, isTemporary, localSlot, type Slot } from "@core/storage/slot";
+import { InputSlot, SlotUse, constantSlot, isTemporary, localSlot, type Slot } from "@core/storage/slot";
 import { is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtAdd, builtJoin } from "@types/builtins/operations";
@@ -17,7 +18,7 @@ function root(code: Verified, id: PlaceId): Id<Slot> | null {
     const slot = path.root;
     if (!is<Id<Slot>>(slot) || path.steps.count !== 0) return null;
     const role = code.body.rows.slots.at(slot).role;
-    return is<SlotUse>(role) && role.same(localSlot) ? slot : null;
+    return is<SlotUse>(role) && (role.same(localSlot) || role.same(constantSlot)) ? slot : null;
 }
 
 function temporary(code: Verified, counts: Uint32Vector, slot: Id<Slot>): boolean {
@@ -45,6 +46,9 @@ function definitions(code: Verified): Uint32Vector {
                 const next: uint32 = result.at(slot.position) === 0 ? id.position + 1 : 0xffff_ffff;
                 result.replace(slot.position, next);
             }
+        } else if (is<Call>(op)) {
+            const slot = op.result;
+            if (slot !== null) result.replace(slot.position, id.position + 1);
         } else if (is<Borrow>(op)) result.replace(op.result.position, id.position + 1);
         else if (is<Copy>(op)) result.replace(op.result.position, id.position + 1);
         else if (is<ArrayBuild>(op)) result.replace(op.result.position, id.position + 1);
@@ -65,10 +69,12 @@ function initial(code: Verified, counts: Uint32Vector, defs: Uint32Vector, list:
 
 // Two uses of the list itself, each through a single-use loan. The number
 // of dynamic iterations does not affect the lifetime of a read input.
-export function joined(program: Program, code: Verified, counts: Uint32Vector): Uint32Vector {
+export function localViews(program: Program, code: Verified, counts: Uint32Vector, hasJoin: boolean, cuts: boolean): Uint32Vector {
     const defs = definitions(code);
     let joins = zeros(counts.count());
     let result = zeros(counts.count());
+    if (cuts) offsets(code, defs, counts, result);
+    if (!hasJoin) return move(result);
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.rows.operations.at(id).operation;

@@ -568,14 +568,14 @@ export function run(n: int32): int32 { return new Item().next(n); }`);
 test("a single integer and the byte count of a temporary slice use direct runtime paths", () => {
     const { project, diagnostic } = emit(`
         export function show(x: int32): string { return \`\${x}\`; }
-        export function cut(text: string): uint32 {
-            const a = text.find("{");
+        export function cut(text: string, other: string): uint32 {
+            const a = other.find("{");
             const b = text.find("}");
             if (a !== null && b !== null) return text.slice(a, b).byteCount;
             return 0;
         }
-        export function keep(text: string): string {
-            const a = text.find("{");
+        export function keep(text: string, other: string): string {
+            const a = other.find("{");
             const b = text.find("}");
             if (a !== null && b !== null) return text.slice(a, b);
             return "";

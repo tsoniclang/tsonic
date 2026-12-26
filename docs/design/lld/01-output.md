@@ -37,7 +37,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         parts.ts              binding patterns for records and sequences
         statement.ts          statements, with the labels of blocks and loops
         step.ts               iterative release of structs and enums
-        strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks
         types.ts              types
         words.ts              reserved words, identifiers with r#, quoting
@@ -94,6 +93,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree (not written yet)
+          offsets.ts            positions confined to one immutable text
           joined.ts             private lists of borrowed text for a join
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
@@ -284,6 +284,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       output/
         entry.test.mjs        restrictions on single-probe map updates
         generators.test.mjs   cursor placement, retry and close across an async advance
+        offsets.test.mjs      source identity and search offsets
         joined.test.mjs       limits on borrowed list storage
         lending.test.mjs      direct projection and explicit copy boundaries
         output.test.mjs
