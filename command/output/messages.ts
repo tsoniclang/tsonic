@@ -160,7 +160,7 @@ const sentences = [
     "KERNEL05", "This storage is both read and changed by the kernel. Use cells for all accesses to it. A reassigned buffer counts for all its values. Use separate constants to distinguish them.",
     "KERNEL06", "Use a constant name for the feature or a constant message for the error.",
     "UNSAFE01", "Acknowledge this unsafe operation at the call site.",
-    "UNSAFE02", "The unsafe acknowledgement must cover an eligible operation directly.",
+    "UNSAFE02", "Write one index or one assignment to an index, or acknowledge a call or construction with a precondition directly.",
     "UNSAFE03", "A known argument violates the unsafe operation's precondition.",
     "RESOURCE01", "Check the resource type, payload and construction arguments.",
     "UNKNOWN01", "Only a text, a truth value, a number, null or a handle of a library that is Shareable can become an Unknown. Test a value that can be null first.",
