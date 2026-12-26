@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { sourceProject } from "./adapter.mjs";
 import * as api from "@tsonic/rust";
 import { application } from "./build.mjs";
 
 export function compile(text, path = "main.ts") {
-    const source = api.createProject(true);
+    const source = sourceProject(true);
     api.addModule(source, "project", path, Buffer.from(text));
     api.addRoot(source, "project", path);
     const checked = api.checkSource(source);

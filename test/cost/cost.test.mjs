@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { sourceProject } from "../support/adapter.mjs";
 import * as api from "@tsonic/rust";
 import { execute } from "../support/build.mjs";
 
@@ -33,7 +34,7 @@ const checked = new Set(["divisions", "sieve", "matrix", "sorted", "points", "mi
 const repeats = { spread: 512, transfer: 512, middle: 512, copyWords: 32, floatText: 4096 };
 
 function compile(group, selected) {
-    const source = api.createProject(false);
+    const source = sourceProject(false);
     const input = readFileSync(file(group + "/main.ts"));
     api.addModule(source, "project", "main.ts", input);
     api.addRoot(source, "project", "main.ts");

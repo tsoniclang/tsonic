@@ -1,7 +1,12 @@
 import * as api from "@tsonic/rust";
 
 export const shared = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
-const { compiler } = await shared("current.mjs");
+const { compiler, build } = await shared("current.mjs");
+const { limits } = await shared("read.mjs");
+
+export function sourceProject(application) {
+    return build(api, { modules: [], roots: [], maps: [], library: !application, limits });
+}
 
 export function emit(program, root, names) {
     const options = api.createOptions();
