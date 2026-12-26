@@ -122,6 +122,16 @@ export function lostStep(): boolean {
 
 A literal takes these types only when requested. Converting an existing number rounds directly to the destination format. An intermediate conversion to `float32` can change which side of a midpoint the original value falls on.
 
+Both formats represent one half exactly.
+
+```ts {file="halves.ts" call="sum()" gives="1"}
+export function sum(): float32 {
+    const left: float16 = 0.5;
+    const right: bfloat16 = 0.5;
+    return float32(left) + float32(right);
+}
+```
+
 ## Read a very small measurement
 
 The smallest nonzero magnitudes are called subnormal values. They have fewer significant digits. Smaller magnitudes may round to zero. Here `1e-45` stays positive in `float32`, but `1e-46` rounds to zero.

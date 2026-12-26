@@ -15,7 +15,7 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 | [C#](../csharp/build.md) | `npx tsonic build` → `out/csharp` | `dotnet build -c Release` then `dotnet run -c Release --no-build` |
 | [Rust](../rust/build.md) | `npx tsonic build` → `out/rust` | `cargo build --release` then `cargo run --release` |
 
-Run `npx tsonic build` from the folder with `tsonic.json`. The launcher checks that every selected backend and its binary are installed before starting any of them. It builds in settings order and stops at the first failure. An earlier successful target keeps its new output.
+Run `npx tsonic build` from the folder with `tsonic.json`. Use `npx tsonic build js` to generate JavaScript alone. Without a target key, the command builds all configured targets. The launcher checks that every selected backend and its binary are installed before starting any of them. It builds in settings order and stops at the first failure. An earlier successful target keeps its new output.
 
 For a [new project](new.md) with a single backend, run the commands for your target. These examples use JavaScript and Mojo. See also [C# publishing](../csharp/build.md) and [building with Cargo](../rust/build.md).
 
