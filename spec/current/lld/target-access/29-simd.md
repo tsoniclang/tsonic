@@ -1,6 +1,6 @@
 # 29. Vectors on the processor
 
-[Arrays, lists and slices](17-arrays.md) · [Kernels](25-kernels.md)
+[Arrays, lists and slices](../17-arrays.md) · [Kernels](../25-kernels.md)
 
 ## 1. One pair of types
 

@@ -1,7 +1,7 @@
 ---
 title: "Vectors on the CPU"
 description: "Load a group of elements, operate on its lanes and store the result."
-spec: ["lld/29-simd.md"]
+spec: ["lld/target-access/29-simd.md"]
 ---
 
 ## Load a vector

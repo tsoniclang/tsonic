@@ -1,6 +1,6 @@
 # 28. One access without a bounds check
 
-[Design index](README.md) · [Arrays, lists and slices](17-arrays.md) · [Acknowledgements](09-concurrency.md) · [Kernels](25-kernels.md)
+[Design index](../README.md) · [Arrays, lists and slices](../17-arrays.md) · [Acknowledgements](../09-concurrency.md) · [Kernels](../25-kernels.md)
 
 ## 1. Owners
 
@@ -19,7 +19,7 @@
 The author can establish the range of one access that the compiler cannot prove.
 The author then assumes the precondition that the index is below the current
 length of that view. Violating it in an ordinary build has no defined result.
-Use the operation of the language, resolved as in [part 9](09-concurrency.md).
+Use the operation of the language, resolved as in [part 9](../09-concurrency.md).
 
 ```ts
 const value = unsafe(() => source[i]);
@@ -37,7 +37,7 @@ Lists, fixed arrays and slices use this rule, including device slices
 such as `at.read(buffer)[i]`. Only a writable place admits a write.
 A map tests membership. A string has no byte subscript. A list returned
 by `toBytes()` already has the ordinary list rules. A native operation
-with its own condition still uses the contract of [part 14](14-descriptions.md).
+with its own condition still uses the contract of [part 14](../14-descriptions.md).
 
 Reject an ineligible acknowledgement with UNSAFE02 at the invalid site.
 For an access say “Write one index or one assignment to an index.”
@@ -66,7 +66,7 @@ depends on the build mode. Compile-time evaluation keeps the check.
 `Bound.check(test)` returns `fails && (test || !acknowledged)`. A target
 uses that decision once at its normal bound emission site. Test mode is
 an explicit option of emission, false by default, supplied by `Plan.test`
-for [the command](21-command.md). It keeps the same failure, source,
+for [the command](../21-command.md). It keeps the same failure, source,
 handler and cleanup as for ordinary indexing, including device fault
 reporting and suppression of an invalid store.
 

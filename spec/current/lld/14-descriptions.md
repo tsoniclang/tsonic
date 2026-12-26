@@ -617,5 +617,5 @@ Finding them took less than 0.1 s. The time of the check itself is not measured.
 
 ## Attributes
 
-A marker item uses only the [facts of part 27](27-attributes.md#described-markers).
+A marker item uses only the [facts of part 27](target-access/27-attributes.md#described-markers).
 Its import supplies a name for a directive. It provides no callable operation.

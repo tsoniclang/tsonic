@@ -27,7 +27,7 @@ The folder in which the command runs is the package. No other folder can be name
 - `N` in `Checked N modules` is the number of modules with a source, those of libraries included.
 - There is no `run`: the tools of the platform do what comes after `build`, by the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design. The last lines of `build` say what to start next. They come from the target.
 - `--diagnostics` is the greatest number of findings, 200 without it.
-- `--test` keeps [acknowledged access checks](28-access.md) in every module. Both options may appear once each, in either order. Pass the choice from `Request.test` to `Plan.test` and the backend's emission options.
+- `--test` keeps [acknowledged access checks](target-access/28-access.md) in every module. Both options may appear once each, in either order. Pass the choice from `Request.test` to `Plan.test` and the backend's emission options.
 - Target settings belong in `tsonic.json`. All targets have the same command options. The same package in the same mode gives the same output.
 
 | The package has | Roots | `check` | `build` |
@@ -464,7 +464,7 @@ by giving `-` for that installation. This trial includes the launcher,
 the available backend and binary, and all nine libraries. Each backend has
 its own Node and globals packages. Pack JSON, SIMD, GPU, memory and
 pointers as their own packages. GPU imports SIMD. A package can supply
-different targets, as in [part 30](30-memory.md). Run the full
+different targets, as in [part 30](target-access/30-memory.md). Run the full
 release preparation with both installations before publication.
 
 Pack only the native commands. The installation tree of each command

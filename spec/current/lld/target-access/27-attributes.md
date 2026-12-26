@@ -37,7 +37,7 @@ export class User {
 
 The next declaration or statement in the same file is the subject of the
 entire run. Comments and whitespace may intervene. Use the ordinary call,
-object, array and literal syntax of [part 22](22-ast.md). An item at module
+object, array and literal syntax of [part 22](../22-ast.md). An item at module
 level with the spelling `attr` must resolve to the core binding. Inside a
 body a user's own function of this name has the ordinary meaning of a call.
 A loop needs a marker that its target supports. No target supplies one.
@@ -71,7 +71,7 @@ A marker cannot stand for a value, call, safety proof or language annotation.
 
 ## Described markers
 
-Use [the declaration interface](11-interface.md) to describe an imported
+Use [the declaration interface](../11-interface.md) to describe an imported
 marker. Give one exported external function returning void per supported
 constructor, with its positional input types and no type parameters.
 Overloads of the same name have different signatures. Their item ids

@@ -1,7 +1,7 @@
 ---
 title: "One access without a bounds check"
 description: "Use a range that you have established to read or write one element."
-spec: ["lld/28-access.md", "lld/17-arrays.md"]
+spec: ["lld/target-access/28-access.md", "lld/17-arrays.md"]
 ---
 
 ## Establish the range first

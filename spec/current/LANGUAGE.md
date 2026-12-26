@@ -92,7 +92,7 @@ in that file and namespace, and nowhere else. A local type called `uint32`
 does not gain arithmetic. A local function called `unsafe` does not grant
 permission. A noncanonical decorator is not executed.
 
-For one [indexed access](lld/28-access.md), the author may acknowledge the bounds precondition with `unsafe(() => items[i])` or `unsafe(() => items[i] = value)`. Test builds keep the check.
+For one [indexed access](lld/target-access/28-access.md), the author may acknowledge the bounds precondition with `unsafe(() => items[i])` or `unsafe(() => items[i] = value)`. Test builds keep the check.
 
 A file can pass a name of the language on, also under another name. The
 importer gets the **same** declaration. This is the only way to rename one.
@@ -161,7 +161,7 @@ replacement, runtime hooks, parameter decorators or emitted metadata. Reject
 duplicates and incompatible placements. These annotations belong to the
 **input language**, not to the TypeScript implementation of the compiler.
 
-Use [`attr`](lld/27-attributes.md) immediately before the declaration
+Use [`attr`](lld/target-access/27-attributes.md) immediately before the declaration
 or statement it describes. Consecutive directives share that subject.
 Only comments and whitespace can intervene. Write `attr(inline);`
 before a function. A final object names class members or function parameters,

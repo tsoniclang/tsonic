@@ -1,10 +1,10 @@
 # 30. Storage and addresses
 
-[Design index](README.md) · [Declarations and conditions](14-descriptions.md) · [Lists](17-arrays.md) · [Index checks](28-access.md)
+[Design index](../README.md) · [Declarations and conditions](../14-descriptions.md) · [Lists](../17-arrays.md) · [Index checks](28-access.md)
 
 ## 1. Two libraries
 
-Use ordinary package resolution, type arguments and [conditions](14-descriptions.md).
+Use ordinary package resolution, type arguments and [conditions](../14-descriptions.md).
 The shared compiler has no list of memory operation names.
 Both libraries constrain the element type to `Plain`. This rules out
 an element that needs release, a loan, a reference to an object and a
@@ -105,7 +105,7 @@ first address and count, with no future access through that allocation.
 A call through the interface or a bound must acknowledge it. A heap
 implementation needs this condition on its own method. An arena that
 ignores release can supply the method without any condition. The
-rules for suppliers and calls belong to [part 14](14-descriptions.md).
+rules for suppliers and calls belong to [part 14](../14-descriptions.md).
 
 `Heap<T>` is the system heap. `AllocatedList<T, A>` and
 `AllocatedBox<T, A>` take a reading loan of `A extends Allocator<T>`

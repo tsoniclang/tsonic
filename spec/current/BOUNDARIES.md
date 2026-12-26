@@ -72,7 +72,7 @@ arguments once in ordinary order. They do not inherit permission. No
 runtime closure, permission object, extra call, check or dynamic scope.
 
 - An acknowledgement on a [group barrier](GPU.md#waiting-for-the-group) asserts that every thread of that group reaches that barrier. It applies only to the named operation.
-- An acknowledgement on [one index or assignment to an index](lld/28-access.md) asserts the range of that access alone. A test build checks it.
+- An acknowledgement on [one index or assignment to an index](lld/target-access/28-access.md) asserts the range of that access alone. A test build checks it.
 - A plain call of an unsafe operation is rejected even when the particular
   value looks harmless. A local function named `unsafe` is just a function.
   An unsafe overload does not contaminate other overloads.

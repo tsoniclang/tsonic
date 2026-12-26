@@ -1,7 +1,7 @@
 ---
 title: "Attributes"
 description: "Attach a compiler hint or a target attribute to the next declaration."
-spec: ["lld/27-attributes.md"]
+spec: ["lld/target-access/27-attributes.md"]
 ---
 
 ## Put the attribute first

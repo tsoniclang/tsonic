@@ -117,7 +117,7 @@ What .NET does not say in its metadata, such as whether an input is kept, follow
 
 ## 6. Not in these forms
 
-[Part 29](29-simd.md) defines processor vectors in `@tsonic/simd`. [Part 30](30-memory.md) defines unfilled storage in `@tsonic/memory` and explicit addresses and allocation in `@tsonic/pointers`. [Part 27](27-attributes.md) defines alignment requests. None changes the three array forms.
+[Part 29](target-access/29-simd.md) defines processor vectors in `@tsonic/simd`. [Part 30](target-access/30-memory.md) defines unfilled storage in `@tsonic/memory` and explicit addresses and allocation in `@tsonic/pointers`. [Part 27](target-access/27-attributes.md) defines alignment requests. None changes the three array forms.
 
 ## 7. The frontend
 
@@ -136,7 +136,7 @@ What .NET does not say in its metadata, such as whether an input is kept, follow
 - **Operation.** Two constants, `part` and `part to change`, take a loan of an array, a list or a slice. They differ in the access of this loan. One input gives the whole, a second one is the start, a third one the end. `BuiltIn.effect.lends` says that the result is a loan with the access of the first input and that it depends on what this input refers to. Verify reads that as an `OriginPromise` and needs nothing else.
 - **Conversion.** `typing/values/slices` makes a part with one input where the place asks for a `Slice<T>` and the value is a `T[N]` or a `T[]`. That is an input, a local with a type, a field that holds a loan, and a result. The elements must have exactly this type. For a place that changes, it also turns a written `part` into a `part to change`. A literal at such a place is an array of its own length. The type of the elements is inferred through this conversion, and an overload can be chosen by it.
 - **Places.** `s[i]` is `Borrow s`, `Call count`, `Bound`, then the steps `TargetStep` and `ElementStep`. The index counts from the start of the slice. `for…of` is the same as for a list.
-- The author may acknowledge the range of one [access](28-access.md). This leaves the ordinary type and place rules intact.
+- The author may acknowledge the range of one [access](target-access/28-access.md). This leaves the ordinary type and place rules intact.
 - **Verify.** The place behind a slice is the place of its source. An element with a known index is told apart from another one only if the loan came from the caller unchanged. Else the index is unknown to verify, because it does not count from the start of the source.
 - **Program.** `program/loans/positions`, `program/types/layouts` and `program/types/type-contents` treat the slice as a type that names its element and owns nothing.
 - **Evaluator.** The value of such a loan is a source, a start and a count. A loan of a loan is the same value.
