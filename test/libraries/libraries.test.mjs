@@ -21,6 +21,7 @@ pub fn as_view<'a>(x: &'a Pair) -> View<'a> { View { item: x } }
 pub struct Counter(i32);
 impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<i32> { None } }
 impl Pair { pub fn first(&self) -> i32 { self.left } }
+pub fn copied(x: &&i32) -> i32 { **x }
 pub fn same(x: &Pair) -> &Pair { x }
 pub fn repeated<'a>(x: &'a Pair, _y: &'a Pair) -> &'a Pair { x }
 pub fn keep(_x: &'static Pair) {}
@@ -152,16 +153,19 @@ export function main(): void {
     for (const item of lib.items) {
         declarations.add(item.text);
         if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
+        if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
         if (item.name === "twice") {
             const link = reader.find(item.id);
             if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
         }
     }
     for (const row of lib.omissions) { omitted.add(row.name); }
-    for (const name of ["repeated", "wrong", "keep", "nested", "missing"]) {
+    for (const name of ["repeated", "wrong", "keep", "nested"]) {
         if (!omitted.has(name)) { throw new Error(name); }
     }
     for (const text of [
+        "export declare function copied(x: int32): int32;",
+        "export declare function missing(): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
         "export declare function same(x: Pair): borrow<Pair, x>;",
