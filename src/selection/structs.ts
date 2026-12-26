@@ -6,7 +6,7 @@ import type { Slot } from "@core/storage/slot";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
-import { kindList } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Collect types only for emitted routines. A queue permits mutually recursive layouts.
@@ -36,7 +36,7 @@ export class OutputStructs {
 
     private add(this: mut<OutputStructs>, program: Program, type: TypeId): void {
         let id = type;
-        while (program.types.kind(id).same(kindList)) id = program.types.argument(id, 0);
+        while (program.types.kind(id).same(kindList) || program.types.kind(id).same(kindArray)) id = program.types.argument(id, 0);
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
         if (program.rows.fieldsOf(id) !== null) this.types.append(id);

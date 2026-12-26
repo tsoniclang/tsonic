@@ -1,11 +1,21 @@
+import { decimal } from "../platform/format.js";
 import type { mut } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 import type { Writer } from "./writer.js";
 
 export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
-    out.text(type.name);
     const inner = type.inner;
+    const extent = type.extent;
+    if (extent !== null && inner !== null) {
+        out.text("[");
+        printType(out, tree, tree.types.at(inner));
+        out.text("; ");
+        out.text(decimal(extent));
+        out.text("]");
+        return;
+    }
+    out.text(type.name);
     if (inner === null) return;
     const generic = type.name === "Vec";
     out.text(generic ? "<" : " ");

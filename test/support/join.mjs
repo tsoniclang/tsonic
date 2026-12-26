@@ -49,6 +49,9 @@ impl Answer for tsonic_runtime::Text {
         result
     }
 }
+impl<T: Answer, const N: usize> Answer for [T; N] {
+    fn json(&self) -> String { format!("[{}]", self.iter().map(Answer::json).collect::<Vec<_>>().join(",")) }
+}
 impl<T: Answer> Answer for Vec<T> {
     fn json(&self) -> String { format!("[{}]", self.iter().map(Answer::json).collect::<Vec<_>>().join(",")) }
 }

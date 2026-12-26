@@ -3,7 +3,7 @@ import { failure } from "@program/targets/exits";
 import { passage } from "./control/finalizer.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import { ArrayBuild, Begin, Complete, Join } from "@core/operations/build";
+import { ArrayBuild, ArrayFill, Begin, Complete, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Compare, Convert, Not, Unary } from "@core/operations/compute";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
@@ -94,7 +94,7 @@ export class Writer {
             return new Construction(this.frame.name(op.result), structPath(op.type), fields.count === 0);
         }
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);
-        if (is<ArrayBuild>(op)) return array(tree, this.frame, program, code, op);
+        if (is<ArrayBuild>(op) || is<ArrayFill>(op)) return array(tree, this.frame, program, code, op);
         if (is<Join>(op)) return join(tree, this.frame, program, code, op);
         if (is<Call>(op)) return call(tree, this.frame, program, code, id);
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op) || is<Write>(op)) return transfer(tree, this.frame, program, code, op);

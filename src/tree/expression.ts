@@ -111,7 +111,11 @@ export class Element implements ImplicitlyCopyable {
 
 export class Vector implements ImplicitlyCopyable {
     readonly elements: Run<Expression>;
-    constructor(elements: Run<Expression>) { this.elements = elements; }
+    readonly fixed: boolean;
+    constructor(elements: Run<Expression>, fixed: boolean) {
+        this.elements = elements;
+        this.fixed = fixed;
+    }
 }
 
 export class Cast implements ImplicitlyCopyable {
@@ -173,7 +177,19 @@ export class Receiver implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Expression = Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class Filled implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly count: uint32;
+    readonly changes: Run<Initializer>;
+
+    constructor(value: Id<Expression>, count: uint32, changes: Run<Initializer>) {
+        this.value = value;
+        this.count = count;
+        this.changes = changes;
+    }
+}
+
+export type Expression = Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Foreign implements ImplicitlyCopyable {
     readonly path: string;

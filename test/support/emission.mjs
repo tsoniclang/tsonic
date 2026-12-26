@@ -25,6 +25,11 @@ function literal(value, type) {
     if (loan) return loan[1] + literal(value, loan[2]);
     if (type === "tsonic_runtime::Text") return "tsonic_runtime::Text::literal(" + string(value) + ")";
     if (type === "bool") return String(value);
+    const fixed = type.match(/^\[(.+); (\d+)\]$/);
+    if (fixed) {
+        assert.equal(value.length, Number(fixed[2]));
+        return "[" + value.map(v => literal(v, fixed[1])).join(", ") + "]";
+    }
     if (type.startsWith("Vec<")) return "vec![" + value.map(v => literal(v, type.slice(4, -1))).join(", ") + "]";
     if (/^[iu](8|16|32|64)$/.test(type)) return String(value.integer ?? value) + type;
     if (type === "f32" || type === "f64" || /^tsonic_runtime::B?F16$/.test(type)) {

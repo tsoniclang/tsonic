@@ -5,7 +5,7 @@ import { ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindList } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import { Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
@@ -41,7 +41,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (fields === null) return null;
             content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
             value = tree.expressions.add(new Field(value, step.position));
-        } else if (is<ElementStep>(step) && program.types.kind(type).same(kindList)) {
+        } else if (is<ElementStep>(step) && (program.types.kind(type).same(kindList) || program.types.kind(type).same(kindArray))) {
             const index = step.index;
             const at = is<Id<Constant>>(index) ? constant(tree, program, index) : tree.expressions.add(new Variable(frame.name(index)));
             if (at === null) return null;

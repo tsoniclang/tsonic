@@ -1,7 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import { Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -15,7 +15,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Receiver>(row)) out.text("self");
+    if (is<Filled>(row)) filled(out, tree, row);
+    else if (is<Receiver>(row)) out.text("self");
     else if (is<Literal>(row)) out.text(numberText(row));
     else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
@@ -87,7 +88,7 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         expression(out, tree, row.index);
         out.text(" as usize))");
     } else {
-        out.text("vec![");
+        out.text(row.fixed ? "[" : "vec![");
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
             if (i !== 0) out.text(", ");
             expression(out, tree, tree.expressions.item(row.elements, i));
@@ -130,4 +131,21 @@ function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
         expression(out, tree, field.value);
     }
     out.text(" }");
+}
+
+function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
+    if (row.changes.count !== 0) out.text("{ let mut array = ");
+    out.text("[");
+    expression(out, tree, row.value);
+    out.text("; ");
+    out.text(decimal(row.count));
+    out.text("]");
+    for (let i: uint32 = 0; i < row.changes.count; i += 1) {
+        const change = tree.initializers.at(tree.initializers.item(row.changes, i));
+        out.text("; array[");
+        out.text(decimal(change.position));
+        out.text("] = ");
+        expression(out, tree, change.value);
+    }
+    if (row.changes.count !== 0) out.text("; array }");
 }

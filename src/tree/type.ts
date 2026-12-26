@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Id } from "@base/identity/id";
 
@@ -7,7 +7,10 @@ export class Type implements ImplicitlyCopyable {
 
     readonly inner: Id<Type> | null;
 
-    constructor(name: string, inner: Id<Type> | null) {
+    readonly extent: uint32 | null;
+
+    constructor(name: string, inner: Id<Type> | null, extent: uint32 | null) {
+        this.extent = extent;
         this.inner = inner;
         this.name = name;
     }

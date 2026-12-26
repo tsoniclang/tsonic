@@ -65,4 +65,4 @@ mod tests {
 
 // A loan of the vector header does not borrow the range of live elements.
 #[allow(clippy::ptr_arg)]
-pub fn length<T>(items: &Vec<T>) -> u32 { count(items.len()) }
+pub fn length<T>(items: &[T]) -> u32 { count(items.len()) }

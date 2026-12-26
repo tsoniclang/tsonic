@@ -5,14 +5,21 @@ import { type ImplicitlyCopyable, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { kindCallable, kindList } from "@types/domains/domains";
+import { kindArray, kindCallable, kindList } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { pointer } from "../layout/loan.js";
 import { scalarType } from "../layout/shape.js";
-import { concat } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 
 function nativeName(program: Program, type: TypeId): string {
     const kind = program.types.kind(type);
+    if (kind.same(kindArray)) {
+        const size = program.types.size(program.types.extent(type));
+        if (size === null) return "";
+        const item = nativeName(program, program.types.argument(type, 0));
+        if (item === "") return "";
+        return concat(concat("[", item), concat("; ", concat(decimal(size), "]")));
+    }
     if (kind.same(kindList)) {
         const item = nativeName(program, program.types.argument(type, 0));
         return item === "" ? "" : concat("Vec<", concat(item, ">"));

@@ -185,3 +185,19 @@ test("a finalizer intercepts loop exits before the step", () => {
     assert.match(code, /match route\d+ \{[\s\S]*break 'step/);
     assert.match(code, /match route\d+ \{[\s\S]*break 'outer/);
 });
+
+test("fixed literals and zero fill preserve the extent without a Vec", () => {
+    const { project, diagnostic } = emit(`
+        export function sum(value: int32): int32 {
+            const pair: int32[2] = [value, 4];
+            let output = new int32[1024]();
+            output[3] = pair[0] + pair[1];
+            return output[3];
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /\[i32; 2\]/);
+    assert.match(code, /\[i32; 1024\]/);
+    assert.match(code, /\[\(0u64 as i32\); 1024\]/);
+    assert.doesNotMatch(code, /Vec<|vec!\[/);
+});

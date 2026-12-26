@@ -1,6 +1,6 @@
 import type { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
-import { kindList } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { uint32 } from "@platform/core";
 import type { Expression } from "../../tree/expression.js";
@@ -10,7 +10,7 @@ import { Destroy } from "../../tree/statement.js";
 export function release(program: Program, type: TypeId, value: Id<Expression>): Destroy {
     let depth: uint32 = 0;
     let item = type;
-    while (program.types.kind(item).same(kindList)) {
+    while (program.types.kind(item).same(kindList) || program.types.kind(item).same(kindArray)) {
         item = program.types.argument(item, 0);
         depth += 1;
     }
