@@ -449,3 +449,71 @@ export function f(): Task<File> { const a = new File(); const b = File.open(); a
     assert.deepEqual(range(4).map(i => api.externalConstructs(program, i)), [true, false, false, false]);
     assert.deepEqual(range(4).map(i => api.externalResult(program, i)), ["File", "File", "int32", "Task<File>"]);
 });
+
+test("interface slots without calls or deliveries retain closed inputs, results and origins", () => {
+    const program = compile(`
+interface Cell<T> {
+    get(): T;
+    put(this: mut<this>, value: T): void;
+    view(): borrow<T, this>;
+    echo(source: T): borrow<T, source>;
+}
+export function observe(a: Cell<int32>, b: Cell<string>): void {}
+`, { library: true });
+    const types = typesOf(program);
+    for (const item of ["int32", "string"]) {
+        const receiver = `Cell<${item}>`, type = at(types, receiver);
+        assert.equal(api.requirementsOf(program, type), 4);
+        assert.equal(api.slotInput(program, type, 0, 0), receiver);
+        assert.equal(api.slotResult(program, type, 0), item);
+        assert.equal(api.slotInput(program, type, 1, 1), item);
+        assert.equal(api.slotResult(program, type, 1), "void");
+        assert.equal(api.mutableReceiver(program, type, 0), false);
+        assert.equal(api.mutableReceiver(program, type, 1), true);
+        assert.equal(api.loanOrigin(program, type, 2), null);
+        assert.equal(api.loanOrigin(program, type, 3), 0);
+    }
+});
+
+test("an interface receiver is independent of which implementation is delivered first", () => {
+    for (const [first, second] of [["A", "B"], ["B", "A"]]) {
+        const program = compile(`
+interface Size { size(): int32; }
+class A implements Size { size(): int32 { return 1; } }
+class B implements Size { size(): int32 { return 2; } }
+export function select(flag: boolean): Size { if (flag) return new ${first}(); return new ${second}(); }
+`, { library: true });
+        const type = at(typesOf(program), "Size");
+        assert.equal(api.slotInput(program, type, 0, 0), "Size");
+        assert.equal(api.slotResult(program, type, 0), "int32");
+    }
+});
+
+test("recursive slots and a class used only by a slot have closed layouts", () => {
+    const program = compile(`
+class Item { value: int32; constructor() { this.value = 1; } }
+interface Chain<T> { next(): Chain<T>; read(): T; }
+export function observe(c: Chain<Item>): void {}
+`, { library: true });
+    const type = at(typesOf(program), "Chain<Item>");
+    assert.equal(api.slotResult(program, type, 0), "Chain<Item>");
+    assert.equal(api.slotResult(program, type, 1), "Item");
+    assert.equal(api.classLayouts(program), 1);
+});
+
+test("a library slot keeps its external id and its applied signature", () => {
+    const project = projectOf({
+        modules: [{ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts",
+            text: 'import { Src } from "lib"; export function see(s: Src<string>): void {}' }],
+        library: true, maps: [["app", "lib", ["sys", "lib"]]],
+        libraries: [{ instance: "sys", module: "lib", native: "Lib", content: "1",
+            items: [{ id: "Src", name: "Src", text: "export interface Src<T>", facts: {},
+                members: [{ id: "Src.0", text: "next(this: mut<this>): T;", facts: {} }] }] }]
+    });
+    const result = api.checkSource(build(api, project));
+    assert.deepEqual([...result.diagnostics], []);
+    const program = result.program, type = at(typesOf(program), "Src<string>");
+    assert.equal(api.requirement(program, 0, 0), "Src.0");
+    assert.equal(api.slotResult(program, type, 0), "string");
+    assert.equal(api.mutableReceiver(program, type, 0), true);
+});

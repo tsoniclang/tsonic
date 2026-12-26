@@ -371,7 +371,7 @@ Read only. All lists have a stable order that depends only on the sources, and n
 | `classLayout(type)` | `ClassLayout { origin, type, name, form, fields }`, also for a class that only a signature or type argument mentions. `form` records reference identity, the library category and whether objects can be compared. `form.external` is the id the target gave the class or null. |
 | `recordLayout(type)` | `RecordLayout { type, fields }` in the field name order of the [record type](20-records-and-patterns.md). |
 | `fieldsOf(type)` | The same `Run<Field>` as in the class or record layout, or null for other types. Each field has a name, type and content. `frozen` records `readonly` so a target knows what outside code may change. Record fields have no declaration origin and are never frozen. |
-| `interfaceLayout(type)` | `InterfaceLayout { origin, type, name, external, requirements }`, also for a closed interface that only a signature mentions. Each position in a delivery has one `Requirement` in order. The interface and each requirement have their own `external` id or null ([part 24](24-native-targets.md#9-interfaces-of-a-library)). |
+| `interfaceLayout(type)` | `InterfaceLayout { origin, type, name, external, requirements }`, also for a closed interface that only a signature mentions. Each slot has a `Requirement { external, signature }` in declaration order. Its `CallSignature` has the closed interface as receiver, the declared modes, substituted result and completed result origins. It exists even when the slot has no calls and no delivery. The interface and each requirement have their own `external` id or null ([part 24](24-native-targets.md#9-interfaces-of-a-library)). |
 | `cleanup(type)` | `Cleanup { type, hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `copies(type)` | whether `copy(x)` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Copyable` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
 | `constants()`, `constant(id)` | module, `owner`, name, type and value of a module constant. `owner` is the declaration of the class in which it stands ([part 13](13-modules.md#constants-of-a-class)), as in the key of an instance, and null for one of the module itself. Two of one module can have the same name if their owners differ |
@@ -552,12 +552,6 @@ The [C# design](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/desig
 ### What only a native target asks
 
 Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](24-native-targets.md).
-
-**Later work.** Publish the closed call signature at each exported interface
-requirement, including a method with no call or implementation in the program.
-Publish the shared checks for sending and sharing closed types alongside it.
-The current `Requirement` carries only the external identity. Targets cannot
-infer missing signatures from the calls they happen to see.
 
 **Start and end of a program.** An uncaught error ends the program with exit code 1. For an error of the language or the program the report on the error output contains a line `Error: <text>`. A platform library error can keep its platform name. The platform may give the location and trace before or after the line. This keeps the program's message and exit code portable while preserving the platform's diagnostics.
 

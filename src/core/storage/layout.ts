@@ -5,6 +5,7 @@ import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
 import type { Category } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
+import type { CallSignature } from "./signature.js";
 import type { Run } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 
@@ -116,7 +117,12 @@ export class Requirement implements ImplicitlyCopyable {
     // The id that a target gave to it, or null.
     readonly external: string | null;
 
-    constructor(external: string | null) { this.external = external; }
+    readonly signature: CallSignature;
+
+    constructor(external: string | null, signature: CallSignature) {
+        this.external = external;
+        this.signature = signature;
+    }
 }
 
 export class FieldPart implements ImplicitlyCopyable {

@@ -7,6 +7,8 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Body } from "../../core/bodies/body.js";
+import { InterfaceLayout, Requirement } from "../../core/storage/layout.js";
+import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { Delivery } from "../../core/storage/delivery.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { issueLINK10 } from "../../diagnostics/codes.js";
@@ -14,7 +16,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Keys } from "../../instances/keys.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
-import { type DeclarationId, libraryName } from "../../names/declarations/declaration.js";
+import { type DeclarationId, libraryName, spelling } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
@@ -34,8 +36,8 @@ import { ArrowValue, Building, DirectCall, FunctionReference, Required, Resource
 import { Settling, Store, type TypedStatement } from "../../typing/rows/statements.js";
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
-import { selectedKey, signature } from "../projection/applications.js";
-import { publishExternal } from "../types/declarations.js";
+import { appliedHeader, resultContract, selectedKey, signature } from "../projection/applications.js";
+import { declaredSignature, publishExternal } from "../types/declarations.js";
 import { Deliveries, implementations, requirements } from "../projection/deliveries.js";
 import { Externals } from "../rows/externals.js";
 import { Layouts } from "../types/layouts.js";
@@ -482,11 +484,14 @@ export class Demand {
         const members = requirements(this.bindings, headers.types().nominalOwner(type));
         for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
             const member = members.at(slot);
-            const header = signature(this.bindings, headers, new InstanceKey(member, type, noArguments, null), site, reports);
+            const applied = appliedHeader(this.bindings, headers, new InstanceKey(member, type, noArguments, null), site, reports);
+            if (applied === null) return false;
+            this.layouts.signature(headers, applied.signature);
+            if (!this.components(headers, site, reports)) return false;
+            const header = resultContract(headers, applied, null, site, reports);
             if (header === null) return false;
             const target = new Selected(member, type, noArguments, header, null);
-            this.layouts.signature(headers, header.signature);
-            if (!this.components(headers, site, reports) || !this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
+            if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
         }
         return true;
     }
@@ -525,6 +530,23 @@ export class Demand {
         return true;
     }
 
+    private publishInterface(headers: Headers, type: TypeId, rows: mut<ProgramRows>): void {
+        const owner = headers.types().nominalOwner(type);
+        const name = this.bindings.nameNode(owner);
+        const text = spelling(this.bindings.syntax(), name);
+        const members = requirements(this.bindings, owner);
+        let functions = new IdList<Requirement>();
+        for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
+            const member = members.at(slot);
+            const access = headers.receiverAccess(member);
+            if (access === null) throw new Error("Missing interface receiver");
+            const contract = declaredSignature(headers, this.promises.signatureOfSlot(type, slot), type, access, rows);
+            functions.append(rows.requirements.add(new Requirement(this.layouts.external(member), contract)));
+        }
+        const run = rows.pool.run(functions);
+        rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, this.layouts.external(owner), run));
+    }
+
     // The rows of the descriptions go with the program. What only a check asks for later is not a part of it.
     publish(this: mut<Demand>, headers: Headers, rows: mut<ProgramRows>): void {
         rows.descriptions = exchangeRow(this.descriptions, 0, new Descriptions());
@@ -532,6 +554,7 @@ export class Demand {
             const type = this.layouts.at(i);
             const hook = this.layouts.hook(headers, type);
             const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments, null));
+            if (headers.types().kind(type).same(kindInterface)) this.publishInterface(headers, type, rows);
             this.layouts.publish(headers, type, instance, rows);
             rows.addCopy(type, this.layouts.copies(type));
         }

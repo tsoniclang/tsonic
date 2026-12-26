@@ -46,7 +46,7 @@ export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, report
 }
 
 // A constructor returns its owner. An ordinary result may also name a field that has just become concrete.
-function resultContract(headers: mut<Headers>, header: CallableHeader, constructed: TypeId | null, site: Span,
+export function resultContract(headers: mut<Headers>, header: CallableHeader, constructed: TypeId | null, site: Span,
     reports: mut<Reports>): CallableHeader | null {
     const type = header.signature;
     const result = constructed ?? headers.types().resultType(type);
@@ -56,15 +56,17 @@ function resultContract(headers: mut<Headers>, header: CallableHeader, construct
     return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
 }
 
-export function signature(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
+// An interface slot needs the substituted types to complete their layouts before it can finish the result.
+export function appliedHeader(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
     const header = headers.at(key.declaration);
     if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
-    if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) {
-        return resultContract(headers, header, header.receiver === null ? key.owner : null, site, reports);
-    }
+    if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) return header;
     const application = bind(headers, key, site, reports);
-    if (application === null) return null;
-    const selected = application.signature(bindings, headers, header, site, reports);
+    return application === null ? null : application.signature(bindings, headers, header, site, reports);
+}
+
+export function signature(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
+    const selected = appliedHeader(bindings, headers, key, site, reports);
     if (selected === null) return null;
     return resultContract(headers, selected, selected.receiver === null ? key.owner : null, site, reports);
 }

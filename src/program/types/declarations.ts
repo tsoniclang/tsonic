@@ -95,23 +95,24 @@ export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Ver
     rows.closures.append(new Closure(owner, new Origin(row.node, roleWritten), form, contract, move(code)));
 }
 
-export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,
-    rows: mut<ProgramRows>): void {
-    if (header.external === null) throw new Error("Missing contract of an external operation");
+// A declaration without a body, including an interface requirement.
+export function declaredSignature(headers: Headers, type: TypeId, owner: TypeId | null, access: PassingMode | null,
+    rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
-    const type = header.signature;
-    const owner = key.owner;
     let inputs = new IdList<Input>();
-    // The receiver comes first, as in a body.
-    const receiver = header.receiver !== null && owner !== null;
-    if (header.receiver !== null && owner !== null) inputs.append(rows.inputs.add(new Input(owner, header.receiver)));
+    if (access !== null && owner !== null) inputs.append(rows.inputs.add(new Input(owner, access)));
     for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
         inputs.append(rows.inputs.add(new Input(types.parameterType(type, i), types.parameterAccess(type, i))));
     }
     const mode = new PassingMode(types.resultBinding(type).access);
-    const made = header.receiver === null && owner !== null;
-    const result = made && owner !== null ? owner : types.resultType(type);
-    const contract = new CallSignature(rows.pool.run(inputs), receiver, result, mode, types.resultBindingId(type));
+    const result = access === null && owner !== null ? owner : types.resultType(type);
+    return new CallSignature(rows.pool.run(inputs), access !== null && owner !== null, result, mode, types.resultBindingId(type));
+}
+
+export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,
+    rows: mut<ProgramRows>): void {
+    if (header.external === null) throw new Error("Missing contract of an external operation");
+    const contract = declaredSignature(headers, header.signature, key.owner, header.receiver, rows);
     const rules = headers.rules(header.external).copied();
     const application = applicationOf(headers, key, rows);
     const declaringClass = bindings.parent(key.declaration);

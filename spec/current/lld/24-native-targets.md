@@ -250,7 +250,7 @@ Keep one list of marked flags per scope in flag order and one list of changes pe
 
 ## 9. Interfaces of a library
 
-A class of the program can stand behind an interface that a target has described. `InterfaceLayout` gets the field `requirements`: for each function of the interface the id under which the target has described it, or null for an interface of the program. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
+A class of the program can stand behind an interface that a target has described. Each row of `InterfaceLayout.requirements` gives the closed call signature of the declared member and the id under which the target has described it, or null for an interface of the program. Read the signature there even when no class stands behind the interface. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
 
 ## 10. What is not answered
 

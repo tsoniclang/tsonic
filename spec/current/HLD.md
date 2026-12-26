@@ -271,7 +271,7 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 ## 8. The program that backends read
 
-`Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. The exact types are in the [low-level design of core and Program](lld/00-core-and-program.md). In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
+`Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. Program supplies the closed call contract of each interface slot, including slots without a local implementation. The exact types are in the [low-level design of core and Program](lld/00-core-and-program.md). In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
 
 The shared compiler binds [attributes](lld/target-access/27-attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. A target uses [`Bound.check(test)`](lld/target-access/28-access.md) for each bound. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
 
