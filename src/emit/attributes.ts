@@ -1,3 +1,4 @@
+import { attrField } from "@program/rows/attributes";
 import { IdList } from "@base/identity/list";
 import type { Origin } from "@core/storage/origin";
 import type { CallSignature } from "@core/storage/signature";
@@ -32,11 +33,11 @@ export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin:
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
         const mark = rowAt(layout.attributes, i);
-        if (row.subject.node.same(origin.node) && row.place !== "field") {
+        if (row.subject.node.same(origin.node) && !row.place.same(attrField)) {
             if (type !== null && program.copies(type) && mark.kind === "derive" &&
                 (mark.text === "core::clone::Clone" || mark.text === "std::clone::Clone")) continue;
             ids.append(tree.attributes.add(mark));
-        } else if (type !== null && row.place === "field") {
+        } else if (type !== null && row.place.same(attrField)) {
             const fields = program.rows.fieldsOf(type);
             if (fields === null) continue;
             for (let j: uint32 = 0; j < fields.count; j += 1) {

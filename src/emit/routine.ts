@@ -26,6 +26,7 @@ import { Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { Suspension } from "./control/suspend.js";
+import { attrCname } from "@program/rows/attributes";
 import { marks, compatible } from "./attributes.js";
 import { Writer } from "./body.js";
 import { Frame } from "./frame/frame.js";
@@ -50,7 +51,7 @@ class Source {
 export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: Layout): Refusal | null {
     if (is<Id<InstanceKey>>(id)) {
         const row = program.rows.instances.at(id);
-        const symbol = program.attributes.find(row.origin, "cname");
+        const symbol = program.attributes.find(row.origin, attrCname);
         if (symbol !== null && (row.form.waits || row.form.yields || row.code.facts.fails || !compatible(program, row.signature))) {
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
         }
