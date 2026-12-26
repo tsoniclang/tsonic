@@ -228,3 +228,24 @@ export function main(): void { if (answer() !== 42) throw new Error("provider");
     assert.ok(!JSON.stringify(manifest.packages).includes(cwd));
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("a provider function and a local function can share a dispatch table", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp function value "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { width } from "./render";
+function second(value: string): uint32 { return 9; }
+function through(fn: (value: string) => uint32): uint32 { return fn("abc"); }
+export function main(): void {
+    const f = width;
+    if (f("ab") !== 2 || through(width) !== 3 || through(second) !== 9) throw new Error("dispatch");
+}
+`);
+    writeFileSync(join(cwd, "src/render.ts"), "export declare function width(value: string): uint32;");
+    writeFileSync(join(cwd, "src/render.rules.json"), JSON.stringify({
+        width: { thread: "any", requires: "nothing", fails: false, inputs: [{ keeps: false, escapes: "no" }] }
+    }));
+    writeFileSync(join(cwd, "src/render.cs"), "public static class render { public static uint width(string value) => (uint)value.Length; }");
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

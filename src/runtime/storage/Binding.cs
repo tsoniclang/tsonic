@@ -5,7 +5,9 @@ namespace Tsonic.Generated;
 // A borrow of this descriptor never owns the referenced storage.
 internal unsafe struct Binding : PendingAction
 {
-    internal readonly uint Target;
+    internal const ulong NativeTag = 1UL << 32;
+    internal readonly ulong Key;
+    internal readonly uint Target => (uint)Key;
     internal uint Length;
     internal readonly nint Start => (nint)payload;
     private void* payload;
@@ -16,7 +18,9 @@ internal unsafe struct Binding : PendingAction
     private delegate* managed<ref Pending, void> finish;
     private bool allocated;
 
-    internal Binding(uint target) { Target = target; }
+    internal Binding(uint target) { Key = target; }
+    private Binding(ulong key) { Key = key; }
+    internal static Binding Native(uint external) => new(NativeTag | external);
     internal readonly ref T Data<T>() where T : unmanaged => ref *(T*)payload;
 
     internal static Binding Borrow<T>(uint delivery, in T value) where T : unmanaged =>

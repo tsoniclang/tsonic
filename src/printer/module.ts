@@ -101,10 +101,15 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
     const name = slot === null ? `D${row.id}` : `I${row.id}_${slot}`;
     lines.add(`    private static ${output} ${name}(${parameters.join(", ")})`);
     lines.add("    {");
-    const single = row.targets.count === 1;
+    const single = row.targets.count + row.adapters.count === 1;
     if (!single) {
-        lines.add("        switch (target.Target)");
+        lines.add("        switch (target.Key)");
         lines.add("        {");
+    }
+    for (const id of row.adapters) {
+        const call = `N${id}(${args.join(", ")});`;
+        const action = output === "void" ? call + " return;" : "return " + call;
+        lines.add(single ? `        ${action}` : `            case Binding.NativeTag | ${id}U: ${action}`);
     }
     for (let i: uint32 = 0; i < row.targets.count; i += 1) {
         const method = row.targets[i];

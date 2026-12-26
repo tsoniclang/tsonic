@@ -2,7 +2,7 @@ import type { Literal } from "../tree/expression.js";
 
 export function numberText(value: Literal): string {
     const name = value.type.keyword;
-    if (name === "Binding") return `new Binding(${value.low}U)`;
+    if (name === "Binding") return value.high === 0 ? `new Binding(${value.low}U)` : `Binding.Native(${value.low}U)`;
     if (name === "global::System.Half") return `global::System.BitConverter.UInt16BitsToHalf(${value.low})`;
     if (name === "BFloat") return `new BFloat(${value.low})`;
     if (name === "bool") return value.low === 0 ? "false" : "true";

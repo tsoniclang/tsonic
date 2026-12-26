@@ -9,9 +9,15 @@ emit/module orders declarations. emit/body and emit/routine construct methods. e
 
 | Folder | Units |
 | --- | --- |
-| src/runtime/text/ | Pattern.cs holds immutable data. PatternCreate.cs builds instructions. PatternMatches.cs splits and replaces, PatternRewrite.cs calls a borrowed function and PatternIterator.cs advances lazy searches. PatternSearch.cs chooses starts, PatternSteps.cs handles captures, execution and repetition, PatternSets.cs indexes PatternData.cs. |
+| src/runtime/patterns/ | Pattern.cs holds immutable data. PatternCreate.cs builds instructions. PatternMatches.cs splits and replaces, PatternRewrite.cs calls a borrowed function and PatternIterator.cs advances lazy searches. PatternSearch.cs chooses starts, PatternSteps.cs handles captures, execution and repetition, PatternSets.cs indexes PatternData.cs. |
 
 ## 2. Method boundary
+
+A function value carries a body or external key. Use bit 32 of the
+descriptor key for the external domain so every 32-bit position remains
+available. Native constants have no environment. Known calls go directly
+to the selected adapter. A mixed call dispatches by the full key among
+reached bodies and adapters of the closed function type.
 
 Write one ordinary static method per reached instance. Use explicit
 receiver first for a method, then the already ordered parameters. Use the

@@ -4,7 +4,7 @@ import type { BodyRows } from "@core/bodies/body";
 import type { Call, ValueTarget } from "@core/operations/call";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import { BodyList } from "@program/rows/body-list";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { storage } from "../../layout/shape.js";
 import { Invoke, Reference } from "../../tree/expression.js";
@@ -15,7 +15,7 @@ import { mode } from "../slots/variable.js";
 export function valueCall(program: Program, rows: BodyRows, operation: Call, target: ValueTarget): Assign | null {
     const callee = target.callee;
     const known = target.known;
-    if (known !== null && !is<Id<InstanceKey>>(known) && !is<Id<ClosureKey>>(known)) return null;
+    if (known !== null && !is<Id<InstanceKey>>(known) && !is<Id<ClosureKey>>(known) && !is<Id<ExternalKey>>(known)) return null;
     const source = is<Id<Constant>>(callee) ? program.rows.constants.at(callee) : null;
     if (source !== null && !is<CallableConstant>(source)) return null;
     const type = is<Id<Constant>>(callee) ? (is<CallableConstant>(source) ? source.type : null) : rows.slots.at(callee).type;
@@ -24,6 +24,7 @@ export function valueCall(program: Program, rows: BodyRows, operation: Call, tar
     const method = is<Id<ClosureKey>>(known) ? bodies.closure(known) : known === null ? type.position : known.position;
     let invoke = new Invoke(method);
     invoke.direct = known !== null;
+    invoke.native = is<Id<ExternalKey>>(known);
     if (known === null || (is<Id<ClosureKey>>(known) && program.rows.closures.at(known).code.body.captures.count !== 0)) {
         const value = whole(program, callee);
         if (value === null) return null;

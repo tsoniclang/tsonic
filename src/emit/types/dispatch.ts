@@ -48,14 +48,17 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
             if (done.has(key)) continue;
             done.add(key);
             let row = slot === null ? signature(program, layout, targetType) : delivery(program, layout, choices, targetType, slot);
-            if (row === null || (slot === null && !choices.functions.has(targetType))) {
+            if (row === null || (slot === null && !choices.functions.has(targetType) && !choices.suppliers.has(targetType))) {
                 const count = program.rows.instances.count();
                 const at = method.method < count ? program.rows.instances.at(new Id<InstanceKey>(method.method)).origin :
                     program.rows.closures.at(new Id<ClosureKey>(method.method - count)).origin;
                 return unsupported("CSHARP", slot === null ? "function value alternatives" : "interface delivery", siteOf(program, at));
             }
             const bodies = new BodyList(program);
-            if (slot === null) for (const target of choices.functions[targetType]) {
+            if (slot === null && choices.suppliers.has(targetType)) {
+                for (const id of choices.suppliers[targetType]) row.adapters.add(id);
+            }
+            if (slot === null && choices.functions.has(targetType)) for (const target of choices.functions[targetType]) {
                 if (bodies.code(program, target).body.captures.count !== 0) row.environments.add(target);
                 row.targets.add(target);
             }

@@ -22,6 +22,7 @@ export class Dispatch {
     readonly result: Type;
     inputs: Variable[];
     targets: uint32[];
+    adapters: uint32[];
     environments: Set<uint32>;
 
     constructor(id: uint32, result: Type) {
@@ -31,6 +32,7 @@ export class Dispatch {
         this.result = result;
         this.inputs = [];
         this.targets = [];
+        this.adapters = [];
         this.environments = new Set<uint32>();
     }
 }

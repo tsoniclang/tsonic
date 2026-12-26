@@ -127,7 +127,7 @@ export function constantOperand(program: Program, id: ConstantId): Operand | nul
     const row = program.rows.constants.at(id);
     if (is<CallableConstant>(row)) {
         const target = row.target;
-        return is<Id<InstanceKey>>(target) ? new Literal(new Type("Binding"), 0, target.position) : null;
+        return new Literal(new Type("Binding"), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
     }
     if (is<PatternConstant>(row)) {
         const flags = row.value.flags;

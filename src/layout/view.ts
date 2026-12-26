@@ -11,17 +11,25 @@ import type { CallSignature } from "@core/storage/signature";
 // Identity numbers come directly from the shared body and delivery tables.
 export class Alternatives {
     functions: Map<uint32, Set<uint32>>;
+    suppliers: Map<uint32, Set<uint32>>;
     deliveries: Map<uint32, Set<uint32>>;
 
     constructor(program: Program, reach: Reach) {
         this.functions = new Map<uint32, Set<uint32>>();
+        this.suppliers = new Map<uint32, Set<uint32>>();
+        let native = new Set<uint32>();
+        for (let n: uint32 = 0; n < reach.externals.count(); n += 1) native.add(reach.externals.at(n).position);
         this.deliveries = new Map<uint32, Set<uint32>>();
         for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
             const item = program.rows.constants.at(new Id<Constant>(i));
             if (!is<CallableConstant>(item)) continue;
             const target = item.target;
-            if (!is<Id<InstanceKey>>(target) || reach.instances.at(target.position) === 0) continue;
-            this.add(item.type.position, target.position);
+            if (is<Id<InstanceKey>>(target)) {
+                if (reach.instances.at(target.position) !== 0) this.add(item.type.position, target.position);
+            } else if (native.has(target.position)) {
+                if (!this.suppliers.has(item.type.position)) this.suppliers.set(item.type.position, new Set<uint32>());
+                this.suppliers[item.type.position].add(target.position);
+            }
         }
         const bodies = new BodyList(program);
         for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
