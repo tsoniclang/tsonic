@@ -142,7 +142,9 @@ function conversions(link: Link, closed: mut<Link>): string {
                 }
                 form = "ref-string";
             }
-            if (spelling === "mut<" + parameter + ">" || spelling === "Slice<" + parameter + ">" ||
+            if ((form === "&" && spelling.startsWith(parameter + "[")) ||
+                (form === "&mut" && spelling.startsWith("mut<" + parameter + "[")) ||
+                spelling === "mut<" + parameter + ">" || spelling === "Slice<" + parameter + ">" ||
                 spelling === "mut<Slice<" + parameter + ">>") { return "a loan would point into converted string storage"; }
         }
         if (form.contains("param(")) { return "unbound native conversion parameter"; }
@@ -178,9 +180,10 @@ export function closeLink(link: Link, actuals: string[]): Match {
     const result = instantiate(link.result, closed, link.names, true);
     closed.result = result;
     if (result === "string" && link.result !== result) { closed.conversions[link.inputs.count] = "string"; }
-    for (let i: uint32 = 0; i < link.bounds.count; i += 1) {
-        const bound = instantiate(link.bounds[i], closed, link.names, true);
-        closed.bounds[i] = bound;
+    closed.bounds = [];
+    for (const constraint of link.bounds) {
+        const bound = instantiate(constraint, closed, link.names, true);
+        if (!link.proven.has(bound)) closed.bounds.add(bound);
     }
     return new Match(move(closed), "");
 }

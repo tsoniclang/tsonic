@@ -93,6 +93,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
     const args = inputs(item, forms, j.get(sig, "inputs"), result.origin);
     if (!item.reason.isEmpty) { return; }
     item.link.conversions.add(result.conversion);
+    for (const fact of forms.bounds.proven) item.link.proven.add(fact);
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     for (let i: uint32 = 0; i < forms.bounds.names.count; i += 1) {
         item.link.parameters.add(forms.bounds.names[i]);

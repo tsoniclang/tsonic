@@ -1,7 +1,7 @@
 import { Document } from "./document";
 import { Homes } from "./homes";
 import { Json } from "./json";
-import { argumentsOf, nativePath, spelling } from "./signatures";
+import { argumentsOf, nativePath, runtime, scalar, spelling } from "./signatures";
 
 export function family(doc: Document, path: uint32): string {
     const name = nativePath(doc, path);
@@ -49,7 +49,30 @@ export function defaults(doc: Document, generics: uint32): Set<string> {
     return move(names);
 }
 
+// Evidence belongs to this rustdoc graph. Never infer implementations
+// from the spelling of a trait or the source of a macro.
+function implementations(doc: Document, path: uint32, facts: mut<Set<string>>): void {
+    const j: borrow<Json> = doc.json;
+    const target = j.field(path, "id");
+    const item = doc.inner(doc.item(target));
+    if (j.key(item) !== "trait" || j.first(j.get(path, "args")) !== 0) return;
+    const full = nativePath(doc, path);
+    for (const id of j.children(j.get(item, "implementations"))) {
+        const row = doc.inner(doc.item(j.text(id)));
+        if (j.field(row, "is_negative") === "true" || j.kind(j.get(row, "blanket_impl")) !== "null") continue;
+        const generics = j.get(row, "generics");
+        if (j.first(j.get(generics, "params")) !== 0 || j.first(j.get(generics, "where_predicates")) !== 0) continue;
+        const trait = j.get(row, "trait");
+        if (j.field(trait, "id") !== target || j.first(j.get(trait, "args")) !== 0) continue;
+        const type = j.get(row, "for");
+        const primitive = scalar(j.field(type, "primitive"));
+        const name = primitive.isEmpty ? runtime(nativePath(doc, j.get(type, "resolved_path"))) : primitive;
+        if (!name.isEmpty) facts.add(name + ":" + full);
+    }
+}
+
 export class Bounds {
+    proven: Set<string>;
     declaration: string;
     keys: Map<string, string>;
     paths: Map<string, uint32>;
@@ -70,6 +93,7 @@ export class Bounds {
         this.names = [];
         this.extents = new Set<string>();
         this.native = [];
+        this.proven = new Set<string>();
         const j: borrow<Json> = doc.json;
         this.lifetimes = new Set<string>();
         if (owner) {
@@ -167,7 +191,7 @@ export class Bounds {
             else if (full !== "core::marker::Sized") {
                 const local = homes.names.get(doc.item(j.field(path, "id"))) ?? "";
                 if (local.isEmpty || argumentsOf(j, path).count !== 0) { this.error = "no form for " + full; }
-                else { types.add(spelling(local)); }
+                else { types.add(spelling(local)); implementations(doc, path, this.proven); }
             }
         }
         if (this.paths.has(name) || this.keys.has(name)) { return ""; }

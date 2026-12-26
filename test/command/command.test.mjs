@@ -200,3 +200,27 @@ function nativeFiles(write) {
     write("src/render.rs", "pub fn render(n:i32)->i32 {crate::app_shared_native::shared(n)}");
     write("src/shared.rs", "pub fn shared(n:i32)->i32 {n/2}");
 }
+
+test("a macro implementation discharges the bound only for its closed scalar", async () => {
+    const app = mkdtempSync(join(tmpdir(), "rust trait "));
+    const write = project(app);
+    write("src/lane.ts", "export declare function width<T extends int32 | int64>(): uint32;");
+    const width = { types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
+    write("src/lane.rules.json", JSON.stringify({ width }));
+    write("src/lane.rs", `
+        pub trait Width {}
+        macro_rules! accept { ($ty:ty) => { impl Width for $ty {} }; }
+        accept!(i32);
+        pub fn width<T: Width>() -> u32 { std::mem::size_of::<T>() as u32 }
+    `);
+    const cli = await executable();
+    function build(type) {
+        write("src/main.ts", 'import { width } from "./lane"; export function main(): void { const n = width<' + type + '>(); }');
+        return spawnSync(process.execPath, [cli, "build"], { cwd: app, encoding: "utf8" });
+    }
+    const accepted = build("int32");
+    assert.equal(accepted.status, 0, accepted.stderr);
+    const missing = build("int64");
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /RUST_LINK.*requires .*Width/);
+});

@@ -168,6 +168,9 @@ export class Forms {
             child.copy = true;
             return move(child);
         }
+        // A fixed array can be lent directly when its closed element needs no conversion.
+        // The link rejects a String substitution before the borrow is emitted.
+        if (input && slice === 0 && child.conversion.startsWith("array(param(")) child.conversion = "direct";
         if (child.conversion !== "direct") {
             if (!write && slice === 0 && child.conversion === "string") {
                 return new Form("string", input ? "ref-string" : "copy-string");
