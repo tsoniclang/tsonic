@@ -69,3 +69,15 @@ test("public projections are emitted even when the client calls only their wrapp
     assert.equal(answers.length, rows.length);
     rows.forEach((row, i) => assert.deepEqual(compareCalls(row.calls, answers[i]), [], row.name));
 });
+
+test("a reached kernel is refused before CLR signatures or suppliers", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const { content } = (await readCases()).find(row => row.name === "modules/kernels/calls:two-arrows");
+    const { program, differences } = found(compiler(api, emit), content);
+    assert.deepEqual(differences, []);
+    for (const internal of [false, true]) {
+        const { diagnostic } = selected(program,[0],internal);
+        assert.equal(diagnostic.code, "CSHARP_LINK");
+        assert.equal(diagnostic.message,"C# does not support GPU kernel launches. Use Mojo for GPU execution.");
+    }
+});
