@@ -397,3 +397,10 @@ Cargo rejects explicit feature flags on a package outside the workspace.
 Use the resolved dependency selection there. For a workspace member
 pass the selected features explicitly with defaults disabled. The
 selected feature list belongs to the cache identity in either case.
+
+A field accessor uses the Rust field name as its native path. Distinguish
+the setter by its item id. The receiver is a mutable loan for a write.
+Borrow only a directly represented field. A converted field needs a
+fresh value on read. Preserve each lifetime parameter of a foreign
+owner as a private loan. Return an owner carrying a loan only where
+the corresponding origin can be named.

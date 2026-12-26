@@ -19,9 +19,11 @@ export class Homes {
     entries: Home[];
     names: Map<uint32, string>;
     modules: Set<string>;
+    paths: Map<uint32, string>;
 
     constructor(doc: Document, alias: string) {
         this.entries = [];
+        this.paths = new Map<uint32, string>();
         this.names = new Map<uint32, string>();
         this.modules = new Set<string>();
         this.modules.add(alias);
@@ -67,7 +69,10 @@ export class Homes {
                 }
             }
             if (name.isEmpty) { continue; }
-            if (!this.names.has(item)) { this.names.set(item, name); }
+            if (item !== 0 && !this.names.has(item)) {
+                this.names.set(item, name);
+                this.paths.set(item, module + "::" + name);
+            }
             this.entries.add(new Home(item, module, name));
         }
     }

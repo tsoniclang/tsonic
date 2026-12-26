@@ -15,7 +15,7 @@ export class Fact {
 }
 
 export class Link {
-    readonly path: string;
+    path: string;
     conversions: string[];
     bounds: string[];
     inputs: string[];

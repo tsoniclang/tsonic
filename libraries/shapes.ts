@@ -1,5 +1,5 @@
 import { Document } from "./document";
-import { Forms, wrapperName } from "./forms";
+import { Forms, Form, inputText, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
 import { Fact, Item, Library } from "./links";
@@ -22,7 +22,7 @@ function implementsTrait(doc: Document, row: uint32, trait: string): string {
     return "no";
 }
 
-function methods(doc: Document, inner: uint32): uint32[] {
+function methods(doc: Document, homes: Homes, inner: uint32, traits: mut<Map<uint32, string>>): uint32[] {
     const j: borrow<Json> = doc.json;
     let rows: uint32[] = [];
     for (const id of j.children(j.get(inner, "impls"))) {
@@ -35,6 +35,11 @@ function methods(doc: Document, inner: uint32): uint32[] {
             const row = doc.item(j.text(ref));
             if (j.key(doc.inner(row)) !== "function") { continue; }
             if (inherent && j.field(row, "visibility") !== "public") { continue; }
+            if (!inherent) {
+                const target = doc.item(j.field(trait, "id"));
+                const path = target === 0 ? nativePath(doc, trait) : homes.paths.get(target) ?? "";
+                traits.set(row, path);
+            }
             rows.add(row);
         }
     }
@@ -43,7 +48,8 @@ function methods(doc: Document, inner: uint32): uint32[] {
 
 function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, type: string): void {
     const j: borrow<Json> = doc.json;
-    const list = methods(doc, doc.inner(owner.item));
+    let traits = new Map<uint32, string>();
+    const list = methods(doc, homes, doc.inner(owner.item), traits);
     let seen = new Set<string>();
     let repeated = new Set<string>();
     for (const row of list) {
@@ -58,6 +64,11 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
         else {
             const forms = new Forms(doc, homes, doc.inner(row), type);
             overload(member, forms, row);
+            const trait = traits.get(row);
+            if (trait !== null) {
+                if (trait.isEmpty) { member.reason = "the implementing trait is private"; }
+                else { member.link.path = "<" + owner.path + " as " + trait + ">::" + name; }
+            }
         }
         lib.add(move(member));
     }
@@ -78,18 +89,43 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         if (!form.error.isEmpty) { field.reason = form.error; }
         else if (copy) { field.text = field.name + ": " + form.text + ";"; }
         else {
-            field.text = field.name + "(): " + (form.copy ? form.text : "borrow<" + form.text + ", this>") + ";";
+            const copied = form.copy || form.conversion === "string";
+            field.link.result = copied ? form.text : "borrow<" + form.text + ", this>";
+            field.text = field.name + "(): " + field.link.result + ";";
             field.link.receiver = true;
             field.link.inputs.add(type);
             field.link.names.add("this");
-            field.link.result = form.text;
             field.link.conversions.add("&");
-            field.link.conversions.add(form.copy ? "field-copy" : "field-ref");
+            field.link.conversions.add(copied ? "field-copy(" + form.conversion + ")" : "field-ref");
             field.operation(false);
-            field.facts.add(new Fact("receiver", 0, "escapes", form.copy ? "no" : "result", ""));
+            field.facts.add(new Fact("receiver", 0, "escapes", copied ? "no" : "result", ""));
         }
+        const writable = !copy && field.reason.isEmpty;
         lib.add(move(field));
+        if (writable) { setter(lib, home, type, name, form); }
     }
+}
+
+function setter(lib: mut<Library>, home: Home, type: string, name: string, form: Form): void {
+    const path = home.path + "::" + name;
+    let item = new Item(lib.instance, spelling(name), path + "#write", lib.instance + "::" + home.path);
+    const input = inputText(form);
+    item.text = item.name + "(this: mut<" + type + ">, value: " + input + "): void;";
+    item.link.path = path;
+    item.link.receiver = true;
+    item.link.names.add("this");
+    item.link.names.add("value");
+    item.link.inputs.add("mut<" + type + ">");
+    item.link.inputs.add(input);
+    item.link.result = "void";
+    item.link.conversions.add("&mut");
+    item.link.conversions.add(form.conversion);
+    item.link.conversions.add("field-write");
+    item.operation(false);
+    item.facts.add(new Fact("receiver", 0, "escapes", "no", ""));
+    item.facts.add(new Fact("receiver", 0, "writes", "contents", "none"));
+    if (input.startsWith("owned<")) { item.facts.add(new Fact("input", 0, "keeps", "yes", "")); }
+    lib.add(move(item));
 }
 
 function variants(lib: mut<Library>, doc: Document, home: Home, type: string): void {
@@ -133,7 +169,16 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
         hidden.text = "private " + field + ": " + parameter + "[];";
         lib.add(move(hidden));
     }
-    if (doc.json.key(inner) === "enum") { variants(lib, doc, home, type); }
+    let index: uint32 = 0;
+    for (const param of doc.json.children(doc.json.get(doc.json.get(inner, "generics"), "params"))) {
+        if (doc.json.get(doc.json.get(param, "kind"), "lifetime") === 0) { continue; }
+        const field = `_loan_${index}`;
+        let loan = new Item(lib.instance, field, home.path + "::" + field, lib.instance + "::" + home.path);
+        loan.text = "private " + field + ": borrow<uint8>;";
+        lib.add(move(loan));
+        index += 1;
+    }
+    if (doc.json.key(inner) === "enum") { if (!opaque(doc, home.item)) { variants(lib, doc, home, type); } }
     else { fields(lib, forms, home, type, copy); }
     members(lib, doc, homes, home, type);
 }
@@ -208,16 +253,22 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
     lib.add(move(item));
 }
 
+function opaque(doc: Document, item: uint32): boolean {
+    const j: borrow<Json> = doc.json;
+    if (j.field(doc.inner(item), "has_stripped_variants") === "true") { return true; }
+    for (const attr of j.children(j.get(item, "attrs"))) {
+        if (j.text(attr).contains("non_exhaustive") || j.get(attr, "non_exhaustive") !== 0) { return true; }
+    }
+    return false;
+}
+
 function union(lib: mut<Library>, doc: Document, homes: Homes, home: Home): boolean {
     const j: borrow<Json> = doc.json;
     const inner = doc.inner(home.item);
     const variants = j.children(j.get(inner, "variants"));
     const name = spelling(home.name);
     let payload = false;
-    if (j.field(inner, "has_stripped_variants") === "true") { return false; }
-    for (const attr of j.children(j.get(home.item, "attrs"))) {
-        if (j.text(attr).contains("non_exhaustive") || j.get(attr, "non_exhaustive") !== 0) { return false; }
-    }
+    if (opaque(doc, home.item)) { return false; }
     for (const id of variants) {
         if (j.field(doc.inner(doc.item(j.text(id))), "kind") !== "plain") { payload = true; }
     }
