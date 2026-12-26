@@ -31,6 +31,7 @@ import { Suspension } from "./control/suspend.js";
 import { attrCname } from "@program/rows/attributes";
 import { marks, compatible } from "./attributes.js";
 import { Writer } from "./body.js";
+import { Uses } from "./frame/source.js";
 import { Frame } from "./frame/frame.js";
 
 class Source {
@@ -88,11 +89,12 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const direct = yields && !waits && bodyId < layout.bodies.instances && concrete(program, instance.code);
     let locals = new IdList<Parameter>();
     const suspension = new Suspension(layout, waits || yields ? bodyId : null, instance.code, program, cursors(program, layout, bodyId, instance.code, manual));
-    const frame = new Frame(tree.bindings.count(), plan, waits, yields, layout);
+    const uses = new Uses(layout.contents, instance.code, program, !waits && !yields);
+    const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const future = (waits && suspension.futures.at(i) !== 0) || suspension.cursors.at(i) !== 0;
-        const type = future && manual.at(i) === 0 ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
+        const type = (future && manual.at(i) === 0) || uses.inferred(i) ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
         if (type === null) return unsupported("RUST", "slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;

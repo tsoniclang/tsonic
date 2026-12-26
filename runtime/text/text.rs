@@ -139,11 +139,12 @@ pub fn join(parts: &[&str]) -> Text {
     result
 }
 
-pub fn separated(parts: &[Text], separator: &Text) -> Text {
+pub fn separated<T: std::borrow::Borrow<Text>>(parts: &[T], separator: &Text) -> Text {
     let Some((first, rest)) = parts.split_first() else { return Text::literal(""); };
+    let first = first.borrow();
     if rest.is_empty() { return first.clone(); }
     let len = rest.iter().try_fold(first.len(), |n, part| {
-        n.checked_add(separator.len())?.checked_add(part.len())
+        n.checked_add(separator.len())?.checked_add(part.borrow().len())
     }).unwrap_or_else(|| std::process::abort());
     let mut result = Text::allocate(len);
     // The inputs stay immutable and the allocation holds exactly the checked sum.
@@ -151,7 +152,7 @@ pub fn separated(parts: &[Text], separator: &Text) -> Text {
         result.append(first);
         for part in rest {
             result.append(separator);
-            result.append(part);
+            result.append(part.borrow());
         }
     }
     result

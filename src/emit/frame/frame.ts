@@ -1,3 +1,5 @@
+import type { BodyForm } from "@core/bodies/function";
+import type { Uses } from "./source.js";
 import type { ConstructionPlan } from "../../selection/constructors.js";
 import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
@@ -8,6 +10,7 @@ import type { Binding } from "../../tree/binding.js";
 
 // The routine reserves one consecutive run of bindings in slot order.
 export class Frame implements ImplicitlyCopyable {
+    readonly uses: borrow<Uses, uses>;
     readonly layout: borrow<Layout, layout>;
     readonly test: boolean;
     readonly waits: boolean;
@@ -17,11 +20,12 @@ export class Frame implements ImplicitlyCopyable {
     readonly fields: uint32;
     readonly object: SlotId | null;
 
-    constructor(first: uint32, plan: ConstructionPlan, waits: boolean, yields: boolean, layout: Layout) {
+    constructor(first: uint32, plan: ConstructionPlan, form: BodyForm, layout: Layout, uses: Uses) {
         this.layout = layout;
         this.test = layout.test;
-        this.yields = yields;
-        this.waits = waits;
+        this.uses = uses;
+        this.yields = form.yields;
+        this.waits = form.waits;
         this.first = first;
         this.object = plan.object;
         this.fields = plan.fields;

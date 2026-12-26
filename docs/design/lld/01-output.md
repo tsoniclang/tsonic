@@ -94,6 +94,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree (not written yet)
+          joined.ts             private lists of borrowed text for a join
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
           source.ts             the body that is translated, with the answers about its slots
@@ -283,6 +284,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       output/
         entry.test.mjs        restrictions on single-probe map updates
         generators.test.mjs   cursor placement, retry and close across an async advance
+        joined.test.mjs       limits on borrowed list storage
         lending.test.mjs      direct projection and explicit copy boundaries
         output.test.mjs
         source.mjs            shared source to Rust output helper

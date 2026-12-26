@@ -35,12 +35,12 @@ export class Ending {
 
     readonly flags: Flags;
     readonly native: Uint32Vector;
-    readonly uses: Uses;
+    readonly uses: borrow<Uses, frame>;
     readonly inputs: Uint32Vector;
 
     constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, outline: owned<Outline>) {
         this.frame = frame;
-        this.uses = new Uses(frame.layout.contents, code);
+        this.uses = frame.uses;
         this.inputs = releasedInputs(program, code, frame.layout.releasing);
         const kept = keptStorage(code, frame, tree);
         const lists = new Releases(code, frame.layout.releasing, kept);

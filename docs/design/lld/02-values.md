@@ -474,3 +474,13 @@ insertion. Match the verified optional test, both branch writes and
 the exact inputs. Never remove an explicit copy, release, flag change,
 fallible operation or observable evaluation. A vacant slot can change
 during growth or compaction. Probe again only in that case.
+
+### Private lists for joining text
+
+A synchronous routine may store references in a local list that starts
+empty and is used only for appending a read-only text parameter and
+joining. Verify every use and the sole initialization before choosing
+the local representation. The parameter lives through the join even
+when the append executes repeatedly. Keep the owned list for explicit
+copies, reassignment, escaping lists and all other sources. Both forms
+share checked length measurement and return owned text.

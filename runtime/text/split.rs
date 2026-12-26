@@ -34,7 +34,7 @@ mod tests {
         let parts = split(&value, &comma, "p").unwrap();
         assert_eq!(parts.len(), 4);
         assert_eq!(join(&parts, &comma), value);
-        assert_eq!(join(&[], &comma).as_str(), "");
+        assert_eq!(join(&[] as &[Text], &comma).as_str(), "");
         let mut single = join(&parts[1..2], &comma);
         single.extend("!");
         assert_eq!(parts[1].as_str(), "a");
