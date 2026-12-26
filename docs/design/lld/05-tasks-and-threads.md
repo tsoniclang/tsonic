@@ -337,7 +337,7 @@ If the loop fails while `main` waits, because of a handler or because nothing ca
 
 **A panic** ends the process at the call into the crate, by `abort`, after Rust has written its message. No hook is called ([part 6](06-libraries.md#7-links-and-calls)).
 
-**An exported async function** gives a future whose output is a `Result`. A program in Rust awaits it inside of `enter` with `wait::finish`, or in a task there. Polled on a thread without a loop, it gives the failure of section 5. If it is dropped before its end, it is closed, and an error of the close goes to `unhandled`, because `Drop` cannot give one.
+**An exported async function** gives a future whose output is a `Result`. A program in Rust awaits it using `start::finish(future)` on a fresh loop, or in a task on the active loop. Polled on a thread without a loop, it gives the failure of section 5. If it is dropped before its end, it is closed, and an error of the close goes to `unhandled`, because `Drop` cannot give one.
 
 ## 12. Tests
 

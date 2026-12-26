@@ -95,7 +95,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return refused(item);
             root.items.add(item);
-            appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, instance.code.facts.fails, instance.form.waits));
+            appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, instance.code.facts.fails || instance.form.waits || layout.starts.body(entry.instance.position), instance.form.waits));
         }
     }
     const start = main === null ? "lib.rs" : "main.rs";

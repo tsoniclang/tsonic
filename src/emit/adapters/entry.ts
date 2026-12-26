@@ -4,7 +4,8 @@ import type { Entry } from "@program/rows/boundary";
 import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
 import { type mut, type uint32 } from "@platform/core";
 import { pointer } from "../../layout/loan.js";
-import { Boundary, Export } from "../../tree/item.js";
+import { placeText } from "../frame/link.js";
+import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { moduleName } from "../../selection/modules.js";
@@ -24,19 +25,23 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const module = moduleName(instance.module);
     const name = functionName(entry.instance);
     const signature = instance.signature;
-    if (signature.content.owned() || !pointer(forms.program, signature.result, signature.content)) {
+    const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content);
+    const waits = instance.form.waits && !instance.form.yields;
+    const starts = waits || forms.layout.starts.body(entry.instance.position);
+    if (!loan && !starts) {
         return new Export(module, name, alias, null);
     }
     const site = siteOf(forms.program, instance.origin);
-    if (instance.form.waits || instance.form.yields) return unsupported("RUST", "suspending loan boundary", site);
-    const result = contentType(tree, forms, signature.result, signature.content, true);
+    if (loan && (instance.form.waits || instance.form.yields)) return unsupported("RUST", "suspending loan boundary", site);
+    const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
+    const result = contentType(tree, forms, id, signature.content, true);
     if (result === null) return unsupported("RUST", "public result type", site);
-    const output = tied(result);
+    const output = loan ? tied(result) : result;
     if (output === null) return unsupported("RUST", "public dynamic loan", site);
     let linked = zeros(signature.inputs.count);
     const origins = forms.program.types.binding(signature.origins);
-    if (origins.count() === 0) return unsupported("RUST", "public result without an input origin", site);
-    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+    if (loan && origins.count() === 0) return unsupported("RUST", "public result without an input origin", site);
+    for (let i: uint32 = 0; loan && i < origins.count(); i += 1) {
         const origin = origins.at(i);
         const parameter = origin.parameter;
         const offset: uint32 = signature.receiver ? 1 : 0;
@@ -54,6 +59,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         inputs.append(tree.types.add(exposed));
     }
     const run = tree.types.run(inputs);
-    const boundary = new Boundary(run, output, signature.content.mutable(), instance.code.facts.fails);
+    const gate = starts ? new Gate(placeText(forms.program, instance.origin), waits, loan) : null;
+    const boundary = new Boundary(run, output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
     return new Export(module, name, alias, boundary);
 }
