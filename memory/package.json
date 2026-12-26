@@ -2,7 +2,7 @@
     "name": "@tsonic/memory",
     "version": "0.3.0",
     "license": "MIT",
-    "description": "Create plain lists and fixed arrays to fill in Tsonic.",
+    "description": "Plain lists and fixed arrays to fill before use for Tsonic on JavaScript, Mojo, C# and Rust.",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/tsoniclang/libs.git",
@@ -10,6 +10,6 @@
     },
     "publishConfig": { "access": "public" },
     "type": "module",
-    "files": ["src", "tsonic.json", "pixi.toml"],
+    "files": ["src", "Cargo.toml", "tsonic.json", "pixi.toml", "memory.csproj"],
     "scripts": { "test": "node test/run.mjs" }
 }

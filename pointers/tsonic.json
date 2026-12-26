@@ -1,4 +1,4 @@
 {
     "name": "@tsonic/pointers",
-    "targets": ["mojo"]
+    "targets": ["mojo", "csharp", "rust"]
 }

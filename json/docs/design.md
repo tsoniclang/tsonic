@@ -1,23 +1,23 @@
 # Typed JSON
 
-The package owns JSON syntax and conversion. The frontend owns type descriptions,
-typed code generation and ownership checks under LLD 13, 20, 22 and 23.
-The same Tsonic source serves each supported target. The package manifest
-enables JavaScript and Mojo. The package has no runtime dependency on a platform
-parser. Reading a number through a platform floating-point value would lose
-some 64-bit integers. Building a dictionary first would hide duplicate keys.
+The package owns JSON syntax and conversion. The frontend owns type
+descriptions, typed code generation and ownership checks under LLD 13,
+20, 22 and 23. A shared parser preserves the spelling of numbers and
+rejects duplicate names before construction. Converting numbers through
+a platform floating-point value can lose 64-bit integers. Inserting
+members into a dictionary first can hide duplicate names.
 
 ## Package boundary
 
-Clients on both targets import the public functions from `@tsonic/json`.
-The same npm archive serves JavaScript and Mojo. It contains the Tsonic
-sources, `tsonic.json`, the package metadata, README and `pixi.toml`.
-The latter specifies the Mojo compiler version for the project's Pixi
-environment. Check the README example against that archive on both targets.
+One npm archive supplies `@tsonic/json` for JavaScript, Mojo, C# and Rust.
+It includes the sources and build inputs below, the README and the
+license. Check the README example against the archive on each target.
 
 | File | Responsibility |
 | --- | --- |
 | package.json | Installed package contents and test command |
+| json.csproj | C# provider project |
+| Cargo.toml | Rust crate and runtime dependency |
 | pixi.toml | Required Mojo compiler version |
 | tsonic.json | Package name, supported targets and private modules |
 | src/index.ts | The public functions below |
@@ -25,6 +25,9 @@ environment. Check the README example against that archive on both targets.
 | src/units.ts | Private text access at scalar boundaries |
 | src/units.mjs | Read UTF-16 and slice the original string |
 | src/units.mojo | Read UTF-8 and slice the original string |
+| src/units.cs | C# UTF-16 cursor and text extraction |
+| src/native.rs | Rust crate root |
+| src/units.rs | Rust UTF-8 cursor and text extraction |
 | src/units.rules.json | Text access and boundary conditions |
 | src/__init__.mojo | Native package marker |
 | src/generate.ts | Typed readers, union selection and typed writers |
@@ -54,12 +57,13 @@ and their companions.
 
 | Module folder | Owns | May import | Public files | Part | Tests |
 | --- | --- | --- | --- | --- | --- |
-| `src` | Typed JSON input and output | — | `index.ts` | Typed functions, reading and writing, unions and failures | `test/cases`, `test/cost`, `test/refused` |
+| `src` | Typed JSON input and output | — | `index.ts` | Typed functions, reading and writing, unions and failures | `test/cases`, `test/cost`, `test/native`, `test/refused` |
 
 | Test folder | Files |
 | --- | --- |
 | `test/cases` | `test/cases/basic.ts`, `test/cases/classes.ts`, `test/cases/cursor.ts`, `test/cases/collections.ts`, `test/cases/construct.ts`, `test/cases/depth.ts`, `test/cases/errors.ts`, `test/cases/nested-unions.ts`, `test/cases/numbers.ts`, `test/cases/objects.ts`, `test/cases/optional.ts`, `test/cases/paths.ts`, `test/cases/syntax.ts`, `test/cases/unions.ts` |
-| `test/cost` | `test/cost/json.ts`, `test/cost/json.mjs`, `test/cost/json.mojo` |
+| `test/cost` | `test/cost/json.ts`, `test/cost/json.mjs`, `test/cost/json.mojo`, `test/cost/json.cs`, `test/cost/json.rs` |
+| `test/native` | `test/native/Probe.cs`, `test/native/probe.rs` |
 | `test/refused` | `test/refused/finish.ts`, `test/refused/finish.txt`, `test/refused/hidden.ts`, `test/refused/hidden.txt`, `test/refused/incomplete.ts`, `test/refused/incomplete.txt`, `test/refused/internal.ts`, `test/refused/internal.txt`, `test/refused/private.ts`, `test/refused/private.txt`, `test/refused/set.ts`, `test/refused/set.txt` |
 
 A file has at most 600 lines, preferably 500. A folder has at most 20
@@ -142,34 +146,41 @@ When converting a record or class, first compare the expected name at
 the next child. On a mismatch search the object in the usual way. An
 omitted nullable field does not consume the next child.
 
-The scanner keeps the text and two numbers. The first counts platform
-units from the start. The other counts UTF-16 units for diagnostics.
-`unit(text, at)` returns an ASCII code directly, 128 for the end, or a
-base plus the number of platform units in one non-ASCII scalar. The base
-is 128 for one UTF-16 unit and 132 for two. In JavaScript a supplementary
-character therefore gives 134. In Mojo it gives 136. Only a verified
-high and low pair counts as two JavaScript units. A direct JavaScript
-caller must supply well-formed text. As a robustness check, scanning a
-truncated string ending with a raw high surrogate still stops at the
-actual end of that input. This does not change the validation of JSON
-escape sequences. Advance the cursor
-once per scalar, including on a malformed escape. The scanner is the only
-owner of the cursor. `part(text, from, to)` copies or borrows the original
-substring for a complete number or unescaped run. Only the returned
-string can outlive the call. `plainEnd(text, from)` advances over ASCII
-other than controls below 32, a quote or a backslash. It stops at the
-first other unit or the end, so both cursor counts increase by the same
-amount. The writer uses the same operation to check ordinary ASCII
-strings. The three operations that take offsets use scalar boundaries of the
-same immutable string, run on any thread, have no callbacks and cannot
-fail under those conditions. None of these operations parses a value. The
-native reads make parsing a runtime operation. Type-directed generation
-still takes place at compile time.
+The scanner tracks a native position for slicing and a UTF-16 offset
+for diagnostics. `unitCount` gives the native length. `unit` reports the
+following codes at a scalar boundary.
+
+| Input | JavaScript and C# (UTF-16) | Mojo and Rust (UTF-8) | UTF-16 advance |
+| --- | --- | --- | --- |
+| ASCII | 0–127 | 0–127 | 1 |
+| End of text | 128 | 128 | 0 |
+| U+0080 through U+07FF | 129 | 130 | 1 |
+| Other non-ASCII BMP scalar | 129 | 131 | 1 |
+| Supplementary scalar | 134 | 136 | 2 |
+
+Subtract 128 from a non-ASCII code for a one-unit UTF-16 advance,
+or 132 for a two-unit advance, to get the native width. Only a
+high surrogate followed by a low surrogate gets code 134. An isolated
+surrogate in a native UTF-16 input gets 129. Direct JavaScript callers
+must supply well-formed text. The truncation test checks that even a
+trailing high surrogate cannot advance past the end. The scanner still
+rejects unpaired JSON surrogate escapes.
+
+`plainEnd` skips ASCII 32 through 127 inclusive except for quotes and
+backslashes. The two positions advance equally across that run. The
+writer uses the same check. `part` returns the original range for a
+number or an unescaped run. C# borrows a read-only span and Rust borrows
+a string slice. Only `part` materializes a string on those targets.
+No provider retains the borrowed input. All four operations may run
+on any thread without callbacks. The three that take offsets require
+scalar boundaries in the same immutable text. Under those conditions
+they cannot fail. Parsing runs at runtime and type-directed generation
+takes place at compile time.
 
 Both directions admit at most 1,000 nested containers, counting each
 object and array, including the outermost. Before entering another,
-report "nested more than 1000 deep" at its path. This keeps recursively
-generated code within the stacks of both targets. The scanner counts open
+report "nested more than 1000 deep" at its path. This bounds the stack
+depth of recursively generated code. The scanner counts open
 containers even inside ignored fields. The writer uses the length of its
 path when starting a container. A scalar at depth 1,000 is valid.
 The same check covers a map encoded as an array of pairs.
@@ -252,16 +263,15 @@ input in an error.
 
 ## Public calls
 
-The complete test run inspects the checked calls in successful installed
-clients using the shared JavaScript target reader. The default run uses
+The installed-client runner inspects resolved calls using the shared
+JavaScript target reader. The default run uses
 JavaScript. Setting `TSONIC_DRIVER` selects the Mojo installed client driver
 and runs both an optimized build and one with the
 [host memory check](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#memory-checks).
-Each
-run uses a fresh folder and checks all results, status codes and resolved
+Each run uses a fresh folder and checks all results, status codes and resolved
 public calls independently. Successful programs have empty output. A
-refusal requires build exit status 1 and the same diagnostic on both
-targets. Each public function in
+refusal requires build exit status 1 and the same diagnostic on JavaScript
+and Mojo. Each public function in
 `src/index.ts` has its own declaration location. The two writer overloads
 must both be called. Missing calls fail the run. The tests in `test/refused`
 exercise diagnostics and never count towards this check. Set `TSONIC_USES`
@@ -297,9 +307,11 @@ measurements separate from declaration coverage and ordinary tests.
 
 Time class parsing, class writing, list parsing and list writing
 separately. Construct the input before the timed loop. The same Tsonic
-client runs with both targets. Compare JavaScript to JSON.parse with
+client runs on all four targets. Compare JavaScript to JSON.parse with
 checked fields and a constructor and JSON.stringify. Compare Mojo to
 direct json-c calls converting to and from the same typed fields.
+The C# control uses System.Text.Json with its generated serialization
+context. The Rust control uses serde and serde_json.
 Exercise the same well-formed documents and verify all decoded fields
 and exact serialized text. A successful comparison covers this input
 shape only. Duplicate rejection and number spelling remain independent
@@ -344,7 +356,21 @@ column gives the range of peak resident sizes for the entire process.
 | Node JSON.parse and JSON.stringify | 380.2 | 120.0 | 372252–373528 |
 | Handwritten Mojo | 73.3 | 86.5 | 211600–211880 |
 
-These figures cover the `Position` implementation on both targets. The byte-offset experiment
+These figures cover the `Position` implementation on JavaScript and Mojo. The byte-offset experiment
 kept the UTF-8 bytes of the whole input and decoded numbers and unescaped
 strings when requested by the typed reader. Both versions used the same
 writer.
+
+## Native cursor tests
+
+`test/native/probe.rs` checks UTF-8 byte positions, UTF-16 counts,
+substring boundaries and the ASCII scan, including DEL. The C# probe
+in `test/native/Probe.cs` compares a 65,536-character run with a
+direct scan over a read-only span.
+
+Run the native probe from the package directory with
+`dotnet publish json.csproj -c Release -p:Probe=true -o .temp/probe`
+and execute `.temp/probe/json`. The normal build includes only the provider.
+The probe checks results and prints provider and direct C# ticks for
+15 alternating pairs after warmup. Divide the two minima. The limit is 1.10.
+This measures the native entry, excluding compiler adapters.
