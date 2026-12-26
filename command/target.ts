@@ -14,7 +14,7 @@ import { Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { Installed, Target } from "@command/target";
-import { local, metadata } from "./native";
+import { local, metadata, NativeFiles } from "./native";
 import { Refusal } from "@program/targets/refusal";
 import { selectProgram } from "../src/selection/modules";
 import { createOptions } from "../src/index";
@@ -77,22 +77,23 @@ export class CSharp implements Target {
             return;
         }
         metadata(this.references.modules, options.names);
-        if (!local(program, selection, plan, options.names, output)) return;
+        const files = new NativeFiles(plan, selection);
+        if (!local(program, files, this.references.providers, options.names, output)) return;
         const emission = emitProject(program, options, selection);
         const refused = emission.diagnostic;
         if (refused !== null) report(refused, output);
         const project: borrow<CSharpProject | null> = emission.project;
-        if (project !== null) write(project, output);
+        if (project !== null) write(project, this.references, output);
     }
 
     setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }
     handbook(): string { return "csharp"; }
 }
 
-function write(project: CSharpProject, output: mut<Output>): void {
+function write(project: CSharpProject, refs: References, output: mut<Output>): void {
     for (const file of project.files) output.text(file.path, file.text);
     for (const name of project.runtime) output.copy("runtime/" + name, join(runtime(), name));
-    output.text("manifest.json", manifestText(project, identity()));
+    output.text("manifest.json", manifestText(project, refs, identity()));
     output.next(buildLine());
 }
 

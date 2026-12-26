@@ -1,13 +1,24 @@
+import type { References } from "./describe";
+import { content } from "../libraries/packages/digest";
 import { listed, quoted } from "@command/output/json";
 import type { CSharpProject } from "../src/project/emission";
 
-export function manifestText(project: CSharpProject, program: string): string {
+export function manifestText(project: CSharpProject, refs: References, program: string): string {
     let paths: string[] = [];
     for (const file of project.files) paths.add(quoted(file.path));
     for (const name of project.runtime) paths.add(quoted("runtime/" + name));
     let entries: string[] = [];
     for (const row of project.exports) {
         entries.add(`{"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.name)},"waits":${row.waits},"fails":${row.fails}}`);
+    }
+    let packages: string[] = [];
+    for (const item of refs.providers.identities) {
+        packages.add(`{"id":${quoted(item.key)},"digest":${quoted(item.value)}}`);
+    }
+    for (const module of refs.modules) {
+        const id = module.instance + "/" + module.module;
+        const digest = content(module.content.toBytes());
+        packages.add(`{"id":${quoted(id)},"digest":${quoted(digest)}}`);
     }
     const host = project.host;
     return `{
@@ -19,7 +30,7 @@ export function manifestText(project: CSharpProject, program: string): string {
   "exports": ${listed(entries)},
   "framework": { "target": "net11.0" },
   "files": ${listed(paths)},
-  "packages": [],
+  "packages": ${listed(packages)},
   "kernels": []
 }
 `;

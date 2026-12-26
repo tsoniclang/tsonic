@@ -267,6 +267,7 @@ this list against the checkout in both directions.
         tree.ts
         type.ts
     command/
+      providers.ts
       native.ts
       manifest.ts
       build.ts

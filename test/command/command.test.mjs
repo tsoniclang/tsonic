@@ -1,6 +1,6 @@
 import { application } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -27,7 +27,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     assert.equal(existsSync(join(cwd, "tsconfig.csharp.json")), false);
     const source = join(cwd, "src/main.ts");
     writeFileSync(source, "export function main(): void {}");
-    assert.match(invoke(cwd, "check", 1), /dotnet new console/);
+    assert.match(invoke(cwd, "build", 1), /dotnet new console/);
     writeFileSync(join(cwd, "Example.csproj"), '<Project Sdk="Microsoft.NET.Sdk" />');
     const setup = invoke(cwd, "build", 1);
     for (const line of ["CSHARP_PROJECT", "AllowUnsafeBlocks", "runtime-async=on", "node_modules", "/handbook/csharp/build/"]) {
@@ -186,4 +186,36 @@ export function omitted(): boolean { return false; }
         assert.ok(source.includes("@" + row.method + "("));
     }
     execFileSync("dotnet", ["build", "Example.csproj"], { cwd, timeout: 30000 });
+});
+
+test("a native provider is linked by the restored project path and reports stable content ids", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp provider "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const lib = join(cwd, "node_modules/provider");
+    mkdirSync(join(lib, "src"), { recursive: true });
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
+    writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "provider", version: "1.0.0" }));
+    writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "sample:", targets: ["csharp"] }));
+    writeFileSync(join(lib, "provider.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
+        <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>`);
+    writeFileSync(join(lib, "src/probe.ts"), "export declare function answer(): int32;");
+    writeFileSync(join(lib, "src/probe.rules.json"), JSON.stringify({
+        answer: { thread: "any", requires: "nothing", fails: false, inputs: [] }
+    }));
+    writeFileSync(join(lib, "src/probe.cs"), "public static class probe { public static int answer() => 42; }");
+    writeFileSync(join(cwd, "src/main.ts"), `import { answer } from "sample:probe";
+export function main(): void { if (answer() !== 42) throw new Error("provider"); }`);
+    const restore = () => execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    restore();
+    assert.match(invoke(cwd, "build", 1), /dotnet add reference.*provider\.csproj/);
+    const project = join(cwd, "Example.csproj");
+    writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>",
+        '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>'));
+    restore();
+    invoke(cwd, "build", 0);
+    const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
+    assert.ok(manifest.packages.some(row => row.id === "provider@1.0.0/src/probe.cs" && row.digest.length === 64));
+    assert.ok(!JSON.stringify(manifest.packages).includes(cwd));
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });

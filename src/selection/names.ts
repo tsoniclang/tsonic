@@ -18,17 +18,9 @@ export class Supplier implements ImplicitlyCopyable {
 }
 
 export class OutputNames {
-    private files: Map<string, string>;
     suppliers: Supplier[];
     constructor() {
-        this.files = new Map<string, string>();
         this.suppliers = [];
-    }
-
-    reserve(this: mut<OutputNames>, owner: string, path: string): string | null {
-        const old = this.files.get(owner);
-        if (old === null) this.files.set(owner, path);
-        return old === null || old === path ? null : old;
     }
 }
 

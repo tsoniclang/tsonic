@@ -1,3 +1,4 @@
+import type { Providers } from "./providers";
 import { isFile } from "@command/package/sources";
 import type { Output } from "@command/output/output";
 import type { Plan } from "@command/project/plan";
@@ -29,7 +30,18 @@ export function metadata(modules: Library[], names: mut<OutputNames>): void {
     }
 }
 
-export function local(program: Program, selection: Selection, plan: Plan, names: mut<OutputNames>, output: mut<Output>): boolean {
+export class NativeFiles {
+    readonly plan: borrow<Plan, plan>;
+    readonly selection: borrow<Selection, selection>;
+    constructor(plan: Plan, selection: Selection) {
+        this.plan = plan;
+        this.selection = selection;
+    }
+}
+
+export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): boolean {
+    const selection: borrow<Selection> = files.selection;
+    const plan: borrow<Plan> = files.plan;
     let known = new Set<string>();
     for (let i: uint32 = 0; i < selection.reach.externals.count(); i += 1) {
         const row = program.rows.externals.at(selection.reach.externals.at(i));
@@ -41,16 +53,25 @@ export function local(program: Program, selection: Selection, plan: Plan, names:
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", `Missing native source ${path ?? module.name} for ${row.name}.`);
             return false;
         }
+        if (module.packageInstance !== "project") {
+            try { providers.use(plan.folder, path, output); }
+            catch (error) {
+                output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
+                return false;
+            }
+        }
         const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
-        const owner = className(stem);
-        const previous = names.reserve(module.packageInstance + "::" + owner, path);
-        if (previous !== null) {
-            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", `${previous} and ${path} both supply ${owner}.`);
+        let owner = "";
+        try {
+            const bound = providers.sources.bind("global", stem, path, row.name);
+            owner = bound.owner;
+        } catch (error) {
+            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
             return false;
         }
         const member = qualified(row.name);
         const target = "global::" + owner + "." + className(row.name);
-        names.suppliers.add(new Supplier(row.rules.id, target, path, null, member !== null && !row.name.contains(".") && module.packageInstance === "project"));
+        names.suppliers.add(new Supplier(row.rules.id, target, path, null, member !== null && !row.name.contains(".")));
         output.uses(path);
     }
     return true;

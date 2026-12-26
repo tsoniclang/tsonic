@@ -242,3 +242,12 @@ observes a value task once. An isolated probe transferred a delayed
 ValueTask result through the host. Assembly and generated client tests
 remain deferred. Native handles, generics, default arguments, callbacks,
 out records, instance members and custom provider lifetimes are still open.
+
+### Native providers in slice 8
+
+The command uses installed folders from the shared question, compares
+canonical project paths with restored assets and records content identities
+for the project and reached native files. The current SDK invocation
+requires globally unambiguous supplier names. Distinct provider projects
+with conflicting global class spellings still need separate aliases.
+The missing-reference and installed-client fixtures have not run.

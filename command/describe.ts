@@ -1,3 +1,5 @@
+import { Providers } from "./providers";
+import { realpathSync } from "node:fs";
 import { Answer } from "@command/project/answer";
 import { Question } from "@command/project/question";
 import { Library, Reader } from "../libraries/describe";
@@ -9,10 +11,12 @@ import { publish } from "./links";
 // the saturated question before publishing the first module.
 export class References {
     modules: Library[];
+    providers: Providers;
     assets: string;
-    constructor() { this.modules = []; this.assets = ""; }
+    constructor() { this.providers = new Providers(); this.modules = []; this.assets = ""; }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>): void {
+        for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
         if (question.uses.count === 0) return;
         const projects = projectsAt(question.folder);
         if (projects.count !== 1) {
@@ -23,6 +27,7 @@ export class References {
             const inputs = new Inputs("", projects[0], "net11.0");
             this.assets = inputs.manifest;
             this.read(inputs, question, answer);
+            this.providers.record(move(inputs));
         } catch (error) {
             answer.refuse(error.message.contains("Expected SDK") ? "CSHARP_VERSION" : "CSHARP_PROJECT", error.message);
         }
