@@ -9,7 +9,7 @@ export const targets = new Map([
 
 const platforms = [
     { os: "linux", cpu: "x64", libc: "glibc" },
-    { os: "darwin", cpu: "arm64", enabled: false },
+    { os: "darwin", cpu: "arm64" },
     { os: "linux", cpu: "arm64", libc: "glibc", enabled: false },
 ];
 export const hosts = platforms.filter(row => row.enabled !== false);

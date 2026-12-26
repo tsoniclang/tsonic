@@ -457,8 +457,9 @@ Each backend has a small manifest and an entry that starts the compiler. Its `op
 | Package suffix | `os` | `cpu` | `libc` |
 | --- | --- | --- | --- |
 | `linux-x64` | `["linux"]` | `["x64"]` | `["glibc"]` |
+| `darwin-arm64` | `["darwin"]` | `["arm64"]` | absent |
 
-This table is the sole list of supported hosts. Use the same rows to pack, to select the executable and to report supported hosts. The selector has inactive rows for macOS on Apple silicon and Linux ARM64 with glibc. Enable a row for packing and selection together after validation. npm applies the [package filters](https://docs.npmjs.com/cli/configuring-npm/package-json/) at installation. No install script fetches a compiler. The host identifies the machine running the compiler, independently of the type of output it writes.
+This table is the sole list of supported hosts. Use the same rows to pack, to select the executable and to report supported hosts. The selector keeps Linux ARM64 with glibc inactive until validated for both packing and selection. npm applies the [package filters](https://docs.npmjs.com/cli/configuring-npm/package-json/) at installation. No install script fetches a compiler. The host identifies the machine running the compiler, independently of the type of output it writes.
 
 ### Release archives
 
@@ -466,7 +467,12 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 native installations made by the Mojo backend, a directory with the
 four runtime libraries and the corresponding notices. Use a fresh
 directory under `.temp` each time. Require one exact version across all
-fourteen archives. A trial can start while one native compiler still builds
+fourteen archives per host. The launcher, both backend wrappers and the
+nine libraries are identical on both hosts. With the two native commands
+per host this gives sixteen distinct packages. Use `launcher/README.md`
+for `tsonic`, the six files in `launcher/readmes` for the backends and
+their native commands, and each library's own `README.md` for that library.
+A trial can start while one native compiler still builds
 by giving `-` for that installation. This trial includes the launcher,
 the available backend and binary, and all nine libraries. Each backend has
 its own Node and globals packages. Pack JSON, SIMD, GPU, memory and
@@ -494,8 +500,24 @@ names Modular Inc. and disclaims product affiliation and endorsement.
 The launcher, backend wrappers and Tsonic libraries stay MIT.
 
 Use the four shared libraries and both notices from the same installed
-`mojo-compiler` release used for the build. Set the Tsonic executable’s
-search path to `$ORIGIN/../lib`. Never change the library objects. Compare
+`mojo-compiler` release used for the build. Match the Pixi subdirectory
+to the host (`linux-64` or `osx-arm64`). On Linux the four files have
+the suffix `.so`. Set the executable's search path to `$ORIGIN/../lib`
+and inspect the resolved paths with `ldd`.
+
+For Darwin, compile each release command with `MACOSX_DEPLOYMENT_TARGET=11.0`
+and `--target-triple arm64-apple-macosx11.0`. Use the Apple M1 instruction
+set. This floor comes from Mojo 1.3.0 and its four runtime libraries.
+The launcher needs Node 26.13.1, whose own macOS minimum is 13.5.
+User builds receive no deployment flags from Tsonic. On Darwin
+`libAsyncRTRuntimeGlobals.so` retains its suffix. Use `.dylib` for
+`libKGENCompilerRTShared`, `libMSupportGlobals` and `libLLVMSupport`.
+Replace the executable's build-time search directory with
+`@executable_path/../lib`. Restore the executable's ad hoc signature
+after that change. Check the architecture, minimum system version,
+signature, search path and actual library locations reported by `dyld`.
+
+Never change the library objects. Compare
 their SHA-256 hashes and the notices with that package at packing time
 and after the clean installation. Reject unexpected files, including
 Modular sources, packaged Mojo modules or platform tools. Only Tsonic’s
@@ -530,7 +552,7 @@ The launcher reads settings only to select targets. The backends validate the ot
 | Version mismatch | Name the binary, installed and required versions, and ask for a fresh installation from the lock file. |
 | Failed to start | Name the executable and the operating system's error. Retain the old output. |
 
-Exercise the packed launcher with no backend, one backend and two. Check both settings forms, missing or duplicate targets, the order and arguments for each command, stopping on failure, and that a missing second backend leaves both outputs untouched. On each host install from the same lock file with scripts disabled. Verify the chosen files, a build and the first program. Repeat omitting optional dependencies and with a wrong binary version. Check an unsupported CPU and libc using the selector's inputs. A compiler on Linux must start without an unrelated Mojo development environment on the host.
+Exercise the packed launcher with no backend, one backend and two. Check both settings forms, missing or duplicate targets, the order and arguments for each command, stopping on failure, and that a missing second backend leaves both outputs untouched. On each host install from the same lock file with scripts disabled. Verify the chosen files, a build and the first program. Repeat omitting optional dependencies and with a wrong binary version. Check an unsupported CPU and libc using the selector's inputs. A compiler on either system must start without an unrelated Mojo development environment on the host.
 
 ### Version compatibility
 
