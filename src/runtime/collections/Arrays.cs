@@ -7,6 +7,13 @@ namespace Tsonic.Generated;
 // CLR array with managed identity uses its own provider type.
 internal static class Arrays
 {
+    internal readonly ref struct Input(ListBlock<byte, PlainItems<byte>> source)
+    {
+        private readonly ListBlock<byte, PlainItems<byte>> value = source;
+        public static implicit operator byte[](Input input) => Export(input.value);
+        public static implicit operator ReadOnlySpan<byte>(Input input) => input.value.Part().ReadOnlySpan();
+    }
+
     internal static T[][] Export<T>(Slice<ListBlock<T, PlainItems<T>>> source) where T : unmanaged
     {
         var parts = source.ReadOnlySpan();

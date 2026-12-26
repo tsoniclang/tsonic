@@ -271,7 +271,7 @@ export class Runtime {
             for (const input of row.inputs) {
                 if (input.conversion === "ManagedArrays") this.managedArrays = true;
                 if (input.conversion === "Exception") this.message = true;
-                if (input.conversion === "Arrays") this.arrays = true;
+                if (input.conversion === "Arrays" || input.conversion === "ByteInput") this.arrays = true;
                 if (input.conversion === "TextArrays") this.textArrays = true;
                 this.type(input.type);
                 this.type(input.scalar);

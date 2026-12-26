@@ -85,7 +85,7 @@ function receive(lines: mut<string[]>, call: DelegateCall): void {
     lines.add("        try {");
     for (const step of prepare) lines.add("            " + step);
     const invoke = `target.Function<${call.type}>()(${values.join(", ")})`;
-    const expression = returned(call.result, invoke, true);
+    const expression = returned(call.result, invoke);
     lines.add(`            ${output === "void" ? "" : "return "}${expression};`);
     lines.add("        } catch (global::System.Exception e) when (e is not (Fault or global::System.OutOfMemoryException)) {");
     lines.add("            throw new Fault(e.Message);");

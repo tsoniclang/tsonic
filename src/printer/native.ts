@@ -3,6 +3,8 @@ import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
     if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
+    if (input.conversion === "TextInput") return `new Text.Input(${name})`;
+    if (input.conversion === "ByteInput") return `new Arrays.Input(${name})`;
     if (input.conversion === "Exception") return `Text.Error(${name}.Copy())`;
     if (input.type.view && input.conversion === "Arrays") return `Arrays.Export(${name})`;
     if (input.conversion === "Enumerator") return `${name}.Publish()`;
@@ -28,7 +30,7 @@ export function converted(input: Transport, name: string): string {
     return `(${name}.Tag == 0 ? null : ${present})`;
 }
 
-export function returned(output: Transport, call: string, fails: boolean): string {
+export function returned(output: Transport, call: string): string {
     if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
     if (output.conversion === "TextLoan") return `a0.Borrow(${call})`;
     if (output.conversion === "DelegateRecord") return `new ${output.type.keyword} { f0 = Binding.Import(${call}.Item1) }`;
@@ -42,8 +44,8 @@ export function returned(output: Transport, call: string, fails: boolean): strin
         let value = new Transport(output.scalar, part, output.armIndex, "");
         value.conversion = output.conversion;
         value.extent = output.extent;
-        const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x", fails) + ", ";
-        return `${output.type.keyword}.Import(${call}, ${convert}${fails})`;
+        const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x") + ", ";
+        return `${output.type.keyword}.Import(${call}, ${convert}true)`;
     }
     if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
         const count = output.extent;
@@ -152,7 +154,7 @@ function outType(value: Transport): string {
 function collect(row: Adapter, call: string, before: mut<string[]>): string {
     const last = row.outputs[row.outputs.count - 1];
     before.add((last.returned ? "var returned = " : "") + call + ";");
-    if (last.member === null) return returned(last.transport, "out0", row.fails);
+    if (last.member === null) return returned(last.transport, "out0");
     const product = row.result.type;
     before.add(`var record = new ${product.keyword}();`);
     if (product.storage()) before.add("try {");
@@ -161,7 +163,7 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
         const member = slot.member;
         if (member === null) throw new Error("Missing output record field");
         const source = row.result.conversion === "ConstructFields" ? "returned.@" + row.result.spelling.split(",")[i] : !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
-        const imported = returned(slot.transport, source, row.fails);
+        const imported = returned(slot.transport, source);
         before.add(`record.f${member} = ${imported};`);
     }
     if (!product.storage()) return "record";
@@ -193,7 +195,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     const call = row.access.startsWith("instance") ? instance(row, inputs) :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
-    const expression = row.outputs.count === 0 ? returned(row.result, call, row.fails) : collect(row, call, before);
+    const expression = row.outputs.count === 0 ? returned(row.result, call) : collect(row, call, before);
     const statement = result === "void" ? expression : "return " + expression;
     const modifier = row.elementPolicy.isEmpty ? "" : "unsafe ";
     lines.add(`    private static ${modifier}${result} N${row.id}(${signature.join(", ")})`);

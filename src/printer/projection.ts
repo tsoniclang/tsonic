@@ -7,7 +7,7 @@ function read(field: Transport, source: string): string {
     if (!field.type.block && extent !== null) {
         return `(${source} < ${extent}U ? ${source} : throw new global::System.ArgumentOutOfRangeException())`;
     }
-    return returned(field, source, false);
+    return returned(field, source);
 }
 
 function variant(lines: mut<string[]>, shape: Projection): void {

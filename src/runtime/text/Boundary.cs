@@ -6,11 +6,20 @@ namespace Tsonic.Generated;
 
 internal unsafe partial struct Text
 {
-    internal static string Export(Text text)
+    internal readonly ref struct Input(Text source)
+    {
+        private readonly Text value = source;
+        public static implicit operator string(Input input) => Export(input.value);
+        public static implicit operator ReadOnlySpan<char>(Input input) => BorrowedUnits(input.value);
+    }
+
+    private static ReadOnlySpan<char> BorrowedUnits(Text text)
     {
         if (text.units > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        return text.units == 0 ? string.Empty : new string(text.Data, 0, (int)text.units);
+        return new ReadOnlySpan<char>(text.Data, (int)text.units);
     }
+
+    internal static string Export(Text text) => new string(BorrowedUnits(text));
 
     internal static Text? ImportOptional(string? value) => value == null ? null : Import(value);
 

@@ -8,7 +8,7 @@ import { Adapter, OutputSlot, Transport, type DelegateCall } from "../tree/bindi
 import type { Supplier } from "./names.js";
 import { fieldAt, ownStruct, inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
 import { className } from "../layout/platform.js";
-import { kindError, kindString, kindSlice } from "@types/domains/domains";
+import { produces, kindList, kindUInt8, kindError, kindString, kindSlice } from "@types/domains/domains";
 import { unmanaged, arrayArguments, argumentsOf, bufferResult, range, direct } from "./generic.js";
 import { mutableFields, outcome, passage } from "./arguments.js";
 
@@ -108,6 +108,14 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             if (input.content.mutable()) field.mode = "ref ";
             else if (input.content.read()) field.mode = "in ";
         }
+        if ((!method || i !== 0) && input.content.read() && !produces(program.types.kind(sig.result))) {
+            if (field.type.keyword === "Text" && program.types.kind(input.type).same(kindString) && localLoan(program, row, i)) {
+                field.conversion = "TextInput";
+            } else if (field.conversion === "Arrays" && field.type.block && field.type.inlineStorage.isEmpty && program.types.kind(input.type).same(kindList) &&
+                program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8) && localLoan(program, row, i)) {
+                field.conversion = "ByteInput";
+            }
+        }
         adapter.inputs.add(field);
     }
     return true;
@@ -133,6 +141,16 @@ function valueFields(program: Program, layout: mut<Layout>, row: External, adapt
         const part = passage(program, layout, field.type, field.content);
         if (part === null) return false;
         adapter.outputs.add(new OutputSlot(part, i + 1, i, true));
+    }
+    return true;
+}
+
+function localLoan(program: Program, row: External, position: uint32): boolean {
+    if (row.rules.input(position).retained) return false;
+    const sources = program.types.binding(row.signature.origins);
+    for (let i: uint32 = 0; i < sources.count(); i += 1) {
+        const parameter = sources.at(i).parameter;
+        if (parameter !== null && parameter === (row.signature.receiver ? position - 1 : position)) return false;
     }
     return true;
 }

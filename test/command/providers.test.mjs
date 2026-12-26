@@ -125,3 +125,51 @@ export declare function tag(v: int32): string;`);
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
+
+test("borrowed text and bytes support span and copy signatures", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "native spans "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { view, copy } from "./units";
+export function main(): void {
+    const bytes: uint8[] = [7, 8];
+    if (view("😀", bytes) !== 10 || copy("😀", bytes) !== 10 || bytes[1] !== 8) throw new Error("conversion");
+}`);
+    writeFileSync(join(cwd, "src/units.ts"), `export declare function view(text: string, bytes: uint8[]): int32;
+export declare function copy(text: string, bytes: uint8[]): int32;`);
+    const op = {thread: "any", requires: "nothing", fails: false, inputs: [{escapes: "no"}, {escapes: "no"}]};
+    writeFileSync(join(cwd, "src/units.rules.json"), JSON.stringify({view: op, copy: op}));
+    writeFileSync(join(cwd, "src/units.cs"), `using System;
+public static class units {
+    public static int view(ReadOnlySpan<char> text, ReadOnlySpan<byte> bytes) => text.Length + bytes[1];
+    public static int copy(string text, byte[] bytes) {
+        int n = text.Length + bytes[1];
+        bytes[1] = 0;
+        return n;
+    }
+}`);
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+});
+
+test("nonthrowing native task creation can deliver a failure", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "native failure "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { read } from "./io";
+export async function main(): Task<void> {
+    try { await read(); } catch (error) {
+        if (error.message === "missing") return;
+    }
+    throw new Error("expected missing");
+}`);
+    writeFileSync(join(cwd, "src/io.ts"), "export declare function read(): Task<void>;");
+    const read = {thread: "program", requires: "nothing", fails: false, inputs: []};
+    writeFileSync(join(cwd, "src/io.rules.json"), JSON.stringify({read}));
+    writeFileSync(join(cwd, "src/io.cs"), `using System.Threading.Tasks;
+public static class io {
+    public static Task read() => Task.FromException(new System.IO.IOException("missing"));
+}`);
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+});

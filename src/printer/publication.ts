@@ -49,7 +49,7 @@ class Arguments {
             this.locals.add(`        Owner t${i} = Owner.Create<${type}>();`);
             this.ends.add(`            t${i}.End();`);
         } else this.locals.add(`        ${type} t${i} = default;`);
-        const source = returned(slot, `a${i}`, false);
+        const source = returned(slot, `a${i}`);
         this.conversions.add(`            ${name} = ${source};`);
         if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
         if (mutable) this.writes.add(`            a${i} = ${converted(slot, name)};`);
