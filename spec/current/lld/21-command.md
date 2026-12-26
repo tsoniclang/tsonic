@@ -292,7 +292,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | The folder of a link and the output do not contain each other | by their real paths |
 | `<output>.new` and `<output>.old` are not there | Another build is running, or one has left them, or they have nothing to do with Tsonic. Wait for a running build. Inspect a leftover before moving it away. Only a known unfinished `<output>.new` can be discarded. `<output>.old` can be the last complete output. The command touches neither folder left by another build. |
 
-**The inputs.** `output/destination` compares the path of each input as it was used, and its real path. So a file in the output is found through a link too, and so is a link in the output that leads to a file elsewhere. A package whose sources are in its root (`"source": "."`) can be built as long as no input is in the output.
+**The inputs.** One ordered set records the paths used in this emission. Keep the first occurrence of each original path. Distinct spellings stay distinct even when links lead to the same file. When replacing an output, `output/destination` compares each path as it was used and resolves its real path once for the second comparison. So a file in the output is found through a link too, and so is a link in the output that leads to a file elsewhere. A package whose sources are in its root (`"source": "."`) can be built as long as no input is in the output.
 
 | Input | Known from |
 | --- | --- |
