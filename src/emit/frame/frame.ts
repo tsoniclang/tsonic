@@ -5,11 +5,13 @@ import type { Binding } from "../../tree/binding.js";
 
 // The routine reserves one consecutive run of bindings in slot order.
 export class Frame implements ImplicitlyCopyable {
+    readonly waits: boolean;
     readonly first: uint32;
 
     readonly object: SlotId | null;
 
-    constructor(first: uint32, object: SlotId | null) {
+    constructor(first: uint32, object: SlotId | null, waits: boolean) {
+        this.waits = waits;
         this.first = first;
         this.object = object;
     }

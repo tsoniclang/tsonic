@@ -32,7 +32,7 @@ test("integer arithmetic keeps wrapping semantics in debug builds", () => {
 });
 
 test("unsupported output returns only the refusal", () => {
-    const { project, diagnostic } = emit("export async function work(): Task<int32> { return 1; }");
+    const { project, diagnostic } = emit("export function* work(): Sequence<int32> { yield 1; }");
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
     assert.equal(diagnostic.site.source, "main.ts");
@@ -337,4 +337,17 @@ export function size(row: A | B): int32 { return row.count; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /field\d+: ref part, \.\./);
+});
+
+test("an immediate wait uses the caller frame and propagates the result", () => {
+    const { project, diagnostic } = emit(`
+        async function first(n: int32): Task<int32> { return n; }
+        export async function next(n: int32): Promise<int32> { return await first(n); }
+    `);
+    assert.equal(diagnostic, null);
+    assert.equal(project.manifest.exports[0].waits, true);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /pub async fn /);
+    assert.match(code, /\.await\?/);
+    assert.doesNotMatch(code, /Box::pin/);
 });

@@ -3,18 +3,28 @@ import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Parameter, Type } from "./type.js";
 
+export class Effects implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly waits: boolean;
+
+    constructor(fails: boolean, waits: boolean) {
+        this.fails = fails || waits;
+        this.waits = waits;
+    }
+}
+
 export class Routine implements ImplicitlyCopyable {
     readonly name: string;
     readonly inputs: Run<Parameter>;
     readonly result: Type;
     readonly body: Block;
-    readonly fails: boolean;
+    readonly effects: Effects;
 
-    constructor(name: string, inputs: Run<Parameter>, result: Type, body: Block, fails: boolean) {
+    constructor(name: string, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
         this.name = name;
         this.inputs = inputs;
         this.result = result;
         this.body = body;
-        this.fails = fails;
+        this.effects = effects;
     }
 }

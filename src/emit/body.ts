@@ -6,9 +6,10 @@ import type { Verified } from "@core/bodies/verified";
 import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
+import { Suspension } from "./control/suspend.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
+import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
@@ -42,9 +43,11 @@ export class Writer {
 
     readonly ending: Ending;
 
+    readonly suspension: Suspension;
     readonly closures: Closures;
 
-    constructor(frame: Frame, ending: owned<Ending>, closures: owned<Closures>) {
+    constructor(frame: Frame, ending: owned<Ending>, closures: owned<Closures>, suspension: owned<Suspension>) {
+        this.suspension = move(suspension);
         this.closures = move(closures);
         this.frame = frame;
         this.ending = move(ending);
@@ -94,7 +97,10 @@ export class Writer {
                     out.append(tree.addStatement(end));
                 }
             } else {
-                const statement = this.operation(tree, program, code, id);
+                if (is<Call>(op) && !this.suspension.accepts(program, code, block, i)) {
+                    return unsupported("RUST", "started task", siteOf(program, row.origin));
+                }
+                const statement = is<Await>(op) ? this.suspension.wait(tree, this.frame, code, block, i) : this.operation(tree, program, code, id);
                 if (statement === null) return unsupported("RUST", "operation in a function", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
                 const end = this.ending.write(tree, program, code, id, statement);
@@ -136,10 +142,10 @@ export class Writer {
             }
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
-            if (value === null) return new Return(null, code.facts.fails, false);
+            if (value === null) return new Return(null, this.frame.waits || code.facts.fails, false);
             const result = tree.expressions.add(new Variable(this.frame.name(value)));
-            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), code.facts.fails, false);
-            return new Return(result, code.facts.fails, false);
+            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), this.frame.waits || code.facts.fails, false);
+            return new Return(result, this.frame.waits || code.facts.fails, false);
         }
         if (is<Protect>(op)) {
             return this.protectedBlock(tree, program, code, id, op);

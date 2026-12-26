@@ -85,7 +85,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           jump.ts               ways out of a loop, a block and a function, with their labels (not written yet)
           part.ts               a complete block with the value that it ends with (not written yet)
           scope.ts              which releases belong to each way out (not written yet)
-          suspend.ts            waits, items, and requests of a sequence (not written yet)
+          suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree (not written yet)
           frame.ts              the state of one body: names, open expressions, statements
@@ -156,7 +156,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close (not written yet)
         times.rs              the times that are waited for (not written yet)
-        turns.rs              the loop of a thread (not written yet)
+        turns.rs              the loop of a thread
         wait.rs               what a native file can wait for (not written yet)
       collections/          lists, slices and maps
         list.rs               what a list needs beside Vec

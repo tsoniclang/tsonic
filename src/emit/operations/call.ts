@@ -94,7 +94,7 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     const instance = program.rows.instances.at(target);
     const module = moduleName(instance.module);
     const run = tree.expressions.run(args);
-    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, instance.code.facts.fails));
+    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, !instance.form.waits && instance.code.facts.fails));
     const result = row.result;
     if (result === null) return new Evaluate(invocation);
     return new Assign(frame.name(result), invocation);
@@ -102,6 +102,8 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
 
 function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, row: Call): IdList<Expression> | null {
     const frame = ending.frame;
+    const target = row.target;
+    const waits = is<Id<InstanceKey>>(target) && program.rows.instances.at(target).form.waits;
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, i));
@@ -109,7 +111,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         if (value === null) return null;
         if (is<Id<Slot>>(input)) {
             const slot = code.body.rows.slots.at(input);
-            if (pointer(program, slot.type, slot.content)) {
+            if (!waits && pointer(program, slot.type, slot.content)) {
                 const place = tree.expressions.add(new Load(value));
                 args.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
             } else args.append(value);

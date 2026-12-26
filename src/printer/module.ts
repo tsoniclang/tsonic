@@ -9,7 +9,7 @@ import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text("pub fn ");
+    out.text(row.effects.waits ? "pub async fn " : "pub fn ");
     out.text(row.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -17,9 +17,9 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         parameter(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)));
     }
     out.text(") -> ");
-    if (row.fails) out.text("Result<");
+    if (row.effects.fails) out.text("Result<");
     printType(out, tree, row.result);
-    if (row.fails) out.text(", tsonic_runtime::Failure>");
+    if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
     out.text(" { unsafe ");
     block(out, tree, row.body);
     out.text(" }");
@@ -51,11 +51,12 @@ export function printModule(tree: Tree, root: boolean): string {
             out.text("fn main() -> std::process::ExitCode {");
             out.depth += 1;
             out.line();
-            out.text("tsonic_runtime::start::plain(|| { ");
+            out.text(item.waits ? "tsonic_runtime::start::run(" : "tsonic_runtime::start::plain(|| { ");
             out.text(item.module);
             out.text("::");
             out.text(item.name);
-            out.text(item.fails ? "() })" : "(); Ok(()) })");
+            if (item.waits) out.text("())");
+            else out.text(item.fails ? "() })" : "(); Ok(()) })");
             out.depth -= 1;
             out.line();
             out.text("}");

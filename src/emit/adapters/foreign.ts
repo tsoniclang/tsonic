@@ -8,7 +8,7 @@ import { type Link, type Links, validPath } from "../../selection/links.js";
 import { externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Foreign, Variable } from "../../tree/expression.js";
-import { Routine } from "../../tree/routine.js";
+import { Effects, Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Parameter } from "../../tree/type.js";
@@ -58,6 +58,6 @@ export function foreign(tree: mut<Tree>, program: Program, id: ExternalId, links
     rows.append(tree.addStatement(new Return(call, fails && link.error === "none", false)));
     const body = tree.block(rows);
     const inputs = tree.parameters.run(parameters);
-    tree.items.add(new Routine(externalName(id), inputs, result, body, fails));
+    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, false)));
     return null;
 }
