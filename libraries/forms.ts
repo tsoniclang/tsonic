@@ -206,6 +206,11 @@ export class Forms {
             }
             return missing("wrapper without a public crate type");
         }
+        return this.named(row, side, args, name);
+    }
+
+    private named(row: uint32, side: string, args: uint32[], name: string): Form {
+        const j: borrow<Json> = this.doc.json;
         const item = this.doc.item(j.field(row, "id"));
         const local = this.homes.names.get(item) ?? "";
         if (item === 0 && args.count === 0) {
