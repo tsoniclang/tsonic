@@ -28,7 +28,7 @@ cannot prove.
 
 Use shared parts 10 and 12 and the current `TESTING.md`. Run syntax,
 values, generic instantiation, required evaluation, ownership, resources,
-contracts, publication and kernels through the shared runner. Keep a
+contracts and publication through the shared runner. Keep a
 single input and expected result per portable case. The runner owns the
 names, comparisons, generated variants and allowed limits. A platform
 difference has its own case. No target-dependent rewriting of inputs or
@@ -112,17 +112,6 @@ compiler id, host, exact inputs and per-case result.
   teardown and the exclusions in [libraries](../../libraries.md). Use
   local fixtures for network, service and process work. Change current
   directory, locale and timezone. Keep shared expectations unchanged.
-* Use shared `modules/kernels/{barriers,calls,captures,features,storage}.json`
-  and `numbers/conversions/small-floats.json`. Check all six KERNEL codes
-  on both commands. Exercise two different bound operations with a common
-  index, a failed loan used again and a subrange that fails. Validate shaders
-  with the provider. Cover named, nested and forwarded functions, both
-  feature answers, CPU and GPU versions, aliasing, grids, ordering,
-  barrier checks, mixed-width cells, atomic compare-exchange, recording,
-  late readback and reuse after a fault. Exercise no adapter and a device
-  that lacks a feature. Run against real hardware for synchronization,
-  timing, a second device and native operations. Record separately what
-  was checked, compiled, executed and unavailable.
 
 ## 4. Private platform and self-build
 

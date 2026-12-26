@@ -85,8 +85,7 @@ the installed editor setup remain in slice 10. Test rounds are deferred.
 | 8. Assemblies and packages | Pack discovery, PE and CLI metadata, descriptions, overloads, guarantees, user project references, asset verification, native facts, exported library and hosted dispatcher. | Prove exact resolution on compiled fixtures. Restore and install a package. Compare restored assets and missing references. Consume a library from C#. Verify local native mismatches during the user build. |
 | 9. Self-build | Complete the private catalog, filesystem and command host, comparison harness and compiler bootstrapping. | Generations 1–3 match byte for byte. Run the catalog and common corpus on generated compilers. Isolate every defect found. |
 | 10. Installation and libraries | Platform archives and launchers, npm libraries with native project references, reference inventory, local service fixtures and common clients. Start with portable modules, then stateful providers and full projects. | A clean install and standalone compiler on both hosts, real NativeAOT clients, matching signatures, documented platform limitations and complete evidence for each supported module. |
-| 11. Kernels | Host and device tables, shared WGSL component, data encoding, guarded features, native package, queues, memory and algorithms. Keep matrix units separate until the common decision. | Check all KERNEL refusals, validate shaders, run transfers, synchronization, faults, aliases, recording and numerical results on hardware. Document feature and device limits. No simulation counted as hardware. |
-| 12. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No CSHARP_UNSUPPORTED or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
+| 11. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No CSHARP_UNSUPPORTED or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
 
 Use `npm test` as the future local entry for the checks in [part 8](design/lld/08-tests.md).
 Keep ordinary package commands usable outside the repository. The SDK
@@ -161,7 +160,6 @@ The easy subsets above are the only exceptions.
 | `node:http`, `node:https`, `node:http2` | Ordered events, server and client state, abort, stream reuse, multiplexing and sessions. |
 | `node:crypto`, `node:zlib` | Native handles, options, long-lived incremental state, transforms and final checks. |
 | `@tsonic/json` behavior and generated readers | Ownership in generated code, precision, whole-document syntax and type rejection. |
-| `gpu:core`, `gpu:math`, `gpu:algorithms` | Device representation, guard and alias evidence, synchronization, hardware and numerical tests. |
 
 ## 5. Test assignments
 
@@ -180,7 +178,6 @@ Each label covers the whole listed group unless narrowed explicitly.
 | `libraries` | Simple names, installed import and known missing export after the reader works. | Metadata, fact comparison, native, packages, conversion, callbacks and exports. |
 | `command` | Template files, simple settings and known messages checked against shared cases. | Shared integration, stale inputs, builds, native errors, races and recovery. |
 | `release` | Run already validated example lists with unchanged expectations. | Self-build, installation, handbook comparison, whole projects, archive reuse and cost. |
-| `device` | None. | Every selection, shader, launch, memory, error, queue and algorithm test. |
 | Provider `contract` | Only the clients in §3. | All clients in §4, integration programs, subscription and process fixtures, reference comparison. |
 | Provider `native` and `install` | Only unchanged pure-source packaging in §3. | Real package restore, system calls, managed state, native evidence, lifetime and multi-host coverage. |
 
@@ -448,3 +445,5 @@ via Task.Yield on the installed program context. Each case gets its own
 provider state. The first boundary group passed 43 of 44 calls, 41 of
 41 internal compiles. The remaining cases require external names,
 handles, controlled callbacks or sequence transport.
+
+C# has no GPU support. No device provider or hardware test slice is planned.

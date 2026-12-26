@@ -31,8 +31,7 @@ export function manifestText(project: CSharpProject, refs: References, program: 
   "exports": ${listed(entries)},
   "framework": { "target": "net11.0" },
   "files": ${listed(paths)},
-  "packages": ${listed(packages)},
-  "kernels": []
+  "packages": ${listed(packages)}
 }
 `;
 }

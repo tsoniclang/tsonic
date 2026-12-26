@@ -142,7 +142,7 @@ restored evidence where available and leave final validation to the SDK.
 Shared errors keep their codes. Examples are SET01–03 for settings and
 rule files, LINK07 for a missing provider or namespace, LINK08–09 for target
 forms, LINK10 for a name omitted with a reason, EXTERNAL01–02 for missing or
-inconsistent facts and KERNEL01–06 for device checks. A backend refusal has
+inconsistent facts. A backend refusal has
 one code, an actionable sentence and where available the written site and one
 related offset in that source. Use `siteOf`, `output.refuseAt` and `output.relate` where needed, otherwise
 `output.refuse`. Use the actual target file and one-based UTF-16 columns.
@@ -156,12 +156,10 @@ Report only the first target refusal in deterministic selection order.
 | CSHARP_LINK | Missing native file, ambiguous supplier, incompatible closed boundary type or callback. Name the required signature, supplier and disagreement. Correct the native declaration or supply a bridge. |
 | CSHARP_EXPORT | Selected entry has no public C# form, requires an unrepresentable lifetime or collides with another public name. Name the selection and first offending path. Export a function with a representable signature. |
 | CSHARP_LAYOUT | A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
-| CSHARP_KERNEL | The selected device backend cannot express a statically known kernel, for example a recursive call in WGSL. Show the use and limitation. Use a nonrecursive kernel or a supporting target. |
 | CSHARP_UNSUPPORTED | Development only. Use shared `unsupported` for the first unfinished feature. No complete release permits this code. |
 
 An unsupported request in an otherwise readable namespace gives a reason
-through the reader. An absent GPU or feature is a discovery result or runtime
-error. Neither is CSHARP_UNSUPPORTED. A changed reference detected during
+through the reader. A changed reference detected during
 SDK compilation is an MSBuild error at that later step. Compiler defects
 use `output.fail`. The shared exit codes are 0 for success, 1 for findings,
 2 for wrong use and 3 for system failure or compiler defect. Installation
@@ -214,8 +212,8 @@ Follow [command part 21, section 8](https://github.com/tsoniclang/tsonic/blob/ma
 The `tsonic` launcher ships `types/index.d.ts`. The shared command selects
 `types: ["tsonic"]`, no ambient standard library, no emit, bundler resolution
 and `moduleSuffixes: [".csharp", ""]`. Add missing settings to an existing
-project on `new` without replacing the user's file. Map `node:*`, `js:*`,
-`gpu:*` and package subpaths to installed declarations and the specified
+project on `new` without replacing the user's file. Map `node:*`, `js:*`
+and package subpaths to installed declarations and the specified
 source fallbacks. No ambient catch-all.
 
 At package time the shared `scripts/editor.mjs` translates an in-memory

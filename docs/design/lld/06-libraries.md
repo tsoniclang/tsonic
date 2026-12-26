@@ -250,8 +250,7 @@ registration failure, cancellation, source disposal and loop shutdown.
 Unregister before invoking user cleanup. Apply the declared failure rule to
 that cleanup. An adapter for a retained callback must have evidence for the
 end operation. An arbitrary delegate handed to an opaque library lacks it.
-No finalizer runs Tsonic code. For a kernel argument use the separate
-[launch contract](09-kernels.md).
+No finalizer runs Tsonic code.
 
 A managed interior byref is valid directly inside its synchronous call. A
 reference into a moving object cannot become a stored native pointer.

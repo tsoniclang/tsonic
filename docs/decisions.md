@@ -23,14 +23,13 @@ These requirements describe a backend under development.
 | Use .NET 11 runtime async and the calling thread. Close by resuming the innermost wait with the private closing error. Allow nested tasks and ordinary `then` members. | [5 §§1–4](design/lld/05-tasks-and-threads.md) |
 | A call statement can hand its owned task to the thread. Drain background tasks after normal main or worker completion, close on entry failure and leave immediately on explicit exit. | [5 §5](design/lld/05-tasks-and-threads.md) |
 | Each common case has one expected result. Keep target-specific behavior in the target suite. Preserve release evidence only for identical inputs and outputs. | [8 §§2–5](design/lld/08-tests.md) |
-| Kernel checks and fixed functions belong to shared Core publication. Device access is checked by default. `unsafe` applies locally. The common GPU package owns core, math and algorithms. Matrix units come later. | [9](design/lld/09-kernels.md) |
-| `float16` and `bfloat16` are distinct language types. `Plain` permits storage. Copying silently requires independent permission. A read into an existing list takes ownership and returns it. | [2 §§3–4](design/lld/02-values.md), [9 §§5–6](design/lld/09-kernels.md) |
+| `float16` and `bfloat16` are distinct language types. `Plain` permits storage. Copying silently requires independent permission. A read into an existing list takes ownership and returns it. | [2 §§3–4](design/lld/02-values.md) |
 | Keep the target structure and names aligned with the other backends. Explain platform differences. Limit files to 600 lines and folders to 20 direct units. | [HLD §§2,6](design/HLD.md), [8 §1](design/lld/08-tests.md) |
 | Install the launcher and C# backend separately through npm. Exact binary packages for Linux x64 glibc and macOS arm64. Linux arm64 follows later. Keep the SDK and application packages separate. | [7 §§1,5](design/lld/07-command.md) |
 | Users initialize and build .NET projects separately. Emit only source, marker and manifest. The SDK compiles local native and generated code together. | [6 §3](design/lld/06-libraries.md), [7 §3](design/lld/07-command.md) |
 | Complete design before implementation. Keep portable work and cases with finished models separate from new lifetime, threading or representation decisions. Implementation follows the design. | [Work §§1–6](work.md) |
 | Tsonic owns native storage for lists, text and objects. Start with direct allocation. | [2](design/lld/02-values.md) |
 | Exceeding a `uint32` count exhausts storage and terminates the program. One public entry file per library module is exempt from the 20-unit count. | [2](design/lld/02-values.md), [Libraries](libraries.md) |
-| Start with native WebGPU and WGSL. Refuse unsupported forms with CSHARP_KERNEL. | [9](design/lld/09-kernels.md) |
+| C# has no GPU target. Ordinary package selection rejects unsupported imports. | [9](design/lld/09-kernels.md) |
 
 Validate layout thresholds, hosting, overload expansion, SDK inputs, package ids and licenses before release.

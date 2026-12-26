@@ -17,7 +17,7 @@ supply required runtime files. Identical input gives identical output.
    releases, which contribute to these same reach results. Use
    `Verified.nextReached` for inspection and `reached` in written order
    during emission. Use `completes` for fallthrough. Emit a reached
-   operation even if it cannot complete. Omit dead successors. `Program.kernels` supplies device reach separately.
+   operation even if it cannot complete. Omit dead successors.
 3. The command supplies native declaration and metadata links for the reached
    ids as in [part 7](07-command.md). Share this selection with emission.
    Match `Supply` against the used external declaration ids. One link covers
@@ -59,7 +59,6 @@ this list against the checkout in both directions.
           apply.ts (not written yet)
           callback.ts (not written yet)
           foreign.ts (not written yet)
-          kernel.ts (not written yet)
           plain.ts (not written yet)
         body.ts
         control/
@@ -129,7 +128,6 @@ this list against the checkout in both directions.
         box.ts (not written yet)
         class.ts
         constant.ts (not written yet)
-        device.ts (not written yet)
         environment.ts (not written yet)
         layout.ts
         loan.ts
@@ -250,7 +248,6 @@ this list against the checkout in both directions.
         constructors.ts (not written yet)
         diagnostic.ts (not written yet)
         exports.ts
-        kernels.ts (not written yet)
         links.ts
         modules.ts
         names.ts
@@ -400,8 +397,6 @@ this list against the checkout in both directions.
         waits/
           main.ts
           Hand.cs
-      kernels/
-        kernels.test.mjs (not written yet)
       libraries/
         libraries.test.mjs
       output/
@@ -453,7 +448,7 @@ independently for C#, XML and JSON. Fix UTF-8, LF and invariant numbers.
 ## 3. Names and source locations
 
 Use a stable module ordinal, readable source stem and unique id within the
-unit. A type, constant, function, closure, local, label and device instance
+unit. A type, constant, function, closure, local and label
 each have a distinct prefix. Use the closed row id for overloaded methods,
 constructors and generic bodies. A `static readonly` value belongs to its
 closed owner. Use declaration ids for references, including re-exports.
@@ -488,7 +483,6 @@ Under the selected output folder, normally `out/csharp/`, the design writes
         M<ordinal>.cs            one or more method units
         Types<ordinal>.cs        closed layouts and dispatch tables
         Data<ordinal>.cs         constants and source locations
-        Launch<ordinal>.cs       only for device launches
     runtime/                     selected C# runtime sources in their subfolders
 
 
@@ -497,7 +491,7 @@ The shared command owns `.tsonic` and replacement. The manifest names
 `start` (null for a library), generated
 `files`, `exports` with module, source
 name, CLR type, method, waiting and failure flags, `packages` with checked
-identities and content digests, and device artifacts by launch. Use stable
+identities and content digests. Use stable
 relative paths. Do not include timestamps, scratch roots or installation
 prefixes. The SDK supplies `bin`, `obj` and the requested publish folder.
 

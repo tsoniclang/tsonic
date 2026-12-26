@@ -16,7 +16,6 @@ reserved provider for these modules.
 | `globals-csharp` | `@tsonic/globals-csharp` | `js:` | `js:math`, `js:globals` and section 4 |
 | `node-csharp` | `@tsonic/node-csharp` | `node:` | `node:fs`, `node:fs/promises` and section 5 |
 | `libs/json` | `@tsonic/json` | `@tsonic/json` | `@tsonic/json` |
-| `libs/gpu` | `@tsonic/gpu` | `gpu:` | `gpu:core`, `gpu:math`, `gpu:algorithms` |
 
 Install Tsonic libraries with npm. Their package.json dependencies identify
 other Tsonic libraries. The shared reader resolves them through node_modules.
@@ -74,9 +73,7 @@ sources in that project. Never glob them into a consuming project.
 Record content and project identities as required by part 6.
 
 Use one physical package per target for providers with native code
-(shared P6). Package the common GPU sources and the C# files together
-with a C#-only manifest. Other providers package the very same common
-sources with their own files. The common source package for JSON may
+(shared P6). The common source package for JSON may
 list several targets and must contain no target-specific file.
 
 ## 3. Shared platform rules
@@ -176,7 +173,7 @@ These include private names, `sqlite`, `test` and its reporters, `vm`,
 Web streams belong to `js:streams`. A restriction of one operating system
 requires a named export, platform reason and a client showing the result.
 
-## 6. Typed JSON and GPU
+## 6. Typed JSON
 
 Pack `libs/json/src/index.ts` with `reader.ts`, `generate.ts`, `writer.ts`
 and `path.ts` unchanged. Add C# to supported targets when proved. Run
@@ -187,11 +184,7 @@ generation belongs to the compiler. Syntax, conversion and diagnostics
 of a document belong to the package. No platform parser or compiler JSON
 intrinsic. The private settings reader remains separate.
 
-The common GPU API, native files, device resources, algorithms, absence
-of hardware and provider limits are in [part 9](design/lld/09-kernels.md).
-A plain host program imports no GPU provider. The package supplies its
-own native declaration links and resource metadata. An unsupported feature
-is handled through the declared capability checks.
+C# has no GPU package. The ordinary target selection rule applies.
 
 ## 7. Acceptance
 

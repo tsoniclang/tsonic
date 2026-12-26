@@ -11,15 +11,13 @@ The C# compiler consumes the same closed rows in every application and provider.
 ## 1. A single access
 
 `unsafe(() => values[i])` and `unsafe(() => values[i] = x)` apply only to the
-designated list, fixed array, slice or device buffer access. For a test build
+designated list, fixed array or slice access. For a test build
 the shared compiler retains its check. In an ordinary build consume the checked
 access plan. Pass `--test` on check and build through `Request.test` and `Plan.test` for the entire program. At the Core bound site use `Bound.check(Plan.test)` once. The API option defaults to false. Then use the existing raw
 element projection with the evaluated index. A proven projection and an
 explicitly unchecked one can use the same address. Neither licenses removing
 another check, including those in `i` and `x`. No closure allocation, reordering
 of arguments, spare read or wrapping of a whole expression in C# `unchecked`.
-The shared shader component owns device instructions. An unchecked host
-access grants no additional mapping, synchronization or device rights.
 
 For `unsafe(() => a[b[i]] = c[j])` verify that the outer check alone differs
 between builds. Exercise offsets in a slice, a nontrivial element replacement,
@@ -91,7 +89,7 @@ unrepresentable placements and absence of runtime attribute calls.
 The C# native files of `@tsonic/simd`, `@tsonic/memory` and
 `@tsonic/pointers` are staged separately until provider integration.
 Use the one shared vector type, lane count, element type and ordinary operation
-identities. Reuse `gpu:core` names where semantics coincide. Select a fixed
+identities. Select a fixed
 `System.Runtime.Intrinsics` representation when width, lane order and operation
 match. Keep a stable layout across machines. A machine-dependent width cannot
 be a public layout. For wider shapes compose fixed pieces or individual lanes
@@ -121,8 +119,7 @@ A full-width load may touch exactly the verified range. Lower a tail without
 touching additional lanes. Respect alignment, aliasing and fault order.
 Compare identical bit patterns with a scalar oracle where exact, plus the
 specified tolerance where allowed. Include the first and last lane, partial
-tails, nonaligned starts, unavailable features, ARM64 and x64. CPU vectors
-create no shader entry or device obligation.
+tails, nonaligned starts, unavailable features, ARM64 and x64.
 
 ## 4. Explicit memory
 
@@ -190,8 +187,6 @@ for library metadata. Add target selection, tree items and printer support with
 each shared row, plus paired handwritten cases and handbook examples. Use the
 cost gate in [part 8](08-tests.md). The first round waits for all four subjects
 and completion of the language and library work. Compare changed cases against that baseline.
-Host program checks do not substitute for the device evidence in
-[part 9](09-kernels.md).
 
 ## 6. Conditions on bodies and interface declarations
 

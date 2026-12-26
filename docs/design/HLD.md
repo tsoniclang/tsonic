@@ -19,7 +19,7 @@ No setting selects an alternative heap. No allocator optimization has been
 approved by choosing this representation.
 
 The contract comes from the [shared language and compiler](https://github.com/tsoniclang/tsonic/tree/main/spec/current).
-[Coverage and outstanding differences](coverage.md) identify the GPU
+[Coverage and outstanding differences](coverage.md) identify the shared
 revision used here and its mapping to these chapters.
 In this design a numbered part refers to the local low-level design. A
 shared part refers to that specification. See the [decision record](../decisions.md)
@@ -41,7 +41,7 @@ section 2 of the trials when the owner supplies a stable location.
 | --- | --- | --- |
 | `command/` | Implement the shared Target, including settings, assembly freshness, output and package entry | [7. Command](lld/07-command.md) |
 | `libraries/` | Resolve the .NET assemblies, read their metadata, describe usable members and give links | [6. Libraries](lld/06-libraries.md) |
-| Shared compiler | Check declarations, evaluate required constants and code, close generic instances and verify every ownership, failure, thread and device rule | Shared parts 0–25 |
+| Shared compiler | Check declarations, evaluate required constants and code, close generic instances and verify every ownership, failure and thread rule | Shared parts 0–25 |
 | `src/selection/` | Use the selected roots and shared reach, bind ids to native members before choosing representations | [1. Output](lld/01-output.md) |
 | `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](lld/02-values.md), [3. Loans and releases](lld/03-loans-and-releases.md) |
 | `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks and threads](lld/05-tasks-and-threads.md) |
@@ -49,7 +49,6 @@ section 2 of the trials when the owner supplies a stable location.
 | `src/runtime/` | Target services used by emitted code, in C# except shared data and pattern grammar | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
 | `src/project/` | Generated entry and source set | [1](lld/01-output.md) |
 | `platform/` | The shared compiler's private host primitives for this target | [8. Tests and self-build](lld/08-tests.md) |
-| `src/emit/adapters/kernel.ts` | Host launch adapters using shared WGSL for checked device instances | [9. Kernels](lld/09-kernels.md) |
 | `test/` and `scripts/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
 
 Only `command` imports both `libraries` and `src`. Neither imports the other.
@@ -76,10 +75,6 @@ generated code in a single project. Only the user owns project files.
   `Exits`, `Regions`, `Numbers` and `Supply`. Answer a missing storage
   requirement at its owner. No interpretation of names or second escape
   analysis recovers a missing proof.
-* `Program.kernels` is the complete source of launches, function bindings,
-  checks, features and reached device bodies. The same body can have both
-  CPU and device uses. Only the device instance records a fault and keeps
-  running. A native link supplies its platform representation.
 * [Part 10](lld/10-target-access.md) covers a single unchecked access,
   declaration metadata, CPU vectors and explicit memory. Shared decisions
   distinguish an unchecked access from a checked one. Test builds retain the
@@ -102,7 +97,7 @@ generated code in a single project. Only the user owns project files.
 | Tasks | Native .NET 11 runtime async. A thread-owned dispatcher resumes waits on their owner. Lose a task owner and inject close at the innermost wait. A call as a statement instead hands its task to that thread. Keep nested tasks and results with a `then` method as values. |
 | Shared state | `Thread`, `Interlocked` and native lock primitives, with the language's guard against same-thread reentry. Last-owner cleanup and weak upgrade cannot depend on a collector. |
 | Text, maps and patterns | UTF-16 storage with scalar positions. Unicode 17.0, number text, insertion order across removals and the shared pattern semantics are fixed. Use platform primitives wherever they produce those results. |
-| Devices | WebGPU provider with WGSL from closed device bodies. No device simulation, host function dispatch in a shader or silent fallback to smaller precision. Matrix units remain deferred. |
+| GPU | C# provides no GPU support. Normal package selection applies. | [9. Scope](lld/09-kernels.md) |
 
 Use the platform result where the language leaves room, including ordinary
 math library rounding, elapsed time and completion of an already-ready wait.
@@ -132,8 +127,7 @@ ship the trial pool that can strand blocks on foreign threads. Compare
 the chosen design against idiomatic C# at the library boundary as well as
 in a closed program. Revisit a custom representation when a platform type
 meets the same semantics, lifetime and performance requirements. Recheck
-the SDK pin, runtime async, generator restrictions, native publishing and
-device tools with each toolchain upgrade.
+the SDK pin, runtime async, generator restrictions, and native publishing with each toolchain upgrade.
 
 ## 6. Organization and release
 

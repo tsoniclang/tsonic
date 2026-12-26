@@ -46,8 +46,7 @@ operation during construction uses the temporary unsupported code only.
 | 22 AST | Quotations, typed inspection, splice and required execution | [4](lld/04-functions.md). Check expanded origins and constants. A published `Quoted` is a compiler defect. |
 | 23 Code | Checked construction, generated function and origin, bound names | [4](lld/04-functions.md). Use reached closed bodies. Exercise generated JSON readers. No runtime compiler. |
 | 24 Native targets | Shared reach, outside suppliers, calls, lifetime, release, ownership, Unicode and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
-| 25 Kernels | Device legality, binding, uniformity, fixed functions, captures, guards, access paths and element checks | [9](lld/09-kernels.md). Validate shader restrictions, dynamic aliases, first error, later use of failed projections, device reuse and host-only selection. |
-| [26 WGSL](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/26-wgsl.md) | Optional translation for the C# and Rust designs. | [Part 9](lld/09-kernels.md) supplies the provider profile and validates the resulting shader. Translation is planned. |
+| 25–26 Kernels and WGSL | Out of scope for C# | [9](lld/09-kernels.md). Package selection excludes C#. |
 | [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
 | [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
 | [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
@@ -67,6 +66,5 @@ operation during construction uses the temporary unsupported code only.
   supported subset and separate validation against the SDK. Do not guess
   at a binding the metadata cannot establish.
 * Immediate close has to be documented for C# alongside the rules for
-  other targets. No shared relaxation is needed. Device limitations and
-  optional capabilities belong to the provider. The [decision record](../decisions.md)
+  other targets. No shared relaxation is needed. The [decision record](../decisions.md)
   distinguishes project choices still awaiting review.
