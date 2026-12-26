@@ -83,7 +83,8 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (selected === null) return null;
             value = selected;
         } else if (is<ElementStep>(step)) {
-            const selected = element(tree, frame, program, type, step, value, access.write);
+            const index = elementIndex(tree, frame, program, step);
+            const selected = element(tree, new Forms(program, frame.layout), type, value, index, access.write);
             if (selected === null) return null;
             value = selected;
         } else return null;
@@ -114,15 +115,19 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
     return tree.expressions.add(new Load(pointerToEntry));
 }
 
-function element(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId, step: ElementStep,
-    value: Id<Expression>, write: boolean): Id<Expression> | null {
-    const kind = program.types.kind(type);
-    if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return null;
+function elementIndex(tree: mut<Tree>, frame: Frame, program: Program, step: ElementStep): Id<Expression> | null {
     const index = step.index;
-    const forms = new Forms(program, frame.layout);
-    const at = is<Id<Constant>>(index) ? constant(tree, forms, index) : tree.expressions.add(new Variable(frame.name(index)));
+    if (is<Id<Constant>>(index)) return constant(tree, new Forms(program, frame.layout), index);
+    return tree.expressions.add(new Variable(frame.name(index)));
+}
+
+function element(tree: mut<Tree>, forms: Forms, type: TypeId, value: Id<Expression>,
+    at: Id<Expression> | null, write: boolean): Id<Expression> | null {
     if (at === null) return null;
-    const item = kind.same(kindList) ? null : valueRow(tree, forms, program.types.argument(type, 0));
-    if (!kind.same(kindList) && item === null) return null;
+    const kind = forms.program.types.kind(type);
+    if (kind.same(kindList)) return tree.expressions.add(new Element(value, at, write, null));
+    if (!kind.same(kindArray) && !kind.same(kindSlice)) return null;
+    const item = valueRow(tree, forms, forms.program.types.argument(type, 0));
+    if (item === null) return null;
     return tree.expressions.add(new Element(value, at, write, item));
 }
