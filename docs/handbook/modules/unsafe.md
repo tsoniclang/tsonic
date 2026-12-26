@@ -153,3 +153,29 @@ export function bounded(value: int32, low: int32, high: int32): string {
 ```
 
 The compiler cannot prove the English sentence. Anyone changing the implementation must keep the check and its contract in agreement. If the wrapper cannot establish the condition, its caller still needs to know about it.
+
+## Require a condition on a function with a body
+
+A function with a Tsonic body can put a condition in the rules file
+beside its source. For example, if the function is in `queue.ts`,
+write this in `queue.rules.json`.
+
+```json
+{
+    "enqueue": { "requires": { "text": "The queue is open." } },
+    "Queue.put": { "requires": { "text": "The queue is open." } }
+}
+```
+
+The only rule allowed on a body is a text condition. The same rule works
+for a method, a static method or a constructor. Check the condition before
+the call and acknowledge the call with `unsafe`. The compiler still checks
+the body. Calls inside it and calls that compute arguments need their own
+acknowledgements when they have conditions.
+
+If `Queue` is an interface, calling `put` through the interface or a type
+parameter bounded by it requires the acknowledgement. A concrete method
+without a condition can be called directly without it. A method with a
+condition cannot implement an interface method that has none. A function
+value cannot drop a condition, and an automatic hook has no call site
+where the caller could acknowledge one.

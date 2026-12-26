@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -117,7 +117,10 @@ test("the design names every file of the build, the launcher and the comparisons
     const build = named(part("10-self-build.md"), "").filter(name => /^(bootstrap|scripts)\//.test(name));
     const [cases, projects] = part("12-cases.md").split("### Files");
     const launcher = part("13-modules.md").split("\n").filter(line => line.startsWith("| `launcher/")).flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => name[1]));
-    assert.deepEqual(launcher.toSorted(), readdirSync(join(root, "launcher")).map(file => "launcher/" + file).toSorted());
+    const filesInLauncher = readdirSync(join(root, "launcher"), { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+    assert.deepEqual(launcher.toSorted(), filesInLauncher.toSorted());
     const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/") || name.startsWith("test/cost/")), ...named(projects.split("###")[0], "test/comparisons/")];
     const files = ["bootstrap", "scripts", "test/cases", "test/comparisons", "test/cost"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
         .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^bootstrap\/.*\.json$/.test(file) && !file.startsWith("test/cases/corpus/"));

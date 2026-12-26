@@ -110,3 +110,9 @@ npx tsonic check && npx tsonic build && node out/js/start.mjs
 ```
 
 For a native application, continue with the target’s build command only after `npx tsonic build` succeeds. See [building and running a program](build.md).
+
+## Check a test build
+
+Use `npx tsonic check --test` to check the configuration used by
+`npx tsonic build --test`. To select a target, put its name first, as
+in `npx tsonic check js --test`. This command runs no tests.

@@ -172,6 +172,9 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 
 | Code | What to check |
 | --- | --- |
+| `ATTR01` | Place the [attribute](../compile-time/attributes.md) immediately before a declaration that accepts it. |
+| `ATTR02` | Check the marker, destination, member or parameter name and earlier requests for the same subject. |
+| `ATTR03` | Use constant arguments that select one signature and a unique name for each C symbol. |
 | `CONST01` | State a type so that inferring it no longer depends on itself. |
 | `CONST02` | Break the dependency between unfinished constant values. |
 | `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). |

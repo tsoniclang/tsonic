@@ -28,7 +28,8 @@ function install(folder, target) {
     const sources = [
         ["node-" + target, "node-" + target],
         ["globals-" + target, "globals-" + target],
-        ["gpu", "libs/gpu"], ["json", "libs/json"], ["simd", "libs/simd"]
+        ["gpu", "libs/gpu"], ["json", "libs/json"], ["simd", "libs/simd"],
+        ["memory", "libs/memory"], ...(target === "mojo" ? [["pointers", "libs/pointers"]] : [])
     ];
     mkdirSync(join(modules, "@tsonic"), {recursive: true});
     symlinkSync(join(root, "launcher"), join(modules, "tsonic"), "dir");
