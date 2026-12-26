@@ -1,8 +1,9 @@
-import { type Kind, kindBoolean, kindString, kindError, kindVoid, kindInt8, kindInt16, kindInt32, kindInt64, kindUInt8, kindUInt16,
+import { type Kind, kindPosition, kindBoolean, kindString, kindError, kindVoid, kindInt8, kindInt16, kindInt32, kindInt64, kindUInt8, kindUInt16,
     kindUInt32, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindIndex } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function scalarType(kind: Kind): Type | null {
+    if (kind.same(kindPosition)) return new Type("tsonic_runtime::Position", null, null);
     if (kind.same(kindString)) return new Type("tsonic_runtime::Text", null, null);
     if (kind.same(kindError)) return new Type("tsonic_runtime::Failure", null, null);
     if (kind.same(kindVoid)) return new Type("()", null, null);

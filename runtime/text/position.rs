@@ -1,0 +1,101 @@
+use crate::{Failure, Text, fault, list};
+
+// Only this module constructs positions. The offset is a UTF-8 boundary in
+// the retained text, including the boundary immediately after the last scalar.
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct Position {
+    text: Text,
+    byte: usize,
+}
+
+fn position(text: &Text, byte: usize) -> Position {
+    debug_assert!(text.is_char_boundary(byte));
+    Position { text: text.clone(), byte }
+}
+
+fn checked(text: &Text, pos: &Position, site: &'static str) -> Result<usize, Failure> {
+    if text != &pos.text { Err(fault::foreignplace(site)) } else { Ok(pos.byte) }
+}
+
+pub fn start(text: &Text) -> Position { position(text, 0) }
+pub fn end(text: &Text) -> Position { position(text, text.len()) }
+
+pub fn find(text: &Text, needle: &Text) -> Option<Position> {
+    text.find(needle.as_str()).map(|byte| position(text, byte))
+}
+
+pub fn find_from(text: &Text, needle: &Text, from: &Position, site: &'static str) -> Result<Option<Position>, Failure> {
+    let base = checked(text, from, site)?;
+    Ok(text[base..].find(needle.as_str()).map(|n| position(text, base + n)))
+}
+
+pub fn find_last(text: &Text, needle: &Text) -> Option<Position> {
+    text.rfind(needle.as_str()).map(|byte| position(text, byte))
+}
+
+pub fn after(pos: &Position, needle: &Text) -> Option<Position> {
+    pos.text[pos.byte..].starts_with(needle.as_str())
+        .then(|| position(&pos.text, pos.byte + needle.len()))
+}
+
+pub fn next(pos: &Position) -> Option<Position> {
+    let ch = pos.text[pos.byte..].chars().next()?;
+    Some(position(&pos.text, pos.byte + ch.len_utf8()))
+}
+
+pub fn previous(pos: &Position) -> Option<Position> {
+    let ch = pos.text[..pos.byte].chars().next_back()?;
+    Some(position(&pos.text, pos.byte - ch.len_utf8()))
+}
+
+pub fn code(pos: &Position) -> Option<u32> { pos.text[pos.byte..].chars().next().map(u32::from) }
+
+pub fn offset16(text: &Text, pos: &Position, site: &'static str) -> Result<u32, Failure> {
+    let byte = checked(text, pos, site)?;
+    Ok(list::count(text[..byte].encode_utf16().count()))
+}
+
+pub fn at16(text: &Text, offset: u32) -> Option<Position> {
+    let mut remaining = offset as usize;
+    for (byte, ch) in text.char_indices() {
+        if remaining == 0 { return Some(position(text, byte)); }
+        remaining = remaining.checked_sub(ch.len_utf16())?;
+    }
+    (remaining == 0).then(|| end(text))
+}
+
+pub fn tail(text: &Text, from: &Position, site: &'static str) -> Result<Text, Failure> {
+    let first = checked(text, from, site)?;
+    Ok(Text::from(&text[first..]))
+}
+
+pub fn slice(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<Text, Failure> {
+    let first = checked(text, from, site)?;
+    let last = checked(text, to, site)?;
+    if first > last { return Err(fault::wrongorder(site)); }
+    Ok(Text::from(&text[first..last]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn positions_retain_values_and_use_scalar_boundaries() {
+        let text = Text::from("a😀b");
+        let p = next(&start(&text)).unwrap();
+        let q = after(&p, &Text::literal("😀")).unwrap();
+        assert_eq!(previous(&q), Some(p.clone()));
+        assert_eq!(code(&p), Some(0x1f600));
+        assert_eq!(at16(&text, 2), None);
+        assert_eq!(at16(&text, 3), Some(q.clone()));
+        assert_eq!(offset16(&Text::literal("a😀b"), &q, "p").unwrap(), 3);
+        assert_eq!(slice(&text, &p, &q, "p").unwrap().as_str(), "😀");
+        assert_eq!(find_from(&text, &Text::literal(""), &q, "p").unwrap(), Some(q.clone()));
+        assert!(slice(&text, &q, &p, "p").is_err());
+        assert!(tail(&Text::literal("abc"), &q, "p").is_err());
+        drop(text);
+        assert_eq!(code(&q), Some(98));
+        assert_eq!(code(&next(&q).unwrap()), None);
+    }
+}

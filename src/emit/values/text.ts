@@ -1,3 +1,7 @@
+import { type BuiltIn, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
+    builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtCodeAt, builtWidth, builtStart,
+    builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
+    builtFindLast, builtJoin, builtSplit, builtReplaceAll, builtErrorText, builtFind, builtSlice } from "@types/builtins/operations";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -37,4 +41,36 @@ export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     }
     const run = tree.expressions.run(parts);
     return new Assign(frame.name(row.result), tree.expressions.add(new Template(run)));
+}
+
+export function textFunction(op: BuiltIn, count: uint32): string | null {
+    if (op.same(builtIsEmpty)) return "tsonic_runtime::words::is_empty";
+    if (op.same(builtUnits)) return "tsonic_runtime::words::byte_count";
+    if (op.same(builtByteCount)) return "tsonic_runtime::words::byte_count";
+    if (op.same(builtCharacterCount)) return "tsonic_runtime::words::character_count";
+    if (op.same(builtCompare)) return "tsonic_runtime::words::compare";
+    if (op.same(builtContains)) return "tsonic_runtime::words::contains";
+    if (op.same(builtStartsWith)) return "tsonic_runtime::words::starts_with";
+    if (op.same(builtEndsWith)) return "tsonic_runtime::words::ends_with";
+    if (op.same(builtToBytes)) return "tsonic_runtime::words::bytes";
+    if (op.same(builtFromCode)) return "tsonic_runtime::words::from_code";
+    if (op.same(builtFromBytes)) return "tsonic_runtime::words::from_bytes";
+    if (op.same(builtCodeAt)) return "tsonic_runtime::words::code_at";
+    if (op.same(builtWidth)) return "tsonic_runtime::words::width";
+    if (op.same(builtStart)) return "tsonic_runtime::position::start";
+    if (op.same(builtEnd)) return "tsonic_runtime::position::end";
+    if (op.same(builtNext)) return "tsonic_runtime::position::next";
+    if (op.same(builtPrevious)) return "tsonic_runtime::position::previous";
+    if (op.same(builtCode)) return "tsonic_runtime::position::code";
+    if (op.same(builtOffset16)) return "tsonic_runtime::position::offset16";
+    if (op.same(builtAt16)) return "tsonic_runtime::position::at16";
+    if (op.same(builtAfter)) return "tsonic_runtime::position::after";
+    if (op.same(builtFindLast)) return "tsonic_runtime::position::find_last";
+    if (op.same(builtJoin)) return "tsonic_runtime::split::join";
+    if (op.same(builtSplit)) return "tsonic_runtime::split::split";
+    if (op.same(builtReplaceAll)) return "tsonic_runtime::split::replace_all";
+    if (op.same(builtErrorText)) return "tsonic_runtime::Failure::message";
+    if (op.same(builtFind)) return count === 2 ? "tsonic_runtime::position::find" : "tsonic_runtime::position::find_from";
+    if (op.same(builtSlice)) return count === 2 ? "tsonic_runtime::position::tail" : "tsonic_runtime::position::slice";
+    return null;
 }

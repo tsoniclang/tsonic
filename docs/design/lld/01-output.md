@@ -183,11 +183,11 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         pattern_matches.rs    the sequence of findAll (not written yet)
         pattern_search.rs     the search of a pattern in a text (not written yet)
         pattern_steps.rs      from the text of a pattern to its steps (not written yet)
-        position.rs           places in a text (not written yet)
-        split.rs              split, join, replaceAll (not written yet)
+        position.rs           places in a text
+        split.rs              split, join, replaceAll
         text.rs               the form of a text, copies, comparison, extension in place
         unicode.rs            tables of Unicode 17.0 (not written yet)
-        words.rs              trim, upper, lower, counts, bytes, characters (not written yet)
+        words.rs              trim, upper, lower, counts, bytes, characters
     libraries/                reading crates, beside src
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate (not written yet)
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.

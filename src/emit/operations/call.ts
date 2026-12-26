@@ -5,6 +5,7 @@ import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
 import type { Slot } from "@core/storage/slot";
+import { textFunction } from "../values/text.js";
 import { listFunction } from "./list.js";
 import { builtError } from "@types/builtins/operations";
 import { BuiltInTarget, Call } from "@core/operations/call";
@@ -47,7 +48,8 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         return new Assign(frame.name(slot), made);
     }
     if (is<BuiltInTarget>(target)) {
-        const name = listFunction(program, code, row, target);
+        const text = textFunction(target.operation, row.inputs.count);
+        const name = text === null ? listFunction(program, code, row, target) : text;
         if (name === null) return null;
         const fails = target.operation.fails(row.inputs.count);
         if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));

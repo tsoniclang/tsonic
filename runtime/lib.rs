@@ -26,3 +26,11 @@ pub use text::{Text, join, template};
 #[path = "storage/guard.rs"]
 mod guard;
 pub use guard::native;
+
+#[path = "text/position.rs"]
+pub mod position;
+#[path = "text/words.rs"]
+pub mod words;
+#[path = "text/split.rs"]
+pub mod split;
+pub use position::Position;

@@ -271,3 +271,17 @@ test("one split supplies two slice variables", () => {
     assert.equal(code.match(/slice::split\(/g)?.length, 1);
     assert.match(code, /\*const \[i32\]/);
 });
+
+test("positions are retained and text slicing passes the source location", () => {
+    const { project, diagnostic } = emit(`
+        export function tail(value: string): string {
+            const found = value.find("😀");
+            if (found === null) return "";
+            return value.slice(found);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Option<tsonic_runtime::Position>/);
+    assert.match(code, /position::find\(/);
+    assert.match(code, /position::tail\(.*"main.ts:\d+:\d+"\)\?/);
+});
