@@ -127,3 +127,73 @@ test("a library may start tasks after checking its caller's loop", () => {
     assert.match(project.files.find(file => file.path === "lib.rs").text, /start::require\(.*\)\?; let result/);
     assert.ok(project.files.some(file => file.text.includes("task::begin(")));
 });
+
+test("an async arrow starts at invocation even if it fails before waiting", () => {
+    const { project, diagnostic } = emit(`
+export function run(): Task<int32> {
+    const work = async (): Task<int32> => { throw new Error("inside"); };
+    return work();
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /pub async fn closure_\d+\(\) -> Result<i32, tsonic_runtime::Failure>/);
+    assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(closure_\d+\(\), /);
+    assert.match(text, /start::require\(/);
+});
+
+for (const moveCapture of [false, true]) {
+    test("async arrow copies a capture before awaiting, move = " + moveCapture, () => {
+        const arrow = `async (): Task<int32> => {
+            const before = counter.n;
+            await pause();
+            return before;
+        }`;
+        const { project, diagnostic } = emit(`
+class Counter {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+async function pause(): Task<void> {}
+export function run(): Task<int32> {
+    const counter = new Counter(7);
+    const work = ${moveCapture ? "move(" + arrow + ")" : arrow};
+    return work();
+}`);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        assert.match(text, /pub async fn closure_\d+\(.*\*mut /);
+        assert.match(text, /task::begin\(closure_\d+\(_env\.cast\(\)\)/);
+        assert.match(text, /\.await/);
+    });
+}
+
+test("an unclaimed async arrow result uses its release hook", () => {
+    const { project, diagnostic } = emit(`
+class R { @drop end(this: mut<R>): void {} }
+export async function run(): Task<void> {
+    const work = async (): Task<R> => new R();
+    const item = await work();
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /task::begin\(closure_\d+\(\), \|value\| \{ tsonic_runtime::Release::release/);
+});
+
+test("closing an async arrow skips its catch and runs its finalizer", () => {
+    const { project, diagnostic } = emit(`
+async function inner(): Task<void> {}
+export function run(): Task<int32> {
+    const work = async (): Task<int32> => {
+        let n: int32 = 0;
+        try { await inner(); }
+        catch (e) { n = 1; }
+        finally { n += 2; }
+        return n;
+    };
+    return work();
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /if error\.closing \{[^}]*break 'finish/);
+    assert.match(text, /pending\d+\.take\(\)\.expect\("pending close"\)/);
+});

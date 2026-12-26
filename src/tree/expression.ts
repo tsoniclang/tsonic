@@ -351,17 +351,27 @@ export class Remap implements ImplicitlyCopyable {
     }
 }
 
+export class TaskStart implements ImplicitlyCopyable {
+    readonly place: string;
+    readonly release: uint32;
+
+    constructor(place: string, release: uint32) {
+        this.place = place;
+        this.release = release;
+    }
+}
+
 export class FunctionValue implements ImplicitlyCopyable {
     readonly alias: string;
     readonly path: string;
     readonly count: uint32;
-    readonly fails: boolean;
+    readonly effect: boolean | TaskStart;
 
-    constructor(alias: string, path: string, count: uint32, fails: boolean) {
+    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart) {
         this.alias = alias;
         this.path = path;
         this.count = count;
-        this.fails = fails;
+        this.effect = effect;
     }
 }
 

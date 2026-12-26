@@ -11,7 +11,8 @@ import type { Program } from "@program/rows/program";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { arrowPath, closureName } from "../../selection/names.js";
 import { environmentName, walks } from "../../layout/environment.js";
-import { Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
+import { placeText } from "../frame/link.js";
+import { TaskStart, Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -44,7 +45,12 @@ export class Closures {
         const body = program.rows.closures.at(row.body);
         if (row.captures.count !== body.code.body.captures.count) return null;
         const id = code.body.rows.slots.at(row.result).type;
-        const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, body.code.facts.fails);
+        let effect: TaskStart | boolean = body.code.facts.fails;
+        if (body.form.waits && !body.form.yields) {
+            const output = program.types.argument(body.signature.result, 0);
+            effect = new TaskStart(placeText(program, body.origin), frame.layout.taskRelease(output));
+        }
+        const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect);
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
         let fields = new IdList<Initializer>();
         for (let i: uint32 = 0; i < row.captures.count; i += 1) {

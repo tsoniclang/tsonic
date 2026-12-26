@@ -56,22 +56,21 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
         }
         const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
-        return write(tree, program, source, layout, row.form.waits || row.form.yields ? id.position : null);
+        return write(tree, program, source, layout, row.form.waits || row.form.yields ? layout.bodies.instance(id) : null);
     }
     const row = program.rows.closures.at(id);
-    if (row.form.waits || row.form.yields) return unsupported("RUST", "suspending arrow", siteOf(program, row.origin));
     const name = row.code.body.captures.count === 0 ? null : environmentName(id);
     if (name !== null && !environment(tree, new Forms(program, layout), id)) {
         return unsupported("RUST", "capture representation or cleanup", siteOf(program, row.origin));
     }
     const source = new Source(closureName(id), row.signature, row.origin, row.code, name);
-    return write(tree, program, source, layout, null);
+    return write(tree, program, source, layout, row.form.waits || row.form.yields ? layout.bodies.closure(id) : null);
 }
 
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, asyncBody: uint32 | null): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
-    const form = asyncBody === null ? null : program.rows.instances.at(new Id<InstanceKey>(asyncBody)).form;
+    const form = asyncBody === null ? null : layout.bodies.form(program, asyncBody);
     const waits = form !== null && form.waits;
     const yields = form !== null && form.yields;
     const output = instance.signature.result;
