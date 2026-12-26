@@ -136,6 +136,21 @@ function returnedLoans() {
             "export function run(): int32 { let x: " + type + " = { a: 3, v: new C(2) }; return f(x); }",
         ]);
     }
+    for (const local of [true, false]) {
+        for (const first of [true, false]) {
+            const order = first ? "write-first" : "read-first";
+            const parameters = first ? "x: mut<int32>, n: int32" : "n: int32, x: mut<int32>";
+            const argumentsOfCall = first ? "a.left, a.right.count" : "a.right.count, a.left";
+            const setup = "let a: Pair = { left: 1, right: { count: 3 } };";
+            add((local ? "local-" : "target-") + order, [
+                "type Side = { count: int32 }; type Pair = { left: int32, right: Side };",
+                "function bump(" + parameters + "): void { x = x + n; }",
+                local ? "export function run(): int32 { " + setup : "function change(a: mut<Pair>): int32 {",
+                "bump(" + argumentsOfCall + "); return a.left; }",
+                local ? "" : "export function run(): int32 { " + setup + " return change(a); }",
+            ]);
+        }
+    }
     add("map", [
         "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
         "export function run(): int32 { let m = new Map<string, Item>(); m.set('a', new Item(3));",
