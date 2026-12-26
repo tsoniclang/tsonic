@@ -6,7 +6,12 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 ## Choose a Node module
 
-[Install](../modules/packages.md) `@tsonic/node-js` for JavaScript or `@tsonic/node-mojo` for Mojo. Both targets provide the modules below. The links give their public signatures.
+[Install the Node package for your target](../modules/packages.md#match-the-import-to-the-package).
+Keep the same `node:` import on each target. The links below give the
+public signatures. For [C#](../csharp/libraries.md#install-dependencies),
+reference the provider project. The C# provider does not yet offer
+`node:worker_threads`. For [Rust](../rust/libraries.md#enable-the-features-you-use),
+enable the Cargo features for the modules you call.
 
 | Module | Use |
 | --- | --- |
@@ -63,7 +68,11 @@ On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program
 
 ## Choose a JavaScript module
 
-For the `js:` modules, install `@tsonic/globals-js` for JavaScript or `@tsonic/globals-mojo` for Mojo. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
+For `js:` imports, install the [globals package for the target](../modules/packages.md#match-the-import-to-the-package).
+Most names also come from [js:globals](globals.md). Import the
+internationalization functions from `js:intl`. On Rust check the
+[Cargo features](../rust/libraries.md#enable-the-features-you-use).
+The [JSON package](json.md) stands on its own.
 
 | Module | Use |
 | --- | --- |
@@ -195,6 +204,10 @@ export async function main(): Task<void> {
 ## Apple silicon
 
 For [Mojo on macOS](../mojo/build.md), the same `node:` imports use the following host services. JavaScript uses the installed Node runtime.
+
+For C# and Rust, use the [C# provider setup](../csharp/libraries.md)
+or the [Rust provider setup](../rust/libraries.md). Install native
+dependencies for the same architecture as the application.
 
 | Module | What changes on the Mac |
 | --- | --- |

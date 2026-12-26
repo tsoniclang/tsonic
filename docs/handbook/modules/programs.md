@@ -43,6 +43,11 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
+To build the same entry in a C# or Rust project, set `main` to
+`src/greeting.ts` and choose `["csharp"]` or `["rust"]` in `targets`.
+After `npx tsonic build`, run `dotnet run -c Release` or
+`cargo run --release` as appropriate.
+
 The compiler starts with the chosen file, then follows its imports. Other files are outside the program unless an import leads to them.
 
 ## Export main without inputs
@@ -58,7 +63,10 @@ export function main(name: string): void {}
                      ^ ENTRY03 The application entry cannot take parameters.
 ```
 
-Read arguments from the process inside the body. Node starts the list with the executable and script name. Mojo puts the program path in both positions. The example prints a default when there is no third entry.
+Read arguments from the process inside the body. User arguments start
+at position 2 on all four targets. The [first two entries](../libraries/process.md#read-the-first-argument)
+identify the host and program. The example prints a default when there
+is no third entry.
 
 ```ts {file="main.ts" prints="Hello, visitor\n"}
 import { console } from "js:globals";

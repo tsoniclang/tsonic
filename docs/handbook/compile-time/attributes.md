@@ -69,6 +69,13 @@ export function echo(value: int32): int32 {
 }
 ```
 
+For [C#](../csharp/limits.md#use-memory-and-attributes), select a
+synchronous, nonfailing function with a C-compatible signature and
+publish a Native AOT shared library. For
+[Rust](../rust/limits.md#use-native-storage-and-attributes), `cname`
+sets the exported symbol and selects the C calling convention.
+Use scalar parameters and a scalar or void result for this example.
+
 ## Correct an attribute
 
 | Code | Correction |

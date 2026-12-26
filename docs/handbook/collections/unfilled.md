@@ -6,8 +6,17 @@ spec: ["lld/target-access/30-memory.md"]
 
 ## Fill every element
 
-Install `@tsonic/memory` for JavaScript or Mojo. Use it when you will
-write every element and have no use for an initial value.
+Install `@tsonic/memory` with npm on all four targets. On C# and Rust
+also add the native dependency from the installed package.
+
+| Target | After `npm install @tsonic/memory` |
+| --- | --- |
+| JavaScript and Mojo | Import `unfilled` or `unfilledArray` directly. |
+| [C#](../csharp/libraries.md) | `dotnet add reference node_modules/@tsonic/memory/memory.csproj`, then `dotnet restore` |
+| [Rust](../rust/libraries.md) | `cargo add --path node_modules/@tsonic/memory`, then `cargo fetch` |
+
+Use unfilled storage when you will write every element and have no use
+for an initial value.
 
 ```ts {file="bytes.ts" call="last()" gives="255"}
 import { unfilled } from "@tsonic/memory";

@@ -22,6 +22,25 @@ npm install @tsonic/node-js
 
 For Mojo, run `npm install @tsonic/node-mojo` in the [project folder](../mojo/build.md#setup).
 
+For C#, install the package and reference its project.
+
+```sh
+npm install @tsonic/node-csharp
+dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
+dotnet restore
+```
+
+For Rust, install the package and add its crate.
+
+```sh
+npm install @tsonic/node-rust
+cargo add --path node_modules/@tsonic/node-rust
+cargo fetch
+```
+
+The example uses `node:path`. Other modules can need additional
+[Cargo features](../rust/libraries.md#enable-the-features-you-use).
+
 Import one function in `src/main.ts`. The program checks that `basename` keeps just the file name.
 
 ```ts {file="main.ts" prints=""}
@@ -46,23 +65,31 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
+Use `dotnet run -c Release` on C# or `cargo run --release` on Rust.
+
 This test finishes without output. To print the result, install the globals package and use the [console](../libraries/process.md).
 
 ## Match the import to the package
 
 Use the package name for your target when you install a library. The name to import comes from the library's `tsonic.json`.
 
-| JavaScript (npm) | Mojo (npm) | Import | What it supplies |
-| --- | --- | --- | --- |
-| `@tsonic/node-js` | `@tsonic/node-mojo` | `node:path` | Operations on file names |
-| `@tsonic/globals-js` | `@tsonic/globals-mojo` | `js:globals` | Console, dates and other JavaScript operations |
-| `@tsonic/json` | `@tsonic/json` | `@tsonic/json` | Reading and writing JSON |
+| Target | npm package for `node:path` | npm package for `js:globals` |
+| --- | --- | --- |
+| [JavaScript](../javascript/libraries.md) | `@tsonic/node-js` | `@tsonic/globals-js` |
+| [Mojo](../mojo/libraries.md) | `@tsonic/node-mojo` | `@tsonic/globals-mojo` |
+| [C#](../csharp/libraries.md#install-dependencies) | `@tsonic/node-csharp` | `@tsonic/globals-csharp` |
+| [Rust](../rust/libraries.md#install-dependencies) | `@tsonic/node-rust` | `@tsonic/globals-rust` |
+
+For [typed JSON](../libraries/json.md), all four targets use
+`@tsonic/json`. For example, install the globals and JSON packages
+together on JavaScript.
 
 ```sh
 npm install @tsonic/globals-js @tsonic/json
 ```
 
-For Mojo run `npm install @tsonic/globals-mojo @tsonic/json`.
+Choose the globals package from your target’s row. Follow the linked
+instructions to add SDK or Cargo dependencies for both packages.
 
 A name ending in `:` supplies the modules that start with it. A library with an ordinary name supplies that name and paths below it. Importing the name alone chooses its `index.ts`.
 

@@ -1,6 +1,6 @@
 ---
 title: "Writing a native file"
-description: "Connect a Tsonic application to JavaScript or Mojo code. Pass text, bytes and callbacks across the boundary without changing their ownership."
+description: "Connect a Tsonic application to a native implementation. Pass text, bytes and callbacks across the boundary without changing their ownership."
 spec: ["lld/13-modules.md", "lld/14-descriptions.md", "BOUNDARIES.md"]
 ---
 
@@ -9,6 +9,12 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "BOUNDARIES.md"]
 | 1. Tsonic writes the files | 2. The platform builds them |
 | --- | --- |
 | `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
+For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
+or [Rust](../rust/native-files.md) setup. Choose just that target in
+`tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.
+Use the implementation for that target and the corresponding
+[platform run command](../command-line/build.md).
 
 A native file contains the implementation of [external declarations](external.md). On JavaScript use an ES module with the same name and the extension `.mjs`. On Mojo use `.mojo` and add `__init__.mojo` to the package folder. Here a scanner takes a line of text and calls a function once for each nonempty word.
 
@@ -63,6 +69,50 @@ def scan[F: Visit, //](
 JavaScript loads the module when the program starts. Mojo compiles its native files with the application. Loading must have no observable side effect. A failure while loading it happens before `main`. Keep program work inside functions so that a Tsonic caller can [catch a failure](../errors/throwing.md).
 
 In Mojo, `Visit` describes how to call the borrowed function. Pass the current loop to `invoke`. The callback reports a `Failure`, so the native function passes its text back as a Mojo `Error`.
+
+For C# put `scan.ts`, `scan.rules.json`, `scan.cs` and `main.ts`
+in `src/chapter/` and set `main` to `src/chapter/main.ts`. The folder
+prefix keeps the class name separate from its method `scan`.
+For Rust keep the files in `src`. The callback returns a result.
+The `?` stops the scan immediately if the caller reports a failure.
+
+C# file `src/chapter/scan.cs`
+
+```csharp
+public static class chapter_scan
+{
+    public static int scan(string line, Action<string> visit)
+    {
+        int count = 0;
+        foreach (string word in line.Split(' '))
+        {
+            if (word.Length == 0) { continue; }
+            visit(word);
+            count++;
+        }
+        return count;
+    }
+}
+```
+
+Rust file `src/scan.rs`
+
+```rust
+use tsonic_runtime::{Failure, Text};
+
+/// tsonic:loop
+pub fn scan(
+    line: &str,
+    mut visit: impl FnMut(Text) -> Result<(), Failure>,
+) -> Result<i32, Failure> {
+    let mut count = 0;
+    for word in line.split(' ').filter(|piece| !piece.is_empty()) {
+        visit(Text::from(word))?;
+        count += 1;
+    }
+    Ok(count)
+}
+```
 
 ## Describe the callback
 
@@ -130,6 +180,10 @@ export function main(): void {
 }
 ```
 
+These settings select JavaScript and Mojo. For C# use the
+`src/chapter/main.ts` entry and `"targets": ["csharp"]`. For Rust keep
+`src/main.ts` and use `"targets": ["rust"]`.
+
 ```json {file="tsonic.json" project="words"}
 { "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
@@ -155,7 +209,7 @@ A borrowed slice is available only during the call. Check [JavaScript representa
 
 ## Read some bytes
 
-A byte slice lets the native function read just the requested region. Both loops count line breaks without keeping the array. Mojo uses a read-only span of bytes.
+A byte slice lets the native function read just the requested region. Each loop counts line breaks without keeping the array. Mojo uses a read-only span of bytes.
 
 ```ts {file="lines.ts" project="bytes"}
 export declare function countBreaks(bytes: Slice<uint8>): uint32;
@@ -202,6 +256,35 @@ def countBreaks(data: Span[UInt8, _]) -> UInt32:
         if byte == 10:
             lines += 1
     return lines
+```
+
+C# receives a read-only span. Rust receives a borrowed slice.
+The caller retains the storage. Both implementations count only the
+requested part of the input.
+
+C# file `src/lines.cs`
+
+```csharp
+public static class lines
+{
+    public static uint countBreaks(ReadOnlySpan<byte> data)
+    {
+        uint count = 0;
+        foreach (byte item in data)
+        {
+            if (item == 10) { count++; }
+        }
+        return count;
+    }
+}
+```
+
+Rust file `src/lines.rs`
+
+```rust
+pub fn countBreaks(data: &[u8]) -> u32 {
+    data.iter().filter(|&&b| b == 10).count() as u32
+}
 ```
 
 ```json {file="tsonic.json" project="bytes"}

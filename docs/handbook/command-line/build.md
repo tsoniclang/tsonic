@@ -17,7 +17,11 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 
 Run `npx tsonic build` from the folder with `tsonic.json`. Use `npx tsonic build js` to generate JavaScript alone. Without a target key, the command builds all configured targets. The launcher checks that every selected backend and its binary are installed before starting any of them. It builds in settings order and stops at the first failure. An earlier successful target keeps its new output.
 
-For a [new project](new.md) with a single backend, run the commands for your target. These examples use JavaScript and Mojo. See also [C# publishing](../csharp/build.md) and [building with Cargo](../rust/build.md).
+For a [new project](new.md) with one backend, start with the commands
+below. Run the platform command in your target’s row above. For a
+[C# application](../csharp/build.md), keep the generated files in the
+SDK project. For a [Rust application](../rust/build.md), point the
+binary target in `Cargo.toml` at the generated `main.rs`.
 
 ```sh {project="empty"}
 npx tsonic new
@@ -42,6 +46,13 @@ The [JavaScript target](../javascript/build.md) writes modules ready for Node. F
 ## Change the output location
 
 Set `output` in [`tsonic.json`](../modules/settings.md). Here `build` writes to `artifacts/js` or `artifacts/mojo` and stops after at most ten diagnostics if something is wrong.
+
+With the same `output` pattern and the keys `csharp` or `rust`, the
+directories are `artifacts/csharp` and `artifacts/rust`. On C# make sure
+the project includes the generated files exactly once. On Rust set
+`path = "artifacts/rust/main.rs"` in the `[[bin]]` entry of `Cargo.toml`.
+Remove stale generated sources from the SDK’s input list if you switch
+output folders.
 
 ```json {file="tsonic.json" project="out"}
 {

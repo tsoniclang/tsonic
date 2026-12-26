@@ -10,6 +10,12 @@ spec: ["lld/14-descriptions.md", "BOUNDARIES.md"]
 | --- | --- |
 | `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
 
+For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
+or [Rust](../rust/native-files.md) setup. Choose just that target in
+`tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.
+Use the implementation for that target and the corresponding
+[platform run command](../command-line/build.md).
+
 An external class describes operations supplied by another language. It cannot set a static constant in its declaration.
 
 ```ts {file="printer.ts" refused="SYN06"}
@@ -125,6 +131,69 @@ struct Printer(ImplicitlyCopyable, Identifiable):
         return self.state[].last
 ```
 
+In C# the printer is a reference type. In Rust, cloning a printer
+shares its counter. The equality check compares the identity of that
+counter, so two printers with the same prefix remain distinct.
+
+C# file `src/printer.cs`
+
+```csharp
+using System.Globalization;
+
+public static class printer
+{
+    public sealed class Printer(string prefix)
+    {
+        private int last;
+
+        public string issue()
+        {
+            if (last == int.MaxValue)
+            {
+                throw new Exception("No tickets left");
+            }
+            last++;
+            return prefix + last.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public int count() => last;
+    }
+}
+```
+
+Rust file `src/printer.rs`
+
+```rust
+use std::cell::Cell;
+use std::rc::Rc;
+
+#[derive(Clone)]
+pub struct Printer {
+    prefix: String,
+    last: Rc<Cell<i32>>,
+}
+
+impl PartialEq for Printer {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.last, &other.last)
+    }
+}
+
+impl Printer {
+    pub fn new(prefix: &str) -> Self {
+        Self { prefix: prefix.to_owned(), last: Rc::new(Cell::new(0)) }
+    }
+
+    pub fn issue(&self) -> Result<String, String> {
+        let n = self.last.get().checked_add(1).ok_or("No tickets left")?;
+        self.last.set(n);
+        Ok(format!("{}{n}", self.prefix))
+    }
+
+    pub fn count(&self) -> i32 { self.last.get() }
+}
+```
+
 ## Check two names for the same printer
 
 A handle declared with `const` keeps pointing to the same printer even as its number changes. Another printer with the same prefix is still a different object.
@@ -234,6 +303,40 @@ struct Point(ImplicitlyCopyable):
 
     def sum(self) -> Int32:
         return self.x + self.y
+```
+
+The C# structure and the Rust value both store two independent
+coordinates. Copying either value copies both numbers.
+
+C# file `src/point.cs`
+
+```csharp
+public static class point
+{
+    public struct Point(int a, int b)
+    {
+        public int x = a;
+        public int y = b;
+
+        public readonly int sum() => x + y;
+    }
+}
+```
+
+Rust file `src/point.rs`
+
+```rust
+#[derive(Clone, Copy)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+
+impl Point {
+    pub fn new(x: i32, y: i32) -> Self { Self { x, y } }
+
+    pub fn sum(&self) -> i32 { self.x + self.y }
+}
 ```
 
 ```json {file="src/point.rules.json" project="point"}

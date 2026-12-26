@@ -27,6 +27,13 @@ Check the [target restrictions](../reference/targets.md#tasks-and-async-sequence
 
 A task has one owner, who can take the result only once.
 
+For a library call from outside Tsonic, follow the host example for
+[JavaScript](../javascript/embedding.md), [Mojo](../mojo/embedding.md),
+[C#](../csharp/embedding.md#call-a-library-with-tasks) or
+[Rust](../rust/embedding.md#call-a-library-with-tasks).
+A .NET caller awaits the task on the library host. A Rust caller runs
+the future on the library’s thread loop.
+
 ## Read a TypeScript task type
 
 `Task` is the name of the type. For code from TypeScript, the compiler accepts `Promise<T>` and treats it as `Task<T>` on every target. Write `Task` in new code. The alias is a type only. Using the alias as a value in `new Promise(...)` or `Promise.all(...)` gives [BIND04](../start/diagnostics.md). Use an async function and `await`. A task has no `then` method. A type argument is required. The wrong number gives SIG03.

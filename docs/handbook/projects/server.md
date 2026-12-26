@@ -4,6 +4,11 @@ description: "Send a text file in an HTTP request and count its lines as the byt
 spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and-async.md", "lld/08-failure.md"]
 ---
 
+Use the [Node package for your backend](../modules/packages.md).
+On Rust enable the [`http` feature](../rust/libraries.md#enable-the-features-you-use).
+The server and client run in one program, so you need only one
+[platform run command](../command-line/build.md).
+
 ## Decide where a line ends
 
 Count a line for each line feed. Also count a last line with no line feed. Empty input has zero lines. The [character code](../basics/characters.md) of a line feed is 10.

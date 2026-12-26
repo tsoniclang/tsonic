@@ -6,7 +6,11 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/09-concurrency.md", 
 
 ## Take a name apart
 
-The [Node library](../modules/packages.md) supplies operations on the file system, processes and the network. For the `node:` imports on this page, install `@tsonic/node-js` with npm for JavaScript or `@tsonic/node-mojo` with npm for Mojo. The path functions work on strings. They need no actual file.
+The [Node library](../modules/packages.md#match-the-import-to-the-package)
+supplies operations on the file system, processes and the network.
+Install the Node package for your target. On C# add its SDK reference.
+On Rust add its crate. The path functions work on strings and need no
+actual file.
 
 ```ts {file="file.ts" call="label()" gives='"sales.csv"'}
 import { basename, join } from "node:path";

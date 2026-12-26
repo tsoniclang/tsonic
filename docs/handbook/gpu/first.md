@@ -24,7 +24,10 @@ Install the GPU library with `npm install @tsonic/gpu` in your project folder. T
 
 For the [JavaScript backend](../javascript/build.md), install `@tsonic/gpu` with npm. This target checks the same kernel code. It reports no devices. The application decides what to do when a device is absent.
 
-For a kernel that also runs on other targets, check the device restrictions for [C#](../csharp/limits.md) and [Rust](../rust/limits.md).
+The JavaScript implementation of `gpu:core` reports no device. The
+package has no C# or Rust implementation. To share the rest of the
+application, put the GPU imports in a Mojo-specific file and provide
+a CPU implementation in the [common file](../modules/targets.md).
 
 ## Multiply each number by three
 

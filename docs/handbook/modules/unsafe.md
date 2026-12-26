@@ -70,6 +70,24 @@ def magnitude(n: Int32) -> Int32:
     return abs(n)
 ```
 
+Use the same precondition with the [C#](../csharp/native-files.md)
+and [Rust](../rust/native-files.md) implementations.
+
+C# file `src/length.cs`
+
+```csharp
+public static class length
+{
+    public static int magnitude(int n) => Math.Abs(n);
+}
+```
+
+Rust file `src/length.rs`
+
+```rust
+pub fn magnitude(n: i32) -> i32 { n.abs() }
+```
+
 The `if` statement performs the check. `unsafe` acknowledges the condition and generates no run-time guard. Its argument must be a literal synchronous arrow with no parameters and one call as its expression. A function variable, a block of statements or an async arrow cannot replace it.
 
 ## Keep a known contradiction out
@@ -131,6 +149,28 @@ For Mojo, put these two files in `src`. The first marks the folder as a Mojo pac
 ```mojo {file="src/clip.mojo" project="range" target="mojo"}
 def clip(value: Int32, low: Int32, high: Int32) -> Int32:
     return min(high, max(low, value))
+```
+
+On C# put the native file, `clip.ts` and its rules under `src/chapter/`.
+The class is then `chapter_clip` and its method can be called `clip`.
+On Rust keep the files in `src`.
+
+C# file `src/chapter/clip.cs`
+
+```csharp
+public static class chapter_clip
+{
+    public static int clip(int value, int low, int high) =>
+        Math.Clamp(value, low, high);
+}
+```
+
+Rust file `src/clip.rs`
+
+```rust
+pub fn clip(value: i32, low: i32, high: i32) -> i32 {
+    value.clamp(low, high)
+}
 ```
 
 ```ts {file="clip.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}

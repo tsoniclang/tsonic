@@ -61,7 +61,7 @@ export function week(cents: int32): int32 {
 
 ## Package the source
 
-For JavaScript the npm package needs its own name and version. Here they are independent of the import name. Include `src` and `tsonic.json` so that consumers get both parts. This local example stays private.
+The npm package needs its own name and version. Here they are independent of the import name. Include `src` and `tsonic.json` so that consumers get both parts. This local example stays private.
 
 ```json {file="package.json" project="fare" target="js"}
 {
@@ -90,7 +90,12 @@ Save the library in a folder called `city-fares`. Create a [new application](../
 npm install ../city-fares
 ```
 
-The same command installs the source package for Mojo.
+The same command installs the package for Mojo, C# and Rust. Before
+packing, include the backends you support in `targets`. For this source
+library you can use `["js", "mojo", "csharp", "rust"]`.
+A package containing native files also needs a platform dependency on
+[C#](../csharp/native-files.md#supply-a-native-function-in-an-npm-package)
+and [Rust](../rust/native-files.md#supply-a-native-function-in-an-npm-package).
 
 On either target, the application's entry file can import `ticket` with `import { ticket } from "fare";` and `week` with `import { week } from "fare/pass";`. A ticket at the off-peak fare of 400 cents costs 300 cents. A weekly pass costs 3000 cents.
 

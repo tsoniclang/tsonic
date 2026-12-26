@@ -12,6 +12,10 @@ written by `tsonic new` selects the declarations in `tsonic/types`,
 disables JavaScript emission and searches for target-specific files first.
 For example a JavaScript project looks for `price.js.ts` before `price.ts`.
 
+The corresponding file names are `price.mojo.ts`, `price.csharp.ts`
+and `price.rust.ts`. Import `./price` in shared code and run
+[the check for the selected target](../command-line/check.md).
+
 The declarations supply names such as `int32`, `owned`, `mut` and `drop`.
 A growable list is written `int32[]`. The editor follows `node:*`, `js:*`
 and `gpu:*` to declarations in installed packages. If a package's import name

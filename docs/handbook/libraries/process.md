@@ -45,7 +45,16 @@ export function main(): void {
 
 ## Read the first argument
 
-`argv()` returns a [list](../collections/lists.md) of strings. When Node runs a file, the first two elements are the executable and the script. On Mojo the first two elements both name the executable. User arguments start at index 2 on both targets. Check the count before indexing.
+`argv()` returns a [list](../collections/lists.md) of strings.
+User arguments start at index 2 on every target. Check the count
+before indexing.
+
+| Target | What the first two entries contain |
+| --- | --- |
+| JavaScript under Node | The executable and the script. |
+| Mojo | The program path in both positions. |
+| C# | The process path and the first entry from `Environment.GetCommandLineArgs()`. |
+| Rust | The executable path and the first argument supplied by the host, usually the name used to start the program. |
 
 ```ts {file="greet.ts" prints="Hello, guest\n"}
 import { argv } from "node:process";

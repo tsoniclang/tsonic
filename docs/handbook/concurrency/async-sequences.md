@@ -92,6 +92,13 @@ export async function history(): Task<string> {
 
 The reader owns the sequence. Leaving the loop early closes it. The [target](../reference/targets.md#tasks-and-async-sequences) determines how a pending request finishes and which error reaches the reader if the body and cleanup both fail.
 
+A native caller also needs to drive the producer. A .NET caller uses
+the [C# host](../csharp/embedding.md#call-a-library-with-tasks) for an
+async entry. A Rust caller uses the
+[thread loop](../rust/embedding.md#call-a-library-with-tasks).
+To consume a sequence inside the program, keep the `for await` loop in
+Tsonic and return the value you need to the caller.
+
 | Where the generator stopped | What closing does |
 | --- | --- |
 | Before its first request | Release its inputs without entering its body |

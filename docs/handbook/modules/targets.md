@@ -8,7 +8,20 @@ spec: ["lld/13-modules.md", "lld/21-command.md"]
 
 For a project with several targets, `npx tsonic check mojo` or `npx tsonic build js` selects one target for that command without changing `tsonic.json`.
 
-For JavaScript, `label.js.ts` can provide the implementation of `label.ts`. For Mojo, `label.mojo.ts` serves the same purpose. When both exist, the common file describes what callers may rely on. Write the common name in the import.
+Write `label.ts` in the import. Its public declarations describe the
+interface for every caller. Add the file for each target that needs a
+different implementation.
+
+| Target | Selected file for `label.ts` | Selected file for `page.ts` |
+| --- | --- | --- |
+| JavaScript | `label.js.ts` | `page.js.ts` |
+| Mojo | `label.mojo.ts` | `page.mojo.ts` |
+| C# | `label.csharp.ts` | `page.csharp.ts` |
+| Rust | `label.rust.ts` | `page.rust.ts` |
+
+For the first example on C# or Rust, put the implementation returning
+`"Screen"` in the corresponding file from the table. Apply the same
+suffix rule to `page.ts` and `grid.ts` in the examples below.
 
 ```ts {file="label.ts" project="printer"}
 export function label(): string { return "Paper"; }

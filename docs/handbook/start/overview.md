@@ -26,6 +26,11 @@ npx tsonic build
 
 Run the program with `node out/js/start.mjs`.
 
+For another target, start with the [platform setup](install.md).
+Each backend writes source files. Run Mojo’s compiler, the .NET SDK or
+Cargo to [build the native program](../command-line/build.md).
+A C# project can also run as a managed application.
+
 | Target | Key | Command |
 | --- | --- | --- |
 | [JavaScript](../javascript/build.md) | `js` | `npm install --save-dev @tsonic/javascript` |

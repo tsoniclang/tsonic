@@ -197,4 +197,18 @@ For Mojo, run these commands.
 ./app 10 monday.txt tuesday.txt
 ```
 
+For C# pass program arguments after `--`.
+
+```sh
+dotnet run -c Release
+dotnet run -c Release -- 10 monday.txt tuesday.txt
+```
+
+For Rust use the same separator.
+
+```sh
+cargo run --release
+cargo run --release -- 10 monday.txt tuesday.txt
+```
+
 A zero limit prints nothing. An unreadable file stops the run before a partial report reaches standard output.

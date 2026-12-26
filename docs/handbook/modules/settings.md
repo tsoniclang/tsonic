@@ -54,6 +54,10 @@ node build/js/start.mjs
 
 The Mojo command writes sources in `build/mojo`. To make an executable, [change the compiler paths](../command-line/build.md#change-the-output-location) to use that folder.
 
+On C# the output is `build/csharp`. Check that the SDK compiles that
+directory once. On Rust use `path = "build/rust/main.rs"` for the
+binary in `Cargo.toml`. See [changing the output location](../command-line/build.md#change-the-output-location).
+
 Keep output separate from source. Output must stay in the package and cannot be its root. The [build command](../command-line/build.md) takes responsibility for replacing this folder.
 
 ## Give one target its own settings

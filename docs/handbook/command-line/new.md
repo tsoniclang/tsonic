@@ -65,6 +65,11 @@ Create the platform project first. Use npm for all Tsonic packages. Pixi manages
 
 See the build for [JavaScript](../javascript/build.md), [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md) for the files a backend creates. The starting function has no instructions, so the program prints nothing. The compiler reads `tsonic.json`. Its meaning does not depend on the options in `tsconfig.json`.
 
+For C# and Rust finish the platform setup before building. C# needs
+the SDK project in the current folder. Rust needs a Cargo binary path
+and runtime dependency. After `npx tsonic build`, use `dotnet run -c Release`
+or `cargo run --release` in the corresponding project.
+
 ## Fill in the entry function
 
 Here is a small application with the default paths. This example needs both backends in the list. The entry is `main` in `src/main.ts`. It checks the sum of a delivery and a pickup.

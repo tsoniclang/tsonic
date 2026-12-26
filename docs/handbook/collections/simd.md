@@ -4,15 +4,26 @@ description: "Load a group of elements, operate on its lanes and store the resul
 spec: ["lld/target-access/29-simd.md"]
 ---
 
-On JavaScript, Node has no native vector instructions for this API.
-`Vector` gives the same results but is much slower than an ordinary loop.
-Use it when you need the same source on several targets. Write a loop
-when speed matters on JavaScript.
+## Choose an implementation
+
+Install `@tsonic/simd` with npm for all four targets. A vector has a
+fixed number of elements. A single operation in Tsonic can take several machine
+instructions.
+
+| Target | Platform setup and execution |
+| --- | --- |
+| [JavaScript](../javascript/build.md) | Node runs the operations one element at a time. Use an ordinary loop when speed matters. |
+| [Mojo](../mojo/build.md) | The CPU implementation uses Mojo SIMD types. It needs no GPU. |
+| [C#](../csharp/libraries.md) | Run `dotnet add reference node_modules/@tsonic/simd/simd.csproj`, then `dotnet restore`. Hardware acceleration depends on the processor, operation and element type. |
+| [Rust](../rust/libraries.md) | Run `cargo add --path node_modules/@tsonic/simd`, then `cargo fetch`. The crate uses fixed arrays. The optimizer can combine operations on adjacent elements in a release build. |
+
+To compare a loop and a vector operation, check their answers on the
+same input first. Measure the calculation separately from reading the
+input and printing the result. Use optimized builds on the same machine.
 
 ## Load a vector
 
-Install `@tsonic/simd` for CPU code. The number of lanes is part of the
-type. A load copies the elements, so later changes to the source do not
+The number of lanes is part of the type. A load copies the elements, so later changes to the source do not
 change the vector.
 
 ```ts {file="dot.ts" call="invoice()" gives="26"}

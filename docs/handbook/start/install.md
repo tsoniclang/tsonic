@@ -7,11 +7,15 @@ spec: ["lld/21-command.md", "lld/13-modules.md", "lld/16-our-libraries.md"]
 ## Install the command
 
 The `tsonic` script starts the installed native compiler for the target you select.
-The 0.3.0 npm release covers JavaScript and Mojo. The C# and Rust pages describe targets under development. Their setup commands require the corresponding development packages.
+Choose a target and set up its platform before creating the source files.
+For a project with several targets, follow the setup for each one in the
+same folder.
 
 If you used `tsonic@0.0.84` or `@tsonic/javascript@0.2.0`, start with a new project. Port the source by hand and recreate the settings. The new compiler does not accept those earlier projects.
 
-Use the linked setup for your platform. Run `npm init -y` before installing Tsonic if there is no `package.json`.
+Use the linked setup for your platform. For C# and Rust, move the
+sample entry supplied by the SDK or Cargo out of the project and follow
+the linked instructions for the project file before running `new`. Run `npm init -y` before installing Tsonic if there is no `package.json`.
 
 | Target | 1. Platform | 2. Tsonic |
 | --- | --- | --- |
@@ -25,6 +29,11 @@ Use the linked setup for your platform. Run `npm init -y` before installing Tson
 Use Linux x64 with glibc 2.38 or later, or an Apple silicon Mac. On the Mac use macOS 13.5 or later for the command because it runs under Node 26.13.1. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
 
 A compiled [Mojo program](../mojo/build.md) can run on macOS 11 or later if its linked libraries support that version. A JavaScript program running under Node still needs the system required by Node. See the [Mac differences for Node modules](../libraries/modules.md#apple-silicon). GPU execution is unavailable on macOS.
+
+For [C#](../csharp/build.md), install the .NET 11 SDK for your machine.
+For [Rust](../rust/build.md), install Rust 1.98.1 or later with Cargo.
+Use arm64 tools and libraries on an Apple silicon Mac. The generated
+sources use the same project and restore steps on both hosts.
 
 If macOS is newer than the installed SDK, the linker may warn that a Mojo object “was built for newer 'macOS' version”. The program can still run on the Mac that built it. To target macOS 11, set `MACOSX_DEPLOYMENT_TARGET=11.0` for the linker and pass `--target-triple arm64-apple-macosx11.0` to Mojo.
 
@@ -54,6 +63,12 @@ npm install @tsonic/globals-js
 ```
 
 For a different target follow the instructions for [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md). The compiler package supplies a backend. It does not install your platform's tools or your program's libraries.
+
+The program below uses `js:globals` on every target. On Mojo install
+`@tsonic/globals-mojo`. On [C#](../csharp/libraries.md#install-dependencies)
+install `@tsonic/globals-csharp` and add its SDK project reference.
+On [Rust](../rust/libraries.md#install-dependencies) install
+`@tsonic/globals-rust` and add its crate to Cargo.
 
 ## Check the installation
 
@@ -112,7 +127,7 @@ export function main(): void {
 
 ### 1. Tsonic writes the files
 
-Run [check](../command-line/check.md) to report problems without writing output. Then [build](../command-line/build.md) the application and run it with Node.
+Run [check](../command-line/check.md) to report problems without writing output. Then [build](../command-line/build.md) the application for the target configured above.
 
 ```sh
 npx tsonic check
@@ -124,6 +139,15 @@ npx tsonic build
 ```sh
 node out/js/start.mjs
 ```
+
+The command above runs the JavaScript output. For a different target,
+run the command in its row after `npx tsonic build`.
+
+| Target | Run the program |
+| --- | --- |
+| Mojo | `pixi run mojo build -I out/mojo out/mojo/start.mojo -o app` then `./app` |
+| C# | `dotnet run -c Release` |
+| Rust | `cargo run --release` |
 
 The application prints `Tea costs 125 cents`. If a name or package is missing, [read the compiler error](diagnostics.md) and check the project's dependencies.
 

@@ -6,13 +6,14 @@ spec: ["HLD.md", "lld/13-modules.md", "lld/21-command.md"]
 
 ## Choose a target
 
-JavaScript and Mojo are the two targets in the 0.3.0 npm release. C# and Rust are under development. Install the backends you select for each command.
+Choose a backend for each environment where the program will run.
+A project can share its source and select more than one backend.
 
 | Target | Key | Default output | Next step |
 | --- | --- | --- | --- |
 | [JavaScript](../javascript/build.md) | `js` | ES modules in `out/js` | Run with Node |
 | [Mojo](../mojo/build.md) | `mojo` | Mojo sources in `out/mojo` | Compile with Mojo |
-| [C#](../csharp/build.md) | `csharp` | C# sources in `out/csharp` | Publish with the .NET SDK |
+| [C#](../csharp/build.md) | `csharp` | C# sources in `out/csharp` | Build or publish with the .NET SDK |
 | [Rust](../rust/build.md) | `rust` | Rust sources in `out/rust` | Build with Cargo |
 
 [Install the command and backends](../start/install.md) in the project. List the selected keys in `targets` in [the settings file](../modules/settings.md). Each backend uses the common sources, any files for its target and the dependencies for that platform.
@@ -22,9 +23,9 @@ JavaScript and Mojo are the two targets in the 0.3.0 npm release. C# and Rust ar
 | Scope | Examples |
 | --- | --- |
 | Shared language rules | [Conditions on calls](../modules/unsafe.md), [attribute placement](../compile-time/attributes.md), ownership and the effect of `--test` on [indexed access](../collections/unchecked.md) |
-| Both JavaScript and Mojo | [Unfilled storage](../collections/unfilled.md) and [CPU vectors](../collections/simd.md). Node uses scalar operations for vectors. |
-| Mojo only | Raw addresses and custom allocators in `@tsonic/pointers`. [GPU execution](../gpu/layer.md) also requires compatible Linux hardware. |
-| Under development | The C# and Rust backends and their planned WGSL translation. Their design tables describe requirements for those backends. |
+| All four targets | [Unfilled storage](../collections/unfilled.md) and [CPU vectors](../collections/simd.md). The JavaScript implementation works one element at a time. |
+| Mojo, C# and Rust | Raw addresses and allocators in `@tsonic/pointers`. See the setup for [Mojo](../mojo/pointers.md), [C#](../csharp/pointers.md) and [Rust](../rust/pointers.md). |
+| Mojo | [GPU execution](../gpu/first.md) on compatible Linux hardware. The JavaScript library reports no device. The GPU package does not supply a C# or Rust implementation. |
 
 An attribute may request a native facility. Check that the selected
 target can supply it even when its placement is valid.
@@ -33,7 +34,12 @@ target can supply it even when its placement is valid.
 
 A [background call](../concurrency/tasks.md#run-work-in-the-background) leaves its result to the runtime. Wait explicitly to use the result or handle a failure. Avoid relying on the delay before a completed task resumes. Task ownership, closing an iterator and the reporting of an unhandled failure can depend on the platform.
 
-Read the rules for [JavaScript](../javascript/limits.md#work-with-promises-and-async-generators), [Mojo](../mojo/limits.md#wait-for-work-and-handle-errors), [C#](../csharp/limits.md#handle-asynchronous-work) and [Rust](../rust/limits.md#return-a-value-or-a-failure).
+| Target | What to check before returning or dropping a task |
+| --- | --- |
+| [JavaScript](../javascript/limits.md#work-with-promises-and-async-generators) | An ordinary exit that discards an owned task can be refused. Use an explicit wait to observe the result. |
+| [Mojo](../mojo/limits.md#wait-for-work-and-handle-errors) | Releasing the owner can close a suspended task immediately. Cleanup can fail at that point. |
+| [C#](../csharp/limits.md#handle-asynchronous-work) | Keep the dispatcher running for pending operations. A managed caller uses the host named by the manifest. |
+| [Rust](../rust/limits.md#wait-for-work) | Drive a library future on the Tsonic loop. Closing a chain of waits can use the native stack. |
 
 ## Keep the same public interface
 
@@ -50,6 +56,10 @@ export function unit(): string { return "m"; }
 ```ts {file="unit.mojo.ts" target="mojo" project="scale"}
 export function unit(): string { return "m"; }
 ```
+
+For C# put the same implementation returning `"m"` in `unit.csharp.ts`.
+For Rust put it in `unit.rust.ts`. The importer below always names
+`unit.ts`.
 
 ```ts {file="label.ts" project="scale" call="label(3)" gives='"3 m"'}
 import { unit } from "./unit.ts";

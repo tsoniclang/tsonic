@@ -12,6 +12,12 @@ spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
 
 If the [platform reader](packages.md#find-the-owner-of-a-name) can describe a library operation, import it directly. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
 
+For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
+or [Rust](../rust/native-files.md) setup. Choose just that target in
+`tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.
+Use the implementation for that target and the corresponding
+[platform run command](../command-line/build.md).
+
 This project removes space from the start and end of a label. Put the declaration, rules and implementation for your target together in `src`.
 
 ```ts {file="label.ts" project="trim"}
@@ -33,6 +39,23 @@ For Mojo, put these two files in `src`. The first marks the folder as a Mojo pac
 ```mojo {file="src/label.mojo" project="trim" target="mojo"}
 def trimLabel(label: String) -> String:
     return String(label.strip())
+```
+
+C# file `src/label.cs`
+
+```csharp
+public static class label
+{
+    public static string trimLabel(string text) => text.Trim();
+}
+```
+
+Rust file `src/label.rs`
+
+```rust
+pub fn trimLabel(label: &str) -> String {
+    label.trim().to_owned()
+}
 ```
 
 ## State what the implementation does
@@ -138,6 +161,35 @@ def tag(value: Int32) -> String:
     return "#" + String(value)
 ```
 
+In C# a method and its containing class cannot share the same name.
+Put the files of this example under `src/chapter/`, including `tag.ts`,
+`tag.rules.json` and `main.ts`. Set `main` to `src/chapter/main.ts`.
+The folder makes the class name `chapter_tag`. In Rust keep the files in
+`src` and number additional overloads in declaration order, starting with
+`_1` for the second declaration.
+
+C# file `src/chapter/tag.cs`
+
+```csharp
+using System.Globalization;
+
+public static class chapter_tag
+{
+    public static string tag(string text) => "#" + text;
+
+    public static string tag(int value) =>
+        "#" + value.ToString(CultureInfo.InvariantCulture);
+}
+```
+
+Rust file `src/tag.rs`
+
+```rust
+pub fn tag(text: &str) -> String { format!("#{text}") }
+
+pub fn tag_1(n: i32) -> String { format!("#{n}") }
+```
+
 ```ts {file="main.ts" project="tags"}
 import { tag } from "./tag.ts";
 
@@ -150,6 +202,10 @@ export function main(): void {
     }
 }
 ```
+
+The settings below apply to the JavaScript and Mojo examples. For C#
+use the entry above with `"targets": ["csharp"]`. For Rust use the same
+entry as below with `"targets": ["rust"]`.
 
 ```json {file="tsonic.json" project="tags"}
 { "main": "src/main.ts", "targets": ["js", "mojo"] }

@@ -81,7 +81,14 @@ If you already have a task in a variable, [await it later](async.md#give-a-task-
 
 ## Close work you no longer need
 
-A named task belongs to its owner. To control cleanup, await the task or transfer ownership before leaving the block. An ordinary exit that leaves an owned task behind can give a [compile error](../javascript/limits.md#work-with-promises-and-async-generators). On a target with [immediate close](../mojo/limits.md#wait-for-work-and-handle-errors), a finalizer can fail as the enclosing block ends. On an error path some targets let the operation finish later.
+A named task belongs to its owner. Await it or transfer ownership to
+control when cleanup happens. On [JavaScript](../javascript/limits.md#work-with-promises-and-async-generators),
+an ordinary exit that discards an owned task can give a compile error.
+On [Mojo](../mojo/limits.md#wait-for-work-and-handle-errors), cleanup
+can fail as the enclosing block ends. Closing a suspended task on
+[C#](../csharp/limits.md#handle-asynchronous-work) or
+[Rust](../rust/limits.md#wait-for-work) follows the active wait and
+runs cleanup. On an error path some targets let an operation finish later.
 
 ## Wait with a result or an error ready
 
