@@ -24,7 +24,6 @@ macro_rules! literal_failure {
 
 #[derive(Debug, Clone, Default)]
 pub struct Flags {
-    pub closing: bool,
     pub offered: bool,
 }
 
@@ -33,7 +32,6 @@ pub struct Flags {
 enum Source {
     Owned(Box<Report>, Flags),
     Literal(&'static Report, Flags),
-    Close(Flags),
 }
 
 #[derive(Debug, Clone)]
@@ -44,7 +42,7 @@ impl std::ops::Deref for Failure {
 
     fn deref(&self) -> &Flags {
         match &self.0 {
-            Source::Owned(_, flags) | Source::Literal(_, flags) | Source::Close(flags) => flags,
+            Source::Owned(_, flags) | Source::Literal(_, flags) => flags,
         }
     }
 }
@@ -52,7 +50,7 @@ impl std::ops::Deref for Failure {
 impl std::ops::DerefMut for Failure {
     fn deref_mut(&mut self) -> &mut Flags {
         match &mut self.0 {
-            Source::Owned(_, flags) | Source::Literal(_, flags) | Source::Close(flags) => flags,
+            Source::Owned(_, flags) | Source::Literal(_, flags) => flags,
         }
     }
 }
@@ -69,23 +67,18 @@ impl Failure {
         Self(Source::Literal(report, Flags::default()))
     }
 
-    pub fn close() -> Self { Self(Source::Close(Flags { closing: true, offered: false })) }
-
     #[inline]
-    fn report(&self) -> Option<&Report> {
+    fn report(&self) -> &Report {
         match &self.0 {
-            Source::Owned(report, _) => Some(report),
-            Source::Literal(report, _) => Some(report),
-            Source::Close(_) => None,
+            Source::Owned(report, _) => report,
+            Source::Literal(report, _) => report,
         }
     }
 
     #[inline]
-    pub fn message(&self) -> Text {
-        self.report().map_or(Text::literal(""), |r| r.message.clone())
-    }
+    pub fn message(&self) -> Text { self.report().message.clone() }
 
-    pub fn place(&self) -> Option<&'static str> { self.report().map(|r| r.place) }
+    pub fn place(&self) -> &'static str { self.report().place }
 }
 
 #[cfg(test)]
@@ -93,13 +86,13 @@ impl Failure {
 fn literal_reports_share_only_the_site_and_message() {
     fn fail() -> Failure { literal_failure!(Text::literal("bad"), "line") }
     let mut a = fail();
-    a.closing = true;
     a.offered = true;
     let b = fail();
-    assert!(std::ptr::eq(a.report().unwrap(), b.report().unwrap()));
-    assert!(!b.closing && !b.offered);
+    assert!(std::ptr::eq(a.report(), b.report()));
+    assert!(!b.offered);
+    assert_eq!(b.to_string(), "Error: bad\n    at line");
     assert_eq!(b.to_string(), Failure::new(Text::from("bad"), "line").to_string());
-    assert_eq!(b.place(), Some("line"));
+    assert_eq!(b.place(), "line");
     assert_eq!(b.message(), Text::literal("bad"));
     assert_eq!(size_of::<Failure>(), 2 * size_of::<usize>());
     assert_eq!(size_of::<Result<i32, Failure>>(), 2 * size_of::<usize>());
@@ -107,10 +100,8 @@ fn literal_reports_share_only_the_site_and_message() {
 
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(report) = self.report() {
-            write!(f, "Error: {} at {}", report.message, report.place)?;
-        }
-        Ok(())
+        let report = self.report();
+        write!(f, "Error: {}\n    at {}", report.message, report.place)
     }
 }
 

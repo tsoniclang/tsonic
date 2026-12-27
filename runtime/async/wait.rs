@@ -62,7 +62,6 @@ impl Alarm {
     }
 
     fn poll(&self, cx: &mut Context<'_>) -> Poll<Result<(), Failure>> {
-        if crate::task::closing() { return Poll::Ready(Err(Failure::close())); }
         if self.ready.get() { return Poll::Ready(Ok(())); }
         self.waker.replace(Some(cx.waker().clone()));
         Poll::Pending
@@ -152,7 +151,7 @@ mod tests {
         let flag = called.clone();
         finish(async {
             drop(timer(NOW, move || { flag.set(true); Ok(None) })?);
-            task::begin(async { sleep(NOW)?.await }, |_| Ok(()), "delay")?.background("run")
+            task::begin(async { sleep(NOW).unwrap().await.into() }, |_| Ok(()), "delay")?.background("run")
         }).unwrap();
         assert!(called.get());
     }
@@ -190,25 +189,44 @@ mod tests {
             timer(NOW, || Err(Failure::new(Text::literal("tick"), "timer")))?;
             sleep(NOW)?.await
         }).unwrap_err();
-        assert_eq!(error.place(), Some("last"));
+        assert_eq!(error.place(), "last");
     }
 
     #[test]
-    fn task_detached_during_shutdown_is_closed() {
+    fn work_started_by_endings_runs_before_its_registrations_retire() {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let ends = log.clone();
+        finish(async {
+            at_end(move || {
+                ends.borrow_mut().push("end");
+                let last = ends.clone();
+                at_end(move || { last.borrow_mut().push("last"); Ok(()) })?;
+                let done = ends.clone();
+                task::begin(async move {
+                    let answer = sleep(NOW).unwrap().await;
+                    done.borrow_mut().push("timer");
+                    answer.into()
+                }, |_| Ok(()), "timer")?.background("detach")
+            })
+        }).unwrap();
+        assert_eq!(*log.borrow(), ["end", "timer", "last"]);
+    }
+
+    #[test]
+    fn failure_closes_work_started_by_an_end_without_running_its_timer() {
         let error = finish(async {
             at_end(|| {
-                task::begin(async {
-                    let _ = sleep(Duration::from_secs(60))?.await;
-                    Err(Failure::new(Text::literal("close"), "end"))
-                }, |_: ()| Ok(()), "end")?.background("end")
-            })
+                task::begin(crate::native_future(sleep(NOW)?, |_| Err(crate::fault::bounds("end"))),
+                    |_| panic!("delivered after failure"), "end")?.background("end")
+            })?;
+            Err::<(), _>(Failure::new(Text::literal("entry"), "entry"))
         }).unwrap_err();
-        assert_eq!(error.place(), Some("end"));
+        assert_eq!(error.place(), "end");
     }
+
 }
 
-// Local waits hold a task number, never an external wake token. A signal
-// with no other producer cannot prevent the loop from detecting a stall.
+// Local waits hold a task number, never an external wake token.
 #[derive(Clone)]
 pub struct Signal(Rc<SignalState>);
 
@@ -249,7 +267,6 @@ impl Signal {
         }
         let _listener = Listening(&self.0);
         std::future::poll_fn(|cx| {
-            if crate::task::closing() { return Poll::Ready(Err(Failure::close())); }
             if self.0.pending.replace(false) { return Poll::Ready(Ok(())); }
             self.0.waiter.replace(Some(turns.waiter(cx)));
             Poll::Pending
@@ -275,10 +292,14 @@ mod signal_tests {
     }
 
     #[test]
-    fn local_wait_cannot_keep_a_stalled_program_alive() {
+    fn a_pending_local_wait_reports_no_error() {
         assert!(Signal::new().is_err());
-        let error = finish(async { Signal::new()?.wait().await }).unwrap_err();
-        assert_eq!(error.place(), Some("main"));
+        finish(async {
+            let signal = Signal::new()?;
+            let wait = std::pin::pin!(signal.wait());
+            assert!(wait.poll(&mut Context::from_waker(Waker::noop())).is_pending());
+            Ok(())
+        }).unwrap();
     }
 
     #[test]

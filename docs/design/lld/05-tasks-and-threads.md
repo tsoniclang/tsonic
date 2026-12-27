@@ -111,6 +111,8 @@ An active owner has a fallible close route. Drive it explicitly. No Drop impleme
 
 Serialize delivery, claim and close on this thread. Bind `frame.close` to the active pinned wait. Its first action supplies the Closed outcome to the continuation. Never encode close as a language error or a thread-wide choice of route.
 
+Rust passes the close request to the active wait in its poll context. Only a closing poll lends the runtime’s private wake token. Compare the borrowed token by address. Never forward this context to a native future or register this token for wakeup. A new task gets its own ordinary poll. A wait returns Delivered, Failed or Closed with the first end’s outcome. A host dropping an unfinished exported wait reports any cleanup failure to the installed loop.
+
 1. Bind the closing context first. For a pending task or request the wait adapter renders RunEnd on Frame.outstanding once. Invalidate delivery and close the child or end its unread result. At Start use the supplied route for inputs, even after the producer moved.
 2. At Yield with an item duty the first action is RunEnd with IfReady. Claim and disposal both use `ready.take()` on the same Option. Some transfers or ends the item after clearing occupancy. None has no action. No separate handoff bit or FlagChange exists. A claimed item stays with the recipient.
 3. An error in either first action takes `FailedEnd(action)` under the active waiting and closing context. Never use the operation's failed edge. Finish its suffix, including later ends. An async iterator close error displaces an escaping body error. The last escaping failure reaches Closer. A still-open requester receives Exhausted even on a failing close.
@@ -251,7 +253,7 @@ Use the checked transfer rights and part 24 payload crossing. Check Rust Send, S
 
 Call main once on the first thread through `start::run` or `start::run_task`. Await any returned task. For library wrappers see part 1.
 
-Apply part 0, Where targets may differ and Results. Drain on success or immediately close on failure. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Keep services live throughout. Explicit exit bypasses this loop.
+Apply part 0, Where targets may differ and Results. Drain on success or immediately close on failure. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
 
 Export a started Task as a native handle tied to the host's runtime context. Keep any backing loans alive through completion or disposal. The host can explicitly close and receive its failure.
 

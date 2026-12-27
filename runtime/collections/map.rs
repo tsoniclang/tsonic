@@ -365,11 +365,11 @@ mod tests {
         put_try(&mut map, Key(1, 1, &events), Value(2, &events)).unwrap();
         put_try(&mut map, Key(2, 3, &events), Value(4, &events)).unwrap();
         let err = put_try(&mut map, Key(1, 6, &events), Value(5, &events)).unwrap_err();
-        assert_eq!(err.place(), Some("other"));
+        assert_eq!(err.place(), "other");
         assert_eq!(*events.borrow(), [6, 2]);
         assert_eq!(entries(&map).next().unwrap().2.0, 5);
         let storage = map.entries.as_ptr();
-        assert_eq!(clear_try(&mut map).unwrap_err().place(), Some("last"));
+        assert_eq!(clear_try(&mut map).unwrap_err().place(), "last");
         assert_eq!(length(&map), 0);
         assert_eq!(map.entries.as_ptr(), storage);
         assert!(entries(&map).next().is_none());

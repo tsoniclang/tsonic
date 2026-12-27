@@ -186,7 +186,7 @@ mod tests {
             assert_eq!(result.await?, 37);
             let (sender, result) = answer::<i32>()?;
             drop(sender);
-            assert_eq!(result.await.unwrap_err().place(), Some("answer"));
+            assert_eq!(result.await.unwrap_err().place(), "answer");
             Ok(())
         }).unwrap();
     }

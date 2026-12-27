@@ -11,20 +11,10 @@ pub fn native<T>(call: impl FnOnce() -> T) -> T {
     value
 }
 
-use std::{future::Future, mem::ManuallyDrop, pin::Pin, task::{Context, Poll}};
+use crate::{Failure, task::{Delivery::{self, Closed, Delivered}, closing}};
+use std::{future::{Future, poll_fn}, mem::ManuallyDrop, pin::{Pin, pin}, task::Poll};
 
 struct Guarded<F>(ManuallyDrop<F>);
-
-impl<F: Future> Future for Guarded<F> {
-    type Output = Result<F::Output, crate::Failure>;
-
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        if crate::task::closing() { return Poll::Ready(Err(crate::Failure::close())); }
-        // The inner future is pinned until drop, including on cancellation.
-        let inner = unsafe { self.map_unchecked_mut(|wrapper| &mut *wrapper.0) };
-        native(|| inner.poll(cx)).map(Ok)
-    }
-}
 
 impl<F> Drop for Guarded<F> {
     fn drop(&mut self) {
@@ -33,26 +23,47 @@ impl<F> Drop for Guarded<F> {
     }
 }
 
-pub fn native_future<F: Future>(future: F) -> impl Future<Output = Result<F::Output, crate::Failure>> {
-    Guarded(ManuallyDrop::new(future))
+// The adapter owns deregistration and its failure. Never poll a native
+// future with the close context. Keep the raw output until its delivery.
+pub fn native_future<F: Future>(
+    future: F, close: impl FnOnce(Pin<&mut F>) -> Result<(), Failure>,
+) -> impl Future<Output = Delivery<F::Output>> {
+    let guard = Guarded(ManuallyDrop::new(future));
+    async move {
+        let mut guard = pin!(guard);
+        let mut close = Some(close);
+        poll_fn(|cx| {
+            // Guarded drops its pinned field in place and never moves it.
+            let inner = unsafe { guard.as_mut().map_unchecked_mut(|wrapper| &mut *wrapper.0) };
+            if closing(cx) {
+                let close = close.take().unwrap();
+                Poll::Ready(Closed(native(|| close(inner))))
+            } else {
+                native(|| inner.poll(cx)).map(Delivered)
+            }
+        }).await
+    }
 }
 
-// Only owned iterators can cross this boundary. The frame owns the
-// iterator until exhaustion or close, including before the first next.
-pub fn native_iterator<I, T>(iterator: I, convert: fn(I::Item) -> T) -> crate::sequence::Sequence<T>
-where
-    I: Iterator + 'static,
-    T: 'static,
-{
+pub fn native_iterator<I, T>(
+    iterator: I, convert: fn(I::Item) -> T, end: fn(T) -> Result<(), Failure>,
+    close: fn(&mut I) -> Result<(), Failure>,
+) -> crate::sequence::Sequence<T>
+where I: Iterator + 'static, T: 'static {
     let mut guard = Guarded(ManuallyDrop::new(iterator));
-    // Items remains in this frame and give is its only suspension.
+    // The producer owns the iterator. Items stays in the frame. Both
+    // suspension sites run the same adapter synchronously on close.
     unsafe {
         crate::sequence::sequence(move |items| async move {
-            items.check()?;
-            while let Some(value) = native(|| guard.0.next()) {
-                items.give(native(|| convert(value))).await?;
+            let mut next = items.start().await;
+            loop {
+                if let Closed(mut result) = next {
+                    crate::remember(&mut result, native(|| close(&mut guard.0)));
+                    return Closed(result);
+                }
+                let Some(value) = native(|| guard.0.next()) else { return Delivered(()) };
+                next = items.give(native(|| convert(value)), end).await;
             }
-            Ok(())
         })
     }
 }
@@ -60,38 +71,62 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{fault, task::{self, close_context}};
+    use std::{cell::Cell, rc::Rc};
 
     #[test]
-    fn closing_drops_the_native_future_without_polling() {
-        use std::task::Waker;
-        let dropped = std::cell::Cell::new(false);
-        struct Mark<'a>(&'a std::cell::Cell<bool>);
+    fn closing_calls_adapter_then_drops_without_polling() {
+        let seen = Cell::new(0);
+        struct Mark<'a>(&'a Cell<i32>);
         impl Drop for Mark<'_> {
-            fn drop(&mut self) { self.0.set(true); }
+            fn drop(&mut self) { assert_eq!(self.0.replace(2), 1); }
         }
+        let marker = Mark(&seen);
         {
-            let marker = Mark(&dropped);
-            let mut future = std::pin::pin!(native_future(async move {
+            let future = pin!(native_future(async move {
                 drop(marker);
                 panic!("polled during close");
+            }, |_| {
+                assert_eq!(seen.replace(1), 0);
+                Err(fault::bounds("close"))
             }));
-            let mut cx = Context::from_waker(Waker::noop());
-            let result = crate::task::close_poll(|| future.as_mut().poll(&mut cx));
-            assert!(matches!(result, Poll::Ready(Err(error)) if error.closing));
+            let Poll::Ready(Closed(Err(error))) = future.poll(&mut close_context()) else { panic!() };
+            assert_eq!(error.place(), "close");
         }
-        assert!(dropped.get());
+        assert_eq!(seen.get(), 2);
     }
 
     #[test]
-    fn iterator_steps_only_when_requested() {
-        let count = std::rc::Rc::new(std::cell::Cell::new(0));
-        let steps = count.clone();
-        let iter = (0..10).inspect(move |_| steps.set(steps.get() + 1));
-        let mut sequence = native_iterator(iter, |item| item + 5);
-        assert_eq!(count.get(), 0);
-        assert_eq!(sequence.next().unwrap(), Some(5));
-        sequence.close().unwrap();
-        assert_eq!(count.get(), 1);
+    fn native_failure_text_is_taken_once_at_delivery() {
+        crate::start::finish(async {
+            let message = Rc::new(Cell::new("early"));
+            let error = message.clone();
+            let task = task::begin_with(native_future(async move { error }, |_| panic!()),
+                |value| Delivery::Failed(Failure::new(crate::Text::from(value.get()), "foreign")),
+                |_: ()| panic!(), "call")?;
+            message.set("late");
+            let Delivery::Failed(error) = task.wait().await else { panic!() };
+            message.set("changed");
+            assert_eq!(error.message().as_str(), "late");
+            Ok(())
+        }).unwrap();
+    }
+
+    #[test]
+    fn iterator_steps_only_when_requested_and_closes_even_unopened() {
+        for requested in [true, false] {
+            let count = Rc::new(Cell::new(0));
+            let steps = count.clone();
+            let iter = (0..10).inspect(move |_| steps.set(steps.get() + 1));
+            let sequence = native_iterator(iter, |item| item + 5, |_| Ok(()), |_| Err(fault::bounds("close")));
+            assert_eq!(count.get(), 0);
+            let rest = if requested {
+                let crate::sequence::Advance::Item(rest, 5) = sequence.next() else { panic!() };
+                rest
+            } else { sequence };
+            assert_eq!(rest.close().unwrap_err().place(), "close");
+            assert_eq!(count.get(), i32::from(requested));
+        }
     }
 
     #[test]

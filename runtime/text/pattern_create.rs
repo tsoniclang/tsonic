@@ -33,6 +33,6 @@ mod tests {
         );
         let error = result.unwrap_err();
         assert_eq!(error.message(), Text::literal("missing bracket"));
-        assert_eq!(error.place(), Some("input.ts:1:1"));
+        assert_eq!(error.place(), "input.ts:1:1");
     }
 }

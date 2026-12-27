@@ -82,6 +82,6 @@ mod tests {
             assert_eq!(replace_all(&text, scalar, &by, "r").unwrap(), replace_all(&text, &word, &by, "r").unwrap());
         }
         let foreign = end(&by);
-        assert_eq!(find_from(&text, 'x', &foreign, "here").unwrap_err().place(), Some("here"));
+        assert_eq!(find_from(&text, 'x', &foreign, "here").unwrap_err().place(), "here");
     }
 }

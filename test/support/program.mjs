@@ -23,5 +23,5 @@ export function example() {
 export function assertFailure(result) {
     assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stdout, "");
-    assert.equal(result.stderr, "Error: 14 is more than 10 at src/main.ts:19:26\n");
+    assert.equal(result.stderr, "Error: 14 is more than 10\n    at src/main.ts:19:26\n");
 }

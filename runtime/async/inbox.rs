@@ -3,7 +3,6 @@
 use crate::poller::{Kernel, Poller};
 use std::sync::OnceLock;
 use std::collections::{HashSet, VecDeque};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Wake, Waker};
 use std::thread::{self, Thread};
@@ -19,7 +18,6 @@ pub(crate) struct Inbox {
     owner: Thread,
     kernel: OnceLock<Kernel>,
     ready: Mutex<Queue>,
-    live: AtomicUsize,
 }
 
 #[derive(Default)]
@@ -46,13 +44,11 @@ impl Inbox {
         Arc::new(Self {
             owner: thread::current(),
             kernel: OnceLock::new(),
-            live: AtomicUsize::new(0),
             ready: Mutex::new(Queue::default()),
         })
     }
 
     pub fn waker(self: &Arc<Self>, id: usize) -> Waker {
-        self.live.fetch_add(1, Ordering::Relaxed);
         Waker::from(Arc::new(Token {
             inbox: self.clone(),
             id,
@@ -83,7 +79,7 @@ impl Inbox {
     }
 
     pub fn next(&self, deadline: Option<Instant>, previous: Ready, poller: &Poller)
-        -> std::io::Result<Option<Ready>>
+        -> std::io::Result<Ready>
     {
         let first = match previous { Ready::Task(_) => 1, Ready::Timer => 2, Ready::Watch(_) => 0 };
         let kernel = self.kernel.get().filter(|_| poller.active());
@@ -91,15 +87,15 @@ impl Inbox {
             for offset in 0..3 {
                 match (first + offset) % 3 {
                     0 => if let Some(id) = self.ready.lock().unwrap().pop_front() {
-                        return Ok(Some(Ready::Task(id)));
+                        return Ok(Ready::Task(id));
                     },
                     1 => if deadline.is_some_and(|at| at <= Instant::now()) {
-                        return Ok(Some(Ready::Timer));
+                        return Ok(Ready::Timer);
                     },
                     _ => if let Some(port) = kernel {
-                        if let Some(id) = poller.next_pending() { return Ok(Some(Ready::Watch(id))); }
+                        if let Some(id) = poller.next_pending() { return Ok(Ready::Watch(id)); }
                         if let Some(id) = port.wait(poller, Some(std::time::Duration::ZERO))? {
-                            return Ok(Some(Ready::Watch(id)));
+                            return Ok(Ready::Watch(id));
                         }
                     },
                 }
@@ -108,22 +104,12 @@ impl Inbox {
             if let Some(port) = kernel {
                 // The nonblocking probe may have drained a concurrent wake.
                 if !self.ready.lock().unwrap().order.is_empty() { continue; }
-                if let Some(id) = poller.block(|| port.wait(poller, delay))? { return Ok(Some(Ready::Watch(id))); }
+                if let Some(id) = poller.block(|| port.wait(poller, delay))? { return Ok(Ready::Watch(id)); }
             } else if let Some(duration) = delay {
                 poller.block(|| thread::park_timeout(duration));
-            } else if self.live.load(Ordering::Acquire) == 0 {
-                return Ok(self.ready.lock().unwrap().pop_front().map(Ready::Task));
             } else {
                 poller.block(thread::park);
             }
-        }
-    }
-}
-
-impl Drop for Token {
-    fn drop(&mut self) {
-        if self.inbox.live.fetch_sub(1, Ordering::Release) == 1 {
-            self.inbox.notify();
         }
     }
 }

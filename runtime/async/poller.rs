@@ -234,12 +234,11 @@ impl Poller {
         }
     }
 
-    pub fn finish(&self, owner: &Loop) {
-        loop {
-            let id = self.entries.borrow().keys().next().copied();
-            let Some(id) = id else { break };
-            self.remove(owner, id, false);
-        }
+    pub fn finish_one(&self, owner: &Loop) -> bool {
+        let id = self.entries.borrow().keys().next().copied();
+        let Some(id) = id else { return false };
+        self.remove(owner, id, false);
+        true
     }
 
     pub fn fire(&self, owner: &Loop, id: usize) -> Result<(), Failure> {
@@ -409,7 +408,7 @@ mod tests {
             })?;
             wait::readable(fd)?.await
         }).unwrap_err();
-        assert_eq!(error.place(), Some("second"));
+        assert_eq!(error.place(), "second");
     }
 
     #[test]
@@ -433,6 +432,6 @@ mod tests {
             watch(fd, true, || Err(Failure::new(Text::literal("handler"), "write")))?;
             wait::readable(fd)?.await
         });
-        assert_eq!(result.unwrap_err().place(), Some("write"));
+        assert_eq!(result.unwrap_err().place(), "write");
     }
 }
