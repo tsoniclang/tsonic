@@ -90,12 +90,18 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
             {
                 if (first) { first = false; entry(); }
                 if (failed) return;
-                if (Events.Next(Background.Count != 0 || Publications.Count != 0))
+                bool required = Background.Count != 0 || Publications.Count != 0;
+                if (exiting && !required) return;
+                if (Events.Next(required))
                 {
                     notified = false;
                     continue;
                 }
-                if (notified || beforeExit == null) return;
+                if (notified || beforeExit == null)
+                {
+                    NotifyExit();
+                    continue;
+                }
                 notified = true;
                 notifying = true;
                 try { beforeExit(); }
@@ -149,31 +155,22 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
 
     private void RunEntry(Action entry)
     {
-        bool drain = false;
-        try
-        {
-            try
-            {
-                Drain(entry);
-                drain = !failed;
-            }
-            finally
-            {
-                if (!drain) CloseRemaining();
-                NotifyExit();
-            }
-            // Ends may post new tasks. Drain those and the work they
-            // create, without keeping an idle timer alive.
-            while (drain && !failed && (Background.Count != 0 || Publications.Count != 0))
-                Events.Next();
-        }
+        try { Drain(entry); }
         finally
         {
             try
             {
-                CloseRemaining();
-                Events.EndAdmission();
-                ending.Cancel();
+                try
+                {
+                    CloseRemaining();
+                    NotifyExit();
+                }
+                finally
+                {
+                    CloseRemaining();
+                    Events.EndAdmission();
+                    ending.Cancel();
+                }
             }
             finally
             {

@@ -177,6 +177,12 @@ class Probe
         Loop.Run(() => Install(() => Start(1), _ => false));
         if (ends != 2) throw new Exception("jobs started by handler end");
         Failed(() => Install(() => Start(3), _ => false), "result");
+        int offers = 0;
+        Loop.Run(() => Install(() => {
+            Loop.Current.Post(_ => throw new Fault("posted"), null);
+            Start(2);
+        }, error => { ++offers; return error.Message == "posted"; }));
+        if (offers != 1) throw new Exception("dropped late listener");
     }
 }`;
 
