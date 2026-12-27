@@ -276,7 +276,7 @@ class Transfers {
         const from = this.prior(records.points.from(edge), left, right);
         // A split cannot inherit an intact return, even if both inputs
         // later trace to the same call in a loop.
-        const split = request.kind.number === compareTransfer.number && left !== right;
+        const split = request.kind.same(compareTransfer) && left !== right;
         const premise = records.comparisons.ask(from, left, right, split ? compareParent : request.kind);
         records.comparisons.require(id, edge, premise);
     }
@@ -296,7 +296,7 @@ class Transfers {
         const slot = left.fixed === null ? left.slot : right.slot;
         const from = this.prior(records.points.from(edge), slot, slot);
         const kind = records.comparisons.at(id.position).kind;
-        const source = kind.number === compareTransfer.number ? compareParent : kind;
+        const source = kind.same(compareTransfer) ? compareParent : kind;
         const premise = records.comparisons.ask(from, slot, slot, source);
         records.comparisons.rename(id, edge, premise, left.fixed, right.fixed);
     }
@@ -361,7 +361,7 @@ class Transfers {
         const op = records.body.rows.operations.at(by).operation;
         // Both positions arise on this one execution. Its checked return
         // proves compatibility before the signature merges their origins.
-        if (request.kind.number === compareTransfer.number && is<Call>(op) && is<Id<InstanceKey>>(op.target)) {
+        if (request.kind.same(compareTransfer) && is<Call>(op) && is<Id<InstanceKey>>(op.target)) {
             const result = op.result;
             if (result !== null && request.left === result.position && request.right === result.position) {
                 records.comparisons.exclude(id, edge, by.position);
@@ -370,7 +370,7 @@ class Transfers {
         }
         // A carrier borrowed for a call offers its fields. Compare the two
         // carried positions in the source, not two copies of the outer grant.
-        if (is<Borrow>(op) && request.kind.number === compareTransfer.number) {
+        if (is<Borrow>(op) && request.kind.same(compareTransfer)) {
             const root = records.body.rows.places.at(op.place).root;
             if (is<Id<Slot>>(root)) {
                 const left = request.left === op.result.position ? root.position : request.left;
@@ -416,7 +416,7 @@ class Reservations {
     }
 
     project(course: Course, records: mut<Records>, request: Request): void {
-        if (request.kind.number !== compareAccess.number) return;
+        if (!request.kind.same(compareAccess)) return;
         const left = new Id<Slot>(request.left);
         const right = new Id<Slot>(request.right);
         const a = course.fillers.loan(left);

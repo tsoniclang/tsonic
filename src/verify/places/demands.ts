@@ -160,26 +160,38 @@ function report(findings: List<Refusal>, reports: mut<Reports>): boolean {
 
 // An ordered comparison asks which two observations can coexist at a particular
 // point, including its local frame. The two subjects need not be distinct.
-export class ComparisonKind implements ImplicitlyCopyable {
-    readonly number: uint32;
-    constructor(number: uint32) { this.number = number; }
+export class ComparisonPurpose implements ImplicitlyCopyable {
+    private readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: ComparisonPurpose): boolean { return this.label === other.label; }
 }
 
-export const compareAccess = new ComparisonKind(0);
-export const compareParent = new ComparisonKind(1);
-export const compareLock = new ComparisonKind(2);
-export const compareArrival = new ComparisonKind(3);
-export const compareTest = new ComparisonKind(4);
-export const compareTransfer = new ComparisonKind(5);
-export const compareGuard = new ComparisonKind(6);
+export const compareAccess = new ComparisonPurpose("access");
+export const compareParent = new ComparisonPurpose("parent");
+export const compareLock = new ComparisonPurpose("lock");
+export const compareTest = new ComparisonPurpose("test");
+export const compareTransfer = new ComparisonPurpose("transfer");
+export const compareGuard = new ComparisonPurpose("guard");
+
+// Column of a point in the comparison index.
+function column(purpose: ComparisonPurpose): uint32 {
+    if (purpose.same(compareAccess)) return 0;
+    if (purpose.same(compareParent)) return 1;
+    if (purpose.same(compareLock)) return 2;
+    if (purpose.same(compareTest)) return 3;
+    if (purpose.same(compareTransfer)) return 4;
+    if (purpose.same(compareGuard)) return 5;
+    throw new Error("Unknown comparison purpose");
+}
 
 export class Request implements ImplicitlyCopyable {
     readonly point: uint32;
     readonly left: uint32;
     readonly right: uint32;
-    readonly kind: ComparisonKind;
+    readonly kind: ComparisonPurpose;
 
-    constructor(point: uint32, left: uint32, right: uint32, kind: ComparisonKind) {
+    constructor(point: uint32, left: uint32, right: uint32, kind: ComparisonPurpose) {
         this.point = point;
         this.left = left;
         this.right = right;
@@ -431,9 +443,9 @@ export class Comparisons implements ComparisonAnswers {
     count(): uint32 { return rowCount(this.rows); }
     at(index: uint32): Request { return rowAt(this.rows, index).request; }
 
-    ask(this: mut<Comparisons>, point: uint32, left: uint32, right: uint32, kind: ComparisonKind): RequestId {
+    ask(this: mut<Comparisons>, point: uint32, left: uint32, right: uint32, kind: ComparisonPurpose): RequestId {
         const site = this.positions.count();
-        const p = this.positions.insert(point, kind.number, site) ?? site;
+        const p = this.positions.insert(point, column(kind), site) ?? site;
         const pair = this.subjects.count();
         const q = this.subjects.insert(left, right, pair) ?? pair;
         const next = this.count();
@@ -444,8 +456,8 @@ export class Comparisons implements ComparisonAnswers {
         return new Id<Request>(next);
     }
 
-    request(point: uint32, left: uint32, right: uint32, kind: ComparisonKind): RequestId {
-        const site = this.positions.lookup(point, kind.number);
+    request(point: uint32, left: uint32, right: uint32, kind: ComparisonPurpose): RequestId {
+        const site = this.positions.lookup(point, column(kind));
         const pair = this.subjects.lookup(left, right);
         const id = site === null || pair === null ? null : this.keys.lookup(site, pair);
         if (id === null) throw new Error("Missing comparison");
