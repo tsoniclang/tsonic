@@ -138,10 +138,10 @@ internal struct MapBlock<K, V, Policy, Values>
 
     internal readonly uint Find(K key) => Search(key, Policy.Hash(key));
 
-    internal readonly uint Require(K key)
+    internal readonly uint Require(K key, uint site)
     {
         uint link = Find(key);
-        if (link == 0) throw new Fault(Messages.Key);
+        if (link == 0) throw Fault.At(site, Messages.Key);
         return link;
     }
 

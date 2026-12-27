@@ -250,8 +250,46 @@ function append(parts: mut<Part[]>, current: uint32, member: string[]): uint32 {
     return position;
 }
 
-export function printModule(tree: Tree): Part[] {
-    const symbols = new Symbols(tree);
+// The embedded pattern reader has its own module. Reserve its constant
+// range first so that the shared runtime can resolve either origin.
+function checkSites(parts: mut<Part[]>, initial: uint32, tree: Tree, reader: boolean): uint32 {
+    let shared = initial;
+    let header: string[] = ["    internal static Fault.Site CheckSite(uint id)", "    {"];
+    if (reader) {
+        header.add("        if (id < PatternReader.M0.SiteCount) return PatternReader.M0.CheckSite(id);");
+        header.add("        id -= PatternReader.M0.SiteCount;");
+    }
+    header.add("        return (id >> 8) switch {");
+    let group: string[] = [];
+    let id: uint32 = 0;
+    for (const row of tree.methods) {
+        for (const site of row.sites) {
+            if (id % 256 === 0) {
+                const part = id / 256;
+                header.add(`            ${part}U => Sites${part}(id),`);
+                group.add(`    private static Fault.Site Sites${part}(uint id) => id switch {`);
+            }
+            group.add(`        ${id}U => new(${row.method}U, ${site.operation}U, ${quoted(site.path)}, ${site.line}U, ${site.column}U),`);
+            id += 1;
+            if (id % 256 === 0) {
+                group.add("        _ => throw new global::System.InvalidOperationException() };");
+                shared = append(parts, shared, group);
+                group = [];
+            }
+        }
+    }
+    if (group.count !== 0) {
+        group.add("        _ => throw new global::System.InvalidOperationException() };");
+        shared = append(parts, shared, group);
+    }
+    header.add("            _ => throw new global::System.InvalidOperationException() };");
+    header.add("    }");
+    header.add(`    internal const uint SiteCount = ${id}U;`);
+    return append(parts, shared, header);
+}
+
+export function printModule(tree: Tree, faults: boolean, reader: boolean): Part[] {
+    const symbols = new Symbols(tree, reader);
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
     for (const row of tree.methods) {
@@ -265,6 +303,7 @@ export function printModule(tree: Tree): Part[] {
         shared = parts.count;
         parts.add(new Part(null, 0));
     }
+    if (faults) shared = checkSites(parts, shared, tree, reader);
     helpers(symbols, parts, shared, tree);
     for (const row of tree.methods) {
         let lines: string[] = [];

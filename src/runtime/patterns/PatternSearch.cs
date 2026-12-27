@@ -21,8 +21,8 @@ internal partial struct Pattern
         pattern.code.Value.Search(source, 0) != null;
 
     internal static Hit? Find(Pattern pattern, Text source) => Locate(pattern, source, 0);
-    internal static Hit? Find(Pattern pattern, Text source, Position start) =>
-        Locate(pattern, source, Text.Offset16(source, start));
+    internal static Hit? Find(Pattern pattern, Text source, Position start, uint site) =>
+        Locate(pattern, source, Text.Offset16(source, start, site));
 
     private static Hit? Locate(Pattern pattern, Text source, uint start) =>
         pattern.code.Value.Search(source, start) is { } result ? new Hit(source, result) : null;

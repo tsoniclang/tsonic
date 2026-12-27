@@ -38,17 +38,17 @@ internal struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T : unman
         return new Mutex<T, Policy> { handle = Shared<Protected<T>, ReleaseMutex<T, Policy>>.Create(cell, cross) };
     }
 
-    internal readonly Guard<T> Lock()
+    internal readonly Guard<T> Lock(uint site)
     {
         ref var state = ref handle.Data;
         int thread = Environment.CurrentManagedThreadId;
         if (handle.Cross)
         {
             var gate = state.Gate;
-            if (gate.IsHeldByCurrentThread) throw new Fault(Messages.Reentry);
+            if (gate.IsHeldByCurrentThread) throw Fault.At(site, Messages.Reentry);
             gate.Enter();
         }
-        else if (state.Thread != 0) throw new Fault(Messages.Reentry);
+        else if (state.Thread != 0) throw Fault.At(site, Messages.Reentry);
         state.Thread = thread;
         // The held lock protects the stable state until the guard releases it.
         unsafe { return new Guard<T>((Protected<T>*)System.Runtime.CompilerServices.Unsafe.AsPointer(ref state)); }

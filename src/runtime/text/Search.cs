@@ -69,7 +69,6 @@ internal partial struct Text
 
     private static Text Portion(Text source, uint start, uint end)
     {
-        if (end < start) throw new Fault(Messages.Order);
         if (end == start) return default;
         Text result = source.Copy();
         result.first += start;
@@ -92,9 +91,9 @@ internal partial struct Text
         return Portion(source, start, end);
     }
 
-    internal static Text ReplaceAll(Text source, Text part, Text replacement)
+    internal static Text ReplaceAll(Text source, Text part, Text replacement, uint site)
     {
-        if (part.units == 0) throw new Fault(Messages.Separator);
+        if (part.units == 0) throw Fault.At(site, Messages.Separator);
         ulong length = 0;
         for (uint i = 0; i < source.units;)
         {

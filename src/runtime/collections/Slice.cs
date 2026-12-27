@@ -2,14 +2,14 @@ namespace Tsonic.Generated;
 
 internal static class Bounds
 {
-    internal static void Below(uint index, uint count)
+    internal static void Below(uint index, uint count, uint site)
     {
-        if (index >= count) throw new Fault(Messages.Bounds);
+        if (index >= count) throw Fault.At(site, Messages.Bounds);
     }
 
-    internal static void Through(uint index, uint count)
+    internal static void Through(uint index, uint count, uint site)
     {
-        if (index > count) throw new Fault(Messages.Bounds);
+        if (index > count) throw Fault.At(site, Messages.Bounds);
     }
 }
 
@@ -37,9 +37,9 @@ internal readonly struct Slice<T> where T : unmanaged
     // The Core Bound has run, or the index is statically valid.
     internal ref T Element(uint index) { unsafe { return ref data[index]; } }
 
-    internal ref T At(uint index)
+    private ref T At(uint index, uint site)
     {
-        Bounds.Below(index, count);
+        Bounds.Below(index, count, site);
         unsafe { return ref data[index]; }
     }
 
@@ -56,23 +56,31 @@ internal readonly struct Slice<T> where T : unmanaged
     }
 
     internal Slice<T> Part() => this;
-    internal Slice<T> Part(uint start)
+    // Both limits are established by a checked split or a bounded internal loop.
+    internal Slice<T> Window(uint start, uint end)
     {
-        Bounds.Through(start, count);
-        unsafe { return new Slice<T>(data + start, count - start); }
-    }
-
-    internal Slice<T> Part(uint start, uint end)
-    {
-        if (end < start) throw new Fault(Messages.Order);
-        Bounds.Through(end, count);
         unsafe { return new Slice<T>(data + start, end - start); }
     }
 
-    internal void Exchange(uint first, uint second)
+    internal Slice<T> Window(uint start) => Window(start, count);
+
+    internal Slice<T> Part(uint start, uint site)
     {
-        ref T a = ref At(first);
-        ref T b = ref At(second);
+        Bounds.Through(start, count, site);
+        return Window(start);
+    }
+
+    internal Slice<T> Part(uint start, uint end, uint site)
+    {
+        if (end < start) throw Fault.At(site, Messages.Order);
+        Bounds.Through(end, count, site);
+        return Window(start, end);
+    }
+
+    internal void Exchange(uint first, uint second, uint site)
+    {
+        ref T a = ref At(first, site);
+        ref T b = ref At(second, site);
         T saved = a;
         a = b;
         b = saved;

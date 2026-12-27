@@ -54,6 +54,7 @@ export class Binary {
     right: Operand;
     readonly cast: Type | null;
     text: boolean;
+    position: boolean;
     exact: boolean;
 
     constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
@@ -62,6 +63,7 @@ export class Binary {
         this.right = move(right);
         this.cast = cast;
         this.exact = false;
+        this.position = false;
         this.text = false;
     }
 }

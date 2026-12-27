@@ -129,3 +129,50 @@ export function main(): void {
     assert.ok(label);
     assert.doesNotMatch(label[2], /try |catch |releaseError/);
 });
+
+test("two checks on one line keep distinct source sites through cleanup and rethrow", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "fault origins "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function read(i: uint32, j: uint32): int32 {
+    let xs: int32[] = [7];
+    try { return xs[i] + xs[j]; }
+    catch (error) { throw move(error); }
+    finally { xs.add(1); }
+}
+export function main(): void {
+    try { read(1, 0); } catch (e) { }
+    try { read(0, 1); } catch (e) { }
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const folder = join(cwd, "out/csharp/generated");
+    const code = readdirSync(folder).filter(name => name.endsWith(".cs"))
+        .map(name => readFileSync(join(folder, name), "utf8")).join("\n");
+    const method = code.match(/internal static int F(\d+)\(uint v\d+, uint v\d+\)/)[1];
+    assert.equal(code.match(/Bounds\.Below\([^;]+, \d+U\);/g)?.length, 2);
+    assert.doesNotMatch(code, /catch \(Fault [^)]*\) when/);
+    writeFileSync(join(cwd, "Probe.cs"), `using System;
+namespace Tsonic.Generated;
+internal static class Probe {
+    static Fault.Site Read(uint i, uint j) {
+        try { M0.F${method}(i, j); }
+        catch (Fault f) when (f.Message == "The index is out of range" && f.Origin != null) {
+            return f.Origin.Value;
+        }
+        throw new Exception("missing fault");
+    }
+    static void Main() {
+        var a = Read(1, 0);
+        var b = Read(0, 1);
+        if (a.Body != ${method} || b.Body != a.Body || a.Operation == b.Operation ||
+            !a.Path.EndsWith("src/main.ts") || b.Path != a.Path || a.Line != 3 || b.Line != 3 ||
+            a.Column != 18 || b.Column != 26) throw new Exception($"{a}, {b}");
+    }
+}`);
+    const project = join(cwd, "Example.csproj");
+    writeFileSync(project, readFileSync(project, "utf8").replace("<OutputType>",
+        "<StartupObject>Tsonic.Generated.Probe</StartupObject><OutputType>"));
+    execFileSync("dotnet", ["run", "--project", project, "-c", "Release"], { cwd, timeout: 60000 });
+});

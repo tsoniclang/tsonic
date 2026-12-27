@@ -71,7 +71,7 @@ function scalar(row: Routine, bound: Set<uint32>, value: Expression): boolean {
         const slot = row.slots[value.slot];
         return slot.type.scalar && !slot.captured && (slot.mode === "" || bound.has(value.slot));
     }
-    if (is<Binary>(value)) return !value.text && !value.exact && value.operator !== "/" && value.operator !== "%" &&
+    if (is<Binary>(value)) return !value.text && !value.position && !value.exact && value.operator !== "/" && value.operator !== "%" &&
         scalar(row, bound, value.left) && scalar(row, bound, value.right);
     if (is<Cast>(value)) return !value.exact && value.type.scalar && scalar(row, bound, value.value);
     return is<Negated>(value) && scalar(row, bound, value.value);

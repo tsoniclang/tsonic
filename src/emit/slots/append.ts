@@ -5,9 +5,40 @@ import { useTake, usePut } from "@core/bodies/verified";
 import { Site } from "@program/reads/nesting";
 import type { OperationId } from "@core/operations/operation";
 import type { Plan } from "./plan.js";
-import { Binary, Invoke, Cast, Negated, Reference, type Expression } from "../../tree/expression.js";
+import { Binary, Invoke, Cast, Negated, Reference, NumericCall, MemberCall, CollectionCall, TextCall, type Expression } from "../../tree/expression.js";
 import { Assign, If, Line, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
+
+export function location(plan: Plan, id: OperationId): Line {
+    const site = plan.program.site(plan.code.body.row(id).origin);
+    const module = plan.program.module(site.module);
+    if (module.language()) return new Line("", 1, 1, id.position);
+    const root = plan.sourceRoot;
+    const path = root.isEmpty ? "" : module.path.startsWith("/") ? module.path : root + module.path;
+    const position = plan.program.position(site.module, site.start);
+    return new Line(path, position.line + 1, position.column + 1, id.position);
+}
+
+// A site belongs to a check, never a call that only propagates a fault.
+function checks(value: Expression): boolean {
+    if (is<Cast>(value)) return value.exact;
+    if (is<Binary>(value)) return value.exact || value.position;
+    if (is<NumericCall>(value)) return value.method.name !== "Pow";
+    if (is<CollectionCall>(value)) {
+        const name = value.method;
+        return value.owner === "Bounds" || name === "Exchange" || name === "Remove" ||
+            name === "DiscardAt" || (name === "Part" && value.arguments.count !== 0);
+    }
+    if (is<MemberCall>(value)) {
+        const name = value.method;
+        return name === "Require" || name === "Lock" || name === "Group" || name === "First" || name === "Last";
+    }
+    if (!is<TextCall>(value)) return false;
+    const name = value.method;
+    if (name === "Find") return value.arguments.count === 3;
+    if (value.owner === "Pattern") return name === "Create";
+    return name === "Slice" || name === "SliceByteCount" || name === "Offset16" || name === "Split" || name === "ReplaceAll";
+}
 
 // Limit folding to the adjacent read. A named intervening input stays in order.
 function replacement(value: Expression, slot: uint32, read: Reference): Reference | null {
@@ -129,6 +160,10 @@ export function forwardStore(plan: Plan, id: OperationId, routine: mut<Routine>,
 // A placement is keyed by the exact consumer and use order. Line directives
 // do not consume values. Other statements still separate the two operations.
 export function append(plan: Plan, id: OperationId, routine: mut<Routine>, item: owned<Assign | If>): void {
+    if (is<Assign>(item) && checks(item.value)) {
+        item.site = routine.sites.count;
+        routine.sites.add(location(plan, id));
+    }
     const uses = plan.code.uses(id);
     let count = routine.statements.count;
     while (count !== 0 && is<Line>(routine.statements[count - 1])) count -= 1;

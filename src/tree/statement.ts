@@ -5,7 +5,11 @@ export class Line implements ImplicitlyCopyable {
     readonly path: string;
     readonly line: uint32;
     readonly hidden: boolean;
-    constructor(path: string, line: uint32) {
+    readonly column: uint32;
+    readonly operation: uint32;
+    constructor(path: string, line: uint32, column: uint32, operation: uint32) {
+        this.column = column;
+        this.operation = operation;
         this.hidden = path.isEmpty || line > 16707565 || path.contains('"') || path.contains("\n") || path.contains("\r")
             || path.contains("\u0085") || path.contains("\u2028") || path.contains("\u2029");
         this.path = path;
@@ -34,7 +38,9 @@ export class Assign {
     bind: boolean;
     install: boolean;
     collect: boolean;
+    site: uint32 | null;
     constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
+        this.site = null;
         this.target = is<uint32>(slot) ? new Reference(slot) : move(slot);
         this.value = move(value);
         this.bind = false;

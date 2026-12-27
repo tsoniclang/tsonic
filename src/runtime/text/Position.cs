@@ -41,17 +41,17 @@ internal partial struct Text
     internal static Position Start(Text value) => new(value, 0);
     internal static Position Finish(Text value) => new(value, value.units);
 
-    internal static uint Offset16(Text value, Position at)
+    internal static uint Offset16(Text value, Position at, uint site)
     {
-        if (!Equal(value, at.Source)) throw new Fault(Messages.Foreign);
+        if (!Equal(value, at.Source)) throw Fault.At(site, Messages.Foreign);
         return at.Offset;
     }
 
-    internal static bool Equal(Position left, Position right) =>
-        left.Offset == Offset16(left.Source, right);
+    internal static bool Equal(Position left, Position right, uint site) =>
+        left.Offset == Offset16(left.Source, right, site);
 
-    internal static int Compare(Position left, Position right) =>
-        left.Offset.CompareTo(Offset16(left.Source, right));
+    internal static int Compare(Position left, Position right, uint site) =>
+        left.Offset.CompareTo(Offset16(left.Source, right, site));
 
     internal static Position? At16(Text value, uint offset)
     {
@@ -80,8 +80,8 @@ internal partial struct Text
     internal static Position? After(Position at, Text part) =>
         Matches(at.Source, at.Offset, part) ? new Position(at.Source, at.Offset + part.units) : null;
 
-    internal static Position? Find(Text source, Text part, Position start) =>
-        Locate(source, part, Offset16(source, start));
+    internal static Position? Find(Text source, Text part, Position start, uint site) =>
+        Locate(source, part, Offset16(source, start, site));
 
     internal static Position? Find(Text source, Text part)
     {
@@ -133,24 +133,29 @@ internal partial struct Text
         }
     }
 
-    internal static uint SliceByteCount(Text source, Position start) =>
-        SliceByteCount(source, Offset16(source, start), source.units);
+    internal static uint SliceByteCount(Text source, Position start, uint site) =>
+        SliceByteCount(source, Offset16(source, start, site), source.units, site);
 
-    internal static uint SliceByteCount(Text source, Position start, Position end) =>
-        SliceByteCount(source, Offset16(source, start), Offset16(source, end));
+    internal static uint SliceByteCount(Text source, Position start, Position end, uint site) =>
+        SliceByteCount(source, Offset16(source, start, site), Offset16(source, end, site), site);
 
-    private static uint SliceByteCount(Text source, uint first, uint last)
+    private static uint SliceByteCount(Text source, uint first, uint last, uint site)
     {
-        if (last < first) throw new Fault(Messages.Order);
+        if (last < first) throw Fault.At(site, Messages.Order);
         source.first += first;
         source.units = last - first;
         if (source.units > int.MaxValue / 3) return ByteCount(source);
         unsafe { return (uint)System.Text.Encoding.UTF8.GetByteCount(new ReadOnlySpan<char>(source.Data, (int)source.units)); }
     }
 
-    internal static Text Slice(Text source, Position start) =>
-        Portion(source, Offset16(source, start), source.units);
+    internal static Text Slice(Text source, Position start, uint site) =>
+        Portion(source, Offset16(source, start, site), source.units);
 
-    internal static Text Slice(Text source, Position start, Position end) =>
-        Portion(source, Offset16(source, start), Offset16(source, end));
+    internal static Text Slice(Text source, Position start, Position end, uint site)
+    {
+        uint first = Offset16(source, start, site);
+        uint last = Offset16(source, end, site);
+        if (last < first) throw Fault.At(site, Messages.Order);
+        return Portion(source, first, last);
+    }
 }

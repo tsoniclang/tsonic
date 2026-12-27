@@ -36,7 +36,8 @@ export function compute(shapes: Shapes, rows: Body, row: Operation): Assign | nu
         if (op === null || left === null || right === null) return null;
         let comparisonValue = new Binary(move(left), op, move(right), null);
         const subject = row.subject;
-        comparisonValue.text = is<PlainSubject>(subject) && (subject.same(compareText) || subject.same(comparePosition));
+        comparisonValue.position = is<PlainSubject>(subject) && subject.same(comparePosition);
+        comparisonValue.text = is<PlainSubject>(subject) && subject.same(compareText);
         return new Assign(row.result.position, move(comparisonValue));
     }
     if (is<Arithmetic>(row)) return binaryNumber(shapes, rows, row);

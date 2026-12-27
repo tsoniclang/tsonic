@@ -26,13 +26,13 @@ test("division, shifts and power use the selected width", () => {
 static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
 static class Probe {
     static int Main() {
-        if (Number.Divide(int.MinValue, -1, false, false) != int.MinValue) return 1;
-        if (Number.Divide(int.MinValue, -1, true, true) != 0) return 2;
-        if (Number.Power((byte)2, 7, true) != 128) return 3;
-        if (Number.Right((sbyte)-1, 4, true) != 15) return 4;
-        try { Number.Left((sbyte)64, 1, true); return 5; } catch (Fault e) when (e.Message == "overflow") {}
-        try { Number.Right(1, 32, true); return 6; } catch (Fault e) when (e.Message == "shift") {}
-        try { Number.Divide(1, 0, false, false); return 7; } catch (Fault e) when (e.Message == "zero") {}
+        if (Number.Divide(int.MinValue, -1, false, false, 7) != int.MinValue) return 1;
+        if (Number.Divide(int.MinValue, -1, true, true, 7) != 0) return 2;
+        if (Number.Power((byte)2, 7, true, 7) != 128) return 3;
+        if (Number.Right((sbyte)-1, 4, true, 7) != 15) return 4;
+        try { Number.Left((sbyte)64, 1, true, 7); return 5; } catch (Fault e) when (e.Message == "overflow") {}
+        try { Number.Right(1, 32, true, 7); return 6; } catch (Fault e) when (e.Message == "shift") {}
+        try { Number.Divide(1, 0, false, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
         return 0;
     }
 }`);
@@ -65,31 +65,31 @@ class Probe
         list.Add(3);
         list.Insert(0, 4);
         list.Reserve(1024);
-        try { list.Exchange(0, 2); throw new Exception(); }
+        try { list.Exchange(0, 2, 7); throw new Exception(); }
         catch (Fault e) when (e.Message == Messages.Bounds) {}
-        if (list.At(0) != 4 || list.Count() != 2) throw new Exception();
-        try { list.Part(7, 6); throw new Exception(); }
+        if (list.Element(0) != 4 || list.Count() != 2) throw new Exception();
+        try { list.Part(7, 6, 7); throw new Exception(); }
         catch (Fault e) when (e.Message == Messages.Order) {}
-        try { list.Part(7); throw new Exception(); }
+        try { list.Part(7, 7); throw new Exception(); }
         catch (Fault e) when (e.Message == Messages.Bounds) {}
-        try { list.Part(2, 3); throw new Exception(); }
+        try { list.Part(2, 3, 7); throw new Exception(); }
         catch (Fault e) when (e.Message == Messages.Bounds) {}
-        if (list.Part(2).Count() != 0) throw new Exception();
-        list.Part(1).At(0) = 6;
-        if (list.Remove(1) != 6) throw new Exception();
+        if (list.Part(2, 7).Count() != 0) throw new Exception();
+        list.Part(1, 7).Element(0) = 6;
+        if (list.Remove(1, 7) != 6) throw new Exception();
         list.Resize(10, 8);
         list.Resize(3, 42);
         list.Resize(10, 8);
-        for (uint i = 1; i < 10; ++i) if (list.At(i) != 8) throw new Exception("suffix");
+        for (uint i = 1; i < 10; ++i) if (list.Element(i) != 8) throw new Exception("suffix");
         var counted = ListBlock<int, Counting>.Filled(2, 1);
         counted.Resize(5, 4);
         counted.Resize(1, 0);
-        if (Counting.Copies != 5 || counted.At(0) != 1) throw new Exception("copy policy");
+        if (Counting.Copies != 5 || counted.Element(0) != 1) throw new Exception("copy policy");
         counted.End();
         var moved = list.Take();
         list.End();
         if (list.HasStorage || !moved.HasStorage) throw new Exception();
-        if (moved.At(9) != 8 || moved.At(0) != 4) throw new Exception();
+        if (moved.Element(9) != 8 || moved.Element(0) != 4) throw new Exception();
         moved.End();
     }
 }`);
@@ -116,21 +116,21 @@ class Probe
         var source = Text.Concat([Text.Part.Of(Text.Literal("β")), Text.Part.Of(Text.Literal("𐀀"))]);
         var at = Text.At16(source, 1).Value;
         if (Text.At16(source, 2).HasValue) throw new Exception();
-        var part = Text.Slice(source, at);
+        var part = Text.Slice(source, at, 7);
         source.End();
         if (!part.Counted || Text.Code(at) != 65536 || Text.CharacterCount(part) != 1) throw new Exception();
-        if (Text.Offset16(Text.Literal("β𐀀"), at) != 1) throw new Exception();
+        if (Text.Offset16(Text.Literal("β𐀀"), at, 7) != 1) throw new Exception();
         if (!Text.Equal(part, Text.Literal("𐀀")) || Text.Equal(part, Text.Literal("𐀁")) ||
             Text.Equal(part, Text.Literal("𐀀!")) || !Text.Equal(empty, default(Text))) throw new Exception();
         var foreign = Text.Start(Text.Literal("δ𐀀"));
-        try { Text.Equal(at, foreign); throw new Exception(); }
+        try { Text.Equal(at, foreign, 7); throw new Exception(); }
         catch (Fault error) when (error.Message == Messages.Foreign) {}
         foreign.End();
-        try { Text.Offset16(part, at); throw new Exception(); }
+        try { Text.Offset16(part, at, 7); throw new Exception(); }
         catch (Fault error) when (error.Message == Messages.Foreign) {}
         var bytes = Text.ToBytes(part);
         var result = Text.FromBytes(bytes.Part()).Value;
-        if (Text.FromBytes(bytes.Part(0,3)).HasValue || Text.Compare(result, part) != 0) throw new Exception();
+        if (Text.FromBytes(bytes.Part(0,3, 7)).HasValue || Text.Compare(result, part) != 0) throw new Exception();
         bytes.End(); result.End(); part.End(); at.End();
     }
 }`);
@@ -170,7 +170,7 @@ class Probe
         uint scan = 0;
         if (!map.TryNextLive(ref scan, out uint first) || map.KeyAt(first) != 0 ||
             !map.TryNextLive(ref scan, out uint second) || map.KeyAt(second) != 90) throw new Exception();
-        map.ValueAt(map.Require(1)) = 22;
+        map.ValueAt(map.Require(1, 7)) = 22;
         if (map.Get(1) != 22 || map.Get(2) != null) throw new Exception();
         map.Clear();
         if (map.Count() != 0 || map.Get(1) != null) throw new Exception();
@@ -265,12 +265,12 @@ class Probe
             if (weak.Upgrade().HasValue) throw new Exception();
             weak.End();
             var mutex = Mutex<int, PlainItems<int>>.Create(7, cross);
-            var guard = mutex.Lock();
+            var guard = mutex.Lock(7);
             guard.Data = 42;
-            try { mutex.Lock(); throw new Exception(); }
+            try { mutex.Lock(7); throw new Exception(); }
             catch (Fault e) when (e.Message == Messages.Reentry) {}
             guard.End();
-            var again = mutex.Lock();
+            var again = mutex.Lock(7);
             if (again.Data != 42) throw new Exception();
             again.End();
             mutex.End();
@@ -308,7 +308,7 @@ class Program {
         if (Failing.order != 21) throw new Exception();
         try { table.Put(1, 5); throw new Exception(); }
         catch (Fault e) when (e.Message == "3") {}
-        if (table.ValueAt(table.Require(1)) != 5) throw new Exception();
+        if (table.ValueAt(table.Require(1, 7)) != 5) throw new Exception();
         try { table.End(); throw new Exception(); }
         catch (Fault e) when (e.Message == "5") {}
         if (Failing.order != 21345 || table.Count() != 0) throw new Exception();
@@ -544,7 +544,7 @@ internal static class Probe
     public static void Main()
     {
         var item = Arrays.Import(new long[] { 32768, 5, 0, 0 }, 4);
-        if (item.At(1) != 5) throw new Exception();
+        if (item.Element(1) != 5) throw new Exception();
         item.End();
         try { Arrays.Import(new long[3], 4); }
         catch (InvalidOperationException) { return; }
@@ -581,7 +581,7 @@ class Probe
         foreach (var invalid in new byte[][] { [0xc0, 0x80], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xf0, 0x90, 0x80] })
         {
             var bytes = ListBlock<byte, PlainItems<byte>>.Create((uint)invalid.Length + 6);
-            invalid.CopyTo(bytes.Part(6).Span());
+            invalid.CopyTo(bytes.Part(6, 7).Span());
             if (Text.FromBytes(bytes.Part()) != null) throw new Exception("malformed");
             bytes.End();
         }

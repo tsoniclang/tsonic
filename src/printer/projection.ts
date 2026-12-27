@@ -59,7 +59,7 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     if (slot.type.block) {
         const child = shape.fields[0];
         lines.add(`        var value = global::System.GC.AllocateUninitializedArray<${child.native}>(checked((int)source.Count()));`);
-        lines.add(`        for (uint i = 0; i < value.Length; i++) value[i] = ${converted(child, "source.At(i)")};`);
+        lines.add(`        for (uint i = 0; i < value.Length; i++) value[i] = ${converted(child, "source.Element(i)")};`);
     } else {
         lines.add(`        var value = new ${slot.native}();`);
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {

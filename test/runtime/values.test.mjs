@@ -58,7 +58,7 @@ class Probe
                 throw new Exception("foreign snapshot");
         }
         var site = new Fault.Site(1, 7, "source.ts", 11, 14);
-        var raised = Fault.At(site, "bounds");
+        var raised = Fault.At(7, "bounds");
         var stored = ErrorValue.Hold(raised);
         var moved = stored.Take();
         stored.End();

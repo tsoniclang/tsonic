@@ -1,6 +1,6 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import type { Round, Statement } from "./statement.js";
+import type { Line, Round, Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
 export class Routine {
@@ -35,6 +35,7 @@ export class Routine {
     environments: uint32[];
     inputs: uint32[];
     slots: Variable[];
+    sites: Line[];
     statements: Statement[];
 
     constructor(method: uint32, result: Type) {
@@ -69,6 +70,7 @@ export class Routine {
         this.captures = [];
         this.environments = [];
         this.slots = [];
+        this.sites = [];
         this.statements = [];
     }
 }

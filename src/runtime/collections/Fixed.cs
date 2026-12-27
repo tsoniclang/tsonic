@@ -30,28 +30,22 @@ internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
 
     internal Fixed<T, Storage> Initial(uint index, T value)
     {
-        At(index) = value;
+        Element(index) = value;
         return this;
     }
 
     internal readonly uint Count() => Length;
     // The verified extent covers the inline lanes. The view cannot outlive this carrier.
     internal readonly Slice<T> Part() { unsafe { return new((T*)Unsafe.AsPointer(in Data), Length); } }
-    internal readonly Slice<T> Part(uint first) => Part().Part(first);
-    internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
-    internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
-    // The verifier or At proved the lane lies within the inline carrier.
+    internal readonly Slice<T> Part(uint first, uint site) => Part().Part(first, site);
+    internal readonly Slice<T> Part(uint first, uint end, uint site) => Part().Part(first, end, site);
+    internal readonly void Exchange(uint first, uint second, uint site) => Part().Exchange(first, second, site);
+    // The verifier proved the lane lies within the inline carrier.
     internal readonly ref T Element(uint index) => ref Unsafe.Add(ref Unsafe.As<Storage,T>(ref Unsafe.AsRef(in Data)), (nint)index);
-
-    internal readonly ref T At(uint index)
-    {
-        Bounds.Below(index, Length);
-        return ref Element(index);
-    }
 
     internal T TakeAt(uint index)
     {
-        ref T slot = ref At(index);
+        ref T slot = ref Element(index);
         T value = slot;
         slot = default;
         return value;
@@ -118,23 +112,18 @@ internal struct OwnedFixed<T, S, Policy> : StoredValue<OwnedFixed<T, S, Policy>>
 
     internal OwnedFixed<T, S, Policy> Initial(uint index, T value)
     {
-        Policy.End(ref At(index));
+        Policy.End(ref Element(index));
         Element(index) = value;
         return this;
     }
 
     internal readonly uint Count() => count;
-    internal readonly Slice<T> Part() => items.Part(0, count);
-    internal readonly Slice<T> Part(uint first) => Part().Part(first);
-    internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
-    internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
-    // The verifier or At proved the lane lies within the inline carrier.
+    internal readonly Slice<T> Part() => items.Part().Window(0, count);
+    internal readonly Slice<T> Part(uint first, uint site) => Part().Part(first, site);
+    internal readonly Slice<T> Part(uint first, uint end, uint site) => Part().Part(first, end, site);
+    internal readonly void Exchange(uint first, uint second, uint site) => Part().Exchange(first, second, site);
+    // The verifier proved the lane lies within the inline carrier.
     internal readonly ref T Element(uint index) => ref items.Element(index);
-    internal readonly ref T At(uint index)
-    {
-        Bounds.Below(index, count);
-        return ref items.Element(index);
-    }
 
     internal T TakeAt(uint index) => items.TakeAt(index);
     internal ref T DetachLast() => ref items.Element(--count);

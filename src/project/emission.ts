@@ -9,7 +9,7 @@ import { library } from "../printer/publication.js";
 import { encoded } from "../selection/public-names.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { applyAttributes } from "../selection/attributes.js";
-import { runtimeFiles } from "../runtime/files.js";
+import { runtimeFiles, needsFault } from "../runtime/files.js";
 import { Runtime } from "../runtime/catalog.js";
 import { textData } from "../printer/words.js";
 import { messages } from "./messages.js";
@@ -108,7 +108,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
     if (main !== null) project.files.add(startModule(main, layout.hosted.has(main), selection.waits));
-    const parts = printModule(tree);
+    const parts = printModule(tree, needsFault(used), used.reader);
     for (const part of parts) {
         if (part.lines.count === 0) continue;
         const source = part.source;

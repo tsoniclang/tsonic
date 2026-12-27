@@ -45,15 +45,15 @@ internal sealed partial class PatternProgram
             this.names = names;
         }
 
-        internal Extent? Group(uint index)
+        internal Extent? Group(uint index, uint site)
         {
-            if (index >= Positions.Length) throw new Fault(Messages.Group);
+            if (index >= Positions.Length) throw Fault.At(site, Messages.Group);
             return Positions[index];
         }
 
-        internal Extent? Group(Text name)
+        internal Extent? Group(Text name, uint site)
         {
-            if (!names.TryGetValue(Text.GroupName(name), out int index)) throw new Fault(Messages.Group);
+            if (!names.TryGetValue(Text.GroupName(name, site), out int index)) throw Fault.At(site, Messages.Group);
             return Positions[index];
         }
     }
@@ -91,12 +91,12 @@ internal struct Hit
     private readonly Text? Part(Extent? span) => span is Extent e ? Text.Section(source, e) : null;
     private readonly Position? At(Extent? span, bool last) =>
         span is Extent e ? new Position(source, last ? e.Last : e.First) : null;
-    internal readonly Text? Group(uint i) => Part(data.Value.Group(i));
-    internal readonly Text? Group(Text name) => Part(data.Value.Group(name));
-    internal readonly Position? First(uint i) => At(data.Value.Group(i), false);
-    internal readonly Position? First(Text name) => At(data.Value.Group(name), false);
-    internal readonly Position? Last(uint i) => At(data.Value.Group(i), true);
-    internal readonly Position? Last(Text name) => At(data.Value.Group(name), true);
+    internal readonly Text? Group(uint i, uint site) => Part(data.Value.Group(i, site));
+    internal readonly Text? Group(Text name, uint site) => Part(data.Value.Group(name, site));
+    internal readonly Position? First(uint i, uint site) => At(data.Value.Group(i, site), false);
+    internal readonly Position? First(Text name, uint site) => At(data.Value.Group(name, site), false);
+    internal readonly Position? Last(uint i, uint site) => At(data.Value.Group(i, site), true);
+    internal readonly Position? Last(Text name, uint site) => At(data.Value.Group(name, site), true);
 }
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
@@ -104,9 +104,9 @@ internal partial struct Text
 {
     internal static Text Section(Text text, Extent range) => Portion(text, range.First, range.Last);
     internal static uint Before(Text text, uint index) { unsafe { return index - (char.IsLowSurrogate(text.Data[index - 1]) ? 2u : 1u); } }
-    internal static string GroupName(Text text)
+    internal static string GroupName(Text text, uint site)
     {
-        if (text.units > int.MaxValue) throw new Fault(Messages.Group);
+        if (text.units > int.MaxValue) throw Fault.At(site, Messages.Group);
         unsafe { return text.units == 0 ? "" : new string(text.Data, 0, (int)text.units); }
     }
 }

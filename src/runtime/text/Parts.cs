@@ -5,9 +5,9 @@ namespace Tsonic.Generated;
 // Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
-    internal static ListBlock<Text, TextItems> Split(Text source, Text separator)
+    internal static ListBlock<Text, TextItems> Split(Text source, Text separator, uint site)
     {
-        if (separator.units == 0) throw new Fault(Messages.Separator);
+        if (separator.units == 0) throw Fault.At(site, Messages.Separator);
         ListBlock<Text, TextItems> result = default;
         uint first = 0;
         for (uint at = 0; at < source.units;)
@@ -35,7 +35,7 @@ internal partial struct Text
         for (uint i = 0; i < count; ++i)
         {
             if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-            total += values.At(i).units;
+            total += values.Element(i).units;
         }
         if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         if (total == 0) return default;
@@ -46,7 +46,7 @@ internal partial struct Text
             for (uint i = 0; i < count; ++i)
             {
                 if (i != 0) WritePart(result.Data, ref at, separator);
-                WritePart(result.Data, ref at, values.At(i));
+                WritePart(result.Data, ref at, values.Element(i));
             }
             return result;
         }

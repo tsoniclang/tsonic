@@ -7,6 +7,11 @@ export function run(files, source, replacements = {}) {
     const cwd = mkdtempSync(join(tmpdir(), "csharp runtime "));
     const all = new Set(files);
     if (all.has("Fault.cs")) {
+        writeFileSync(join(cwd, "Sites.cs"), `namespace Tsonic.Generated;
+internal static partial class M0 {
+    internal static Fault.Site CheckSite(uint id) => id == 7 ? new(1, id, "source.ts", 11, 14)
+        : throw new global::System.InvalidOperationException();
+}`);
         for (const path of ["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Boundary.cs"]) all.add(path);
     }
     for (const name of all) {

@@ -98,7 +98,7 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
     return value.address ? call + ".Value" : call;
 }
 
-export function expression(symbols: Symbols, value: Expression): string {
+export function expression(symbols: Symbols, value: Expression, site: string): string {
     if (is<View>(value)) {
         const source = symbols.slots[value.source];
         if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source}.Start, ${source}.Count())`;
@@ -109,12 +109,12 @@ export function expression(symbols: Symbols, value: Expression): string {
     if (is<Environment>(value)) return environment(symbols, value);
     if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(symbols, value.value)}, ${value.type.cross ? "true" : "false"})`;
     if (is<PatternLiteral>(value) || is<TextLiteral>(value)) return operand(symbols, value);
-    if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(symbols, value);
+    if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(symbols, value, site);
     if (is<OptionalElement>(value)) {
         const source = symbols.slots[value.source];
         const index = value.index;
         const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
-        const name = index === null ? "Remove" : "TakeAt";
+        const name = index === null ? "RemoveKnown" : "TakeAt";
         const item = `${source}.${name}(${at})`;
         const present = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false);
         return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
@@ -124,6 +124,8 @@ export function expression(symbols: Symbols, value: Expression): string {
         const receiver = slot === null ? value.owner : symbols.slots[slot];
         let inputs: string[] = [];
         for (const input of value.arguments) inputs.add(operand(symbols, input));
+        if (!site.isEmpty) inputs.add(site);
+        if (value.method === "Window") return `${receiver}.Part().Window(${inputs.join(", ")})`;
         return `${receiver}.${value.method}(${inputs.join(", ")})`;
     }
     if (is<ArmTest>(value)) {
@@ -138,18 +140,18 @@ export function expression(symbols: Symbols, value: Expression): string {
         const name = value.type.keyword;
         return value.type.separate ? `Owner.CreateBlock(${name}.Bytes, ${value.alignment}U)` : `Owner.Create<${name}>(${value.alignment}U)`;
     }
-    if (is<NumericCall>(value)) return numericCall(symbols, value);
+    if (is<NumericCall>(value)) return numericCall(symbols, value, site);
     if (is<Cast>(value)) return castExpression(symbols, value);
     if (is<DefaultValue>(value)) return "default";
     if (is<Reference>(value)) return operand(symbols, value);
     if (is<Literal>(value)) return numberText(value);
     if (is<Negated>(value)) return "!" + operand(symbols, value.value);
-    if (is<Binary>(value)) return binaryExpression(symbols, value);
+    if (is<Binary>(value)) return binaryExpression(symbols, value, site);
     if (is<Invoke>(value)) return invocation(symbols, value, "F");
     throw new Error("Invalid C# expression");
 }
 
-function numericCall(symbols: Symbols, call: NumericCall): string {
+function numericCall(symbols: Symbols, call: NumericCall, site: string): string {
     const name = call.method.name;
     const args = operand(symbols, call.left) + ", " + operand(symbols, call.right);
     const mode = call.method.exact ? "true" : "false";
@@ -163,9 +165,9 @@ function numericCall(symbols: Symbols, call: NumericCall): string {
     }
     if (name === "Divide" || name === "Remainder") {
         const remainder = name === "Remainder" ? "true" : "false";
-        return `Number.Divide(${args}, ${mode}, ${remainder})`;
+        return `Number.Divide(${args}, ${mode}, ${remainder}, ${site})`;
     }
-    return `Number.${name}(${args}, ${mode})`;
+    return `Number.${name}(${args}, ${mode}, ${site})`;
 }
 
 function rounded(type: Type, input: string): string {
@@ -204,7 +206,7 @@ function integerText(symbols: Symbols, call: TextCall, at: uint32): string {
     return `Text.Integer([${before.join(", ")}], ${operand(symbols, call.arguments[at])}, [${after.join(", ")}])`;
 }
 
-function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall): string {
+function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall, site: string): string {
     if (is<TextCall>(call) && call.integerAt !== null) return integerText(symbols, call, call.integerAt);
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
@@ -215,6 +217,7 @@ function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall): strin
         else parts.add(text);
     }
     if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
+    if (!site.isEmpty) parts.add(site);
     const inputs = parts.join(", ");
     const name = is<MemberCall>(call) ? operand(symbols, call.receiver) : call.owner;
     if (is<TextCall>(call) && call.method === "Concat" && parts.count === 1) return `Text.Single(${inputs})`;
@@ -241,10 +244,11 @@ function castExpression(symbols: Symbols, value: Cast): string {
     return `${mode}((${name})(${input}))`;
 }
 
-function binaryExpression(symbols: Symbols, value: Binary): string {
+function binaryExpression(symbols: Symbols, value: Binary, site: string): string {
     const first = operand(symbols, value.left);
-    if (value.text) {
-        const other = operand(symbols, value.right);
+    if (value.text || value.position) {
+        let other = operand(symbols, value.right);
+        if (value.position) other += ", " + site;
         if (value.operator === "==") return `Text.Equal(${first}, ${other})`;
         if (value.operator === "!=") return `!Text.Equal(${first}, ${other})`;
         return `(Text.Compare(${first}, ${other}) ${value.operator} 0)`;

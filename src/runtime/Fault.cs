@@ -11,7 +11,7 @@ internal sealed class Fault : Exception
     internal Site? Origin { get; private init; }
     private Text message;
 
-    internal static Fault At(Site origin, string text) => new(text) { Origin = origin };
+    internal static Fault At(uint site, string text) => new(text) { Origin = M0.CheckSite(site) };
 
     // The filter runs before unwinding a provider's finally blocks.
     internal static bool Capture(Exception error, out Fault saved)

@@ -8,19 +8,34 @@ export class Symbols {
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
+    private offsets: Map<uint32, uint32>;
+    readonly reader: boolean;
 
-    constructor(tree: Tree) {
+    constructor(tree: Tree, reader: boolean) {
+        this.reader = reader;
+        this.offsets = new Map<uint32, uint32>();
+        let next: uint32 = 0;
         this.slots = ["v0"];
         this.defaults = ["v0 = default!"];
         this.constants = new Map<uint32, string>();
         for (const item of tree.constants) this.constants.set(item.id, `C${item.id}.Storage`);
         for (const row of tree.methods) {
+            if (row.sites.count !== 0) this.offsets.set(row.method, next);
+            next += row.sites.count;
             while (this.slots.count < row.slots.count) {
                 const name = `v${this.slots.count}`;
                 this.slots.add(name);
                 this.defaults.add(name + " = default!");
             }
         }
+    }
+
+    site(method: uint32, index: uint32 | null): string {
+        if (index === null) return "";
+        const offset = this.offsets.get(method);
+        if (offset === null) throw new Error("Missing check site range");
+        const number = `${offset + index}U`;
+        return this.reader ? "PatternReader.M0.SiteCount + " + number : number;
     }
 }
 

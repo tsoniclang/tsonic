@@ -24,7 +24,7 @@ import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
-import { Return, Try, Catch, Guard, Finalize, Resume, Raise, Unreachable, Else, End, If, Goto, Label, loopTest, loopStep, loopDone, giveResult, Line } from "../tree/statement.js";
+import { Return, Try, Catch, Guard, Finalize, Resume, Raise, Unreachable, Else, End, If, Goto, Label, loopTest, loopStep, loopDone, giveResult } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
@@ -33,7 +33,7 @@ import { rootScope, type ScopeId } from "@core/storage/marks";
 import { wayEnded, wayCompleted, wayLeft, wayYes, wayNo } from "@core/bodies/edge";
 import type { Plan } from "./slots/plan.js";
 import { Frame } from "./frame/frame.js";
-import { append } from "./slots/append.js";
+import { append, location } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { before, closeFailure, edge, handler, enter, openFailure, protects } from "./releases/handler.js";
 import { ReceiveItem } from "../tree/statement.js";
@@ -48,12 +48,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
     const operation: borrow<Operation> = row.operation;
     if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
     const rows: borrow<Body> = code.body;
-    const site = program.site(row.origin);
-    const module = program.module(site.module);
-    const root = frame.plan.sourceRoot;
-    const path = module.language() || root.isEmpty ? "" : module.path.startsWith("/") ? module.path : root + module.path;
-    const line: uint32 = module.language() ? 0 : program.position(site.module, site.start).line;
-    routine.statements.add(new Line(path, line + 1));
+    routine.statements.add(location(frame.plan, id));
     if (is<Scope>(operation)) return scope(frame.plan, operation.mark, operation.body, routine);
     if (is<Choose>(operation)) {
         const other = operation.no;
@@ -143,7 +138,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         return internal("array construction", siteOf(program, row.origin));
     }
     if (is<Split>(operation)) {
-        if (split(frame.plan.shapes, rows, operation, routine)) return null;
+        if (split(frame.plan, id, operation, routine)) return null;
         return internal("slice split", siteOf(program, row.origin));
     }
     if (is<Bound>(operation) && !operation.check(frame.plan.test)) return null;

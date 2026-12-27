@@ -20,7 +20,7 @@ internal partial struct Text
         while (next < size)
         {
             uint count = Math.Min(size - next, int.MaxValue);
-            var data = source.Part(next, next + count).ReadOnlySpan();
+            var data = source.Window(next, next + count).ReadOnlySpan();
             // Written units never exceed the number of input bytes consumed.
             Span<char> destination;
             unsafe { destination = new Span<char>(result.Data + result.units, (int)count); }
@@ -46,7 +46,7 @@ internal partial struct Text
         {
             var part = EncodingWindow(source, i);
             uint size = Math.Min(bytes.Count() - next, int.MaxValue);
-            var target = bytes.Part(next, next + size).Span();
+            var target = bytes.Part().Window(next, next + size).Span();
             next += (uint)Encoding.UTF8.GetBytes(part, target);
             i += (uint)part.Length;
         }

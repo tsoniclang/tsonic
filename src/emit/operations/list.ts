@@ -16,6 +16,9 @@ import { DefaultValue, CollectionCall, Literal, OptionalElement, Reference } fro
 import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
+import type { Plan } from "../slots/plan.js";
+import { append } from "../slots/append.js";
+import type { OperationId } from "@core/operations/operation";
 import { operand, whole } from "../slots/operand.js";
 
 function method(built: BuiltIn): string | null {
@@ -87,16 +90,16 @@ export function bound(shapes: Shapes, rows: Body, row: Bound): Assign | null {
     return new Assign(null, move(check));
 }
 
-export function split(shapes: Shapes, rows: Body, row: Split, routine: mut<Routine>): boolean {
-    const left = operand(shapes, rows, row.at);
-    const right = operand(shapes, rows, row.at);
+export function split(plan: Plan, id: OperationId, row: Split, routine: mut<Routine>): boolean {
+    const left = operand(plan.shapes, plan.code.body, row.at);
+    const right = operand(plan.shapes, plan.code.body, row.at);
     if (left === null || right === null) return false;
-    let first = new CollectionCall(row.source.position, "", "Part");
+    let first = new CollectionCall(row.source.position, "", row.fails ? "Part" : "Window");
     first.arguments.add(new Literal(new Type("uint"), 0, 0));
     first.arguments.add(move(left));
-    let second = new CollectionCall(row.source.position, "", "Part");
+    let second = new CollectionCall(row.source.position, "", "Window");
     second.arguments.add(move(right));
-    routine.statements.add(new Assign(row.first.position, move(first)));
+    append(plan, id, routine, new Assign(row.first.position, move(first)));
     routine.statements.add(new Assign(row.second.position, move(second)));
     return true;
 }

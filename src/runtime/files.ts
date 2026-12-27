@@ -1,5 +1,10 @@
 import type { Runtime } from "./catalog.js";
 
+export function needsFault(used: Runtime): boolean {
+    return used.managed || used.tasks || used.pending || used.bindings || used.numbers
+        || used.faults || used.mutex || used.tables || used.text || used.collections || used.boundary || used.message;
+}
+
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.place) files.add("storage/Place.cs");
@@ -9,8 +14,7 @@ export function runtimeFiles(used: Runtime): string[] {
     arrays(used, files);
     tasks(used, files);
     patterns(used, files);
-    const faults = used.managed || used.tasks || used.pending || used.bindings || used.numbers
-        || used.faults || used.mutex || used.tables || used.text || used.collections || used.boundary || used.message;
+    const faults = needsFault(used);
     if (faults) {
         files.add("Fault.cs");
         files.add("storage/TextBlock.cs");

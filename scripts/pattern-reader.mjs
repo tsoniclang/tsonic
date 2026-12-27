@@ -54,12 +54,13 @@ function bridge(owner) {
     return `namespace Tsonic.Generated;
 internal partial struct Pattern
 {
-    internal static Pattern Create(Text source, Text flags = default)
+    internal static Pattern Create(Text source, uint site) => Create(source, default, site);
+    internal static Pattern Create(Text source, Text flags, uint site)
     {
         var spelling = Text.Export(source);
         var options = Text.Export(flags);
         var reason = global::${owner}.validate(spelling, options);
-        if (reason.Length != 0) throw new Fault(reason);
+        if (reason.Length != 0) throw Fault.At(site, reason);
         return new Pattern(spelling, options.Contains('i'), options.Contains('m'), options.Contains('s'));
     }
 }

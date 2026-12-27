@@ -122,22 +122,16 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     internal readonly bool HasStorage { get { unsafe { return data != null; } } }
     internal readonly uint Count() => count;
     internal readonly Slice<T> Part() { unsafe { return new(data, count); } }
-    internal readonly Slice<T> Part(uint start) => Part().Part(start);
-    internal readonly Slice<T> Part(uint first, uint end) => Part().Part(first, end);
-    internal readonly void Exchange(uint first, uint second) => Part().Exchange(first, second);
+    internal readonly Slice<T> Part(uint start, uint site) => Part().Part(start, site);
+    internal readonly Slice<T> Part(uint first, uint end, uint site) => Part().Part(first, end, site);
+    internal readonly void Exchange(uint first, uint second, uint site) => Part().Exchange(first, second, site);
 
     // The Core Bound has run, or the index is statically valid.
     internal readonly ref T Element(uint index) { unsafe { return ref data[index]; } }
 
-    internal readonly ref T At(uint index)
-    {
-        Bounds.Below(index, count);
-        unsafe { return ref data[index]; }
-    }
-
     internal T TakeAt(uint index)
     {
-        ref T slot = ref At(index);
+        ref T slot = ref Element(index);
         T result = slot;
         slot = default;
         return result;
@@ -179,9 +173,15 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         ++count;
     }
 
-    internal T Remove(uint index)
+    internal T Remove(uint index, uint site)
     {
-        Bounds.Below(index, count);
+        Bounds.Below(index, count, site);
+        return RemoveKnown(index);
+    }
+
+    // Called after a bounds check or the positive count test for pop.
+    internal T RemoveKnown(uint index)
+    {
         unsafe
         {
             T result = data[index];
@@ -226,9 +226,9 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     // The pending release keeps the allocation live until this slot ends.
     internal ref T DetachLast() { unsafe { return ref data[--count]; } }
 
-    internal void DiscardAt(uint index)
+    internal void DiscardAt(uint index, uint site)
     {
-        T old = Remove(index);
+        T old = Remove(index, site);
         if (Policy.Releases) Policy.End(ref old);
     }
 
@@ -254,7 +254,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     {
         uint limit = Math.Min(end, source.count);
         if (first >= limit) return;
-        Extend(0, source.Part(first, limit), true);
+        Extend(0, source.Part().Window(first, limit), true);
         unsafe
         {
             if (Policy.Releases)
@@ -296,14 +296,14 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     internal void Range<S>(in Fixed<T, S> source, uint first, uint end) where S : unmanaged
     {
         var limit = Math.Min(end, source.Count());
-        if (first < limit) Extend(0, source.Part(first, limit), true);
+        if (first < limit) Extend(0, source.Part().Window(first, limit), true);
     }
 
     internal void Range<S>(in OwnedFixed<T, S, Policy> source, uint first, uint end) where S : unmanaged
     {
         var limit = Math.Min(end, source.Count());
         if (first >= limit) return;
-        var part = source.Part(first, limit);
+        var part = source.Part().Window(first, limit);
         Extend(0, part, true);
         part.Span().Clear();
     }

@@ -64,7 +64,7 @@ class Probe
     {
         trace = "";
         table.Put(1, 3); table.Put(2, 4);
-        uint id = table.Require(1);
+        uint id = table.Require(1, 7);
         inspect = () => {
             if (table.ValueAt(id) != 0 || table.KeyAt(id) != 1) throw new Exception("installed early");
         };
@@ -104,7 +104,7 @@ class Probe
     {
         trace = "";
         list.Add(2); list.Add(1); list.Add(3); list.Add(4);
-        inspect = () => { if (list.Count() != 1 || list.At(0) != 2) throw new Exception("length"); };
+        inspect = () => { if (list.Count() != 1 || list.Element(0) != 2) throw new Exception("length"); };
         try { list.Resize(1, 0); throw new Exception(); } catch (Fault e) when (e.Message == "1") {}
         inspect = () => { if (list.Count() != 0) throw new Exception("clear"); };
         list.Clear();
@@ -115,10 +115,10 @@ class Probe
     {
         inspect = () => {};
         trace = "";
-        Bounds.Through(uint.MaxValue, uint.MaxValue);
-        Bounds.Below(uint.MaxValue - 1, uint.MaxValue);
-        try { Bounds.Below(uint.MaxValue, uint.MaxValue); throw new Exception(); } catch (Fault) {}
-        try { Bounds.Through(1, 0); throw new Exception(); } catch (Fault) {}
+        Bounds.Through(uint.MaxValue, uint.MaxValue, 7);
+        Bounds.Below(uint.MaxValue - 1, uint.MaxValue, 7);
+        try { Bounds.Below(uint.MaxValue, uint.MaxValue, 7); throw new Exception(); } catch (Fault) {}
+        try { Bounds.Through(1, 0, 7); throw new Exception(); } catch (Fault) {}
         if (trace != "") throw new Exception("before handoff");
         list.Add(1); list.Add(2); list.Add(3); list.Add(4); list.Add(5);
         int head = list.TakeAt(0);
