@@ -237,7 +237,9 @@ The only code that produces JavaScript text.
 
 **Members.** `object.name` if the name is a valid identifier name, otherwise `object["name"]`. In an object literal the field `__proto__` is written `["__proto__"]`, because the plain form sets the prototype.
 
-**Depth.** Print deep trees with an explicit stack of items and punctuation. Preserve marks when binding a long expression to a temporary.
+**Depth.** Print the tree with a stack of items, punctuation and scope exits. A child is printed before its parent's remaining items. Preserve the marks and precedence of both. A long expression can be bound to a temporary in order. Nested functions get their own expression budget. Never reject checked nesting because of the writer's stack.
+
+Requests for a helper enter the module's queue once, with the origin of the requesting work for an internal error. Register the binding before the request. Taking another request does not deepen the writer's stack or consume a depth budget.
 
 ## 6. Names
 
@@ -511,4 +513,4 @@ The tests of the output keep the observations that require JavaScript here. [Par
 4. **Runtime.** Each file directly in Node, including two threads for `mutex` and `shared-worker`.
 5. **Catalog.** Equal to the exports of the files. The texts and names of the failures are equal to those of the frontend.
 6. **Project.** Checked examples for each message, unused imports, hook-only dependencies and ordering of roots.
-7. **Modules.** Exercise deep constants and bodies, exports, imports and runtime dependencies.
+7. **Modules.** Exercise deep constants, types, blocks and closures on both sides of the former cutoffs of 256 and 384. Require successful output and check the result, the number of calls and the order of ends. Exercise exports, imports and runtime dependencies. A genuine provider refusal still returns no files.

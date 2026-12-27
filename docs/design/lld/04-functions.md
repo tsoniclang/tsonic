@@ -13,7 +13,7 @@ P0 “Operations” and “Results” supply operand order, checks, effects and 
 | emit/slots/levels | native lexical blocks | source scope checks |
 | emit/slots/plan | bindings and protection from P24 `project` regions, exits and cases | route construction |
 | emit/frame/next | immediate consumer only on a direct Next without intervening actions in every completing context | destination of each start |
-| emit/control/depth | iterative traversal of nested blocks | language limits |
+| emit/control/depth | pending block ranges and continuations of the writer | language limits |
 | emit/slots/homes | for each slot the block and the operation where it is declared, and whether it is a constant | |
 | emit/slots/variable | for each operation or `try` the slots that are declared before it | where a slot belongs: `emit/slots/homes` |
 | emit/frame/expression | short functions that add one expression to the tree, and the block that only gives one | |
@@ -206,6 +206,8 @@ Change uses the address convention in part 3. Store the original pair for a loan
 Use one constructor per delivery. J9 found this faster than a `__proto__` literal or an indirect table for calls seeing few classes. A table in a field wins at eight classes. Keep one layout to avoid a second calling convention.
 
 ## 8. Control flow
+
+The writer keeps pending ranges and the work to do after each child on an explicit stack. Preserve the parent's mark, live slots, labels and cleanup context across each child. Enter a closure with its own frame and prepared captures. Finish the child before using its routine in the parent. A closure body adds no call to the host stack. Do not preflight nesting or add a target limit.
 
 Scope uses a lexical block with flags initialized on entry. Choose uses `if` with the supplied arms. An ordinary Loop uses a labelled loop with a step block. Protect uses `try` and its actual handler or finalizer or both. Leave prepares ReturnExit, ThrowExit, BreakExit or ContinueExit and follows left. Use [part 3](03-loans-and-releases.md#7-releases) before dispatching to any destination.
 
