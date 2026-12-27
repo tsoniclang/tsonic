@@ -370,7 +370,7 @@ test("a native function returned as a value gets a place and returns its key aft
     ` });
     exercise(output, `
         const p = { a: 2, b: 4 };
-        api.edit(p);
+        api.edit([p], 0);
         assert.deepEqual(p, { a: 8, b: 10 });
     `);
 });
@@ -530,7 +530,7 @@ test("a native declaration converts bytes between the input key and returned key
             return base;
         }
     ` });
-    exercise(output, "const p = {a: 9, b: 4}; api.edit(p); assert.deepEqual(p, {a: 9, b: 12});");
+    exercise(output, "const p = {a: 9, b: 4}; api.edit([p], 0); assert.deepEqual(p, {a: 9, b: 12});");
 });
 
 test("a native file passes a union of two object types back for the program to inspect", () => {

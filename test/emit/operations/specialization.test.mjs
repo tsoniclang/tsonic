@@ -65,9 +65,9 @@ test("C05 each sample demand shares code by width and reads again every time", (
     const output = compile(files, { names: ["blocks", "large", "runtime"] });
     const count = counted(output.cwd, env => exercise(output, `
         const a = {count:0}, b = {count:0};
-        assert.deepEqual(api.blocks(a), {first:1, second:5, third:9});
+        assert.deepEqual(api.blocks([a], 0), {first:1, second:5, third:9});
         assert.equal(a.count, 16);
-        assert.equal(api.large(b), 1024);
+        assert.equal(api.large([b], 0), 1024);
         assert.equal(b.count, 2048);
         assert.equal(api.runtime(7), 11);
         assert.equal(api.runtime(-6), -2);
