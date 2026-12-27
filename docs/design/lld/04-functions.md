@@ -259,12 +259,16 @@ Automatic inline hints belong to printer/attribute. Leave annotated
 methods alone. Keep a one-choice plain union constructor visible to
 the caller's tag test when it contains only assignments without calls,
 control braces, source lines, returns and unreachable sentinels.
-For a final scalar choice with scalar value inputs, request inlining
-when the method has one or two direct calls to itself and at most
-sixteen assignments, all copies, literals, scalar arithmetic, tests,
-conversions or those calls. A caller can then use the cheap terminating
-arm without another frame. Limit duplication to a small body and exclude
-other calls and indirect dispatch. The CLR decides whether to inline.
+For a final scalar choice with scalar value inputs request inlining
+when the method calls itself directly, calls nothing else and has
+at most sixteen assignments before distributing the continuation.
+Count copies, literals, scalar arithmetic, tests, conversions and
+those calls. Exclude other operations and indirect dispatch.
+A caller can then use the cheap terminating arm without another frame.
+In the [size trial](../measurements.md#inline-hints-on-a-final-scalar-choice)
+sixteen was the largest tested body saving over 10% of the time.
+Larger ones tripled the code size for a smaller gain. Leave small
+nonrecursive scalar methods to the CLR, which already inlines them.
 
 Check two distinct returns on a terminal choice, a recursive hint,
 a choice without recursion, an explicit hint and a protected return.

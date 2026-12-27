@@ -1,7 +1,7 @@
 # Measurements
 
 Sections 1–15 record early experiments with C# source, storage and failure.
-The final two sections record later Linux trials on other builds. The
+The remaining sections record later Linux trials on other builds. The
 numbers describe those trials only. Use the [current rules for measuring
 generated code](lld/08-tests.md#6-cost) to check a release.
 
@@ -416,3 +416,31 @@ NativeAOT compiler generations published successfully. The second and
 third generations reproduced the complete generated tree byte for byte.
 The allocation probe anchors the live counter on the class declaration
 and checks that it instrumented both allocators and both matching frees.
+
+## Inline hints on a final scalar choice
+
+Linux x64, SDK 11.0.100, Release JIT, tiering off, CPU 7. In one
+assembly compare two identical recursive C# methods with and without
+AggressiveInlining. Return n for n below two. Otherwise add the results
+for n−1 and n−2 as unsigned integers. After the sum, add zero, eight,
+24 or 56 assignments of `x = (x ^ (x >> (i % 11 + 1))) + i + 1`
+with successive constants i from zero. Return the prepared scalar in
+each arm. Count assignments before duplicating the final copy.
+
+Call each through the same delegate harness with n = 22. Double batch
+size until an unhinted sample reaches 20 ms. Warm both, check equal
+results, alternate order in 15 pairs and take each minimum separately.
+Times are nanoseconds per batch. Sizes are JIT disassembly bytes of the
+method itself including inlined calls.
+
+| Assignments | Batch | Plain ns | Hint ns | Hint/plain | Plain bytes | Hint bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 512 | 31126951 | 26006425 | 0.8355 | 52 | 123 |
+| 16 | 256 | 29689567 | 26294800 | 0.8857 | 130 | 394 |
+| 32 | 64 | 23567034 | 22291483 | 0.9459 | 292 | 936 |
+| 64 | 32 | 31604879 | 30778226 | 0.9738 | 609 | 2015 |
+
+Keep the hint through sixteen assignments. Beyond that the saving in
+this trial was at most 5.5% for more than three times the code. This
+is a choice for the current JIT. The release test still measures a
+separate generated program against handwritten C#.
