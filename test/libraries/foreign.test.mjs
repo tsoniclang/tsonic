@@ -197,7 +197,8 @@ test("a method of a class of plain data is a static function of the file", () =>
 
 test("an owner of a native file holds values of the program, moves, and supplies an interface", () => {
     const rules = { fails: false, reenters: false, thread: "any", requires: "nothing" }, kept = { ...rules, receiver: { escapes: "no", writes: ["contents", "none"] } };
-    const make = (main, head, options = {}) => compile({
+    const make = (main, head, options = {}, files = {}) => compile({
+        ...files,
         "main.ts": `import { Deque, type Source } from "./deque";
             class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }
             class File { n: int32; constructor(n: int32) { this.n = n; } @drop close(this: mut<File>): void { this.n = 0; } }
@@ -226,7 +227,41 @@ test("an owner of a native file holds values of the program, moves, and supplies
     exercise(make(views, "Source<T>", { names: ["run"] }), "assert.equal(api.run(), 45);");
     const finished = "export function run(): uint32 { let deque = new Deque<Camera>(); deque.push(new Camera(1)); return move(deque).close(); }";
     exercise(make(finished, "Source<T>", { names: ["run"], release: "finish" }), "assert.equal(api.run(), 1);");
-    make("export function main(): void { let deque = new Deque<File>(); deque.push(new File(1)); }", "Source<T>", { reject: /^deque\.ts:2:\d+ JS_PROVIDER Deque holds a value with a release/ });
+    const reject = /^deque\.ts:2:\d+ JS_PROVIDER Deque holds a value with a release in private native storage\n$/;
+    make("export function main(): void { let deque = new Deque<File>(); deque.push(new File(1)); }", "Source<T>", { reject });
+    make(`
+        class Item {
+            id: int32;
+            log: Shared<Atomic<int32>>;
+            constructor(n: int32, log: Shared<Atomic<int32>>) { this.id = n; this.log = copy(log); }
+            @drop end(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.id); }
+        }
+        export function main(): void {
+            const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+            {
+                let deque = new Deque<Item>();
+                deque.push(new Item(1, log));
+                deque.push(new Item(2, log));
+                deque.push(new Item(3, log));
+                const first = deque.next();
+            }
+            if (log.value.load() !== 132) throw new Error("wrong order");
+        }
+    `, "Source<T>", { reject });
+    make(`
+        declare function items(): Sequence<int32>;
+        export function main(): void {
+            let deque = new Deque<Sequence<int32>>();
+            deque.push(items());
+        }
+    `, "Source<T>", { reject }, {
+        "main.rules.json": JSON.stringify({ items: rules }),
+        "main.mjs": `export function items() {
+            const stream = (function* () { try { yield 1; } finally { throw new Error("close"); } })();
+            stream.next();
+            return stream;
+        }`,
+    });
     make("export function main(): void { let deque = new Deque<int32>(); deque.push(1); }", "Source<T>, Copyable", { reject: /^deque\.ts:2:\d+ JS_PROVIDER Deque cannot be Copyable/ });
 });
 
