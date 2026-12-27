@@ -8,8 +8,8 @@ The tests run after a piece of work is written, not after each change.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `<group>.test.mjs` | one group of section 2 | |
-| folders under `test` | programs, expected results and packages for the groups that use fixtures | |
+| `<subject>/<group>.test.mjs` | one group of section 2 | |
+| `test/*/*.test.mjs` with fixtures beside the runner | programs, expected results and packages for the groups that use fixtures | |
 | `architecture/rules.ts` | folder order, dependencies and the inventory in [part 1](01-output.md#1-directory-structure) | the disk |
 | `architecture/functions.mjs` | input count and line count in Mojo definitions | TypeScript checks |
 | `support/adapter` | entries of a checked program and links of the shared tests | expected results |
@@ -46,7 +46,7 @@ The tests run after a piece of work is written, not after each change.
 | libraries | package discovery, origins, declarations, omissions, calls and the list for Mojo's own library | small packages and recorded tool responses for incomplete or unsupported signatures |
 | contract | the shared command cases with the invented target, and new applications and libraries with the real command | the command built for Node |
 | command | what the command writes and says | runs the command in packages |
-| self | native compiler platform, repeated self-builds, source literals and independence from Node | [part 7](07-command.md#6-how-the-command-is-built). The platform check always runs. `TSONIC_SELF=1` adds the self-builds and the JavaScript target on the native host. `test/platform` supplies the compiler’s subset of `node:fs`, `node:path` and `node:process`. |
+| self | native compiler platform, repeated self-builds, source literals and independence from Node | [part 7](07-command.md#6-how-the-command-is-built). The platform check always runs. `TSONIC_SELF=1` adds the self-builds and the JavaScript target on the native host. `test/support/platform` supplies the compiler’s subset of `node:fs`, `node:path` and `node:process`. |
 | cost | time and number of blocks against Mojo written by hand | section 6 |
 
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
@@ -94,7 +94,7 @@ The Mojo client in `cases/concurrency/async/task-name.json` waits for a task ret
 - **Early close inside a handler's protected body.** Exercise a return across a handler with a fallible release outside it. Close at a wait or yield before the return. Count the releases through nested finalizers, check the last failure and ensure the handler never runs on close. Also exercise the ordinary return.
 - **Loop exits and close.** Run the shared `ownership/control/early-ends` and `ownership/control/jump-transfers` cases. Include two intervening loops, moves before a break or continue, a field, a refill, a failing call, suspension in a task or generator and a direct exit. Check that the direct exit still uses a local. In `test/cases/concurrency/waiting/pending-ends.json` end a pending task at a catch or finalizer, then check every release and the last error. The memory check covers the same calls.
 - **Closure environments.** Run the shared cases for a completed task, a real wait, repeated waits, handover to an awaited call, an object field and both kinds of generator. Include automatic text in a loop, a straight line and a branch with the call outside it. Compare the optimized result with the result of the memory check. Check that a transferred descriptor retains the captured block through its last call.
-- **Four forms of a generic function.** `cases.test.mjs` takes the first eight seeds, including the refusal at seven and the closure release at eight. `TSONIC_FULL=1` takes all 37 seeds. Each accepted program runs at both optimization levels with the same comparisons as the corpus. Repeat the forms that release a running task with the original task in the hook and the same trace comparison.
+- **Four forms of a generic function.** `cases/cases.test.mjs` takes the first eight seeds, including the refusal at seven and the closure release at eight. `TSONIC_FULL=1` takes all 37 seeds. Each accepted program runs at both optimization levels with the same comparisons as the corpus. Repeat the forms that release a running task with the original task in the hook and the same trace comparison.
 - **Construction of an error.** Check the out-of-line call with a literal and a computed message. Run the generated program and compare the message and original place. Inspect optimized loops on successful input for writes of the failure fields. Compare all cost pairs with their handwritten controls.
 - **Shared release.** Inspect the entry for an optional shared snapshot of a list of shared owners. Absence ends immediately. A nonfinal release creates no traversal. The last owner starts at the payload and retains the block through failure. Exercise both kinds of count and weak promotion. In `test/runtime/shared.mojo` synchronize two threads holding the last two owners repeatedly. Require exactly one payload release per round under the thread checker.
 - **Nested releases and chains.** The ordinary run takes the first twelve nested release seeds, the first two tree seeds and both orders of the direct chain and the outside-first order for shared values, mutexes, interfaces and closures. The release run with `TSONIC_FULL=1` takes all 80 nested programs, 24 tree seeds and 18 chains. Both runs use the full depth of each chain. Run each set twice with the same seeds and expected results. The shared form releases a sequence after the boundary operation `started` takes one item. The Mojo form releases a task waiting for the next turn.
@@ -121,7 +121,7 @@ The self-build test also builds the JavaScript target with this host. The execut
 
 | Programs | Built with |
 | --- | --- |
-| shared applications and local programs in `programs.test.mjs`, and `holders` and `transfer` in `lifetimes.test.mjs` | `-O0` and `-O3`, with native arithmetic. Check each result against its expectation and count live blocks at `-O3`. |
+| shared applications and local programs in `programs/programs.test.mjs`, and `holders` and `transfer` in `programs/lifetimes.test.mjs` | `-O0` and `-O3`, with native arithmetic. Check each result against its expectation and count live blocks at `-O3`. |
 | all of these except `primes`, `nulls`, `early` and `fault` | also the [host memory check](#memory-checks) |
 | `tasks`, `loops`, `holders` and `transfer` | also `-O1 --sanitize thread` |
 

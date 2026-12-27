@@ -437,7 +437,7 @@ Include a specialized waiter with a different target frame, ready and delayed fa
 
 | Proof | Group |
 | --- | --- |
-| frame, wait and resumption through nested loops and a branch | generated frame fields and resumption points in `test/cases.test.mjs`, with behaviour in the shared cases |
+| frame, wait and resumption through nested loops and a branch | generated frame fields and resumption points in `test/cases/cases.test.mjs`, with behaviour in the shared cases |
 | results, errors, order and closing of tasks, generators and async generators | cases: `concurrency`, `loops`, `failure` of the shared compiler |
 | 1,000,000 awaits of ended tasks without a growing stack; 1,000 tasks inside each other; a result from a library, an error from it, and a sender that goes away | programs: `tasks` |
 | unused sequences, waiting tasks, breaks after a yield and untaken task results. Inner and outer cleanups can fail. | programs: `closing` |
