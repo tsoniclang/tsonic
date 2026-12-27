@@ -1,3 +1,4 @@
+import { Shorten } from "../../core/bodies/ways.js";
 import { Id } from "../../base/identity/id.js";
 import type { BuiltInTarget, Call } from "../../core/operations/call.js";
 import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize } from "../../types/builtins/operations.js";
@@ -11,7 +12,7 @@ import { type Fault, faultBounds, faultOrder } from "../../types/domains/operato
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
-import { Discarding, Draining, Shrinking } from "../state/activity.js";
+import { Discarding, Shrinking } from "../state/activity.js";
 import { isUnion, zeroOf } from "../state/constants.js";
 import { copyAt, elementAt, give, owned, put, Spot, take, takeFlat, takeLoan, inputOf, resultOf } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
@@ -178,7 +179,7 @@ export class ListCall {
 
     // The elements from `left` on are released, the last one first.
     private shrink(machine: mut<Machine>, list: ObjectId, left: uint32): void {
-        machine.push(new Draining(null, new Shrinking(this.id, list, this.element, left), null));
+        machine.depart(this.code, new Shorten(this.id), new Shrinking(this.id, list, this.element, left), null);
     }
 
     // False if the operation goes on with releases.

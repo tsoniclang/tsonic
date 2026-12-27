@@ -1,3 +1,4 @@
+import { validateProgram } from "./validation.js";
 import { checkedAttributes } from "./attributes.js";
 import { checkDevices } from "./device.js";
 import { Id } from "../../base/identity/id.js";
@@ -9,7 +10,7 @@ import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Counterparts } from "../../signatures/relations/counterpart.js";
 import { compareForms } from "../../signatures/relations/form.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
@@ -198,5 +199,6 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     if (kernels === null) return null;
     program.kernels = move(kernels);
     if (!checkDevices(program, bindings, reports)) return null;
+    if (!validateProgram(program)) throw new Error("Invalid checked program");
     return move(program);
 }

@@ -12,10 +12,10 @@ import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../../pl
 import { SourceText, unitWidth, width8 } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../../types/domains/domains.js";
-import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
+import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
-    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim, builtUnits,
-    builtUpper, builtWidth } from "../../types/builtins/operations.js";
+    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
+    builtUpper } from "../../types/builtins/operations.js";
 import { type Fault, faultForeign, faultOrder, faultSeparator } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar, truth } from "../../types/domains/value.js";
@@ -383,7 +383,6 @@ export class TextCall {
         const operation = this.target.operation;
         const size = unitLength(text);
         if (operation.same(builtIsEmpty)) return this.give(machine, source, truth(size === 0));
-        if (operation.same(builtUnits)) return this.count(machine, source, size);
         if (operation.same(builtStart)) return this.at(machine, source, text, 0);
         if (operation.same(builtEnd)) return this.at(machine, source, text, size);
         if (operation.same(builtSlice)) return this.slice(machine, source, account, text);
@@ -397,13 +396,6 @@ export class TextCall {
             return this.count(machine, source, outside.offset);
         }
         const number = this.number(machine, source, 1);
-        if (operation.same(builtCodeAt)) {
-            // A lowered text loop tests the end before this read and advances by the width of each character.
-            const scalar = scalarAt(text, number);
-            if (scalar === null) throw new Error("No character begins here");
-            return this.count(machine, source, scalar);
-        }
-        // Of the single-position operations only codeAt and at16 take an integer.
         if (!operation.same(builtAt16)) throw new Error("Unknown operation of a text");
         const inside = toInside(text, number);
         return account.takeRead(inside.read) ? this.at(machine, source, text, inside.offset) : null;
@@ -413,10 +405,6 @@ export class TextCall {
         const operation = this.target.operation;
         if (operation.same(builtJoin)) return this.together(machine, source, account);
         if (operation.same(builtFromBytes)) return this.fromBytes(machine, source, account);
-        if (operation.same(builtWidth)) {
-            const scalar = this.number(machine, source, 0);
-            return this.count(machine, source, unitWidth(scalar));
-        }
         if (operation.same(builtFromCode)) {
             const scalar = this.number(machine, source, 0);
             if (!character(scalar)) return this.give(machine, source, null);

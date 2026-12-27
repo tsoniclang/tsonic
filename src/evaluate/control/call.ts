@@ -1,3 +1,4 @@
+import { EnterBody } from "../../core/bodies/ways.js";
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { type BuiltIn, builtError, builtErrorText } from "../../types/builtins/operations.js";
@@ -87,6 +88,7 @@ function begin(machine: mut<Machine>, source: Source, id: CodeId, slots: ObjectI
     machine.enter(source, id, slots, environment);
     const root = codeOf(source, id).body.root;
     machine.open(rootScope(), root);
+    machine.depart(codeOf(source, id), new EnterBody(), null, null);
 }
 
 export function request(machine: mut<Machine>, source: Source, account: mut<Account>): void {

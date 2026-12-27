@@ -1,9 +1,11 @@
+import { Edge, wayEnded } from "../../core/bodies/edge.js";
+import { Replace } from "../../core/bodies/ways.js";
 import { CaptureSlot } from "../../core/storage/slot.js";
 import type { Id } from "../../base/identity/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
-import { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
+import { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield, Produce } from "../../core/operations/control.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
@@ -16,11 +18,11 @@ import { familyList, familyMap, familyText } from "../../types/builtins/operatio
 import { hasEntries } from "../../types/domains/domains.js";
 import { type Fault, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
-import { Captures, Discarding, Draining, Elements, Replacing, Steps } from "../state/activity.js";
+import { Captures, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
 import { build, outside } from "../operations/build.js";
 import { call, neededByCall, request } from "./call.js";
 import { compute } from "../operations/compute.js";
-import { control, ended, fail, through } from "./control.js";
+import { control, deliver, fail } from "./control.js";
 import { codeOf } from "../state/frame.js";
 import { ListCall } from "../operations/lists.js";
 import { TextCall } from "../operations/texts.js";
@@ -29,9 +31,9 @@ import type { Machine } from "../state/machine.js";
 import { MapCall } from "../operations/maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "../state/outcome.js";
 import { capture, discard, element, release } from "./release.js";
-import { divide } from "../operations/parts.js";
+import { advance, divide } from "../operations/parts.js";
 import type { Source } from "../state/source.js";
-import { replace, store, transfer } from "../operations/transfer.js";
+import { hold, replace, transfer } from "../operations/transfer.js";
 
 // Only the operand of a request can stand behind a test that did not run. Everywhere else such a value is an error of the compiler.
 function behindTest(machine: Machine, source: Source): boolean { return machine.depth() === 1 && source.operand(); }
@@ -82,13 +84,8 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
 
 function write(machine: mut<Machine>, source: Source, account: mut<Account>, id: OperationId, operation: Write): void {
     const code = codeOf(source, machine.frame().code);
-    const previous = code.facts.operations.at(id).previous;
-    if (previous !== null) {
-        machine.push(new Draining(previous, new Replacing(id, operation), null));
-        return;
-    }
-    store(machine, source, account, code, operation);
-    machine.advance(source);
+    const held = hold(machine, source, account, code, operation);
+    if (held !== null) machine.depart(code, new Replace(id), held, null);
 }
 
 // Operations that are complete at once, or fail.
@@ -148,7 +145,11 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         || is<Leave>(operation)) {
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
-    else if (is<Start | Background>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
+    else if (is<Advance>(operation)) {
+        if (is<Produce>(operation.item)) return new Prohibited(machine.keepTrail(source), false, null);
+        if (advance(machine, source, account, code, operation)) machine.advance(source);
+        else if (account.shortage() === null) machine.depart(code, new Edge(id, wayEnded), null, null);
+    } else if (is<Start | Background>(operation) || is<Await>(operation) || is<Yield>(operation)) {
         return new Prohibited(machine.keepTrail(source), false, null);
     } else {
         const fault = simple(machine, source, account, code, operation);
@@ -161,25 +162,27 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
 
 // One operation, one release or one end. Null if there is more to do.
 function step(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome | null {
-    const departure = machine.departure;
-    if (departure !== null) return through(machine, source, account, departure);
     const activity = machine.top();
     if (is<Steps>(activity)) {
         const id = activity.cursor.current(codeOf(source, machine.frame().code).body);
-        if (id !== null) return operate(machine, source, account, id);
-        machine.pop();
-        return null;
+        if (id === null) throw new Error("Unrouted end of block");
+        return operate(machine, source, account, id);
     }
     if (is<Draining>(activity)) {
-        const list = activity.list;
-        if (list === null) ended(machine, source, account);
-        else release(machine, source, account, activity, list);
+        if (activity.action !== null) {
+            release(machine, source, account, activity, activity.action);
+            return null;
+        }
+        machine.pop();
+        const top = machine.top();
+        if (!is<Selected>(top)) return deliver(machine, source, account, activity.departure);
+        machine.replace(new Draining(activity.departure, top.then, 0, activity.detached, null));
         return null;
     }
     if (is<Discarding>(activity)) return discard(machine, source, account, activity);
     if (is<Elements>(activity)) element(machine, account, activity);
     else if (is<Captures>(activity)) capture(machine, source, account, activity);
-    else ended(machine, source, account);
+    else throw new Error("Unfinished evaluation activity");
     return null;
 }
 

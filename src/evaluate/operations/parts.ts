@@ -1,3 +1,6 @@
+import { Advance, Element, Entry, Produce } from "../../core/operations/control.js";
+import { scalarAt as characterAt, unitLength } from "../../platform/strings.js";
+import { unitWidth } from "../../platform/text.js";
 import { Id } from "../../base/identity/id.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { type NamedElement, type Parts, partsOf, Unpack, type UnpackList } from "../../core/operations/parts.js";
@@ -14,11 +17,11 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
 import { isUnion, zeroOf } from "../state/constants.js";
-import { countAt, location } from "./lists.js";
-import { give, scalarAt, takeSlot } from "../state/location.js";
+import { countAt, location, objectAt } from "./lists.js";
+import { give, present, scalarAt, slotCell, Spot, takeSlot } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { Cell, type ObjectId, ObjectMark, plainCell, SlicePlace } from "../state/value.js";
+import { Cell, EntryValue, TextValue, type ObjectId, ObjectMark, plainCell, SlicePlace } from "../state/value.js";
 
 function unpack(machine: mut<Machine>, code: Verified, object: ObjectId, operation: Unpack): void {
     if (machine.memory.count(object) !== operation.parts.count) throw new Error("A value is taken apart with other fields");
@@ -139,4 +142,43 @@ export function divide(machine: mut<Machine>, source: Source, account: mut<Accou
     const elements = new Elements(code.body.rows, operation, object);
     elements.divide(machine, source, account, element);
     return null;
+}
+
+// A cursor belongs to the loop activation, never to a temporary of a single round.
+export function advance(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, request: Advance): boolean {
+    const item = request.item;
+    if (is<Produce>(item)) throw new Error("Sequence during evaluation");
+    const receiver = slotCell(machine, code, request.source);
+    const place = location(receiver);
+    const position = machine.traversal(false);
+    if (is<Entry>(item)) {
+        const map = objectAt(machine, place);
+        const count = machine.memory.count(map);
+        let at = position;
+        while (at < count && machine.memory.gap(map, at)) {
+            if (!account.takeSteps(1)) return false;
+            machine.traversal(true);
+            at += 1;
+        }
+        if (at >= count) return false;
+        machine.traversal(true);
+        give(machine, item.at, plainCell(new EntryValue(at)));
+    } else if (is<Element>(item)) {
+        if (position >= countAt(machine, source, place)) return false;
+        machine.traversal(true);
+        give(machine, item.at, plainCell(Scalar.number(domainUInt32, new NumericBits(0, position))));
+    } else {
+        const type = code.body.rows.slots.at(request.source).type;
+        const cell = present(machine, source, new Spot(place, receiver.arm), type);
+        if (cell === null || !is<TextValue>(cell.value)) throw new Error("Expected text");
+        const text = cell.value.text;
+        if (position >= unitLength(text)) return false;
+        const scalar = characterAt(text, position);
+        if (scalar === null) throw new Error("Missing scalar");
+        const width = unitWidth(scalar);
+        if (!account.takeRead(width)) return false;
+        for (let i: uint32 = 0; i < width; i += 1) machine.traversal(true);
+        give(machine, item.value, plainCell(Scalar.number(domainUInt32, new NumericBits(0, scalar))));
+    }
+    return true;
 }

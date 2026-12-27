@@ -1,3 +1,4 @@
+import { Held } from "../state/activity.js";
 import { Id } from "../../base/identity/id.js";
 import { FieldStep, type Place, type PlaceId, type Step, stepType } from "../../core/storage/place.js";
 import type { Call } from "../../core/operations/call.js";
@@ -77,16 +78,16 @@ function contentAt(source: Source, code: Verified, place: Place): PassingMode {
     return source.field(fields, step.position).content;
 }
 
-// Stores the value of a `Write`. What was there before is released already.
-export function store(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    write: Write): void {
+// Hold both operands before the replacement route begins.
+export function hold(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    write: Write): Held | null {
     const place = code.body.rows.places.at(write.place);
+    const target = owned(resolve(machine, source, code, write.place));
     const lent = is<Id<Slot>>(write.value) ? null : lentConstant(write.value, contentAt(source, code, place));
     const cell = lent ?? take(machine, source, account, code, write.value);
-    if (cell === null) return;
-    const target = owned(resolve(machine, source, code, write.place));
+    if (cell === null) return null;
     const next = fitting(source, place.type, machine.memory.read(target.object, target.position), cell);
-    put(machine, account, target, next);
+    return new Held(target, next, null);
 }
 
 // The new cell of a place of this type. If it is the payload of a union, the arm stays.

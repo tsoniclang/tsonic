@@ -1,3 +1,4 @@
+import { Shorten } from "../../core/bodies/ways.js";
 import type { BuiltInTarget, Call } from "../../core/operations/call.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -5,12 +6,12 @@ import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { insideAt } from "../../types/domains/domains.js";
-import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude, builtMap,
+import { type BuiltIn, builtClear, builtCount, builtExclude, builtFound, builtGet, builtInclude, builtMap,
     builtPut, builtReplace, builtReserve, builtSet, builtTake } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
-import { Discarding, Draining, Installing, Shrinking } from "../state/activity.js";
+import { Installing, Shrinking } from "../state/activity.js";
 import { isUnion, zeroOf } from "../state/constants.js";
 import { location, objectAt } from "./lists.js";
 import { copyAt, give, Spot, take, takeFlat, takeLoan, inputOf, resultOf } from "../state/location.js";
@@ -95,8 +96,8 @@ export class MapCall {
             machine.memory.write(map, at, value);
             return true;
         }
-        machine.push(new Draining(null, new Installing(this.id, place, value), null));
-        machine.push(new Discarding(place, source.types().argument(this.type, 1), 0));
+        const old = source.types().argument(this.type, 1);
+        machine.depart(this.code, new Shorten(this.id), new Installing(this.id, place, value, old), null);
         return false;
     }
 
@@ -134,22 +135,11 @@ export class MapCall {
             if (key !== null) machine.memory.entries.remove(map, key);
         }
         const inside = source.types().argument(this.type, at);
-        machine.push(new Draining(null, new Shrinking(this.id, map, inside, 0), null));
-    }
-
-    // The first entry from this position on.
-    private walk(machine: mut<Machine>, account: mut<Account>, map: ObjectId, from: uint32): void {
-        const count = machine.memory.count(map);
-        let position = from;
-        while (position < count && machine.memory.gap(map, position)) {
-            if (!account.takeSteps(1)) return;
-            position += 1;
-        }
-        this.result(machine, new EntryValue(position < count ? position : null));
+        machine.depart(this.code, new Shorten(this.id), new Shrinking(this.id, map, inside, 0), null);
     }
 
     private entry(machine: mut<Machine>, source: Source, input: uint32): uint32 | null {
-        // Lowering passes the entry of the same iteration to found and following.
+        // A lookup supplies the entry inspected by found.
         const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, input));
         if (!is<EntryValue>(value)) throw new Error("Expected an entry");
         return value.position;
@@ -178,13 +168,7 @@ export class MapCall {
         else if (operation.same(builtPut) || operation.same(builtReplace)) return this.put(machine, source, account, map);
         else if (operation.same(builtTake) || operation.same(builtExclude)) this.take(machine, source, map);
         else if (operation.same(builtInclude)) this.include(machine, source, account, map);
-        else if (operation.same(builtFirst)) this.walk(machine, account, map, 0);
-        else if (operation.same(builtFollowing)) {
-            const entry = this.entry(machine, source, 1);
-            // The loop runs following only on the arm where found was true.
-            if (entry === null) throw new Error("Expected an entry");
-            this.walk(machine, account, map, entry + 1);
-        } else if (operation.same(builtClear)) {
+        else if (operation.same(builtClear)) {
             this.clear(machine, source, account, map);
             return false;
         } else {
