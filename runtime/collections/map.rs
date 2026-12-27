@@ -22,6 +22,7 @@ impl Hasher for Words {
     #[inline]
     fn finish(&self) -> u64 { self.0 }
 
+    #[inline]
     fn write(&mut self, bytes: &[u8]) {
         let mut chunks = bytes.chunks_exact(8);
         for chunk in &mut chunks {
@@ -35,6 +36,7 @@ impl Hasher for Words {
     }
 }
 
+#[inline]
 fn hash<K: Hash>(key: &K) -> usize {
     let mut state = Words(*SEED);
     key.hash(&mut state);
@@ -67,6 +69,7 @@ impl<K, V> Map<K, V> {
         self.entries[index as usize].as_ref().unwrap()
     }
 
+    #[inline]
     fn probe(&self, code: usize, key: &K) -> usize where K: Eq {
         let mask = self.slots.len() - 1;
         let mut at = code & mask;
@@ -76,6 +79,24 @@ impl<K, V> Map<K, V> {
             at = (at + 1) & mask;
         }
         at
+    }
+
+    // Most changes replace an existing value. Only a miss can require
+    // space for another entry. Reuse the first probe unless the table moves.
+    #[inline]
+    fn change(&mut self, code: usize, key: &K) -> usize where K: Eq {
+        let live = self.live as usize;
+        if self.entries.len() - live > live { self.prepare(live); }
+        let capacity = self.slots.len();
+        if capacity != 0 {
+            let at = self.probe(code, key);
+            if found(self.slots[at]) ||
+                (live < capacity - capacity / 4 && self.entries.len() < NONE as usize) {
+                return at;
+            }
+        }
+        self.prepare(live.saturating_add(1).min(NONE as usize));
+        self.probe(code, key)
     }
 
     fn rebuild(&mut self, capacity: usize) {
@@ -203,11 +224,10 @@ pub fn replace<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) -> Option
 
 // A release returns its error as data. Finish the replacement before the
 // caller can observe the error, retaining the old key and its order.
+#[inline]
 fn install<K: Eq + Hash, V, R>(map: &mut Map<K, V>, key: K, value: V, displaced: impl FnOnce(V) -> R) -> Option<R> {
     let code = hash(&key);
-    let total = map.live as usize;
-    map.prepare(total.saturating_add(1).min(NONE as usize));
-    let at = map.probe(code, &key);
+    let at = map.change(code, &key);
     let index = map.slots[at];
     if found(index) {
         drop(key);
@@ -234,24 +254,14 @@ pub fn update_copy<K: Eq + Hash + Clone, V: Copy>(
     map: &mut Map<K, V>, key: &K, update: impl FnOnce(Option<V>) -> V,
 ) {
     let code = hash(key);
-    let capacity = map.slots.len();
-    let mut at = 0;
-    if capacity != 0 {
-        at = map.probe(code, key);
-        let index = map.slots[at];
-        if found(index) {
-            let entry = map.entries[index as usize].as_mut().unwrap();
-            entry.value = update(Some(entry.value));
-            return;
-        }
+    let at = map.change(code, key);
+    let index = map.slots[at];
+    if found(index) {
+        let entry = map.entries[index as usize].as_mut().unwrap();
+        entry.value = update(Some(entry.value));
+        return;
     }
     let value = update(None);
-    let previous = map.entries.len();
-    map.prepare(map.live as usize + 1);
-    // Growth or compaction can change the vacant slot.
-    if capacity != map.slots.len() || previous != map.entries.len() {
-        at = map.probe(code, key);
-    }
     insert_at(map, at, code, key.clone(), value);
 }
 
@@ -262,7 +272,8 @@ pub fn put<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) {
 
 pub fn take<K: Eq + Hash, V>(map: &mut Map<K, V>, key: impl Borrow<K>) -> Option<V> {
     if map.live == 0 { return None; }
-    map.prepare(map.live as usize);
+    let live = map.live as usize;
+    if map.entries.len() - live > live { map.prepare(live); }
     let key = key.borrow();
     let at = map.probe(hash(key), key);
     let index = map.slots[at];
@@ -289,6 +300,19 @@ mod tests {
 
     impl Hash for Collision {
         fn hash<H: Hasher>(&self, state: &mut H) { state.write_u8(0); }
+    }
+
+    #[test]
+    fn replacement_at_the_load_limit_keeps_the_existing_table() {
+        let mut map = new();
+        for i in 0..6 { put(&mut map, Collision(i), i); }
+        let before = map.slots.len();
+        put(&mut map, Collision(3), 9);
+        assert_eq!(map.slots.len(), before);
+        assert_eq!(get(&map, Collision(3)), Some(9));
+        put(&mut map, Collision(6), 7);
+        assert!(map.slots.len() > before);
+        assert_eq!(get(&map, Collision(6)), Some(7));
     }
 
     #[test]
