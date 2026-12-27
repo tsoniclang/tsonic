@@ -122,6 +122,10 @@ Check every affected read at its selected time, including earlier operands. Pres
 
 Prove unchanged observation, support and compatible simultaneous uses through the full call or the last observation specified by until, including effects on failure. Never extend a borrow through retention, a changed place or an invalidated path. If any proof is absent keep the value. Preserve every physical end of an acquired claim. Neither permission implies the other.
 
+For an input, distinguish the right used to read from a loan carried by the copy. The placement query must recognize a field read covered by the incoming right, even on a receiver lent for change, when the checks above hold. Reading a sibling leaves that right intact. Following a borrowed field also requires read support for the referent. If the read would depend on extending a local reborrow, keep the copy.
+
+For an element protected by the incoming read right, prove stability using the saved index and its checked container. Keep the index evaluation and the bounds check in their original order. In `read(xs[index(j)], shift(j))` changing j after saving the index does not prevent using the original element. If a later operand can resize xs or replace the element, keep the copy.
+
 **Unused results.** `spares(operation)` permits omission of a silent, infallible Test, Not or read Borrow only if no operation, action or frame needs it except other omitted operations. Preserve ids, operand evaluation, bounds checks, calls and ends.
 
 ### Order, selection and support
