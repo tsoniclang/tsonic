@@ -545,8 +545,8 @@ collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.
 Under `types` list each generated public type transitively with kind, parts,
-origin, other `aliases` as {module,name}, qualified CLR `type` and `collided`.
-Omit private types. For Weight also exported as Mass, list Mass on the one Weight definition.
+origin, other `aliases` as {module,name}, qualified CLR `type` and `collided`. Omit private types. For Weight also exported as Mass, list Mass on the one Weight definition.
+Use Encoded_Cell and Encoded_Receive inside handles, so Cell keeps its name. Qualify a handle named Dispose under §6 to preserve the public Dispose method.
 
 ### Reference ownership
 
