@@ -354,12 +354,13 @@ By steps a node takes 19 to 20 ns, and by nested `Drop` 30 ns (R5).
 
 Rust releases a live local at scope exit. Struct fields drop in declaration order, locals in reverse declaration order. Neither rule establishes the required source order. Partial moves and native destruction are safe only for the initialized, unconsumed parts. Use native ends for automatic, unobserved pieces when the source interval and order allow them. For `let a=open(); let b=open(); a=open()` explicitly end old a at replacement, then b before new a on exit. An async frame may be destroyed only after the active route has consumed all observable duties.
 
-For an infallible planned release the emitter calls
-`tsonic_runtime::Release::release(owner)`. Generated structs implement
-the trait in cleanup order and enums select the active payload.
-`Option`, fixed arrays, lists and maps implement it once in the runtime.
-A collection mutation uses this implementation when the checked
-action requires it. Native destruction never invokes this trait implicitly. For failure use section 8.
+The type selects the trait. Use Release for an infallible type and
+TryRelease for a fallible one. The projected action selects the exit.
+For a known empty optional callback, check success of TryRelease
+without adding a failure edge. Otherwise use the supplied FailedEnd.
+For a detached range the helper completes EndRemaining and returns its
+last error. Match that result at Shorten before entering Completed.
+Native destruction never invokes either trait implicitly.
 
 ## 11. Tests
 
