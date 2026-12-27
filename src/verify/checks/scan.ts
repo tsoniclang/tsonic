@@ -33,6 +33,7 @@ import type { Rule } from "../effects/rule.js";
 import type { State } from "../state/state.js";
 import type { Subject } from "../state/subjects.js";
 import { Suppliers } from "../effects/suppliers.js";
+import { waits } from "../releases/suspension.js";
 import type { Departing } from "../effects/waiting.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -113,15 +114,6 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     }
 }
 
-// Only a suspension can make a close edge. Escapes can need its entire
-// predecessor chain, including the sites visited before the first pause.
-function canClose(body: Body): boolean {
-    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
-        if (suspends(body.rows.operations.at(new Id<OperationRow>(i)).operation)) return true;
-    }
-    return false;
-}
-
 // The errors that leave the body, with the effects of the course. Every edge counts: that of an operation, and that of a release.
 // So a handler that only a release leads to is walked like any other one. Null if the work is refused.
 export function scan(course: Course, reports: mut<Reports>): Escaped | null {
@@ -129,12 +121,14 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
     const conditions = conditionsOf(course, fillers, reports);
     if (conditions === null) return null;
     const suppliers = new Suppliers(course.body.rows, fillers);
+    // Escape tracing needs the predecessor chain only if a suspension can close.
+    const predecessors = waits(course.body);
     const changes = uncertain(course, changing(course.body, course.evidence));
     if (changes || uncertain(course, owning(course.body))) {
         let fallible = new Fallible(course, suppliers);
         if (changes || fallible.any) {
             let rule = new Ownership(course, fallible, conditions, fillers);
-            let walk = new Forward<Subject, State>(course.body, conditions, canClose(course.body));
+            let walk = new Forward<Subject, State>(course.body, conditions, predecessors);
             rule.begin(walk.facts);
             if (!walk.run(course, rule, reports)) return null;
             const points = move(walk).takePoints();
@@ -142,7 +136,7 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
         }
     }
     let calls = new Calls(course);
-    let walk = new Forward<Slot, NoFact>(course.body, conditions, canClose(course.body));
+    let walk = new Forward<Slot, NoFact>(course.body, conditions, predecessors);
     if (!walk.run(course, calls, reports)) return null;
     const points = move(walk).takePoints();
     return calls.escapes.finish(points);
