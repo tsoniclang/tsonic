@@ -216,3 +216,9 @@ test("reader and output utilities belong to the target command alone", () => {
     assert.throws(() => command('import { other } from "@mojo/bytes";'), /bytes.other/);
     assert.throws(() => command('import { programModules } from "@index";'), /index.programModules/);
 });
+
+test("part 24 exposes the checked origin of each entry for reading only", () => {
+    const imports = 'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';
+    check(imports + 'function read(p: Program, e: Entry) {return [p.site(e.origin), p.site(p.entry(0).origin)];}');
+    assert.throws(() => check(imports + 'function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}'), /write/);
+});

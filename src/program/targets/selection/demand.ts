@@ -349,13 +349,13 @@ class Discovery {
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
             selected.insert(entry.root.position, 0, 0);
-            const origin = context.program.instance(entry.instance).origin;
+            const origin = entry.origin;
             const at = new UseSite(origin, entry.root, new Source(origin, i), null, null);
             this.instance(context, entry.instance, at);
         }
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            const origin = context.program.instance(entry.instance).origin;
+            const origin = entry.origin;
             const at = new UseSite(origin, entry.root, new Source(origin, i), null, null);
             const signature = context.program.instance(entry.instance).signature;
             this.signature(context, signature, at);

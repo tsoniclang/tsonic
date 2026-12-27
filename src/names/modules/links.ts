@@ -107,6 +107,7 @@ class Group {
     }
 
     site(): NodeId | null { return this.typeSite ?? this.valueSite; }
+    valueOrigin(): NodeId | null { return this.star ?? this.valueSite; }
 
     waiting(): boolean { return is<Waiting>(this.state); }
     resolving(): boolean { return is<Active>(this.state); }
@@ -545,6 +546,12 @@ export class Links {
         if (position !== null) return rowAt(this.groups, position).site();
         const definition = heads.definition(syntax, name);
         return definition === null ? null : definitionName(syntax, definition);
+    }
+
+    // Keep the exporting module's own spelling. Direct overloads each use their declaration.
+    exportValueSite(name: NameId): NodeId | null {
+        const position = this.group(name, true);
+        return position === null ? null : rowAt(this.groups, position).valueOrigin();
     }
 
     importedType(name: NameId): NodeId | null {

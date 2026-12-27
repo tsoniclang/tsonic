@@ -170,6 +170,17 @@ export function reachOf(program: Program, entry: uint32): Selection {
     return selected(program, choices);
 }
 
+export function selectedOrigin(program: Program, index: uint32): uint32 {
+    const main = program.main;
+    const selection = main === null ? reachOf(program, index) : selected(program, createList<Choice>());
+    const entry = rowAt(selection.entries, 0);
+    const site = program.site(entry.origin);
+    if (!entry.root.same(site.module)) throw new Error("The export belongs to the selecting root");
+    if (!rowAt(selection.demand, 0).origin.node.same(entry.origin.node)) throw new Error("Wrong first use");
+    if (main !== null && !program.instance(main).origin.node.same(entry.origin.node)) throw new Error("Wrong main");
+    return site.start;
+}
+
 export function reachBoth(program: Program, first: uint32, second: uint32): Selection {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(first)));

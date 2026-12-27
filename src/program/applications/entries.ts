@@ -192,14 +192,17 @@ export function library(bindings: Bindings, headers: mut<Headers>, roots: Roots,
         const count = file.parsed.rows.words.count();
         if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return null;
         for (let j: uint32 = 0; j < count; j += 1) {
-            const value = bindings.exportedValue(new Id<string>(file.nameBase + j));
+            const name = new Id<string>(file.nameBase + j);
+            const value = bindings.exportedValue(name);
             if (!is<Family>(value)) continue;
+            const site = bindings.exportValueSite(name);
             for (let k: uint32 = 0; k < value.count(); k += 1) {
                 const declaration = bindings.overload(value, k);
                 if (!offered(bindings, headers, declaration)) continue;
                 const instance = demand.reserve(new InstanceKey(declaration, null, noArguments, null), reports);
                 if (instance === null) return null;
-                entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));
+                const origin = new Origin(site ?? bindings.nameNode(declaration), roleWritten);
+                entries.add(new Entry(root, file.parsed.rows.words.key(j), instance, origin));
             }
         }
     }

@@ -95,7 +95,7 @@ export function select(program: Program, choices: List<Choice>): Selection | Sel
     if (main !== null) {
         if (rowCount(choices) !== 0) return new SelectionIssue(null, "ApplicationChoices");
         const instance = program.instance(main);
-        appendRow(entries, new Entry(instance.module, instance.name, main));
+        appendRow(entries, new Entry(instance.module, instance.name, main, instance.origin));
     } else {
         if (rowCount(choices) === 0) return new SelectionIssue(null, "NoLibraryEntry");
         for (let i: uint32 = 0; i < rowCount(choices); i += 1) {

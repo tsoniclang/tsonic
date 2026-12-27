@@ -282,6 +282,7 @@ export class Bindings {
     importedType(name: NameId): NodeId | null { return this.symbols.importedType(name); }
 
     exportSite(name: NameId): NodeId | null { return this.symbols.exportSite(this.tree, this.declared.heads, name); }
+    exportValueSite(name: NameId): NodeId | null { return this.symbols.exportValueSite(name); }
 
     count(): uint32 { return this.declared.rows.count(); }
 

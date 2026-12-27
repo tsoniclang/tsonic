@@ -7,8 +7,8 @@ import { endTests } from "./ends.mjs";
 let api;
 before(async () => { api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
-function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000) {
-    const project = api.createProject(false);
+function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000, application = false) {
+    const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, instances);
     api.limitEvaluation(project, 10000, 128, 100000);
@@ -551,4 +551,17 @@ export function run(): void { nest<int32>(1); nest<boolean>(true); }
         assert.deepEqual([outer.owner, inner.owner], [owner, owner]);
         assert.deepEqual([outer.type, inner.type], [name, name]);
     }
+});
+
+test("entry and first demand point to the exporting value in each root", () => {
+    const direct = "\nexport function open(): int32 { return 1; }";
+    const alias = 'export type acquire = int32;\nexport { open as acquire } from "./lib.js";';
+    const star = '\n\nexport * from "./lib.js";';
+    for (const [source, start] of [[alias, alias.lastIndexOf("acquire")], [star, star.indexOf("export")]]) {
+        const program = compile({ "entry.ts": source, "lib.ts": direct });
+        assert.equal(api.selectedOrigin(program, 0), start);
+    }
+    assert.equal(api.selectedOrigin(compile({ "entry.ts": direct }), 0), direct.indexOf("open"));
+    const main = "\nexport function main(): void {}";
+    api.selectedOrigin(compile({ "entry.ts": main }, ["entry.ts"], {}, {}, 1000, true), 0);
 });

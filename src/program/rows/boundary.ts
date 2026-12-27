@@ -85,11 +85,13 @@ export class Entry implements ImplicitlyCopyable {
     readonly root: ModuleId;
     readonly name: string;
     readonly instance: InstanceId;
+    readonly origin: Origin;
 
-    constructor(root: ModuleId, name: string, instance: InstanceId) {
+    constructor(root: ModuleId, name: string, instance: InstanceId, origin: Origin) {
         this.root = root;
         this.name = name;
         this.instance = instance;
+        this.origin = origin;
     }
 }
 
