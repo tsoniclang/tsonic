@@ -151,6 +151,8 @@ Concurrent wake tokens contain no reference to the consumed frame. Retire queue 
 
 Give a Sequence a single owned producer with a pinned body and an input gate. `numbers(3)` holds the inputs at Start. Its first request enters the statements. Closing before that request runs Start.closed on the held inputs. A completed body returns Caller(Void), which the request adapter maps to Exhausted.
 
+Use the same part 24 containment and unique maker answers as for tasks. Where the producer stays inside the caller and all holders have its type, reserve its concrete future with `pin!` and its one item cell in that caller. Resume directly. No erased poll or heap allocation is needed. An escaping, recursive or type-erased producer needs an independent pinned allocation. Both forms invoke the same Rust body, with the same Start, Yield, request and close. A break or an error still closes the producer.
+
 Hand off Yield through the one item cell in section 6. Poll again only on the next request. Keep the producer paused after handoff. On early departure use its checked release. Closing a consumed producer is inert. The consumer in [part 4](04-functions.md#9-loops-over-values) uses a synchronous match. Delegation uses the same Advance and Yield rows.
 
 ## 8. Async sequences
