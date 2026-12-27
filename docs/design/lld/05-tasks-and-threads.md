@@ -47,7 +47,7 @@ Here use_p cannot fail. The Closed branch executes the supplied work before endi
 
 ## 3. Tasks
 
-Emit one future body per Task. Its entry pins and polls on the owning loop at Call through ready waits to Pending or completion, including through closures and interfaces. Preserve early errors as results. Ordinary passes a returned task through.
+Emit one future body per Task. Its entry pins and polls on the owning loop at Call through ready waits to Pending or completion, including through closures and interfaces. Preserve early errors for a wait or background delivery. Closing a stored task discards a completed execution error. An unread success still runs its end. A failed end or pending close reaches the closer (shared part 9, immediate close). Ordinary passes a returned task through.
 
 For `await one()` use `pin!` in the caller under part 24 frame containment, with the unique maker and frame body. Reserve one pinned Option per contained direct task in an async caller. At Call install the future and poll it with the parent wake and close path. Infer the local handle for every holder of the same task type. Reuse a ready result without repolling. A public or tagged task payload has the scheduled handle type. Otherwise use a separate pinned frame and stable handle, including within a recursion group. Containment grants storage only.
 
