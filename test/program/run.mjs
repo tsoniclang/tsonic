@@ -1,12 +1,11 @@
 import { cp, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { before } from "node:test";
-import { load } from "./build.mjs";
 
 const directory = ".temp/bodies/" + process.pid;
 let number = 0;
+
 before(async () => {
-    await load();
     await mkdir(directory + "/runtime", { recursive: true });
     await cp("dist/runtime", directory + "/runtime", { recursive: true, filter: path => !path.endsWith(".ts") });
     await writeFile(directory + "/package.json", '{ "type": "module" }');

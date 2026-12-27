@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { element, field, target } from "../../program/build.mjs";
+import { load, element, field, target } from "../../program/build.mjs";
 import { add, counter, finish, reader, setter, start, value } from "../../program/closures.mjs";
 import { run } from "../../program/run.mjs";
+
+test.before(load);
 
 test("a loan of a variable is the variable", async () => {
     const { program, int32, takes, reads } = start();

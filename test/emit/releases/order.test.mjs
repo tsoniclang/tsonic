@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { field, Program, target } from "../../program/build.mjs";
+import { load, field, Program, target } from "../../program/build.mjs";
 import { random, run } from "../../program/run.mjs";
+
+test.before(load);
 
 // Random bodies whose values come from calls. Each call reports what it got and changes the object that others read.
 // The interpreter runs the operations one after the other, so a value that is written into a later expression by the

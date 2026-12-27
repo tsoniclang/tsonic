@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { field, Program, shared, target } from "../../program/build.mjs";
+import { load, field, Program, shared, target } from "../../program/build.mjs";
 import { random, run } from "../../program/run.mjs";
+
+test.before(load);
 
 test("a record type is an object with its own field names, and a copy is another object", async () => {
     const program = new Program(), { int32, text } = program;

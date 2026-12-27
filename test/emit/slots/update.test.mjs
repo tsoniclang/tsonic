@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arm, element, field, Program, target } from "../../program/build.mjs";
+import { load, arm, element, field, Program, target } from "../../program/build.mjs";
 import { run } from "../../program/run.mjs";
+
+test.before(load);
 
 function start() {
     const program = new Program(), { int32 } = program, pixel = program.record("Pixel", { red: int32, blue: int32 });

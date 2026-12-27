@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { Worker } from "node:worker_threads";
-import { Program } from "../../program/build.mjs";
+import { load, Program } from "../../program/build.mjs";
 import { run } from "../../program/run.mjs";
+
+test.before(load);
 
 // Functions that make, copy, watch, upgrade and release a `Shared` of the type.
 function handles(payload) {

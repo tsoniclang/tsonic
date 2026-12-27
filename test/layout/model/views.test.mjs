@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arm, element, field, Program, target } from "../../program/build.mjs";
+import { load, arm, element, field, Program, target } from "../../program/build.mjs";
 import { build, finish, run, start } from "../../program/modules.mjs";
+
+test.before(load);
 
 test("a test of a place without arms is answered by its type", async () => {
     const program = new Program(), { int32, text: words, truth } = program;

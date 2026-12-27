@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { element, field, target } from "../../program/build.mjs";
+import { load, element, field, target } from "../../program/build.mjs";
 import { build, finish, run, setter, start } from "../../program/modules.mjs";
+
+test.before(load);
 
 test("a loan is passed as the object, as a base with a known key, or as both", async () => {
     const { program, pixel, int32 } = start(), row = program.array(int32, 3);

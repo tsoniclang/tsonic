@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/javascript";
 import { emit } from "../../support/adapter.mjs";
-import { field, target } from "../../program/build.mjs";
+import { load, field, target } from "../../program/build.mjs";
 import { finish, run, start } from "../../program/modules.mjs";
 import { compile, exercise, text } from "../../support/project.mjs";
 
 test("an object that never changes is one constant of the module, any other is new at each use", async () => {
+    await load();
     const { program, pixel, int32 } = start();
     const other = program.record("Other", { from: pixel, count: int32 });
     const small = program.aggregate(pixel, [program.number(1), program.number(-2)]);
@@ -28,6 +29,7 @@ test("an object that never changes is one constant of the module, any other is n
 });
 
 test("constants of every kind", async () => {
+    await load();
     const { program, pixel, int32 } = start();
     const { text: words, absence, float64, truth } = program;
     const wide = program.union(int32, float64, words, absence), plain = program.union(int32, words, absence), action = program.callable([int32], int32);
@@ -53,6 +55,7 @@ test("constants of every kind", async () => {
 });
 
 test("an array that is mostly zero is written with its changes only", async () => {
+    await load();
     const { program, int32 } = start();
     const { text: words, absence, truth } = program, optional = program.union(words, absence);
     const big = program.array(int32, 100000), flags = program.array(truth, 40), names = program.array(optional, 40);
@@ -76,6 +79,7 @@ test("an array that is mostly zero is written with its changes only", async () =
 });
 
 test("a module imports functions and constants of another one", async () => {
+    await load();
     const { program, int32 } = start();
     const base = program.constant("base", int32, program.number(5)), code = program.code();
     const get = finish(code, "get", int32, code.constant(code.temporary(int32), base));
@@ -93,6 +97,7 @@ test("a module imports functions and constants of another one", async () => {
 // Calls and loans.
 
 test("a constant without parts is written in place, and a name of the module needs no second one", async () => {
+    await load();
     const { program, int32 } = start();
     const either = program.union(int32, program.text), base = program.constant("base", int32, program.number(5));
     const plain = program.code(), out = plain.output(either);
@@ -136,6 +141,7 @@ test("choices of constants survive another call and a wait", async context => {
 });
 
 test("a filled array and a callable keep their distinct arms when a constant is returned directly", async () => {
+    await load();
     const { program, int32 } = start(), call = program.callable([int32], int32);
     const plus = program.code(), input = plus.input(int32);
     const callee = finish(plus, "plus", int32, plus.compute(plus.temporary(int32), "Add", [input], 3));
@@ -163,6 +169,7 @@ test("a filled array and a callable keep their distinct arms when a constant is 
 });
 
 test("an unused loan from either of two places does not consume either input", async () => {
+    await load();
     for (const content of ["read", "change"]) {
         const { program, int32 } = start(), code = program.code();
         const left = code.input(int32), right = code.input(int32), flag = code.input(program.truth);

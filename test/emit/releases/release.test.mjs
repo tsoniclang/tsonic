@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Worker } from "node:worker_threads";
-import { arm, field, Program, target } from "../../program/build.mjs";
+import { load, arm, field, Program, target } from "../../program/build.mjs";
 import { run } from "../../program/run.mjs";
 import { compile, exercise, text } from "../../support/project.mjs";
 
@@ -41,6 +41,7 @@ function host() {
 }
 
 test("a class releases with its hook first and then its fields, also if one of them fails", async () => {
+    await load();
     const { program, int32, log, file, resource } = start();
     const both = program.record("Both", { log: [log, "change"], number: int32, file, first: resource, second: resource });
     const hook = program.code();
@@ -54,6 +55,7 @@ test("a class releases with its hook first and then its fields, also if one of t
 });
 
 test("a class that has only a hook is released by the hook", async () => {
+    await load();
     const { program, file } = start();
     drop(program, file);
     const { api, text } = await run(program), { seen, file: one } = host();
@@ -62,6 +64,7 @@ test("a class that has only a hook is released by the hook", async () => {
 });
 
 test("an array releases the last element first, also if some fail", async () => {
+    await load();
     const { program, file, resource } = start(), files = program.array(file, 3), tasks = program.array(resource, 3), nested = program.array(files, 2);
     program.cleanup(files, [["elements", file]]);
     program.cleanup(tasks, [["elements", resource]]);
@@ -76,6 +79,7 @@ test("an array releases the last element first, also if some fail", async () => 
 });
 
 test("a union releases the active arm, with and without a tag", async () => {
+    await load();
     const { program, int32, file, resource, log } = start();
     const other = program.record("Other", { log: [log, "change"], number: int32, more: int32 }), hook = program.code();
     report(hook, hook.input(other, "change"), other, log);
@@ -97,6 +101,7 @@ test("a union releases the active arm, with and without a tag", async () => {
 });
 
 test("the last owner of a shared value releases what is inside", async () => {
+    await load();
     const { program, file } = start(), shared = program.shared(file);
     program.cleanup(shared, [["payload", file]]);
     drop(program, shared);
@@ -106,6 +111,7 @@ test("the last owner of a shared value releases what is inside", async () => {
 });
 
 test("an interface value is released if its class has something to release", async () => {
+    await load();
     const { program, int32, file } = start(), seen = program.view(), pixel = program.record("Pixel", { red: int32 });
     program.cleanup(seen);
     const deliveries = [program.delivery(file, seen, []), program.delivery(pixel, seen, [])];
@@ -120,6 +126,7 @@ test("an interface value is released if its class has something to release", asy
 });
 
 test("a hook that replaces the whole object leaves the new one to the fields", async () => {
+    await load();
     for (const several of [false, true]) {
         const { program, int32, file } = start(), pair = program.record("Pair", { file, next: file }), row = program.array(pair, 2);
         const set = program.code(), it = set.input(pair, "change");
@@ -144,6 +151,7 @@ test("a hook that replaces the whole object leaves the new one to the fields", a
 });
 
 test("a guard writes its value back and lets the next one in", async () => {
+    await load();
     const { program, int32 } = start(), mutex = program.mutex(int32), guard = program.guard(int32);
     program.cleanup(guard);
     const code = program.code(), it = code.input(mutex, "read"), lock = code.local(guard);
@@ -163,6 +171,7 @@ test("a guard writes its value back and lets the next one in", async () => {
 });
 
 test("an owner that is taken out of one union and put into another one keeps its release", async () => {
+    await load();
     const { program, int32, file, log } = start();
     const other = program.record("Other", { log: [log, "change"], number: int32, more: int32 }), hook = program.code();
     report(hook, hook.input(other, "change"), other, log);
@@ -190,6 +199,7 @@ test("an owner that is taken out of one union and put into another one keeps its
 });
 
 test("two ways that acquire in a different order release in their own order", async () => {
+    await load();
     const { program, int32, file } = start(), code = program.code(), which = code.input(int32), a = code.input(file), b = code.input(file);
     const first = code.local(file), second = code.local(file), one = { place: [first], type: file }, two = { place: [second], type: file };
     let choose;
@@ -210,6 +220,7 @@ test("two ways that acquire in a different order release in their own order", as
 });
 
 test("the root scope releases like any other scope", async () => {
+    await load();
     const { program, int32, file, resource } = start();
     // An owned input and nothing else. A `return;` at the end is not written.
     const eat = program.code(), it = eat.input(file);
@@ -232,6 +243,7 @@ test("the root scope releases like any other scope", async () => {
 });
 
 test("a flag is clear again in each round of a loop", async () => {
+    await load();
     // for (n = 0; n < 4; n += 1) { let r: File; if (n == 1) r = move(given); }
     const { program, int32, truth = program.truth, file } = start();
     const code = program.code(), given = code.input(file), n = code.input(int32), it = code.local(file);
@@ -256,6 +268,7 @@ test("a flag is clear again in each round of a loop", async () => {
 });
 
 test("an owned input that is moved away on one path has a flag that starts as set", async () => {
+    await load();
     const { program, int32, file } = start(), code = program.code(), which = code.input(int32), it = code.input(file), out = code.local(file);
     let moved;
     code.choose([code.compare(code.temporary(program.truth), "equal", [which], 1)], () => {
@@ -270,6 +283,7 @@ test("an owned input that is moved away on one path has a flag that starts as se
 });
 
 test("a change of a flag can depend on another flag", async () => {
+    await load();
     // if (which) first = a; second = b; first = c. The last one is an arrival only if `first` was empty.
     // If nothing releases the old value, only the change of the other flag still reads whether it was there.
     const { program, int32, file } = start(), there = 0, after = 1;     // `first` is there; `second` came after `first`
@@ -292,6 +306,7 @@ test("a change of a flag can depend on another flag", async () => {
 });
 
 test("a task delivers an owned result and a synchronous sequence uses a plain generator", async () => {
+    await load();
     const { program, int32, file, resource } = start(), code = program.code().suspends("task"), it = code.input(file), out = code.output(file);
     code.leave(out, code.move(code.temporary(file), [it]));
     code.done("give", out);
@@ -318,6 +333,7 @@ test("a task delivers an owned result and a synchronous sequence uses a plain ge
 });
 
 test("a value that waits to be returned is released if the finalizer leaves by itself", async () => {
+    await load();
     for (const way of ["throw", "return"]) {
         const { program, int32, file } = start(), code = program.code(), which = code.input(int32), a = code.input(file), b = code.input(file);
         const out = code.output(file), failure = program.failure(), error = code.input(failure);
@@ -357,6 +373,7 @@ test("a value that waits to be returned is released if the finalizer leaves by i
 // throw error; with two owners whose releases fail as well: in one scope, in two scopes, as the parts of one object, and
 // while a resource is closed.
 for (const way of ["one scope", "two scopes", "one object", "closing"]) test("the last of several errors arrives: " + way, async () => {
+    await load();
     const { program, int32, resource } = start(), code = program.code(), failure = program.failure(), error = code.input(failure);
     if (way === "closing") { code.suspends("sequence"); code.start(); }
     const both = way === "one object" ? program.record("Both", { first: resource, second: resource }) : null;
@@ -390,6 +407,7 @@ for (const way of ["one scope", "two scopes", "one object", "closing"]) test("th
 
 // try { for (let round = 0; round < 1; round += 1) { try { using child; yield 1; } finally { using other; break; } } fail(); } catch { report(9); }
 for (const way of ["break", "continue"]) test(`a finalizer that leaves with ${way} ends the closing at the loop, and not before`, async () => {
+    await load();
     const { program, int32, log, resource } = start(), code = program.code().suspends("sequence"), text = code.input(log, "change");
     const [first, second] = [resource, resource].map(type => code.input(type)), most = code.input(int32);
     const rounds = code.local(int32), child = code.local(resource), other = code.local(resource), take = from => code.move(code.temporary(resource), [from]);
@@ -427,6 +445,7 @@ for (const way of ["break", "continue"]) test(`a finalizer that leaves with ${wa
 
 // try { try { yield 1; } finally { for (;;) { try {} finally { break; } } using other; } } catch { report(9); }
 test("leaving a loop inside a finalizer does not end the closing", async () => {
+    await load();
     const { program, int32, log, resource } = start(), code = program.code().suspends("sequence"), text = code.input(log, "change");
     const second = code.input(resource), other = code.local(resource);
     let wait, last;
@@ -452,6 +471,7 @@ test("leaving a loop inside a finalizer does not end the closing", async () => {
 
 // for (;;) { try { return a; } finally { break; } } return b;
 test("a result that a finalizer abandons is released once", async () => {
+    await load();
     const { program, file } = start(), code = program.code(), a = code.input(file), b = code.input(file), out = code.output(file);
     let first, left, scope;
     code.loop(mark => {
@@ -478,6 +498,7 @@ test("a result that a finalizer abandons is released once", async () => {
 
 // return a; with an owner whose release fails, in the root scope or in one inside, and with a finalizer around the return.
 test("a result is released once, after the root scope, if a release fails while it is on its way", async () => {
+    await load();
     for (const inside of [false, true]) for (const finalizer of [false, true]) {
         const { program, int32, log, file, resource } = start(), code = program.code(), text = code.input(log, "change");
         const a = code.input(file), b = code.input(file), job = code.input(resource), out = code.output(file), child = code.local(resource);

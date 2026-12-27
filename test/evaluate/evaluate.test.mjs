@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Mixed, Shared } from "./bodies.mjs";
 import { evaluate } from "./evaluation.mjs";
-import { Program } from "../program/build.mjs";
+import { load, Program } from "../program/build.mjs";
 import { run } from "../program/run.mjs";
+
+test.before(load);
 
 // The first seed, and how many programs with six bodies each.
 const start = Number(process.env.EVALUATE_SEED ?? 1), programs = Number(process.env.EVALUATE_PROGRAMS ?? 60);

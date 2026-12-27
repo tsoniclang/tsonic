@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { field, target } from "../../program/build.mjs";
+import { load, field, target } from "../../program/build.mjs";
 import { finish, setter, start, value } from "../../program/closures.mjs";
 import { run } from "../../program/run.mjs";
+
+test.before(load);
 
 // Closures that own things. `end` reports the number of a file.
 function owners() {

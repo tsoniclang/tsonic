@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { field, Program, target } from "../../program/build.mjs";
+import { load, field, Program, target } from "../../program/build.mjs";
 import { build, finish, run, start } from "../../program/modules.mjs";
+
+test.before(load);
 
 test("an object whose fields are written in order is one literal", async () => {
     const { program, pixel, int32 } = start();

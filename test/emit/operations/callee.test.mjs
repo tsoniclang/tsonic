@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { field, Program, target } from "../../program/build.mjs";
+import { load, field, Program, target } from "../../program/build.mjs";
 import { run } from "../../program/run.mjs";
+
+test.before(load);
 
 // Calls of function values and what a closure captures, as LLD 06 of the frontend describes them. A capture is a slot
 // after the inputs. A call takes a loan of the place with the function, or a temporary.

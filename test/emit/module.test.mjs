@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { field, Program } from "../program/build.mjs";
+import { load, field, Program } from "../program/build.mjs";
 import { run } from "../program/run.mjs";
+
+test.before(load);
 
 const refused = (program, message) => assert.throws(() => program.files(), { message: "JS_LIMIT " + message + " main:3" });
 

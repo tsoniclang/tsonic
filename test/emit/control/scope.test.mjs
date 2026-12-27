@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { field, Program, target } from "../../program/build.mjs";
+import { load, field, Program, target } from "../../program/build.mjs";
 import { run } from "../../program/run.mjs";
 import { expectedFailure, Failure, outcome, Writer } from "../../program/writer.mjs";
+
+test.before(load);
 
 // A log whose text is assigned to report something, and a part that reports its number when it is released.
 function parts(program) {

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { Program, target } from "../program/build.mjs";
+import { load, Program, target } from "../program/build.mjs";
 import { random, run } from "../program/run.mjs";
+
+test.before(load);
 
 test("a temporary is written where it is used, and a returned value in the return", async () => {
     const program = new Program(), { int32 } = program;

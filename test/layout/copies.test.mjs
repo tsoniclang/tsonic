@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arm, element, field, Program, target } from "../program/build.mjs";
+import { load, arm, element, field, Program, target } from "../program/build.mjs";
 import { run } from "../program/run.mjs";
+
+test.before(load);
 
 test("a mistake of the output names the function, the type and the place", () => {
     const program = new Program(), { int32 } = program, list = program.list(int32), holder = program.record("Holder", { items: list });
