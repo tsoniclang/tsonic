@@ -337,6 +337,8 @@ export function exactUses(): boolean {
             if (!actual.action.same(known.action) || !actual.access.same(known.access)) return false;
         }
     }
+    if (code.actionCount() !== 2 || code.blockCount() !== 12 || code.useCount() !== 6) return false;
+    if (code.startCount() !== code.facts.starts.count() || code.frameRowCount() !== 1) return false;
     const end = orderedActionUses(code.body, code.facts, new Id<Action>(0));
     return rowCount(end) === 1 && rowAt(end, 0).action.same(useEnd);
 }

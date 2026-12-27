@@ -417,6 +417,28 @@ export class Verified {
     prefixRow(id: Id<Prefix>): Prefix { return this.facts.prefixes.at(id); }
     source(id: Id<PrefixSource>): PrefixSource { return this.facts.sources.at(id); }
 
+    blockCount(): uint32 { return this.facts.blocks.count(); }
+    startCount(): uint32 { return this.facts.starts.count(); }
+    routeCount(): uint32 { return this.facts.routes.count(); }
+    actionCount(): uint32 { return this.facts.actions.count(); }
+    releaseCount(): uint32 { return this.facts.releases.count(); }
+    remainingCount(): uint32 { return this.facts.parts.count(); }
+    fieldCount(): uint32 { return this.facts.fields.count(); }
+    replacementCount(): uint32 { return this.facts.replacements.count(); }
+    flagCount(): uint32 { return this.facts.flags.count(); }
+    changeCount(): uint32 { return this.facts.changes.count(); }
+    exitCount(): uint32 { return this.facts.exits.count(); }
+    proofCount(): uint32 { return this.facts.proofs.count(); }
+    closingCount(): uint32 { return this.facts.closings.count(); }
+    waitingCount(): uint32 { return this.facts.waiting.count(); }
+    supportCount(): uint32 { return this.facts.supports.count(); }
+    livePlaceCount(): uint32 { return this.facts.live.count(); }
+    frameRowCount(): uint32 { return this.facts.frames.count(); }
+    deliveryCount(): uint32 { return this.facts.deliveries.count(); }
+    useCount(): uint32 { return this.facts.uses.count(); }
+    prefixRowCount(): uint32 { return this.facts.prefixes.count(); }
+    sourceCount(): uint32 { return this.facts.sources.count(); }
+
     effect(): Effect { return this.facts.effect; }
     flags(): Run<Flag> { return this.conditions; }
     reached(id: OperationId): boolean { return this.facts.operations.at(id).outcome.reached; }
