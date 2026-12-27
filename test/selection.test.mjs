@@ -216,6 +216,18 @@ test("a generic argument has one identity inside a task, a list and a fixed arra
     assert.equal(site.result.type, "Pending[Array[" + xs + ", 2]]");
 });
 
+test("an optional record containing only a native handle ends as a whole at its checked release", () => {
+    const program = checked('import { Key } from "./edge"; export class Box { key: Key; constructor(key: Key) { this.key = key; } } '
+        + 'export function run(box: owned<Box | null>): void {}',
+        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+    const options = select(program);
+    api.linkClass(options, "edge#Key", "native", "Key");
+    const files = emit(program, options).files;
+    const body = files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(body, /endvalue\(box\^\)/);
+    assert.match(body, /struct Box\(Movable\):/);
+});
+
 test("the native type's own declared traits participate in bounds", () => {
     const program = checked('import { inspect, Key } from "./edge"; export function run(): uint32 { return inspect<Key>([]); }',
         input("edge", "export declare class Key implements ImplicitlyCopyable {} export declare function inspect<T>(items: T[]): uint32;",

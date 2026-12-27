@@ -38,7 +38,8 @@ const loopedRunner = "runlooped";
 function stepName(number: uint32): string { return concat("step_", decimal(number)); }
 
 // Whether the output releases values of the type by steps.
-function used(link: Link, type: TypeId): boolean { return link.layout.steps.at(type) !== null && link.names.structs.uses(type); }
+// A type in a signature can have layout alone, with no consuming site.
+function used(link: Link, type: TypeId): boolean { return link.layout.demand.release(type) && link.names.structs.uses(type); }
 
 // The fields that Mojo would release by itself end before the last planned one.
 function drops(step: mut<Step>, statements: mut<IdList<Statement>>): void {

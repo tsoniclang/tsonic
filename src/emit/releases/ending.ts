@@ -31,7 +31,7 @@ export function stepRelease(number: uint32): string { return concat("release_", 
 
 // Whether a value of the type has a function `release` without inputs, as the containers of the runtime call it.
 export function planned(link: Link, type: TypeId): boolean {
-    if (!link.layout.releasing.has(type) || link.layout.releaseLooped(type) || link.layout.steps.at(type) !== null) return false;
+    if (!link.layout.releasing.requiresPlan(type) || link.layout.releaseLooped(type) || link.layout.steps.at(type) !== null) return false;
     const kind = link.program.types.kind(type);
     if (ownStruct(link.program, type)) return link.layout.demand.release(type);
     return dispatched(kind) || kind.same(kindGuard);
@@ -233,7 +233,7 @@ export function hooked(link: mut<Link>, hook: InstanceId, value: ExpressionId, l
 // The head of the struct of a type.
 export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): StructForm {
     let end: StructEnd | null = null;
-    if (link.layout.releasing.has(type)) {
+    if (link.layout.releasing.requiresPlan(type)) {
         const plain = planned(link, type);
         const trait = plain ? link.runtime(runtimePlanned) : null;
         const error = plain && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;

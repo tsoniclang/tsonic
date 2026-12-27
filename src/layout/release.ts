@@ -78,8 +78,11 @@ export class Releasing {
         const seen = watched(program);
         for (let position: uint32 = 0; position < ended.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            const whole = seen.at(position) !== 0 && !owners.has(program.types.argument(type, 0));
-            if (whole || foreignClassName(program, type) !== null) ended.replace(position, 1);
+            // An aggregate whose only work is native storage has Mojo's own
+            // destructor. Consume it once at the checked end of the whole.
+            const native = owners.has(type) && deep.at(position) === 0;
+            const watchedOwner = seen.at(position) !== 0 && !owners.has(program.types.argument(type, 0));
+            if (native || watchedOwner || foreignClassName(program, type) !== null) ended.replace(position, 1);
         }
         this.needsPlan = move(deep);
         this.own = move(ended);

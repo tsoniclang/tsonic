@@ -288,7 +288,7 @@ function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: bo
         const lent = lending(link, type);
         methods.append(link.tree.methods.add(lent));
     }
-    const planned = link.layout.releasing.has(type);
+    const planned = link.layout.releasing.requiresPlan(type);
     if (!bits && (!planned || link.layout.demand.release(type)) && link.layout.steps.at(type) === null) {
         const end = endingArm(link, type, planned);
         methods.append(link.tree.methods.add(end));

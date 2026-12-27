@@ -152,8 +152,8 @@ export function store(frame: mut<Frame>, source: Source, plan: Plan, scopes: mut
     if (occupied(source.code, id) && plan.spaces.manual(source.code.body, operation.place, source.layout.releasing)) {
         // A failing preparation uses its own edge. The old end has a different
         // route, including Install before any remaining owner can be ended.
-        scopes.close(frame);
         const store = prepared(frame, source, operation);
+        scopes.close(frame);
         const statement = frame.link.tree.addStatement(store);
         return scopes.replace(frame, id, statement);
     }

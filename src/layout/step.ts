@@ -73,7 +73,7 @@ function around(program: Program, releasing: Releasing, needs: Needs, marks: mut
     let found = false;
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (marks.at(position) !== 0 || program.types.at(type).open || !releasing.has(type)) continue;
+        if (marks.at(position) !== 0 || program.types.at(type).open || !releasing.requiresPlan(type)) continue;
         const inside = insideOf(program, type);
         if (inside === null || !releasing.has(inside)) continue;
         if (marks.at(inside.position) === 0 && !needs.has(inside) && called(program, releasing, inside)) continue;

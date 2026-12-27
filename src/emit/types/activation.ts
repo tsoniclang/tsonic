@@ -2,6 +2,7 @@ import type { FrameName } from "../../selection/frames.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Body } from "@core/bodies/body";
+import { taskForm } from "@core/bodies/function";
 import { Advance } from "@core/operations/control";
 import type { ClosureKey } from "@core/storage/key";
 import type { Slot, SlotId } from "@core/storage/slot";
@@ -84,7 +85,7 @@ function stepping(link: mut<Link>, body: uint32, inlined: boolean): Method {
     return new Method("step", conventionChange, null, new Routine(parameters, new Outcome(step, error), link.tree.block(statements), inlined, null));
 }
 
-// def drop(mut self, mut loop: Loop) raises Failure: the release of a result or an item that nobody took.
+// def drop(mut self, mut loop: Loop) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     const loop = loopParameter(link, inputs);
@@ -132,7 +133,7 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
     let methods = new IdList<Method>();
     const step = stepping(link, source.body, innermost(source));
     methods.append(link.tree.methods.add(step));
-    if (source.looped && link.layout.releasing.has(inner)) {
+    if (source.form.same(taskForm) && link.layout.releasing.has(inner)) {
         const drop = dropping(link, source.body, inner);
         methods.append(link.tree.methods.add(drop));
     }
