@@ -252,3 +252,35 @@ test("Ticket ends once on return at yield and on return queued during await", ()
         events(3, 4, 20);
     `);
 });
+
+for (const asynchronous of [false, true]) {
+    test((asynchronous ? "async" : "sync") + " yield distinguishes return, next and an injected throw in a failing finally", () => {
+        traced(tokens + `
+            export ${asynchronous ? "async " : ""}function* stream(n: owned<int32>): ${asynchronous ? "AsyncSequence" : "Sequence"}<int32> {
+                const owner = new Token(1);
+                try {
+                    try { yield 10; } finally {
+                        note(2);
+                        if (n === 0) throw new Error("end");
+                    }
+                } catch (error) { note(3); }
+                note(4);
+            }
+        `, ["stream"], `
+            for (const mode of ["return", "next", "throw"]) {
+                const stream = api.stream(mode === "throw" ? 1 : 0);
+                assert.deepEqual(await stream.next(), {value:10, done:false});
+                events();
+                if (mode === "return") {
+                    await assert.rejects(async () => stream.return(), {message:"end"});
+                    events(2,1);
+                } else {
+                    assert.equal((await stream[mode](new Error("injected"))).done, true);
+                    events(2,3,4,1);
+                }
+                assert.equal((await stream.return()).done, true);
+                events();
+            }
+        `);
+    });
+}

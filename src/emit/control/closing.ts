@@ -11,7 +11,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/c
 import { Binding } from "../../tree/binding.js";
 import { Assign, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { Evaluate, If, Raise, type Statement, Variable } from "../../tree/statement.js";
+import { Caught, Evaluate, If, Protect as Guarded, Raise, type Statement, Variable } from "../../tree/statement.js";
 import type { Block } from "../../tree/block.js";
 import { actions } from "../releases/tails.js";
 import type { Routes } from "../releases/routes.js";
@@ -45,7 +45,7 @@ export class Closing {
         this.closing = null;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
-            if (!source.form.waits && is<Yield>(operation)) this.outward(code, outline, projection, id);
+            if (is<Yield>(operation)) this.outward(code, outline, projection, id);
         }
         if (this.needed) this.transfers(code, outline);
     }
@@ -115,11 +115,21 @@ export class Closing {
     // Whether the operation has to say that it waits.
     marks(wait: OperationId): boolean { return this.waits.at(wait.position) !== 0; }
 
-    // Nobody can make a `yield` of a sequence fail.
+    // Only return bypasses both the next statement and the local catch.
+    // An injected throw must reach the ordinary handler, even if the
+    // intervening finalizer replaces it with a different error.
     give(frame: mut<Frame>, value: ExpressionId): void {
         this.set(frame, true);
         const row = frame.link.tree.expressions.add(new YieldValue(value));
-        frame.statement(new Evaluate(row));
+        const inside = one(frame, new Evaluate(row));
+        const body = frame.link.tree.block(inside);
+        const caught = frame.link.tree.bindings.add(new Binding("injected"));
+        const error = reference(frame.link.tree, caught);
+        let handler = new IdList<Statement>();
+        handler.append(this.assignment(frame, false));
+        handler.append(frame.link.tree.addStatement(new Raise(error)));
+        const block = frame.link.tree.block(handler);
+        frame.statement(new Guarded(body, new Caught(caught, block, null)));
         this.set(frame, false);
     }
 
