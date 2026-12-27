@@ -211,8 +211,12 @@ dependencies. Resolve assets within their owners. Local source remains an SDK in
 
 ## 6. How the command is built
 
-The planned C# packages for the shared host table are `@tsonic/csharp-linux-x64`
-(Linux x64, glibc) or `@tsonic/csharp-darwin-arm64` (macOS, Apple silicon).
+The shared host table uses `@tsonic/csharp-linux-x64` (Linux x64, glibc)
+and `@tsonic/csharp-darwin-arm64` (macOS, Apple silicon). The 0.3.0
+NativeAOT commands require glibc 2.38 and macOS 14.0 respectively.
+Recheck the ELF versioned symbols and Mach-O `LC_BUILD_VERSION` at
+packaging under shared part 21. The launcher's Node minimum alone
+does not establish that the C# command can run.
 Linux ARM64 is planned. Add it only after host validation and a new row in
 the same table. No Intel macOS package. The package `@tsonic/csharp` names
 exact matching versions in `optionalDependencies`. npm platform filters
