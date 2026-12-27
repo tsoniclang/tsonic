@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compileClient } from "../../../bootstrap/client.mjs";
+
+const client = compileClient("test/verify/random/typing.tsonic.ts");
+
+async function check(source, expected, site = "") {
+    const start = site ? source.lastIndexOf(site) : 0;
+    assert.ok(start >= 0);
+    const result = (await client).diagnosis(Buffer.from(source), start, start + site.length);
+    assert.equal(result, expected, source);
+}
+
+const variants = `
+type A = { a: int32, v: int32 | null };
+type B = { b: int32, v: int32 | null };
+function reset(x: mut<A | B>): void { x = { a: 0, v: null }; }
+`;
+
+test("reset replaces the whole union even after its two arms rejoin", async () => {
+    for (const prior of ["", "if (is<A>(x)) {}"]) {
+        const body = variants + `export function f(x: mut<A | B>): int32 {
+            ${prior}
+            if (x.v === null) return 0;
+            reset(x);
+            return x.v;
+        }`;
+        await check(body, "BODY02", "x.v");
+        await check(body.replace("reset(x);", ""), "ok");
+    }
+});
+
+test("a mutable call on a sibling preserves the narrowing", async () => {
+    const body = `type Pair = { n: int32, v: int32 | null };
+        function touch(n: mut<int32>): void { n = 1; }
+        export function f(x: mut<Pair>): int32 {
+            if (x.v === null) return 0;
+            touch(x.n);
+            return x.v;
+        }`;
+    await check(body, "ok");
+    await check(body.replace("touch(x.n);", "x.v = null;"), "BODY02", "x.v");
+});
+
+test("the forbidden claim and the explicit copy point at different tokens", async () => {
+    const run = "export function f(x: File): File { return copy(x); }";
+    await check("@reference class File implements Copyable {} " + run, "CAP02", "Copyable");
+    await check("@reference class File {} " + run, "CAP04", "x");
+    await check("class File implements Copyable {} " + run, "ok");
+});
+
+test("the only fallthrough can be a catch reached while releasing a local", async () => {
+    const hook = "@drop close(this: mut<Handle>): void {}";
+    const source = `class Handle { ${hook} }
+        export function f(x: owned<Handle>): int32 {
+            try { const held = move(x); return 1; } catch {} finally {}
+        }`;
+    await check(source, "BODY01", "}");
+    await check(source.replace(hook, ""), "ok");
+    await check(source.replace("catch {}", "catch {return 2;}"), "ok");
+    await check(source.replace("finally {}", "finally {return 2;}"), "ok");
+});
+
+test("a changed capture invalidates its projection alone", async () => {
+    const source = `type Pair = { n: int32, v: int32 | null };
+        export function f(x: mut<Pair>): int32 {
+            if (x.v === null) return 0;
+            let change = (): void => { x.n = 1; };
+            change();
+            return x.v;
+        }`;
+    await check(source, "ok");
+    await check(source.replace("x.n = 1", "x.v = null"), "BODY02", "x.v");
+});
+
+test("a sibling write on the right of a conjunction preserves the empty arm", async () => {
+    await check(`class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }
+        class Holder {
+            tx: Tx | null;
+            n: int32;
+            constructor(c: boolean) { this.n = 0; this.tx = c ? new Tx() : null; }
+            @finish end(this: owned<Holder>): void { if (this.tx !== null) move(this.tx).end(); }
+        }
+        function touch(n: mut<int32>): boolean { n = 1; return true; }
+        export function run(c: boolean): void {
+            let o = new Holder(c);
+            if (o.tx === null && touch(o.n)) o.tx = new Tx();
+            move(o).end();
+        }`, "ok");
+});

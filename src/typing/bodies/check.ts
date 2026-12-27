@@ -17,11 +17,11 @@ import { Arrow } from "../../syntax/nodes/expression.js";
 import { LoopExit } from "../../syntax/tokens/leaves.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../../syntax/tokens/operation-roles.js";
-import { Assignment, Block, Branch as If, Clause, DoLoop, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
+import { Assignment, Block, Branch as If, Clause, DoLoop, Evaluation as Evaluate, ForEach, ForLoop,
     Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../../syntax/nodes/statement.js";
 import { kindMap, kindVoid } from "../../types/domains/domains.js";
-import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
-import { appendRow, rowCount } from "../../platform/list.js";
+import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
+import { appendRow } from "../../platform/list.js";
 import { assign, declare } from "../statements/assignment.js";
 import { Round } from "../context/attempt.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
@@ -31,11 +31,11 @@ import { bindInputs } from "../inputs/construction.js";
 import { condition } from "../choices/conditions.js";
 import type { Bodies, Context, Output } from "../context/context.js";
 import { avoidable } from "../branches/endings.js";
-import { errorType } from "../branches/errors.js";
-import { closeGuard, closeScope, fail, go, jump, leave, openFinalizer, openHandler, step } from "../branches/exits.js";
+import { Guard } from "./handlers.js";
+import { closeScope, fail, go, jump, leave, step } from "../branches/exits.js";
 import { Element, type ExpressionId, View } from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
-import { errorName, thrown } from "../statements/failure.js";
+import { thrown } from "../statements/failure.js";
 import { installations } from "../places/installation.js";
 import { relayed, Visited } from "../statements/iteration.js";
 import { distribute } from "../statements/pattern-assignments.js";
@@ -281,44 +281,26 @@ class Checker {
         return visited.declare(context, this.rows);
     }
 
-    private handled(this: mut<Checker>, context: mut<Context>, node: NodeId, type: TypeId,
-        reports: mut<Reports>): Handler | null {
-        const site = context.bindings.syntax().span(node);
-        openHandler(context, site, reports);
-        const data = context.bindings.syntax().production(node);
-        if (!is<Written>(data)) throw new Error("Expected a handler");
-        const parameter = data.parameter;
-        const error = parameter === null ? null : errorName(context, this.rows, parameter.of(node), type);
-        const body = this.statement(context, data.body.of(node), reports);
-        return body === null ? null : new Handler(error, body);
-    }
-
-    private finalized(this: mut<Checker>, context: mut<Context>, node: NodeId, reports: mut<Reports>): StatementId | null {
-        const site = context.bindings.syntax().span(node);
-        openFinalizer(context, site, reports);
-        const data = context.bindings.syntax().production(node);
-        if (!is<Finalizer>(data)) throw new Error("Expected a finalizer");
-        return this.statement(context, data.body.of(node), reports);
-    }
-
     private guarded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Protected,
         reports: mut<Reports>): Protect | null {
-        const type = errorType(context);
-        const site = context.bindings.syntax().span(node);
+        let guard = new Guard(context, this.rows, node, data);
+        const body = this.statement(context, data.body.of(node), reports);
         const handler = data.handler;
         const finalizer = data.finalizer;
-        const mark = context.flow.facts.mark();
-        const first = rowCount(this.rows.ways);
-        context.exits.openGuard(mark, handler !== null, finalizer !== null);
-        const body = this.statement(context, data.body.of(node), reports);
-        const caught = handler === null ? null : this.handled(context, handler.of(node), type, reports);
-        const waiting = rowCount(this.rows.ways);
-        const last = finalizer === null ? null : this.finalized(context, finalizer.of(node), reports);
-        // What waits for a finalizer that never ends normally does not go on.
-        if (finalizer !== null && !context.exits.active) this.rows.replaceWays(first, waiting);
-        closeGuard(context, finalizer !== null, site, reports);
+        let caught: Handler | null = null;
+        let last: StatementId | null = null;
+        if (handler !== null) {
+            const block = guard.handler(context, this.rows, handler.of(node), reports);
+            const action = this.statement(context, block, reports);
+            if (action !== null) caught = new Handler(guard.error, action);
+        }
+        if (finalizer !== null) {
+            const block = guard.finalizer(context, this.rows, finalizer.of(node), reports);
+            last = this.statement(context, block, reports);
+        }
+        guard.close(context, this.rows, reports);
         if (body === null || (handler !== null && caught === null) || (finalizer !== null && last === null)) return null;
-        return new Protect(body, caught, last, type);
+        return new Protect(body, caught, last, guard.type);
     }
 
     private returned(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Returning,

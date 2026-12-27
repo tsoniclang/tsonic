@@ -54,8 +54,13 @@ function consume(types: Types, rows: TypedRows, meaning: Meaning, taken: mut<Pai
         const signature = calledSignature(rows, meaning);
         const first = is<DirectCall>(meaning) ? meaning.first : meaning.first;
         const count = is<DirectCall>(meaning) ? meaning.count : meaning.count;
-        // A receiver comes before the parameters.
+        // The signature omits the receiver. Its mode belongs to the
+        // selected method, and a taken receiver ends with the callee.
         const inputs = types.parameterCount(signature);
+        if (is<DirectCall>(meaning) && count > inputs) {
+            const receiver = meaning.target.header.receiver;
+            if (receiver !== null && receiver.owned()) takes(rows, first, 0, taken);
+        }
         for (let position: uint32 = 0; position < inputs; position += 1) {
             if (types.parameterAccess(signature, position).owned()) takes(rows, first, position + count - inputs, taken);
         }
@@ -113,7 +118,8 @@ export function leaves(context: mut<Context>, rows: TypedRows, first: uint32, ro
 // Whether the release of one of these locals can fail.
 function some(context: mut<Context>, rows: TypedRows, first: uint32, count: uint32): boolean {
     for (let position: uint32 = 0; position < count; position += 1) {
-        if (uncertain(context, rows.locals.at(new Id<Local>(first + position)).type)) return true;
+        const local = rows.locals.at(new Id<Local>(first + position));
+        if (local.content.owned() && uncertain(context, local.type)) return true;
     }
     return false;
 }
