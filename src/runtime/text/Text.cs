@@ -13,7 +13,7 @@ internal partial struct Text
     private unsafe TextBlock* block;
     private uint first;
     private uint units;
-    private unsafe readonly char* Data => block == null ? null : block->Data + first;
+    private unsafe readonly char* Data => block == null ? null : TextBlock.Data(block) + first;
 
     // A generated literal lives as long as the application.
     internal static Text Literal(string source)

@@ -212,6 +212,8 @@ class Probe
     static string Show(Text t) => Text.Export(t);
     static void Main()
     {
+        if (Environment.Is64BitProcess && System.Runtime.CompilerServices.Unsafe.SizeOf<TextBlock>() != 16)
+            throw new Exception("text header");
         var text = Text.Import("abc");
         var old = text.Copy();
         var suffix = Text.Import("🌙");

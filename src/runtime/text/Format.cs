@@ -144,7 +144,7 @@ internal partial struct Text
                 ulong bytes = (ulong)suffix.units * sizeof(char);
                 // A nonempty source owns a block. Reserve leaves a
                 // private destination starting at zero, even for a view.
-                Buffer.MemoryCopy(suffix.block->Data + suffix.first, prefix.block->Data + prefix.units, bytes, bytes);
+                Buffer.MemoryCopy(TextBlock.Data(suffix.block) + suffix.first, TextBlock.Data(prefix.block) + prefix.units, bytes, bytes);
                 prefix.units = (uint)size;
             }
             TextBlock.Release(suffix.block);
@@ -161,7 +161,7 @@ internal partial struct Text
         {
             var next = TextBlock.Create(size, false);
             ulong bytes = (ulong)prefix.units * sizeof(char);
-            if (bytes != 0) Buffer.MemoryCopy(prefix.Data, next->Data, bytes, bytes);
+            if (bytes != 0) Buffer.MemoryCopy(prefix.Data, TextBlock.Data(next), bytes, bytes);
             TextBlock.Release(prefix.block);
             prefix.first = 0;
             prefix.block = next;

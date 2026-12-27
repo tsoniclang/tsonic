@@ -9,7 +9,7 @@ internal struct TextBlock
     private long references;
     internal uint Capacity;
     // The native header and its trailing units share one allocation and one final release.
-    internal unsafe char* Data;
+    internal unsafe static char* Data(TextBlock* block) => (char*)(block + 1);
 
     internal unsafe static TextBlock* Create(uint capacity, bool literal)
     {
@@ -18,7 +18,6 @@ internal struct TextBlock
         // The header is assigned below. Writers fill the visible range before
         // returning a Text. Spare capacity is never part of that range.
         TextBlock* block = (TextBlock*)Allocation.Create<byte>(bytes, clear: false);
-        block->Data = (char*)(block + 1);
         block->Capacity = capacity;
         block->references = literal ? -1 : 1;
         return block;
@@ -26,13 +25,12 @@ internal struct TextBlock
 
     // Reserve consumes a unique, unsliced prefix. No outstanding loan or
     // suffix aliases it. Realloc invalidates the old header and interior
-    // pointers, so rebuild Data and return the sole usable block address.
+    // pointers. Return the sole usable block address.
     internal unsafe static TextBlock* Resize(TextBlock* block, uint capacity)
     {
         nuint bytes = (nuint)sizeof(TextBlock) + (nuint)capacity * sizeof(char);
         block = (TextBlock*)Allocation.Grow((byte*)block, bytes);
         block->Capacity = capacity;
-        block->Data = (char*)(block + 1);
         return block;
     }
 
