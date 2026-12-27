@@ -22,7 +22,7 @@ export function valueCall(shapes: Shapes, rows: Body, operation: Call, target: V
     if (source !== null && !is<CallableConstant>(source)) return null;
     const type = is<Id<Constant>>(callee) ? (is<CallableConstant>(source) ? source.type : null) : rows.slot(callee).type;
     if (type === null) return null;
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = shapes.selected.bodies;
     const method = is<Id<ClosureKey>>(known) ? bodies.closure(known) : known === null ? type.position : known.position;
     let invoke = new Invoke(method);
     invoke.direct = known !== null;

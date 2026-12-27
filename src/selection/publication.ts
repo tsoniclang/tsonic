@@ -170,8 +170,8 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
 
 export function publications(shapes: Shapes, entries: List<Entry>): Publication[] | Refusal {
     if (rowCount(entries) === 0) return [];
-    let names = new Names(shapes.program, entries);
-    const ownership = new PublicOwnership(shapes.program);
+    let names = new Names(shapes.selected.names);
+    const ownership = new PublicOwnership(shapes.program, shapes.selected.contents);
     const first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) return first;
     if (names.qualify(first)) return selected(shapes, entries, names, ownership);

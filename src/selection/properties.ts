@@ -42,8 +42,7 @@ function address(program: Program, rows: Body, place: Place, target: Field, borr
 
 // A CLR auto property returns a value. It cannot provide a ref to the
 // verified location or support updates of a subfield through that ref.
-export function needsAddress(program: Program, tree: Tree, type: TypeId, field: uint32): boolean {
-    const bodies = new BodyList(program);
+export function needsAddress(program: Program, bodies: BodyList, tree: Tree, type: TypeId, field: uint32): boolean {
     const target = new Field(type, field);
     for (const method of tree.methods) {
         const rows: borrow<Body> = bodies.code(program, method.method).body;

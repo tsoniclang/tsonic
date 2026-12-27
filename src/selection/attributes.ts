@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "@platform/list";
 import { neverFails } from "@core/bodies/verified";
 import type { ClassLayout } from "@core/storage/layout";
 import type { Routine } from "../tree/routine.js";
@@ -57,12 +58,12 @@ function scalarAbi(name: string): boolean {
 
 // Only a selected library entry survives a NativeAOT library publish.
 // A C caller has neither an exception channel nor a dispatcher.
-function symbol(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
+function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>): boolean {
     if (program.main !== null) return false;
     const text = program.attributes.text(row);
     for (const method of tree.methods) if (method.symbol !== null && method.symbol === text) return false;
-    for (let i: uint32 = 0; i < options.entries.count(); i += 1) {
-        const entry = program.entry(options.entries.at(i).position);
+    for (let i: uint32 = 0; i < rowCount(layout.shapes.selected.entries); i += 1) {
+        const entry = rowAt(layout.shapes.selected.entries, i);
         const instance = program.instance(entry.instance);
         if (!instance.origin.node.same(row.subject.node)) continue;
         if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) return false;
@@ -145,7 +146,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
                 if (types[i].fieldsOnly.has(index)) return false;
                 if (!types[i].type.separate) {
                     const physical = types[i].fields[index];
-                    if (physical.storage() || physical.erased || physical.address || needsAddress(program, subjects.tree, type, index)) return false;
+                    if (physical.storage() || physical.erased || physical.address || needsAddress(program, subjects.layout.shapes.selected.bodies, subjects.tree, type, index)) return false;
                 }
                 types[i].properties.add(index);
             }
@@ -184,7 +185,7 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
         const row = program.attributes.at(i);
         const core = row.core;
         if (core !== null && core.same(attrCname)) {
-            if (symbol(program, options, row, tree)) continue;
+            if (symbol(program, layout, row, tree)) continue;
             return new Refusal("CSHARP_ATTRIBUTE", `cname on ${row.label} needs a selected nonfailing synchronous library function with C scalar parameters and a scalar or void result. Text has no C length or ownership contract. Export a scalar bridge.`, siteOf(program, row.site));
         }
         if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;

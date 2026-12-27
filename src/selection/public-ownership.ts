@@ -9,13 +9,12 @@ import type { Program } from "@program/rows/program";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 export class PublicOwnership {
-    readonly contents: TypeContents;
+    readonly contents: borrow<TypeContents, contents>;
     private readonly finishes: Uint32Vector;
     private readonly drops: Uint32Vector;
     private readonly hidden: Uint32Vector;
 
-    constructor(program: Program) {
-        const contents = new TypeContents(program);
+    constructor(program: Program, contents: TypeContents) {
         let finishes = zeros(program.types.count());
         let drops = zeros(program.types.count());
         let hidden = zeros(program.types.count());
@@ -37,7 +36,7 @@ export class PublicOwnership {
         this.finishes = move(finishes);
         this.drops = move(drops);
         this.hidden = move(hidden);
-        this.contents = move(contents);
+        this.contents = contents;
     }
 
     requiresFinish(id: TypeId): boolean { return this.finishes.at(id.position) !== 0; }

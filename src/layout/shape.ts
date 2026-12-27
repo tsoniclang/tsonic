@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/selection/selection";
 import { Cleanup } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
@@ -52,11 +53,11 @@ export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || 
 
 export function nativeBlock(kind: Kind): boolean { return kind.same(kindUnknown) || produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
 
-export function prepareShapes(program: Program): ShapeTable {
+export function prepareShapes(program: Program, selected: Selection): ShapeTable {
     let table = new ShapeTable(program);
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
-    const shapes = new Shapes(program, table);
+    const shapes = new Shapes(program, table, selected);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) continue;

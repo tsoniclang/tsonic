@@ -1,3 +1,5 @@
+import { ById, type Choice } from "@program/targets/selection/selection";
+import { appendRow } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
 import { sourceMember, supply, qualified, identifier } from "./selection/names.js";
 import { Id } from "@base/identity/id";
@@ -13,7 +15,7 @@ export function createOptions(): CSharpOptions { return new CSharpOptions(); }
 
 export function selectEntry(options: mut<CSharpOptions>, entry: uint32): void {
     if (!isUint32(entry)) invalidRange("Invalid position");
-    options.entries.append(new Id<Entry>(entry));
+    appendRow<Choice>(options.entries, new ById(new Id<Entry>(entry)));
 }
 
 export function emitCSharp(program: Program, options: CSharpOptions): CSharpEmission {

@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/selection/selection";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -42,7 +43,9 @@ export class ShapeTable {
 export class Shapes {
     readonly program: borrow<Program, program>;
     readonly table: borrow<ShapeTable, table>;
-    constructor(program: Program, table: ShapeTable) {
+    readonly selected: borrow<Selection, selected>;
+    constructor(program: Program, table: ShapeTable, selected: Selection) {
+        this.selected = selected;
         this.program = program;
         this.table = table;
     }

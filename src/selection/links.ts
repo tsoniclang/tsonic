@@ -1,6 +1,10 @@
-import { appendRow, createList, rowAt } from "@platform/list";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { ExternalKey } from "@core/storage/key";
+import type { Origin } from "@core/storage/origin";
+import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
 import { Supply } from "@program/targets/supply";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { OutputNames, Supplier } from "./names.js";
@@ -8,18 +12,27 @@ import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
 import { plainAdapter } from "./native.js";
 
-export function selectLinks(program: Program, reach: Reach, layout: mut<Layout>, names: OutputNames): Adapter[] | Refusal {
+export function selectLinks(program: Program, selected: Selection, layout: mut<Layout>, names: OutputNames): Adapter[] | Refusal {
     for (const row of names.declarations) layout.declarations.set(row.key, row.value);
     for (const row of names.owners) layout.nativeModules.set(row.key, row.value);
     let ids = createList<string>();
     for (const supplier of names.suppliers) appendRow(ids, supplier.id);
-    const supply = new Supply(program, reach.externals, ids);
+    let used = new IdList<ExternalKey>();
+    let origins = createList<Origin>();
+    for (let n: uint32 = 0; n < rowCount(selected.demand); n += 1) {
+        const item = rowAt(selected.demand, n);
+        const key = item.subject;
+        if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
+        used.append(key);
+        appendRow(origins, item.origin);
+    }
+    const supply = new Supply(program, used, ids);
     let result: Adapter[] = [];
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const key = reach.externals.at(i);
+    for (let i: uint32 = 0; i < used.count(); i += 1) {
+        const key = used.at(i);
         const external = program.external(key);
         const found = supply.at(i);
-        const at = siteOf(program, rowAt(reach.origins, i));
+        const at = siteOf(program, rowAt(origins, i));
         if (found === null) return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}.`, at);
         if (supply.repeated(i)) return new Refusal("CSHARP_LINK", `Multiple suppliers for ${external.rules.id}.`, at);
         const link: borrow<Supplier> = names.suppliers[found];

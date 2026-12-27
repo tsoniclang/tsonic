@@ -14,7 +14,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Steps, expand, stepRelease } from "./step.js";
 
 export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void {
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = layout.shapes.selected.bodies;
     const steps = new Steps(layout.shapes, layout.releasing);
     for (const row of tree.methods) {
         if (row.captures.count === 0) continue;

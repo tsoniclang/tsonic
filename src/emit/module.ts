@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "@platform/list";
 import { selectLoops } from "./control/iteration.js";
 import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
@@ -18,13 +19,13 @@ import { releaseIssue } from "./releases/release.js";
 import { Plan } from "./slots/plan.js";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
-import { BodyList } from "@program/rows/body-list";
+import type { BodyList } from "@program/rows/body-list";
 import type { Closure, Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
@@ -89,18 +90,22 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     return null;
 }
 
-export function reserveModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
+export function reserveModule(program: Program, selected: Selection, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
-    const bodies = new BodyList(program);
-    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
-        const method = reach.bodies.at(i);
+    const bodies: borrow<BodyList> = selected.bodies;
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const need = rowAt(selected.demand, i);
+        if (need.reason !== "Code") continue;
+        const id = need.subject;
+        if (!is<Id<InstanceKey>>(id) && !is<Id<ClosureKey>>(id)) throw new Error("Code needs a body");
+        const method = is<Id<InstanceKey>>(id) ? bodies.instance(id) : bodies.closure(id);
         const row = method < bodies.instances ?
             reserve(program, method, layout, program.instance(new Id<InstanceKey>(method))) :
             reserve(program, method, layout, program.closure(new Id<ClosureKey>(method - bodies.instances)));
         if (is<Refusal>(row)) return row;
         tree.methods.add(move(row));
     }
-    const badData = constants(program, reach, layout, tree);
+    const badData = constants(program, selected, layout, tree);
     if (badData !== null) return badData;
     return move(tree);
 }
@@ -113,8 +118,8 @@ function missingReceiver(choices: Alternatives, row: Adapter): boolean {
     return false;
 }
 
-export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
-    let choices = new Alternatives(program, reach);
+export function emitModule(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+    let choices = new Alternatives(program, selected);
     // An exported interface may have a host receiver and no in-program class.
     for (const host of tree.hosts) {
         if (host.value.conversion === "Delegate" && !choices.deliveries.has(host.key)) {
@@ -124,7 +129,7 @@ export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, 
     for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
         if (missingReceiver(choices, tree.adapters[i])) tree.adapters[i].impossible = true;
     }
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = selected.bodies;
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const method = tree.methods[i].method;
         const issue = method < bodies.instances ?

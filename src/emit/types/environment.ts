@@ -11,7 +11,7 @@ import type { Plan } from "../slots/plan.js";
 // Each capture already has its own slot after evaluation in the enclosing body.
 export function environment(plan: Plan, id: OperationId, row: ClosureBuild, routine: mut<Routine>): void {
     const program: borrow<Program> = plan.program;
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = plan.shapes.selected.bodies;
     const method = bodies.closure(row.body);
     const local = row.captures.count !== 0 && plan.localEnvironments.has(id.position);
     let closure = new Environment(method, local);

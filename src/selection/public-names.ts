@@ -1,10 +1,8 @@
 import { identity } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
-import type { Entry } from "@program/rows/boundary";
 import { TypeNames } from "@program/targets/type-names";
 import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
-import type { List } from "@platform/list";
 import { className } from "../layout/platform.js";
 import { PublicType, type Publication } from "../tree/publication.js";
 import { identifier } from "./names.js";
@@ -32,10 +30,10 @@ function moduleName(stem: string): string {
 }
 
 export class Names {
-    readonly shared: TypeNames;
+    readonly shared: borrow<TypeNames, names>;
     private duplicates: Set<string>;
-    constructor(program: Program, entries: List<Entry>) {
-        this.shared = new TypeNames(program, entries);
+    constructor(names: TypeNames) {
+        this.shared = names;
         this.duplicates = new Set<string>();
     }
 

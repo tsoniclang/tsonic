@@ -1,3 +1,5 @@
+import { rowAt, rowCount } from "@platform/list";
+import type { ExternalKey } from "@core/storage/key";
 import type { Tree } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
@@ -6,7 +8,7 @@ import type { ModuleKey } from "@source/project";
 import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
 import { encoded } from "../selection/public-names.js";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles } from "../runtime/files.js";
 import { Runtime } from "../runtime/catalog.js";
@@ -19,7 +21,7 @@ import { Layout } from "../layout/layout.js";
 import { printTypes } from "../printer/struct.js";
 import { emitTypes } from "../emit/types/struct.js";
 import { selectLinks } from "../selection/links.js";
-import type { Selection } from "../selection/modules.js";
+import type { CSharpSelection } from "../selection/modules.js";
 import { emitModule, reserveModule } from "../emit/module.js";
 import { printModule } from "../printer/module.js";
 import type { CSharpOptions } from "../selection/options.js";
@@ -65,26 +67,28 @@ export class CSharpEmission {
 
 function refused(diagnostic: Refusal): CSharpEmission { return new CSharpEmission(null, diagnostic); }
 
-export function emitProject(program: Program, options: CSharpOptions, selection: Selection): CSharpEmission {
-    const reach: borrow<Reach> = selection.reach;
-    const shapes = new Shapes(program, selection.table);
+export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
+    const selected: borrow<Selection> = selection.selected;
+    const shapes = new Shapes(program, selection.table, selected);
     let layout = new Layout(shapes, options.test, options.sourceRoot);
-    const adapters = selectLinks(program, reach, layout, options.names);
+    const adapters = selectLinks(program, selected, layout, options.names);
     if (is<Refusal>(adapters)) return refused(adapters);
-    let tree = reserveModule(program, reach, layout);
+    let tree = reserveModule(program, selected, layout);
     if (is<Refusal>(tree)) return refused(tree);
     tree.adapters = move(adapters);
     const handles = preparePublications(selection, layout, tree);
     let types = emitTypes(program, layout);
-    const missing = emitModule(program, reach, layout, tree);
+    const missing = emitModule(program, selected, layout, tree);
     if (missing !== null) return refused(missing);
     if (types.count !== layout.structs.count) return refused(internal("late aggregate layout", null));
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        if (!program.external(reach.externals.at(i)).rules.effects.independent) used.tasks = true;
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const row = rowAt(selected.demand, i);
+        const key = row.subject;
+        if (row.reason === "External" && is<Id<ExternalKey>>(key) && !program.external(key).rules.effects.independent) used.tasks = true;
     }
     if (layout.widths.has(0)) used.collections = true;
     publicRuntime(selection, used);
@@ -122,7 +126,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     return new CSharpEmission(move(project), null);
 }
 
-function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: Selection, hosted: boolean): void {
+function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: CSharpSelection, hosted: boolean): void {
     const key = options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity);
     const space = "Tsonic.Exports." + key;
     if (hosted) {
@@ -155,7 +159,7 @@ export function resolveOwners(text: string, owners: Map<uint32, string>): string
     return parts.join("");
 }
 
-function publicRuntime(selection: Selection, used: mut<Runtime>): void {
+function publicRuntime(selection: CSharpSelection, used: mut<Runtime>): void {
     for (const row of selection.publications) {
         used.published(row.result);
         for (const shape of row.shapes) for (const field of shape.fields) used.published(field);
@@ -163,7 +167,7 @@ function publicRuntime(selection: Selection, used: mut<Runtime>): void {
     }
 }
 
-function preparePublications(selection: Selection, layout: mut<Layout>, tree: mut<Tree>): boolean {
+function preparePublications(selection: CSharpSelection, layout: mut<Layout>, tree: mut<Tree>): boolean {
     let handles = false;
     for (const publication of selection.publications) {
         const output = publication.result.handleId;
@@ -178,7 +182,7 @@ function preparePublications(selection: Selection, layout: mut<Layout>, tree: mu
     return handles;
 }
 
-function addHandles(project: mut<CSharpProject>, selection: Selection): void {
+function addHandles(project: mut<CSharpProject>, selection: CSharpSelection): void {
     project.runtime.add("storage/Handles.cs");
     for (const row of selection.publications) {
         for (const type of row.types) if (type.category === "reference") {

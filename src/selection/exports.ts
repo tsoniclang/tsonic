@@ -1,45 +1,27 @@
-import { appendRow, createList, type List, rowCount } from "@platform/list";
+import { appendRow } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { Entry } from "@program/rows/boundary";
+import type { ModuleKey } from "@source/project";
+import { ByName, select, SelectionIssue, type Selection, type Choice } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { CSharpOptions } from "./options.js";
 
+// A command path identifies the root. The shared selection resolves its exported name.
 export function selectName(program: Program, options: mut<CSharpOptions>, module: string, name: string): Refusal | null {
-    let found: Id<Entry> | null = null;
-    for (let i: uint32 = 0; i < program.entries(); i += 1) {
-        const id = new Id<Entry>(i);
-        const row = program.entry(id.position);
-        const root = program.module(row.root);
-        if (root.packageInstance !== "project" || root.name !== module || row.name !== name) continue;
-        if (found !== null) {
-            if (program.entry(found.position).instance.same(row.instance)) continue;
-            return new Refusal("CSHARP_EXPORT", `More than one concrete entry for ${module} ${name}.`, null);
-        }
-        found = id;
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const id = new Id<ModuleKey>(i);
+        const root = program.module(id);
+        if (root.packageInstance !== "project" || root.name !== module) continue;
+        appendRow<Choice>(options.entries, new ByName(id, name));
+        return null;
     }
-    if (found === null) return new Refusal("CSHARP_EXPORT", `No concrete entry for ${module} ${name}.`, null);
-    options.entries.append(found);
-    return null;
+    return new Refusal("CSHARP_EXPORT", "Unknown project module " + module, null);
 }
 
-export function selectExports(program: Program, options: CSharpOptions): List<Entry> | Refusal {
-    const main = program.main;
-    let rows = createList<Entry>();
-    if (main !== null) {
-        if (options.entries.count() !== 0) return new Refusal("CSHARP_EXPORT", "An application exports only main.", null);
-        const instance = program.instance(main);
-        appendRow(rows, new Entry(instance.module, instance.name, main));
-        return move(rows);
-    }
-    let seen = new Set<string>();
-    for (let i: uint32 = 0; i < options.entries.count(); i += 1) {
-        const id = options.entries.at(i);
-        if (id.position >= program.entries()) return new Refusal("CSHARP_EXPORT", "Entry outside this program.", null);
-        const row = program.entry(id.position);
-        if (!options.internalOnly && !seen.add(`${row.root.position}:${row.name}`)) return new Refusal("CSHARP_EXPORT", `Duplicate export ${row.name}.`, null);
-        appendRow(rows, row);
-    }
-    if (rowCount(rows) === 0) return new Refusal("CSHARP_EXPORT", "A library requires at least one entry.", null);
-    return move(rows);
+export function selectExports(program: Program, options: CSharpOptions): Selection | Refusal {
+    const result = select(program, options.entries);
+    if (!is<SelectionIssue>(result)) return move(result);
+    const position = result.position;
+    const where = position === null ? "" : ` at entry ${position}`;
+    return new Refusal("CSHARP_EXPORT", result.reason + where, null);
 }

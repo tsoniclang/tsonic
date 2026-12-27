@@ -102,7 +102,7 @@ function providers(program: Program, layout: mut<Layout>, choices: Alternatives,
 }
 
 function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch>, targetType: uint32): void {
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = choices.bodies;
     if (choices.suppliers.has(targetType)) {
         for (const id of choices.suppliers[targetType]) row.adapters.add(id);
     }

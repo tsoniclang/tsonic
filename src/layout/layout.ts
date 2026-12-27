@@ -21,7 +21,7 @@ export class Layout {
     declarations: Map<string, string>;
     nativeModules: Map<uint32, string>;
     readonly releasing: Releasing;
-    readonly contents: TypeContents;
+    readonly contents: borrow<TypeContents, shapes>;
     readonly sourceRoot: string;
     readonly test: boolean;
     readonly owners: SharedOwners;
@@ -35,7 +35,7 @@ export class Layout {
 
     constructor(shapes: Shapes, test: boolean, sourceRoot: string) {
         this.shapes = shapes;
-            const program: borrow<Program> = shapes.program;
+        const program: borrow<Program> = shapes.program;
         this.sourceRoot = sourceRoot;
         this.test = test;
         this.declarations = new Map<string, string>();
@@ -47,8 +47,8 @@ export class Layout {
             if (nativeBlock(program.types.kind(type)) || separate(shapes, type) || (row !== null &&
                 (row.form.reference || wide(shapes, type) || clrHandle(program, type) || platformOwner(program, type)))) own.replace(i, 1);
         }
-        const bodies = new BodyList(program);
-        this.contents = new TypeContents(program);
+        const bodies: borrow<BodyList> = shapes.selected.bodies;
+        this.contents = shapes.selected.contents;
         this.contents.owned().spread(own);
         this.releasing = new Releasing(program, bodies, own);
         this.owners = new SharedOwners(program, bodies);

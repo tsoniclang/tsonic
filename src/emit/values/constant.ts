@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
 import type { Shapes } from "../../layout/size.js";
 import { Assign } from "../../tree/statement.js";
@@ -6,7 +7,7 @@ import { Id } from "@base/identity/id";
 import { type Constant, CallableConstant, PatternConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { kindArray, kindList, kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -18,11 +19,13 @@ import { PatternLiteral, TextLiteral, Aggregate, Literal, type Operand } from ".
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
-export function constants(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+export function constants(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     let emitted = new Set<uint32>();
-    for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
-        if (reach.constants.at(i) === 0) continue;
-        const row = program.constant(new Id<ModuleConstantKey>(i));
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const need = rowAt(selected.demand, i);
+        const id = need.subject;
+        if (need.reason !== "Constant" || !is<Id<ModuleConstantKey>>(id)) continue;
+        const row = program.constant(id);
         if (emitted.has(row.value.position)) continue;
         emitted.add(row.value.position);
         const type = layout.select(program, row.type);

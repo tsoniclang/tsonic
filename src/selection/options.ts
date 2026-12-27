@@ -1,6 +1,6 @@
 import { OutputNames } from "./names.js";
-import { IdList } from "@base/identity/list";
-import type { Entry } from "@program/rows/boundary";
+import { createList, type List } from "@platform/list";
+import type { Choice } from "@program/targets/selection/selection";
 
 export class CSharpOptions {
     reader: string[];
@@ -12,7 +12,7 @@ export class CSharpOptions {
     test: boolean;
     internalOnly: boolean;
     sourceRoot: string;
-    entries: IdList<Entry>;
+    entries: List<Choice>;
 
     constructor() {
         this.reader = [];
@@ -24,6 +24,6 @@ export class CSharpOptions {
         this.test = false;
         this.internalOnly = false;
         this.sourceRoot = "";
-        this.entries = new IdList<Entry>();
+        this.entries = createList<Choice>();
     }
 }
