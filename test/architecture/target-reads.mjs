@@ -116,7 +116,9 @@ allow("types/rows/type-rows", "Type TypeId TypeRow TypeRange Primitive ClassType
 allow("types/rows/origins", "ResultBinding ResultBindingId ResultMode Provider ResultOrigin OriginExtent valueMode readMode mutableMode");
 allow("types/rows/type-names", "TypeKind typeName");
 allow("types/formation/formation", "Types");
-allow("syntax/tokens/operators", "Operator");
+allow("syntax/tokens/operators", `NumericOperator opAdd opSubtract opMultiply opDivide opRemainder opPower opBitAnd opBitOr opBitXor
+    opShiftLeft opShiftRight opShiftRightUnsigned opLess opLessEqual opGreater opGreaterEqual opPositive opNegate opComplement`);
+allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
 allow("source/position", "Position");
 allow("source/span", "Span");
@@ -199,6 +201,19 @@ function load(files, root) {
         const file = canonical(resolve(root, name));
         sources.set(file, text ?? readFileSync(file, "utf8"));
     }
+    // The compiler supplies these intrinsics without a source module. Preserve
+    // the receiver through Tsonic modes and narrow it on either arm of is<T>.
+    sources.set(resolve(shared, "platform/core.ts"), `
+        export declare function is<T>(value: unknown): value is T;
+        export declare function move<T>(value: T): T;
+        export type borrow<T, O = unknown> = T;
+        export type mut<T, O = unknown> = T;
+        export type owned<T> = T;
+        export type origins<T, O = unknown> = T;
+        export type uint32 = number;
+        export type int32 = number;
+        export type float64 = number;
+    `);
     const options = {target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
         noLib: true, types: [], allowJs: true, strictNullChecks: true, noEmit: true, paths: { "@*": [shared + "/*"] }};
     const host = ts.createCompilerHost(options);

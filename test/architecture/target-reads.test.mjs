@@ -54,3 +54,17 @@ test("part 24 rejects release-list matching and missing required facts treated a
     assert.throws(() => check(reader + 'return body?.reached(0) || false;}'), /required/);
     check(reader + 'const flag = local(); return flag ?? false;} function local(){return true;}');
 });
+
+test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after narrowing", () => {
+    const guard = `
+        import { is as matches, type borrow } from "@platform/core";
+        import { Primitive, type Type } from "@types/rows/type-rows";
+        import { opAdd, type NumericOperator } from "@syntax/tokens/operators";
+        import { textOfType, textOfInstance } from "@program/types/type-text";
+        function read(type: borrow<Type>, op: NumericOperator) {
+            if (matches<Primitive>(type) && op.same(opAdd)) return type.`;
+    check(guard + "domain; }");
+    assert.throws(() => check(guard + "privateTable; }"), /Primitive.privateTable/);
+    assert.throws(() => check('import { operatorSlot } from "@syntax/tokens/operators";'), /operatorSlot/);
+    assert.throws(() => check('import { appliedText } from "@program/types/type-text";'), /appliedText/);
+});
