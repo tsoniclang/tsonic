@@ -25,4 +25,7 @@ public static class units
             if (tail[i] is < ' ' or > '\x7f' or '"' or '\\') return offset + (uint)i;
         return (uint)text.Length;
     }
+
+    public static bool same(ReadOnlySpan<char> a, uint first, ReadOnlySpan<char> b, uint second, uint length) =>
+        a.Slice((int)first, (int)length).SequenceEqual(b.Slice((int)second, (int)length));
 }

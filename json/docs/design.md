@@ -21,7 +21,9 @@ license. Check the README example against the archive on each target.
 | pixi.toml | Required Mojo compiler version |
 | tsonic.json | Package name, supported targets and private modules |
 | src/index.ts | The public functions below |
-| src/reader.ts | Syntax, compact rows, lookup, positions and input paths |
+| src/reader.ts | Typed places, member lookup, subtrees and conversion |
+| src/scan.ts | Complete validation, duplicate names, container index and error replay |
+| src/token.ts | Scalar boundaries, token consumption and decoded text |
 | src/units.ts | Private text access at scalar boundaries |
 | src/units.mjs | Read UTF-16 and slice the original string |
 | src/units.mojo | Read UTF-8 and slice the original string |
@@ -31,7 +33,7 @@ license. Check the README example against the archive on each target.
 | src/units.rules.json | Text access and boundary conditions |
 | src/__init__.mojo | Native package marker |
 | src/generate.ts | Typed readers, union selection and typed writers |
-| src/writer.ts | Output text, indentation and output paths |
+| src/writer.ts | Output text, indentation and depth |
 | src/path.ts | String quoting, field names in paths and the path depth limit |
 | test/support/structure.mjs | Compare the module map, public boundary, import order, inventories and limits with the checkout |
 | test/support/run.mjs | Build and run independent clients in test/cases and check diagnostics in test/refused |
@@ -61,7 +63,7 @@ and their companions.
 
 | Test folder | Files |
 | --- | --- |
-| `test/cases` | `test/cases/basic.ts`, `test/cases/classes.ts`, `test/cases/cursor.ts`, `test/cases/collections.ts`, `test/cases/construct.ts`, `test/cases/depth.ts`, `test/cases/errors.ts`, `test/cases/nested-unions.ts`, `test/cases/numbers.ts`, `test/cases/objects.ts`, `test/cases/optional.ts`, `test/cases/paths.ts`, `test/cases/syntax.ts`, `test/cases/unions.ts` |
+| `test/cases` | `test/cases/basic.ts`, `test/cases/classes.ts`, `test/cases/cursor.ts`, `test/cases/collections.ts`, `test/cases/construct.ts`, `test/cases/depth.ts`, `test/cases/errors.ts`, `test/cases/nested-unions.ts`, `test/cases/numbers.ts`, `test/cases/integers.ts`, `test/cases/objects.ts`, `test/cases/optional.ts`, `test/cases/paths.ts`, `test/cases/syntax.ts`, `test/cases/unions.ts` |
 | `test/cost` | `test/cost/json.ts`, `test/cost/json.mjs`, `test/cost/json.mojo`, `test/cost/json.cs`, `test/cost/json.rs` |
 | `test/native` | `test/native/Probe.cs`, `test/native/probe.rs` |
 | `test/refused` | `test/refused/finish.ts`, `test/refused/finish.txt`, `test/refused/hidden.ts`, `test/refused/hidden.txt`, `test/refused/incomplete.ts`, `test/refused/incomplete.txt`, `test/refused/internal.ts`, `test/refused/internal.txt`, `test/refused/private.ts`, `test/refused/private.txt`, `test/refused/set.ts`, `test/refused/set.txt` |
@@ -94,7 +96,7 @@ Case names refer to `test/cases` unless marked as refusals.
 
 | Decision | Type forms and expected results | Clients |
 | --- | --- | --- |
-| Scalar conversion | null, boolean and string tokens, signed and unsigned integers of all four widths, two floating types. Check bounds, exact text and invalid tokens. | numbers.ts, syntax.ts, unions.ts |
+| Scalar conversion | null, boolean and string tokens, signed and unsigned integers of all four widths, two floating types. Check bounds, exact text and invalid tokens. | numbers.ts, integers.ts, syntax.ts, unions.ts |
 | Sequence | Variable lists, empty and nonempty fixed arrays. Check fixed length, nested elements and selection within a union. | collections.ts, errors.ts, nested-unions.ts, unions.ts |
 | Dictionary | String keys select objects. Other keys select pairs. Test both forms inside unions, duplicate keys, wrong lengths, empty and indented output. | collections.ts, objects.ts, nested-unions.ts, unions.ts |
 | Member lookup | Required members, missing nullable fields, a null-only field, explicit null and nested nullable selections. | basic.ts, optional.ts, objects.ts, classes.ts |
@@ -111,43 +113,54 @@ and ranking only.
 
 ## Reading and writing
 
-Validate the complete input before constructing values. An iterative scanner
-records a value’s kind, text or number spelling, input position, parent, name
-or index, size and the first token after its subtree. Parent links track open
-containers. Count UTF-16 code units as the scanner advances. An input
-character above U+FFFF contributes two units, every other character one.
-Store the current count at the start of a token and report it on errors.
+### Validation and typed places
 
-A malformed suffix must win over a constructor error in an earlier
-element. Therefore validate all syntax first. Store one sequential table
-with numeric columns for kind, payload, parent, label, UTF-16 position,
-size and end. Use a row number for each value. There is no object per
-row and no separate stack of paths. The parallel lists grow by row count,
-so the number of columns places no additional limit on the input.
-At the start reserve each numeric column once. Estimate one token per ten
-native text units, plus two slots for the sentinel and root. Cap the hint
-at 1,024 rows (28 KiB across the seven uint32 columns). This bounds the
-space reserved for a long string with no structure. Denser documents
-grow normally. The private `unitCount` function reads the native length
-without scanning the source.
+Validate the complete input before constructing any value. In particular,
+a malformed suffix wins over a constructor failure earlier in the input.
+An iterative scan keeps a stack for open arrays and objects. Count each
+container on entry, including those in ignored fields. At depth 1,000
+a scalar is legal. A further opening delimiter fails at its own path.
 
-The reader validates every token and stores rows before calling constructors.
-A general reader that builds and traverses rows does more work than
-a typed reader such as serde decoding directly into a struct. Compare
-the same inputs and checks, allowing for this extra work.
+The token, the scanner holding it and the document borrow the same
+immutable input for the duration of parse. A returned value owns its
+strings. The only index retained for reading is a list in opening order. Each entry
+has two uint32 values. The first points immediately past the closing
+delimiter in the source. The second is the index after the whole subtree
+in opening order. Set both on close. Keep no rows for scalars and no
+permanent names, spellings, positions or parent links.
 
-The scanner owns one source string. Lend it to the native reads. Store
-the first plain run directly, without concatenating an empty prefix.
-Document.key and Document.text lend the stored string from the document.
-The caller takes its own value when the result outlives the document.
-For plain ASCII output append the opening quote, value and closing quote
-directly to the writer. Use the shared escaping rules for other strings.
-When converting a record or class, first compare the expected name at
-the next child. On a mismatch search the object in the usual way. An
-omitted nullable field does not consume the next child.
+A typed place consists of a native offset and the index of the next
+container at or after that offset. Each typed read leaves its cursor
+immediately after the value. For a scalar this is the position reached
+by the conversion. For a container use the index entry and give its
+children their own cursor. Only skipping an unread scalar needs a scan
+to its end. Skip intervening whitespace
+and the comma, if present. A closing delimiter ends the child sequence.
+Count immediate children this way for a fixed length, a key and value
+pair or a union rank. Reject an incorrect length before converting any
+child. Variable lists and maps can consume the children in order.
 
-The scanner tracks a native position for slicing and a UTF-16 offset
-for diagnostics. `unitCount` gives the native length. `unit` reports the
+For classes visit constructor inputs in order. For records visit the
+declared fields in order. Try the next member first. On a mismatch
+search the immediate members of this object, jumping over nested
+containers. A missing nullable member supplies null and leaves the next
+member available. The missing marker cannot be a token start. Ranking
+uses the same places and does not construct the alternatives.
+
+Compare unescaped names by range. Decode an escaped key for comparison.
+While validating, keep up to eight name ranges per open object. At its
+ninth member put the decoded names in a set and keep that set until
+the object closes. A duplicate fails immediately after the closing
+quote of the second name, before its colon. Check all unknown fields too.
+Validation consumes string runs and number digits without building values.
+Typed conversion creates each requested string from its runs, keeping
+the original range for a plain string. Accumulate integer digits with
+a check before each multiply and add. Reject fractions and exponents
+for integer types. All eight widths accept `-0` as zero. Pass the original spelling to the floating conversion.
+
+### Text access
+
+`unitCount` gives the native length. `unit` reports the
 following codes at a scalar boundary.
 
 | Input | JavaScript and C# (UTF-16) | Mojo and Rust (UTF-8) | UTF-16 advance |
@@ -168,49 +181,37 @@ rejects unpaired JSON surrogate escapes.
 
 `plainEnd` skips ASCII 32 through 127 inclusive except for quotes and
 backslashes. The two positions advance equally across that run. The
-writer uses the same check. `part` returns the original range for a
-number or an unescaped run. C# borrows a read-only span and Rust borrows
-a string slice. Only `part` materializes a string on those targets.
-No provider retains the borrowed input. All four operations may run
-on any thread without callbacks. The three that take offsets require
-scalar boundaries in the same immutable text. Under those conditions
-they cannot fail. Parsing runs at runtime and type-directed generation
-takes place at compile time.
+writer uses the same check. `part` copies a range of the source. `same`
+compares equal-length ranges without constructing text. All operations
+run on any thread without callbacks or retention of the input. A range
+must stay within its immutable text and its endpoints must be scalar
+boundaries. C# borrows a span and Rust borrows a string slice.
 
-Both directions admit at most 1,000 nested containers, counting each
-object and array, including the outermost. Before entering another,
-report "nested more than 1000 deep" at its path. This bounds the stack
-depth of recursively generated code. The scanner counts open
-containers even inside ignored fields. The writer uses the length of its
-path when starting a container. A scalar at depth 1,000 is valid.
-The same check covers a map encoded as an array of pairs.
+### Failure locations
 
-For an object of at most eight members, walk its immediate child
-tokens by their subtree end to find names and detect duplicates. The ninth
-member creates an index of the decoded names including the earlier eight.
-Each token stores a numeric kind. For strings and numbers the payload
-is an index into the document's text list. For a Boolean it is zero or one.
-For an object the payload is one plus its index in the table list, or zero
-for a small object. Null and arrays have no payload. Each child's label
-is its array index or the index of its decoded name in the text list.
-The generator uses the scanner's kind constants when emitting tests.
-Token zero stands for an omitted nullable field. The root is token one. Skip a validated subtree by
-its end index. Typed readers borrow the document.
+Use the same scanner to replay a prefix only when a diagnostic needs
+a location. Stop before the offending value, after a duplicate name
+or at the syntax failure. Keep the open containers during replay.
+Each array contributes the index of its unfinished child. An object
+contributes its current key only once the entire name has been read.
+Use the existing field quoting rules. Convert the native position to
+a UTF-16 offset, counting two units for a supplementary scalar. Format
+syntax and typed errors in their original order. Missing fields have
+their own path and no offset. Constructor failures point to the opening
+delimiter of the constructed object.
 
-Reject malformed numbers, invalid escapes, unpaired surrogates, duplicate
-decoded names and trailing input even in documents with ignored fields.
-Read unescaped text with a single slice. For unescaped output, surround
-the original string with quotation marks. Append escaped runs to the output string in order. Check other output
-text by iterating scalar codes. Only a string with an escape needs
-positions to slice it. The writer appends to one string
-and builds its indentation unit on demand. A field or index is pending
-until a container opens. Push only container labels, then pop at the
-closing delimiter. Render the open labels and pending leaf only on error.
-Write integer text directly. Only floating values need a nonfinite check. Read path
-segments in reverse index order without popping them. Decode a high
-surrogate only with a following low surrogate. The scalar conversion
-rejects a lone low surrogate. A truncated escape reports the offset at
-the end of the input.
+### Output
+
+Append to a single string. A depth counter checks the same limit as
+input before any opening delimiter, including a map pair. Quoted names
+and the colon, with a leading comma when needed, are constants for
+declared fields in compact output. Indented output adds the comma
+before a line break and a space after the colon. For dynamic keys quote the actual
+name. Escape controls and copy unchanged runs directly into the result.
+Create the indentation unit on demand. Write integers directly and
+check floating text before appending it. When conversion fails, the
+current output is a valid prefix ending just before the failing value.
+Replay that prefix for the error path. No writer labels are retained.
 
 | Type | Representation and rule |
 | --- | --- |
@@ -291,6 +292,7 @@ one level above the package's parent.
 | --- | --- |
 | `test/cases/cursor.ts` | Key order, omitted and escaped names, errors after multibyte input, a malformed suffix before a failing constructor and the path of a nonfinite list element |
 | `test/cases/syntax.ts` | Truncated escapes, both surrogate errors, hexadecimal digits of both cases, escaped controls, supplementary characters at escape and text boundaries, embedded NUL and rejection of invalid UTF-8 at string construction |
+| `test/cases/integers.ts` | Negative zero and one, maximum, overflow, fraction and exponent for each integer width |
 | `test/cases/numbers.ts` | Every integer width and its limits, signed zero, exponent overflow, largest decimal exponent, minimum subnormal and a 17-digit round trip |
 | `test/cases/depth.ts` | At depths 1,000, 1,001 and 100,000, read and write a chain of objects with child lists and check the path of the first rejected container |
 | `test/cases/unions.ts` | First, middle and final alternatives on both input and output, malformed map pairs and nested kind mismatches |
@@ -321,18 +323,18 @@ The JavaScript limits for `parseClass` and `parseList` are 3.0 times
 the handwritten time. The handwritten client uses the native
 `JSON.parse` and loses duplicate names and the original number spelling.
 The typed reader validates the entire document, rejects duplicate
-decoded names and noninteger spellings of integers, and records UTF-16
-positions before constructing the first value. The JavaScript
+decoded names and noninteger spellings of integers, and completes syntax checking
+before constructing the first value. The JavaScript
 `writeList` limit is 1.5. The typed writer maintains the nesting depth,
-error path and field order for each element while the handwritten client
+and field order for each element while the handwritten client
 serializes this known shape in one native `JSON.stringify` call.
 The Mojo `parseClass` limit is 1.5. It includes the same full validation
 and diagnostic positions when the handwritten json-c call reads only the
 two expected fields. These limits leave all result checks in force.
 
-## Measurements
+## Earlier measurements
 
-The input was a 50,000,001-byte array of two million identical
+These measurements predate the container index. The input was a 50,000,001-byte array of two million identical
 `{"id":1234,"name":"abc"}` records. The typed calls read and wrote an
 array of records with a `uint32` and a `string` field. The handwritten Mojo
 control accepted only this shape and unescaped names. Each run compared

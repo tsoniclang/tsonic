@@ -23,3 +23,10 @@ export function plainEnd(text, offset) {
     }
     return offset;
 }
+
+export function same(a, first, b, second, length) {
+    for (let i = 0; i < length; i++) {
+        if (a.charCodeAt(first + i) !== b.charCodeAt(second + i)) return false;
+    }
+    return true;
+}

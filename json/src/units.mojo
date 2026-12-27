@@ -32,3 +32,8 @@ def plainEnd(text: String, offset: UInt32) -> UInt32:
             break
         i += 1
     return UInt32(i)
+
+
+@inline(.always)
+def same(a: String, first: UInt32, b: String, second: UInt32, length: UInt32) -> Bool:
+    return a.as_bytes()[Int(first):Int(first + length)] == b.as_bytes()[Int(second):Int(second + length)]
