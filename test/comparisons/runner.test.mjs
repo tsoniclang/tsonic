@@ -69,6 +69,13 @@ test("an independent observation checks calls and every additional client", () =
     assert.match(observe([{ ...first, output: '{"gives":2}\n' }, last]), /call 1 f/);
 });
 
+test("a wrong acceptance takes precedence over a failing client or missing output", async () => {
+    const project = await read(closures(), "closures/2");
+    const wrong = { ...made, outcome: { accepted: ["run"] }, runs: [{ status: 1 }] };
+    assert.equal(judge(project, wrong).text, "expected a refusal");
+    assert.equal(judge(project, { ...wrong, output: undefined }).text, "expected a refusal");
+});
+
 test("the catalog keeps all fixed seeds and checks each of the four calls", async () => {
     const projects = closures();
     assert.equal(projects.size, 1000);
@@ -105,10 +112,10 @@ test("the text in front of a source moves the places of the applications, and no
     for (const name of ["code/text-positions:two-wrappers-behind-astral-text", "code/findings:a-related-place-in-the-text"]) {
         const project = projects.get("variants/" + name)();
         assert.equal(project.limits.bytes, limits.bytes);
-        assert.equal(project.observe({ outcome: current.check(project) }), null, name);
+        assert.equal(project.checkOutcome(current.check(project)), null, name);
         const short = projects.get("budgets/" + name)();
         assert.equal(short.limits.bytes, project.modules[0].bytes.length - 1);
-        assert.equal(short.observe({ outcome: current.check(short) }), null, name);
+        assert.equal(short.checkOutcome(current.check(short)), null, name);
     }
 });
 

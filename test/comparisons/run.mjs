@@ -42,8 +42,8 @@ async function compiled(folder, projects, options) {
 async function sized(options, names) {
     const projects = await catalog(options);
     return await Promise.all(chosen([...projects.keys()], names).map(async name => {
-        const { modules, observe, runs } = await read(projects, name);
-        return { name, observe, runs, size: modules.reduce((sum, { bytes }) => sum + bytes.length, 0) };
+        const { modules, checkOutcome, checkRuns, runs } = await read(projects, name);
+        return { name, checkOutcome, checkRuns, runs, size: modules.reduce((sum, { bytes }) => sum + bytes.length, 0) };
     }));
 }
 

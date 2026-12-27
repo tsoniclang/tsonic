@@ -108,11 +108,12 @@ function closure(seed) {
     const expected = answers[seed - 1];
     const place = ["app", "entry"], row = { instance: "app", module: "entry", logical: "entry", path: "entry.ts", bytes: Buffer.from(closureText(seed)) };
     return { modules: [row], roots: [place], library: true, maps: [], limits, exports: ["run"], worker: false, providers: [],
-        observe({ outcome, runs }) {
+        checkOutcome(outcome) {
             if (expected === null) return outcome.refused?.length ? null : "expected a refusal";
-            if (!outcome.accepted) return "expected acceptance";
-            return runs[0].output === expected.join("\n") + "\n" ? null : "expected " + expected + ", found " + runs[0].output;
+            return outcome.accepted ? null : "expected acceptance";
         },
+        checkRuns: expected === null ? undefined : runs =>
+            runs[0].output === expected.join("\n") + "\n" ? null : "expected " + expected + ", found " + runs[0].output,
         files: { "client.mjs": 'import { run } from "./out/@entry";\nfor (const a of [1, 6]) for (const b of [true, false]) console.log(run(a, b));\n' }, runs: [{ arguments: ["client.mjs"] }] };
 }
 
