@@ -169,7 +169,7 @@ export class Application implements ImplicitlyCopyable {
     }
 }
 
-// A value by identity in the open body. Its slot follows the public parameters in a body substitution.
+// A value by identity in the open body. Body substitutions number these slots separately from public parameters.
 export class StaticCalculation implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly site: uint32;

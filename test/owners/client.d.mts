@@ -390,7 +390,10 @@ export class SourceText {
     content(): string;
     slice(start: uint32, end: uint32): string | null;
 }
-export type Environment = { readonly owner: "Environment" };
+export type Environment = {
+    readonly scope: uint32;
+    readonly actuals: { readonly start: uint32, readonly count: uint32 };
+};
 export class Substitutions {
     private readonly brand: void; constructor(obligations: owned<ValueRequirements | null>);
     bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList, reports: mut<Reports>, site: Span): Environment | null;
@@ -474,6 +477,8 @@ export class TypeList {
 export class Types {
     private readonly brand: void; constructor();
     primitive(this: mut<Types>, kind: Kind): TypeId;
+    bodyEnvironment(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment;
+    answers(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment;
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId;
     selfOwner(id: TypeId): DeclarationId;
     count(): uint32;

@@ -4,7 +4,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
-import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange, TypeRow } from "./type-rows.js";
 
 export class Environment implements ImplicitlyCopyable {
@@ -48,17 +48,25 @@ export class Environments {
         this.rows = new Arena<Environment>();
     }
 
-    at(id: Id<Environment>): borrow<Environment, this> { return this.rows.at(id); }
+    private known(position: uint32 | null): Environment | null {
+        return position === null ? null : this.rows.at(new Id<Environment>(position));
+    }
 
     lookup(owner: DeclarationId, key: uint32, self: TypeId | null): Environment | null {
-        const known = self === null ? this.ordinary.lookup(owner.position, key) : this.claims.lookup(owner.position, key);
-        return known === null ? null : this.at(new Id<Environment>(known));
+        return this.known(self === null ? this.ordinary.lookup(owner.position, key) : this.claims.lookup(owner.position, key));
+    }
+
+    knownBody(owner: DeclarationId, domain: uint32): Environment | null {
+        return this.known(this.bodies.lookup(owner.position, domain));
+    }
+
+    knownAnswers(owner: DeclarationId, domain: uint32): Environment | null {
+        return this.known(this.open.lookup(owner.position, domain));
     }
 
     body(this: mut<Environments>, owner: DeclarationId, range: TypeRange): Environment {
         const position = this.rows.count();
-        const known = this.bodies.insert(owner.position, range.domain, position);
-        if (known !== null) return this.at(new Id<Environment>(known));
+        this.bodies.insert(owner.position, range.domain, position);
         const value = new Environment(position, owner, null, range, null);
         this.rows.add(value);
         return value;
@@ -66,8 +74,7 @@ export class Environments {
 
     answers(this: mut<Environments>, owner: DeclarationId, range: TypeRange): Environment {
         const position = this.rows.count();
-        const known = this.open.insert(owner.position, range.domain, position);
-        if (known !== null) return this.at(new Id<Environment>(known));
+        this.open.insert(owner.position, range.domain, position);
         const value = new Environment(position, owner, null, range, true);
         this.rows.add(value);
         return value;

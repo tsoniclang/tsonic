@@ -334,11 +334,15 @@ export class Types {
 
     bodyEnvironment(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment {
         const domain = this.internSequence(values);
+        const prior = this.environments.knownBody(owner, domain);
+        if (prior !== null) return prior;
         return this.environments.body(owner, this.sequences.retain(this.rows, domain, values));
     }
 
     answers(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList): Environment {
         const domain = this.internSequence(argumentsList);
+        const prior = this.environments.knownAnswers(owner, domain);
+        if (prior !== null) return prior;
         const range = this.sequences.retain(this.rows, domain, argumentsList);
         return this.environments.answers(owner, range);
     }
