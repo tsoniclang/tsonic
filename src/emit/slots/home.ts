@@ -9,6 +9,7 @@ import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
 import type { PlaceId } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
+import { Protect } from "@core/operations/control";
 import { Move, Write } from "@core/operations/transfer";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
@@ -41,14 +42,14 @@ export class Homes {
     private fields: Uint32Vector;
     private locals: Uint32Vector;
 
-    constructor(source: Source, outline: Outline, levels: Levels, variables: Variables) {
+    constructor(source: Source, outline: Outline, levels: Levels, variables: Variables, points: Points) {
         const known = new Known(source, outline, levels, variables);
         const count = source.code.body.slotCount();
         this.stores = zeros(count);
         this.fields = zeros(count);
         this.locals = zeros(0);
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-            this.moved(known, id);
+            this.guarded(known, id, points);
             if (source.suspends()) this.suspended(source, id);
         }
         const inputs = source.code.body.inputs;
@@ -94,9 +95,17 @@ export class Homes {
 
     // A slot outside of a `try` with a finalizer that gets a value or gives it away inside. Behind the finalizer Mojo does not know
     // which way was taken.
-    private moved(this: mut<Homes>, known: Known, id: OperationId): void {
+    private guarded(this: mut<Homes>, known: Known, id: OperationId, points: Points): void {
         const rows: borrow<Body> = known.source.code.body;
         const operation = rows.row(id).operation;
+        // With a waiting handler the catch argument is outside the native
+        // except even when its last use is before the first suspension.
+        if (points.count !== 0 && is<Protect>(operation)) {
+            const handler = operation.handler;
+            if (handler !== null && known.variables.read(handler.error) && points.inside(rows, handler.body).any()) {
+                this.stores.replace(handler.error.position, 2);
+            }
+        }
         const result = resultOf(operation);
         if (result !== null) this.loose(known, id, result);
         const back = returnedTo(operation);

@@ -248,3 +248,24 @@ test("a spare element keeps the address computed before the next argument", asyn
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
 });
+
+test("a handler can move its error into a waiting call before suspension", async () => {
+    const source = [
+        'import { later } from "./turn";',
+        "async function report(error: owned<Error>): Task<string> { await later(); return error.message; }",
+        "export async function run(other: boolean): Task<string> {",
+        '    try { throw new Error("caught"); } catch (error) {',
+        '        if (other) return await report(new Error("other"));',
+        "        return await report(move(error));",
+        "    }",
+        "}",
+    ];
+    const { projects } = projectsOf({ source, library: true, turn: true, accepted: ["run"] });
+    const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
+    assert.match(text, /var \w+: Keep\[Failure\] = Keep\[Failure\]\(\)/);
+    const calls = [{ call: "run", with: [false], gives: "caught" }, { call: "run", with: [true], gives: "other" }];
+    const row = { name: "error before wait", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});

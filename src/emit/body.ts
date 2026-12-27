@@ -47,7 +47,7 @@ import { PointRange } from "./slots/point.js";
 import { Resume } from "./control/resume.js";
 import { Scopes } from "./control/scope.js";
 import type { Source } from "./frame/source.js";
-import { caught, finishObject, Declarations, house } from "./slots/store.js";
+import { caught, finishObject, Declarations, house, store as storage } from "./slots/store.js";
 import { answer, ask, background, conclude, headPart, item, leaveClosed, type Progress, progress, receive, wait } from "./control/suspend.js";
 import { store, transfer } from "./operations/transfer.js";
 import type { Variables } from "./slots/variable.js";
@@ -344,10 +344,16 @@ export class Writer {
         const later = this.points(handler.body);
         const binding = this.frame.link.tree.bindings.add(new Binding(this.source.wanted(handler.error)));
         const body = this.frame.link.tree.block(inside);
+        const needed = this.plan.variables.read(handler.error) || this.plan.homes.stored(handler.error);
+        // A resumable handler runs outside except. Its error can be read on
+        // the first visit alone, without being live at a suspension.
+        if (later.any() && this.plan.homes.stored(handler.error) && !this.plan.homes.field(handler.error)) {
+            storage(this.frame, this.source, this.plan.homes, handler.error);
+        }
         this.frame.enter();
         const closing = this.points(protect.body).any();
         if (closing || bypass !== null) this.pass(binding, closing, bypass);
-        const used = closing || bypass !== null || this.plan.variables.read(handler.error) || this.plan.homes.stored(handler.error);
+        const used = closing || bypass !== null || needed;
         caught(this.frame, this.source, this.plan.homes, handler.error, binding);
         const flag = this.frame.link.tree.bindings.add(new Binding("caught"));
         if (later.any()) {

@@ -63,7 +63,7 @@ export class Declarations {
 }
 
 // The variable of a slot that Mojo cannot follow, without a value.
-function store(frame: mut<Frame>, source: Source, homes: Homes, slot: SlotId): void {
+export function store(frame: mut<Frame>, source: Source, homes: Homes, slot: SlotId): void {
     const row = source.slot(slot);
     const inside = contentType(frame.link, row.type, row.content);
     const type = storeType(frame.link, inside, homes.keeps(slot));
@@ -103,7 +103,7 @@ export function house(frame: mut<Frame>, source: Source, homes: Homes): void {
 // The slot of an error that an `except` has under this name.
 export function caught(frame: mut<Frame>, source: Source, homes: Homes, slot: SlotId, binding: Id<Binding>): void {
     if (!homes.stored(slot)) return frame.bind(slot, binding, heldValue);
-    if (!homes.field(slot)) store(frame, source, homes, slot);
+    if (frame.space(slot) === null) store(frame, source, homes, slot);
     const error = reference(frame.link.tree, binding);
     const value = take(frame.link.tree, error);
     fill(frame, slot, value);

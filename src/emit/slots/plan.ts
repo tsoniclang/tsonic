@@ -61,7 +61,7 @@ export class Plan {
         keepResults(source, projection);
         this.appends = new Appends(source);
         const variables = new Variables(source, outline, levels, projection, literals);
-        let homes = new Homes(source, outline, levels, variables);
+        let homes = new Homes(source, outline, levels, variables, points);
         homes.groups(levels, variables, points);
         homes.join(spaces);
         for (let position: uint32 = 0; position < source.code.body.slotCount(); position += 1) {
