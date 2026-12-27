@@ -126,14 +126,18 @@ test("a caller must select at least one existing library entry", () => {
     const at = scratch("selection");
     write(at, "main.ts", "export function first(): int32 { return 1; }");
     const library = checkedProgram(at, { library: true });
-    for (const [entries, reason] of [[[], /Nothing of the library/], [[1], /another program/], [[0, 0], /Several selected functions/]]) {
+    for (const [entries, reason] of [
+        [[], /Nothing of the library/],
+        [[1], /index 0\. The selected position belongs to another program/],
+        [[0, 0], /index 1 in main\.ts\. Several selected functions are exported as first$/],
+    ]) {
         const options = createOptions();
         for (const entry of entries) selectEntry(options, entry);
         const { project, diagnostic } = emitMojo(library, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "MOJO_EXPORT");
         assert.match(diagnostic.message, reason);
-        assert.equal(diagnostic.site !== null, entries.length === 2);
+        assert.equal(diagnostic.site, null);
     }
 });
 
