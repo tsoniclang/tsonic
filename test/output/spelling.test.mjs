@@ -178,3 +178,32 @@ test("a warning in a generated public library fails the client check", () => {
         ? { ...file, text: file.text + "\nuse core::fmt::Write;\n" } : file);
     assert.throws(() => runClient({ ...project, files }, "fn main() {}"), /unused import/);
 });
+
+test("the crate covers an uncommon public record getter even with ASCII type and function names", () => {
+    const { project, diagnostic } = emit(`
+export type Row = { 𐐀: int32 };
+export function read(row: Row): int32 { return row.𐐀; }`);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(root, /#!\[allow\(uncommon_codepoints\)\]/);
+    const types = project.files.find(row => row.path === "tsonic_types.rs").text;
+    assert.match(types, /pub fn get_𐐀\(/);
+    runClient(project, "fn main() { assert_eq!(library::read(&library::types::Row::new(42)), 42); }");
+    const hidden = emit(`
+export function read(n: int32): int32 { const row = { 𐐀: n }; return row.𐐀; }`).project;
+    assert.doesNotMatch(hidden.files.find(row => row.path === "lib.rs").text, /uncommon_codepoints/);
+});
+
+test("name a part before the hundredth nested operation", () => {
+    const lengths = [99, 100, 112];
+    const { project, diagnostic } = emit(lengths.map(n =>
+        `export function deep${n}(x: int32): int32 { return x${" + 1".repeat(n)}; }`).join("\n"));
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("/m0.rs")).text;
+    const additions = body.split("\n").map(line => line.match(/\.wrapping_add\(/g)?.length ?? 0);
+    assert.equal(Math.max(...additions), 99);
+    assert.equal(additions.reduce((a, b) => a + b), lengths.reduce((a, b) => a + b));
+    runClient(project, `fn main() {
+        ${lengths.map(n => `assert_eq!(library::deep${n}(3), ${n + 3});`).join("\n")}
+    }`);
+});

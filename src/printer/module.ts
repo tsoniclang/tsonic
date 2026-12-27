@@ -108,9 +108,9 @@ function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(")");
 }
 
-export function printModule(tree: Tree, root: boolean): string {
+export function printModule(tree: Tree, publicTypes: Tree | null): string {
     let out = new Writer();
-    if (root) prelude(out, tree);
+    if (publicTypes !== null) prelude(out, tree, publicTypes);
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<StaticValue>(item)) storage(out, tree, item);
@@ -162,7 +162,7 @@ export function printModule(tree: Tree, root: boolean): string {
         else routine(out, tree, item);
         out.line();
     }
-    if (root) scope(out, tree, "");
+    if (publicTypes !== null) scope(out, tree, "");
     return out.finish();
 }
 
@@ -371,7 +371,10 @@ function nonAscii(name: string): boolean {
     return false;
 }
 
-function unicodeExports(tree: Tree): boolean {
+function unicodeExports(tree: Tree, types: Tree): boolean {
+    for (let i: uint32 = 0; i < types.getters.count(); i += 1) {
+        if (nonAscii(types.getters.row(i))) return true;
+    }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<Export>(item) && nonAscii(item.alias)) return true;
@@ -382,10 +385,10 @@ function unicodeExports(tree: Tree): boolean {
     return false;
 }
 
-function prelude(out: mut<Writer>, tree: Tree): void {
+function prelude(out: mut<Writer>, tree: Tree, types: Tree): void {
     // rustc ignores this lint on individual items. Keep authored names
     // from scripts outside the Unicode general security profile.
-    if (unicodeExports(tree)) {
+    if (unicodeExports(tree, types)) {
         out.text("#![allow(uncommon_codepoints)]");
         out.line();
     }
