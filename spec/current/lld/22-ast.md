@@ -223,7 +223,7 @@ The second form is for functions that a program calls when it runs, the third on
 
 - What leaves the place is decided by the rules of `comptime`: a constant whose type leads to an AST is CONST03. In a record, a union or a type argument it is the same.
 - Inside of the evaluation lists, records and classes of a library can hold nodes and references.
-- A function of the compiler, such as `columns`, is checked and verified like every function, and no backend gets it. If a library exports it, it is no entry. Other sources can still import it.
+- A function of the compiler, such as `columns`, is checked and verified like every function, and no backend gets it. If a library exports it, it is no entry. Other sources can still import it. Keep an exported alias that leads to an AST available for Tsonic imports and omit it from the [published aliases](05-generics.md#closed-aliases-of-a-library).
 - No node and no function takes a value of the type that it describes. `field.name` is a text, and nothing reads the field of an object by a text. So no reflection comes from it.
 
 ## 8. The argument of an `ast` parameter
