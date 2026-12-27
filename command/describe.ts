@@ -17,6 +17,16 @@ function state(answer: mut<Answer>, id: string, fact: Fact): void {
 }
 
 function declare(answer: mut<Answer>, item: Item): void {
+    // Rustdoc describes the unsafe signature for comparison with written
+    // rules. Its safety text alone cannot authorize a calling thread.
+    if (item.link.unsafe) {
+        let reason = "An unsafe Rust call needs a declared thread contract.";
+        for (const fact of item.facts) {
+            if (fact.name === "requires") reason += " " + fact.other;
+        }
+        answer.omit(item.id, item.owner.isEmpty ? null : item.owner, item.name, reason);
+        return;
+    }
     if (item.type) answer.type(item.id, item.name, item.path, item.text);
     else if (!item.owner.isEmpty) answer.member(item.id, item.path, item.text);
     else answer.item(item.id, item.name, item.path, item.text);

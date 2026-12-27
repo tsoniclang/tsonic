@@ -228,6 +228,34 @@ test("a feature change invalidates the crate answer for check and build", async 
     }
 });
 
+test("a safety acknowledgement cannot grant thread access to an unsafe crate operation", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const { root, write } = inspectionProject("thread");
+        const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
+        write("math/src/lib.rs", "pub fn twice(n:i32)->i32 { n*2 }\n" + source);
+        commandResult(cmd, root, "check", 0);
+        function call(path) {
+            write("src/main.ts", 'import { restricted } from "' + path +
+                '"; export function main(): void { unsafe(() => restricted()); }');
+        }
+        call("calc");
+        const problem = commandResult(cmd, root, "build", 1);
+        assert.match(problem, /LINK10/);
+        assert.match(problem, /thread/);
+        assert.match(problem, /Call on the main thread/);
+        assert.equal(existsSync(join(root, "out")), false);
+
+        call("./local");
+        write("src/local.ts", "export declare function restricted(): void;");
+        write("src/local.rules.json", JSON.stringify({
+            restricted: { fails: false, thread: "program", requires: { text: "Call on the main thread." }, inputs: [] },
+        }));
+        write("src/local.rs", source);
+        commandResult(cmd, root, "build", 0);
+        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /unsafe fn external_/);
+    }
+});
+
 function importForInspection(native) {
     const { root, write } = inspectionProject("tools");
     if (native) {
