@@ -16,7 +16,8 @@ import { Split } from "@core/operations/split";
 import { Bound } from "@core/operations/compute";
 import { environment } from "./types/environment.js";
 import { view } from "./values/view.js";
-import { Join, InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
+import { initialize } from "./operations/build.js";
+import { Begin, Join, InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
 import { Call, SlotTarget } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
@@ -24,7 +25,7 @@ import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
-import { Return, Try, Catch, Guard, Finalize, Raise, Unreachable, Else, End, If, Goto, Label, loopTest, loopStep, loopDone, giveResult, Line } from "../tree/statement.js";
+import { Return, Try, Catch, Guard, Finalize, Resume, Raise, Unreachable, Else, End, If, Goto, Label, loopTest, loopStep, loopDone, giveResult, Line } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
@@ -33,7 +34,6 @@ import { rootScope, type ScopeId } from "@core/storage/marks";
 import { wayEnded, wayCompleted, wayLeft, wayYes, wayNo } from "@core/bodies/edge";
 import type { Plan } from "./slots/plan.js";
 import { Frame } from "./frame/frame.js";
-import { resume } from "./control/finalizer.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { before, edge, handler, enter, failed } from "./releases/handler.js";
@@ -211,6 +211,13 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
     for (let i = first; i < end; i += 1) {
         const id = frame.plan.code.body.operation(block, i);
         if (!frame.plan.code.reached(id)) continue;
+        if (is<Begin>(frame.plan.code.body.row(id).operation)) {
+            const stores = initialize(frame.plan, id, end - i, routine);
+            if (stores !== 0) {
+                i += stores;
+                continue;
+            }
+        }
         const completes = frame.plan.code.completes(id);
         const leaves = is<Leave>(frame.plan.code.body.row(id).operation);
         const catches = frame.plan.code.fails(id);
@@ -269,13 +276,7 @@ function protect(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal 
         const offset: uint32 = handler === null ? 1 : 2;
         const invalid = writeStatements(frame, finalizer.body, frame.plan.outline.inside(id) + offset, routine);
         if (invalid !== null) return invalid;
-        // A replaced return can have a different type from the body's
-        // result. Never emit a CLR return for a continuation that cannot resume.
-        for (let i: uint32 = 0; i < finalizer.body.count; i += 1) {
-            const step = frame.plan.code.body.operation(finalizer.body, i);
-            if (frame.plan.code.reached(step) && !frame.plan.code.completes(step)) return null;
-        }
-        resume(frame.plan.code, id, routine);
+        routine.statements.add(new Resume(id.position));
     }
     return null;
 }

@@ -21,7 +21,7 @@ import { Id } from "@base/identity/id";
 import type { BodyList } from "@program/rows/body-list";
 import type { Closure, Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import type { Slot } from "@core/storage/slot";
+import { type Slot, isResult } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Selection } from "@program/targets/selection/selection";
@@ -52,6 +52,8 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         routine.outcome = inner;
     }
     const body: borrow<Body> = instance.code.body;
+    const receiver = instance.form.receiver;
+    if (receiver !== null && !isResult(body.slot(receiver))) return internal("constructor receiver storage", at);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const type = program.types.kind(slot.type).same(kindNever) ? new Type("byte") : layout.select(program, slot.type);
@@ -83,7 +85,7 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     if (refused !== null) return refused;
     routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
     routine.directIterator = directIterator(plan, routine);
-    places(routine);
+    places(plan.code, routine);
     return null;
 }
 

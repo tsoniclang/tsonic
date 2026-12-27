@@ -20,7 +20,10 @@ export function operand(symbols: Symbols, value: Operand): string {
         const armIndex = value.armIndex;
         if (armIndex !== null) return tagged(value.type, armIndex, operand(symbols, value.items[0]));
         let items: string[] = [];
-        for (let i: uint32 = 0; i < value.items.count; i += 1) items.add(`f${i} = ${operand(symbols, value.items[i])}`);
+        for (let i: uint32 = 0; i < value.items.count; i += 1) {
+            const field = value.indices.count === 0 ? i : value.indices[i];
+            items.add(`f${field} = ${operand(symbols, value.items[i])}`);
+        }
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) return numberText(value);

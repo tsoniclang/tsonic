@@ -91,7 +91,7 @@ function failedEnd(plan: Plan, handler: ScopeId | null, id: ActionId, routine: m
         on(plan, at, routine);
         selectCases(plan, at, routine);
         const route = plan.code.route(answer.route);
-        depart(plan.code, route.to, false, routine);
+        depart(plan.code, answer.route, false, routine);
         release(plan, handler, route.first, protectedTail(plan, at, handler), routine);
         routine.statements.add(new Propagate(at.position));
         routine.statements.add(new End());

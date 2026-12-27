@@ -1,4 +1,6 @@
-import type { ScopeMark } from "@core/storage/marks";
+import type { LivePlace } from "@core/bodies/release";
+import type { PlaceId } from "@core/storage/place";
+import { LoanSources } from "@program/loans/sources";
 import type { Verified } from "@core/bodies/verified";
 import type { Plan } from "../slots/plan.js";
 import { Id } from "@base/identity/id";
@@ -84,15 +86,55 @@ export function nativeIterator(row: Routine): boolean {
     return true;
 }
 
-// The CLR iterator can own every value when no address survives a
-// suspension. A lexical scope containing a yield is a conservative bound.
+// A CLR iterator can hoist an ordinary value. An actual address, including
+// one kept by another live slot, needs the activation's stable native block.
+function address(code: Verified, row: Routine, place: PlaceId): boolean {
+    const root = code.body.place(place).root;
+    return is<Id<Slot>>(root) && row.slots[root.position].mode !== "";
+}
+
+function stable(plan: Plan, row: Routine, live: LivePlace, sources: LoanSources): boolean {
+    const code: borrow<Verified> = plan.code;
+    if (live.stableAddress || address(code, row, live.place)) return true;
+    for (let i: uint32 = 0; i < live.supports.count; i += 1) {
+        let next = code.at(live.supports, i);
+        while (true) {
+            const support = code.support(next);
+            if (address(code, row, support.at) || address(code, row, support.backing)) return true;
+            const parent = support.parent;
+            if (parent === null || !support.needsParent) break;
+            next = parent;
+        }
+    }
+    const root = code.body.place(live.place).root;
+    if (!is<Id<Slot>>(root)) return false;
+    const origins = sources.of(root);
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        if (row.slots[origins.at(i).position].mode !== "") return true;
+    }
+    return false;
+}
+
+function stored(plan: Plan, row: Routine): boolean {
+    const code: borrow<Verified> = plan.code;
+    const sources = new LoanSources(plan.program, plan.shapes.selected.contents, code);
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Yield>(code.body.row(id).operation)) continue;
+        const live = code.live(id);
+        for (let i: uint32 = 0; i < live.count; i += 1) {
+            if (stable(plan, row, code.livePlace(code.at(live, i)), sources)) return true;
+        }
+    }
+    return false;
+}
+
 export function directIterator(plan: Plan, row: Routine): boolean {
     if (!row.iterator || row.captures.count !== 0 || row.environments.count !== 0 || row.fallible) return false;
     for (const id of row.inputs) if (row.slots[id].mode !== "") return false;
-    let scopes = new Set<uint32>();
+    let loans = false;
     for (const slot of row.slots) {
         if (slot.type.storage() || slot.type.address || slot.type.borrowed || slot.type.view) return false;
-        if (slot.mode !== "") scopes.add(slot.scope);
+        if (slot.mode !== "") loans = true;
     }
     let offered = false;
     for (let i: uint32 = 0; i < row.statements.count; i += 1) {
@@ -102,13 +144,5 @@ export function directIterator(plan: Plan, row: Routine): boolean {
         if (i + 1 === row.statements.count || !is<EndPark>(row.statements[i + 1])) return false;
         if (item.item !== null) offered = true;
     }
-    if (!offered) return false;
-    const code: borrow<Verified> = plan.code;
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!is<Yield>(code.body.row(id).operation)) continue;
-        for (const scope of scopes) {
-            if (plan.outline.within(plan.outline.scope(new Id<ScopeMark>(scope)), id)) return false;
-        }
-    }
-    return true;
+    return offered && (!loans || !stored(plan, row));
 }

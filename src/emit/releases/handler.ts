@@ -1,6 +1,6 @@
 import type { Plan } from "../slots/plan.js";
-import { Edge, type EdgeWay, wayFailed, wayLeft } from "@core/bodies/edge";
-import { Empty, EnterBody, Possible, Replace, ResumeWaiting, Shorten, type StartId, Suspend } from "@core/bodies/release";
+import { Edge, type EdgeWay, wayFailed, wayLeft, wayClosed, wayEnded, wayCompleted } from "@core/bodies/edge";
+import { Empty, EnterBody, Possible, Replace, frameError, frameExhausted, frameRequest, frameValue, type FrameSignal, Shorten, type StartId, Suspend } from "@core/bodies/release";
 import { Returning, Breaking, Continuing } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
@@ -21,24 +21,41 @@ function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
     const start = plan.code.start(id);
     const site = start.site;
     const waiting = start.waiting;
-    if (waiting !== null) routine.statements.add(new When(binding(plan.code, waiting)));
+    if (waiting !== null) routine.statements.add(new When(binding(plan.code, waiting, start.closing)));
     on(plan, id, routine);
     selectCases(plan, id, routine);
     const route = plan.code.route(answer.route);
     if (is<Replace | Shorten>(site)) release(plan, is<Replace>(site) ? id : null, route.first, null, routine);
-    const to = route.to;
-    if (is<ResumeWaiting>(to)) {
-        const next = plan.code.route(plan.code.waiting(to.waiting).resume);
-        depart(plan.code, next.to, false, routine);
-    } else {
-        const leaving = is<Edge>(site) && site.way.same(wayLeft) && is<Returning | Breaking | Continuing>(route.reason);
-        depart(plan.code, to, leaving, routine);
-    }
+    const leaving = is<Edge>(site) && site.way.same(wayLeft) && is<Returning | Breaking | Continuing>(route.reason);
+    depart(plan.code, answer.route, leaving, routine);
     if (waiting !== null) routine.statements.add(new End());
 }
 
+function delivered(signal: FrameSignal, way: EdgeWay): boolean {
+    if (signal.same(frameValue) || signal.same(frameRequest)) return way.same(wayCompleted);
+    if (signal.same(frameError)) return way.same(wayFailed);
+    if (signal.same(frameExhausted)) return way.same(wayEnded);
+    throw new Error("Unknown frame delivery");
+}
+
+// The immediate result and the resumed result enter the very same start.
+// A synchronous Advance has ordinary edges and no frame.
 export function edge(frame: Frame, id: OperationId, way: EdgeWay, routine: mut<Routine>): void {
     const starts = frame.plan.code.starts(id);
+    let suspended = false;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const at = frame.plan.code.at(starts, i);
+        const start = frame.plan.code.start(at);
+        if (!is<Suspend>(start.site) || !is<Possible>(frame.plan.code.answer(at))) continue;
+        suspended = true;
+        const pause = frame.plan.code.frame(at);
+        if (way.same(wayClosed)) arrive(frame, pause.close, routine);
+        else for (let j: uint32 = 0; j < pause.deliveries.count; j += 1) {
+            const item = frame.plan.code.delivery(frame.plan.code.at(pause.deliveries, j));
+            if (delivered(item.kind, way)) arrive(frame, item.start, routine);
+        }
+    }
+    if (suspended) return;
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = frame.plan.code.at(starts, i);
         const site = frame.plan.code.start(start).site;
