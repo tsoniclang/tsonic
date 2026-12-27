@@ -179,3 +179,20 @@ test("bfloat16 uses the original integer or binary64 bits, including a low bit p
     assert.equal(roundBFloat(NaN), NaN);
     for (const word of [0, 1, 0x7f7f, 0x7f80, 0x8000, 0x80a1, 0xff80]) assert.equal(packBFloat(expandBFloat(word)), word);
 });
+
+test("clear and shrink detach the entire suffix before the first end, including on failure", async () => {
+    const { cutList, resizeList } = await import("../../dist/runtime/array.mjs");
+    for (const count of [0, 1]) {
+        const list = [1, 2, 3, 4], trace = [];
+        function end(item) {
+            trace.push([item, ...list]);
+            if (item !== 3) throw new Error("end " + item);
+        }
+        assert.throws(() => {
+            if (count) resizeList(list, count, null, null, end);
+            else cutList(list, 0, end);
+        }, { message: count ? "end 2" : "end 1" });
+        assert.deepEqual(trace, count ? [[4, 1], [3, 1], [2, 1]] : [[4], [3], [2], [1]]);
+        assert.deepEqual(list, count ? [1] : []);
+    }
+});

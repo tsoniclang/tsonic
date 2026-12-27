@@ -14,16 +14,18 @@ export function get(map, key) {
 }
 
 // Adds a value, or replaces one and keeps its place in the order. `release` drops the old value, or is null if it needs none.
-// The map is complete before that, so it is also complete after an error.
+// Install only after the end, even if the end failed.
 export function put(map, key, value, release) {
     const found = map.get(key);
     if (found === undefined) {
         map.set(key, { key, value });
         return;
     }
-    const old = found.value;
-    found.value = value;
-    if (release !== null) release(old);
+    try {
+        if (release !== null) release(found.value);
+    } finally {
+        found.value = value;
+    }
 }
 
 // The same, but gives the old value.

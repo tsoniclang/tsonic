@@ -49,8 +49,8 @@ test("bytes for a library are a copy in a plain Uint8Array", () => {
 
 test("the ends of a part are checked together", () => {
     for (const [from, to] of [[0, 0], [0, 4], [4, 4], [2, 3]]) checkPart(4, from, to, ...at);
-    for (const [from, to] of [[6, 5], [0, 5], [5, 5]]) fails("Bounds", () => checkPart(4, from, to, ...at));
-    for (const [from, to] of [[3, 2], [5, 4]]) fails("Order", () => checkPart(4, from, to, ...at));
+    for (const [from, to] of [[6, 5], [5, 4], [0, 5], [5, 5]]) fails("Bounds", () => checkPart(4, from, to, ...at));
+    for (const [from, to] of [[3, 2], [4, 1]]) fails("Order", () => checkPart(4, from, to, ...at));
     const data = ["a", "b", "c"];
     assert.deepEqual([[0, 3], [1, 2], [3, 0]].map(([start, count]) => joinPart({ data, start, count }, "-")), ["a-b-c", "b-c", ""]);
 });
@@ -290,4 +290,18 @@ test("the shortest decimal of each finite 16-bit value selects its original bits
     assert.equal(text.readBFloat("1e39"), null);
     assert.equal(library.readFloat(1.00390625, roundBFloat), null);
     assert.equal(library.readFloat(-0, Math.f16round), -0);
+});
+
+test("put ends the old value before installation and retains insertion order on failure", () => {
+    const map = new Map(), seen = [];
+    maps.put(map, "a", 1, null);
+    maps.put(map, "b", 2, null);
+    const first = map.get("a");
+    assert.throws(() => maps.put(map, "a", 3, old => {
+        seen.push([old, first.value]);
+        throw new Error("end");
+    }), /end/);
+    assert.deepEqual(seen, [[1, 1]]);
+    assert.equal(map.get("a"), first);
+    assert.deepEqual([...map.values()], [{ key: "a", value: 3 }, { key: "b", value: 2 }]);
 });

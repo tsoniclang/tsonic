@@ -1,8 +1,8 @@
 import { bounds, order } from "./fault.mjs";
 
-// The part from `from` up to and without `to` of `count` elements. The end is checked first.
+// The part from `from` up to and without `to` of `count` elements. Check both bounds before order.
 export function checkPart(count, from, to, operation, site, start, end) {
-    if (to > count) bounds(operation, site, start, end);
+    if (from > count || to > count) bounds(operation, site, start, end);
     if (from > to) order(operation, site, start, end);
 }
 
