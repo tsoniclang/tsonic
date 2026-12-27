@@ -282,7 +282,7 @@ There are two kinds of input to an operation:
 - `Operand`: a place or a constant. The operation reads it at the moment when it runs.
 - `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first. A constant can stand where a loan for reading is expected.
 
-In each entry of its scope a temporary starts vacant, is filled at most once and is taken at most once. It is filled exactly once on paths delivering its value. An exhausted or failing request leaves its output vacant. Loop slots can be filled again on the next round. Current and saved error homes are locals reusable after transfer.
+In each entry of its scope a temporary starts vacant, is filled at most once and is taken at most once. It is filled exactly once on paths delivering its value. An exhausted or failing request leaves its output vacant. Loop slots can be filled again on the next round. The current error slot and each finalizer’s saved error slot have role `localSlot`. Each can be reused after transfer.
 
 The rows fix each scope boundary, the destination of each Borrow and the transfer or copy into a result. A writer follows those choices. For example a plain list parameter `xs: int32[]` is a Read input of Library(List, [Primitive(Int32)]). An owned parameter uses Own.
 
