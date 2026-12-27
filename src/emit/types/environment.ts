@@ -1,0 +1,52 @@
+import { localField } from "../../layout/class.js";
+import type { Releasing } from "@program/targets/releasing";
+import { IdList } from "@base/identity/list";
+import type { ClosureId } from "@core/storage/key";
+import type { Slot } from "@core/storage/slot";
+import type { Body } from "@core/bodies/body";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { environmentName, walks } from "../../layout/environment.js";
+import { Receiver, Field } from "../../tree/expression.js";
+import { CopyForm, Struct, StructForm, Cleanup } from "../../tree/item.js";
+import { Defer, Attempt, Destroy, type Statement } from "../../tree/statement.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Type } from "../../tree/type.js";
+import { contentType, type Forms } from "./typing.js";
+
+function capture(forms: Forms, id: ClosureId, index: uint32): Slot {
+    const body: borrow<Body> = forms.program.rows.closures.at(id).code.body;
+    return body.rows.slots.at(body.rows.pool.at(body.captures, index));
+}
+
+export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boolean {
+    const count = forms.program.rows.closures.at(id).code.body.captures.count;
+    let fields = new IdList<Type>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const slot = capture(forms, id, i);
+        const type = contentType(tree, forms, slot.type, slot.content, false);
+        if (type === null) return false;
+        fields.append(tree.types.add(type));
+    }
+    let actions = new IdList<Statement>();
+    const recursive = walks(forms.program, forms.layout.releasing, id);
+    const receiver = tree.expressions.add(new Receiver(false));
+    for (let i = count; i !== 0; i -= 1) {
+        // A step stack reverses its actions, so enqueue in capture order.
+        const index = recursive ? count - i : i - 1;
+        const slot = capture(forms, id, index);
+        if (!slot.content.owned()) continue;
+        if (recursive) {
+            const plan: borrow<Releasing> = forms.layout.releasing;
+            const action = plan.group(slot.type) !== null ? "visit" : plan.throws(slot.type) ? "attempt" : plan.has(slot.type) ? "release" : "native";
+            actions.append(tree.addStatement(new Defer(index, action)));
+            continue;
+        }
+        if (!forms.layout.releasing.has(slot.type)) continue;
+        const field = tree.expressions.add(new Field(receiver, localField(index)));
+        actions.append(tree.addStatement(forms.layout.releasing.throws(slot.type) ? new Attempt(field, false) : new Destroy(field, false)));
+    }
+    const run = tree.types.run(fields);
+    const block = tree.block(actions);
+    tree.items.add(new Struct(environmentName(id), run, new StructForm(new CopyForm(false, false), false, null), new Cleanup(block, true, recursive), null));
+    return true;
+}

@@ -1,54 +1,46 @@
-# `@tsonic/target-rust`
+# tsonic-rust
 
-Rust target pack for Tsonic. This package owns Rust target analysis, ownership
-and lifetime contracts, compiler-backed rustdoc providers, Rust AST planning
-and syntax printing, canonical `rustfmt` formatting, generated Cargo artifacts,
-and Cargo toolchain handoff.
+The backend of Tsonic for Rust. It emits Rust modules for a Cargo project you create. Your `Cargo.toml`
+names the generated entry. Run `cargo build` separately to build the crate.
 
-Canonical product documentation lives in the Tsonic repository:
+Use Rust 1.98.1 or later and edition 2024. The private npm package in this repository stages the compiler sources. Host packages distribute the command binary. Rust is one of the [four targets in Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use).
+It supports unfilled storage, CPU vectors and pointers. It rejects GPU imports.
 
-- [Rust manual](https://github.com/tsoniclang/tsonic/tree/main/docs/manual/targets/rust)
-- [Rust reference](https://github.com/tsoniclang/tsonic/tree/main/docs/reference/targets/rust)
-- [Target-pack architecture](https://github.com/tsoniclang/tsonic/blob/main/docs/architecture/target-pack-contract.md)
+## Build an application
 
-## Use in a project
+Follow the [host and toolchain setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/build.md).
+Start with a Cargo binary project and a `package.json` in the same
+folder. Move the sample `src/main.rs` out of `src`. In `Cargo.toml`, set
+the binary entry to the generated file.
 
-Install Node.js 22.18 or newer. Install Rust through rustup with Cargo,
-rustc, rustdoc, rustfmt, and the `rust-src` component, then create, install,
-and run a complete project:
-
-```sh
-npm create tsonic@latest hello-rust -- --target rust
-cd hello-rust
-npm start
+```toml
+[[bin]]
+name = "app"
+path = "out/rust/main.rs"
 ```
 
-The [first Rust project guide](https://github.com/tsoniclang/tsonic/blob/main/docs/manual/get-started.md#build-a-rust-application)
-contains a complete source file, project configuration, native build, and run.
-
-## Package entry points
-
-| Export | Purpose |
-| --- | --- |
-| `@tsonic/target-rust` | Target plugin |
-| `@tsonic/target-rust/provider` | Rust provider-authoring contract |
-
-Runtime crates remain owned by `@tsonic/rust-runtime`,
-`@tsonic/rust-js`, and installed capability packages such as
-`@tsonic/rust-nodejs`.
-
-## Develop this target pack
-
-The sibling Tsonic packages and Rust runtime repositories must be available
-through the workspace dependencies. The selected Rust toolchain must include
-`rustfmt` and `rust-src`; generated Rust is formatted before Tsonic publishes
-it, and native imports use the selected standard library's source declarations.
+Install the command and add the runtime crate from the installed backend.
 
 ```sh
-npm install
-npm run build
-npm test
+npm install --save-dev tsonic @tsonic/rust
+npx tsonic new rust
+cargo add --path node_modules/@tsonic/rust/runtime
+cargo fetch
+npx tsonic check rust
+npx tsonic build rust
+cargo run --release --bin app
 ```
 
-`npm test` runs every target and generated-Cargo proof under the repository's
-bounded memory, task, timeout, and log guards.
+The default Cargo panic strategy works. Imported crates require Cargo
+and `rustdoc`. For standard library imports install `rust-src` or matching
+`rust-docs-json` for your toolchain. See [native dependencies](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md).
+
+## Reference
+
+- [Design](docs/design/HLD.md)
+- [Command, settings and installation](docs/design/lld/07-command.md)
+- [Shared specification coverage](docs/design/coverage.md)
+- [Decisions](docs/decisions.md)
+- [Work](docs/work.md)
+- [Libraries](docs/libraries.md)
+- [Measurements](docs/design/measurements.md)

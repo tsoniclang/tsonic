@@ -1,0 +1,30 @@
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Binding } from "./binding.js";
+import type { Id } from "@base/identity/id";
+
+export class Type implements ImplicitlyCopyable {
+    readonly name: string;
+
+    readonly inner: Id<Type> | null;
+
+    readonly extent: uint32 | null;
+
+    readonly second: Id<Type> | null;
+
+    constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+        this.second = second;
+        this.extent = extent;
+        this.inner = inner;
+        this.name = name;
+    }
+}
+
+export class Parameter implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly type: Type;
+
+    constructor(name: Id<Binding>, type: Type) {
+        this.name = name;
+        this.type = type;
+    }
+}

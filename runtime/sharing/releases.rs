@@ -1,0 +1,219 @@
+// Invoked only at a release selected by Program. These implementations never
+// run from Drop. Rust still owns the storage left after each explicit release.
+pub trait Release {
+    fn release(self);
+}
+
+impl<T: Release> Release for Option<T> {
+    fn release(self) {
+        if let Some(item) = self { item.release(); }
+    }
+}
+
+impl<T: Release> Release for Vec<T> {
+    fn release(mut self) { crate::list::clear_releasing(&mut self); }
+}
+
+impl<T: Release, const N: usize> Release for [T; N] {
+    fn release(self) {
+        for item in self.into_iter().rev() { item.release(); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{list, map};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct Log(u32, Rc<RefCell<Vec<u32>>>);
+
+    impl Release for Log {
+        fn release(self) { self.1.borrow_mut().push(self.0); }
+    }
+
+    #[test]
+    fn release_nested_owners_once_in_reverse_order() {
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        let log = |n| Log(n, seen.clone());
+        let mut items = map::new();
+        map::put_releasing(&mut items, 1, Some([log(1), log(2)]));
+        map::put_releasing(&mut items, 2, None);
+        map::put_releasing(&mut items, 3, Some([log(3), log(4)]));
+        map::put_releasing(&mut items, 1, Some([log(5), log(6)]));
+        let mut list = vec![items];
+        list::clear_releasing(&mut list);
+        assert!(list.is_empty());
+        assert_eq!(*seen.borrow(), [2, 1, 4, 3, 6, 5]);
+    }
+}
+
+use crate::Failure;
+
+/// Only for closed types whose release can throw. An error consumes the
+/// owner too, so a caller must continue with the remaining owners.
+pub trait TryRelease {
+    fn try_release(self) -> Result<(), Failure>;
+}
+
+pub fn remember(pending: &mut Result<(), Failure>, next: Result<(), Failure>) {
+    if let Err(mut error) = next {
+        if let Err(previous) = pending {
+            error.closing |= previous.closing;
+        }
+        *pending = Err(error);
+    }
+}
+
+pub(crate) fn finish<T: TryRelease>(items: impl Iterator<Item = T>) -> Result<(), Failure> {
+    let mut pending = Ok(());
+    for item in items {
+        remember(&mut pending, item.try_release());
+    }
+    pending
+}
+
+impl<T: TryRelease> TryRelease for Option<T> {
+    fn try_release(self) -> Result<(), Failure> {
+        self.map_or(Ok(()), T::try_release)
+    }
+}
+
+impl<T: TryRelease> TryRelease for Vec<T> {
+    fn try_release(self) -> Result<(), Failure> { finish(self.into_iter().rev()) }
+}
+
+impl<T: TryRelease, const N: usize> TryRelease for [T; N] {
+    fn try_release(self) -> Result<(), Failure> { finish(self.into_iter().rev()) }
+}
+
+#[cfg(test)]
+mod failures {
+    use super::*;
+    use crate::{Text, list, map};
+    use std::cell::RefCell;
+
+    #[derive(Clone)]
+    struct Item<'a>(&'a RefCell<Vec<&'static str>>, &'static str);
+
+    impl TryRelease for Item<'_> {
+        fn try_release(self) -> Result<(), Failure> {
+            self.0.borrow_mut().push(self.1);
+            Err(Failure::new(Text::literal("cleanup"), self.1))
+        }
+    }
+
+    #[test]
+    fn replacement_and_reverse_release() {
+        let trace = RefCell::new(vec![]);
+        let mut entries = map::new();
+        map::put_try(&mut entries, 1, Item(&trace, "old")).unwrap();
+        map::put_try(&mut entries, 2, Item(&trace, "second")).unwrap();
+        assert!(map::put_try(&mut entries, 1, Item(&trace, "new")).is_err());
+        let mut items = vec![Some(entries)];
+        let failure = list::clear_try(&mut items).unwrap_err();
+        assert!(items.is_empty());
+        assert_eq!(failure.place(), Some("new"));
+        assert_eq!(*trace.borrow(), ["old", "second", "new"]);
+    }
+
+    #[test]
+    fn shrinking_keeps_the_prefix_and_reports_the_last_failure() {
+        let trace = RefCell::new(vec![]);
+        let mut items = vec![Item(&trace, "keep"), Item(&trace, "b"), Item(&trace, "c")];
+        let fill = Item(&trace, "fill");
+        let failure = list::resize_try(&mut items, 1, &fill).unwrap_err();
+        assert_eq!(failure.place(), Some("b"));
+        assert_eq!(*trace.borrow(), ["c", "b"]);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].1, "keep");
+        list::resize_try(&mut items, 2, &fill).unwrap();
+        assert_eq!(items[1].1, "fill");
+        assert_eq!(*trace.borrow(), ["c", "b"]);
+    }
+
+    #[test]
+    fn close_survives_replacement() {
+        let mut pending = Err(Failure::close());
+        remember(&mut pending, Err(Failure::new(Text::literal("failure"), "hook")));
+        remember(&mut pending, Ok(()));
+        assert!(pending.unwrap_err().closing);
+    }
+}
+
+/// A Rust caller owns the result until it explicitly releases it, moves
+/// it into a generated adapter, or lets it fall out of scope.
+pub struct Owned<T> {
+    value: Option<T>,
+    finish: fn(T) -> Result<(), Failure>,
+}
+
+impl<T> Owned<T> {
+    pub fn new(value: T, finish: fn(T) -> Result<(), Failure>) -> Self {
+        Self { value: Some(value), finish }
+    }
+
+    pub fn get(&self) -> &T { self.value.as_ref().unwrap() }
+
+    /// # Safety
+    /// The caller assumes the complete planned release obligation.
+    pub unsafe fn transfer(mut self) -> T { self.value.take().unwrap() }
+
+    pub fn release(mut self) -> Result<(), Failure> {
+        (self.finish)(self.value.take().unwrap())
+    }
+}
+
+impl<T> Drop for Owned<T> {
+    fn drop(&mut self) {
+        if let Some(value) = self.value.take() {
+            if let Err(error) = (self.finish)(value) {
+                crate::start::unhandled(error);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod public_owners {
+    use super::*;
+    use std::{cell::Cell, rc::Rc};
+
+    fn finish(log: Rc<Cell<usize>>) -> Result<(), Failure> {
+        log.set(log.get() + 1);
+        Ok(())
+    }
+
+    #[test]
+    fn exactly_one_release_path() {
+        let log = Rc::new(Cell::new(0));
+        drop(Owned::new(log.clone(), finish));
+        Owned::new(log.clone(), finish).release().unwrap();
+        let value = unsafe { Owned::new(log.clone(), finish).transfer() };
+        assert_eq!(log.get(), 2);
+        finish(value).unwrap();
+        assert_eq!(log.get(), 3);
+    }
+
+    #[test]
+    fn explicit_failure_returns_and_drop_failure_reaches_the_loop() {
+        fn fail(_: ()) -> Result<(), Failure> {
+            Err(Failure::new(crate::Text::literal("release"), "entry"))
+        }
+        assert!(Owned::new((), fail).release().is_err());
+        let result = crate::start::enter(|| {
+            drop(Owned::new((), fail));
+            Ok(())
+        });
+        assert!(result.is_err());
+    }
+}
+
+impl<T> Release for crate::Empty<T> {
+    fn release(self) {}
+}
+
+impl<T> TryRelease for crate::Empty<T> {
+    fn try_release(self) -> Result<(), Failure> { Ok(()) }
+}

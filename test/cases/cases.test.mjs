@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { engine, shared } from "../support/adapter.mjs";
+import { interpreterCases } from "../support/miri.mjs";
+import { groups, runAll } from "../support/join.mjs";
+
+const { calledCases, runCalls } = await shared("runner.mjs");
+
+// Only observed temporary refusals belong here. Unrun cases remain required.
+const pending = [];
+
+test("shared calls agree with the case results and pending inventory", async context => {
+    const cases = [...interpreterCases(await calledCases(), context), ...returnedLoans()];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll, pending });
+    context.diagnostic(ran + " cases ran");
+    assert.ok(ran > 0);
+    assert.equal(wrong.length, 0, wrong.join("\n"));
+    assert.equal(ran + pending.length, cases.length);
+});
+
+// Each call must restore the live allocation count, including when the
+// second field fails after the first acquired heap-backed text.
+test("native storage survives and releases partial objects", async () => {
+    const { found } = await shared("comparison/judge.mjs");
+    const compiler = engine();
+    const rows = [];
+    const read = expression => [
+        "export function read(divisor: int32): int32 {",
+        "    try {",
+        "        const pair = " + expression + ";",
+        "        return pair.value;",
+        "    } catch (e) { return -1; }",
+        "}",
+    ];
+    const pair = (extra = "", method = "") => [
+        "class Pair {",
+        "    name: string;",
+        "    value: int32;",
+        "    constructor(name: string, divisor: int32) {",
+        "        this.name = name;",
+        "        this.value = 10 / divisor;",
+        extra,
+        "    }",
+        method,
+        "}",
+        ...read("new Pair(`ten${divisor}`, divisor)"),
+    ];
+    for (const [name, source] of [
+        ["ordinary", pair()],
+        ["addressed", pair("this.read();", "read(): int32 { return this.value; }")],
+        ["hook", pair("", "@drop end(this: mut<this>): void {}")],
+        ["record", read("{ name: `ten${divisor}`, value: 10 / divisor }")],
+    ]) {
+        const calls = [{ call: "read", with: [0], gives: -1 }, { call: "read", with: [2], gives: 5 }];
+        const content = { library: true, accepted: ["read"], source, calls };
+        const { project, program, differences } = found(compiler, content);
+        assert.deepEqual(differences, [], name);
+        const output = await compiler.emit(project, calls, program);
+        assert.equal(output.failed, undefined, name);
+        rows.push({ name, output, calls });
+    }
+    const answers = runAll(rows);
+    for (const result of answers) assert.deepEqual(result, [{ gives: -1 }, { gives: 5 }]);
+});
+
+test("rejected Rust crates keep their names and later cases still run", () => {
+    const rows = Array.from({ length: 34 }, (_, i) => ({ name: "row-" + i }));
+    const seen = [];
+    assert.throws(() => groups(rows, batch => {
+        seen.push(batch.map(row => row.name));
+        if (seen.length === 1) return { rejected: new Map([[0, "first"], [31, "last"]]) };
+        if (seen.length === 2) return { rejected: new Map([[1, "second"]]) };
+        return { answers: batch.map(() => []) };
+    }), /row-0 first[\s\S]*row-31 last[\s\S]*row-2 second/);
+    assert.deepEqual(seen.map(row => row.length), [32, 30, 29, 2]);
+    assert.deepEqual(seen.at(-1), ["row-32", "row-33"]);
+    assert.throws(() => groups(rows, () => { throw new Error("driver"); }), /driver/);
+});
+
+// The normal call runner selects only the entry points it invokes.
+// Select the other public entries too and compile them alongside their callers.
+test("public projections are emitted even when the client calls only their wrappers", async () => {
+    const { found } = await shared("comparison/judge.mjs");
+    const { compareCalls } = await shared("comparison/compare.mjs");
+    const publicCompiler = engine();
+    const remaining = new Set([
+        "public-scalar-origin-in-returned-view",
+        "owned-receiver-through-interface",
+        "public-function-input",
+        "public-text-borrow",
+        "public-unicode-field",
+        "public-async-change-before-wait",
+    ]);
+    const rows = [];
+    for (const { name, content } of await calledCases()) {
+        if (!remaining.has(content.name)) continue;
+        remaining.delete(content.name);
+        const { project, program, differences } = found(publicCompiler, content);
+        assert.deepEqual(differences, [], name);
+        const requested = content.accepted.map(call => ({ call }));
+        const output = await publicCompiler.emit(project, requested, program);
+        assert.equal(output.failed, undefined, name + " " + output.failed);
+        const entries = output.manifest.exports;
+        assert.deepEqual(entries.map(e => e.name).sort(), [...content.accepted].sort(), name);
+        rows.push({ name, calls: content.calls, output });
+    }
+    assert.deepEqual([...remaining], []);
+    const answers = runAll(rows);
+    assert.equal(answers.length, rows.length);
+    rows.forEach((row, i) => assert.deepEqual(compareCalls(row.calls, answers[i]), [], row.name));
+});
+
+function returnedLoans() {
+    const cases = [];
+    function add(name, source) {
+        const content = { source, library: true, accepted: ["run"], calls: [{ call: "run", with: [], gives: 4 }] };
+        cases.push({ name: "rust/returned-loans:" + name, content });
+    }
+    for (const [name, type, guard] of [
+        ["union", "A | B", "if (!is<A>(x)) return 0;"],
+        ["optional", "A | null", "if (x === null) return 0;"],
+        ["plain", "A", ""],
+        ["holder", "A | B", "if (!is<A>(x)) return 0;"],
+    ]) {
+        const held = name === "holder";
+        const destination = held ? "p.v" : "p";
+        add(name, [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type A = { a: int32, v: C }; type B = { v: C, z: string };",
+            held ? "class Edit { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } }" : "",
+            held ? "function pick(c: mut<C>): Edit { return new Edit(c.n); }"
+                : "function pick(c: mut<C>): mut<int32> { return c.n; }",
+            "function f(x: mut<" + type + ">): int32 { " + guard,
+            held ? "let p = pick(x.v);" : "let p: mut<int32> = pick(x.v);",
+            destination + " = 1; const s = x.a; " + destination + " = s + 1; return " + destination + "; }",
+            "export function run(): int32 { let x: " + type + " = { a: 3, v: new C(2) }; return f(x); }",
+        ]);
+    }
+    for (const local of [true, false]) {
+        for (const first of [true, false]) {
+            const order = first ? "write-first" : "read-first";
+            const parameters = first ? "x: mut<int32>, n: int32" : "n: int32, x: mut<int32>";
+            const argumentsOfCall = first ? "a.left, a.right.count" : "a.right.count, a.left";
+            const setup = "let a: Pair = { left: 1, right: { count: 3 } };";
+            add((local ? "local-" : "target-") + order, [
+                "type Side = { count: int32 }; type Pair = { left: int32, right: Side };",
+                "function bump(" + parameters + "): void { x = x + n; }",
+                local ? "export function run(): int32 { " + setup : "function change(a: mut<Pair>): int32 {",
+                "bump(" + argumentsOfCall + "); return a.left; }",
+                local ? "" : "export function run(): int32 { " + setup + " return change(a); }",
+            ]);
+        }
+    }
+    add("map", [
+        "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+        "export function run(): int32 { let m = new Map<string, Item>(); m.set('a', new Item(3));",
+        "const p: borrow<Item> = m['a']; const n = m.count; return p.n + int32(n); }",
+    ]);
+    return cases;
+}

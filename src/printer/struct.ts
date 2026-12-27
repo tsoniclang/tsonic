@@ -1,0 +1,228 @@
+import type { mut, uint32 } from "@platform/core";
+import { closeCall, openCall } from "./code.js";
+import { header, structureStep } from "./step.js";
+import { concat, decimal } from "../platform/format.js";
+import type { SliceView, Struct, Trait } from "../tree/item.js";
+import type { Tree } from "../tree/tree.js";
+import { attributes } from "./attributes.js";
+import { block, sequence } from "./statement.js";
+import { printType } from "./types.js";
+import type { Writer } from "./writer.js";
+
+export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
+    attributes(out, tree, row.attributes, null);
+    if (row.form.copies.allowed) {
+        out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
+        out.line();
+    }
+    out.text("pub struct ");
+    out.text(row.name);
+    out.text(" {");
+    out.depth += 1;
+    if (row.fields.count === 0) {
+        out.line();
+        out.text("pub(crate) empty: u8,");
+    } else if (row.form.identity) {
+        out.line();
+        out.text("pub(crate) stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+            out.text(",");
+        }
+        out.text(")>() == 0) as usize],");
+    }
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        out.line();
+        attributes(out, tree, row.attributes, i);
+        out.text("pub(crate) field");
+        out.text(decimal(i));
+        out.text(": ");
+        printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+        out.text(",");
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+    const access = row.form.access;
+    if (access !== null) record(out, tree, row, access);
+    const release = row.release;
+    if (release !== null) {
+        if (release.recursive) return structureStep(out, tree, row.name, release);
+        out.line();
+        out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
+        out.text(row.name);
+        if (release.fails) {
+            out.text(" { fn try_release(mut self) -> Result<(), tsonic_runtime::Failure> {");
+            out.depth += 1;
+            out.line();
+            out.text("let mut cleanup = Ok(());");
+            out.line();
+            sequence(out, tree, release.actions);
+            out.text("cleanup");
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        } else {
+            out.text(" { fn release(mut self) ");
+            block(out, tree, release.actions);
+        }
+        out.text(" }");
+    }
+}
+
+function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: boolean): void {
+    const item = tree.methods.at(tree.methods.item(row.methods, i));
+    out.line();
+    out.text(dispatch ? "pub(crate) unsafe fn call_" : "fn call_");
+    out.text(decimal(i));
+    out.text(item.receiver === "owned" ? "(self: Box<Self>" : item.receiver === "mut" ? "(&mut self" : "(&self");
+    for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
+        out.text(", a");
+        out.text(decimal(n));
+        out.text(": ");
+        printType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
+    }
+    out.text(") -> Result<");
+    printType(out, tree, item.result);
+    out.text(", tsonic_runtime::Failure>");
+    if (dispatch) {
+        out.text(" { match *self { ");
+        for (let arm: uint32 = 0; arm < 2; arm += 1) {
+            out.text(arm === 0 ? "Self::Object(p) => " : "Self::Slice(p) => ");
+            out.text(row.name);
+            out.text("::call_");
+            out.text(decimal(i));
+            out.text("(unsafe { &*p }");
+            for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
+                out.text(", a");
+                out.text(decimal(n));
+            }
+            out.text("), ");
+        }
+        out.text("} }");
+        return;
+    }
+    const call = item.call;
+    if (call === null) {
+        out.text(";");
+        return;
+    }
+    out.text(" { ");
+    openCall(out, call.effect);
+    if (call.contract) out.text("unsafe { ");
+    out.text(call.path);
+    out.text(item.receiver === "owned" ? "(*self" : "(self");
+    for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
+        out.text(", a");
+        out.text(decimal(n));
+    }
+    out.text(")");
+    if (call.contract) out.text(" }");
+    closeCall(out, call.effect);
+    out.text(" }");
+}
+
+export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
+    const type = row.concrete;
+    if (row.trusted && type === null) {
+        out.text("/// # Safety");
+        out.line();
+        out.text("/// Preserve loan origins, validity and exclusive access for all stored and returned addresses.");
+        out.line();
+    }
+    if (row.trusted) out.text(type === null ? "pub unsafe trait " : "unsafe impl ");
+    else out.text(type === null ? "pub trait " : "impl ");
+    out.text(row.name);
+    if (type !== null) {
+        out.text(" for ");
+        printType(out, tree, type);
+    }
+    out.text(" {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i, false);
+    out.line();
+    out.text("fn end(self: Box<Self>");
+    if (row.end.walk) out.text(", steps: &mut tsonic_runtime::Steps");
+    out.text(") -> Result<(), tsonic_runtime::Failure>");
+    if (type === null) out.text(";");
+    else if (row.end.visit) out.text(" { steps.boxed(self); Ok(()) }");
+    else if (row.end.fails) out.text(" { tsonic_runtime::TryRelease::try_release(*self) }");
+    else out.text(row.end.releases ? " { tsonic_runtime::Release::release(*self); Ok(()) }" : " { Ok(()) }");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+    if (type === null && row.end.walk) {
+        header(out, concat("Box<dyn ", concat(row.name, ">")), row.end.fails);
+        out.text("unsafe { at.read() }.end(steps)");
+        out.depth -= 1;
+        out.line();
+        out.text("} }");
+    } else if (type === null) {
+        out.line();
+        out.text(row.end.fails ? "impl tsonic_runtime::TryRelease for Box<dyn " : "impl tsonic_runtime::Release for Box<dyn ");
+        out.text(row.name);
+        if (row.end.fails) out.text("> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { self.end() } }");
+        else out.text("> { fn release(self) { self.end().expect(\"infallible interface release\") } }");
+    }
+}
+
+export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
+    out.text("#[derive(Clone, Copy)]");
+    out.line();
+    out.text("pub enum ");
+    out.text(row.trait.name);
+    out.text("_Read { Object(*const dyn ");
+    out.text(row.trait.name);
+    out.text("), Slice(*const ");
+    printType(out, tree, row.slice);
+    out.text(") }");
+    out.line();
+    out.text("impl ");
+    out.text(row.trait.name);
+    out.text("_Read {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < row.trait.methods.count; i += 1) method(out, tree, row.trait, i, true);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
+// A structural record has no constructor invariant. Keep the physical
+// fields private and expose the source fields through shared reads.
+function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void {
+    out.line();
+    out.text("impl ");
+    out.text(row.name);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    out.text("pub fn new(");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        out.text("field");
+        out.text(decimal(i));
+        out.text(": ");
+        printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+        out.text(",");
+    }
+    out.text(") -> Self { Self { ");
+    if (row.fields.count === 0) out.text("empty: 0");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        out.text("field");
+        out.text(decimal(i));
+        out.text(",");
+    }
+    out.text(" } }");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        out.line();
+        out.text("pub fn get_");
+        out.text(tree.getters.row(first + i));
+        out.text("(&self) -> &");
+        printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+        out.text(" { &self.field");
+        out.text(decimal(i));
+        out.text(" }");
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}

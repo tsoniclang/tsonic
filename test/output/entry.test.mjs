@@ -1,0 +1,287 @@
+import * as api from "@tsonic/rust";
+import { sourceProject } from "../support/adapter.mjs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { runtime, execute } from "../support/build.mjs";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { emit } from "./source.mjs";
+
+test("integer map updates require the same key and a plain fallback", () => {
+    for (const [key, fallback, fused] of [["k", "7", true], ["other", "7", false], ["k", "read()", false]]) {
+        const { project, diagnostic } = emit(`
+function read(): int32 { return 7; }
+export function run(k: int32, other: int32): int32 {
+    let m = new Map<int32, int32>();
+    m.set(k, (m.get(${key}) ?? ${fallback}) + 2);
+    return m.get(k) ?? 0;
+}`);
+        assert.equal(diagnostic, null);
+        const code = project.files.map(file => file.text).join("\n");
+        assert.equal(code.includes("map::add_copy"), fused);
+    }
+});
+
+test("an exported view preserves the lifetime of a copied scalar provider", () => {
+    const { project, diagnostic } = emit(`
+class View { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }
+export function view(x: int32): origins<View, x> { return new View(x); }`);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /<'a>\(a0: &'a i32\).*Borrowed<'a,/);
+    assert.match(root, /::f\d+\(\*a0\)/);
+});
+
+test("a consuming interface method transfers the boxed receiver once", () => {
+    const { project, diagnostic } = emit(`
+interface Sink { take(this: owned<this>): int32; }
+class Item implements Sink {
+    take(this: owned<Item>): int32 { return 1; }
+}
+export function consume(s: owned<Sink>): int32 { return move(s).take(); }
+export function run(): int32 { return consume(new Item()); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(text, /fn call_0\(self: Box<Self>\)/);
+    assert.match(text, /::f\d+\(\*self\)/);
+});
+
+test("a separate Rust caller constructs a public record and implements an interface", () => {
+    const source = `
+export type Row = { grams: uint32 };
+export type Label = { grams: uint32 };
+export interface Sink { take(this: owned<this>): int32; }
+export class Box { n: int32; constructor(n: int32) { this.n = n; } }
+export function weigh(value: Row): Label { return {grams: value.grams}; }
+export function boxValue(value: Box): int32 { return value.n; }
+export function consume(s: owned<Sink>): int32 { return move(s).take(); }`;
+    const { project, diagnostic } = emit(source);
+    assert.equal(diagnostic, null);
+    const dir = mkdtempSync(join(tmpdir(), "rust-public-"));
+    function write(name, text) {
+        const file = join(dir, name);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, text);
+    }
+    for (const file of project.files) write("library/" + file.path, file.text);
+    const dependency = `tsonic_runtime = { path = ${JSON.stringify(runtime)} }`;
+    write("library/Cargo.toml", `[package]
+name = "library"
+edition = "2024"
+version = "0.1.0"
+[lib]
+path = "lib.rs"
+[dependencies]
+${dependency}
+`);
+    write("Cargo.toml", `[package]
+name = "public_client"
+edition = "2024"
+version = "0.1.0"
+[dependencies]
+library = { path = "library" }
+${dependency}
+`);
+    write("src/main.rs", `
+use library::types::{Row, Label, Sink};
+use tsonic_runtime::{Owned, Failure};
+struct Value(i32);
+impl Sink for Value {
+    fn call_0(self: Box<Self>) -> Result<i32, Failure> { Ok(self.0) }
+    fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
+}
+fn main() -> std::process::ExitCode {
+    tsonic_runtime::start::run(|| {
+        let input = Row::new(41);
+        let output: Label = library::weigh(&input);
+        assert_eq!(*output.get_grams(), 41);
+        let sink: Box<dyn Sink> = Box::new(Value(42));
+        assert_eq!(library::consume(Owned::new(sink, |s| s.end()))?, 42);
+        let _: fn(&library::types::Box) -> i32 = library::boxValue;
+        Ok(())
+    })
+}
+`);
+    const result = execute(dir, "cargo", ["run", "--quiet", "--offline"]);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("an earlier unrelated entry does not rename public functions, records or closed applications", () => {
+    const base = `
+export class Parcel<T> { value:T; constructor(value:owned<T>){ this.value=move(value); } }
+export type Weight = { grams: uint32 };
+export function grams(value: Weight): uint32 {return value.grams;}
+export function width(value: {width:int32}): int32 {return value.width;}
+export function small(value: Parcel<int32>): int32 {return value.value;}
+export function large(value: Parcel<int64>): int64 {return value.value;}
+export function match(): int32 {return 1;}`;
+    const [original, extended] = [base, 'export function extra(r:{zone:string}): string {return copy(r.zone);}\n' + base].map(source => {
+        const {project, diagnostic} = emit(source);
+        assert.equal(diagnostic, null);
+        return Object.fromEntries(project.manifest.exports.map(e => [e.name, [e.symbol, ...e.types]]));
+    });
+    for (const [name, entry] of Object.entries(original)) assert.deepEqual(extended[name], entry);
+    assert.equal(original.match[0], "r#match");
+    assert.match(original.grams[1], /::types::Weight$/);
+    assert.match(original.width[1], /::types::Record_[a-f0-9]{8}$/);
+    assert.match(original.small[1], /::types::Parcel_[a-f0-9]{8}$/);
+    assert.notEqual(original.small[1], original.large[1]);
+});
+
+test("module collisions qualify public types and functions and preserve a re-export", () => {
+    const source = sourceProject(false);
+    api.addModule(source, "project", "row.ts", Buffer.from("export type Row = { count:int32 };"));
+    for (const path of ["left.ts", "right.ts"]) {
+        const alias = path === "left.ts" ? `
+import type { Row } from "./row";
+export type { Row as Label } from "./row";
+export function count(value:Row):int32 {return value.count;}` : "";
+        api.addModule(source, "project", path, Buffer.from(`
+${alias}
+export class Box { n:int32; constructor(n:int32){this.n=n;} }
+export function read(value:Box):int32 {return value.n;}`));
+        api.addRoot(source, "project", path);
+    }
+    const { program, diagnostics } = api.checkSource(source);
+    assert.ok(program, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = api.emitRust(program, options);
+    assert.equal(diagnostic, null);
+    const exports = Object.fromEntries(project.manifest.exports.map(e => [e.symbol, e.types[0]]));
+    assert.match(exports.count, /::types::Label$/);
+    for (const path of ["left", "right"]) {
+        assert.ok(exports[path + "::read"].endsWith("::types::" + path + "::Box"), JSON.stringify(exports));
+    }
+});
+
+test("public sequences use aliases of the runtime type", () => {
+    const {project, diagnostic} = emit(`
+export type Steps = Sequence<int32>;
+export function* values(): Steps {yield 1;}
+export async function* later(): AsyncSequence<int32> {yield 2;}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(f => f.path === "lib.rs").text;
+    assert.match(text, /pub type Steps = tsonic_runtime::sequence::Sequence<i32>;/);
+    assert.match(text, /pub type Sequence_[a-f0-9]{8} = tsonic_runtime::sequence::AsyncSequence<i32>;/);
+    assert.equal(project.manifest.types.filter(e => e.category === "sequence").length, 2);
+});
+
+test("selected public cases refuse kernels and preserve Rust wrapper types and cleanup reach", async () => {
+    const {shared} = await import("../support/adapter.mjs");
+    const {readCases, projectOf} = await shared("read.mjs");
+    const {build} = await shared("current.mjs");
+    const cases = [
+        "modules/kernels/barriers:captured-choice",
+        "concurrency/sequences/results-without-values:generator-of-an-interface-gives-nothing",
+        "concurrency/sequences/results-without-values:async-generator-of-an-interface-gives-an-error",
+        "concurrency/threads/weak-after-release:generic-upgrade",
+        "loops/indexed:an-absent-value-is-tested-first",
+    ];
+    for (const {name, content} of await readCases(cases)) {
+        const {program, diagnostics} = api.checkSource(build(api, {...projectOf(content), library:true}));
+        assert.ok(program, JSON.stringify(diagnostics));
+        const options = api.createOptions();
+        const selected = name.includes("weak-after-release") ? "weak" : "run";
+        const index = api.programEntries(program).findIndex(e => e.name === selected);
+        assert.ok(index >= 0, name);
+        api.selectEntry(options, index);
+        const {project, diagnostic} = api.emitRust(program, options);
+        if (name.startsWith("modules/")) {
+            assert.equal(diagnostic.code, "RUST_LINK");
+            assert.match(diagnostic.message, /GPU/);
+            assert.equal(diagnostic.site.source, "entry.ts");
+            continue;
+        }
+        assert.equal(diagnostic, null, name);
+        const file = path => project.files.find(f => f.path === path).text;
+        if (selected === "weak") assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);
+        else if (name.startsWith("loops/")) assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);
+        else assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
+    }
+});
+
+test("loan union inputs and their variant table use the same public path", () => {
+    const {project, diagnostic} = emit("export function run(value: int32 | string): int32 { return 1; }");
+    assert.equal(diagnostic, null);
+    const type = project.manifest.exports[0].types[0];
+    const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + ">"));
+    assert.equal(arms.length, 2, type);
+    assert.match(arms[0].owner, /^crate::types::Union_[a-f0-9]{8}_Loan$/);
+});
+
+test("Rust normalization cannot merge two source names or the escape prefix", () => {
+    const {project, diagnostic} = emit(String.raw`
+export function é():int32 { return 1; }
+export function e\u0301():int32 { return 2; }
+export function ts0_101_769_():int32 { return 3; }
+export function q\u0301():int32 { return 4; }
+export function 𐐀():int32 { return 5; }`);
+    assert.equal(diagnostic, null);
+    const symbols = project.manifest.exports.map(row => row.symbol);
+    assert.deepEqual(symbols.slice(0, 2), ["é", "ts0_101_769_"]);
+    assert.equal(new Set(symbols.map(s => s.normalize("NFC"))).size, 5);
+    assert.equal(symbols[3], "q\u0301");
+    assert.equal(symbols[4], "𐐀");
+    assert.match(project.files.find(f => f.path === "lib.rs").text, /#!\[allow\(uncommon_codepoints\)\]/);
+    const ascii = emit("export function count():int32 {return 1;}").project;
+    assert.doesNotMatch(ascii.files.find(f => f.path === "lib.rs").text, /uncommon_codepoints/);
+});
+
+test("an explicit receiver inline mark suppresses the automatic hint", () => {
+    const {project, diagnostic} = emit(`
+attr({ get: inline });
+class Count { get():int32 {return 1;} }
+export function run():int32 {return new Count().get();}`);
+    assert.equal(diagnostic, null);
+    assert.equal(project.files.map(f => f.text).join("").match(/#\[inline\]/g)?.length, 1);
+});
+
+test("an exported future keeps its text input borrowed and stays on its loop thread", () => {
+    const { project, diagnostic } = emit(`
+        export async function bytes(s: string): Task<uint32> { return s.byteCount; }
+        export async function identity(n: int32): Task<int32> { return n; }
+    `);
+    assert.equal(diagnostic, null);
+    const dir = mkdtempSync(join(tmpdir(), "rust-future-"));
+    for (const file of project.files) {
+        const path = join(dir, file.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, file.text);
+    }
+    writeFileSync(join(dir, "Cargo.toml"), `[package]
+name = "exports"
+edition = "2024"
+version = "0.1.0"
+[lib]
+path = "lib.rs"
+[[bin]]
+name = "client"
+path = "main.rs"
+[dependencies]
+tsonic_runtime = { path = ${JSON.stringify(runtime)} }
+`);
+    const client = (code, action) => {
+        writeFileSync(join(dir, "main.rs"), code);
+        return execute(dir, "cargo", [action, "--bin", "client", "--offline", "--quiet"]);
+    };
+    const run = client(`
+fn main() {
+    let s = tsonic_runtime::Text::from("a😀");
+    assert_eq!(tsonic_runtime::start::finish(exports::bytes(&s)).unwrap(), 5);
+}`, "run");
+    assert.equal(run.status, 0, run.stderr);
+    const escaped = client(`
+fn main() {
+    let future = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s) };
+    drop(future);
+}`, "check");
+    assert.notEqual(escaped.status, 0);
+    assert.match(escaped.stderr, /E0597/);
+    const sent = client(`
+fn send<T: Send>(_: T) {}
+fn main() { send(exports::identity(3)); }`, "check");
+    assert.notEqual(sent.status, 0);
+    assert.match(sent.stderr, /E0277[\s\S]*cannot be sent between threads/);
+});

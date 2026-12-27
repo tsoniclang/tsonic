@@ -1,0 +1,110 @@
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { PairIndex } from "@base/identity/pair-index";
+import type { Mark } from "./attribute.js";
+import { Id } from "@base/identity/id";
+import type { IdList } from "@base/identity/list";
+import { is, type mut, type uint32 } from "@platform/core";
+import type { Binding } from "./binding.js";
+import { Block } from "./block.js";
+import { Address, Variable, Load, VerifiedAccess } from "./expression.js";
+import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
+import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
+import { Rows } from "./rows.js";
+import { Run } from "./run.js";
+import type { Destination, Statement } from "./statement.js";
+import type { Parameter, Type } from "./type.js";
+
+// One output module. Its items are printed in the order in which they were added.
+export class Tree {
+    publicNames: Rows<PublicName>;
+    getters: Rows<string>;
+    attributes: Rows<Mark>;
+    bindings: Rows<Binding>;
+    expressions: Rows<Expression>;
+    initializers: Rows<Initializer>;
+    types: Rows<Type>;
+    typeIndex: PairIndex;
+    parameters: Rows<Parameter>;
+    private statements: Rows<Statement>;
+    items: Rows<Item>;
+    destinations: Rows<Destination>;
+    methods: Rows<TraitMethod>;
+    variants: Rows<Variant>;
+    projections: Rows<Projection>;
+    mappings: Rows<Mapping>;
+    tags: Rows<VariantPath>;
+
+    private places: Uint32Vector;
+
+    namePlace(this: mut<Tree>, slot: Id<Binding>, place: Id<Expression>): void {
+        this.places.extend(slot.position + 1);
+        this.places.replace(slot.position, place.position + 1);
+    }
+
+    namesPlace(slot: Id<Binding>): boolean {
+        return slot.position < this.places.count() && this.places.at(slot.position) !== 0;
+    }
+
+    dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
+        const row = this.expressions.at(pointer);
+        if (is<Variable>(row) && this.namesPlace(row.name)) return new Id<Expression>(this.places.at(row.name.position) - 1);
+        return this.expressions.add(new Load(pointer, false));
+    }
+
+    private references: Uint32Vector;
+
+    markReference(this: mut<Tree>, id: Id<Binding>): void {
+        this.references.extend(id.position + 1);
+        this.references.replace(id.position, 1);
+    }
+
+    isReference(value: Id<Expression>): boolean {
+        const row = this.expressions.at(value);
+        if (is<Address>(row)) return row.reference;
+        return is<Variable>(row) && this.reference(row.name);
+    }
+
+    reference(id: Id<Binding>): boolean {
+        return id.position < this.references.count() && this.references.at(id.position) !== 0;
+    }
+
+    constructor() {
+        this.places = new Uint32Vector(0xffff_ffff);
+        this.references = new Uint32Vector(0xffff_ffff);
+        this.publicNames = new Rows<PublicName>();
+        this.getters = new Rows<string>();
+        this.attributes = new Rows<Mark>();
+        this.bindings = new Rows<Binding>();
+        this.initializers = new Rows<Initializer>();
+        this.expressions = new Rows<Expression>();
+        this.types = new Rows<Type>();
+        this.typeIndex = new PairIndex();
+        this.parameters = new Rows<Parameter>();
+        this.statements = new Rows<Statement>();
+        this.items = new Rows<Item>();
+        this.destinations = new Rows<Destination>();
+        this.methods = new Rows<TraitMethod>();
+        this.variants = new Rows<Variant>();
+        this.projections = new Rows<Projection>();
+        this.mappings = new Rows<Mapping>();
+        this.tags = new Rows<VariantPath>();
+    }
+
+    verified(this: mut<Tree>, expression: Expression): Id<Expression> {
+        const id = this.expressions.add(expression);
+        return this.expressions.add(new VerifiedAccess(id));
+    }
+
+    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> { return this.statements.add(statement); }
+
+    statementAt(id: Id<Statement>): Statement { return this.statements.at(id); }
+
+    block(this: mut<Tree>, statements: IdList<Statement>): Block {
+        const run = this.statements.run(statements);
+        return new Block(run.first, run.count);
+    }
+
+    statement(block: Block, position: uint32): Statement {
+        return this.statements.at(this.statements.item(new Run<Statement>(block.first, block.count), position));
+    }
+}

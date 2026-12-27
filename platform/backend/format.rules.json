@@ -1,0 +1,6 @@
+{
+    "concat": {"fails": false, "requires": "nothing", "inputs": [{}, {}], "thread": "any"},
+    "decimal": {"fails": false, "requires": "nothing", "inputs": [{}], "thread": "any"},
+    "binaryDigits": {"fails": false, "requires": "nothing", "inputs": [{}, {}, {}], "thread": "any"},
+    "integerDigits": {"fails": false, "requires": "nothing", "inputs": [{}, {}, {}], "thread": "any"}
+}

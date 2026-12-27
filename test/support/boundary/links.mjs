@@ -1,0 +1,71 @@
+import * as api from "@tsonic/rust";
+import { readFileSync } from "node:fs";
+
+const native = readFileSync(new URL("./native.rs", import.meta.url), "utf8");
+const operations = new Map([
+    ["started", "started"], ["reset", "reset"],
+    ["same", "same"], ["first", "first"], ["size", "size"], ["join", "join"], ["mode", "mode"], ["stop", "stop"],
+    ["Stats.constructor", "stats"], ["Stats.size", "stats_size"], ["Stats.time", "stats_time"], ["point", "point"],
+    ["Port.constructor", "port"], ["Port.at.constructor", "at"], ["Port.raw", "raw"],
+    ["Left.constructor", "left"], ["Right.constructor", "right"], ["add", "add"],
+    ["Cell.constructor", "cell"], ["Cell.get", "get"], ["Cell.echo", "echo"],
+    ["Deque.constructor", "deque"], ["Deque.push", "push"], ["Deque.pop", "pop"], ["Deque.count", "count"],
+    ["Conn.constructor", "open"], ["Conn.go", "go"], ["Conn.close", "close"], ["invoke", "invoke"],
+    ["map", "map"], ["twice", "twice"], ["each", "each"], ["laterCall", "later_call"],
+    ["nested", "nested"], ["consumer", "consumer"], ["forward", "forward"],
+    ["It.constructor", "iterator"], ["It.name", "name"], ["It.next", "next"],
+    ["readUnknown", "read_unknown"], ["writeUnknown", "write_unknown"],
+    ["record", "record"], ["notes", "notes"], ["drain", "drain"], ["failClose", "fail_close"],
+    ["abs(int32)", "magnitude"], ["abs(boolean)", "truth"], ["apply", "apply"], ["keep", "keep"],
+    ["callKept", "call_kept"], ["B.constructor", "make"], ["B.value", "value"],
+]);
+
+function conversion(target, input) {
+    if (target === "same" && input.type === "tsonic_runtime::Text") return "string";
+    if (!input.callback || target === "twice" || target === "later_call") return "direct";
+    return target === "map" ? "Fn" : "FnOnce";
+}
+
+// Each closed instance chooses its own native representation.
+export function boundary(program, options) {
+    const used = new Set();
+    let source = native;
+    for (const [index, site] of api.externals(program).entries()) {
+        if (site.id === "turn#later") {
+            api.linkInstance(options, index, "crate::boundary::later");
+            api.linkValue(options, "direct");
+            api.linkNeeds(options, "none", "failure", "safe");
+            used.add(site.id);
+            continue;
+        }
+        if (site.id === "boundary#reset") {
+            source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.field0 += 1; }\n";
+        }
+        if (!site.id.startsWith("boundary#")) continue;
+        let target = operations.get(site.id.slice("boundary#".length));
+        if (target === undefined) continue;
+        if (target === "cell" && !site.inputs.length) target = "blank";
+        if (target === "consumer" && site.name === "get") target = "generic_consumer";
+        api.linkInstance(options, index, "crate::boundary::" + target);
+        for (const input of site.inputs) api.linkValue(options, conversion(target, input));
+        api.linkValue(options, target === "same" ? conversion(target, site.result) : "direct");
+        const fails = ["apply", "invoke", "map", "next", "call_kept", "stop", "fail_close"];
+        api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null, "safe");
+        used.add(site.id);
+    }
+    const names = new Map([["boundary#B", "B"], ["S", "Cell"], ["boundary#Cell", "Cell"], ["Deque", "Deque"],
+        ["It", "It"], ["Conn", "Conn"], ["Port", "Port"], ["A", "Left"], ["B", "Right"],
+        ["Stats", used.has("boundary#point") ? "Point" : "Stats"]]);
+    const linked = new Set();
+    for (const { id } of api.externalClasses(program)) {
+        const name = names.get(id);
+        if (!name || linked.has(id) || !used.size) continue;
+        linked.add(id);
+        api.linkClass(options, id, "crate::boundary::" + name);
+        if (name === "Stats" || name === "B") api.linkTrait(options, id, "core::cmp::PartialEq");
+        if (!["Deque", "Conn", "It"].includes(name)) api.linkTrait(options, id, "core::clone::Clone");
+        if (["Left", "Right", "Port"].includes(name)) api.linkTrait(options, id, "core::marker::Copy");
+        if (name === "Point") for (const field of ["x", "y"]) api.linkField(options, id, field, field);
+    }
+    return used.size === 0 ? null : source;
+}

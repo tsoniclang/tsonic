@@ -1,0 +1,102 @@
+import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
+    builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtCodeAt, builtWidth, builtStart,
+    builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
+    builtFindLast, builtJoin, builtSplit, builtReplaceAll, builtErrorText, builtFind, builtSlice } from "@types/builtins/operations";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { Verified } from "@core/bodies/verified";
+import type { Join } from "@core/operations/build";
+import { type Constant, ScalarConstant, TextConstant } from "@core/storage/constant";
+import type { Taken } from "@core/storage/place";
+import { is, type mut, type uint32 } from "@platform/core";
+import { scalarAt, unitLength } from "@platform/strings";
+import { unitWidth } from "@platform/text";
+import type { Program } from "@program/rows/program";
+import { floating, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
+import { Builtin, Character, type Expression, Template } from "../../tree/expression.js";
+import { Assign } from "../../tree/statement.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Frame } from "../frame/frame.js";
+import { taken } from "../slots/operand.js";
+
+function formatFloat(program: Program, code: Verified, value: Taken): boolean | null {
+    if (is<Id<Constant>>(value)) {
+        const row = program.rows.constants.at(value);
+        if (!is<ScalarConstant>(row)) return is<TextConstant>(row) ? false : null;
+        const domain = numeric(row.value.kind);
+        return domain !== null && floating(domain);
+    }
+    const kind = program.types.kind(code.body.rows.slots.at(value).type);
+    const domain = numeric(kind);
+    if (domain !== null) return floating(domain);
+    return kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindIndex) ? false : null;
+}
+
+export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Join): Assign | null {
+    let parts = new IdList<Expression>();
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        const input = code.body.rows.taken.at(code.body.rows.pool.at(row.parts, i));
+        const show = formatFloat(program, code, input);
+        if (show === null) return null;
+        const part = taken(tree, frame, program, input);
+        if (part === null) return null;
+        const integer = !show && row.parts.count === 1 && !is<Id<Constant>>(input)
+            && program.types.kind(code.body.rows.slots.at(input).type).numeric();
+        if (show || integer) {
+            let argument = new IdList<Expression>();
+            argument.append(part);
+            const run = tree.expressions.run(argument);
+            const path = integer ? "tsonic_runtime::Text::integer" : "tsonic_runtime::number_text::show";
+            const text = tree.expressions.add(new Builtin(path, run, false));
+            if (row.parts.count === 1) return new Assign(frame.name(row.result), text);
+            parts.append(text);
+        } else parts.append(part);
+    }
+    const run = tree.expressions.run(parts);
+    return new Assign(frame.name(row.result), tree.expressions.add(new Template(run)));
+}
+
+// Only the needle changes representation. A replacement is always text.
+export function scalarNeedle(op: BuiltIn, text: string): Character | null {
+    if (!(op.same(builtContains) || op.same(builtStartsWith) || op.same(builtEndsWith) ||
+        op.same(builtFind) || op.same(builtFindLast) || op.same(builtAfter) ||
+        op.same(builtSplit) || op.same(builtReplaceAll))) return null;
+    const scalar = scalarAt(text, 0);
+    return scalar !== null && unitWidth(scalar) === unitLength(text) ? new Character(scalar) : null;
+}
+
+export function textFunction(op: BuiltIn, count: uint32): string | null {
+    if (op.same(builtParse)) return "tsonic_runtime::number_text::parse";
+    if (op.same(builtTrim)) return "tsonic_runtime::words::trim";
+    if (op.same(builtUpper)) return "tsonic_runtime::words::upper";
+    if (op.same(builtLower)) return "tsonic_runtime::words::lower";
+    if (op.same(builtIsEmpty)) return "tsonic_runtime::words::is_empty";
+    if (op.same(builtUnits)) return "tsonic_runtime::words::byte_count";
+    if (op.same(builtByteCount)) return "tsonic_runtime::words::byte_count";
+    if (op.same(builtCharacterCount)) return "tsonic_runtime::words::character_count";
+    if (op.same(builtCompare)) return "tsonic_runtime::words::compare";
+    if (op.same(builtContains)) return "tsonic_runtime::words::contains";
+    if (op.same(builtStartsWith)) return "tsonic_runtime::words::starts_with";
+    if (op.same(builtEndsWith)) return "tsonic_runtime::words::ends_with";
+    if (op.same(builtToBytes)) return "tsonic_runtime::words::bytes";
+    if (op.same(builtFromCode)) return "tsonic_runtime::words::from_code";
+    if (op.same(builtFromBytes)) return "tsonic_runtime::words::from_bytes";
+    if (op.same(builtCodeAt)) return "tsonic_runtime::words::code_at";
+    if (op.same(builtWidth)) return "tsonic_runtime::words::width";
+    if (op.same(builtStart)) return "tsonic_runtime::position::start";
+    if (op.same(builtEnd)) return "tsonic_runtime::position::end";
+    if (op.same(builtNext)) return "tsonic_runtime::position::next";
+    if (op.same(builtPrevious)) return "tsonic_runtime::position::previous";
+    if (op.same(builtCode)) return "tsonic_runtime::position::code";
+    if (op.same(builtOffset16)) return "tsonic_runtime::position::offset16";
+    if (op.same(builtAt16)) return "tsonic_runtime::position::at16";
+    if (op.same(builtAfter)) return "tsonic_runtime::position::after";
+    if (op.same(builtFindLast)) return "tsonic_runtime::position::find_last";
+    if (op.same(builtJoin)) return "tsonic_runtime::split::join";
+    if (op.same(builtSplit)) return "tsonic_runtime::split::split";
+    if (op.same(builtReplaceAll)) return "tsonic_runtime::split::replace_all";
+    if (op.same(builtErrorText)) return "tsonic_runtime::Failure::message";
+    if (op.same(builtFind)) return count === 2 ? "tsonic_runtime::position::find" : "tsonic_runtime::position::find_from";
+    if (op.same(builtSlice)) return count === 2 ? "tsonic_runtime::position::tail" : "tsonic_runtime::position::slice";
+    return null;
+}

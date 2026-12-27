@@ -1,0 +1,53 @@
+import type { mut, uint32 } from "@platform/core";
+import type { Cleanup, Enumeration } from "../tree/item.js";
+import type { Tree } from "../tree/tree.js";
+import { sequence } from "./statement.js";
+import type { Writer } from "./writer.js";
+
+export function header(out: mut<Writer>, name: string, fails: boolean): void {
+    out.line();
+    out.text(fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
+    out.text(name);
+    if (fails) out.text(" { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { tsonic_runtime::release_steps(self) } }");
+    else out.text(" { fn release(self) { tsonic_runtime::release_steps(self).expect(\"infallible release\") } }");
+    out.line();
+    out.text("unsafe impl tsonic_runtime::Step for ");
+    out.text(name);
+    out.text(" { unsafe fn step(at: *mut Self, steps: &mut tsonic_runtime::Steps) -> Result<(), tsonic_runtime::Failure> {");
+    out.depth += 1;
+    out.line();
+}
+
+export function structureStep(out: mut<Writer>, tree: Tree, name: string, cleanup: Cleanup): void {
+    header(out, name, cleanup.fails);
+    if (cleanup.fails) {
+        out.text("let mut cleanup = Ok(());");
+        out.line();
+    }
+    sequence(out, tree, cleanup.actions);
+    out.text(cleanup.fails ? "cleanup" : "Ok(())");
+    out.depth -= 1;
+    out.line();
+    out.text("} }");
+}
+
+export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
+    header(out, row.name, row.fails);
+    out.text("match unsafe { &*at } {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < row.arms.count; i += 1) {
+        const arm = tree.variants.at(tree.variants.item(row.arms, i));
+        out.line();
+        out.text("Self::");
+        out.text(arm.name);
+        out.text("(item) => unsafe { steps.");
+        out.text(arm.recursive ? "visit" : arm.fails ? "attempt" : arm.release ? "release" : "native");
+        out.text("(tsonic_runtime::place::project(at, item).cast_mut()) },");
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("} Ok(())");
+    out.depth -= 1;
+    out.line();
+    out.text("} }");
+}

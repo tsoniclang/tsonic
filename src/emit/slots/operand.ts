@@ -1,0 +1,25 @@
+import { Forms } from "../types/typing.js";
+import { Id } from "@base/identity/id";
+import { Access, place } from "../values/place.js";
+import type { Verified } from "@core/bodies/verified";
+import type { Constant } from "@core/storage/constant";
+import type { Operand, Taken } from "@core/storage/place";
+import { is, type mut } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { Method, Variable, type Expression } from "../../tree/expression.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Frame } from "../frame/frame.js";
+import { constant } from "../values/constant.js";
+
+export function taken(tree: mut<Tree>, frame: Frame, program: Program, value: Taken): Id<Expression> | null {
+    if (is<Id<Constant>>(value)) return constant(tree, new Forms(program, frame.layout), value);
+    const name = frame.name(value);
+    const variable = tree.expressions.add(new Variable(name));
+    if (tree.bindings.at(name).manual) return tree.verified(new Method(variable, "read"));
+    return variable;
+}
+
+export function operand(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, value: Operand): Id<Expression> | null {
+    if (is<Id<Constant>>(value)) return constant(tree, new Forms(program, frame.layout), value);
+    return place(tree, frame, program, code, new Access(value, false, false));
+}

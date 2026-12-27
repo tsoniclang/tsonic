@@ -1,0 +1,112 @@
+import { type Place, FieldStep } from "@core/storage/place";
+import { detached } from "../slots/space.js";
+import type { Constant } from "@core/storage/constant";
+import { ConstantRead, readConstant } from "./argument.js";
+import type { Verified } from "@core/bodies/verified";
+import { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
+import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
+import { type borrow, is, type mut } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
+import { IdList } from "@base/identity/list";
+import { absence } from "../../layout/union.js";
+import { pointer } from "../../layout/loan.js";
+import { type Expression, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { Assign, Initialize, Installed, Store } from "../../tree/statement.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Frame } from "../frame/frame.js";
+import { taken } from "../slots/operand.js";
+import { copyUnion, lendUnion } from "../values/union.js";
+import { Access, place } from "../values/place.js";
+
+export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Installed | Store | null {
+    const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
+    const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
+    const path: borrow<Place> = code.body.rows.places.at(id);
+    if (is<Borrow>(row) && write && absence(program, path.type)) return absentLoan(tree, frame, row);
+    const view = is<Borrow>(row) && row.access.read() && program.types.kind(path.type).same(kindInterface);
+    const variable = place(tree, frame, program, code, new Access(id, write, view));
+    if (variable === null) return null;
+    if (is<Write>(row)) {
+        const value = written(tree, frame, program, code, row);
+        if (value === null) return null;
+        return store(tree, frame, code, row, new Initialize(variable, value));
+    }
+    const result = frame.name(is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result);
+    if (is<Borrow>(row)) {
+        if (row.access.read() && program.types.kind(path.type).same(kindUnion)) {
+            return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
+        }
+        if (!pointer(program, path.type, row.access, frame.layout)) return new Assign(result, variable);
+        const reference = tree.reference(result);
+        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), reference)));
+    }
+    const kind = program.types.kind(path.type);
+    if (is<Copy>(row)) {
+        if (frame.uses.inferred(row.result.position)) return new Assign(result, tree.expressions.add(new Address(variable, false, true)));
+        const slot: borrow<Slot> = code.body.rows.slots.at(row.result);
+        if (!slot.content.owned() || kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) {
+            return new Assign(result, variable);
+        }
+        if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(path.type))) {
+            return new Assign(result, copyUnion(tree, frame, program, path.type, variable));
+        }
+        if (frame.layout.bitwise(path.type)) return new Assign(result, variable);
+        return new Assign(result, tree.expressions.add(new Cloned(variable)));
+    }
+    const root = path.root;
+    const selected = tree.expressions.at(variable);
+    if (is<Move>(row) && is<Common>(selected)) return null;
+    if (is<Move>(row) && (is<Payload>(selected) || is<Extract>(selected))) {
+        let owner = is<Extract>(selected) ? selected.value : selected.owner;
+        if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
+            const pointer = tree.expressions.add(new Address(owner, false, false));
+            owner = tree.verified(new Method(pointer, "read"));
+        }
+        if (is<Extract>(selected)) return new Assign(result, tree.expressions.add(new Extract(owner, selected.tag, false, true, selected.boxed)));
+        const payload = tree.expressions.add(new Method(owner, "unwrap"));
+        if (!selected.boxed) return new Assign(result, payload);
+        return new Assign(result, tree.expressions.add(new Method(payload, "into_inner")));
+    }
+    if (is<Move>(row) && is<Id<Slot>>(root) && (tree.bindings.at(frame.name(root)).manual || (frame.building(root) && !frame.assembled))) {
+        const address = tree.expressions.add(new Address(variable, false, false));
+        const read = tree.verified(new Method(address, "read"));
+        return new Assign(result, detached(tree, frame, code, row.place, read));
+    }
+    return new Assign(result, variable);
+}
+
+function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Write): Id<Expression> | null {
+    const path: borrow<Place> = code.body.rows.places.at(row.place);
+    const root = path.root;
+    const input = row.value;
+    if (is<Id<Slot>>(root) && path.steps.count === 0 && code.body.rows.slots.at(root).content.read() && is<Id<Constant>>(input)) {
+        return readConstant(tree, frame, program, new ConstantRead(path.type, input, false));
+    }
+    return taken(tree, frame, program, input);
+}
+
+// A borrowed absence is a singleton ZST, even in a niche-optimized Option.
+// Its address needs alignment but no storage in the containing value.
+function absentLoan(tree: mut<Tree>, frame: Frame, row: Borrow): Assign {
+    const args = tree.expressions.run(new IdList<Expression>());
+    const value = tree.expressions.add(new Builtin("core::ptr::dangling_mut::<Option<core::convert::Infallible>>", args, false));
+    return new Assign(frame.name(row.result), value);
+}
+
+function store(tree: mut<Tree>, frame: Frame, code: Verified, row: Write, write: Initialize): Initialize | Installed | Store {
+    const path: borrow<Place> = code.body.rows.places.at(row.place);
+    const root = path.root;
+    if (!is<Id<Slot>>(root)) return new Store(write.place, write.value);
+    if (path.steps.count === 0 && frame.pending(code, root)) return new Store(write.place, tree.expressions.add(new Optional(write.value)));
+    if (frame.building(root) && frame.assembled) return new Store(write.place, write.value);
+    const name = frame.name(root);
+    const binding = tree.bindings.at(name);
+    if (binding.guarded !== 0 && path.steps.count === 1 && !frame.layout.bitwise(path.type) && !frame.layout.releasing.has(path.type)) {
+        const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0));
+        if (is<FieldStep>(step)) return new Installed(name, step.position, write.place, write.value);
+    }
+    if (binding.manual || (frame.building(root) && path.steps.count === 1)) return write;
+    return new Store(write.place, write.value);
+}

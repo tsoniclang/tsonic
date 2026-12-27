@@ -1,0 +1,106 @@
+import { Json } from "./json";
+import { Document } from "./document";
+
+export class Home {
+    readonly item: uint32;
+    readonly module: string;
+    readonly name: string;
+    readonly path: string;
+    constructor(item: uint32, module: string, name: string) {
+        this.item = item;
+        this.module = module;
+        this.name = name;
+        this.path = module + "::" + name;
+    }
+}
+
+// Breadth first traversal puts the shortest public path first. Preserve aliases.
+export class Homes {
+    entries: Home[];
+    names: Map<uint32, string>;
+    modules: Set<string>;
+    derives: Set<string>;
+    redirects: Map<string, string>;
+    imported: Map<string, string>;
+    owners: Map<uint32, string>;
+    paths: Map<uint32, string>;
+
+    constructor(doc: Document, alias: string) {
+        this.entries = [];
+        this.derives = new Set<string>();
+        this.redirects = new Map<string, string>();
+        this.imported = new Map<string, string>();
+        this.owners = new Map<uint32, string>();
+        this.paths = new Map<uint32, string>();
+        this.names = new Map<uint32, string>();
+        this.modules = new Set<string>();
+        this.modules.add(alias);
+        let seen = new Set<uint32>();
+        seen.add(doc.root);
+        this.visit(doc, doc.root, alias, seen);
+        let modules = new Map<string, uint32>();
+        let at: uint32 = 0;
+        while (at < this.entries.count) {
+            const item = this.entries[at].item;
+            const path = this.entries[at].path;
+            at += 1;
+            if (doc.json.key(doc.inner(item)) !== "module") { continue; }
+            this.modules.add(path);
+            let ancestor = alias;
+            let cycle = item === doc.root;
+            const parts = path.split("::");
+            for (let i: uint32 = 1; i < parts.count; i += 1) {
+                if (this.modules.has(ancestor) && (modules.get(ancestor) ?? 0) === item) { cycle = true; }
+                ancestor += "::" + parts[i];
+            }
+            if (cycle) { continue; }
+            modules.set(path, item);
+            let active = new Set<uint32>();
+            active.add(item);
+            this.visit(doc, item, path, active);
+        }
+    }
+
+    private visit(this: mut<Homes>, doc: Document, parent: uint32, module: string, seen: mut<Set<uint32>>): void {
+        const j: borrow<Json> = doc.json;
+        for (const ref of j.children(j.get(doc.inner(parent), "items"))) {
+            let item = doc.item(j.text(ref));
+            if (j.field(item, "visibility") !== "public") { continue; }
+            let name = j.field(item, "name");
+            const inner = doc.inner(item);
+            if (j.key(inner) === "use") {
+                name = j.field(inner, "name");
+                const id = j.field(inner, "id");
+                item = doc.item(id);
+                const kind = doc.kind(id);
+                if (kind === "proc_derive") { this.derives.add(module + "::" + name); }
+                if (item === 0 && (kind === "module" || kind === "struct" || kind === "enum" || kind === "trait")) {
+                    const path = doc.canonical(id);
+                    if (path.startsWith("core::") || path.startsWith("alloc::")) {
+                        const key = module + "::" + name;
+                        this.redirects.set(key, path);
+                        if (kind !== "module") { this.imported.set(id, key); }
+                        else { continue; }
+                    }
+                }
+                if (j.field(inner, "is_glob") === "true") {
+                    if (item !== 0 && seen.add(item)) { this.visit(doc, item, module, seen); }
+                    continue;
+                }
+            }
+            if (name.isEmpty) { continue; }
+            const target = doc.inner(item);
+            if (j.key(target) === "proc_macro" && j.field(target, "kind") === "derive") {
+                this.derives.add(module + "::" + name);
+            }
+            // A use can precede its public declaration. Prefer the declaration
+            // in that same module, retaining an alias for a private original.
+            if (item !== 0 && (!this.names.has(item) || (j.key(inner) !== "use" && (this.owners.get(item) ?? "") === module))) {
+                this.names.set(item, name);
+                this.owners.set(item, module);
+                this.paths.set(item, module + "::" + name);
+            }
+            this.entries.add(new Home(item, module, name));
+        }
+    }
+}

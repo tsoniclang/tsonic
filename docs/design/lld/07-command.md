@@ -1,0 +1,256 @@
+# 7. Command
+
+What `tsonic-rust` adds to the command line of the shared compiler. [Part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md) of the specification has the commands, the messages, the rounds in which sources are found, the rules for the output folder and the interface `Target`. The rules for packages are in [part 13](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md).
+
+Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
+Its single ordered set includes every installation path and the resolved
+package folder, even when several paths identify the same installation.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| `main` | the start: makes the target, runs the shared command, ends with its code | everything else |
+| `target` | the class that implements `Target`: which file answers which question | the answers |
+| `describe` | the versions of Rust, the edition and the runtime; the rows of the reader as calls of `Answer` | reading a crate |
+| `links` | the rows of the reader and the functions of native files as links of the backend | which functions are reached |
+| `manifest` | order and content of the Rust fields | JSON quoting and lists |
+| `build` | the line for `cargo` that `build` prints | running it |
+| `project` | verify the selected Cargo target and profile | |
+
+`command` is the only folder that knows both `src` and `libraries`.
+
+## 2. Settings
+
+The key is `rust`. An application with the default settings has
+
+    { "main": "src/main.ts", "targets": ["rust"] }
+
+The shared command reads `name`, `main`, `targets`, `source`, `files`,
+`native`, `output`, `ambient` and `internal`. The default source folder
+is `src`. The object form of `targets` can override the output for Rust.
+The shared command also reads the target export selection.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `exports` | none | functions that code of Rust calls: for each file a list of names. Only a package without `main` can have it. |
+| `output` | `out/rust` | [part 13](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md#3-form-of-a-package) of the specification |
+
+    { "targets": { "rust": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
+
+Each key of `exports` is the path of the common file relative to the package.
+Pass the path and each selected name to `plan.entry`, in order. Reject
+an unknown or repeated field with SET02 and a malformed value, empty list,
+invalid path or `main` with `exports` with SET03. Selection of no functions
+or the same public name twice in one module gives RUST_EXPORT. For a library
+exported to Rust set `[lib]` to the generated `lib.rs` in Cargo.toml.
+A source library for other Tsonic programs has neither `main` nor `exports`.
+Its `check` visits all applicable modules and skips emission, including native
+link inspection. Its `build` is a usage error.
+
+Install Tsonic libraries with npm. Pure libraries need no Cargo entry. For a native Rust library add its installed path to the project once, for example `cargo add --path node_modules/@tsonic/node-rust`. RUST_LINK supplies the command for the resolved instance as described in [part 6](06-libraries.md#2-finding). Neither check nor build edits Cargo.toml.
+
+The crates, their versions and features, the profiles and the options for the linker are in `Cargo.toml` (rule B3). There is no field here that repeats one of them, and none that says whether a crate can be trusted.
+
+## 3. New packages
+
+`tsonic new rust` and `tsonic help rust` print the setup steps and
+[the Rust handbook](https://tsonic.org/handbook/rust/build/). Include
+this address with each Cargo project diagnostic.
+
+The shared command writes tsonic.json, tsconfig.json and src/main.ts
+(or src/index.ts with `--library NAME`). Rust supplies no project files.
+For a new application use Rust 1.98.1 or later and run these steps in an empty folder.
+
+    cargo init --bin --name app
+    npm init -y
+    npm install --save-dev tsonic @tsonic/rust
+    npx tsonic new rust
+
+Move the unused Cargo sample src/main.rs outside src. Keep edition 2024.
+Append these tables to Cargo.toml.
+
+    [[bin]]
+    name = "app"
+    path = "out/rust/main.rs"
+
+Cargo’s default panic profile works. The optional release setting `panic = "abort"` can reduce binary size. The runtime guards calls into native code under either profile.
+
+Add the runtime with `cargo add --path node_modules/@tsonic/rust/runtime`.
+
+For a Rust library output use `cargo init --lib` and [lib] with
+`path = "out/rust/lib.rs"` in place of [[bin]]. Substitute the configured
+output folder where applicable. Pure source libraries need no Cargo files
+for distribution. See [part 1](01-output.md#9-files-of-a-build).
+
+Check and build identify version and dependency problems with RUST_VERSION,
+and missing output paths with RUST_LINK. Give the exact
+command or manifest lines. Neither command changes the Cargo project.
+Build writes target files, prints the next command and stops. Users run
+Cargo separately for setup, fetching, compiling, running and publishing.
+No flags pass through. Only inspection of imported types may run platform tools.
+
+## 4. Check and build
+
+| Function of `Target` | Here |
+| --- | --- |
+| `name`, `program`, `ending` | `rust`, `tsonic-rust` with its version, `.rs` |
+| `input` | the bytes of a source, through `libraries/bytes`, without transcoding the file |
+| `configure` | the fields of section 2 |
+| `installed` | the shared npm reader resolves Tsonic dependencies from each importing folder. Use the selected package identity, version, content and folder. The Rust reader looks up native dependencies only. |
+| `describe` | checks the manifest and reads imported crate signatures on demand ([part 6](06-libraries.md#3-reading)) |
+| `setup`, `handbook` | instructions and the folder `rust`. The shared command appends the handbook URL once. |
+| `emit` | reads the native files that the program reaches, compares them with their declarations, and gives the links, the backend, the files of the output. `output.uses` names what was read: `Cargo.toml`, `Cargo.lock` when used, rule files and native files. |
+
+- **Versions.** Check edition 2024 and the exact `tsonic_runtime` dependency against the project manifest. Reject an incompatible declared `rust-version`. When the target needs the Rust tools, check their availability, `rustc -V` against the pinned minimum and Rustdoc's answer against the known formats. A program without Rust imports or native files starts no tool. Cargo checks the installed compiler when it builds the output. No version probe is needed for launcher help or version. A global failure in `describe` uses `answer.refuse` once at `tsonic.json`, including with no imports. A later failure of a native link uses `output.refuseAt` at the declaration. Report the required and observed versions and the remedy.
+- **`check`** performs the same work as `build` through emission and checks the output location. Only the Cargo inspection cache below `target/tsonic/read` can be written by the target. On a cache miss, Rustdoc can execute build scripts and procedural macros of imported crates and dependencies, even during `check`. No separate preparation step is needed.
+- **`build`** writes the folder of [part 1](01-output.md#9-files-of-a-build) and never starts `cargo build` (rule B1). Only the shared writer replaces the marked output folder. It checks `output.uses` and the old and new paths, and recovers an interrupted replacement as in shared part 21 §7. A failed check leaves the old output intact.
+- **The next step** is printed with `output.next`:
+
+      cargo build --release
+
+- The shared command reports findings on stderr using one-based lines and UTF-16 columns. It prints successful results on stdout. Its exit codes are 0 for success, 1 for findings, 2 for usage and 3 for an I/O error or compiler defect. A refusal is distinct from a defect. See the [code table](../HLD.md#5-limits-and-refusals).
+- **What Cargo finds** in the output is a defect of this backend, except for a crate that does not build itself.
+- **`cargo build` alone** does not look at the sources in Tsonic. A `build.rs` that starts `tsonic-rust` would make every build of the output depend on the compiler and would run it inside of Cargo's lock. So there is none.
+
+## 5. Manifest
+
+| Field | Contents |
+| --- | --- |
+| `target`, `program` | `rust`, the name and version of `tsonic-rust` |
+| `profile` | `release`, the profile of the printed Cargo command |
+| `start` | `main.rs`, or `lib.rs` for a library |
+| `exports` | the selected functions, each with its module, name in Tsonic, path in Rust, whether it can fail and whether it gives a task |
+| `rust` | the lowest version of Rust and the edition |
+| `runtime` | the version of `tsonic_runtime` |
+| `files` | the files of the output |
+| `packages` | name, version and checksum of each crate that was described, in the order in which they were read |
+
+The shared command reads exports and formats JSON strings and lists. Rust supplies the fields in this order. The Node bootstrap uses `smol-toml` to parse Cargo settings in process. The native command uses Rust TOML parsing. Both pass fields to `libraries/cargo` for the version checks.
+
+## 6. How the command is built
+
+- `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform, and in `platform`.
+- Node builds and runs the command for the tests, until the command builds itself.
+- **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME NODE_RUST` to stage that inventory, the Rust platform sources, native tool bindings and the two local dependencies. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
+- **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
+- **`platform`** has for Rust what the shared compiler and `src` declare and leave to the platform. Write portable operations in Tsonic and platform bindings in Rust.
+
+| File of `platform` | In Tsonic | Native |
+| --- | --- | --- |
+| `core`, `words`, `choice`, `list`, `names`, `unicode`, `input`, `backend/bytes` | everything | |
+| `utf8` | everything: `string.fromBytes` | |
+| `strings` | | a unit is a byte. A position inside of a character is none. |
+| `ieee` | the pair of words | `to_bits`, `from_bits` |
+| `wide` | the pair of words | whole numbers of any size: a sign and a `Vec<u32>`, the lowest word first; division is the one of Knuth (volume 2, 4.3.1, algorithm D) |
+| `backend/format` | | numbers for source literals, with the function of the runtime for text |
+
+- **Offsets.** Inside of the finished command an offset counts bytes, and on Node units of UTF-16. The shared compiler converts what it gives to a caller, so both write the same lines and columns.
+- **Size.** Build the native command as one crate. Record peak resident memory for the largest process and for the whole build, together with time and generated size. If the distribution build exceeds 4 GB, identify excessive emitted forms first. Consider a division along acyclic dependencies only after measuring the corrected output.
+
+### Distribution
+
+Install the shared launcher and the Rust backend in the project. The Rust package
+and its [native compiler build](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands) are planned.
+
+After the setup in section 3 run
+
+    cargo add --path node_modules/@tsonic/rust/runtime
+    cargo fetch
+    npx tsonic check
+    npx tsonic build
+    cargo build --release
+    cargo run --release
+
+This example uses the empty application from `new`. Cargo supplies the
+toolchain dependencies and lock file. A missing crate or lock file needed for [inspection](06-libraries.md#3-reading)
+gives RUST_LINK with `cargo fetch` as the remedy.
+The Rust compiler and Cargo are installed separately. The launcher needs
+Node on a [supported host](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#12-installation-with-npm).
+The installed compiler executable and the generated application
+have no Node dependency.
+
+The shared launcher owns the host table and the backend mapping. Generate
+the exact-version `optionalDependencies` of `@tsonic/rust` from that table.
+The initial rows give `@tsonic/rust-linux-x64` (Linux x64, glibc) and
+`@tsonic/rust-darwin-arm64` (Apple silicon). macOS Intel is excluded.
+Linux ARM64 is planned. Add its package and tests when the shared row
+is enabled. Do not advertise it before then.
+
+Use the same Rust toolchain and command project as the native build.
+Run `node scripts/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
+The script reads the standard library notices from the installed Rust
+documentation and the crate archives from the local Cargo caches. It
+verifies each archive against its lock checksum before reading license
+and attribution files with tar. The full lock includes dependencies for
+other platforms. Supply extra cache roots if needed. Missing source texts,
+unknown packages or unexpected lock entries stop collection for review.
+The script writes LICENSE and NOTICE-rust.txt into INSTALL.
+The packer adds NOTICE-frontend.md from the shared compiler's license.
+
+Use `node scripts/binaries.mjs INSTALL INSTALL FRESH_DIRECTORY` with the
+shared launcher checkout. Its release functions stage each native build
+and the notices with the
+matching `os`, `cpu` and, for Linux, `libc` filters. Export the executable
+as `./compiler`, retain execute permission and include the toolchain and
+runtime version requirements. No install script, network download on
+first use or search of PATH for a compiler backend. The launcher resolves
+the backend from the project and the exact binary from that package.
+Missing backend, unavailable platform, omitted optional package, version
+mismatch and process start failure are launcher errors. For an absent
+binary on a supported machine name the package and suggest
+`npm install --include=optional`.
+
+For `check` and `build` the launcher resolves all configured backends and
+binaries before invoking any. Run in settings order with the same folder,
+streams, arguments and environment. Stop at the first failure, preserving
+its exit status. Atomic replacement applies to one target at a time.
+Forward SIGINT, SIGTERM and SIGHUP to the active command. Propagate
+termination by signal. Bare `--help` and `--version` belong to the launcher.
+The shared installation proposal owns release compatibility and minimum
+host libraries. Confirm both against the packaged executables before
+distribution.
+
+npm distributes the runtime sources and Cargo.toml in @tsonic/rust/runtime.
+No Tsonic crate goes to crates.io. Cargo resolves the application and
+native dependencies to one physical path. A copy of the same struct in
+each crate fails Rust type checking with E0308 when passed across the
+boundary. A shared dependency preserves type identity. See
+[the library layout](../../libraries.md#2-the-crate-of-a-library).
+The command verifies the installed crate name and version and records
+the runtime manifest among its inputs. The distribution check installs
+the packed npm backend and native libraries into a clean client.
+
+## 7. Tests
+
+| Proof | Group |
+| --- | --- |
+| packages that `check` and `build` accept and refuse; the files, the messages, the exit code; the printed line builds the program | command |
+| `new` in an empty folder, in one after `cargo init`, and for a library | command |
+| each check of versions, and none for `--version` | command |
+| no `Cargo.lock`, a crate that is not fetched, a crate that does not build | command |
+| every finding of `build` comes from `check` too, such as a function that is missing in a native file | command |
+| a second `check` reuses a current answer. A feature change triggers a fresh inspection. Check file changes are confined to the inspection cache. A program without Rust imports or native files runs without tools | command |
+| a source nested 128 deep is accepted by the finished command on the stack of an ordinary process, and 129 is refused at its place, in the dev profile too. If the stack is too small, the command does its work in a thread with a larger one. | self |
+| the finished command checks and builds a package in a folder in which `node` and `npm` cannot be found | self |
+| the compiler that Rust built gives the same output as the one on Node, and the compiler built from that result gives the same output again | self |
+| pack and install from a lock file with scripts disabled on both hosts, exercise the example and the launcher errors above, including a missing second backend and omitted optional packages | command |
+| check the native compiler executable independently of the launcher. A Rust project needs no Mojo development files | self |
+
+### Editor declarations
+
+Follow [part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#editor-declarations).
+The launcher supplies `types/index.d.ts`. Use only `tsonic` in
+`compilerOptions.types`, with no ambient platform libraries. Use no emit,
+bundler resolution and the Rust suffix first. Map `node:*`, `js:*`,
+and package subpaths to the actual installed declarations, with
+source fallback for unpackaged projects. Keep user settings intact.
+
+Run shared `scripts/editor.mjs` at packaging. Preserve paths and suffixes
+from `src` under `types`. Convert overload bodies to signatures on a copy
+and omit origin arguments only from editor identities. Preserve visibility,
+re-exports and generic, optional and rest parameters. Include all declarations
+in the archive. Missing or malformed output fails packaging. TypeScript
+is a packaging dependency. Do not load a target or execute a library.
+Verify archive contents and editor resolution separately from source
+checking. Rust package archive checks await the installed packages.

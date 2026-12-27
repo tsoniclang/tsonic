@@ -1,0 +1,274 @@
+import { attribute, markers, Marker } from "./markers";
+import { Json } from "./json";
+import { spelling } from "./signatures";
+import { application, documentation } from "./tool";
+import { Document } from "./document";
+import { Home, Homes } from "./homes";
+import { Crate, Library, Link, Reference, Item, Forward } from "./links";
+import { describeItem, wrappers } from "./shapes";
+
+function header(lib: mut<Library>, rows: string[]): uint32 {
+    if (rows.count < 7 || !rows[0].isEmpty) {
+        lib.code = "RUST_LINK";
+        lib.error = rows.count === 0 ? "missing documentation" : rows[0];
+        return 0;
+    }
+    const count = uint32.parse(rows[3]);
+    if (count === null || count > rows.count - 7) {
+        lib.code = "RUST_LINK";
+        lib.error = "invalid input file count";
+        return 0;
+    }
+    lib.instance = rows[1];
+    lib.content = rows[2];
+    if (!rows[4].isEmpty) lib.crate = new Crate(rows[4], rows[5], rows[6]);
+    return count + 7;
+}
+
+function selected(module: string, rows: owned<string[]>, requested: string[], reader: mut<Reader>): Library {
+    const modules: string[] = [module];
+    let result = indexed(module.split("::")[0], move(rows), modules, requested, reader);
+    return result.remove(0);
+}
+
+export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
+    let paths: string[] = [];
+    for (let i: uint32 = 0; i < modules.count; i += 2) paths.add("crate::" + modules[i]);
+    const all: string[] = [];
+    return indexed("crate", application(folder, modules), paths, all, reader);
+}
+
+export function installedModules(folder: string, alias: string, modules: string[], reader: mut<Reader>): Library[] {
+    const all: string[] = [];
+    return indexed(alias, documentation(folder, alias), modules, all, reader);
+}
+
+// A private item can export an unmangled linker symbol. Restrict the scan
+// to this crate, independently of the public paths exposed by Homes.
+function collectSymbols(j: Json, symbols: mut<Set<string>>): void {
+    const index = j.get(j.root, "index");
+    for (let item = j.first(index); item !== 0; item = j.next(index, item)) {
+        if (j.field(item, "crate_id") !== "0") continue;
+        const attrs = j.get(item, "attrs");
+        for (let attr = j.first(attrs); attr !== 0; attr = j.next(attrs, attr)) {
+            const name = j.text(attr) === "no_mangle" ? j.field(item, "name") : j.field(attr, "export_name");
+            if (!name.isEmpty) symbols.add(name);
+        }
+    }
+}
+
+// Each crate has one document per inspection. All its reached modules use the same index.
+function indexed(root: string, rows: owned<string[]>, modules: string[], requested: string[], reader: mut<Reader>): Library[] {
+    let result: Library[] = [];
+    let offset: uint32 = 0;
+    for (const path of modules) {
+        let lib = new Library(path);
+        offset = header(lib, rows);
+        result.add(move(lib));
+    }
+    if (offset === 0) return move(result);
+    for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
+    const doc = new Document(new Json(move(rows), offset));
+    if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
+    const homes = new Homes(doc, root);
+    for (let i: uint32 = 0; i < result.count; i += 1) inModule(result[i], doc, homes, requested);
+    return move(result);
+}
+
+function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: string[]): void {
+    const module = lib.module;
+    if (doc.version !== "60") {
+        lib.code = "RUST_VERSION";
+        lib.error = "Expected rustdoc JSON format 60, found " + doc.version;
+        return;
+    }
+    if (doc.root === 0 || !homes.modules.has(module)) {
+        lib.code = "RUST_LINK";
+        const path = module.split("::");
+        let prefix = path[0];
+        for (let i: uint32 = 1; i < path.count; i += 1) {
+            prefix += "::" + path[i];
+            const destination = homes.redirects.get(prefix);
+            if (destination !== null) { lib.redirect = module.replaceAll(prefix, destination); break; }
+        }
+        lib.error = "No public Rust module " + module;
+        return;
+    }
+    markers(lib, requested);
+    collect(lib, doc, homes, requested);
+    wrappers(lib);
+}
+
+export class Reader {
+    files: Set<string>;
+    symbols: Set<string>;
+    crates: Crate[];
+    private described: Set<string>;
+
+    remember(this: mut<Reader>, lib: Library): void {
+        const row = lib.crate;
+        if (row !== null && this.described.add(lib.instance)) this.crates.add(row);
+    }
+
+    private ids: Map<string, uint32>;
+    private links: Link[];
+
+    constructor() {
+        this.files = new Set<string>();
+        this.symbols = new Set<string>();
+        this.crates = [];
+        this.described = new Set<string>();
+        this.ids = new Map<string, uint32>();
+        this.links = [];
+    }
+
+    read(this: mut<Reader>, folder: string, specifier: string): Library {
+        const all: string[] = [];
+        return this.select(folder, specifier, all);
+    }
+
+    select(this: mut<Reader>, folder: string, specifier: string, requested: string[]): Library {
+        let parts = specifier.split("::");
+        parts[0] = parts[0].replaceAll("-", "_");
+        let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested, this);
+        this.remember(lib);
+        if (!lib.redirect.isEmpty) {
+            const destination = lib.redirect;
+            lib = selected(destination, documentation(folder, destination.split("::")[0]), requested, this);
+            this.remember(lib);
+        }
+        for (const item of lib.items) {
+            if (!item.field.isEmpty && !item.link.receiver && item.reason.isEmpty) {
+                const owner = this.ids.get(item.owner);
+                const parts = item.path.split("::");
+                if (owner !== null) this.links[owner].fields.add({ source: item.name, native: parts[parts.count - 1], type: item.field });
+            }
+            if (this.ids.has(item.id)) { continue; }
+            this.ids.set(item.id, this.links.count);
+            this.links.add(item.link.copy());
+        }
+        return move(lib);
+    }
+
+    marker(id: string): Marker | null {
+        const index = this.ids.get(id);
+        if (index === null) { return null; }
+        const link: borrow<Link> = this.links[index];
+        if (link.result !== "derive" && link.result !== "attribute") { return null; }
+        return new Marker(id.split("::attribute::")[0], link.path, link.result === "derive");
+    }
+
+    find(id: string): Link | null {
+        const index = this.ids.get(id);
+        if (index === null) { return null; }
+        return this.links[index].copy();
+    }
+}
+
+function namedType(doc: Document, item: uint32): boolean {
+    const kind = doc.json.key(doc.inner(item));
+    return kind === "struct" || kind === "enum" || kind === "type_alias" || kind === "trait";
+}
+
+function reference(home: Home, lib: Library, homes: Homes, exported: boolean): Reference {
+    const path = homes.paths.get(home.item) ?? home.path;
+    const module = homes.owners.get(home.item) ?? home.module;
+    return new Reference(module, spelling(home.name), lib.instance + "::" + path, exported);
+}
+
+// Keep the owner and its members together. Only canonical homes supply a type id.
+function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: string[]): void {
+    let names = new Set<string>();
+    let repeated = new Set<string>();
+    let written = new Set<string>();
+    let conflicts = new Set<string>();
+    let wanted = new Set<string>();
+    for (const name of requested) { wanted.add(name); }
+    for (const home of homes.entries) {
+        if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
+        const name = spelling(home.name);
+        if (homes.derives.has(home.path)) {
+            const kind = doc.json.key(doc.inner(home.item));
+            if (home.item !== 0 && kind !== "proc_macro" && kind !== "trait") { conflicts.add(home.path); }
+        }
+        if (!names.add(name)) { repeated.add(name); }
+    }
+    let again = true;
+    while (again) {
+        again = false;
+        for (const home of homes.entries) {
+            if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
+            const name = spelling(home.name);
+            if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
+            if (requested.count !== 0 && !wanted.has(name)) { continue; }
+            if (!written.add(name)) { continue; }
+            if (homes.derives.has(home.path) && !conflicts.has(home.path)) {
+                const marker = new Marker(lib.instance, home.path, true);
+                lib.add(marker.describe(name));
+            } else if (home.item === 0 && homes.redirects.has(home.path)) {
+                lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", true));
+            } else if (repeated.has(name)) {
+                let item = new Item(lib.instance, name, home.path, "");
+                item.reason = "multiple Rust items have this spelling";
+                lib.add(move(item));
+            } else if (namedType(doc, home.item) && (homes.paths.get(home.item) ?? "") !== home.path) {
+                let row = reference(home, lib, homes, true);
+                if (row.module === lib.module) { wanted.add(spelling(homes.names.get(home.item) ?? "")); }
+                lib.references.add(move(row));
+            } else {
+                describeItem(lib, doc, homes, home);
+                if (requested.count !== 0) { referencedTypes(doc, homes, home.item, wanted); }
+            }
+            again = requested.count !== 0;
+        }
+    }
+    if (requested.count === 0) {
+        for (const home of homes.entries) {
+            if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
+            if (home.module === lib.module) { referencedTypes(doc, homes, home.item, wanted); }
+        }
+    }
+    importedTypes(lib, doc, homes, wanted, written);
+}
+
+function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, wanted: Set<string>, written: mut<Set<string>>): void {
+    for (const home of homes.entries) {
+        if (home.module === lib.module) { continue; }
+        const name = spelling(home.name);
+        if (!wanted.has(name)) { continue; }
+        if (home.item === 0 && homes.redirects.has(home.path) && written.add(name)) {
+            lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", false));
+        }
+        if (!namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path || !written.add(name)) { continue; }
+        let row = reference(home, lib, homes, false);
+        lib.references.add(move(row));
+    }
+}
+
+function referencedTypes(doc: Document, homes: Homes, item: uint32, wanted: mut<Set<string>>): void {
+    const inner = doc.inner(item);
+    if (inner === 0 || doc.json.key(inner) === "module") { return; }
+    scan(doc, homes, inner, wanted);
+}
+
+function scan(doc: Document, homes: Homes, node: uint32, wanted: mut<Set<string>>): void {
+    const j: borrow<Json> = doc.json;
+    const key = j.key(node);
+    if (key === "resolved_path" || key === "trait") {
+        const id = j.field(node, "id");
+        const target = doc.item(id);
+        const foreign = homes.imported.get(id);
+        if (foreign !== null) {
+            const parts = foreign.split("::");
+            wanted.add(spelling(parts[parts.count - 1]));
+        }
+        const name = homes.names.get(target);
+        if (name !== null) { wanted.add(spelling(name)); }
+    }
+    for (const part of j.children(node)) {
+        if (key === "fields" || key === "items" || key === "impls" || key === "variants") {
+            const item = doc.item(j.text(part));
+            if (item !== 0 && !namedType(doc, item)) { referencedTypes(doc, homes, item, wanted); }
+        } else { scan(doc, homes, part, wanted); }
+    }
+}

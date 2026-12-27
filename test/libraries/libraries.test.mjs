@@ -1,0 +1,401 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { application, dependency, documentation, feature } from "../../libraries/tool.mjs";
+
+const library = fileURLToPath(new URL("../../libraries", import.meta.url));
+const source = `
+pub fn twice(value: i32) -> i32 { value * 2 }
+pub use twice as double;
+pub use Pair as Also;
+pub mod child { pub fn pick(x: &super::Pair) -> i32 { x.left } }
+pub fn length<T>(x: &T) -> usize { std::mem::size_of_val(x) }
+pub fn wrap<T>(x: T) -> Option<T> { Some(x) }
+pub fn stack<T>(x: T) -> Vec<Option<T>> { vec![Some(x)] }
+pub fn take<T: Clone>(x: T) -> T { x }
+pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
+#[derive(Copy, Clone)]
+pub struct Named { pub r#type: i32 }
+pub struct Pair { pub left: i32, pub right: i32 }
+pub struct Held<'a, T: 'a>(&'a T);
+pub struct View<'a> { item: &'a Pair }
+pub fn as_view<'a>(x: &'a Pair) -> View<'a> { View { item: x } }
+pub struct Both<'a, 'b>(&'a Pair, &'b Pair);
+pub fn both<'a, 'b>(x: &'a Pair, y: &'b Pair) -> Both<'a, 'b> { Both(x, y) }
+pub fn interval() -> std::ops::Range<usize> { 1..4 }
+pub fn count() -> std::num::NonZero<usize> { std::num::NonZero::new(2).unwrap() }
+pub fn text(x: &str) -> std::borrow::Cow<'_, str> { std::borrow::Cow::Borrowed(x) }
+pub struct Counter(i32);
+impl Iterator for Counter { type Item = i32; fn next(&mut self) -> Option<Self::Item> { None } }
+impl Pair { pub fn first(&self) -> i32 { self.left } }
+pub fn examine(items: &[View<'_>]) -> usize { items.len() }
+pub fn exchange(items: &mut [View<'_>]) { items.reverse() }
+pub fn tied<'a>(items: &[View<'a>]) -> usize { items.len() }
+pub fn refs(items: &[&Pair]) -> usize { items.len() }
+pub fn width<B: ?Sized + AsRef<[u8]>>(x: &B) -> usize { x.as_ref().len() }
+pub fn fixed<B: AsRef<[u8]>>(x: &B) -> usize { x.as_ref().len() }
+pub fn writable<B: ?Sized + AsRef<[u8]>>(x: &mut B) {}
+pub fn copied(x: &&i32) -> i32 { **x }
+pub fn offsets(i: usize) -> Option<(usize, isize)> { Some((i, -1)) }
+pub fn sized<T: ?Sized>(x: &T) -> &T { x }
+pub fn maybe(x: &Pair) -> Option<&Pair> { Some(x) }
+pub fn maybe_view<'a>(x: &'a Pair) -> Option<View<'a>> { Some(as_view(x)) }
+pub fn same(x: &Pair) -> &Pair { x }
+pub fn repeated<'a>(x: &'a Pair, _y: &'a Pair) -> &'a Pair { x }
+pub fn keep(_x: &'static Pair) {}
+pub fn wrong(_x: *const i32) {}
+pub fn nested(_x: Option<Option<i32>>) {}
+pub fn read(p: impl AsRef<std::path::Path>) -> std::io::Result<String> { std::fs::read_to_string(p) }
+pub fn bits(a: &mut [u8], b: usize) -> Option<u8> { a.get(b).copied() }
+pub fn direct(v: Vec<String>) -> Vec<String> { v }
+pub fn numbers(a: [i32; 3]) -> (i32, bool) { (a[0], true) }
+pub fn iter() -> impl Iterator<Item=i32> { 0..2 }
+pub fn values(items: &[i32]) -> impl Iterator<Item=i32> + use<> { 0..items.len() as i32 }
+pub fn captures<'a>(items: &'a [i32]) -> impl Iterator<Item=i32> + use<'a> { items.iter().copied() }
+pub fn types<T>(items: &[T]) -> impl Iterator<Item=i32> + use<T> { 0..items.len() as i32 }
+pub fn retained(items: &[i32]) -> impl Iterator<Item=i32> { items.iter().copied() }
+pub fn independent(items: &[i32]) -> impl Iterator<Item=i32> + 'static { 0..items.len() as i32 }
+pub async fn later() -> i32 { 1 }
+pub enum Value { Empty, Count(i32), Point { x: i32, y: i32 } }
+pub enum Direction { Left, Right }
+pub trait Length { fn count(&self) -> u32; }
+impl Length for Pair { fn count(&self) -> u32 { 2 } }
+pub type Alias = Pair;
+pub const SIZE: i32 = 4;
+pub unsafe fn missing() {}
+/// # Safety
+/// Supply a positive value.
+pub unsafe fn checked(_x: i32) {}
+#[cfg(feature = "extra")] #[path = "extra.rs"] pub mod extra;
+`;
+
+function fixture(enabled = false) {
+    const folder = mkdtempSync(join(tmpdir(), "reader test "));
+    mkdirSync(join(folder, "src"));
+    mkdirSync(join(folder, "math/src"), { recursive: true });
+    writeFileSync(join(folder, "src/main.rs"), "fn main() {}");
+    writeFileSync(join(folder, "Cargo.toml"), `[package]
+name="app"
+version="0.1.0"
+edition="2024"
+[dependencies]
+calc={path="math",package="reader-math",features=${enabled ? '["extra"]' : '[]'}}
+`);
+    writeFileSync(join(folder, "Cargo.lock"), `version=4
+[[package]]
+name="app"
+version="0.1.0"
+dependencies=["reader-math"]
+[[package]]
+name="reader-math"
+version="1.0.0"
+`);
+    writeFileSync(join(folder, "math/Cargo.toml"), `[package]
+name="reader-math"
+version="1.0.0"
+edition="2024"
+[features]
+extra=[]
+`);
+    writeFileSync(join(folder, "math/src/lib.rs"), source);
+    writeFileSync(join(folder, "math/src/extra.rs"), "pub fn available() {}");
+    return folder;
+}
+
+test("select a renamed dependency by package path and preserve the selected feature", () => {
+    const folder = fixture();
+    assert.deepEqual(dependency(folder, join(folder, "math")), ["", "calc"]);
+    assert.match(feature(folder, "calc", "extra")[0], /feature extra/);
+    assert.match(documentation(folder, "reader_math")[0], /direct dependency/);
+    const enabled = fixture(true);
+    assert.deepEqual(feature(enabled, "calc", "extra"), ["", ""]);
+    const rows = documentation(enabled, "calc");
+    assert.equal(rows[0], "");
+    assert.ok(rows.includes("available"));
+});
+
+test("editing the dependency invalidates a successful read, a failed refresh cannot return the old answer", () => {
+    const folder = fixture();
+    const read = () => documentation(folder, "calc");
+    const initial = read();
+    assert.equal(initial[0], "");
+    const file = join(folder, "math/src/lib.rs");
+    writeFileSync(file, "pub fn changed() {}");
+    const changed = read();
+    assert.equal(changed[0], "");
+    assert.notEqual(changed[1], initial[1]);
+    assert.notEqual(changed[2], initial[2]);
+    assert.ok(changed.includes("changed"));
+    writeFileSync(file, "pub fn invalid(");
+    assert.notEqual(read()[0], "");
+});
+
+test("application probe reads only selected native files and leaves the manifest and lock intact", () => {
+    const folder = join(fixture(), "math");
+    const lock = 'version=4\n[[package]]\nname="reader-math"\nversion="1.0.0"\n';
+    const manifest = readFileSync(join(folder, "Cargo.toml"), "utf8");
+    writeFileSync(join(folder, "Cargo.lock"), lock);
+    writeFileSync(join(folder, "src/render.rs"), "pub fn half(n:i32)->i32 {n/2}");
+    writeFileSync(join(folder, "src/lib.rs"), "not the application");
+    const result = application(folder, ["app_render", "src/render.rs"]);
+    assert.equal(result[0], "");
+    assert.ok(result.includes("half"));
+    assert.equal(readFileSync(join(folder, "Cargo.toml"), "utf8"), manifest);
+    assert.equal(readFileSync(join(folder, "Cargo.lock"), "utf8"), lock);
+    assert.match(application(folder, ["bad name", "src/render.rs"])[0], /Invalid native/);
+});
+
+// Run the reader as a Tsonic client. The installed JS command reads only these modules.
+const client = `
+import { Reader } from "./describe";
+import { Declaration, compare, closeLink } from "./native";
+import { Link, Item, Library } from "./links";
+function compareStandard(reader: mut<Reader>): string {
+    const requested: string[] = ["read_to_string"];
+    const fs = reader.select(".", "std::fs", requested);
+    if (!fs.error.isEmpty) { throw new Error(fs.error); }
+    for (const item of fs.items) {
+        if (item.text === "export declare function read_to_string(path: string): string;") { return item.link.error; }
+    }
+    return "";
+}
+
+function checkConversion(item: Item, input: string, output: string): void {
+    const types: string[] = ["string"];
+    const matchRow = closeLink(item.link, types);
+    const link: borrow<Link | null> = matchRow.link;
+    if (link === null) { throw new Error(matchRow.error); }
+    if (link.conversions[0] !== input || link.conversions[1] !== output) { throw new Error(item.name); }
+}
+
+function checkGeneric(lib: Library, item: Item): void {
+    let none: string[] = [];
+    if (closeLink(item.link, none).error.isEmpty) { throw new Error("missing T"); }
+    for (const type of ["int32", "string"]) {
+        const conversion = type === "string" ? "string" : "direct";
+        const input = type === "string" ? "owned<string>" : "int32";
+        let wanted = new Declaration(item.path, 0, type, false, false);
+        wanted.substitute("T", type);
+        wanted.input("value", input);
+        if (compare(lib, wanted).error.isEmpty) { throw new Error("missing Clone"); }
+        wanted.bounds.add(type + ":core::clone::Clone");
+        const matched = compare(lib, wanted);
+        const closed: borrow<Link | null> = matched.link;
+        if (closed === null) { throw new Error(matched.error); }
+        if (closed.arguments[0] !== type || closed.result !== type || closed.inputs[0] !== input ||
+            closed.conversions[0] !== conversion || closed.conversions[1] !== conversion ||
+            closed.bounds[0] !== wanted.bounds[0]) { throw new Error("closed " + type); }
+    }
+    if (item.link.result !== "T" || item.link.arguments.count !== 0) { throw new Error("changed template"); }
+}
+
+function checkDeclarations(declarations: Set<string>): void {
+    for (const text of [
+        "export declare function take<T extends Copyable>(x: owned<T>): T;",
+        "export declare function width(x: Slice<uint8>): uint64;",
+        "export declare function copied(x: int32): int32;",
+        "export declare function missing(): void;",
+        "export declare function twice(value: int32): int32;",
+        "export declare function double(value: int32): int32;",
+        "export declare function both(x: Pair, y: Pair): origins<Both, x | y>;",
+        "export declare function interval(): { start: uint64; end: uint64 };",
+        "export declare function count(): uint64;",
+        "export declare function text(x: string): string;",
+        "export declare function examine(items: Slice<View>): uint64;",
+        "export declare function exchange(items: mut<Slice<View>>): void;",
+        "export declare function offsets(i: uint64): { first: uint64; second: int64 } | null;",
+        "export declare function sized<T>(x: T): borrow<T, x>;",
+        "export declare function maybe(x: Pair): borrow<Pair | null, x>;",
+        "export declare function maybe_view(x: Pair): origins<View | null, x>;",
+        "export declare function same(x: Pair): borrow<Pair, x>;",
+        "export declare function read(p: string): string;",
+        "export declare function bits(a: mut<Slice<uint8>>, b: uint64): uint8 | null;",
+        "export declare function iter(): Sequence<int32>;",
+        "export declare function values(items: Slice<int32>): Sequence<int32>;",
+        "export declare function types<T>(items: Slice<T>): Sequence<int32>;",
+        "export declare function independent(items: Slice<int32>): Sequence<int32>;",
+        "export declare function as_view(x: Pair): origins<View, x>;",
+        "sequence(this: owned<Counter>): Sequence<int32>;",
+        "next(this: mut<Counter>): int32 | null;",
+        "export declare class Held<T>",
+        "export declare function later(): Task<int32>;",
+        "export type Alias = Pair;",
+        "export const SIZE: int32 = 4;",
+        "export type Value = Value_Empty | Value_Count | Value_Point;"
+    ]) {
+        if (!declarations.has(text)) { throw new Error(text); }
+    }
+}
+
+function checkClass(reader: Reader, item: Item): void {
+    const row = reader.find(item.id);
+    if (row === null) throw new Error("no class link");
+    let copy = false;
+    let clone = false;
+    for (const trait of row.traits) {
+        if (trait === "core::marker::Copy") copy = true;
+        if (trait === "core::clone::Clone") clone = true;
+    }
+    if (!copy || !clone) throw new Error("missing native traits");
+    if (row.fields.count !== 1 || row.fields[0].source !== "type_" || row.fields[0].native !== "type") {
+        throw new Error("lost raw field spelling");
+    }
+}
+
+function checkMarkers(reader: mut<Reader>): void {
+    const attributes: string[] = ["cold", "must_use"];
+    const core = reader.select(".", "core", attributes);
+    if (!core.error.isEmpty) { throw new Error(core.error); }
+    let names = new Set<string>();
+    for (const entry of core.items) {
+        names.add(entry.name);
+        const marker = reader.marker(entry.id);
+        if (marker === null || marker.path !== entry.name) { throw new Error("attribute identity"); }
+    }
+    for (const name of attributes) {
+        if (!names.has(name)) { throw new Error("missing core attribute " + name); }
+    }
+    if (core.items.count !== attributes.count) { throw new Error("unexpected core attributes"); }
+    const derived: string[] = ["Debug"];
+    const format = reader.select(".", "core::fmt", derived);
+    if (!format.error.isEmpty) { throw new Error(format.error); }
+    if (format.items.count !== 1) { throw new Error("derive export"); }
+    const debug = reader.marker(format.items[0].id);
+    if (debug === null || !debug.derive || debug.path !== "core::fmt::Debug") { throw new Error("derive path"); }
+    if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
+}
+
+export function main(): void {
+    let reader = new Reader();
+    const lib = reader.read(".", "calc");
+    if (!lib.error.isEmpty) { throw new Error(lib.error); }
+    const fileCount = reader.files.count;
+    const requested: string[] = ["pick"];
+    const child = reader.select(".", "calc::child", requested);
+    if (fileCount === 0 || reader.files.count !== fileCount) throw new Error("repeated crate inputs");
+    if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
+        throw new Error("cross-module type");
+    }
+    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].name !== "Also" || lib.references[0].id !== child.references[0].id) {
+        throw new Error("type alias changed identity");
+    }
+    let declarations = new Set<string>();
+    let omitted = new Set<string>();
+    for (const item of lib.items) {
+        declarations.add(item.text);
+        if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
+        if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
+        if (item.name === "Named") checkClass(reader, item);
+        if (item.name === "take") { checkGeneric(lib, item); }
+        if (item.name === "length") { checkConversion(item, "ref-string", "usize"); }
+        if (item.name === "wrap") { checkConversion(item, "string", "option(string)"); }
+        if (item.name === "stack") { checkConversion(item, "string", "vec(option(string))"); }
+        if (item.name === "twice") {
+            const link = reader.find(item.id);
+            if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
+        }
+    }
+    for (const row of lib.omissions) { omitted.add(row.name); }
+    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
+        if (!omitted.has(name)) { throw new Error(name); }
+    }
+    checkDeclarations(declarations);
+    checkMarkers(reader);
+    let wanted = new Declaration("calc::twice", 0, "int32", false, false);
+    wanted.input("n", "int32");
+    const found = compare(lib, wanted);
+    if (!found.error.isEmpty) { throw new Error(found.error); }
+    wanted.input("extra", "int32");
+    if (compare(lib, wanted).error.isEmpty) { throw new Error("extra input accepted"); }
+    let bad = new Declaration("calc::read", 0, "string", false, false);
+    bad.input("p", "string");
+    if (compare(lib, bad).error.isEmpty) { throw new Error("missing failure edge"); }
+}
+`;
+
+test("the reader publishes forms, omissions, origins and native link checks", () => {
+    const folder = fixture();
+    for (const name of readdirSync(library)) {
+        if (name.endsWith(".ts") || name.endsWith(".rules.json")) copyFileSync(join(library, name), join(folder, "src", name));
+    }
+    const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
+    writeFileSync(join(folder, "src/tool.mjs"), 'export * from ' + JSON.stringify(tool) + ';\n');
+    writeFileSync(join(folder, "src/main.ts"), client);
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
+    writeFileSync(join(folder, "package.json"), '{"type":"module","private":true}');
+    const command = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
+    execFileSync(process.execPath, [command, "build"], { cwd: folder });
+    execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
+});
+
+test("one Cargo command covers the missing features of the reached modules", () => {
+    const folder = fixture();
+    const manifest = join(folder, "math/Cargo.toml");
+    writeFileSync(manifest, readFileSync(manifest, "utf8") + "network=[]\nunused=[]\n");
+    writeFileSync(join(folder, "math/src/lib.rs"), source + `
+#[cfg(feature = "network")] #[path = "net.rs"] pub mod net;
+#[cfg(feature = "unused")] #[path = "unused.rs"] pub mod unused;
+`);
+    const [reason, site] = feature(folder, "calc", ["child", "net", "extra", "net"]);
+    assert.equal(site, "net");
+    assert.equal(reason, "Missing features extra, network of reader-math. Run cargo add --path math --rename calc --features extra,network");
+});
+
+test("a linked project keeps the same Cargo identity and repair paths", () => {
+    const folder = fixture();
+    const link = join(mkdtempSync(join(tmpdir(), "linked project ")), "app");
+    symlinkSync(folder, link, "dir");
+    const direct = documentation(folder, "calc");
+    assert.equal(direct[0], "");
+    const linked = documentation(link, "calc");
+    assert.equal(linked[0], "");
+    assert.equal(linked[1], direct[1]);
+    assert.deepEqual(dependency(link, join(folder, "math")), ["", "calc"]);
+    assert.equal(feature(link, "calc", "extra")[0],
+        "Missing feature extra of reader-math. Run cargo add --path math --rename calc --features extra");
+    mkdirSync(join(folder, "other"));
+    writeFileSync(join(folder, "other/Cargo.toml"), '[package]\nname="other"\nversion="1.0.0"\n');
+    assert.deepEqual(dependency(link, join(folder, "other")),
+        ["Add a distinct direct dependency using cargo add --path 'other'"]);
+});
+
+test("standard imports require matching sources and target libraries", () => {
+    const folder = mkdtempSync(join(tmpdir(), "rust toolchains "));
+    const bare = join(folder, "bare");
+    const installed = join(folder, "toolchains/stable-test-host");
+    const bin = join(bare, "bin");
+    const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
+    const env = { ...process.env, PATH: bin + ":" + process.env.PATH, RUSTUP_HOME: folder,
+        RUSTC: join(bin, "rustc"), CARGO_BUILD_TARGET: "test-host" };
+    const read = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
+        'import { documentation } from ' + JSON.stringify(tool) + ';console.log(JSON.stringify(documentation(".", "core")));'
+    ], { cwd: folder, env, encoding: "utf8" }));
+    const version = '#!/bin/sh\nif [ "$1" = -vV ]; then echo "release: 1.98.1"; echo "host: test-host"; exit 0; fi\n';
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(env.RUSTC, version + 'echo "$PWD/bare"\n', { mode: 0o755 });
+    writeFileSync(join(bin, "rustdoc"), version + "exit 1\n", { mode: 0o755 });
+    const [error] = read();
+    assert.match(error, /Reading core needs matching rust-src.*rustup component add rust-src/);
+    assert.doesNotMatch(error, /cargo fetch/);
+    const source = join(installed, "lib/rustlib/src/rust/library/core/src");
+    mkdirSync(source, { recursive: true });
+
+    mkdirSync(join(installed, "bin"));
+    writeFileSync(join(source, "lib.rs"), "");
+    symlinkSync(env.RUSTC, join(installed, "bin/rustc"));
+    writeFileSync(join(installed, "bin/rustdoc"), version +
+        'for out do :; done\necho "{}" > "$out/core.json"\n', { mode: 0o755 });
+    assert.match(read()[0], /Missing Rust target libraries/);
+    mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
+    assert.equal(read()[0], "");
+    const standalone = join(folder, "standalone");
+    mkdirSync(standalone);
+    for (const item of ["bin", "lib"]) symlinkSync(join(installed, item), join(standalone, item), "dir");
+    env.RUSTUP_HOME = join(folder, "empty");
+    writeFileSync(env.RUSTC, version + 'echo "$PWD/standalone"\n');
+    assert.equal(read()[0], "");
+});

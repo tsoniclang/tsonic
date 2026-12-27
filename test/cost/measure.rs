@@ -1,0 +1,35 @@
+use std::fmt::Debug;
+use std::hint::black_box;
+use std::time::Instant;
+
+fn time<T>(repeat: usize, run: &mut impl FnMut() -> T) -> u128 {
+    let before = Instant::now();
+    for _ in 0..repeat { black_box(run()); }
+    before.elapsed().as_nanos()
+}
+
+pub fn pair<T: PartialEq + Debug>(name: &str, repeat: usize, mut hand: impl FnMut() -> T, mut generated: impl FnMut() -> T) {
+    assert_eq!(hand(), generated(), "{name} produced different answers");
+    let mut native = u128::MAX;
+    let mut emitted = u128::MAX;
+    for turn in 0..15 {
+        if turn % 2 == 0 {
+            native = native.min(time(repeat, &mut hand));
+            emitted = emitted.min(time(repeat, &mut generated));
+        } else {
+            emitted = emitted.min(time(repeat, &mut generated));
+            native = native.min(time(repeat, &mut hand));
+        }
+    }
+    println!("{name} {native} {emitted}");
+}
+
+// This pair only contains tasks that are already ready at every await.
+pub fn ready<F: Future>(future: F) -> F::Output {
+    use std::task::{Context, Poll, Waker};
+    let mut future = std::pin::pin!(future);
+    match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(answer) => answer,
+        Poll::Pending => panic!("unexpected suspension in the ready-task pair"),
+    }
+}
