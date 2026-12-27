@@ -24,7 +24,6 @@ function compareDiagnostic(project, expected, found, position) {
     const differences = [];
     const wanted = (expected.related ?? []).map(row => placeOf(project, row)), related = found.related.map(row => placeOf(project, row));
     if (!same(wanted, related)) differences.push(at + "related " + show(wanted) + " expected, " + show(related) + " found");
-    // 0.2.0 has no texts of `code`, so its rows do not have this field.
     const calls = (expected.applications ?? []).map(row => placeOf(project, row)), ways = (found.applications ?? []).map(row => placeOf(project, row));
     if (!same(calls, ways)) differences.push(at + "applications " + show(calls) + " expected, " + show(ways) + " found");
     for (const detail of ["expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]) {

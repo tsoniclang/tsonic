@@ -5,9 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { addedTo } from "./added.mjs";
 import { compare } from "./comparison/compare.mjs";
-import { formOf } from "./comparison/forms.mjs";
 import { projectOf, readCases, readFileOfCases } from "./read.mjs";
-import { comparable, comparableFields } from "./released.mjs";
 import { textOf } from "./text.mjs";
 import { called } from "./values.mjs";
 
@@ -161,11 +159,10 @@ test("a comma in a module key cannot change the source of a finding", () => {
         { instance: b[0], module: b[1], text: "export function f(): int32 { return missing; }" }];
     const start = text.indexOf("switch");
     const row = { code: "SYN06", module: b, start, end: start + 6, related: [] };
-    assert.equal(formOf(modules, { refused: [row] }, { accepted: [] }), null);
-    assert.match(formOf(modules, { refused: [{ ...row, module: a }] }, { refused: [row] }), /section 5/);
     const project = projectOf({ modules: [{ ...modules[0], text: "export function g(): void {}" }, modules[1]], roots: [a, b] });
     const outcome = { refused: [row] };
     assert.deepEqual(addedTo({ check: () => outcome }).check(project), outcome);
+    assert.equal(compare(project, outcome, { refused: [{ ...row, module: a }] }).length, 1);
 });
 
 test("a current result must give every requested diagnostic detail", () => {
@@ -173,9 +170,10 @@ test("a current result must give every requested diagnostic detail", () => {
     const rejected = { code: "BODY04", start: 0, end: 1, related: [] };
     const expected = { refused: [{ ...rejected, actualSource: "X<-1>", reason: "no copy", spelling: "x" }] };
     assert.equal(compare(project, expected, { refused: [rejected] }).length, 3);
-    const old = comparableFields(expected);
-    assert.deepEqual(compare(project, old, { refused: [{ ...rejected, spelling: "x" }] }), []);
-    assert.equal(compare(project, old, { refused: [rejected] }).length, 1);
+    for (const field of ["actualSource", "reason", "spelling"]) {
+        const changed = { ...expected.refused[0], [field]: "different" };
+        assert.equal(compare(project, expected, { refused: [changed] }).length, 1);
+    }
     assert.equal(expected.refused[0].actualSource, "X<-1>");
     assert.deepEqual(compare(project, expected, expected), []);
 });
@@ -193,14 +191,13 @@ test("only a missing module defaults to the first root, also for related places"
     assert.equal(view(first, other).length, 1);
 });
 
-test("a second module with a new contract or form and a project-wide description have no old reference", () => {
+test("a second module keeps its form and declarations alongside project-wide descriptions", () => {
     const entry = { instance: "app", module: "entry", text: "export function main(): void {}" };
-    const extra = { instance: "app", module: "extra", text: "" };
-    const project = projectOf({ modules: [entry, extra] });
-    assert.equal(comparable(project), true);
-    for (const addition of [{ named: [] }, { form: true }]) {
-        assert.equal(comparable(projectOf({ modules: [entry, { ...extra, ...addition }] })), false);
-    }
-    assert.equal(comparable({ ...project, libraries: [{}] }), false);
-    assert.equal(comparable({ ...project, ambients: [{}] }), false);
+    const extra = { instance: "app", module: "extra", text: "export declare function read(): void;", form: true,
+        named: [{ name: "read", id: "extra#read", facts: { fails: false, inputs: [] } }] };
+    const project = projectOf({ modules: [entry, extra], ambient: { app: ["meter"] }, libraries: [{ instance: "lib", module: "meter" }] });
+    assert.equal(project.modules[1].form, true);
+    assert.deepEqual(project.modules[1].named, extra.named);
+    assert.equal(project.ambients[0].specifier, "meter");
+    assert.equal(project.libraries[0].module, "meter");
 });

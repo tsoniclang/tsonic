@@ -4,8 +4,6 @@ import { evaluationProblems } from "./evaluation.mjs";
 import * as host from "@tsonic/host";
 import { describedAttribute } from "./attributes.mjs";
 import { compiler as using, current, outcomeOf } from "./current.mjs";
-import { formOf } from "./comparison/forms.mjs";
-import { intended, reasonOf } from "./comparison/intended.mjs";
 import { judge } from "./comparison/judge.mjs";
 import { applicationRules, applications } from "../applications/run.mjs";
 import { corpusRules, limits } from "./read.mjs";
@@ -74,43 +72,15 @@ test("a rule loses its observation when its last call or application goes away",
     assert.throws(() => missingRuns([{ ...group, noRuntime: "Only during compilation." }], linked));
 });
 
-test("the differences of 0.2.0 are those of cases that exist", () => {
-    assert.deepEqual([...intended.keys()].filter(name => !cases.has(name)), []);
-});
-
-test("an entry explains only the outcome of 0.2.0 that it lists", async () => {
-    const name = "constants/applications/deferred:in-an-arrow-that-another-function-calls", entry = intended.get(name);
-    const stopped = async text => (await judge({ check() { throw new Error(text); } }, cases.get(name))).failed;
-    assert.equal(reasonOf(entry, await stopped("Expired activation")), entry.reason);
-    assert.deepEqual([reasonOf(entry, await stopped("Unrelated error")), reasonOf(entry, undefined)], [null, null]);
-    assert.deepEqual([reasonOf("known", undefined), reasonOf("known", await stopped("Unrelated error")), reasonOf(undefined, undefined)], ["known", null, null]);
-});
-
-test("a form is the reason only where it stands, and with the code that 0.2.0 gives there", () => {
-    const text = "export function run(b: boolean): int32 { switch (b) { } return 1; }\nfunction open() { return 1; }", key = ["app", "entry"];
-    const modules = [{ instance: "app", module: "entry", text }], finding = (code, at, module = key) => ({ code, module, start: text.indexOf(at), end: text.indexOf(at) + at.length });
-    const of = (was, is = { accepted: ["run"] }) => formOf(modules, { refused: was }, is);
-    assert.match(of([finding("SYN06", "switch")]), /section 5/);
-    assert.match(of([finding("SYN03", "{ return 1; }")]), /section 8/);
-    assert.match(of([finding("BODY02", "b"), finding("SYN06", "switch")], { refused: [finding("BODY02", "b")] }), /section 5/);
-    for (const other of [finding("SYN03", "switch"), finding("SYN06", "(b) {"), finding("SYN03", "{ switch"), finding("SYN06", "switch", ["app", "x"])]) {
-        assert.equal(of([other]), null);
+test("a compiler failure cannot take the place of a refusal or an acceptance", async () => {
+    const broken = { check() { throw new Error("Expired activation"); } };
+    for (const name of ["constants/applications/deferred:in-an-arrow-that-another-function-calls", "syntax/source-surfaces:unknown-escapes-have-exact-source-1"]) {
+        const content = cases.get(name);
+        assert.ok(content, name);
+        const result = await judge(broken, content);
+        assert.equal(result.result, "differs");
+        assert.match(result.failed, /Expired activation/);
     }
-    assert.equal(of([finding("BODY02", "b"), finding("SYN06", "switch")]), null);
-    // The bar of a union in a bound, and not one in another type.
-    const union = "function f<T extends int8 | int16>(x: T, y: int8 | null): T { return x; }", bar = at => ({ code: "SYN03", module: key, start: at, end: at + 1 });
-    const from = at => formOf([{ instance: "app", module: "entry", text: union }], { refused: [bar(at)] }, { accepted: [] });
-    assert.match(from(union.indexOf("|")), /section 9/);
-    assert.equal(from(union.lastIndexOf("|")), null);
-    // A name that 0.2.0 does not know, as a type and as a value, and not a name that nobody has.
-    const named = "function f(m: Map<string, int32>, x: mut<int32>): void { replace(x, repeat(1)); }";
-    const unknown = (code, word) => formOf([{ instance: "app", module: "entry", text: named }],
-        { refused: [{ code, module: key, start: named.indexOf(word), end: named.indexOf(word) + word.length }] }, { accepted: [] });
-    assert.match(unknown("BIND02", "Map"), /`Map`/);
-    assert.match(unknown("BIND04", "replace"), /section 11/);
-    assert.equal(unknown("BIND04", "repeat"), null);
-    assert.equal(unknown("LOCAL01", "replace"), null);
-    assert.equal(formOf(modules, { accepted: ["run"] }, { refused: [] }), null);
 });
 
 test("the cases that wait for a target are exactly those of its list", async () => {

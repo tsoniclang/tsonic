@@ -1,6 +1,8 @@
+import answers from "./closure-results.json" with { type: "json" };
 import { limits } from "../cases/read.mjs";
 
-// Programs with closures that a number selects. The same number always gives the same program. About half of them are refused.
+// Programs with closures that a number selects. The same number always gives the same program.
+// The table gives run(1, true), run(1, false), run(6, true), run(6, false), or null for a refusal.
 const declarations = [
     "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { this.n = 0; } }",
     "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n + 1; } }",
@@ -103,9 +105,22 @@ export function closureText(seed) {
 }
 
 function closure(seed) {
+    const expected = answers[seed - 1];
     const place = ["app", "entry"], row = { instance: "app", module: "entry", logical: "entry", path: "entry.ts", bytes: Buffer.from(closureText(seed)) };
     return { modules: [row], roots: [place], library: true, maps: [], limits, exports: ["run"], worker: false, providers: [],
+        observe({ outcome, runs }) {
+            if (expected === null) return outcome.refused?.length ? null : "expected a refusal";
+            if (!outcome.accepted) return "expected acceptance";
+            return runs[0].output === expected.join("\n") + "\n" ? null : "expected " + expected + ", found " + runs[0].output;
+        },
         files: { "client.mjs": 'import { run } from "./out/@entry";\nfor (const a of [1, 6]) for (const b of [true, false]) console.log(run(a, b));\n' }, runs: [{ arguments: ["client.mjs"] }] };
 }
 
-export function closures() { return new Map(Array.from({ length: 1000 }, (_, i) => ["closures/" + (i + 1), () => closure(i + 1)])); }
+export function closures() {
+    const count = 1000;
+    if (answers.length !== count) throw new Error("Expected " + count + " closure results");
+    for (const [i, row] of answers.entries()) {
+        if (row !== null && (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isInteger))) throw new Error("Invalid closure result " + (i + 1));
+    }
+    return new Map(Array.from({ length: count }, (_, i) => ["closures/" + (i + 1), () => closure(i + 1)]));
+}

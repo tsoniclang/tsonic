@@ -6,7 +6,7 @@ import { excerpt, positioned, textOf } from "./text.mjs";
 
 const corpus = new URL("corpus/", import.meta.url);
 
-// The limits of the command of 0.2.0, except the number of diagnostics.
+// Default budgets of a case. An individual case can name tighter limits.
 export const limits = {
     modules: 4096, bytes: 64 * 1024 * 1024, nodes: 4_000_000, diagnostics: 10_000, depth: 512, work: 500_000_000, instances: 100_000,
     evaluationSteps: 10_000_000, evaluationFrames: 256, evaluationBytes: 32 * 1024 * 1024,

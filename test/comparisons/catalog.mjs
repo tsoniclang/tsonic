@@ -1,11 +1,8 @@
-import { comparable } from "../cases/released.mjs";
 import { readFileOfCases } from "../cases/read.mjs";
-import { cases } from "./cases.mjs";
 import { closures } from "./closures.mjs";
 import { compilers } from "./compilers.mjs";
 import { libraries } from "./libraries.mjs";
-import { observed } from "./observations.mjs";
-import { recorded } from "./recorded.mjs";
+import { cases, observed } from "./observations.mjs";
 import { samples } from "./samples.mjs";
 import { shape } from "./shapes.mjs";
 import { variants } from "./variants.mjs";
@@ -21,7 +18,7 @@ async function interactions() {
 
 // Every project by its name, `group/name`, with a function that reads it. `backend` is the folder of the present backend.
 export async function catalog({ backend, groups: selected = [] }) {
-    const groups = [await cases(), closures(), await recorded(backend), samples(), compilers(backend)];
+    const groups = [await cases(), closures(), samples(), compilers(backend)];
     if (selected.includes("variants") || selected.includes("budgets")) groups.push(await variants(selected));
     if (selected.includes("interactions")) groups.push(await interactions());
     if (selected.includes("libraries")) groups.push(await libraries());
@@ -36,12 +33,8 @@ export function chosen(names, choices) {
 }
 
 // `shapes/<shape>/<size>` is a written program and is in no list.
-export async function read(projects, name, compiler = "current") {
+export async function read(projects, name) {
     const [group, kind, size] = name.split("/");
-    const project = group === "shapes" ? shape(kind, Number(size)) : await projects.get(name)(compiler);
-    if (compiler === "released") {
-        if (project.released !== undefined) return { name, ...project.released };
-        if (!comparable(project)) return null;
-    }
+    const project = group === "shapes" ? shape(kind, Number(size)) : await projects.get(name)();
     return { name, ...project };
 }

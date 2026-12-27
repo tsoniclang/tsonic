@@ -3,10 +3,9 @@ export function table(rows) {
     return rows.map(row => row.map((cell, i) => i === 0 ? String(cell).padEnd(widths[i]) : String(cell).padStart(widths[i])).join("  ")).join("\n");
 }
 
-const results = ["agree", "intended", "differ", "not comparable", "no reference"];
+const results = ["agree", "differ"];
 const groupOf = name => name.split("/")[0];
 const time = ms => ms.toFixed(ms < 100 ? 1 : 0);
-const quotient = (is, was) => was === 0 ? "-" : (is / was).toFixed(2);
 
 function grouped(rows) {
     const groups = Map.groupBy(rows, row => groupOf(row.name));
@@ -19,22 +18,14 @@ export function counts(judged) {
 }
 
 function costs(name, rows) {
-    const sum = (side, of) => rows.reduce((total, row) => total + of(row[side]), 0);
-    const parts = [row => row.times.check, row => row.times.emit, row => row.output.bytes];
-    return [name, ...parts.flatMap((of, i) => {
-        const was = sum("released", of), is = sum("current", of), show = i === 2 ? String : time;
-        return [show(was), show(is), quotient(is, was)];
-    })];
+    const sum = of => rows.reduce((total, { current }) => total + (of(current) ?? 0), 0);
+    return [name, time(sum(row => row?.times?.check)), time(sum(row => row?.times?.emit)), sum(row => row?.output?.bytes)];
 }
 
-const costHeader = ["", "check ms: 0.2.0", "new", "new/0.2.0", "emit ms: 0.2.0", "new", "new/0.2.0", "bytes: 0.2.0", "new", "new/0.2.0"];
-
-// Only projects that both compiled. `each` is true for a row for each project.
 export function costTable(judged, each) {
-    const both = judged.filter(row => row.released.output !== undefined && row.current.output !== undefined);
-    if (both.length === 0) return "No project was compiled by both.";
-    const rows = each ? both.map(row => costs(row.name, [row])) : [];
-    return table([costHeader, ...rows, ...grouped(both).map(([group, members]) => costs(group + " (" + members.length + ")", members))]);
+    const rows = each ? judged.map(row => costs(row.name, [row])) : [];
+    return table([["project", "check ms", "emit ms", "bytes"], ...rows, ...grouped(judged).map(([group, members]) =>
+        costs(group + " (" + members.length + ")", members))]);
 }
 
 const total = stages => Object.values(stages).reduce((sum, value) => sum + value, 0);
