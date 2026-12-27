@@ -122,3 +122,8 @@ test("an instance has the closed one for each type of an operation", () => {
     }).filter(([, fields]) => fields !== "");
     assert.deepEqual(Object.fromEntries(found), Object.fromEntries(Object.entries(known).map(([name, [fields]]) => [name, fields])));
 });
+
+test("a closed Bound at the length proves an insertion and refuses an element", () => {
+    assert.equal(client.boundAtLength(true), true);
+    assert.equal(client.boundAtLength(false), false);
+});

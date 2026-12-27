@@ -159,7 +159,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             const index = numbers.value(types, map, op.index);
             const size = numbers.value(types, map, op.length);
             if (index === null || size === null) continue;
-            if (index.low < size.low) map.prove(i);
+            if (op.comparison.permits(index.low, size.low)) map.prove(i);
             else {
                 dimensions.bound(index.low, size.low, op, row.origin, reports);
                 valid = false;

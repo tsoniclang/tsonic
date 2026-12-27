@@ -5,26 +5,38 @@ import { Ways } from "../../../src/core/bodies/ways.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
-import { Arithmetic, OpenCompute, Test } from "../../../src/core/operations/compute.js";
+import { Arithmetic, below, Bound, OpenCompute, through, Test } from "../../../src/core/operations/compute.js";
 import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { localSlot, Slot } from "../../../src/core/storage/slot.js";
 import { Borrow, Write } from "../../../src/core/operations/transfer.js";
+import { ScalarConstant } from "../../../src/core/storage/constant.js";
+import type { ExternalId } from "../../../src/core/storage/key.js";
+import type { Origin } from "../../../src/core/storage/origin.js";
+import { issueINDEX01 } from "../../../src/diagnostics/codes.js";
+import type { Finding } from "../../../src/diagnostics/finding.js";
+import type { Reports } from "../../../src/diagnostics/reports.js";
+import { checks, Dimensions, Locations, type Sites } from "../../../src/instances/checks.js";
 import { References } from "../../../src/instances/part.js";
 import { Relocation } from "../../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../../src/instances/shared-fields.js";
 import { substitute } from "../../../src/instances/substitute.js";
-import { domainInt8 } from "../../../src/names/declarations/standard.js";
+import { domainInt8, domainUInt32 } from "../../../src/names/declarations/standard.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { NumericBits } from "../../../src/platform/bits.js";
+import { ModuleKey } from "../../../src/source/project.js";
+import { Span } from "../../../src/source/span.js";
+import { Scalar } from "../../../src/types/domains/value.js";
 import { opAdd } from "../../../src/syntax/tokens/operators.js";
-import { Kind } from "../../../src/types/domains/domains.js";
+import { Kind, kindUInt32 } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { OpenOperation } from "../../../src/types/builtins/open-numbers.js";
 import { builtError } from "../../../src/types/builtins/operations.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type Builder, createBuilder, origin, typeAt } from "./builder.tsonic.js";
+import { createReports } from "./checked.tsonic.js";
 import { openType } from "./instances.tsonic.js";
 
 // The types of the template are open: 1 to 4 for the operation in the order of its fields, and 5 for the place. The instance has
@@ -150,4 +162,41 @@ export function hasLayout(name: string): boolean {
     references.collect(body);
     for (let i: uint32 = 0; i < references.types.count(); i += 1) if (references.types.at(i).same(sample.type(1))) return true;
     return false;
+}
+
+class BoundSites implements Sites {
+    readonly site: Span;
+    constructor() { this.site = new Span(new ModuleKey("app", "bounds", 0), 0, 1); }
+
+    index(row: Bound, at: Origin): Locations { return new Locations(this.site, this.site); }
+    shift(at: Origin): Locations { throw new Error("Unexpected shift"); }
+    part(at: Origin, input: uint32): Locations { throw new Error("Unexpected slice"); }
+    array(at: Origin): Span { throw new Error("Unexpected array"); }
+    lacking(at: Origin): Finding { throw new Error("Unexpected built-in"); }
+    refused(target: ExternalId, at: Origin, reports: mut<Reports>): boolean { throw new Error("Unexpected refusal"); }
+    excludes(target: ExternalId, input: uint32): boolean { throw new Error("Unexpected exclusion"); }
+    input(at: Origin, target: ExternalId, position: uint32): Locations { throw new Error("Unexpected argument"); }
+}
+
+// The same pair of closed operands protects an insertion and an element access.
+export function boundAtLength(insertion: boolean): boolean {
+    let builder = createBuilder();
+    const type = builder.types.primitive(kindUInt32);
+    const size = Scalar.number(domainUInt32, new NumericBits(0, 3));
+    const n = builder.rows.constants.add(new ScalarConstant(type, size));
+    let rows = new BodyRows();
+    rows.operations.add(new OperationRow(origin(), new Bound(n, n, insertion ? through : below, true, false)));
+    const sites = new BoundSites();
+    const dimensions = new Dimensions(builder.rows.constants, sites, sites.site);
+    let map = new Relocation();
+    let reports = createReports();
+    const valid = checks(builder.types, rows, map, dimensions, reports);
+    if (!valid) {
+        if (reports.findingCount() !== 1 || reports.codeAt(0).priority !== issueINDEX01.diagnostic.priority) {
+            throw new Error("Expected INDEX01");
+        }
+        return false;
+    }
+    if (reports.findingCount() !== 0 || map.fails(0, true)) throw new Error("Missing proof at the end");
+    return true;
 }
