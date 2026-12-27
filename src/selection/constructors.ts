@@ -9,7 +9,7 @@ import { isResult, type SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // A constructor begins the object that it gives.
@@ -34,7 +34,7 @@ export class Constructors {
     private counts: Uint32Vector;
     private constants: Uint32Vector;
 
-    constructor(program: Program, reach: Reach) {
+    constructor(program: Program, order: OutputOrder) {
         const count = program.instances();
         this.types = zeros(count);
         this.numbers = zeros(count);
@@ -43,7 +43,7 @@ export class Constructors {
         this.counts = zeros(program.types.count());
         this.constants = zeros(program.types.count());
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (reach.instances.at(position) === 0) continue;
+            if (order.instances.at(position) === 0) continue;
             const code: borrow<Verified> = program.instance(new Id<InstanceKey>(position)).code;
             const body: borrow<Body> = code.body;
             const object = constructed(body);

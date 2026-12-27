@@ -2,13 +2,13 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ClosureKey } from "@core/storage/key";
-import { type borrow, Error, move, type owned, type mut, type uint32 } from "@platform/core";
+import type { ClosureKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
+import { type borrow, Error, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import { folders, pathOf } from "./qualification.js";
 import { type Attribute, attrDeprecated, attrField, attrRecord } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
-import { type ModuleMembers, type Reach, ReachedModules } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import type { ModuleId, ModuleKey } from "@source/project";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputStructs } from "./structs.js";
@@ -19,14 +19,16 @@ export class OutputModule {
     readonly module: ModuleId;
     // The names of the folders and of the file, with points between them.
     readonly path: string;
-    readonly members: ModuleMembers;
+    functions: IdList<InstanceKey>;
+    constants: IdList<ModuleConstantKey>;
     closures: IdList<ClosureKey>;
     aliases: IdList<Attribute>;
 
-    constructor(module: ModuleId, path: string, members: owned<ModuleMembers>) {
+    constructor(module: ModuleId, path: string) {
         this.module = module;
         this.path = path;
-        this.members = move(members);
+        this.functions = new IdList<InstanceKey>();
+        this.constants = new IdList<ModuleConstantKey>();
         this.closures = new IdList<ClosureKey>();
         this.aliases = new IdList<Attribute>();
     }
@@ -38,14 +40,18 @@ export class OutputModules {
     // By module: the position of its file plus one.
     private positions: Uint32Vector;
 
-    constructor(program: Program, reach: Reach, structs: OutputStructs) {
+    constructor(program: Program, order: OutputOrder, structs: OutputStructs) {
         const count = program.modules();
         this.rows = createList<OutputModule>();
         this.positions = zeros(count);
-        let groups = new ReachedModules(program, reach);
+        let groups = zeros(count);
+        for (let i: uint32 = 0; i < order.homes.count(); i += 1) groups.replace(order.homes.at(i).position, 1);
+        for (let i: uint32 = 0; i < order.constants.count(); i += 1) {
+            if (order.constants.at(i) !== 0) groups.replace(program.constant(new Id<ModuleConstantKey>(i)).module.position, 1);
+        }
         for (let position: uint32 = 0; position < structs.count(); position += 1) {
             const module = structs.row(position).module;
-            if (module !== null) groups.include(module);
+            if (module !== null) groups.replace(module.position, 1);
         }
         // A structural alias has no generated type of its own. Keep its messages with the source module.
         let aliases = new IdList<Attribute>();
@@ -54,24 +60,23 @@ export class OutputModules {
             const marker = row.core;
             if (marker === null || !marker.same(attrDeprecated)) continue;
             if (!row.place.same(attrRecord) && !(row.place.same(attrField) && row.member !== "")) continue;
-            groups.include(program.site(row.subject).module);
+            groups.replace(program.site(row.subject).module.position, 1);
             aliases.append(new Id<Attribute>(i));
         }
         // A file cannot have the name of a folder beside it.
         let known = new TextIndex(0xffff_fff0);
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (!groups.has(position)) continue;
+            if (groups.at(position) === 0) continue;
             const row = program.module(new Id<ModuleKey>(position));
             folders(known, pathOf(row.packageInstance, row.name));
         }
         for (let position: uint32 = 0; position < count; position += 1) {
-            const members = groups.take(position);
-            if (members === null) continue;
+            if (groups.at(position) === 0) continue;
             const id = new Id<ModuleKey>(position);
             const row = program.module(id);
             const file = rowCount(this.rows);
             const path = freePath(known, pathOf(row.packageInstance, row.name));
-            appendRow(this.rows, new OutputModule(id, path, move(members)));
+            appendRow(this.rows, new OutputModule(id, path));
             this.positions.replace(position, file + 1);
         }
         for (let i: uint32 = 0; i < aliases.count(); i += 1) {
@@ -79,11 +84,27 @@ export class OutputModules {
             const file = this.position(program.site(program.attributes.at(id.position).subject).module);
             editRow(this.rows, file).aliases.append(id);
         }
-        for (let position: uint32 = 0; position < reach.bodies.count(); position += 1) {
-            const body = reach.bodies.at(position);
-            if (body < reach.instances.count()) continue;
-            const file = this.position(reach.homes.at(position));
-            editRow(this.rows, file).closures.append(new Id<ClosureKey>(body - reach.instances.count()));
+        this.members(program, order);
+    }
+
+    private members(this: mut<OutputModules>, program: Program, order: OutputOrder): void {
+        for (let i: uint32 = 0; i < order.instances.count(); i += 1) {
+            if (order.instances.at(i) === 0) continue;
+            const id = new Id<InstanceKey>(i);
+            const file = this.position(program.instance(id).module);
+            editRow(this.rows, file).functions.append(id);
+        }
+        for (let i: uint32 = 0; i < order.constants.count(); i += 1) {
+            if (order.constants.at(i) === 0) continue;
+            const id = new Id<ModuleConstantKey>(i);
+            const file = this.position(program.constant(id).module);
+            editRow(this.rows, file).constants.append(id);
+        }
+        for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
+            const body = order.bodies.at(position);
+            if (body < order.instances.count()) continue;
+            const file = this.position(order.homes.at(position));
+            editRow(this.rows, file).closures.append(new Id<ClosureKey>(body - order.instances.count()));
         }
     }
 

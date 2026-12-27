@@ -5,7 +5,7 @@ import { type borrow, is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindCallable, kindList, kindStaticValue, kindString, kindUnion, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -17,11 +17,11 @@ import { RuntimeName } from "../runtime/catalog.js";
 import { argument, type SuppliedLinks, type TypeBound } from "./links.js";
 
 // A declaration can be used at a number of types. Report the call that selected this instance.
-function useOf(program: Program, reach: Reach, row: ClassLayout): Origin {
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const site = program.external(reach.externals.at(i));
+function useOf(program: Program, order: OutputOrder, row: ClassLayout): Origin {
+    for (let i: uint32 = 0; i < order.externals.count(); i += 1) {
+        const site = program.external(order.externals.at(i));
         const owner = site.application.owner;
-        if (owner !== null && row.type.same(owner) || row.type.same(site.signature.result)) return rowAt(reach.origins, i);
+        if (owner !== null && row.type.same(owner) || row.type.same(site.signature.result)) return rowAt(order.origins, i);
     }
     return row.origin;
 }
@@ -91,19 +91,19 @@ function functionProblem(program: Program, layout: Layout, position: uint32, sit
     return null;
 }
 
-export function checkArguments(program: Program, layout: Layout, reach: Reach, links: SuppliedLinks): Refusal | null {
+export function checkArguments(program: Program, layout: Layout, order: OutputOrder, links: SuppliedLinks): Refusal | null {
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const row: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
         if (row === null) continue;
         const id = row.form.external;
         if (id === null || program.types.argumentCount(row.type) === 0) continue;
         const problem = missing(program, layout, row, id, links);
-        if (problem !== null) return new Refusal("MOJO_LINK", problem, siteOf(program, useOf(program, reach, row)));
+        if (problem !== null) return new Refusal("MOJO_LINK", problem, siteOf(program, useOf(program, order, row)));
     }
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const id = reach.externals.at(i);
+    for (let i: uint32 = 0; i < order.externals.count(); i += 1) {
+        const id = order.externals.at(i);
         const problem = functionProblem(program, layout, id.position, program.external(id), links);
-        if (problem !== null) return new Refusal("MOJO_LINK", problem, siteOf(program, rowAt(reach.origins, i)));
+        if (problem !== null) return new Refusal("MOJO_LINK", problem, siteOf(program, rowAt(order.origins, i)));
     }
     return null;
 }

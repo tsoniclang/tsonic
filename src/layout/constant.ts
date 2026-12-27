@@ -6,7 +6,8 @@ import type { ModuleConstantKey } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { Cleanup } from "@core/storage/layout";
 import type { BodyList } from "@program/rows/body-list";
-import { LoanFlow } from "@program/loans/flow";
+import type { Selection } from "@program/targets/selection/selection";
+import type { LoanFlow } from "@program/loans/flow";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindUnion } from "@types/domains/domains";
@@ -42,7 +43,7 @@ export class Bits {
     private numbers: Uint32Vector;
     private last: uint32;
 
-    constructor(program: Program, bodies: BodyList, places: Graph, boxes: Boxes) {
+    constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
         this.others = zeros(program.types.count());
         this.tags = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
@@ -72,8 +73,7 @@ export class Bits {
             this.last += 1;
             this.numbers.replace(value.position, this.last);
         }
-        const loans = new LoanFlow(program, bodies);
-        if (texts) this.escaping(program, bodies, loans);
+        if (texts) this.escaping(program, selection.bodies, selection.loans);
     }
 
     // A module text that can be returned, stored in another object or lent to outside code needs a place beyond this call.

@@ -11,7 +11,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { HostInstances } from "./kernels.js";
-import type { Reach } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 
@@ -53,7 +53,7 @@ export class Callables {
     // By delivery: one if a value of the interface owns the object.
     private owners: Uint32Vector;
 
-    constructor(program: Program, reach: Reach, bodies: BodyList) {
+    constructor(program: Program, order: OutputOrder, bodies: BodyList) {
         this.rows = createList<Callable>();
         this.heads = zeros(program.types.count());
         this.ends = zeros(program.types.count());
@@ -62,16 +62,16 @@ export class Callables {
         this.constants = zeros(program.values());
         this.deliveries = zeros(program.deliveries());
         this.owners = zeros(program.deliveries());
-        for (let position: uint32 = 0; position < reach.bodies.count(); position += 1) {
-            const code: borrow<Verified> = bodies.code(program, reach.bodies.at(position));
+        for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
+            const code: borrow<Verified> = bodies.code(program, order.bodies.at(position));
             this.body(program, code);
         }
-        const externals = new ExternalSet(program, reach.externals);
+        const externals = new ExternalSet(program, order.externals);
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const constant = program.value(new Id<Constant>(position));
             if (!is<CallableConstant>(constant)) continue;
             const target = constant.target;
-            if (is<Id<InstanceKey>>(target) && reach.instances.at(target.position) === 0 && !program.kernels.deviceOnly(target.position)) continue;
+            if (is<Id<InstanceKey>>(target) && order.instances.at(target.position) === 0 && !program.kernels.deviceOnly(target.position)) continue;
             if (is<Id<ExternalKey>>(target) && !externals.has(target)) continue;
             this.add(constant.type, target);
             this.constants.replace(position, rowCount(this.rows));

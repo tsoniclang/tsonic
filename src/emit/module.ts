@@ -103,11 +103,11 @@ export function emitModule(program: Program, layout: Layout, names: OutputNames,
         link.item(new Deprecation(i, subject, program.attributes.text(row)));
     }
     writeStructs(link, program, layout, names, module.module);
-    for (let position: uint32 = 0; position < module.members.constants.count(); position += 1) {
-        writeConstant(link, program, module.members.constants.at(position));
+    for (let position: uint32 = 0; position < module.constants.count(); position += 1) {
+        writeConstant(link, program, module.constants.at(position));
     }
-    for (let position: uint32 = 0; position < module.members.functions.count(); position += 1) {
-        const id = module.members.functions.at(position);
+    for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
+        const id = module.functions.at(position);
         if (names.constructors.type(id) === null) writeFunction(link, program, layout, id);
     }
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {

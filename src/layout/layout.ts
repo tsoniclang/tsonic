@@ -2,11 +2,12 @@ import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { move, type uint32 } from "@platform/core";
-import { BodyList } from "@program/rows/body-list";
+import { type borrow, move, type uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/selection/selection";
+import type { BodyList } from "@program/rows/body-list";
 import { Callers, type Reached } from "@program/targets/callers";
 import type { Program } from "@program/rows/program";
-import { TypeContents } from "@program/types/type-contents";
+import type { TypeContents } from "@program/types/type-contents";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
@@ -29,8 +30,8 @@ function lending(program: Program, contents: TypeContents): Uint32Vector {
 
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
-    readonly bodies: BodyList;
-    readonly contents: TypeContents;
+    readonly bodies: borrow<BodyList, selection>;
+    readonly contents: borrow<TypeContents, selection>;
     // By type: one if its struct has a parameter for loans for reading. That holds also for a type with a loan of something that owns a
     // function or an interface value.
     private readonly read: Uint32Vector;
@@ -47,14 +48,14 @@ export class Layout {
     private readonly kept: Reached;
 
     // `externals` has 1 for each external function whose call gives the loop.
-    constructor(program: Program, externals: Uint32Vector) {
-        const bodies = new BodyList(program);
+    constructor(program: Program, selection: Selection, externals: Uint32Vector) {
+        const bodies: borrow<BodyList> = selection.bodies;
         let environments = new Environments(program, bodies);
         const places = placesOf(program);
-        this.contents = new TypeContents(program);
+        this.contents = selection.contents;
         this.read = lending(program, this.contents);
         const boxes = new Boxes(places);
-        const bits = new Bits(program, bodies, places, boxes);
+        const bits = new Bits(program, selection, places, boxes);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, bodies, this.contents, environments);
         environments.planned(program, bodies, releasing.owners);
@@ -71,7 +72,7 @@ export class Layout {
         this.tasks = move(tasks);
         this.kept = move(kept);
         this.environments = move(environments);
-        this.bodies = move(bodies);
+        this.bodies = selection.bodies;
     }
 
     reads(type: TypeId): boolean { return this.read.at(type.position) !== 0; }

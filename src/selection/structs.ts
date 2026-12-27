@@ -1,18 +1,13 @@
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { CallableConstant, type Constant } from "@core/storage/constant";
-import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
-import type { Place } from "@core/storage/place";
-import type { Slot } from "@core/storage/slot";
-import type { Verified } from "@core/bodies/verified";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry, ExportedAlias } from "@program/rows/boundary";
-import { TypeNames } from "@program/targets/type-names";
+import type { TypeNames } from "@program/targets/type-names";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
 import { kindCallable, kindRecord, kindSequence, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -84,30 +79,6 @@ function partsOf(program: Program, visible: boolean): Graph {
     return move(graph);
 }
 
-// By type: one if a function, a constant or another such type of the output names it.
-function usedTypes(program: Program, reach: Reach, layout: Layout): Uint32Vector {
-    let used = zeros(program.types.count());
-    for (let position: uint32 = 0; position < reach.bodies.count(); position += 1) {
-        const code: borrow<Verified> = layout.bodies.code(program, reach.bodies.at(position));
-        // No slot has the result of a generator, and only a caller has the one of a function that never returns.
-        used.replace(layout.result(program, reach.bodies.at(position)).position, 1);
-        for (let slot: uint32 = 0; slot < code.body.slotCount(); slot += 1) used.replace(code.body.slot(new Id<Slot>(slot)).type.position, 1);
-        for (let place: uint32 = 0; place < code.body.placeCount(); place += 1) used.replace(code.body.place(new Id<Place>(place)).type.position, 1);
-    }
-    for (let position: uint32 = 0; position < reach.constants.count(); position += 1) {
-        if (reach.constants.at(position) !== 0) used.replace(program.constant(new Id<ModuleConstantKey>(position)).type.position, 1);
-    }
-    // The function that is called can be a constant.
-    for (let position: uint32 = 0; position < program.values(); position += 1) {
-        const constant = program.value(new Id<Constant>(position));
-        const target = is<CallableConstant>(constant) ? constant.target : null;
-        if (is<CallableConstant>(constant) && (!is<Id<InstanceKey>>(target) || reach.instances.at(target.position) !== 0)) used.replace(constant.type.position, 1);
-    }
-    partsOf(program, false).spread(used);
-    return move(used);
-}
-
-// Only a library exposes types. A hidden field of an exported class is not a public part.
 export function publicTypes(program: Program, entries: List<Entry>): Uint32Vector {
     let visible = zeros(program.types.count());
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
@@ -166,11 +137,11 @@ export class OutputStructs {
     // By type: one if the output names it.
     private used: Uint32Vector;
 
-    constructor(program: Program, reach: Reach, layout: Layout, names: mut<TakenNames>, entries: List<Entry>) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
         this.rows = createList<StructName>();
         this.positions = zeros(program.types.count());
-        this.used = usedTypes(program, reach, layout);
-        const codes = new TypeNames(program, entries);
+        this.used = order.types(program);
+        const codes: borrow<TypeNames> = order.selection.names;
         const duplicates = repeated(program, codes);
         const common = program.modules();
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {

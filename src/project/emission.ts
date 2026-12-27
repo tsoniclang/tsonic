@@ -1,9 +1,8 @@
 import { raises } from "../layout/raising.js";
-import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { Reach } from "@program/targets/reach";
 import { Refusal } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
@@ -15,9 +14,8 @@ import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
-import { selectExports } from "../selection/exports.js";
+import { OutputOrder, selectExports } from "../selection/exports.js";
 import { framesModule } from "../selection/frames.js";
-import { includeDevices } from "../selection/kernels.js";
 import { selectLinks } from "../selection/links.js";
 import { filePath } from "../selection/qualification.js";
 import { OutputNames } from "../selection/names.js";
@@ -121,16 +119,16 @@ function definitions(program: Program, names: OutputNames, entries: List<Entry>)
 }
 
 export function emitProject(program: Program, options: MojoOptions): MojoEmission {
-    const entries = selectExports(program, options);
-    if (is<Refusal>(entries)) return refused(entries);
-    let reach = new Reach(program, entries);
-    includeDevices(program, reach);
-    const functions = selectLinks(program, reach.externals, reach.origins, options.links);
+    const selection = selectExports(program, options);
+    if (is<Refusal>(selection)) return refused(selection);
+    const entries: borrow<List<Entry>> = selection.entries;
+    const order = new OutputOrder(program, selection);
+    const functions = selectLinks(program, order.externals, order.origins, options.links);
     if (is<Refusal>(functions)) return refused(functions);
-    const layout = new Layout(program, functions.looped());
-    const invalid = checkArguments(program, layout, reach, options.links);
+    const layout = new Layout(program, selection, functions.looped());
+    const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) return refused(invalid);
-    const names = new OutputNames(program, reach, layout, move(functions), entries);
+    const names = new OutputNames(program, order, layout, move(functions), entries);
     const problem = checkAttributes(program, layout, names);
     if (problem !== null) return refused(problem);
     let files = createList<MojoFile>();
