@@ -61,7 +61,7 @@ A decimal fraction or an exponent in the input needs a floating-point type. Writ
 
 ## Choose what to keep
 
-An absent [nullable field](../basics/absence.md) becomes `null`. Any other field of the requested record is required. The parser checks the syntax of extra fields and discards their values. Duplicate names, invalid escapes and trailing text are errors even when you only want part of a document.
+An absent [nullable field](../basics/absence.md) becomes `null`. Any other field of the requested record is required. The parser validates the whole document before calling any constructor. It skips extra fields when building the result. Duplicate names, invalid escapes and trailing text are errors even when you only want part of a document.
 
 ```ts {file="contact.ts" prints='{\n  "name": "Noor",\n  "phone": null\n}\n'}
 import { parse, stringify } from "@tsonic/json";
