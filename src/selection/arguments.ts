@@ -3,12 +3,12 @@ import { is, move, type borrow, type mut, type owned, type uint32 } from "@platf
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { Providers } from "./links.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { onlyArm } from "../layout/union.js";
+import { bindingType } from "@program/types/type-contents";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputStructs } from "./structs.js";
 
@@ -60,20 +60,13 @@ function argument(program: Program, row: External, bound: TypeBound): TypeId | n
     if (bound.actual) {
         const actuals = row.application.actuals;
         if (bound.position >= actuals.count) return null;
-        return program.rows.pool.at(actuals, bound.position);
+        return program.at(actuals, bound.position);
     }
     const inputs = row.signature.inputs;
     if (bound.position > inputs.count) return null;
-    let type = bound.position === inputs.count ? row.signature.result :
-        program.rows.inputs.at(program.rows.pool.at(inputs, bound.position)).type;
-    for (let i: uint32 = 0; i < rowCount(bound.path); i += 1) {
-        const index = rowAt(bound.path, i);
-        const arm = onlyArm(program, type);
-        if (arm !== null && index === 0) type = arm;
-        else if (program.types.applied(type) && index < program.types.argumentCount(type)) type = program.types.argument(type, index);
-        else return null;
-    }
-    return type;
+    const type = bound.position === inputs.count ? row.signature.result :
+        program.input(program.at(inputs, bound.position)).type;
+    return bindingType(program, type, bound.path);
 }
 
 // The language checker owns copy permission. Rust Copy additionally
@@ -97,10 +90,10 @@ function cloneable(program: Program, layout: Layout, type: TypeId, id: string, b
 function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindStaticValue)) return false;
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     const id = row === null ? null : row.form.external;
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
-        const allowed = program.rows.layoutCopies(type);
+        const allowed = program.copies(type);
         return allowed !== null && allowed && (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait));
     }
     // Rustdoc evidence for a native type cannot grant a language capability.
@@ -113,7 +106,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     if (trait === "core::marker::Copy") return layout.bitwise(type);
     if (trait === "core::clone::Clone") {
         if (laidOut(kind)) {
-            const allowed = program.rows.layoutCopies(type);
+            const allowed = program.copies(type);
             return allowed !== null && allowed;
         }
         return program.copies(type);
@@ -131,15 +124,15 @@ function problem(program: Program, layout: Layout, type: TypeId | null, bound: T
     if (type === null) return concat("Missing native parameter ", decimal(bound.position));
     if (bound.actual && layout.releasing.has(type)) return releaseProblem(bound.position);
     if (satisfies(program, layout, type, bound.trait, bounds)) return null;
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     const name = row === null ? concat("argument ", decimal(bound.position)) : row.name;
     return concat(name, concat(" requires ", bound.trait));
 }
 
-export function checkArguments(program: Program, layout: Layout, reach: Reach, structs: OutputStructs, bounds: Bounds): Refusal | null {
+export function checkArguments(program: Program, layout: Layout, providers: Providers, structs: OutputStructs, bounds: Bounds): Refusal | null {
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
-        const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        const row: borrow<ClassLayout | null> = program.classLayout(type);
         if (row === null) continue;
         const external = row.form.external;
         if (external === null) continue;
@@ -165,15 +158,15 @@ export function checkArguments(program: Program, layout: Layout, reach: Reach, s
             if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, row.origin));
         }
     }
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const key = reach.externals.at(i);
-        const row = program.rows.externals.at(key);
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const key = providers.externals.at(i);
+        const row = program.external(key);
         for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
             const bound: borrow<TypeBound> = rowAt(bounds.required, j);
             const id = bound.id;
             if (!is<uint32>(id) || id !== key.position) continue;
             const issue = problem(program, layout, argument(program, row, bound), bound, bounds);
-            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(reach.origins, i)));
+            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(providers.origins, i)));
         }
     }
     return null;

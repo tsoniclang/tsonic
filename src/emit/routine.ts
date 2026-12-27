@@ -1,6 +1,9 @@
+import { Prefixes } from "./operations/prefix.js";
+import { readPassing } from "@types/rows/type-rows";
+import { neverFails } from "@core/bodies/verified";
 import { internal } from "../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
-import { concrete, cursors, emitCursor } from "./control/cursor.js";
+import { project } from "@program/targets/control/releases";
 import { Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
 import type { Body } from "@core/bodies/body";
@@ -12,14 +15,13 @@ import type { Origin } from "@core/storage/origin";
 import { callerLoan, lendsInput, pointer } from "../layout/loan.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
-import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
+import { CaptureSlot, InputSlot, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Forms, contentType } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
-import { rootScope } from "@core/storage/marks";
-import { guardedFields, manualSlots } from "./slots/space.js";
+import { guardedFields, keptStorage, manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
 import { ConstructionPlan } from "../selection/constructors.js";
 import { closureName, functionName } from "../selection/names.js";
@@ -31,7 +33,6 @@ import { Convention, Effects, Routine } from "../tree/routine.js";
 import { Assign, Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
-import { Suspension } from "./control/suspend.js";
 import { attrCname, attrInline } from "@program/rows/attributes";
 import { marks, compatible } from "./attributes.js";
 import { Writer } from "./body.js";
@@ -57,51 +58,47 @@ class Source {
 
 export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: Layout): Refusal | null {
     if (is<Id<InstanceKey>>(id)) {
-        const row: borrow<Instance> = program.rows.instances.at(id);
+        const row: borrow<Instance> = program.instance(id);
         const symbol = program.attributes.find(row.origin, attrCname);
-        if (symbol !== null && (row.form.waits || row.form.yields || row.code.facts.fails || !compatible(program, row.signature))) {
+        if (symbol !== null && (row.form.waits || row.form.yields || !row.code.effect().same(neverFails) || !compatible(program, row.signature))) {
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
         }
         const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
-        return write(tree, program, source, layout, layout.bodies.instance(id));
+        return write(tree, program, source, layout, layout.selection.bodies.instance(id));
     }
-    const row = program.rows.closures.at(id);
+    const row = program.closure(id);
     const name = row.code.body.captures.count === 0 ? null : environmentName(id);
     if (name !== null && !environment(tree, new Forms(program, layout), id)) {
         return internal("capture representation or cleanup", siteOf(program, row.origin));
     }
     const source = new Source(closureName(id), row.signature, row.origin, row.code, name);
-    return write(tree, program, source, layout, layout.bodies.closure(id));
+    return write(tree, program, source, layout, layout.selection.bodies.closure(id));
 }
 
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
-    const form = layout.bodies.form(program, bodyId);
+    const form = layout.selection.bodies.form(program, bodyId);
     const waits = form.waits;
     const yields = form.yields;
     const result = contentType(tree, forms, waits && !yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
     if (result === null) return internal("result representation", place);
     const body: borrow<Body> = instance.code.body;
-    const outline = new Outline(body);
-    const manual = manualSlots(instance.code, layout.releasing, outline, program);
+    const manual = manualSlots(instance.code, layout);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     const receiver = environmentInput(tree, inputs, instance.captures);
-    const plan = new ConstructionPlan(body, program, layout.releasing);
+    const plan = new ConstructionPlan(body, program, layout.releasing, form.receiver);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
-    const direct = yields && !waits && bodyId < layout.bodies.instances && concrete(program, instance.code);
-    let locals = new IdList<Parameter>();
-    const suspension = new Suspension(layout, waits || yields ? bodyId : null, instance.code, program, cursors(program, layout, bodyId, instance.code, manual));
-    const fillers = new Fillers(body.rows);
-    const uses = new Uses(instance.code, program, !waits && !yields, fillers);
+    const fillers = new Fillers(body);
+    const uses = new Uses(fillers, instance.code, layout.releasing);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
-    for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
-        const slot = body.rows.slots.at(new Id<Slot>(i));
-        const future = (waits && suspension.futures.at(i) !== 0) || suspension.cursors.at(i) !== 0;
-        const reference = !waits && !yields && slot.content.read() && pointer(program, slot.type, slot.content, layout)
+    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
+        const slot = body.slot(new Id<Slot>(i));
+        const mode = uses.original(i) ? readPassing : slot.content;
+        const reference = !waits && !yields && mode.read() && pointer(program, slot.type, mode, layout)
             && uses.reference(program, instance.code, instance.signature, i);
-        const type = (future && manual.at(i) === 0) || uses.inferred(i) ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, reference);
+        const type = contentType(tree, forms, slot.type, mode, reference);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
@@ -115,32 +112,31 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
         if (reference) tree.markReference(binding);
-        if (building) continue;
-        if (direct && isLocal(slot)) locals.append(tree.parameters.add(new Parameter(binding, type)));
+        if (building && frame.assembled) continue;
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
-    const ending = new Ending(tree, instance.code, frame, program, move(outline));
-    const closures = new Closures(tree, frame, instance.code, statements);
-    const writer = new Writer(frame, move(ending), move(closures), move(suspension));
-    writer.ending.flags.declare(tree, instance.code, rootScope(), statements);
-    const refused = writer.write(tree, program, instance.code, body.root, statements);
+    const keep = keptStorage(instance.code, frame, tree);
+    const planForBody = project(program, layout.selection.bodies, bodyId, keep);
+    const ending = new Ending(tree, instance.code, frame, program, move(planForBody));
+    const closures = new Closures(tree, frame, instance.code, program, statements);
+    const writer = new Writer(frame, move(ending), move(closures), new Outline(body), new Prefixes(instance.code, tree, statements));
+    const refused = writer.root(tree, program, statements);
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
     const effects = routineEffects(tree, program, instance, frame, receiver !== null);
     const functionRow = new Routine(instance.name, parameters, result, tree.block(statements), effects);
-    if (!direct) tree.items.add(functionRow);
-    else if (!emitCursor(tree, functionRow, locals)) return internal("cursor loop", place);
+    tree.items.add(functionRow);
     return null;
 }
 
 function routineEffects(tree: mut<Tree>, program: Program, instance: Source, frame: Frame, captured: boolean): Effects {
     const attributes = marks(tree, program, frame.layout, instance.origin, null);
-    const allOperations = instance.code.body.rows.operations.count();
+    const allOperations = instance.code.body.operationCount();
     const suspended = frame.waits || frame.yields;
     const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
     const contract = captured || callerLoan(program, frame.layout, instance.signature, suspended);
-    return new Effects(instance.code.facts.fails, new Convention(frame.waits, frame.yields, contract), attributes, inline);
+    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract), attributes, inline);
 }
 
 function declareSlot(tree: mut<Tree>, statements: mut<IdList<Statement>>, variable: Parameter, pending: boolean, input: boolean): void {
@@ -157,10 +153,10 @@ function declareSlot(tree: mut<Tree>, statements: mut<IdList<Statement>>, variab
 function declareFields(tree: mut<Tree>, forms: Forms, plan: ConstructionPlan, body: Body, out: mut<IdList<Statement>>): boolean {
     const object = plan.object;
     if (object === null || plan.fields === 0) return true;
-    const fields = forms.program.rows.fieldsOf(body.rows.slots.at(object).type);
+    const fields = forms.program.fieldsOf(body.slot(object).type);
     if (fields === null) return false;
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const row = forms.program.rows.fields.at(forms.program.rows.pool.at(fields, i));
+        const row = forms.program.field(forms.program.at(fields, i));
         const type = contentType(tree, forms, row.type, row.content, false);
         if (type === null) return false;
         const binding = tree.bindings.add(new Binding(0, "part", false, null));
@@ -172,8 +168,8 @@ function declareFields(tree: mut<Tree>, forms: Forms, plan: ConstructionPlan, bo
 function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Source, inputs: mut<IdList<Parameter>>): boolean {
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
-        const slot = body.rows.pool.at(body.inputs, i);
-        const input = body.rows.slots.at(slot);
+        const slot = body.at(body.inputs, i);
+        const input = body.slot(slot);
         const type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
         if (type === null) return false;
         if (type.name === "&" || type.name === "&mut") tree.markReference(frame.name(slot));

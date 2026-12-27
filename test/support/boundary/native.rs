@@ -1,4 +1,5 @@
-use std::cell::RefCell;
+use std::{cell::RefCell, pin::Pin, task::{Context, Poll}};
+use tsonic_runtime::{sequence::{Advance, Sequence}, wait};
 use tsonic_runtime::{Failure, Text};
 
 type Saved = Box<dyn FnOnce() -> Result<i32, Failure>>;
@@ -31,13 +32,29 @@ pub struct B(std::rc::Rc<i32>);
 impl PartialEq for B {
     fn eq(&self, other: &Self) -> bool { std::rc::Rc::ptr_eq(&self.0, &other.0) }
 }
-pub async fn later() -> Result<(), Failure> {
-    tsonic_runtime::wait::sleep(std::time::Duration::ZERO)?.await
+pub struct Turn(Option<wait::Sleep>);
+pub fn later() -> Turn { Turn(None) }
+
+impl Future for Turn {
+    type Output = Result<(), Failure>;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        if self.0.is_none() { self.0 = Some(wait::sleep(std::time::Duration::ZERO)?); }
+        Pin::new(self.0.as_mut().unwrap()).poll(cx)
+    }
 }
-pub fn started(mut items: tsonic_runtime::sequence::Sequence<i32>) -> tsonic_runtime::sequence::Sequence<i32> {
-    assert!(items.next().expect("sequence failed").is_some(), "Expected a yield before release");
-    items
+
+pub fn close_later(mut turn: Pin<&mut Turn>) -> Result<(), Failure> {
+    // Sleep cancels the timer and withdraws its waker when dropped.
+    drop(turn.0.take());
+    Ok(())
 }
+
+pub fn started(items: Sequence<i32>) -> Sequence<i32> {
+    let Advance::Item(rest, _) = items.next() else { panic!("Expected a yield before release") };
+    rest
+}
+pub fn close_started(items: Sequence<i32>) -> Result<(), Failure> { items.close() }
+
 pub fn make(value: i32) -> B { B(std::rc::Rc::new(value)) }
 pub fn value(handle: &B) -> i32 { *handle.0 }
 

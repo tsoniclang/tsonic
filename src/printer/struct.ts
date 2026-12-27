@@ -2,10 +2,10 @@ import type { mut, uint32 } from "@platform/core";
 import { closeCall, openCall } from "./code.js";
 import { header, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
-import type { SliceView, Struct, Trait } from "../tree/item.js";
+import type { Cleanup, SliceView, Struct, Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
-import { block, sequence } from "./statement.js";
+import { sequence } from "./statement.js";
 import { printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
@@ -45,29 +45,31 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text("}");
     const access = row.form.access;
     if (access !== null) record(out, tree, row, access);
-    const release = row.release;
-    if (release !== null) {
-        if (release.recursive) return structureStep(out, tree, row.name, release);
+    releaseImpl(out, tree, row.name, row.release, false);
+}
+
+export function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | null, native: boolean): void {
+    if (release === null) return;
+    if (release.recursive) return structureStep(out, tree, name, release);
+    out.line();
+    out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
+    out.text(name);
+    out.text(release.fails ? " { fn try_release(mut self) -> Result<(), tsonic_runtime::Failure> {" : " { fn release(mut self) {");
+    out.depth += 1;
+    out.line();
+    if (release.fails) {
+        out.text("let mut cleanup = Ok(());");
         out.line();
-        out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
-        out.text(row.name);
-        if (release.fails) {
-            out.text(" { fn try_release(mut self) -> Result<(), tsonic_runtime::Failure> {");
-            out.depth += 1;
-            out.line();
-            out.text("let mut cleanup = Ok(());");
-            out.line();
-            sequence(out, tree, release.actions);
-            out.text("cleanup");
-            out.depth -= 1;
-            out.line();
-            out.text("}");
-        } else {
-            out.text(" { fn release(mut self) ");
-            block(out, tree, release.actions);
-        }
-        out.text(" }");
     }
+    sequence(out, tree, release.actions);
+    if (native) {
+        out.text("tsonic_runtime::native(|| drop(self));");
+        out.line();
+    }
+    if (release.fails) out.text("cleanup");
+    out.depth -= 1;
+    out.line();
+    out.text("} }");
 }
 
 function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: boolean): void {

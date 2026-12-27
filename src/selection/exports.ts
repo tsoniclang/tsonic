@@ -1,42 +1,29 @@
-import type { Instance } from "@core/bodies/function";
-import { appendRow, createList, type List } from "@platform/list";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
-import { Entry } from "@program/rows/boundary";
+import { is, move, type owned } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf } from "@program/targets/refusal";
-import { concat } from "../platform/format.js";
+import { Refusal } from "@program/targets/refusal";
+import { select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import { pendingKernel, Providers } from "./links.js";
 import type { RustOptions } from "./options.js";
-import { TakenNames } from "./taken.js";
+import { OutputStructs } from "./structs.js";
 
-function refuse(message: string): Refusal { return new Refusal("RUST_EXPORT", message, null); }
+// Native discovery and emission use the same selected positions and type order.
+export class Selected {
+    readonly selection: Selection;
+    readonly providers: Providers;
+    structs: OutputStructs;
 
-function add(program: Program, rows: mut<List<Entry>>, names: mut<TakenNames>, row: Entry): Refusal | null {
-    if (!names.take(row.root.position, row.name)) {
-        const origin = program.rows.instances.at(row.instance).origin;
-        return new Refusal("RUST_EXPORT", concat("Several selected functions are exported as ", row.name), siteOf(program, origin));
+    constructor(program: Program, selection: owned<Selection>, providers: owned<Providers>) {
+        this.structs = new OutputStructs(program, selection);
+        this.selection = move(selection);
+        this.providers = move(providers);
     }
-    appendRow(rows, row);
-    return null;
 }
 
-// The functions that the caller can use: `main` of an application, or what was selected from the roots of a library.
-export function selectExports(program: Program, options: RustOptions): List<Entry> | Refusal {
-    let rows = createList<Entry>();
-    const count = options.entries.count();
-    const main = program.main;
-    if (main !== null) {
-        if (count !== 0) return refuse("The only entry of an application is its main function");
-        const instance: borrow<Instance> = program.rows.instances.at(main);
-        appendRow(rows, new Entry(instance.module, instance.name, main));
-        return move(rows);
-    }
-    if (count === 0) return refuse("Nothing of the library was selected");
-    let names = new TakenNames();
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const choice = options.entries.at(position);
-        if (choice.position >= program.rows.entries.count()) return refuse("The entry belongs to another program");
-        const refused = add(program, rows, names, program.rows.entries.at(choice));
-        if (is<Refusal>(refused)) return refused;
-    }
-    return move(rows);
+export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
+    const result = select(program, options.entries);
+    if (is<SelectionIssue>(result)) return new Refusal("RUST_EXPORT", result.reason, null);
+    const providers = new Providers(result);
+    const kernel = pendingKernel(program, providers);
+    if (kernel !== null) return kernel;
+    return new Selected(program, move(result), move(providers));
 }

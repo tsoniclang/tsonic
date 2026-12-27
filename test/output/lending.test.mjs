@@ -215,7 +215,7 @@ test("text field claims agree with the spare copy decision", async () => {
     const rows = await readCases([group + "unchanged-fields", group + "changed-by-a-later-argument"]);
     assert.equal(rows.length, 2);
     for (const { name, content } of rows) {
-        const { project, diagnostic } = emit(content.source.join("\n"));
+        const { project, diagnostic } = emit(content.source);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         const stable = name === group + "unchanged-fields";
@@ -248,9 +248,9 @@ ${body}`));
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
     assert.equal(missing.diagnostic.site.source, "units.ts");
-    api.linkInstance(options, 0, "crate::unit");
+    api.linkFunction(options, "native#unit", "crate::unit");
     for (let i = 0; i < 3; i++) api.linkValue(options, "direct");
-    api.linkNeeds(options, "none", null, "safe");
+    api.linkNeeds(options, "none", null, null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.map(file => file.text).join("\n");
@@ -304,6 +304,19 @@ test("eight reading calls use owned and borrowed fields without a claim", () => 
     assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.field0\b/);
 });
 
+test("a local text lends through widening only for an implicit stable copy", () => {
+    for (const [argument, kept] of [["x", false], ["copy(x)", true]]) {
+        const { project, diagnostic } = emit(`
+function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; }
+export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
+        assert.equal(diagnostic, null);
+        const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+        assert.equal(/Clone::clone/.test(text), kept, text);
+        assert.match(text, /Some\(/);
+        assert.match(text, /NonNull::/);
+    }
+});
+
 test("a reading input widens the text address without claiming its owner", () => {
     const { project, diagnostic } = emit(`
 type Field = { text: string };
@@ -315,12 +328,18 @@ export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.field0\b/);
 });
 
-test("a self append uses the old suffix even if the text must grow", () => {
-    const { project, diagnostic } = emit(`
-export function twice(s: string): string { let result = s; result += result; return result; }`);
-    assert.equal(diagnostic, null);
-    const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /Clone::clone[^;]+;\s*tsonic_runtime::words::extend/);
+test("both self appends must snapshot both inputs and use the ordinary join", () => {
+    for (const update of ["result += result", "result = result + result"]) {
+        const { project, diagnostic } = emit(`
+export function twice(s: string): string { let result = s; ${update}; return result; }`);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        const join = text.match(/tsonic_runtime::template\(format_args!\("\{\}\{\}", (_v\d+), (_v\d+)\)\)/);
+        assert.ok(join, text);
+        assert.notEqual(join[1], join[2]);
+        for (const input of join.slice(1)) assert.match(text.slice(0, join.index), new RegExp(input + " = [^;]*Clone::clone"));
+        assert.doesNotMatch(text, /words::extend|mem::swap/);
+    }
 });
 
 test("computed vectors keep their call order and pass the three results by reference", () => {
@@ -343,7 +362,7 @@ test("a narrowed absence widens to a reading input with a different payload", as
     const { shared } = await import("../support/adapter.mjs");
     const { readCases } = await shared("read.mjs");
     const [row] = await readCases(["loans/choices/null-loans:lend-the-absent-member-of-another-optional"]);
-    const { project, diagnostic } = emit(row.content.source.join("\n"));
+    const { project, diagnostic } = emit(row.content.source);
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), / = None;/);
 });
@@ -390,4 +409,148 @@ export function run(x: Row): int32 { return read(x); }`);
     const code = project.files.find(file => file.path.endsWith("m0.rs")).text;
     assert.match(code, /NonNull::from\(/);
     assert.doesNotMatch(code, /new_unchecked/);
+});
+
+test("placement nests the last arithmetic operand without delaying a checked error", () => {
+    const { project, diagnostic } = emit(`
+        export function read(n: int32, x: int32): int32 {
+            const first = 42 / x;
+            return first + (n * 3);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /wrapping_add\([^;]*wrapping_mul\(/);
+    assert.match(body, /match .*div/);
+    assert.ok(body.indexOf("div") < body.indexOf("wrapping_add"));
+});
+
+test("a write consumes the old owner before the install, once per assignment", () => {
+    const { project, diagnostic } = emit(`
+        class TicketOwner {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop close(this: mut<this>): void { this.n = 0; }
+        }
+        export function read(n: int32): int32 {
+            let first = new TicketOwner(n);
+            first = new TicketOwner(n + 1);
+            return first.n;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /Release::release\((_v\d+)\);\s+\1 = _v\d+;/);
+});
+
+test("the checked request creates one iterator and retains each round's index", () => {
+    const { project, diagnostic } = emit(`
+        export function sum(xs: int32[]): int32 {
+            let total: int32 = 0;
+            for (const item of xs) {
+                if (item === 0) continue;
+                total += item;
+            }
+            return total;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.equal(body.match(/\.enumerate\(\)/g)?.length, 1);
+    assert.match(body, /let mut iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?match iter\1\.next\(\)/);
+    assert.match(body, /Some\(\(at, _\)\) => at as u32/);
+});
+
+test("a producer restores its owner only when the request delivers an item", () => {
+    const { project, diagnostic } = emit(`
+        function* rows(): Sequence<int32> { yield 7; yield 9; }
+        export function run(): int32 {
+            let total: int32 = 0;
+            for (const item of rows()) { total += item; if (total > 0) break; }
+            return total;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /items\.start\(\)\.await/);
+    assert.equal(body.match(/items\.give\(/g)?.length, 2);
+    assert.match(body, /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, value\) => \{\s*\1 = Some\(rest\);/);
+    assert.match(body, /Advance::Exhausted =>/);
+});
+
+test("insertion admits the end and element access still excludes it", () => {
+    const { project, diagnostic } = emit(`
+        export function read(i: uint32): int32 {
+            let xs: int32[] = [4];
+            xs.insert(i, 7);
+            return xs[i];
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /slice::split_check\([\s\S]*list::insert\([\s\S]*slice::check\(/);
+});
+
+test("an impossible success diverges before a branch rejoins its sibling", () => {
+    const { project, diagnostic } = emit(`
+        function stop(): never { throw new Error("stop"); }
+        export function run(p: boolean): int32 { return p ? stop() : 1; }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /Ok\(_\) => unreachable!\(\), Err\(error\) =>/);
+});
+
+test("a record created inside a choice keeps the same backing for its later end", () => {
+    const { project, diagnostic } = emit(`
+        type R = { f: () => int32 };
+        function one(): int32 { return 1; }
+        function use(r: R | null): int32 { return r === null ? 0 : r.f(); }
+        export function run(b: boolean): int32 { return b ? use({ f: one }) : use(null); }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const slots = [...body.matchAll(/let mut (space_v\d+) =/g)].map(row => row[1]);
+    assert.ok(slots.length > 0);
+    assert.deepEqual(slots, [...new Set(slots)]);
+    assert.match(body, /let mut space_v\d+ =[\s\S]*if _v\d+ \{[\s\S]*if live\d+/);
+});
+
+test("a borrowed replacement saves the destination and input until Install", () => {
+    const { project, diagnostic } = emit(`
+        class R { @drop close(this: mut<R>): void {} }
+        function fill(r: mut<R>): void { r = new R(); }
+        export function run(): void { let r = new R(); fill(r); }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /let (dest\d+) = [^;]*&raw mut[^;]*;\s*let (incoming\d+) = [^;]+;[\s\S]*\1\)\.read\(\)[\s\S]*\1[^;]*\.write\(\2\)/);
+});
+
+test("a proven impossible choice and a call without a return cannot fall through", () => {
+    const { project, diagnostic } = emit(`
+        function stop(): never { return stop(); }
+        export function run(x: int32 | null): int32 {
+            if (x === null ? true : x !== null) return x === null ? 1 : stop();
+            return 2;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /else \{\s*unreachable!\(\);/);
+    assert.match(body, /Infallible \{\s*crate::m0::f\d+\(\);\s*unreachable!\(\);/);
+});
+
+test("both arms enter a finalizer directly with the checked route", () => {
+    const { project, diagnostic } = emit(`
+        export function run(x: int32): int32 {
+            let n: int32 = 0;
+            try { n = 8 / x; } catch (e) { n = 1; } finally { n += 2; }
+            return n;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /break 'finish\d+ \(\d+u32, None\)/);
+    assert.doesNotMatch(body, /break 'done/);
 });

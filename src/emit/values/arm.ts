@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { fieldName } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -8,7 +9,7 @@ import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindCallable } from "@types/domains/domains";
-import { absence, loanArm, onlyArm, armPath, nullable, tagged } from "../../layout/union.js";
+import { absence, loanArm, armPath, nullable, tagged } from "../../layout/union.js";
 import { readPassing } from "@types/rows/type-rows";
 import { pointer } from "../../layout/loan.js";
 import { Common, Field, Extract, Method, Load, Payload, Projection, VariantPath, Builtin, type Expression, Optional } from "../../tree/expression.js";
@@ -37,7 +38,7 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
     if (step.fields.count === 0) return null;
     if (!tagged(forms.program, type)) {
         if (step.fields.count !== 1) return null;
-        const field = code.body.rows.members.at(code.body.rows.pool.at(step.fields, 0));
+        const field = code.body.member(code.body.at(step.fields, 0));
         const at = field.position;
         if (at === null) return null;
         const value = selectArm(tree, forms, owner, field.member);
@@ -47,9 +48,9 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
     const optional = nullable(forms.program, type);
     let fields = new IdList<Projection>();
     for (let i: uint32 = 0; i < step.fields.count; i += 1) {
-        const field = code.body.rows.members.at(code.body.rows.pool.at(step.fields, i));
+        const field = code.body.member(code.body.at(step.fields, i));
         const at = field.position;
-        if (at === null || forms.program.rows.fieldsOf(field.member) === null) return null;
+        if (at === null || forms.program.fieldsOf(field.member) === null) return null;
         const tag = new VariantPath(owner.loan ? loanArm(type, field.member) : armPath(type, field.member), optional);
         fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), fieldName(forms.program, forms.layout.fields, field.member, at))));
     }
@@ -74,7 +75,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
     const write = owner.write;
     // The verifier has selected absence. There is no payload to address.
     if (absence(forms.program, arm)) return write ? null : tree.expressions.add(new Optional(null));
-    const only = onlyArm(forms.program, owner.type);
+    const only = optionalPayload(forms.program, owner.type);
     if (only !== null && !only.same(arm)) return null;
     if (owner.loan) {
         // Calling a retained function mutates its environment, never the

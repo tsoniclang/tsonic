@@ -4,6 +4,7 @@ import { engine, shared } from "../support/adapter.mjs";
 import { interpreterCases } from "../support/miri.mjs";
 import { groups, runAll } from "../support/join.mjs";
 
+const { requests } = await shared("comparison/judge.mjs");
 const { calledCases, runCalls } = await shared("runner.mjs");
 
 // Only observed temporary refusals belong here. Unrun cases remain required.
@@ -55,9 +56,10 @@ test("native storage survives and releases partial objects", async () => {
         const content = { library: true, accepted: ["read"], source, calls };
         const { project, program, differences } = found(compiler, content);
         assert.deepEqual(differences, [], name);
-        const output = await compiler.emit(project, calls, program);
+        const inputs = requests(calls);
+        const output = await compiler.emit(project, inputs, program);
         assert.equal(output.failed, undefined, name);
-        rows.push({ name, output, calls });
+        rows.push({ name, output, calls: inputs });
     }
     const answers = runAll(rows);
     for (const result of answers) assert.deepEqual(result, [{ gives: -1 }, { gives: 5 }]);
@@ -105,7 +107,7 @@ test("public projections are emitted even when the client calls only their wrapp
         rows.push({ name, calls: content.calls, output });
     }
     assert.deepEqual([...remaining], []);
-    const answers = runAll(rows);
+    const answers = runAll(rows.map(({ name, calls, output }) => ({ name, calls: requests(calls), output })));
     assert.equal(answers.length, rows.length);
     rows.forEach((row, i) => assert.deepEqual(compareCalls(row.calls, answers[i]), [], row.name));
 });

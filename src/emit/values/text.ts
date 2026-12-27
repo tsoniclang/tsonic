@@ -1,5 +1,5 @@
-import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
-    builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtCodeAt, builtWidth, builtStart,
+import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
+    builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtStart,
     builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
     builtFindLast, builtJoin, builtSplit, builtReplaceAll, builtErrorText, builtFind, builtSlice } from "@types/builtins/operations";
 import { Id } from "@base/identity/id";
@@ -21,12 +21,12 @@ import { taken } from "../slots/operand.js";
 
 function formatFloat(program: Program, code: Verified, value: Taken): boolean | null {
     if (is<Id<Constant>>(value)) {
-        const row = program.rows.constants.at(value);
+        const row = program.value(value);
         if (!is<ScalarConstant>(row)) return is<TextConstant>(row) ? false : null;
         const domain = numeric(row.value.kind);
         return domain !== null && floating(domain);
     }
-    const kind = program.types.kind(code.body.rows.slots.at(value).type);
+    const kind = program.types.kind(code.body.slot(value).type);
     const domain = numeric(kind);
     if (domain !== null) return floating(domain);
     return kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindIndex) ? false : null;
@@ -35,13 +35,13 @@ function formatFloat(program: Program, code: Verified, value: Taken): boolean | 
 export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Join): Assign | null {
     let parts = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        const input = code.body.rows.taken.at(code.body.rows.pool.at(row.parts, i));
+        const input = code.body.taken(code.body.at(row.parts, i));
         const show = formatFloat(program, code, input);
         if (show === null) return null;
         const part = taken(tree, frame, program, input);
         if (part === null) return null;
         const integer = !show && row.parts.count === 1 && !is<Id<Constant>>(input)
-            && program.types.kind(code.body.rows.slots.at(input).type).numeric();
+            && program.types.kind(code.body.slot(input).type).numeric();
         if (show || integer) {
             let argument = new IdList<Expression>();
             argument.append(part);
@@ -71,7 +71,6 @@ export function textFunction(op: BuiltIn, count: uint32): string | null {
     if (op.same(builtUpper)) return "tsonic_runtime::words::upper";
     if (op.same(builtLower)) return "tsonic_runtime::words::lower";
     if (op.same(builtIsEmpty)) return "tsonic_runtime::words::is_empty";
-    if (op.same(builtUnits)) return "tsonic_runtime::words::byte_count";
     if (op.same(builtByteCount)) return "tsonic_runtime::words::byte_count";
     if (op.same(builtCharacterCount)) return "tsonic_runtime::words::character_count";
     if (op.same(builtCompare)) return "tsonic_runtime::words::compare";
@@ -81,8 +80,6 @@ export function textFunction(op: BuiltIn, count: uint32): string | null {
     if (op.same(builtToBytes)) return "tsonic_runtime::words::bytes";
     if (op.same(builtFromCode)) return "tsonic_runtime::words::from_code";
     if (op.same(builtFromBytes)) return "tsonic_runtime::words::from_bytes";
-    if (op.same(builtCodeAt)) return "tsonic_runtime::words::code_at";
-    if (op.same(builtWidth)) return "tsonic_runtime::words::width";
     if (op.same(builtStart)) return "tsonic_runtime::position::start";
     if (op.same(builtEnd)) return "tsonic_runtime::position::end";
     if (op.same(builtNext)) return "tsonic_runtime::position::next";

@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
 import type { borrow, mut } from "@platform/core";
@@ -11,7 +12,7 @@ import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
-import { loanPath, nullable, onlyArm, tagged, unionPath } from "../../layout/union.js";
+import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
@@ -85,7 +86,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         if (!nullable(program, id)) return choice;
         return new Type("Option", tree.types.add(choice), null, null);
     }
-    const arm = onlyArm(program, id);
+    const arm = optionalPayload(program, id);
     if (arm !== null) {
         const payload = armType(tree, forms, arm);
         if (payload === null) return null;
@@ -105,7 +106,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         if (value === null) return null;
         return new Type("tsonic_runtime::map::Map", first, null, value);
     }
-    if (program.rows.fieldsOf(id) !== null || program.rows.classLayout(id) !== null) return new Type(structPath(id), null, null, null);
+    if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) return new Type(structPath(id), null, null, null);
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return scalarType(kind);
     const item = valueRow(tree, forms, program.types.argument(id, 0));
     if (item === null) return null;
@@ -120,7 +121,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
 
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
-        const only = onlyArm(forms.program, id);
+        const only = optionalPayload(forms.program, id);
         const payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
         if (payload === null || !nullable(forms.program, id)) return payload;
         return new Type("Option", tree.types.add(payload), null, null);

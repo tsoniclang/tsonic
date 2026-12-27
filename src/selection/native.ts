@@ -7,7 +7,7 @@ import { appendRow, createList, type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList } from "@types/domains/domains";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { PassingMode, TypeId, TypeRow } from "@types/rows/type-rows";
 import { pointer } from "../layout/loan.js";
 import { scalarType } from "../layout/shape.js";
 import { concat, decimal } from "../platform/format.js";
@@ -26,7 +26,7 @@ function nativeName(program: Program, type: TypeId): string {
         const item = nativeName(program, program.types.argument(type, 0));
         return item === "" ? "" : concat("Vec<", concat(item, ">"));
     }
-    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
     if (layout !== null && layout.form.external === null) return structPath(type);
     const scalar = scalarType(kind);
     return scalar === null ? "" : scalar.name;
@@ -59,7 +59,7 @@ export class ExternalSite {
     readonly result: ExternalInput;
 
     constructor(program: Program, external: External) {
-        const module = program.rows.modules.at(external.module);
+        const module = program.module(external.module);
         const signature = external.signature;
         this.id = external.rules.id;
         this.instance = module.packageInstance;
@@ -70,7 +70,7 @@ export class ExternalSite {
         this.fails = external.rules.effects.mayFail;
         this.inputs = createList<ExternalInput>();
         for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+            const input = program.input(program.at(signature.inputs, i));
             appendRow(this.inputs, new ExternalInput(program, input.type, input.content));
         }
         this.result = new ExternalInput(program, signature.result, signature.content);
@@ -88,7 +88,7 @@ export class ExternalType implements ImplicitlyCopyable {
 
     constructor(program: Program, id: string, layout: ClassLayout) {
         const site = program.site(layout.origin);
-        const module = program.rows.modules.at(site.module);
+        const module = program.module(site.module);
         this.id = id;
         this.instance = module.packageInstance;
         this.source = module.name;
@@ -101,16 +101,17 @@ export class ExternalType implements ImplicitlyCopyable {
 
 export function externalSites(program: Program): List<ExternalSite> {
     let result = createList<ExternalSite>();
-    for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
-        appendRow(result, new ExternalSite(program, program.rows.externals.at(new Id<ExternalKey>(i))));
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        appendRow(result, new ExternalSite(program, program.external(new Id<ExternalKey>(i))));
     }
     return move(result);
 }
 
 export function externalTypes(program: Program): List<ExternalType> {
     let result = createList<ExternalType>();
-    for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
-        const layout = program.rows.classes.at(new Id<ClassLayout>(i));
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
+        if (layout === null) continue;
         const id = layout.form.external;
         if (id !== null) appendRow(result, new ExternalType(program, id, layout));
     }

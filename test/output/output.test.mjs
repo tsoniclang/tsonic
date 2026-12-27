@@ -588,7 +588,7 @@ test("the client reads public input rows without looking at generated files", as
         { name: "later", symbol: "later", types: ["&'a i32"], waits: true, fails: true },
     ] } };
     assert.match(invocation(project, { call: "later", with: [7] }),
-        /start::finish\(crate::later\(&7i32\)\)/);
+        /start::finish\(async .*match crate::later\(&7i32\)\?\.wait\(\)\.await/);
 });
 
 test("local and field appends reuse the prefix across completion edges", () => {

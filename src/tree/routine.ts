@@ -1,5 +1,4 @@
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
-import type { Repeat } from "./statement.js";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
@@ -50,22 +49,5 @@ export class Routine implements ImplicitlyCopyable {
         this.result = result;
         this.body = body;
         this.effects = effects;
-    }
-}
-
-export class Cursor implements ImplicitlyCopyable {
-    readonly routine: Routine;
-    readonly locals: Run<Parameter>;
-    readonly element: Type;
-
-    readonly loop: Repeat;
-    readonly index: uint32;
-
-    constructor(routine: Routine, locals: Run<Parameter>, element: Type, loop: Repeat, index: uint32) {
-        this.loop = loop;
-        this.index = index;
-        this.routine = routine;
-        this.locals = locals;
-        this.element = element;
     }
 }

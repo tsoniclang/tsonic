@@ -4,10 +4,10 @@ import type { BuiltInTarget, Call } from "@core/operations/call";
 import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import { Bound } from "@core/operations/compute";
+import { Bound, through } from "@core/operations/compute";
 import { Split } from "@core/operations/split";
-import type { OperationRow, OperationId } from "@core/operations/operation";
-import { type borrow, is, type uint32, type mut } from "@platform/core";
+import type { OperationId } from "@core/operations/operation";
+import { is, type uint32, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert,
     builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
@@ -39,9 +39,9 @@ export function listFunction(program: Program, code: Verified, row: Call, target
     if (op.same(builtReserve)) return "tsonic_runtime::list::reserve";
     if (op.same(builtAppend)) return "tsonic_runtime::list::spread_slice";
     if (op.same(builtAppendOwned)) {
-        const last = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 2));
+        const last = code.body.taken(code.body.at(row.inputs, 2));
         if (!is<Id<Slot>>(last)) return null;
-        const source = program.types.kind(code.body.rows.slots.at(last).type);
+        const source = program.types.kind(code.body.slot(last).type);
         return source.same(kindArray) ? "tsonic_runtime::list::spread_array" : "tsonic_runtime::list::spread_list";
     }
     if (op.same(builtPop)) return "tsonic_runtime::list::pop";
@@ -55,7 +55,7 @@ export function listFunction(program: Program, code: Verified, row: Call, target
 }
 
 export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Evaluate | null {
-    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
+    const operation = code.body.row(id);
     const row = operation.operation;
     if (!is<Bound>(row)) return null;
     const index = operand(tree, frame, program, code, row.index);
@@ -67,16 +67,17 @@ export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     args.append(length);
     args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
     const run = tree.expressions.run(args);
-    return new Evaluate(tree.expressions.add(new Builtin("tsonic_runtime::slice::check", run, true)));
+    const check = row.comparison.same(through) ? "tsonic_runtime::slice::split_check" : "tsonic_runtime::slice::check";
+    return new Evaluate(tree.expressions.add(new Builtin(check, run, true)));
 }
 
 export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Pair | null {
-    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
+    const operation = code.body.row(id);
     const row = operation.operation;
     if (!is<Split>(row)) return null;
     const at = operand(tree, frame, program, code, row.at);
     if (at === null) return null;
-    const source: borrow<Slot> = code.body.rows.slots.at(row.source);
+    const source = code.body.slot(row.source);
     const change = source.content.mutable();
     const variable = tree.expressions.add(new Variable(frame.name(row.source)));
 

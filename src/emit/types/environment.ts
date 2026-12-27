@@ -14,12 +14,12 @@ import type { Type } from "../../tree/type.js";
 import { contentType, type Forms } from "./typing.js";
 
 function capture(forms: Forms, id: ClosureId, index: uint32): Slot {
-    const body: borrow<Body> = forms.program.rows.closures.at(id).code.body;
-    return body.rows.slots.at(body.rows.pool.at(body.captures, index));
+    const body: borrow<Body> = forms.program.closure(id).code.body;
+    return body.slot(body.at(body.captures, index));
 }
 
 export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boolean {
-    const count = forms.program.rows.closures.at(id).code.body.captures.count;
+    const count = forms.program.closure(id).code.body.captures.count;
     let fields = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const slot = capture(forms, id, i);

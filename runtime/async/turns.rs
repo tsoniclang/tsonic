@@ -1,8 +1,8 @@
-use crate::{events, Failure, Text, inbox::{Inbox, Ready}, times::Times};
+use crate::{events, Failure, Text, inbox::{Inbox, Queue, Ready}, times::Times};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
-use std::pin::{Pin, pin};
+use std::pin::pin;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
@@ -16,6 +16,47 @@ thread_local! {
     static CURRENT: RefCell<Weak<Loop>> = const { RefCell::new(Weak::new()) };
 }
 
+// Only the host can poll a borrowed activation. Children inherit one link.
+// Detaching a background task cuts the link for its whole active subtree.
+pub(crate) enum Owner {
+    Client(RefCell<Queue>, RefCell<Option<Waker>>),
+    Child(RefCell<Option<Rc<Owner>>>),
+}
+
+impl Owner {
+    pub fn client() -> Rc<Self> {
+        Rc::new(Self::Client(RefCell::default(), RefCell::default()))
+    }
+
+    fn root(self: &Rc<Self>) -> Option<Rc<Self>> {
+        let mut here = self.clone();
+        while let Self::Child(parent) = &*here {
+            let next = parent.borrow().clone()?;
+            here = next;
+        }
+        Some(here)
+    }
+
+    fn notify(&self, id: usize) {
+        let Self::Client(queue, client) = self else { unreachable!() };
+        if queue.borrow_mut().push(id) {
+            let wake = client.take();
+            if let Some(wake) = wake { wake.wake(); }
+        }
+    }
+}
+
+struct Registration {
+    task: Weak<dyn Runnable>,
+    owner: Option<Rc<Owner>>,
+}
+
+struct Restore<'a>(&'a RefCell<Option<Rc<Owner>>>, Option<Rc<Owner>>);
+
+impl Drop for Restore<'_> {
+    fn drop(&mut self) { self.0.replace(self.1.take()); }
+}
+
 pub(crate) struct Loop {
     pub inbox: Arc<Inbox>,
     pub poller: crate::poller::Poller,
@@ -23,7 +64,8 @@ pub(crate) struct Loop {
     unhandled: RefCell<VecDeque<(Failure, bool)>>,
     next: Cell<usize>,
     polling: Cell<Option<(usize, *const Waker)>>,
-    tasks: RefCell<HashMap<usize, Weak<dyn Runnable>>>,
+    owner: RefCell<Option<Rc<Owner>>>,
+    tasks: RefCell<HashMap<usize, Registration>>,
     detached: RefCell<HashMap<usize, Rc<dyn Runnable>>>,
 }
 
@@ -46,6 +88,7 @@ impl Loop {
             unhandled: RefCell::default(),
             next: Cell::new(1),
             polling: Cell::new(None),
+            owner: RefCell::default(),
             tasks: RefCell::new(HashMap::new()),
             detached: RefCell::new(HashMap::new()),
         });
@@ -65,8 +108,12 @@ impl Loop {
         let id = self.next.get();
         self.next
             .set(id.checked_add(1).unwrap_or_else(|| std::process::abort()));
-        self.tasks.borrow_mut().insert(id, Rc::downgrade(&task));
-        self.step(id, &*task);
+        let owner = self.owner.borrow().as_ref()
+            .map(|at| Rc::new(Owner::Child(RefCell::new(Some(at.clone())))));
+        self.tasks.borrow_mut().insert(id, Registration {
+            task: Rc::downgrade(&task), owner: owner.clone(),
+        });
+        self.step(id, &*task, owner);
         id
     }
 
@@ -91,8 +138,32 @@ impl Loop {
         answer
     }
 
-    fn step(&self, id: usize, task: &dyn Runnable) -> bool {
-        let done = self.poll(id, |cx| task.step(cx));
+    pub fn within<T>(&self, owner: Option<Rc<Owner>>, action: impl FnOnce() -> T) -> T {
+        let _restore = Restore(&self.owner, self.owner.replace(owner));
+        action()
+    }
+
+    pub fn client<T>(&self, owner: &Rc<Owner>, waker: &Waker, poll: impl FnOnce() -> T) -> T {
+        let Owner::Client(queue, client) = &**owner else { unreachable!() };
+        client.replace(Some(waker.clone()));
+        let mut ready = queue.take();
+        while let Some(id) = ready.pop_front() {
+            let Some((task, mark)) = self.registered(id) else { continue };
+            if let Some(root) = mark.as_ref().and_then(Owner::root) {
+                if Rc::ptr_eq(&root, owner) { self.step(id, &*task, mark); }
+            }
+        }
+        self.within(Some(owner.clone()), poll)
+    }
+
+    fn registered(&self, id: usize) -> Option<(Rc<dyn Runnable>, Option<Rc<Owner>>)> {
+        let tasks = self.tasks.borrow();
+        let row = tasks.get(&id)?;
+        Some((row.task.upgrade()?, row.owner.clone()))
+    }
+
+    fn step(&self, id: usize, task: &dyn Runnable, owner: Option<Rc<Owner>>) -> bool {
+        let done = self.within(owner, || self.poll(id, |cx| task.step(cx)));
         if done {
             self.forget(id);
         }
@@ -105,8 +176,19 @@ impl Loop {
 
     pub fn detach(&self, id: usize, task: Rc<dyn Runnable>) {
         self.detached.borrow_mut().insert(id, task);
-        if !self.tasks.borrow().contains_key(&id) {
+        let Some((_, mark)) = self.registered(id) else {
             self.inbox.send(id);
+            return;
+        };
+        if let Some(owner) = mark {
+            let root = owner.root();
+            if let Owner::Child(parent) = &*owner { parent.take(); }
+            // A detached descendant may already have a wake parked at the client.
+            if let Some(root) = root {
+                let Owner::Client(queue, _) = &*root else { unreachable!() };
+                let mut ready = queue.take();
+                while let Some(id) = ready.pop_front() { self.inbox.send(id); }
+            }
         }
     }
 
@@ -128,9 +210,12 @@ impl Loop {
     }
 
     fn turn(&self, id: usize) -> Result<(), Failure> {
-        let active = self.tasks.borrow().get(&id).and_then(Weak::upgrade);
-        if let Some(task) = active {
-            if !self.step(id, &*task) {
+        if let Some((task, mark)) = self.registered(id) {
+            if let Some(owner) = mark.as_ref().and_then(Owner::root) {
+                owner.notify(id);
+                return Ok(());
+            }
+            if !self.step(id, &*task, None) {
                 return Ok(());
             }
         }
@@ -141,35 +226,27 @@ impl Loop {
         Ok(())
     }
 
-    fn drain(&self, result: &mut Result<(), Failure>) {
+    fn settle(&self, failed: bool, ended: &mut Result<(), Failure>) {
         loop {
-            let id = self.detached.borrow().keys().next().copied();
-            let Some(id) = id else { return };
-            let owner = self.detached.borrow_mut().remove(&id).unwrap();
-            self.forget(id);
-            crate::remember(result, owner.finish());
-        }
-    }
-
-    // A detached failure or loss of the last wake source interrupts a
-    // pending entry. Poll its pinned frame under the close signal before
-    // draining detached owners. Never poll an already completed entry.
-    fn interrupt<T>(&self, entry: Pin<&mut impl Future<Output = Result<T, Failure>>>, error: Failure) -> Failure {
-        let result = crate::task::close_poll(|| self.poll(0, |cx| entry.poll(cx)));
-        if let Poll::Ready(Err(cleanup)) = result {
-            if let Err(last) = crate::task::close_result(cleanup) {
-                return last;
+            crate::remember(ended, self.reports());
+            if self.detached.borrow().is_empty() { return; }
+            if !failed && ended.is_ok() {
+                crate::remember(ended, self.run(std::future::ready(Ok(()))));
+            } else {
+                let batch = self.detached.take();
+                for (id, owner) in batch {
+                    self.forget(id);
+                    crate::remember(ended, events::offer(owner.finish(), true));
+                }
             }
         }
-        // A foreign future may have no Tsonic close protocol.
-        error
     }
 
     fn run<T>(&self, entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
         let mut entry = pin!(entry);
         let mut output = None;
         let mut ready = Ready::Task(0);
-        let failure = loop {
+        loop {
             match ready {
                 Ready::Task(0) => {
                     if output.is_none() {
@@ -178,23 +255,18 @@ impl Loop {
                         }
                     }
                 }
-                Ready::Task(id) => if let Err(error) = events::offer(self.turn(id), true) { break error; },
-                Ready::Watch(id) => if let Err(error) = events::offer(self.poller.fire(self, id), false) { break error; },
-                Ready::Timer => if let Err(error) = events::offer(self.times.fire(), false) { break error; },
+                Ready::Task(id) => events::offer(self.turn(id), true)?,
+                Ready::Watch(id) => events::offer(self.poller.fire(self, id), false)?,
+                Ready::Timer => events::offer(self.times.fire(), false)?,
             }
             self.times.retire();
-            if let Err(error) = self.reports() { break error; }
-            if output.is_some() && self.detached.borrow().is_empty() {
-                return Ok(output.take().unwrap());
+            self.reports()?;
+            if self.detached.borrow().is_empty() {
+                if let Some(value) = output.take() { return Ok(value); }
             }
-            ready = match self.inbox.next(self.times.deadline(), ready, &self.poller) {
-                Ok(Some(next)) => next,
-                Ok(None) => break Failure::new(Text::literal("No task can wake this thread"), "main"),
-                Err(error) => break crate::fault::from_native(error, "poll"),
-            };
-        };
-        if output.is_some() { return Err(failure); }
-        Err(self.interrupt(entry.as_mut(), failure))
+            ready = self.inbox.next(self.times.deadline(), ready, &self.poller)
+                .map_err(|error| crate::fault::from_native(error, "poll"))?;
+        }
     }
 }
 
@@ -225,26 +297,31 @@ pub(crate) fn program(entry: impl Future<Output = Result<(), Failure>>) -> Resul
 
 fn finish<T>(turns: Rc<Loop>, entry: impl Future<Output = Result<T, Failure>>, program: bool) -> Result<T, Failure> {
     let result = turns.run(entry);
-    // A finalizer may register another handler or detach a task. Close
-    // these owners before uninstalling the loop, without polling for work.
+    // Finishing one owner can install more work or handlers. Keep the
+    // loop and its listener installed until the last such end has run.
     let mut ended = Ok(());
     let mut status = None;
+    let mut hooks = program;
+    turns.settle(result.is_err(), &mut ended);
     if program {
-        crate::remember(&mut ended, turns.reports());
         if result.is_ok() && ended.is_ok() {
             crate::remember(&mut ended, events::before());
-            crate::remember(&mut ended, turns.reports());
+            turns.settle(false, &mut ended);
         }
         let failed = result.is_err() || ended.is_err();
         crate::remember(&mut ended, events::exit(failed));
         status = events::status();
     }
     loop {
-        turns.drain(&mut ended);
-        turns.poller.finish(&turns);
-        crate::remember(&mut ended, turns.times.finish());
-        crate::remember(&mut ended, turns.reports());
-        if !turns.poller.active() && turns.detached.borrow().is_empty() { break; }
+        turns.settle(result.is_err(), &mut ended);
+        if turns.poller.finish_one(&turns) { continue; }
+        if let Some(end) = turns.times.finish_one() {
+            crate::remember(&mut ended, end);
+            continue;
+        }
+        if !hooks { break; }
+        hooks = false;
+        events::uninstall();
     }
     if program { events::set_status(status); }
     CURRENT.with_borrow_mut(|slot| *slot = Weak::new());
@@ -271,47 +348,37 @@ mod tests {
     }
 
     #[test]
-    fn no_source() {
-        assert!(drive(std::future::pending::<Result<(), Failure>>()).is_err());
-    }
-}
-
-#[cfg(test)]
-mod interrupted {
-    use super::*;
-    use crate::task;
-    use std::future::poll_fn;
-
-    #[test]
-    fn stalled_entry_is_closed_in_place() {
-        let polls = Cell::new(0);
-        let result: Result<(), Failure> = drive(poll_fn(|_| {
-            polls.set(polls.get() + 1);
-            if task::closing() { Poll::Ready(Err(Failure::close())) } else { Poll::Pending }
-        }));
-        assert_eq!(result.unwrap_err().place(), Some("main"));
-        assert_eq!(polls.get(), 2);
-        assert!(!task::closing());
-    }
-
-    #[test]
     fn entry_cleanup_overrides_background_failure() {
-        let result: Result<(), Failure> = drive(async {
+        use crate::task::{self, Delivery::*};
+        let result = drive(crate::start::checked(|| async {
             let detached = task::begin(
-                async { Err(Failure::new(Text::literal("first"), "detached")) },
+                async { Failed(Failure::new(Text::literal("first"), "detached")) },
                 |_: ()| Ok(()), "start",
-            )?;
-            detached.background("background")?;
-            poll_fn(|_| {
-                if !task::closing() { return Poll::Pending; }
-                let mut last = Failure::new(Text::literal("last"), "cleanup");
-                last.closing = true;
-                Poll::Ready(Err(last))
+            ).unwrap();
+            detached.background("background").unwrap();
+            poll_fn(|cx| {
+                if !task::closing(cx) { return Poll::Pending; }
+                Poll::Ready(Closed(Err(Failure::new(Text::literal("last"), "cleanup"))))
             }).await
-        });
-        let error = result.unwrap_err();
-        assert_eq!(error.place(), Some("cleanup"));
-        assert!(!error.closing);
-        assert!(!task::closing());
+        }, "main"));
+        assert_eq!(result.unwrap_err().place(), "cleanup");
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "uses a native thread park")]
+    fn a_stalled_entry_stays_pending_until_an_inbox_notification() {
+        let mut first = true;
+        drive(poll_fn(|_| {
+            if std::mem::take(&mut first) {
+                let inbox = Loop::current("test").unwrap().inbox.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    inbox.send(0);
+                });
+                Poll::Pending
+            } else {
+                Poll::Ready(Ok(()))
+            }
+        })).unwrap();
     }
 }

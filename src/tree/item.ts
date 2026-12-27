@@ -5,7 +5,7 @@ import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Type } from "./type.js";
 import type { Mark } from "./attribute.js";
-import type { Cursor, Routine } from "./routine.js";
+import type { Routine } from "./routine.js";
 
 export class Module implements ImplicitlyCopyable {
     readonly name: string;
@@ -170,7 +170,9 @@ export class NativeAlias implements ImplicitlyCopyable {
     readonly name: string;
     readonly path: string;
     readonly args: Run<Type>;
-    constructor(name: string, path: string, args: Run<Type>) {
+    readonly release: Cleanup | null;
+    constructor(name: string, path: string, args: Run<Type>, release: Cleanup | null) {
+        this.release = release;
         this.name = name;
         this.path = path;
         this.args = args;
@@ -186,7 +188,7 @@ export class SliceView implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Cursor | SliceView | NativeAlias | LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export type Item = SliceView | NativeAlias | LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;

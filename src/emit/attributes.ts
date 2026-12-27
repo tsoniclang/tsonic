@@ -6,7 +6,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindBoolean, kindVoid, kindFloat16, kindBFloat16 } from "@types/domains/domains";
 import { type mut, type uint32 } from "@platform/core";
-import { rowAt } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import type { Layout } from "../layout/layout.js";
 import { Mark } from "../tree/attribute.js";
 import type { Tree } from "../tree/tree.js";
@@ -22,7 +22,7 @@ export function compatible(program: Program, signature: CallSignature): boolean 
     if (signature.receiver || !signature.content.owned()) return false;
     if (!program.types.kind(signature.result).same(kindVoid) && !scalar(program, signature.result)) return false;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        const input = program.input(program.at(signature.inputs, i));
         if (input.content.mutable() || !scalar(program, input.type)) return false;
     }
     return true;
@@ -30,8 +30,8 @@ export function compatible(program: Program, signature: CallSignature): boolean 
 
 export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin: Origin, type: TypeId | null): Run<Mark> {
     let ids = new IdList<Mark>();
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const row = program.attributes.at(i);
+    for (let i: uint32 = 0; i < rowCount(layout.attributes); i += 1) {
+        const row = program.attributes.at(rowAt(layout.selection.attributes, i));
         const mark = rowAt(layout.attributes, i);
         if (mark.name === "notice") continue;
         if (row.subject.node.same(origin.node) && !row.place.same(attrField)) {
@@ -41,10 +41,10 @@ export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin:
                 (mark.text === "core::marker::Copy" || mark.text === "std::marker::Copy")) continue;
             ids.append(tree.attributes.add(mark));
         } else if (type !== null && row.place.same(attrField)) {
-            const fields = program.rows.fieldsOf(type);
+            const fields = program.fieldsOf(type);
             if (fields === null) continue;
             for (let j: uint32 = 0; j < fields.count; j += 1) {
-                const field = program.rows.fields.at(program.rows.pool.at(fields, j));
+                const field = program.field(program.at(fields, j));
                 const site = field.origin;
                 if (site !== null && row.subject.node.same(site.node)) {
                     ids.append(tree.attributes.add(new Mark(mark.name, mark.text, mark.bytes, j)));

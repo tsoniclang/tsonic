@@ -152,17 +152,16 @@ impl Times {
         self.endings.borrow_mut().push(action);
     }
 
-    pub fn finish(&self) -> Result<(), Failure> {
-        let mut result = Ok(());
-        loop {
-            let entries = std::mem::take(&mut *self.active.borrow_mut());
-            if !entries.is_empty() {
-                drop(entries);
-                continue;
-            }
-            let Some(action) = self.endings.borrow_mut().pop() else { return result };
-            crate::remember(&mut result, action());
+    // Return to the loop before retiring a registration made by an end.
+    pub fn finish_one(&self) -> Option<Result<(), Failure>> {
+        let id = self.active.borrow().keys().next().copied();
+        if let Some(id) = id {
+            let entry = self.active.borrow_mut().remove(&id);
+            drop(entry);
+            return Some(Ok(()));
         }
+        let action = self.endings.borrow_mut().pop()?;
+        Some(action())
     }
 }
 
@@ -225,7 +224,7 @@ mod tests {
                 handle.cancel();
                 times.retire();
             } else {
-                times.finish().unwrap();
+                times.finish_one().unwrap().unwrap();
             }
             assert!(seen.upgrade().is_none());
         }

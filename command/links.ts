@@ -9,7 +9,6 @@ import { rowAt, rowCount } from "@platform/list";
 import { ExternalId } from "@core/storage/key";
 import { External } from "@program/rows/boundary";
 import { Program } from "@program/rows/program";
-import { Reach } from "@program/targets/reach";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
@@ -19,15 +18,13 @@ import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules, installedModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
 import { closeLink, compareAt, compareClass, CallbackShape, Declaration, Match } from "../libraries/native";
-import { onlyArm } from "../src/layout/union";
+import { optionalPayload } from "@program/types/type-contents";
 import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
 import { internalCode } from "../src/selection/diagnostic";
-import { pendingKernel } from "../src/selection/links";
-import { selectExports } from "../src/selection/exports";
-import { TakenNames } from "../src/selection/taken";
+import { Selected, selectExports } from "../src/selection/exports";
 import { RustOptions } from "../src/selection/options";
-import { linkClass, linkField, linkTrait, linkCloneOn, linkMarker, linkLoop, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
+import { linkClass, linkField, linkTrait, linkCloneOn, linkMarker, linkLoop, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
 
 export function reportEmission(output: mut<Output>, reason: Refusal): void {
     const site = reason.site;
@@ -36,48 +33,6 @@ export function reportEmission(output: mut<Output>, reason: Refusal): void {
         else output.fail(`${reason.message} at ${site.instance}/${site.source} (offset ${site.start})`);
     } else if (site === null) output.refuse(reason.code, reason.message);
     else output.refuseAt(site.instance, site.source, site.start, reason.code, reason.message);
-}
-
-export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
-    const entries = selectExports(program, options);
-    if (is<Refusal>(entries)) return "";
-    const reach = new Reach(program, entries);
-    const kernel = pendingKernel(program, reach);
-    if (kernel !== null) {
-        reportEmission(output, kernel);
-        return "";
-    }
-    let files = new NativeFiles();
-    files.collect(plan, program, reach, output);
-    if (output.refusals.count > 0) return "";
-    files.dependencies(plan, reader, output);
-    if (output.refusals.count > 0) return "";
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const row = program.attributes.at(i);
-        const core = row.core;
-        if (core !== null && core.same(attrCname)) {
-            const name = program.attributes.text(row);
-            if (reader.symbols.has(name)) {
-                const site = siteOf(program, row.site);
-                output.refuseAt(site.instance, site.source, site.start, "RUST_ATTRIBUTE", "Native Rust already exports the C symbol " + name);
-            }
-        }
-        if (!row.library) continue;
-        const marker = reader.marker(row.marker);
-        if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
-    }
-    files.types(program, plan, reader, options, output);
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const key = reach.externals.at(i);
-        const row = program.rows.externals.at(key);
-        const link = reader.find(row.rules.id);
-        if (link === null) files.resolve(plan, program, key, options, output);
-        else {
-            const closed = closeLink(link, actuals(program, row));
-            supply(options, program, key, closed, output);
-        }
-    }
-    return files.lines.join("\n");
 }
 
 function moduleName(source: string): string {
@@ -99,10 +54,10 @@ function inputName(receiver: boolean, position: uint32): string {
 function callbackShape(program: Program, type: TypeId, index: uint32, ownedInput: boolean, during: boolean): CallbackShape {
     let shape = new CallbackShape(index, textOfType(program, program.types.resultType(type)), ownedInput, during);
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
-        const field = program.types.input(type, i);
-        const text = textOfType(program, field.type);
-        if (field.access.mutable()) shape.inputs.add("mut<" + text + ">");
-        else if (field.access.owned()) shape.inputs.add("owned<" + text + ">");
+        const access = program.types.parameterAccess(type, i);
+        const text = textOfType(program, program.types.parameterType(type, i));
+        if (access.mutable()) shape.inputs.add("mut<" + text + ">");
+        else if (access.owned()) shape.inputs.add("owned<" + text + ">");
         else shape.inputs.add(text);
     }
     return move(shape);
@@ -110,7 +65,7 @@ function callbackShape(program: Program, type: TypeId, index: uint32, ownedInput
 
 // Rust takes scalar values and their nullable forms by value in either mode.
 function scalarValue(program: Program, type: TypeId): boolean {
-    const arm = onlyArm(program, type);
+    const arm = optionalPayload(program, type);
     const kind = program.types.kind(arm === null ? type : arm);
     return kind.numeric() || kind.same(kindBoolean);
 }
@@ -119,7 +74,7 @@ function declaration(program: Program, row: External, module: string): Declarati
     const signature = row.signature;
     const owner = row.application.owner;
     const declaring = row.declaringClass;
-    const prefix = declaring === null ? "" : program.rows.nameOfDeclaration(declaring) + "::";
+    const prefix = declaring === null ? "" : program.name(declaring) + "::";
     const name = row.constructs() ? "new" : row.name;
     const path = module + "::" + prefix + (row.overload === 0 ? name : `${name}_${row.overload}`);
     let result = textOfType(program, signature.result);
@@ -146,7 +101,7 @@ function declaration(program: Program, row: External, module: string): Declarati
     const condition = row.rules.effects.condition;
     if (condition !== null) wanted.requires = condition;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        const input = program.input(program.at(signature.inputs, i));
         let text = textOfType(program, input.type);
         if (input.content.mutable()) text = "mut<" + text + ">";
         else if (input.content.owned() && !scalarValue(program, input.type)) text = "owned<" + text + ">";
@@ -173,11 +128,11 @@ function packageFolder(path: string): string {
 
 // Collect the reached modules before reading any one of them. A file can
 // refer to its siblings through crate:: even during documentation discovery.
-class NativeFiles {
+export class NativeFiles {
     private paths: Map<string, uint32>;
     private modules: string[];
     private libraries: Library[];
-    private names: TakenNames;
+    private names: Set<string>;
     private packages: { path: string, source: string, instance: string, start: uint32 }[];
     private classes: { site: ExternalType, uses: TypeId[] }[];
     lines: string[];
@@ -186,15 +141,56 @@ class NativeFiles {
         this.paths = new Map<string, uint32>();
         this.modules = [];
         this.libraries = [];
-        this.names = new TakenNames();
+        this.names = new Set<string>();
         this.packages = [];
         this.classes = [];
         this.lines = [];
     }
 
+    prepare(this: mut<NativeFiles>, reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): Selected | null {
+        const selected = selectExports(program, options);
+        if (is<Refusal>(selected)) {
+            reportEmission(output, selected);
+            return null;
+        }
+        this.collect(plan, program, selected, output);
+        if (output.refusals.count > 0) return null;
+        this.dependencies(plan, reader, output);
+        if (output.refusals.count > 0) return null;
+        for (let i: uint32 = 0; i < rowCount(selected.selection.attributes); i += 1) {
+            const row = program.attributes.at(rowAt(selected.selection.attributes, i));
+            const core = row.core;
+            if (core !== null && core.same(attrCname)) {
+                const name = program.attributes.text(row);
+                if (reader.symbols.has(name)) {
+                    const site = siteOf(program, row.site);
+                    output.refuseAt(site.instance, site.source, site.start, "RUST_ATTRIBUTE", "Native Rust already exports the C symbol " + name);
+                }
+            }
+            if (!row.library) continue;
+            const marker = reader.marker(row.marker);
+            if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
+        }
+        this.types(program, plan, reader, options, output);
+        for (let i: uint32 = 0; i < selected.providers.externals.count(); i += 1) {
+            const key = selected.providers.externals.at(i);
+            const row = program.external(key);
+            const link = reader.find(row.rules.id);
+            if (link === null) this.resolve(plan, program, key, options, output);
+            else {
+                const closed = closeLink(link, actuals(program, row));
+                supply(options, program, key, closed, output);
+            }
+        }
+        return move(selected);
+    }
+
     private add(this: mut<NativeFiles>, plan: Plan, file: string, source: string): void {
         if (this.paths.has(file)) return;
-        const name = this.names.free(0, "app_" + moduleName(source) + "_native");
+        const stem = "app_" + moduleName(source) + "_native";
+        let name = stem;
+        for (let i: uint32 = 2; this.names.has(name); i += 1) name = `${stem}_${i}`;
+        this.names.add(name);
         this.paths.set(file, this.lines.count);
         this.modules.add(name);
         this.modules.add(file);
@@ -216,17 +212,17 @@ class NativeFiles {
         }
     }
 
-    collect(this: mut<NativeFiles>, plan: Plan, program: Program, reach: Reach, output: mut<Output>): void {
-        for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-            const row = program.rows.externals.at(reach.externals.at(i));
+    collect(this: mut<NativeFiles>, plan: Plan, program: Program, selection: Selected, output: mut<Output>): void {
+        for (let i: uint32 = 0; i < selection.providers.externals.count(); i += 1) {
+            const row = program.external(selection.providers.externals.at(i));
             const site = siteOf(program, row.origin);
             this.include(plan, site.instance, site.source, site.start, output);
         }
-        const selected = new OutputStructs(program, reach, null);
+        const selected: borrow<OutputStructs> = selection.structs;
         let types = new Map<string, uint32>();
         for (let i: uint32 = 0; i < selected.types.count(); i += 1) {
             const type = selected.types.at(i);
-            const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+            const layout: borrow<ClassLayout | null> = program.classLayout(type);
             if (layout === null) continue;
             const id = layout.form.external;
             if (id === null) continue;
@@ -342,7 +338,7 @@ class NativeFiles {
     }
 
     resolve(plan: Plan, program: Program, key: ExternalId, options: mut<RustOptions>, output: mut<Output>): void {
-        const row = program.rows.externals.at(key);
+        const row = program.external(key);
         const site = siteOf(program, row.origin);
         const path = plan.native(site.instance, site.source);
         if (path === null) return;
@@ -357,7 +353,7 @@ function actuals(program: Program, row: External): string[] {
     const args = row.application.actuals;
     let texts: string[] = [];
     for (let i: uint32 = 0; i < args.count; i += 1) {
-        texts.add(textOfType(program, program.rows.pool.at(args, i)));
+        texts.add(textOfType(program, program.at(args, i)));
     }
     return move(texts);
 }
@@ -365,7 +361,7 @@ function actuals(program: Program, row: External): string[] {
 function supply(options: mut<RustOptions>, program: Program, key: ExternalId, matched: Match, output: mut<Output>): void {
     const link: borrow<Link | null> = matched.link;
     if (link === null) {
-        const site = siteOf(program, program.rows.externals.at(key).origin);
+        const site = siteOf(program, program.external(key).origin);
         output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", matched.error);
         return;
     }
@@ -378,14 +374,14 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
             }
         }
     }
-    linkInstance(options, key.position, link.path);
+    options.links.bind(program.external(key).rules.id, key.position, link.path);
     if (link.requiresLoop) linkLoop(options, key.position);
     for (const value of link.conversions) linkValue(options, value);
-    linkNeeds(options, link.immediate, link.waits ? link.error : null, link.unsafe ? "unsafe" : "safe");
+    linkNeeds(options, link.immediate, link.waits ? link.error : null, null, link.unsafe ? "unsafe" : "safe");
 }
 
 function classFields(program: Program, type: TypeId, link: Link): string {
-    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
     if (layout === null || layout.fields.count === 0) return "";
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
@@ -393,7 +389,7 @@ function classFields(program: Program, type: TypeId, link: Link): string {
     }
     let fields: { name: string, type: string }[] = [];
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
-        const field = program.rows.fields.at(program.rows.pool.at(layout.fields, i));
+        const field = program.field(program.at(layout.fields, i));
         if (!field.restricted) fields.add({ name: field.name, type: textOfType(program, field.type) });
     }
     return compareClass(link, args, fields);

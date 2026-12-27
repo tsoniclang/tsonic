@@ -14,10 +14,20 @@ test("runtime unit tests", () => {
     }
     const command = model ? ["+" + toolchain, "miri", "test", "--lib"] : ["test"];
     const manifest = model ? runtime + "/Cargo.toml" : "runtime/Cargo.toml";
-    const result = spawnSync("cargo", [...command, "--offline", "--jobs", "1", "--manifest-path", manifest, "--", "--test-threads=1"],
-        { encoding: "utf8", env });
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stdout + result.stderr);
+    function run(filter, environment) {
+        const result = spawnSync("cargo", [...command, "--offline", "--jobs", "1", "--manifest-path", manifest,
+            "--", "--test-threads=1", ...filter], { encoding: "utf8", env: environment });
+        assert.ifError(result.error);
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        return result.stdout;
+    }
+    if (!model) return void run([], env);
+    // Only the deliberate mem::forget case leaks. Keep leak checks everywhere else.
+    const forgotten = "start::tests::forgotten_future_cannot_resume_a_read_or_its_child";
+    run(["--skip", forgotten], env);
+    assert.match(run(["--exact", forgotten], {
+        ...env, MIRIFLAGS: (env.MIRIFLAGS + " -Zmiri-ignore-leaks").trim(),
+    }), /1 passed/);
 });
 
 // Recreate the R26 distribution deterministically. Its original bit

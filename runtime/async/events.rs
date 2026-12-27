@@ -56,7 +56,7 @@ pub fn on_ending(
 
 pub(crate) fn offer(result: Result<(), Failure>, task: bool) -> Result<(), Failure> {
     let Err(mut error) = result else { return Ok(()) };
-    if error.offered || error.closing { return Err(error); }
+    if error.offered { return Err(error); }
     let hook = MAIN.with_borrow(|main| main.as_ref()?.uncaught.clone());
     let Some(hook) = hook else { return Err(error) };
     error.offered = true;
@@ -86,7 +86,8 @@ pub(crate) fn exit(failed: bool) -> Result<(), Failure> {
     let result = ending(false, code);
     let saved = status();
     // Release captures with the loop still installed, outside the borrow.
-    drop(MAIN.take());
+    let ending = MAIN.with_borrow_mut(|hooks| hooks.as_mut()?.ending.take());
+    drop(ending);
     set_status(saved);
     EXITING.set(false);
     result
@@ -107,6 +108,8 @@ pub fn exit_now(code: i32) -> ! {
 pub(crate) fn program(entry: impl Future<Output = Result<(), Failure>>) -> Result<(), Failure> {
     crate::turns::program(entry)
 }
+
+pub(crate) fn uninstall() { drop(MAIN.take()); }
 
 pub(crate) fn install() {
     MAIN.set(Some(Hooks::default()));
@@ -147,6 +150,95 @@ mod tests {
     }
 
     #[test]
+    fn only_unhandled_failures_close_the_other_task() {
+        use crate::task::Delivery::*;
+        use std::{future::poll_fn, process::ExitCode, task::Poll};
+        for from_main in [false, true] {
+            for accepted in [false, true] {
+                let saved = Rc::new(Cell::new(None));
+                let outcome = saved.clone();
+                let offers = Rc::new(Cell::new(0));
+                let calls = offers.clone();
+                let code = crate::start::run(|| {
+                    if accepted {
+                        on_uncaught(move |failure, task| {
+                            assert_eq!(failure.place(), "events");
+                            assert_eq!(task, !from_main);
+                            calls.set(calls.get() + 1);
+                            Ok(true)
+                        })?;
+                    }
+                    if !from_main {
+                        let mut first = true;
+                        let fail_later = poll_fn(move |cx| {
+                            if std::mem::take(&mut first) {
+                                cx.waker().wake_by_ref();
+                                return Poll::Pending;
+                            }
+                            Poll::Ready(Failed(missing()))
+                        });
+                        task::begin(fail_later, |_: ()| Ok(()), "call")?.background("detach")?;
+                    }
+                    let mut first = true;
+                    let save_later = poll_fn(move |cx| {
+                        if std::mem::take(&mut first) {
+                            cx.waker().wake_by_ref();
+                            return Poll::Pending;
+                        }
+                        let closed = task::closing(cx);
+                        assert_eq!(outcome.replace(Some(!closed)), None);
+                        Poll::Ready(if closed { Closed(Ok(())) } else { Delivered(()) })
+                    });
+                    task::begin(save_later, |_| Ok(()), "call")?.background("detach")?;
+                    if from_main { Err(missing()) } else { Ok(()) }
+                });
+                assert_eq!(offers.get(), i32::from(accepted));
+                assert_eq!(saved.get(), Some(accepted));
+                assert_eq!(code, if accepted { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+            }
+        }
+    }
+
+    #[test]
+    fn listener_receives_failure_of_late_result_end_once() {
+        let seen = Rc::new(Cell::new(0));
+        let events = seen.clone();
+        program(async {
+            on_uncaught(move |e, background| {
+                assert!(background);
+                assert_eq!(e.place(), "end");
+                events.set(events.get() + 1);
+                Ok(true)
+            })?;
+            wait::at_end(|| {
+                task::begin(async { task::Delivery::Delivered(12) },
+                    |n| { assert_eq!(n, 12); Err(crate::fault::bounds("end")) }, "call")?
+                    .background("background")
+            })
+        }).unwrap();
+        assert_eq!(seen.get(), 1);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "starts a subprocess with the current executable")]
+    fn unhandled_background_error_sets_status_and_prints_its_own_line() {
+        const CHILD: &str = "TSONIC_BACKGROUND_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let status = crate::start::run(|| {
+                task::begin(async { task::Delivery::Failed(missing()) }, |_: ()| Ok(()), "call")?
+                    .background("detach")
+            });
+            std::process::exit(if status == std::process::ExitCode::FAILURE { 1 } else { 0 })
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "events::tests::unhandled_background_error_sets_status_and_prints_its_own_line",
+                "--nocapture"]).env(CHILD, "1").output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(String::from_utf8(out.stderr).unwrap().lines()
+            .filter(|s| *s == "Error: Expected the program loop").count(), 1);
+    }
+
+    #[test]
     fn no_hooks_for_library_hosts() {
         wait::finish(async {
             assert!(on_ending(|_, _| Ok(())).is_err());
@@ -162,7 +254,7 @@ mod tests {
         let ends = log.clone();
         program(async {
             on_uncaught(move |failure, background| {
-                errors.borrow_mut().push((failure.place().unwrap(), background as i32));
+                errors.borrow_mut().push((failure.place(), background as i32));
                 Ok(true)
             })?;
             assert!(on_uncaught(|_, _| Ok(false)).is_err());
@@ -171,7 +263,7 @@ mod tests {
                 Ok(())
             })?;
             set_status(Some(12));
-            task::begin(async { Err(missing()) }, |_: ()| Ok(()), "call")?.background("detach")?;
+            task::begin(async { task::Delivery::Failed(missing()) }, |_: ()| Ok(()), "call")?.background("detach")?;
             Err(duplicate())
         }).unwrap();
         assert_eq!(*log.borrow(), [("events", 0), ("events", 1), ("before", 12), ("exit", 12)]);
@@ -207,7 +299,7 @@ mod tests {
                 if before {
                     calls.set(calls.get() + 1);
                     if calls.get() == 1 {
-                        task::begin(async { wait::sleep(Duration::ZERO)?.await }, |_| Ok(()), "start")?
+                        task::begin(async { wait::sleep(Duration::ZERO).unwrap().await.into() }, |_| Ok(()), "start")?
                             .background("detach")?;
                     }
                 }
@@ -256,7 +348,7 @@ mod tests {
             })?;
             Err(missing())
         }).unwrap_err();
-        assert_eq!(failure.place(), Some("end"));
+        assert_eq!(failure.place(), "end");
         assert_eq!(status(), Some(19));
         set_status(None);
     }
@@ -270,7 +362,7 @@ mod tests {
                     wait::sleep(Duration::ZERO)?.await?;
                     Err::<(), _>(missing())
                 });
-                assert_eq!(result.unwrap_err().place(), Some("events"));
+                assert_eq!(result.unwrap_err().place(), "events");
             }).join().unwrap();
             Ok(())
         }).unwrap();

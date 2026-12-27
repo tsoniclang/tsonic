@@ -86,3 +86,34 @@ export function buildCalls(folder, release) {
     assert.equal(built.stderr, "");
     return { executable: join(target(folder), release ? "release" : "debug", "calls") };
 }
+
+export function runClient(project, client) {
+    const dir = mkdtempSync(join(tmpdir(), "rust-public-"));
+    function write(name, text) {
+        const file = join(dir, name);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, text);
+    }
+    for (const file of project.files) write("library/" + file.path, file.text);
+    const dependency = `tsonic_runtime = { path = ${JSON.stringify(runtime)} }`;
+    write("library/Cargo.toml", `[package]
+name = "library"
+edition = "2024"
+version = "0.1.0"
+[lib]
+path = "lib.rs"
+[dependencies]
+${dependency}
+`);
+    write("Cargo.toml", `[package]
+name = "public_client"
+edition = "2024"
+version = "0.1.0"
+[dependencies]
+library = { path = "library" }
+${dependency}
+`);
+    write("src/main.rs", client);
+    const result = execute(dir, "cargo", ["run", "--quiet", "--offline"]);
+    assert.equal(result.status, 0, result.stderr);
+}

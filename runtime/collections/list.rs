@@ -40,6 +40,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fresh_spread_requests_only_the_final_size() {
+        for kind in 0..3 {
+            let mut values = Vec::new();
+            match kind {
+                0 => spread_slice(&mut values, 1, &[1u8, 2]),
+                1 => spread_array(&mut values, 1, [1u8, 2]),
+                _ => spread_list(&mut values, 3, Vec::<u8>::new()),
+            }
+            assert_eq!(values.capacity(), 3);
+            let allocation = values.as_ptr();
+            while values.len() < 3 { let n = values.len() as u8; add(&mut values, n + 1); }
+            assert_eq!(values.as_ptr(), allocation);
+            assert_eq!(values, [1, 2, 3]);
+        }
+    }
+
+    #[test]
     fn total_reserve_and_moves() {
         let mut v = vec![1, 2];
         reserve(&mut v, 8);
@@ -78,17 +95,23 @@ pub fn exchange<T>(items: &mut [T], first: u32, second: u32, place: &'static str
 
 #[inline]
 pub fn clear<T>(items: &mut Vec<T>) {
-    while items.pop().is_some() {}
+    items.drain(..).rev().for_each(drop);
 }
 
 #[inline]
 fn spread<T>(items: &mut Vec<T>, now: usize, later: u32) {
-    grow(items, now.checked_add(later as usize).unwrap_or_else(|| std::process::abort()));
+    let extra = now.checked_add(later as usize).unwrap_or_else(|| std::process::abort());
+    if items.capacity() == 0 {
+        count(extra);
+        items.try_reserve_exact(extra).unwrap_or_else(|_| std::process::abort());
+    } else {
+        grow(items, extra);
+    }
 }
 
 pub fn spread_list<T>(items: &mut Vec<T>, later: u32, mut values: Vec<T>) {
     if items.is_empty() && items.capacity() == 0 {
-        grow(&mut values, later as usize);
+        spread(&mut values, 0, later);
         *items = values;
         return;
     }
@@ -156,21 +179,26 @@ mod changes {
 }
 
 pub fn clear_releasing<T: crate::Release>(items: &mut Vec<T>) {
-    while let Some(item) = items.pop() { item.release(); }
+    items.drain(..).rev().for_each(T::release);
 }
 
 pub fn resize_releasing<T: crate::Release + Clone>(items: &mut Vec<T>, length: u32, value: impl std::borrow::Borrow<T>) {
-    while items.len() > length as usize { items.pop().unwrap().release(); }
-    resize(items, length, value);
+    if (length as usize) < items.len() {
+        items.drain(length as usize..).rev().for_each(T::release);
+    } else {
+        resize(items, length, value);
+    }
 }
 
 #[test]
 fn transferred_list_keeps_its_allocation() {
-    let source = vec![1u8, 2, 3];
+    let mut source = Vec::with_capacity(17);
+    source.extend([1u8, 2, 3]);
     let address = source.as_ptr();
     let mut target = Vec::new();
     spread_list(&mut target, 0, source);
     assert_eq!(target.as_ptr(), address);
+    assert_eq!(target.capacity(), 17);
     assert_eq!(target, [1, 2, 3]);
 }
 

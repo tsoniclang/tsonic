@@ -1,329 +1,323 @@
-import { Selection, CloseRoute, Offer, ReadItem } from "../../tree/statement.js";
-import { IdList } from "@base/identity/list";
+import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select, AfterLoop, Caller, CallerError,
+    Closer, Completed, type Context, Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace,
+    ResumeWaiting, type RouteId, Shorten, Start, type StartId, Stop } from "@core/bodies/release";
 import { Id } from "@base/identity/id";
-import { CaptureSlot, type Slot } from "@core/storage/slot";
-import { Address, Method } from "../../tree/expression.js";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { IdList } from "@base/identity/list";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import { type Verified, neverFails } from "@core/bodies/verified";
+import { Value } from "@core/bodies/ways";
+import { Yield } from "@core/operations/control";
+import { Edge } from "@core/bodies/edge";
+import type { OperationId } from "@core/operations/operation";
 import { Write } from "@core/operations/transfer";
-import { SharedStep, PayloadStep, EntryStep, ElementStep, TargetStep, type PlaceId } from "@core/storage/place";
-import type { ReleaseStep } from "@core/bodies/release";
-import { Outline } from "@program/rows/outline";
-import { Flags } from "./flags.js";
-import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "@core/bodies/edge";
-import { ByFlag, Release } from "@core/bodies/release";
-import type { Verified } from "@core/bodies/verified";
-import { Await, Leave, Protect } from "@core/operations/control";
-import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
-import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
+import { FieldStep } from "@core/storage/place";
+import { Binding } from "../../tree/binding.js";
+import type { Slot } from "@core/storage/slot";
+import { Error, type ImplicitlyCopyable, type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { passage, type Passage } from "../control/finalizer.js";
-import { failure, Exits, type ExitId } from "@program/targets/exits";
-import { Releases } from "@program/targets/releases";
-import { Collect, OnError, Attempt, Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
+import type { Projection } from "@program/targets/control/releases";
+import type { Block } from "../../tree/block.js";
+import { fieldName, identity, structPath } from "../../layout/class.js";
+import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
+import { Branch, CatchError, Destroy, End, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { Uses } from "../frame/source.js";
-import { detached, keptStorage } from "../slots/space.js";
-import { Frame } from "../frame/frame.js";
+import { failedEnd } from "../control/control.js";
+import { Arms, save } from "../control/finalizer.js";
+import type { Frame } from "../frame/frame.js";
+import { transfer } from "../operations/transfer.js";
+import { taken } from "../slots/operand.js";
+import { detached } from "../slots/space.js";
 import { Access, place } from "../values/place.js";
+import { Flags } from "./flags.js";
 import { releasedInputs } from "./release.js";
+
+class Held implements ImplicitlyCopyable {
+    readonly write: OperationId;
+    readonly end: ActionId;
+    readonly address: Id<Expression>;
+    readonly value: Id<Expression>;
+
+    constructor(write: OperationId, end: ActionId, address: Id<Expression>, value: Id<Expression>) {
+        this.write = write;
+        this.end = end;
+        this.address = address;
+        this.value = value;
+    }
+}
+
+function hold(tree: mut<Tree>, out: mut<IdList<Statement>>, name: string, value: Id<Expression>): Id<Expression> {
+    const local = tree.bindings.add(new Binding(0, name, false, null));
+    out.append(tree.addStatement(new Hold(local, value)));
+    return tree.read(local);
+}
+
+// A position on one checked route. A closed wait has already ended its
+// outstanding request, so its first RunEnd consumes the returned Result.
+class Position implements ImplicitlyCopyable {
+    readonly context: Start | Context;
+    readonly closed: boolean;
+    readonly held: Held | null;
+    constructor(context: Start | Context, closed: boolean, held: Held | null) {
+        this.held = held;
+        this.context = context;
+        this.closed = closed;
+    }
+}
 
 export class Ending {
     readonly frame: borrow<Frame, frame>;
-    readonly lists: Releases;
-    readonly exits: Exits;
-    readonly outline: Outline;
-
-    readonly flags: Flags;
-    readonly native: Uint32Vector;
-    readonly uses: borrow<Uses, frame>;
+    readonly code: borrow<Verified, code>;
+    private readonly program: borrow<Program, program>;
+    readonly plan: Projection;
+    readonly flags: origins<Flags, code>;
     readonly inputs: Uint32Vector;
 
-    constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, outline: owned<Outline>) {
+    constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, plan: owned<Projection>) {
         this.frame = frame;
-        this.uses = frame.uses;
+        this.code = code;
+        this.program = program;
+        this.plan = move(plan);
+        this.flags = new Flags(code, tree);
         this.inputs = releasedInputs(program, code, frame.layout.releasing);
-        const kept = keptStorage(code, frame, tree);
-        const lists = new Releases(code, frame.layout.releasing, kept);
-        this.flags = new Flags(code, lists, tree);
-        this.outline = move(outline);
-        this.exits = new Exits(code, program.types, frame.layout.releasing, lists, this.outline);
-        this.lists = move(lists);
-        let native = zeros(code.facts.releases.count());
-        for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
-            const step = code.facts.releases.at(new Id<ReleaseStep>(i));
-            if (is<Release>(step) && !frame.layout.releasing.has(step.type)) native.replace(i, 1);
-        }
-        this.native = move(native);
     }
 
-    private list(tree: mut<Tree>, program: Program, code: Verified, first: uint32, out: mut<IdList<Statement>>): boolean {
-        for (let list = first; list !== 0; list = this.lists.rest(list)) {
-            const id = this.lists.first(list);
-            const step = code.facts.releases.at(id);
-            if (is<Release>(step)) {
-                const value = place(tree, this.frame, program, code, new Access(step.place, false, false));
-                if (value === null) return false;
-                const root = code.body.rows.places.at(step.place).root;
-                let owner = value;
-                if (is<Id<Slot>>(root) && (this.frame.building(root) || tree.bindings.at(this.frame.name(root)).manual || projected(code, step.place))) {
-                    const address = tree.expressions.add(new Address(value, false, false));
-                    const read = tree.verified(new Method(address, "read"));
-                    owner = detached(tree, this.frame, code, step.place, read);
-                }
-                const destruction: Statement = this.lists.fails(id) ? new Attempt(owner, false) : new Destroy(owner, step.plain || this.native.at(id.position) !== 0);
-                const action = tree.addStatement(destruction);
-                const when = step.when;
-                if (!is<ByFlag>(when)) out.append(action);
-                else {
-                    let body = new IdList<Statement>();
-                    if (this.flags.plan.readAgain(id)) body.append(this.flags.set(tree, when.flag, false));
-                    body.append(action);
-                    const condition = this.flags.value(tree, when.flag);
-                    const yes = tree.block(body);
-                    const no = tree.block(new IdList<Statement>());
-                    out.append(tree.addStatement(new Branch(condition, yes, no)));
-                }
-            } else {
-                let left = new IdList<Statement>();
-                let right = new IdList<Statement>();
-                if (!this.list(tree, program, code, this.lists.of(step.first), left)) return false;
-                if (!this.list(tree, program, code, this.lists.of(step.second), right)) return false;
-                const condition = this.flags.value(tree, step.flag);
-                const yes = tree.block(left);
-                const no = tree.block(right);
-                out.append(tree.addStatement(new Branch(condition, yes, no)));
-            }
-        }
-        return true;
-    }
-
-    // A failed jump can stop at a catch before the next finalizer. The
-    // return paths for outer scopes are still present in the shared plan
-    // because the same jump could have reached them on success.
-    private includes(code: Verified, route: Passage, exit: ExitId, handler: uint32 | null): boolean {
-        const row = code.facts.exits.at(exit);
-        if (!route.includes(this.outline, row.scope)) return false;
-        const from = route.from;
-        const target = handler === null && from !== null && route.edge.way.same(wayReleased)
-            ? this.handler(code, route, this.outline.spot(from).block) : handler;
-        if (target === null || target === 0 || this.exits.abandons(code.facts, exit)) return true;
-        return this.handler(code, route, this.outline.scope(row.scope)) === target;
-    }
-
-    // A release that fails during a return can abandon the result. The
-    // verifier supplies this list separately from the ordinary scope exit.
-    private steps(tree: mut<Tree>, program: Program, code: Verified, route: Passage, out: mut<IdList<Statement>>): boolean {
-        const id = route.edge.operation;
-        const way = route.edge.way;
-        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.rows.operations.at(id).operation);
-        if (route.from === null) this.flags.on(tree, id, way, out);
-        for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
-            if (!this.exits.happens(exit)) continue;
-            const row = code.facts.exits.at(exit);
-            const resumed = behind && row.edge.way.same(wayLeft);
-            if (!resumed && (!row.edge.way.same(way) || (behind && this.exits.abandons(code.facts, exit)))) continue;
-            if (!this.includes(code, route, exit, null)) continue;
-            if (!this.list(tree, program, code, this.lists.of(row.releases), out)) return false;
-            if (resumed && !this.list(tree, program, code, this.lists.of(this.exits.late(code.facts, exit)), out)) return false;
-        }
-        return true;
-    }
-
-    private canFail(code: Verified, route: Passage): boolean {
-        const id = route.edge.operation;
-        const way = route.edge.way;
-        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.rows.operations.at(id).operation);
-        for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
-            if (!this.exits.happens(exit)) continue;
-            const row = code.facts.exits.at(exit);
-            const resumed = behind && row.edge.way.same(wayLeft);
-            if (!resumed && (!row.edge.way.same(way) || (behind && this.exits.abandons(code.facts, exit)))) continue;
-            if (!this.includes(code, route, exit, null)) continue;
-            if (this.lists.throws(this.lists.of(row.releases))) return true;
-            if (resumed && this.lists.throws(this.lists.of(this.exits.late(code.facts, exit)))) return true;
+    shortensThrows(id: OperationId): boolean {
+        const starts = this.code.starts(id);
+        for (let i: uint32 = 0; i < starts.count; i += 1) {
+            const start = this.code.at(starts, i);
+            if (!is<Shorten>(this.code.start(start).site)) continue;
+            const answer = this.code.answer(start);
+            if (!is<Possible>(answer)) continue;
+            const action = this.code.route(answer.route).first;
+            if (action !== null && this.plan.fails(action)) return true;
         }
         return false;
     }
 
-    private failedCleanup(tree: mut<Tree>, program: Program, code: Verified, route: Passage, handler: uint32 | null): Statement | null {
-        const id = route.edge.operation;
-        const failed = failure(code, route.edge) || route.edge.way.same(wayClosed);
-        const path = failed ? route : passage(this.outline, code, new Edge(id, wayReleased), route.from);
-        let extra = new IdList<Statement>();
-        if (!failed && route.edge.way.same(wayLeft)) {
-            for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
-                const row = code.facts.exits.at(exit);
-                // A failed break or continue can leave enclosing scopes that
-                // the successful jump never crossed. Follow every failure
-                // exit here, including an abandoned return value.
-                if (!this.exits.matters(exit) || !row.edge.way.same(wayReleased)) continue;
-                if (!this.includes(code, path, exit, handler)) continue;
-                if (!this.list(tree, program, code, this.lists.of(row.releases), extra)) return null;
+    block(tree: mut<Tree>, ids: IdList<Start>, closed: boolean): Block | null {
+        if (ids.count() === 0) return null;
+        let rows = new IdList<Statement>();
+        this.paths(tree, ids, closed, rows);
+        return tree.block(rows);
+    }
+
+    paths(tree: mut<Tree>, ids: IdList<Start>, closed: boolean, out: mut<IdList<Statement>>): void {
+        let arms = new Arms();
+        let work = false;
+        for (let i: uint32 = 0; i < ids.count(); i += 1) {
+            const id = ids.at(i);
+            const start = this.code.start(id);
+            const answer = this.code.answer(id);
+            if (!is<Possible>(answer)) throw new Error("Impossible start in Rust block");
+            const to = this.code.route(answer.route).to;
+            const resume = is<ResumeWaiting>(to);
+            if (ids.count() === 1 && !resume) return this.enter(tree, id, closed, out, null);
+            let rows = new IdList<Statement>();
+            this.enter(tree, id, closed, rows, null);
+            if (rows.count() !== 0) work = true;
+            const block = tree.block(rows);
+            arms.add(tree, this.code, start, block, resume);
+        }
+        if (work) {
+            const dispatch = arms.finish(tree);
+            out.append(tree.addStatement(dispatch));
+        }
+    }
+
+    private enter(tree: mut<Tree>, id: StartId, closed: boolean, out: mut<IdList<Statement>>, saved: Held | null): void {
+        const answer = this.code.answer(id);
+        if (!is<Possible>(answer)) throw new Error("Impossible departure");
+        this.flags.on(tree, this.plan, id, out);
+        const start = this.code.start(id);
+        const site = start.site;
+        const held = is<Replace>(site) ? this.freeze(tree, site, answer.route, out) : saved;
+        this.route(tree, answer.route, new Position(start, closed, held), out);
+    }
+
+    // Rust can move a local or a direct field. Through a loan or a
+    // collection projection only the checked old end may take the value.
+    private freeze(tree: mut<Tree>, site: Replace, id: RouteId, out: mut<IdList<Statement>>): Held | null {
+        const first = this.code.route(id).first;
+        if (first === null || !this.plan.work(first) || !is<RunEnd>(this.code.action(first).work)) return null;
+        const op = this.code.body.row(site.write).operation;
+        if (!is<Write>(op)) throw new Error("Expected a checked replacement");
+        const path = this.code.body.place(op.place);
+        for (let i: uint32 = 0; i < path.steps.count; i += 1) {
+            if (is<FieldStep>(this.code.body.step(this.code.body.at(path.steps, i)))) continue;
+            const target = place(tree, this.frame, this.program, this.code, new Access(op.place, true, false));
+            if (target === null) throw new Error("Missing projected destination");
+            const location = tree.expressions.add(new Address(target, true, false));
+            const address = hold(tree, out, "dest", location);
+            const value = taken(tree, this.frame, this.program, op.value);
+            if (value === null) throw new Error("Missing replacement input");
+            return new Held(site.write, first, address, hold(tree, out, "incoming", value));
+        }
+        return null;
+    }
+
+    private route(tree: mut<Tree>, id: RouteId, at: Position, out: mut<IdList<Statement>>): void {
+        const route = this.code.route(id);
+        const to = route.to;
+        this.actions(tree, route.first, at, out);
+        if (is<First | Next | Completed | Paused>(to)) return;
+        if (is<ResumeWaiting>(to)) {
+            const resume = this.code.waiting(to.waiting).resume;
+            return this.route(tree, resume, new Position(this.code.arrival(id), false, null), out);
+        }
+        if (is<Finalizer>(to)) out.append(tree.addStatement(save(this.code, to.waiting)));
+        else if (is<AfterLoop>(to)) out.append(tree.addStatement(exitLoop(to.loop.position)));
+        else if (is<LoopStep>(to)) out.append(tree.addStatement(nextIteration(to.loop.position)));
+        else if (is<LoopBody>(to)) return;
+        else if (is<Handler>(to)) out.append(tree.addStatement(new CatchError(this.frame.name(to.error))));
+        else if (is<CallerError>(to)) {
+            if (this.frame.waits || this.frame.yields) out.append(tree.addStatement(new Finish(null, true, false)));
+            else out.append(tree.addStatement(new Return(null, false, true)));
+        } else if (is<Closer>(to)) out.append(tree.addStatement(new Finish(null, to.error !== null, true)));
+        else if (is<Caller>(to)) {
+            const result = to.result;
+            const value = is<Value>(result) ? this.result(tree, result) : null;
+            if (this.frame.waits || this.frame.yields) out.append(tree.addStatement(new Finish(value, false, false)));
+            else out.append(tree.addStatement(new Return(value, !this.code.effect().same(neverFails), false)));
+        } else if (is<Stop>(to)) this.stop(tree, out);
+        else throw new Error("Unknown destination");
+    }
+
+    stop(tree: mut<Tree>, out: mut<IdList<Statement>>): void {
+        const args = tree.expressions.run(new IdList<Expression>());
+        const stop = tree.expressions.add(new Builtin("unreachable!", args, false));
+        out.append(tree.addStatement(new Evaluate(stop)));
+    }
+
+    private result(tree: mut<Tree>, value: Value): Id<Expression> {
+        const receiver = this.frame.building(value.slot);
+        if (receiver && this.frame.assembled) {
+            const type = this.code.body.slot(value.slot).type;
+            let fields = new IdList<Initializer>();
+            for (let i: uint32 = 0; i < this.frame.fields; i += 1) {
+                const part = tree.read(this.frame.field(i));
+                const name = fieldName(this.program, this.frame.layout.fields, type, i);
+                fields.append(tree.initializers.add(new Initializer(name, part)));
             }
-        } else if (!failed && !this.steps(tree, program, code, path, extra)) return null;
-        const target = handler !== null && handler !== 0 ? null : path.to;
-        return new OnError(tree.block(extra), target === null ? null : target.position, path.number, handler);
+            const parts = tree.initializers.run(fields);
+            return tree.expressions.add(new ObjectValue(structPath(type), parts, identity(this.program, type)));
+        }
+        const answer = taken(tree, this.frame, this.program, value.slot);
+        if (answer === null) throw new Error("Missing checked result");
+        const binding = this.frame.name(value.slot);
+        if (receiver && tree.bindings.at(binding).guarded !== 0) {
+            return tree.expressions.add(new Detached(binding, null, answer));
+        }
+        if (!this.frame.pending(this.code, value.slot)) return answer;
+        const held = tree.expressions.add(new Method(answer, "take"));
+        return tree.expressions.add(new Method(held, "unwrap"));
     }
 
-    // A jump can cross several catch boundaries before its next finalizer.
-    // The destination of a failed release belongs to the scope being left.
-    private handler(code: Verified, route: Passage, start: uint32): uint32 {
-        let block = start;
-        const target = route.to;
-        while (block !== 0) {
-            const id = new Id<OperationRow>(this.outline.owner(block) - 1);
-            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
-            if (is<Protect>(op) && block === this.outline.inside(id)) {
-                const handler = op.handler;
-                if (handler !== null) return this.frame.name(handler.error).position + 1;
-            }
-            if (target !== null && target.same(id)) break;
-            block = this.outline.spot(id).block;
-        }
-        return 0;
-    }
-
-    private leaving(tree: mut<Tree>, program: Program, code: Verified, route: Passage): IdList<Statement> | null {
-        const id = route.edge.operation;
-        let out = new IdList<Statement>();
-        if (route.from === null) this.flags.on(tree, id, wayLeft, out);
-        let current: uint32 = 0;
-        let pending = false;
-        for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
-            if (!this.exits.matters(exit)) continue;
-            const row = code.facts.exits.at(exit);
-            if (!row.edge.way.same(wayLeft) || !route.includes(this.outline, row.scope)) continue;
-            const handler = this.handler(code, route, this.outline.scope(row.scope));
-            if (pending && current !== handler) {
-                const error = this.failedCleanup(tree, program, code, route, current);
-                if (error === null) return null;
-                out.append(tree.addStatement(error));
-                pending = false;
-            }
-            current = handler;
-            const list = this.lists.of(row.releases);
-            if (!pending && this.lists.throws(list)) {
-                out.append(tree.addStatement(new Collect(false)));
-                pending = true;
-            }
-            if (!this.list(tree, program, code, list, out)) return null;
-        }
-        if (pending) {
-            const error = this.failedCleanup(tree, program, code, route, current);
-            if (error === null) return null;
-            out.append(tree.addStatement(error));
-        }
-        return move(out);
-    }
-
-    edge(tree: mut<Tree>, program: Program, code: Verified, route: Passage): IdList<Statement> | null {
-        let out = new IdList<Statement>();
-        const throws = this.canFail(code, route);
-        if (throws && route.edge.way.same(wayLeft) && !failure(code, route.edge)) return this.leaving(tree, program, code, route);
-        if (throws) out.append(tree.addStatement(new Collect(route.edge.way.same(wayClosed))));
-        if (!this.steps(tree, program, code, route, out)) return null;
-        if (throws) {
-            const error = this.failedCleanup(tree, program, code, route, null);
-            if (error === null) return null;
-            out.append(tree.addStatement(error));
-        }
-        return move(out);
-    }
-
-    needed(id: OperationId): boolean {
-        return this.exits.first(id) !== null || this.flags.plan.changes(id) !== 0;
-    }
-
-    // A replacement releases its displaced value before storing. A jump runs
-    // its scope exits before leaving. A failed call takes only its error edge.
-    closeRoute(tree: mut<Tree>, program: Program, code: Verified, route: Passage, conditional: boolean): CloseRoute | null {
-        let actions = new IdList<Statement>();
-        if (!this.steps(tree, program, code, route, actions)) return null;
-        const target = route.to;
-        const source = route.from;
-        return new CloseRoute(tree.block(actions), target === null ? null : target.position, route.number, source === null ? null : source.position, conditional);
-    }
-
-    private closing(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, offer: boolean): CloseRoute | null {
-        const route = passage(this.outline, code, new Edge(id, wayClosed), null);
-        return this.closeRoute(tree, program, code, route, !offer);
-    }
-
-    write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
-        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
-        const leaves = is<Leave>(op);
-        const previous = this.lists.of(code.facts.operations.at(id).previous);
-        const closing = is<Offer>(statement);
-        const shortening = this.exits.shortensThrows(id);
-        const fallible = closing || shortening || code.facts.operations.at(id).fails && (is<Selection>(statement) || is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
-        const suspends = closing || is<Await>(op) || (is<ReadItem>(statement) && statement.mode === "async");
-        if (previous === 0 && !this.needed(id) && !fallible && !leaves && !suspends) return statement;
-        let before = new IdList<Statement>();
-        const replacing = this.exits.replacedThrows(id);
-        if (replacing) before.append(tree.addStatement(new Collect(false)));
-        if (!this.list(tree, program, code, previous, before)) return null;
-        const route = passage(this.outline, code, new Edge(id, leaves ? wayLeft : wayCompleted), null);
-        let ends = this.edge(tree, program, code, route);
-        if (ends === null) return null;
-        if (replacing) {
-            const error = this.failedCleanup(tree, program, code, route, null);
-            if (error === null) return null;
-            let tail = new IdList<Statement>();
-            tail.append(tree.addStatement(error));
-            for (let i: uint32 = 0; i < ends.count(); i += 1) tail.append(ends.at(i));
-            ends = move(tail);
-        }
-        let failed = new IdList<Statement>();
-        if (suspends) {
-            const close = this.closing(tree, program, code, id, closing);
-            if (close === null) return null;
-            failed.append(tree.addStatement(close));
-        }
-        if (fallible && !closing) {
-            const failure = passage(this.outline, code, new Edge(id, shortening ? wayReleased : wayFailed), null);
-            const errors = this.edge(tree, program, code, failure);
-            if (errors === null) return null;
-            for (let i: uint32 = 0; i < errors.count(); i += 1) failed.append(errors.at(i));
-            const handler = failure.to;
-            if (handler !== null) failed.append(tree.addStatement(new Pause(handler.position, failure.number, true, null, null)));
-        }
-        if (failed.count() !== 0 && !closing && !is<Selection>(statement) && !is<ReadItem>(statement) && !is<Assign>(statement) && !is<Pair>(statement) && !is<Evaluate>(statement)) return null;
-        if (leaves) for (let i: uint32 = 0; i < ends.count(); i += 1) before.append(ends.at(i));
-        const first = tree.block(before);
-        const last = leaves ? null : tree.block(ends);
-        const error = tree.block(failed);
-        const target = route.to;
-        if (leaves && target !== null) {
-            const thrown = is<Return>(statement) && statement.failure ? statement.value : null;
-            const pause = new Pause(target.position, route.number, thrown !== null, null, thrown);
-            return new Guarded(first, tree.addStatement(pause), last, error, false);
-        }
-        const action = this.action(tree, code, id, previous, statement);
-        return new Guarded(first, action, last, error, fallible);
-    }
-
-    private action(tree: mut<Tree>, code: Verified, id: OperationId, previous: uint32, statement: Statement | null): Id<Statement> | null {
-        if (statement === null) return null;
-        if (previous !== 0 && is<Store>(statement)) {
-            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
-            if (is<Write>(op)) {
-                const root = code.body.rows.places.at(op.place).root;
-                if (projected(code, op.place) || (is<Id<Slot>>(root) && tree.bindings.at(this.frame.name(root)).manual)) {
-                    return tree.addStatement(new Initialize(statement.place, statement.value));
-                }
+    private actions(tree: mut<Tree>, first: ActionId | null, at: Position, out: mut<IdList<Statement>>): void {
+        let current = first;
+        while (current !== null) {
+            const id = current;
+            const action = this.code.action(id);
+            const work = action.work;
+            current = action.then;
+            if (is<Select>(work) && this.plan.work(id)) {
+                let yes = new IdList<Statement>();
+                let no = new IdList<Statement>();
+                this.actions(tree, work.yes, at, yes);
+                this.actions(tree, work.no, at, no);
+                const test = this.flags.value(tree, work.flag);
+                const branch = new Branch(test, tree.block(yes), tree.block(no));
+                out.append(tree.addStatement(branch));
+                this.flags.on(tree, this.plan, id, out);
+            } else if (is<RunEnd>(work) && this.plan.work(id)) {
+                const release = this.code.release(work.step);
+                const when = release.when;
+                const consume = at.closed && first !== null && first.same(id) && this.claim(at.context, release);
+                const step = new Position(at.context, consume, at.held);
+                if (is<ByFlag>(when)) {
+                    let guarded = new IdList<Statement>();
+                    this.run(tree, id, step, guarded);
+                    const test = this.flags.value(tree, when.flag);
+                    const branch = new Branch(test, tree.block(guarded), tree.block(new IdList<Statement>()));
+                    out.append(tree.addStatement(branch));
+                } else this.run(tree, id, step, out);
+            } else {
+                this.flags.on(tree, this.plan, id, out);
+                if (!this.plan.work(id)) continue;
+                if (is<Install>(work)) {
+                    const held = at.held;
+                    if (held !== null && held.write.same(work.write)) {
+                        const target = tree.dereference(held.address);
+                        out.append(tree.addStatement(new Initialize(target, held.value)));
+                        continue;
+                    }
+                    const write = this.code.body.row(work.write).operation;
+                    if (!is<Write>(write)) throw new Error("Expected checked install");
+                    const store = transfer(tree, this.frame, this.program, this.code, write);
+                    if (store === null) throw new Error("Missing Rust installation");
+                    out.append(tree.addStatement(store));
+                } else if (is<Lose>(work)) {
+                    const result = work.result;
+                    if (is<Value>(result)) {
+                        const owner = this.result(tree, result);
+                        this.end(tree, id, owner, at, out);
+                    }
+                } else throw new Error("Missing Rust end of remaining parts");
             }
         }
-        return tree.addStatement(statement);
     }
-}
 
-function projected(code: Verified, place: PlaceId): boolean {
-    const root = code.body.rows.places.at(place).root;
-    if (is<Id<Slot>>(root) && is<CaptureSlot>(code.body.rows.slots.at(root).role)) return true;
-    const steps = code.body.rows.places.at(place).steps;
-    for (let i: uint32 = 0; i < steps.count; i += 1) {
-        const step = code.body.rows.steps.at(code.body.rows.pool.at(steps, i));
-        if (is<SharedStep>(step) || is<PayloadStep>(step) || is<TargetStep>(step) || is<EntryStep>(step) || is<ElementStep>(step)) return true;
+    // A Yield without an item duty starts directly with an unrelated end.
+    // A pending wait always disposes its own outstanding work first.
+    private claim(context: Start | Context, release: Release): boolean {
+        if (!is<Start>(context)) return false;
+        const edge = context.site;
+        if (!is<Edge>(edge)) return false;
+        const op = this.code.body.row(edge.operation).operation;
+        return !is<Yield>(op) || is<IfReady>(release.when);
     }
-    return false;
+
+    private run(tree: mut<Tree>, id: ActionId, at: Position, out: mut<IdList<Statement>>): void {
+        const work = this.code.action(id).work;
+        if (!is<RunEnd>(work)) throw new Error("Expected checked end");
+        this.flags.on(tree, this.plan, id, out);
+        const release = this.code.release(work.step);
+        if (at.closed) return this.end(tree, id, null, at, out);
+        if (is<IfReady>(release.when)) throw new Error("IfReady requires pending offer");
+        const held = at.held;
+        const owner = held !== null && held.end.same(id)
+            ? tree.verified(new Method(held.address, "read")) : this.owner(tree, release);
+        if (release.plain || !this.frame.layout.releasing.has(release.type)) {
+            out.append(tree.addStatement(new Destroy(owner, true)));
+        } else this.end(tree, id, owner, at, out);
+    }
+
+    private owner(tree: mut<Tree>, release: Release): Id<Expression> {
+        const code: borrow<Verified> = this.code;
+        const value = place(tree, this.frame, this.program, code, new Access(release.place, false, false));
+        if (value === null) throw new Error("Missing checked end place");
+        const path = code.body.place(release.place);
+        const root = path.root;
+        if (!is<Id<Slot>>(root)) return value;
+        if (this.frame.uses.producer(root)) {
+            const held = tree.expressions.add(new Method(value, "take"));
+            return tree.expressions.add(new Method(held, "unwrap"));
+        }
+        if (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual) return value;
+        const address = tree.expressions.add(new Address(value, false, false));
+        const read = tree.verified(new Method(address, "read"));
+        return detached(tree, this.frame, code, release.place, read);
+    }
+
+    private end(tree: mut<Tree>, id: ActionId, value: Id<Expression> | null, at: Position, out: mut<IdList<Statement>>): void {
+        if (!this.plan.fails(id)) {
+            const statement: Statement = value === null ? new End(null, null) : new Destroy(value, false);
+            out.append(tree.addStatement(statement));
+            return;
+        }
+        const failed = failedEnd(this.code, id, at.context);
+        let rows = new IdList<Statement>();
+        this.enter(tree, failed, false, rows, at.held);
+        const body = tree.block(rows);
+        out.append(tree.addStatement(new End(value, body)));
+    }
 }

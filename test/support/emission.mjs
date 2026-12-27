@@ -90,8 +90,11 @@ export function invocation(project, call) {
     const run = "crate::" + entry.symbol + "(" + values.map((v, i) => input(project, locals, v, entry.types[i])).join(", ") + ")";
     const result = entry.fails ? run : "Ok(" + run + ")";
     const task = entry.fails ? run + "?" : run;
-    const entered = entry.task ? "finish(async { unsafe { " + task + ".transfer() }.wait().await })" :
-        entry.waits ? "finish(" + run + ")" : "enter(|| " + result + ")";
+    const handle = entry.task ? "unsafe { " + task + ".transfer() }" : task;
+    const entered = entry.task || entry.waits
+        ? "finish(async { use tsonic_runtime::task::Delivery::*; match " + handle +
+          ".wait().await { Delivered(value) => Ok(value), Failed(e) => Err(e), Closed(_) => unreachable!() } })"
+        : "enter(|| " + result + ")";
     const success = Object.hasOwn(call, "throws") ? 'panic!("expected an error")' : "answer(value)";
     return locals.join("\n") + "\n    match tsonic_runtime::start::" + entered +
         " { Ok(value) => " + success + ", Err(error) => failed(error) }";

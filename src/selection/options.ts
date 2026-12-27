@@ -1,16 +1,16 @@
 import type { FieldName } from "../layout/class.js";
-import { createList, type List } from "@platform/list";
+import { appendRow, createList, type List } from "@platform/list";
 import { Bounds } from "./arguments.js";
 import { Markers } from "../layout/attributes.js";
 import { Links } from "./links.js";
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
+import { ById, type Choice } from "@program/targets/selection/selection";
 import type { mut, uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
 
 // What the caller selects. For an application the list of entries is empty.
 export class RustOptions {
-    entries: IdList<Entry>;
+    entries: List<Choice>;
     bounds: Bounds;
     loops: List<uint32>;
     fields: List<FieldName>;
@@ -27,8 +27,8 @@ export class RustOptions {
         this.fields = createList<FieldName>();
         this.classes = new Links();
         this.links = new Links();
-        this.entries = new IdList<Entry>();
+        this.entries = createList<Choice>();
     }
 
-    select(this: mut<RustOptions>, entry: uint32): void { this.entries.append(new Id<Entry>(entry)); }
+    select(this: mut<RustOptions>, entry: uint32): void { appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry))); }
 }

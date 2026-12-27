@@ -34,16 +34,6 @@ pub fn from_code(code: u32) -> Option<Text> {
     Some(Text::from(&*ch.encode_utf8(&mut [0; 4])))
 }
 
-// Only core character iteration supplies these offsets, one scalar at a time.
-#[inline]
-pub fn code_at(text: &Text, at: u32) -> u32 {
-    text[at as usize..].chars().next().expect("character iteration before end") as u32
-}
-#[inline]
-pub fn width(code: u32) -> u32 {
-    char::from_u32(code).expect("character iteration yields scalars").len_utf8() as u32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,7 +46,7 @@ mod tests {
         let text = from_code(0x1f600).unwrap();
         assert_eq!(byte_count(&text), 4);
         assert_eq!(character_count(&text), 1);
-        assert_eq!(width(code_at(&text, 0)), 4);
+        assert_eq!(text.chars().map(u32::from).collect::<Vec<_>>(), [0x1f600]);
         assert_eq!(from_bytes(&bytes(&text)), Some(text));
     }
 }

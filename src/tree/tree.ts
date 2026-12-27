@@ -34,20 +34,23 @@ export class Tree {
     mappings: Rows<Mapping>;
     tags: Rows<VariantPath>;
 
-    private places: Uint32Vector;
+    private nested: Uint32Vector;
 
-    namePlace(this: mut<Tree>, slot: Id<Binding>, place: Id<Expression>): void {
-        this.places.extend(slot.position + 1);
-        this.places.replace(slot.position, place.position + 1);
+    substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
+        this.nested.extend(slot.position + 1);
+        this.nested.replace(slot.position, value.position + 1);
     }
 
-    namesPlace(slot: Id<Binding>): boolean {
-        return slot.position < this.places.count() && this.places.at(slot.position) !== 0;
+    inlined(slot: Id<Binding>): boolean {
+        return slot.position < this.nested.count() && this.nested.at(slot.position) !== 0;
+    }
+
+    read(this: mut<Tree>, slot: Id<Binding>): Id<Expression> {
+        if (this.inlined(slot)) return new Id<Expression>(this.nested.at(slot.position) - 1);
+        return this.expressions.add(new Variable(slot));
     }
 
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
-        const row = this.expressions.at(pointer);
-        if (is<Variable>(row) && this.namesPlace(row.name)) return new Id<Expression>(this.places.at(row.name.position) - 1);
         return this.expressions.add(new Load(pointer, false));
     }
 
@@ -69,7 +72,7 @@ export class Tree {
     }
 
     constructor() {
-        this.places = new Uint32Vector(0xffff_ffff);
+        this.nested = new Uint32Vector(0xffff_ffff);
         this.references = new Uint32Vector(0xffff_ffff);
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();

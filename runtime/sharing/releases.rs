@@ -58,12 +58,7 @@ pub trait TryRelease {
 }
 
 pub fn remember(pending: &mut Result<(), Failure>, next: Result<(), Failure>) {
-    if let Err(mut error) = next {
-        if let Err(previous) = pending {
-            error.closing |= previous.closing;
-        }
-        *pending = Err(error);
-    }
+    if next.is_err() { *pending = next; }
 }
 
 pub(crate) fn finish<T: TryRelease>(items: impl Iterator<Item = T>) -> Result<(), Failure> {
@@ -114,7 +109,7 @@ mod failures {
         let mut items = vec![Some(entries)];
         let failure = list::clear_try(&mut items).unwrap_err();
         assert!(items.is_empty());
-        assert_eq!(failure.place(), Some("new"));
+        assert_eq!(failure.place(), "new");
         assert_eq!(*trace.borrow(), ["old", "second", "new"]);
     }
 
@@ -124,7 +119,7 @@ mod failures {
         let mut items = vec![Item(&trace, "keep"), Item(&trace, "b"), Item(&trace, "c")];
         let fill = Item(&trace, "fill");
         let failure = list::resize_try(&mut items, 1, &fill).unwrap_err();
-        assert_eq!(failure.place(), Some("b"));
+        assert_eq!(failure.place(), "b");
         assert_eq!(*trace.borrow(), ["c", "b"]);
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].1, "keep");
@@ -134,11 +129,11 @@ mod failures {
     }
 
     #[test]
-    fn close_survives_replacement() {
-        let mut pending = Err(Failure::close());
+    fn a_later_failure_replaces_the_previous_error() {
+        let mut pending = Err(crate::fault::bounds("first"));
         remember(&mut pending, Err(Failure::new(Text::literal("failure"), "hook")));
         remember(&mut pending, Ok(()));
-        assert!(pending.unwrap_err().closing);
+        assert_eq!(pending.unwrap_err().place(), "hook");
     }
 }
 

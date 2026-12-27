@@ -1,4 +1,4 @@
-// Only the shared-call client installs this allocator. Its bookkeeping
+// Only test clients install this allocator. Its bookkeeping
 // performs no allocation and cannot unwind through GlobalAlloc.
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -8,6 +8,7 @@ struct Checked;
 #[global_allocator]
 static ALLOCATOR: Checked = Checked;
 static BLOCKS: AtomicUsize = AtomicUsize::new(0);
+pub static REQUESTED: AtomicUsize = AtomicUsize::new(0);
 static BYTES: AtomicUsize = AtomicUsize::new(0);
 
 #[cfg(not(miri))]
@@ -66,6 +67,8 @@ unsafe impl GlobalAlloc for Checked {
         if value.is_null() {
             return value;
         }
+        // GlobalAlloc's default realloc uses this same path for the new size.
+        REQUESTED.fetch_add(layout.size(), Relaxed);
         if BLOCKS.fetch_add(1, Relaxed) == usize::MAX
             || BYTES.fetch_add(layout.size(), Relaxed) > usize::MAX - layout.size()
         {

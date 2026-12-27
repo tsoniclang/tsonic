@@ -35,9 +35,8 @@ panic = "abort"
 `;
 }
 
-async function install(destination, runtime, node) {
+export async function installProvider(destination, runtime, node) {
     const scope = join(destination, "node_modules/@tsonic");
-    const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     const provider = JSON.parse(await readFile(join(node, "package.json"), "utf8"));
     if (provider.name !== "@tsonic/node-rust") throw Error("Expected @tsonic/node-rust");
     await readFile(join(runtime, "pattern_reader.rs"));
@@ -45,7 +44,12 @@ async function install(destination, runtime, node) {
     for (const item of ["Cargo.toml", "src", "package.json", "tsonic.json"]) {
         await cp(join(node, item), join(scope, "node-rust", item), { recursive: true });
     }
-    const dependencies = { [provider.name]: provider.version };
+    return { [provider.name]: provider.version };
+}
+
+async function install(destination, runtime, node) {
+    const dependencies = await installProvider(destination, runtime, node);
+    const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     await writeFile(join(destination, "package.json"), JSON.stringify({ name: "tsonic-rust", version, private: true, dependencies }));
     await writeFile(join(destination, "Cargo.toml"), manifest(version));
     await writeFile(join(destination, "tsonic.json"), JSON.stringify({ main: "src/backend/command/main.ts", targets: ["rust"] }));

@@ -6,6 +6,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { symlink } from "node:fs/promises";
+import { execute, runtime } from "../support/build.mjs";
+import { installProvider } from "../../scripts/native-command.mjs";
 import { commandPackage } from "../../scripts/command-package.mjs";
 import { application, documentation, version } from "../../libraries/tool.mjs";
 
@@ -535,5 +537,41 @@ export function main(): void { const x = render(twice(1)); }`;
             assert.match(report, new RegExp("main.ts:.*RUST_ATTRIBUTE.*" + name));
             assert.equal(readFileSync(file, "utf8"), before);
         }
+    }
+});
+
+test("Rust shutdown saves work only after an accepted failure", async () => {
+    const shared = new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
+    const { shutdown } = await import(shared);
+    const command = await executable();
+    const node = process.env.TSONIC_RUST_TEST_NODE ?? fileURLToPath(new URL("../../../node-rust", import.meta.url));
+    for (const item of shutdown) {
+        const dir = mkdtempSync(join(tmpdir(), "rust-" + item.name + "-"));
+        const dependencies = await installProvider(dir, runtime, node);
+        mkdirSync(join(dir, "src"));
+        const write = (name, text) => writeFileSync(join(dir, name), text);
+        write("src/main.ts", item.source);
+        write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+        write("package.json", JSON.stringify({ name: "shutdown", private: true, dependencies }));
+        write("Cargo.toml", `[package]
+name = "shutdown"
+version = "0.1.0"
+edition = "2024"
+[[bin]]
+name = "shutdown"
+path = "out/rust/main.rs"
+[dependencies]
+tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
+node-rust = { path = "node_modules/@tsonic/node-rust" }
+`);
+        const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
+        assert.equal(lock.status, 0, lock.stderr);
+        const built = execute(dir, process.execPath, [command, "build"]);
+        assert.equal(built.status, 0, built.stderr);
+        const run = execute(dir, "cargo", ["run", "--offline", "--locked", "--quiet"]);
+        assert.equal(run.status, item.code, item.name + " " + run.stderr);
+        assert.equal(readFileSync(join(dir, "trace"), "utf8"), item.trace, item.name);
+        if (item.error) assert.ok(run.stderr.split("\n").includes(item.error), run.stderr);
+        else assert.equal(run.stderr, "", item.name);
     }
 });

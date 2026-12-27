@@ -22,7 +22,7 @@ export function array(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (!fixed && !program.types.kind(row.type).same(kindList)) return null;
     let values = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.elements.count; i += 1) {
-        const item = code.body.rows.taken.at(code.body.rows.pool.at(row.elements, i));
+        const item = code.body.taken(code.body.at(row.elements, i));
         const value = taken(tree, frame, program, item);
         if (value === null) return null;
         values.append(value);

@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { CallbackInput, invokeCallback } from "./callback.js";
 import { localField } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
@@ -5,7 +6,6 @@ import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import type { TypeId } from "@types/rows/type-rows";
-import { onlyArm } from "../../layout/union.js";
 import { structPath } from "../../layout/class.js";
 import { move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
@@ -38,7 +38,7 @@ function incoming(tree: mut<Tree>, forms: Forms, value: Id<Expression>, form: st
         return inner === null ? null : tree.expressions.add(new Address(inner, false, true));
     }
     if (form === "&" && optionalLoan(tree, type)) {
-        const item = onlyArm(forms.program, side.id);
+        const item = optionalPayload(forms.program, side.id);
         if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.copies(item)) return null;
         const copy = tree.expressions.add(new Adapt(value, "optional-copy"));
         return tree.expressions.add(new Address(copy, false, true));
@@ -142,7 +142,7 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
     if (spelling === "vec" && name === "Vec" || spelling === "array" && name === "" ||
         spelling === "iterator" && !side.input && name === "tsonic_runtime::sequence::Sequence" ||
         spelling === "option" && name === "Option") {
-        const item = spelling === "option" ? onlyArm(forms.program, side.id) : forms.program.types.argument(side.id, 0);
+        const item = spelling === "option" ? optionalPayload(forms.program, side.id) : forms.program.types.argument(side.id, 0);
         if (item === null) return null;
         const type = valueType(tree, forms, item);
         if (type === null) return null;
@@ -168,7 +168,7 @@ class Parts {
 }
 
 function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Side, parts: Parts): Id<Expression> | null {
-    const rows = forms.program.rows.fieldsOf(side.id);
+    const rows = forms.program.fieldsOf(side.id);
     if (rows === null || rows.count === 0) return null;
     if (parts.range) {
         if (side.input || rows.count !== 2 || rowCount(parts.items) !== 1) return null;
@@ -186,9 +186,9 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
         const child = split === null ? entry : sliceUnits(entry, split + 1, unitLength(entry));
         if (name === null || child === null) return null;
         let j: uint32 = 0;
-        while (j < rows.count && forms.program.rows.fields.at(forms.program.rows.pool.at(rows, j)).name !== name) j += 1;
+        while (j < rows.count && forms.program.field(forms.program.at(rows, j)).name !== name) j += 1;
         if (j === rows.count) return null;
-        const id = forms.program.rows.fields.at(forms.program.rows.pool.at(rows, j)).type;
+        const id = forms.program.field(forms.program.at(rows, j)).type;
         const type = valueType(tree, forms, id);
         if (type === null) return null;
         const field = side.input ? tree.expressions.add(new Field(source, localField(j)))
@@ -243,14 +243,14 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     let names = new IdList<Binding>();
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = forms.program.types.input(type, i);
-        const expected = contentType(tree, forms, field.type, field.access, true);
+        const field = forms.program.types.parameterType(type, i);
+        const expected = contentType(tree, forms, field, forms.program.types.parameterAccess(type, i), true);
         if (expected === null) return null;
         const name = tree.bindings.add(new Binding(0, "arg", false, null));
         names.append(name);
         const variable = tree.expressions.add(new Variable(name));
         const conversion = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, i);
-        const part = argument(tree, forms, variable, conversion, new Side(field.type, expected, false, true));
+        const part = argument(tree, forms, variable, conversion, new Side(field, expected, false, true));
         if (part === null) return null;
         args.append(part);
     }

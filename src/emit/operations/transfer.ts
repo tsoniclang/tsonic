@@ -1,4 +1,5 @@
-import { type Place, FieldStep } from "@core/storage/place";
+import { readPassing } from "@types/rows/type-rows";
+import { FieldStep } from "@core/storage/place";
 import { detached } from "../slots/space.js";
 import type { Constant } from "@core/storage/constant";
 import { ConstantRead, readConstant } from "./argument.js";
@@ -6,7 +7,7 @@ import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
-import { type borrow, is, type mut } from "@platform/core";
+import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
@@ -23,9 +24,10 @@ import { Access, place } from "../values/place.js";
 export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Installed | Store | null {
     const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
     const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
-    const path: borrow<Place> = code.body.rows.places.at(id);
+    const path = code.body.place(id);
     if (is<Borrow>(row) && write && absence(program, path.type)) return absentLoan(tree, frame, row);
-    const view = is<Borrow>(row) && row.access.read() && program.types.kind(path.type).same(kindInterface);
+    const loan = is<Borrow>(row) ? row.access : is<Copy>(row) && frame.uses.original(row.result.position) ? readPassing : null;
+    const view = loan !== null && loan.read() && program.types.kind(path.type).same(kindInterface);
     const variable = place(tree, frame, program, code, new Access(id, write, view));
     if (variable === null) return null;
     if (is<Write>(row)) {
@@ -34,18 +36,19 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return store(tree, frame, code, row, new Initialize(variable, value));
     }
     const result = frame.name(is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result);
-    if (is<Borrow>(row)) {
-        if (row.access.read() && program.types.kind(path.type).same(kindUnion)) {
+    if (loan !== null) {
+        const root = path.root;
+        if (is<Id<Slot>>(root) && frame.uses.original(root.position)) return new Assign(result, variable);
+        if (loan.read() && program.types.kind(path.type).same(kindUnion)) {
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
         }
-        if (!pointer(program, path.type, row.access, frame.layout)) return new Assign(result, variable);
+        if (!pointer(program, path.type, loan, frame.layout)) return new Assign(result, variable);
         const reference = tree.reference(result);
-        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), reference)));
+        return new Assign(result, tree.expressions.add(new Address(variable, loan.mutable(), reference)));
     }
     const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
-        if (frame.uses.inferred(row.result.position)) return new Assign(result, tree.expressions.add(new Address(variable, false, true)));
-        const slot: borrow<Slot> = code.body.rows.slots.at(row.result);
+        const slot = code.body.slot(row.result);
         if (!slot.content.owned() || kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) {
             return new Assign(result, variable);
         }
@@ -78,10 +81,10 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
 }
 
 function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Write): Id<Expression> | null {
-    const path: borrow<Place> = code.body.rows.places.at(row.place);
+    const path = code.body.place(row.place);
     const root = path.root;
     const input = row.value;
-    if (is<Id<Slot>>(root) && path.steps.count === 0 && code.body.rows.slots.at(root).content.read() && is<Id<Constant>>(input)) {
+    if (is<Id<Slot>>(root) && path.steps.count === 0 && code.body.slot(root).content.read() && is<Id<Constant>>(input)) {
         return readConstant(tree, frame, program, new ConstantRead(path.type, input, false));
     }
     return taken(tree, frame, program, input);
@@ -96,7 +99,7 @@ function absentLoan(tree: mut<Tree>, frame: Frame, row: Borrow): Assign {
 }
 
 function store(tree: mut<Tree>, frame: Frame, code: Verified, row: Write, write: Initialize): Initialize | Installed | Store {
-    const path: borrow<Place> = code.body.rows.places.at(row.place);
+    const path = code.body.place(row.place);
     const root = path.root;
     if (!is<Id<Slot>>(root)) return new Store(write.place, write.value);
     if (path.steps.count === 0 && frame.pending(code, root)) return new Store(write.place, tree.expressions.add(new Optional(write.value)));
@@ -104,7 +107,7 @@ function store(tree: mut<Tree>, frame: Frame, code: Verified, row: Write, write:
     const name = frame.name(root);
     const binding = tree.bindings.at(name);
     if (binding.guarded !== 0 && path.steps.count === 1 && !frame.layout.bitwise(path.type) && !frame.layout.releasing.has(path.type)) {
-        const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0));
+        const step = code.body.step(code.body.at(path.steps, 0));
         if (is<FieldStep>(step)) return new Installed(name, step.position, write.place, write.value);
     }
     if (binding.manual || (frame.building(root) && path.steps.count === 1)) return write;

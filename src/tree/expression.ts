@@ -208,27 +208,28 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
+export class Completion implements ImplicitlyCopyable {
+    readonly slot: Id<Binding>;
+    readonly close: string | null;
+    constructor(slot: Id<Binding>, close: string | null) {
+        this.slot = slot;
+        this.close = close;
+    }
+}
+
 export class Launch implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly place: string;
     readonly release: uint32;
     readonly background: boolean;
+    readonly completion: Completion | null;
 
-    constructor(value: Id<Expression>, place: string, release: uint32, background: boolean) {
+    constructor(value: Id<Expression>, place: string, release: uint32, background: boolean, completion: Completion | null) {
+        this.completion = completion;
         this.value = value;
         this.place = place;
         this.release = release;
         this.background = background;
-    }
-}
-
-export class Wait implements ImplicitlyCopyable {
-    readonly task: Id<Expression>;
-    readonly boxed: boolean;
-
-    constructor(task: Id<Expression>, boxed: boolean) {
-        this.task = task;
-        this.boxed = boxed;
     }
 }
 
@@ -268,7 +269,7 @@ export class VerifiedAccess implements ImplicitlyCopyable {
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
-export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
@@ -308,13 +309,10 @@ export class NativeResult implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly error: string;
     readonly site: string;
-    readonly waits: boolean;
-
-    constructor(value: Id<Expression>, error: string, site: string, waits: boolean) {
+    constructor(value: Id<Expression>, error: string, site: string) {
         this.value = value;
         this.error = error;
         this.site = site;
-        this.waits = waits;
     }
 }
 
