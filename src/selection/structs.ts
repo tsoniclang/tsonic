@@ -5,7 +5,7 @@ import type { Origin } from "@core/storage/origin";
 import { type borrow, Error, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry, ExportedAlias } from "@program/rows/boundary";
-import type { TypeNames } from "@program/targets/type-names";
+import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";

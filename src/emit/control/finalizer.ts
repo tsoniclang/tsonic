@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import { type Exit, Leave } from "@core/operations/control";
-import type { WaitingId } from "@core/bodies/ways";
+import type { WaitingId } from "@core/bodies/release";
 import { type Edge } from "@core/bodies/edge";
 import type { LoopId, LoopMark, ScopeId } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";

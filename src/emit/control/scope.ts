@@ -1,9 +1,10 @@
 import type { IdList } from "@base/identity/list";
 import { Edge, type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
-import { type ActionId, Lose, type Release, RunEnd, Select } from "@core/bodies/release";
+import { type ActionId, Lose, type Release, RunEnd, Select, Caller, Finalizer, Possible, Replace,
+    type Route, type RouteId, type StartId, Suspend } from "@core/bodies/release";
 import type { SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
-import { Caller, Finalizer, Possible, Raising, Replace, type Route, type RouteId, type StartId, Suspend } from "@core/bodies/ways";
+import { Raising } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import { type borrow, Error, is, type mut, type origins, type uint32 } from "@platform/core";
 import { runtimeFailure } from "../../runtime/catalog.js";

@@ -1,8 +1,7 @@
 import { IdList } from "@base/identity/list";
 import { Edge, type EdgeWay, wayCompleted } from "@core/bodies/edge";
-import type { ActionId, FlagChange, FlagId } from "@core/bodies/release";
+import { type ActionId, type FlagChange, type FlagId, Possible, type StartId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import { Possible, type StartId } from "@core/bodies/ways";
 import type { ScopeId } from "@core/storage/marks";
 import type { OperationId } from "@core/operations/operation";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";

@@ -10,10 +10,11 @@ import type { Outline } from "@program/rows/outline";
 import type { Constant } from "@core/storage/constant";
 import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
 import { ArmStep, type Place, type PlaceId } from "@core/storage/place";
-import { type Action, type ActionId, Always, EndRemaining, Lose, RunEnd, type ScopeExit, Select, type Work } from "@core/bodies/release";
+import { type Action, type ActionId, Always, EndRemaining, Lose, RunEnd, type ScopeExit, Select,
+    type Work, Possible, type Start } from "@core/bodies/release";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Move, Write } from "@core/operations/transfer";
-import { Possible, type Start, Value } from "@core/bodies/ways";
+import { Value } from "@core/bodies/ways";
 import { appendRow, createList, type List } from "@platform/list";
 import type { Retained } from "@program/targets/control/releases";
 import type { Verified } from "@core/bodies/verified";

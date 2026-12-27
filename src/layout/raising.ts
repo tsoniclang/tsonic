@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { neverFails, type Verified } from "@core/bodies/verified";
-import { Handler, Possible, type RouteId, type Start, type Waiting } from "@core/bodies/ways";
+import { Handler, Possible, type RouteId, type Start, type Waiting } from "@core/bodies/release";
 import type { OperationId } from "@core/operations/operation";
 import { is, type mut, type uint32 } from "@platform/core";
 

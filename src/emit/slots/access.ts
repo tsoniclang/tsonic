@@ -1,8 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { Edge, wayClosed, wayCompleted, wayLeft } from "@core/bodies/edge";
 import { type Use, usePut, type Verified } from "@core/bodies/verified";
-import { FirstStore } from "@core/bodies/release";
-import { Next, Possible, Replace, type StartId, Suspend } from "@core/bodies/ways";
+import { FirstStore, Next, Possible, Replace, type StartId, Suspend } from "@core/bodies/release";
 import type { OperationId } from "@core/operations/operation";
 import type { Place } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
