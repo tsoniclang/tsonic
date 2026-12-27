@@ -270,7 +270,7 @@ ordinary and worker versions of retaining and upgrading a shared reference. It d
 The shared release tests exercise long chains in both field orders through
 `test/emit/releases/chains.test.mjs`.
 
-`test/cost/compiler.mjs` measures two builds that accept the current compiler project. Read the same `compilers/backend` input for both through the shared catalog. Use one adapter and the same publication function. Alternate the first build each round in fresh processes. Report the median and range of check time, emission time, whole process time through writing and peak memory. A refusal or failed process fails the measurement.
+`test/cost/compiler.mjs` measures two builds that accept the current compiler project. Read the same `compilers/backend` input for both through the shared catalog. Use one adapter and the same publication function. Alternate the first build each round in fresh processes. Report the median and range of check time, emission time, whole process time through writing and peak memory. For an even sample count average the two middle values before rounding. Check even and odd counts in `test/cost/pairs.test.mjs`. A refusal or failed process fails the measurement.
 
 ### Time against JavaScript written by hand
 
