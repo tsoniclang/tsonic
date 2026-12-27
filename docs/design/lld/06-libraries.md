@@ -48,6 +48,15 @@ the library, and for a reached native link `emit` reads that module.
 Both `check` and `build` obtain the signatures themselves, on demand.
 Neither compiles the generated program.
 
+Before inspection, the reader checks the toolchain once per working
+folder. `toolVersion(folder, name)` in both hosts returns the output of
+`-V` for rustc, rustdoc or cargo, empty on failure. Honor RUSTC for
+rustc. Keep the minimum and version comparison in `libraries/cargo`.
+Reading standard library metadata needs the compiler identity. For a
+crate or native file also require Cargo and Rustdoc. The actual signature
+format remains a separate check on the document. Do not cache failures
+or let a probe for a different folder satisfy the check.
+
 **Trust.** Reading a valid metadata document consumes data. Producing or refreshing Rustdoc JSON can run dependency build scripts and procedural macros with the user’s permissions, even during check. For `import { f } from "pkg"` a cold Rust binding may run `cargo rustdoc` before generating `pkg::f()`. Locked offline resolution and a separate cache do not isolate this execution. Require trusted inputs. Show the risk in command help and the handbook.
 
 - Resolve the package id, dependency rename and target conditions from
