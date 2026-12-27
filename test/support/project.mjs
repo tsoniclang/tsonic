@@ -41,15 +41,19 @@ function stage(folder, name, common) {
 export function providerProject(source, providers) {
     const folder = mkdtempSync(join(tmpdir(),"tsonic providers "));
     mkdirSync(join(folder,"src"));
+    writeFileSync(join(folder,"src/main.ts"),source);
+    installProviders(folder, providers);
+    return folder;
+}
+
+export function installProviders(folder, providers) {
     application(folder);
     const keys = providers.map(([name, common]) => stage(folder, name, common));
     const dependencies = Object.fromEntries(keys.map(key => [key, "*"]));
     writeFileSync(join(folder,"package.json"),JSON.stringify({private:true,dependencies}));
     writeFileSync(join(folder,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    writeFileSync(join(folder,"src/main.ts"),source);
     const project = join(folder,"Example.csproj");
     const reference = keys.map(key =>
         `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`).join("\n");
     writeFileSync(project,readFileSync(project,"utf8").replace("</ItemGroup>",reference + "</ItemGroup>"));
-    return folder;
 }

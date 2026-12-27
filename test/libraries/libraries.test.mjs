@@ -238,3 +238,36 @@ export function main(): void {
 }
 `);
 });
+
+test("the installed driver returns the program streams and a repeatable command", async () => {
+    const {runClient} = await import("./client.mjs");
+    const folder = mkdtempSync(join(tmpdir(), "globals client "));
+    mkdirSync(join(folder, "src"));
+    writeFileSync(join(folder, "src/main.ts"), `import { console } from "js:globals";
+export function main(): void { console.log("client"); }`);
+    const result = await runClient(folder, process.env.TSONIC_GLOBALS_CSHARP ?? join(import.meta.dirname,"../../../globals-csharp"));
+    assert.equal(result.ok, true, result.errors + result.output);
+    assert.equal(result.code, 0);
+    assert.equal(result.output, "client\n");
+    assert.equal(result.errors, "");
+    const [command, ...args] = result.command;
+    assert.equal(execFileSync(command, args, {cwd:folder, timeout:15000, encoding:"utf8"}), result.output);
+});
+
+test("the installed driver separates a failed build from a deliberate nonzero client exit", async () => {
+    const {runClient} = await import("./client.mjs");
+    const provider = process.env.TSONIC_NODE_CSHARP ?? join(import.meta.dirname,"../../../node-csharp");
+    for (const accepted of [true, false]) {
+        const folder = mkdtempSync(join(tmpdir(), "node client "));
+        mkdirSync(join(folder, "src"));
+        writeFileSync(join(folder, "src/main.ts"), `import { setExitCode } from "node:process";
+export function main(): void { setExitCode(${accepted ? "3" : "absentValue"}); }`);
+        const result = await runClient(folder, provider);
+        assert.equal(result.ok, accepted, result.errors + result.output);
+        assert.equal(result.code, accepted ? 3 : "build", result.errors + result.output);
+        if (!accepted) {
+            assert.equal(result.buildCode, 1);
+            assert.match(result.errors + result.output, /main.ts/);
+        }
+    }
+});
