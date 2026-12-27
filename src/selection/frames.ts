@@ -1,3 +1,8 @@
+import { PairIndex } from "@base/identity/pair-index";
+import { IdList } from "@base/identity/list";
+import { Call } from "@core/operations/call";
+import type { OperationId, OperationRow } from "@core/operations/operation";
+import { frameBody } from "@program/targets/control/frames";
 import { Graph } from "@base/order/graph";
 import type { BodyList } from "@program/rows/body-list";
 import { Id } from "@base/identity/id";
@@ -58,34 +63,73 @@ export class AnswerName implements ImplicitlyCopyable {
     }
 }
 
-// A traversal through an erased handle can enter any selected producer of
-// that type. Follow forwarding loops only when their producer can itself run.
-function consumed(program: Program, order: OutputOrder, layout: Layout): Uint32Vector {
-    let wanted = zeros(program.types.count());
-    let forwards = new Graph(program.types.count());
-    for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
-        const body = order.bodies.at(i);
+// Invert the supplied traversal at its creator. One body can also be
+// emitted as a request frame with different grants. No origin search.
+class Rounds {
+    private ordinary: PairIndex;
+    private running: PairIndex;
+    private wanted: Uint32Vector;
+    private readonly count: uint32;
+
+    constructor(program: Program, order: OutputOrder, layout: Layout) {
+        this.ordinary = new PairIndex();
+        this.running = new PairIndex();
+        this.count = program.types.count();
+        this.wanted = zeros(this.count * 2);
+        let forwards = new Graph(this.count * 2);
+        for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
+            this.read(program, layout, order.bodies.at(i), forwards);
+        }
+        forwards.spread(this.wanted);
+    }
+
+    private read(this: mut<Rounds>, program: Program, layout: Layout, body: uint32, forwards: mut<Graph>): void {
         const form = layout.bodies.form(program, body);
         const producer = form.yields && !form.waits;
         const code = layout.bodies.code(program, body);
+        let loops = new IdList<OperationRow>();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            if (!is<Loop>(code.body.row(id).operation) || !layout.frames.walk(body, id, producer)) continue;
-            const request = code.request(id);
+            const op = code.body.row(id).operation;
+            if (is<Loop>(op) && layout.frames.walk(body, id, producer)) loops.append(id);
+            if (!is<Call>(op)) continue;
+            const loop = layout.frames.traversal(body, id, producer);
+            if (loop === null) continue;
+            const maker = frameBody(program, layout.bodies, op);
+            if (maker === null) throw new Error("Missing traversal body");
+            if (producer) this.running.insert(body, loop.position, maker);
+            if (!producer || layout.frames.traversal(body, id, false) !== null) this.ordinary.insert(body, loop.position, maker);
+        }
+        for (let i: uint32 = 0; i < loops.count(); i += 1) {
+            const loop = loops.at(i);
+            const request = code.request(loop);
             if (request === null) throw new Error("Expected a request at a consuming loop");
             const op = code.body.row(request).operation;
             if (!is<Advance>(op) || !is<Produce>(op.item)) throw new Error("Expected a sequence advance");
-            const type = code.body.slot(op.source).type;
-            if (layout.frames.walk(body, id, false)) wanted.replace(type.position, 1);
-            else forwards.connect(layout.result(program, body).position, type.position);
+            const type = code.body.slot(op.source).type.position;
+            if (layout.frames.walk(body, loop, false)) {
+                this.wanted.replace(type, 1);
+                if (this.direct(body, loop, false) === null) this.wanted.replace(this.count + type, 1);
+            } else {
+                const outer = layout.result(program, body).position;
+                forwards.connect(outer, type);
+                if (this.direct(body, loop, true) === null) forwards.connect(outer, this.count + type);
+            }
         }
     }
-    forwards.spread(wanted);
-    return move(wanted);
+
+    direct(body: uint32, loop: OperationId, running: boolean): uint32 | null {
+        if (running) return this.running.lookup(body, loop.position);
+        return this.ordinary.lookup(body, loop.position);
+    }
+
+    consumed(type: TypeId): boolean { return this.wanted.at(type.position) !== 0; }
+    indirect(type: TypeId): boolean { return this.wanted.at(this.count + type.position) !== 0; }
 }
 
 // The frames of the program, with a number for each.
 export class FrameNames {
     readonly answers: List<AnswerName>;
+    readonly rounds: Rounds;
     private rows: List<FrameName>;
     private sources: Uint32Vector;
     // By body: its number, or zero.
@@ -94,7 +138,7 @@ export class FrameNames {
 
     constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>, variants: HostInstances) {
         const bodies: borrow<BodyList> = layout.bodies;
-        const runs = consumed(program, order, layout);
+        this.rounds = new Rounds(program, order, layout);
         this.rows = createList<FrameName>();
         this.positions = zeros(bodies.count);
         this.hosts = zeros(rowCount(program.kernels.hosts));
@@ -114,7 +158,7 @@ export class FrameNames {
                 const name = names.free(module.position, concat(owner, "_frame"));
                 const step = names.free(module.position, concat(owner, "_step"));
                 let row = new FrameName(body, module, name, step, result);
-                if (form.yields && !form.waits && runs.at(result.position) !== 0) {
+                if (form.yields && !form.waits && this.rounds.consumed(result)) {
                     row.run = names.free(module.position, concat(owner, "_run"));
                     row.inputs = names.free(module.position, concat(owner, "_inputs"));
                 }

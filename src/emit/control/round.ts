@@ -1,15 +1,13 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Action } from "@core/bodies/release";
-import { Call } from "@core/operations/call";
 import { Advance, type Loop, Produce, type Yield } from "@core/operations/control";
 import type { LoopId } from "@core/storage/marks";
 import type { OperationId } from "@core/operations/operation";
 import type { SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { frameBody, makerOf } from "@program/targets/control/frames";
 import { raises } from "../../layout/raising.js";
-import { runtimeFailure } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import type { Expression } from "../../tree/expression.js";
@@ -18,7 +16,7 @@ import { operatorEqual, operatorIsNot } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Capturing, Evaluate, Handler, If, jumpContinue, Protect, Raise, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, member, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
 import { Delivery, type Frame, heldAs, Result } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { infallible } from "../releases/handler.js";
@@ -66,10 +64,10 @@ export class Walk {
     readonly id: OperationId;
     readonly source: SlotId;
     readonly value: SlotId;
-    readonly maker: uint32;
+    readonly maker: uint32 | null;
     readonly relay: OperationId | null;
 
-    constructor(id: OperationId, source: SlotId, value: SlotId, maker: uint32, relay: OperationId | null) {
+    constructor(id: OperationId, source: SlotId, value: SlotId, maker: uint32 | null, relay: OperationId | null) {
         this.id = id;
         this.source = source;
         this.value = value;
@@ -78,20 +76,13 @@ export class Walk {
     }
 }
 
-export function walkOf(source: Source, id: OperationId): Walk | null {
+export function walkOf(frame: Frame, source: Source, id: OperationId): Walk | null {
     if (!source.layout.frames.walk(source.body, id, source.running)) return null;
     const request = source.code.request(id);
     if (request === null) throw new Error("Missing traversal request");
     const op = source.code.body.row(request).operation;
     if (!is<Advance>(op) || !is<Produce>(op.item)) throw new Error("Missing synchronous producer");
-    const maker = makerOf(source.code.body, source.fillers, op.source);
-    if (maker === null) return null;
-    const target = source.layout.frames.traversal(source.body, maker, source.running);
-    if (target === null || !target.same(id)) return null;
-    const call = source.code.body.row(maker).operation;
-    if (!is<Call>(call)) throw new Error("Missing traversal maker");
-    const body = frameBody(source.program, source.layout.bodies, call);
-    if (body === null) throw new Error("Missing traversal body");
+    const body = frame.link.names.frames.rounds.direct(source.body, id, source.running);
     const relay = source.running ? source.layout.frames.relay(source.body, id) : null;
     return new Walk(request, op.source, op.item.value, body, relay);
 }
@@ -201,21 +192,30 @@ class Boundary {
     }
 }
 
-// Failure before a stop is a failed Advance. Failure while closing belongs
-// to the checked RunEnd. It can displace a pending error or return.
-function invokeProducer(frame: mut<Frame>, source: Source, walk: Walk, round: Boundary, visit: ExpressionId): void {
+// A relay already has the visitor of the caller. Do not wrap it again.
+function callRun(frame: mut<Frame>, source: Source, walk: Walk, round: Boundary, visit: ExpressionId): ExpressionId {
     const sequence = whole(frame, source, walk.source);
-    const at = method0(frame.link.tree, sequence, "leave");
-    const binding = frame.link.run(walk.maker);
-    const producer = reference(frame.link.tree, binding);
     const loop = frame.loop;
     if (loop === null) throw new Error("A sequence consumer needs its loop");
+    const maker = walk.maker;
+    if (maker === null && walk.relay !== null) {
+        const consume = member(frame.link.tree, sequence, "consume");
+        return invoke3(frame.link.tree, consume, loop, visit, round.stopped);
+    }
+    const binding = maker === null ? frame.link.runtime(runtimeWalk) : frame.link.run(maker);
+    const producer = reference(frame.link.tree, binding);
     let args = new IdList<Expression>();
-    args.append(at);
+    args.append(maker === null ? sequence : method0(frame.link.tree, sequence, "leave"));
     args.append(loop);
     args.append(visit);
     args.append(round.stopped);
-    const call = invoke(frame.link.tree, producer, args);
+    return invoke(frame.link.tree, producer, args);
+}
+
+// Failure before a stop is a failed Advance. Failure while closing belongs
+// to the checked RunEnd. It can displace a pending error or return.
+function invokeProducer(frame: mut<Frame>, source: Source, walk: Walk, round: Boundary, visit: ExpressionId): void {
+    const call = callRun(frame, source, walk, round, visit);
     frame.enter();
     frame.statement(new Evaluate(call, true));
     const body = frame.leave();

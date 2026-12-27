@@ -274,7 +274,7 @@ export class Writer {
         this.depart(block);
     }
     private loop(this: mut<Writer>, id: OperationId, loop: Loop): void {
-        const walk = walkOf(this.source, id);
+        const walk = walkOf(this.frame, this.source, id);
         if (walk !== null) return this.consume(id, loop, walk);
         const outer = this.progress;
         const waits = this.plan.points.within(id).any();

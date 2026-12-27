@@ -236,6 +236,10 @@ export class Link {
 
     run(this: mut<Link>, body: uint32): Id<Binding> {
         const position = this.names.frames.number(body, this.gpu.host) - 1;
+        return this.runAt(position);
+    }
+
+    runAt(this: mut<Link>, position: uint32): Id<Binding> {
         const known = this.runs.at(position);
         if (known !== 0) return new Id<Binding>(known - 1);
         const row: FrameName = this.names.frames.row(position);

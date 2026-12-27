@@ -2,7 +2,7 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { ClosureId } from "@core/storage/key";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -10,11 +10,13 @@ import { runtimeForget, runtimeTakefrom, runtimeFailure, runtimeLoop, runtimeFra
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
+import type { Block } from "../../tree/block.js";
 import { Evaluate, Variable } from "../../tree/statement.js";
 import { Routine } from "../../tree/routine.js";
 import { conventionChange, conventionOwn, conventionRead, MethodType, Outcome, Parameter, SignatureInput, type Type } from "../../tree/type.js";
 import { innerType } from "../control/suspend.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
+import type { Expression } from "../../tree/expression.js";
 import { type ExpressionId, member, reference, take } from "../frame/expression.js";
 import { Frame, heldAs } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -54,14 +56,54 @@ function open(frame: mut<Frame>, source: Source, parameters: mut<IdList<Paramete
 
 // A relay passes through the same typed callback and loop, even if this
 // particular producer would not otherwise need the loop.
-function visitor(link: mut<Link>, source: Source, result: Id<Type>): Id<Type> {
-    const item = valueType(link, innerType(source));
+function visitor(link: mut<Link>, item: Id<Type>, result: Id<Type>): Id<Type> {
     const first = new SignatureInput(conventionChange, link.runtimeType(runtimeLoop));
     let tail = new IdList<Parameter>();
     const name = link.tree.bindings.add(new Binding("item"));
     tail.append(link.tree.parameters.add(new Parameter(conventionOwn, name, item)));
     const params = link.tree.parameters.run(tail);
     return link.plain(new MethodType(first, params, new Outcome(result, null), false));
+}
+
+// The call and the dispatch method share the complete visitor signature.
+export class Consumer {
+    readonly generic: Parameter;
+    readonly loop: ExpressionId;
+    readonly binding: Id<Binding>;
+    readonly visit: ExpressionId;
+    readonly stopped: ExpressionId;
+
+    constructor(link: mut<Link>, parameters: mut<IdList<Parameter>>, item: Id<Type>) {
+        this.loop = loopParameter(link, parameters);
+        const result = link.plain(intrinsicBool);
+        const bound = visitor(link, item, result);
+        const generic = link.tree.bindings.add(new Binding("Visit"));
+        this.generic = new Parameter(conventionRead, generic, bound);
+        const action = link.plain(generic);
+        this.binding = link.tree.bindings.add(new Binding("visit"));
+        parameters.append(link.tree.parameters.add(new Parameter(conventionRead, this.binding, action)));
+        this.visit = reference(link.tree, this.binding);
+        const stop = link.tree.bindings.add(new Binding("stopped"));
+        parameters.append(link.tree.parameters.add(new Parameter(conventionChange, stop, result)));
+        this.stopped = reference(link.tree, stop);
+    }
+
+    arguments(first: ExpressionId): IdList<Expression> {
+        let args = new IdList<Expression>();
+        args.append(first);
+        args.append(this.loop);
+        args.append(this.visit);
+        args.append(this.stopped);
+        return move(args);
+    }
+
+    routine(link: mut<Link>, inputs: IdList<Parameter>, block: Block): Routine {
+        const run = link.tree.parameters.run(inputs);
+        const failure = link.runtimeType(runtimeFailure);
+        let routine = new Routine(run, new Outcome(null, failure), block, false, null);
+        routine.generic = this.generic;
+        return routine;
+    }
 }
 
 // The caller transfers the unopened inputs once. In this form a Yield
@@ -85,24 +127,15 @@ export function traversal(link: mut<Link>, program: Program, layout: Layout, bod
     const forget = runtimeCall(frame.link, runtimeForget, shell);
     frame.statement(new Evaluate(forget, true));
     const plan = new Plan(source);
-    frame.loop = loopParameter(frame.link, parameters);
-    const result = frame.link.plain(intrinsicBool);
-    const bound = visitor(frame.link, source, result);
-    const generic = frame.link.tree.bindings.add(new Binding("Visit"));
-    const action = frame.link.plain(generic);
-    const callback = frame.link.tree.bindings.add(new Binding("visit"));
-    parameters.append(frame.link.tree.parameters.add(new Parameter(conventionRead, callback, action)));
-    frame.visitor = reference(frame.link.tree, callback);
-    frame.reads.append(callback);
-    const stop = frame.link.tree.bindings.add(new Binding("stopped"));
-    parameters.append(frame.link.tree.parameters.add(new Parameter(conventionChange, stop, result)));
-    frame.stop = reference(frame.link.tree, stop);
+    const item = valueType(frame.link, innerType(source));
+    const consumer = new Consumer(frame.link, parameters, item);
+    frame.loop = consumer.loop;
+    frame.visitor = consumer.visit;
+    frame.reads.append(consumer.binding);
+    frame.stop = consumer.stopped;
     writeStatements(frame, source, plan);
     const block = frame.finish();
-    const run = frame.link.tree.parameters.run(parameters);
-    const failure = frame.link.runtimeType(runtimeFailure);
-    let routine = new Routine(run, new Outcome(null, failure), block, false, null);
-    routine.generic = new Parameter(conventionRead, generic, bound);
+    const routine = consumer.routine(frame.link, parameters, block);
     const binding = frame.link.run(body);
     frame.link.item(new FunctionItem(binding, routine));
 }

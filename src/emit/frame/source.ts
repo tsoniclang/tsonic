@@ -19,7 +19,7 @@ import { type Action, RunEnd } from "@core/bodies/release";
 import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Pin } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
-import { type borrow, is, move, type mut, type origins, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList, kindSequence } from "@types/domains/domains";
@@ -76,7 +76,6 @@ export class Source {
     // The number of the body in `BodyList`, and whether the loop of the thread is its first input.
     readonly body: uint32;
     readonly looped: boolean;
-    readonly fillers: origins<Fillers, code>;
     visits: boolean;
     // The consuming entry of a synchronous producer has no resume points.
     running: boolean;
@@ -116,7 +115,7 @@ export class Source {
         this.pins = zeros(count);
         this.nulls = zeros(count);
         this.localRecords = zeros(0);
-        this.fillers = new Fillers(code.body);
+        const fillers = new Fillers(code.body);
         this.visits = false;
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -142,7 +141,7 @@ export class Source {
             const back = returnedTo(operation);
             if (back !== null) this.kept.replace(back.position, 1);
             if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
-            else if (is<Borrow>(operation) && this.fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
+            else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
     }
 

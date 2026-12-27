@@ -1,6 +1,8 @@
 from .block import Address, placeat
 from .fault import Failure
-from .frame import Base, Keep, Step, Stepped, endsequence, makeframe, nextitem, stepends, stepitem
+from .frame import Base, Keep, Step, Stepped, endsequence, makeframe, nextitem, stepends, stepitem, takeitem
+from .loop import Loop
+from .place import Read
 
 
 trait Producer(Movable):
@@ -72,3 +74,68 @@ def nextnative[T: Movable](at: Address) raises Failure -> Optional[Address]:
 def endnative[T: Movable](at: Address) raises Failure:
     var run = placeat[Prefix[T]](at).run
     _ = run(at, True)
+
+
+# A handle that reaches a consuming loop without a unique maker.
+trait Walking(Movable):
+    comptime T: Movable
+
+    def __init__(out self, at: Address):
+        ...
+
+    def next(deinit self, mut loop: Loop) raises Failure -> Optional[Address]:
+        ...
+
+    def release(deinit self, mut loop: Loop) raises Failure:
+        ...
+
+    def consume[Visit: def(mut Loop, var Self.T) -> Bool](
+        deinit self, mut loop: Loop, visit: Visit, mut stopped: Bool,
+    ) raises Failure:
+        ...
+
+
+comptime VisitorContext = Pointer[NoneType, Read]
+
+
+def deliver[T: Movable, F: def(mut Loop, var T) -> Bool](
+    at: VisitorContext, mut loop: Loop, var item: T,
+) -> Bool:
+    # Only walk takes this address. Its immutable input outlives consume.
+    ref visit = at.unsafe_bitcast[F]()[]
+    return visit(loop, item^)
+
+
+def dispatch[S: Walking, origin: ImmOrigin](
+    var source: S, mut loop: Loop, at: Pointer[NoneType, origin],
+    send: def(VisitorContext, mut Loop, var S.T) thin -> Bool, mut stopped: Bool,
+) raises Failure:
+    def visit(mut current: Loop, var item: S.T) {imm at, imm send} -> Bool:
+        return send(at, current, item^)
+
+    source^.consume(loop, visit, stopped)
+
+
+@always_inline
+def walk[S: Walking, F: def(mut Loop, var S.T) -> Bool](
+    var source: S, mut loop: Loop, visit: F, mut stopped: Bool,
+) raises Failure:
+    var at = Pointer(to=visit).unsafe_bitcast[NoneType]()
+    dispatch(source^, loop, at, deliver[S.T, F], stopped)
+
+
+def requests[S: Walking, F: def(mut Loop, var S.T) -> Bool](
+    var source: S, mut loop: Loop, visit: F, mut stopped: Bool,
+) raises Failure:
+    # A native or already started handle has only the request protocol.
+    while True:
+        var result = source^.next(loop)
+        if not result:
+            return
+        var at = result.unsafe_take()
+        source = S(at)
+        var item = takeitem[S.T](at)
+        if not visit(loop, item^):
+            stopped = True
+            source^.release(loop)
+            return

@@ -320,6 +320,46 @@ export async function run(count: int32): Task<int32> {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
 });
 
+test("a passed sequence dispatches once and transfers each owned item through a relay", async () => {
+    const cases = [{
+        name: "selected producer with a delivered owner",
+        source: `class Item {
+    n: int32;
+    ends: Shared<Atomic<int32>>;
+    constructor(n: int32, ends: owned<Shared<Atomic<int32>>>) { this.n = n; this.ends = move(ends); }
+    @drop end(this: mut<Item>): void { this.ends.value.store(this.ends.value.load() + 1); }
+}
+function* first(ends: owned<Shared<Atomic<int32>>>): Sequence<Item> {
+    yield new Item(1, copy(ends));
+    yield new Item(2, move(ends));
+}
+function* second(ends: owned<Shared<Atomic<int32>>>): Sequence<Item> {
+    try { yield new Item(3, move(ends)); } finally { throw new Error("closed"); }
+}
+function* relay(xs: owned<Sequence<Item>>): Sequence<Item> { yield* move(xs); }
+function read(xs: owned<Sequence<Item>>, stop: boolean): int32 {
+    let sum: int32 = 0;
+    try {
+        for (const item of move(xs)) {
+            sum += item.n;
+            if (stop) break;
+        }
+    } catch (e) { if (e.message === "closed") sum += 10; }
+    return sum;
+}
+export function run(other: boolean, stop: boolean): int32 {
+    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const xs = other ? second(copy(ends)) : first(copy(ends));
+    const value = read(relay(move(xs)), stop);
+    return value * 10 + ends.value.load();
+}`,
+        calls: [[false, false, 32], [false, true, 11], [true, false, 131], [true, true, 131]]
+            .map(([other, stop, gives]) => ({ call: "run", with: [other, stop], gives })),
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 4 });
+});
+
 test("a recursive relay keeps the same consumer and closes every entered level", async () => {
     const cases = [{
         name: "recursive yield star",
