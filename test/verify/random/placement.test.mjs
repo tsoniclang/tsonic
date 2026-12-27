@@ -62,6 +62,17 @@ test("only a supplying read of an unchanged destination can give storage at Repl
             "[join:choose choose:yes:no write:copy write:copy copy+ copy+ ]"],
         ['export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }',
             "[add:append append+:build:part build part:borrow borrow ]"],
+        ['function value(b:boolean): string { if (b) throw new Error("end"); return "!"; } ' +
+            'export function f(b:boolean):string { let x="start"; try { x=x+value(b); } catch { return x; } return x; }',
+            "[join:copy copy+ ]"],
+        ['function width(s:string): boolean { return s === ""; } ' +
+            'export function f():string { let x="start"; x=x+(width(x) ? "!" : ""); return x; }',
+            "[join:copy copy+ ]"],
+        ['async function tail(): Task<string> { return "!"; } ' +
+            'export async function f():Task<string> { let x="start"; x = x + await tail(); return x; }',
+            "[join:copy copy+ ]"],
+        ['export function f(v:string):string|null { let x:string|null = v; if (x !== null) x = x + "!"; return x; }',
+            "[widen:join join:copy copy+ ]"],
         ['function tail(): string { return "!"; } export function f(v:string):string { let x=v; x=x+tail(); return x; }',
             "[join:copy copy+ ]"],
         ['function change(p:mut<string>): string { p=""; return "!"; } export function f(v:string):string { let x=v; x=x+change(x); return x; }',

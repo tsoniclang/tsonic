@@ -133,6 +133,19 @@ test("published layouts cover signature-only types, deliveries and nested ends",
     }
     checkProgram(`function one<T>(): int32 { return 1; }
         export function run(): int32 { return one<{ a:int32, b:string }>(); }`, api.demandEvidence);
+    checkProgram(`class View {
+            a: mut<int32, a>;
+            b: mut<int32, b>;
+            constructor(a: mut<int32>, b: mut<int32>) { this.a = a; this.b = b; }
+        }
+        class Source {
+            x: int32;
+            y: int32;
+            constructor() { this.x = 0; this.y = 1; }
+            view(this: mut<Source>): origins<View, this> { return new View(this.x, this.y); }
+        }
+        function change(v: mut<View>): void { v.a = 2; v.b = 3; }
+        export function run(s: mut<Source>): void { let v = s.view(); change(v); }`, api.demandEvidence);
     checkProgram(`class Token {}
         class Tag<T> {}
         interface Cell<T> { get(): T; }
