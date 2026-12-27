@@ -8,6 +8,20 @@ fn time<T>(repeat: usize, run: &mut impl FnMut() -> T) -> u128 {
     before.elapsed().as_nanos()
 }
 
+#[cfg(feature = "allocations")]
+pub fn pair<T: PartialEq + Debug>(name: &str, _: usize, mut hand: impl FnMut() -> T, mut generated: impl FnMut() -> T) {
+    use crate::heap::ALLOCATIONS;
+    use std::sync::atomic::Ordering::Relaxed;
+    assert_eq!(hand(), generated(), "{name} produced different answers");
+    let start = ALLOCATIONS.load(Relaxed);
+    drop(black_box(hand()));
+    let middle = ALLOCATIONS.load(Relaxed);
+    drop(black_box(generated()));
+    let end = ALLOCATIONS.load(Relaxed);
+    println!("{name} {} {}", middle - start, end - middle);
+}
+
+#[cfg(not(feature = "allocations"))]
 pub fn pair<T: PartialEq + Debug>(name: &str, repeat: usize, mut hand: impl FnMut() -> T, mut generated: impl FnMut() -> T) {
     assert_eq!(hand(), generated(), "{name} produced different answers");
     let mut native = u128::MAX;

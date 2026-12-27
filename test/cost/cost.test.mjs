@@ -111,8 +111,8 @@ function line(group, entry) {
         }`);
         return `    measure::pair("${name}", 1, ${hand}, ${actual});`;
     }
-    const wrap = (call, check) => (waits ? "measure::ready(" + call + ")" : call) + (check ? ".unwrap()" : "");
-    const hand = wrap("hand::" + functionName + "(" + args + ")", checked.has(name));
+    const hand = waits ? "measure::delivered(hand::start_" + functionName + "(" + args + "))"
+        : "hand::" + functionName + "(" + args + ")" + (checked.has(name) ? ".unwrap()" : "");
     const invoked = "generated::" + symbol + "(" + args + ")" + (fails ? ".unwrap()" : "");
     const generated = waits ? "measure::delivered(" + invoked + ")" : invoked;
     return '    measure::pair("' + name + '", ' + (repeats[name] ?? 1) + ", || " + hand + ", || " + generated + ");";
@@ -130,6 +130,8 @@ name = "cost"
 version = "0.0.0"
 edition = "2024"
 publish = false
+[features]
+allocations = []
 [lib]
 name = "generated"
 path = "lib.rs"
@@ -145,6 +147,8 @@ lto = "off"
     writeFileSync(join(dir, "main.rs"), `#![allow(dead_code, unused_variables)]
 #[path = ${JSON.stringify(file(group + "/hand.rs"))}] mod hand;
 #[path = ${JSON.stringify(file("measure.rs"))}] mod measure;
+#[cfg(feature = "allocations")]
+#[path = ${JSON.stringify(file("../support/heap.rs"))}] mod heap;
 use std::hint::black_box;
 use tsonic_runtime::Text;
 fn main() {
@@ -163,6 +167,26 @@ ${project.manifest.exports.filter(e => turns[e.name] === undefined).map(entry =>
 }
 
 for (const group of Object.keys(pairs)) {
+    test("Rust allocation pairs " + group, context => {
+        const selected = Object.keys(pairs[group]);
+        const folder = client(group, compile(group, selected));
+        const run = execute(folder, "cargo", ["run", "--release", "--offline", "--quiet", "--features", "allocations"]);
+        assert.equal(run.status, 0, run.stderr);
+        assert.equal(run.stderr, "");
+        const rows = run.stdout.trim().split("\n").map(row => row.split(" "));
+        assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
+        const defects = [];
+        for (const [name, hand, emitted] of rows) {
+            const extra = Number(emitted) - Number(hand);
+            const allowed = ["passed", "stored", "throwing", "middle"].includes(name) ? 1 : 0;
+            context.diagnostic(name + " allocations " + hand + " by hand, " + emitted + " generated");
+            if (!Number.isSafeInteger(extra) || (turns[name] === undefined && extra > allowed)) {
+                defects.push(name + " extra allocations " + extra);
+            }
+        }
+        assert.deepEqual(defects, []);
+    });
+
     test("Rust cost pairs " + group, context => {
         const selected = Object.keys(pairs[group]);
         const project = compile(group, selected);

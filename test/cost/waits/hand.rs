@@ -17,10 +17,16 @@ async fn third(value: i32) -> i32 { second(value).await + 1 }
 async fn fourth(value: i32) -> i32 { third(value).await + 1 }
 async fn fifth(value: i32) -> i32 { fourth(value).await + 1 }
 
-pub async fn nested(count: i32) -> i32 {
+// A public task starts on the installed loop before it is returned.
+pub fn start_nested(count: i32) -> tsonic_runtime::task::Task<i32> {
+    tsonic_runtime::start::require("nested").unwrap();
+    tsonic_runtime::task::begin(nested(count), |_| Ok(()), "nested").unwrap()
+}
+
+pub async fn nested(count: i32) -> tsonic_runtime::task::Delivery<i32> {
     let mut sum = 0;
     for i in 0..count { sum = sum % 1000 + fifth(i).await; }
-    sum
+    tsonic_runtime::task::Delivery::Delivered(sum)
 }
 
 pub fn returned(count: i32) -> i64 {
