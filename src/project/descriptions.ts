@@ -499,9 +499,10 @@ export function placeItems(input: ProjectInput, catalog: Catalog, syntax: mut<Sy
             const issue = follow(syntax, file, row, start, aliases);
             if (issue !== null) return move(issue);
         } else {
-            if (catalog.find(row.key) === null) return invalid(row, null, "module");
+            const module = catalog.find(row.key);
+            if (module === null) return invalid(row, null, "module");
+            if (!catalog.matches(module, row.content)) return invalid(row, null, "text");
             if (file !== null) {
-                if (syntax.file(file).parsed.unit().text().content() !== row.content) return invalid(row, null, "text");
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const node = named(syntax, file, rowAt(row.items, slot).name);
                     // What cannot be read has a finding already.

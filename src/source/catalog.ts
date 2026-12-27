@@ -64,6 +64,8 @@ export class Catalog {
         return position === null ? null : new Id<ModuleKey>(position);
     }
 
+    matches(id: ModuleId, text: string): boolean { return this.texts.at(id).content() === text; }
+
     offsets(id: ModuleId): Units { return new Units(this.texts.at(id).content()); }
 
     // A file for all targets that is not in force is no module of the program.

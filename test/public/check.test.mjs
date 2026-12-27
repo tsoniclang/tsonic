@@ -178,3 +178,24 @@ test("JavaScript cannot pass invalid counts, positions or truth values through a
         }), ["IN10", "values", "g"]);
     }
 });
+
+test("nameItems always checks text and only resolves names in files reached for parsing", () => {
+    const row = (used, text, name) => {
+        const root = (used ? 'import {g} from "./misc"; ' : "") + "export function run():void {}";
+        const file = "export declare function g():void;";
+        return described(root, p => {
+            api.addModule(p, "app", "misc.ts", Buffer.from(file));
+            api.nameItems(p, "app", "misc.ts", file + text);
+            api.nameItem(p, name, "g");
+            api.stateThread(p, "g", "any", 0);
+            api.stateRequires(p, "g", "whole", 0, "nothing", null);
+        });
+    };
+    for (const used of [false, true]) {
+        const { code, field, module } = row(used, " ", "g").issue;
+        assert.deepEqual([code, field, module], ["IN10", "text", "misc.ts"]);
+        assert.ok(row(used, "", "g").program);
+    }
+    assert.ok(row(false, "", "h").program);
+    assert.equal(row(true, "", "h").issue.field, "name");
+});
