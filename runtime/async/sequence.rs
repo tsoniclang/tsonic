@@ -111,15 +111,17 @@ impl<T> Items<T> {
     }
 
     #[inline]
-    pub async fn give(&self, value: T, end: fn(T) -> Result<(), Failure>) -> Delivery<()> {
-        self.ready().set(Some(value));
-        let mut first = true;
-        poll_fn(|cx| {
+    pub fn give(&self, value: T, end: fn(T) -> Result<(), Failure>) -> impl Future<Output = Delivery<()>> + '_ {
+        let mut initial = Some(value);
+        poll_fn(move |cx| {
+            let item = initial.take();
+            let first = item.is_some();
+            if first { self.ready().set(item); }
             if closing(cx) {
                 return Poll::Ready(Closed(self.ready().take().map_or(Ok(()), end)));
             }
-            if std::mem::take(&mut first) { Poll::Pending } else { Poll::Ready(Delivered(())) }
-        }).await
+            if first { Poll::Pending } else { Poll::Ready(Delivered(())) }
+        })
     }
 }
 
@@ -310,6 +312,7 @@ pub unsafe fn async_sequence<T, F: Future<Output = Delivery<()>>>(
 ) -> AsyncSequence<T> { AsyncSequence(make(build)) }
 
 impl<T> Sequence<T> {
+    #[inline(always)]
     pub fn next(mut self) -> Advance<Self, T> {
         let Poll::Ready(result) = self.0.request(&mut Context::from_waker(Waker::noop()), Self) else {
             panic!("synchronous producer waited without yielding");
@@ -433,6 +436,38 @@ mod tests {
             } else { stream };
             rest.close().unwrap();
             assert_eq!(seen.get(), if started { 11 } else { 10 });
+        }
+    }
+
+    #[test]
+    fn close_on_first_poll_ends_only_the_offered_item() {
+        let cell = Cell::new(None);
+        let items = Items(NonNull::from(&cell));
+        let offer = std::pin::pin!(items.give(4, |item| {
+            assert_eq!(item, 4);
+            Err(crate::fault::bounds("first"))
+        }));
+        assert_eq!(cell.get(), None);
+        let Poll::Ready(Closed(Err(e))) = offer.poll(&mut close_context()) else { panic!() };
+        assert_eq!(e.place(), "first");
+        assert_eq!(cell.get(), None);
+    }
+
+    #[test]
+    fn claimed_offer_resumes_or_closes_without_another_end() {
+        for close in [false, true] {
+            let cell = Cell::new(None);
+            let items = Items(NonNull::from(&cell));
+            let mut offer = std::pin::pin!(items.give(8, |_| panic!("already claimed")));
+            let mut normal = Context::from_waker(Waker::noop());
+            assert!(offer.as_mut().poll(&mut normal).is_pending());
+            assert_eq!(cell.take(), Some(8));
+            if close {
+                assert!(matches!(offer.poll(&mut close_context()), Poll::Ready(Closed(Ok(())))));
+            } else {
+                assert!(matches!(offer.poll(&mut normal), Poll::Ready(Delivered(()))));
+            }
+            assert_eq!(cell.get(), None);
         }
     }
 
