@@ -296,9 +296,11 @@ all views. A new list beginning with its sole spread reserves the exact
 final size including extra. Fill the appended range once in order.
 Move the resulting descriptor into the held input. Follow Install once,
 including its tag and any failure suffix. Keep all other projected work.
-For `s=s+"!"` use `h.Set(Text.Extend(ref s,[Text.Part.Of(h.Take())]));`
+For `s=s+"!"` use `h.Set(Text.Extend(ref s,h.Take()));`
 before installing h. For a list use `xs.AppendOwned(0,h.Take()); h.Set(xs.Take());`.
 Both leave the old descriptor empty for the existing release and Install.
+The held suffix is already text. Copy its units once and end its claim.
+An empty suffix can still own storage and must release that claim.
 Charge linear native units and elements only for the permitted chain,
 including the initial size and a private copy on renewed sharing.
 
@@ -307,8 +309,9 @@ including any sign and write directly to the final span with invariant
 TryFormat. Mixed joins carry integer bits and sign until that write.
 For one integer among text inputs compute the decimal width and
 total length once. Write the digits between the text ranges in the chosen
-buffer, consuming each claim in input order. Other single parts use
-Text.Single. General joins retain the ordered part list.
+buffer, consuming each claim in input order. A single text transfers
+directly. Use Text.Single for one formatted value. General joins retain
+the ordered part list.
 
 The one-unit search uses a span within the CLR length range. Compare
 valid UTF-16 by scalar order at the first differing unit, placing a
@@ -383,6 +386,14 @@ supplied forwarding path. Keep all checks, conversions and physical ends.
 Without that answer `read(copy(x))` uses `Read(in tmp)`. A Borrow takes
 a reference. For `const n=x.n; edit(x); use(n)` emit
 `var n=x.n; Edit(ref x); Use(n);`.
+
+An owning call still consumes its copy. In the emitted CLR code alone,
+`read(copy(items[i]))` can reduce to `items.Element(i).Data` when the
+entire direct callee reads that Shared payload, forwards the plain value
+and ends the copied handle once. Require adjacent copy and take, a live
+list element, no owned payload parts, effects, other uses or hooks.
+Keep the bounds check and the original evaluation point. This removes
+an unobservable retain and release pair. It grants no new loan.
 
 ## 11. Constants
 

@@ -180,6 +180,10 @@ with storage needs by type, place, remaining set or action, including
 undelivered results. Protect each returned [first,after) and its exits.
 Use its cases by complete answer even for empty work. Index native
 labels by body, start and bound context. Emit Possible routes only.
+Keep each transfer when the region has no local action. It needs no CLR
+selector or finally. A failed operation uses the enclosing CLR handler
+directly when its failed edge emits no local statements. Otherwise put
+the edge's work in its guard in the supplied order.
 Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck and NoSuchOutcome
 exclude execution. A missing start or uncovered arrival is a compiler defect.
 
