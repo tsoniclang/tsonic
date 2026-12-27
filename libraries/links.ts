@@ -112,10 +112,8 @@ export class Item {
     operation(this: mut<Item>, fails: boolean): void {
         this.whole("fails", fails ? "yes" : "no");
         this.whole("reenters", "yes");
-        if (!this.link.unsafe) {
-            this.whole("thread", "any");
-            this.whole("requires", "nothing");
-        }
+        this.whole("thread", this.link.unsafe ? "program" : "any");
+        if (!this.link.unsafe) { this.whole("requires", "nothing"); }
     }
 }
 

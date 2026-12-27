@@ -228,7 +228,7 @@ test("a feature change invalidates the crate answer for check and build", async 
     }
 });
 
-test("a safety acknowledgement cannot grant thread access to an unsafe crate operation", async () => {
+test("an acknowledged unsafe call remains on the program thread", async () => {
     for (const cmd of await commandsForInputs()) {
         const { root, write } = inspectionProject("thread");
         const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
@@ -239,11 +239,20 @@ test("a safety acknowledgement cannot grant thread access to an unsafe crate ope
                 '"; export function main(): void { unsafe(() => restricted()); }');
         }
         call("calc");
-        const problem = commandResult(cmd, root, "build", 1);
-        assert.match(problem, /LINK10/);
-        assert.match(problem, /thread/);
-        assert.match(problem, /Call on the main thread/);
-        assert.equal(existsSync(join(root, "out")), false);
+        commandResult(cmd, root, "build", 0);
+        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /unsafe fn external_/);
+        write("src/main.ts", 'import { restricted } from "calc"; export function main(): void { restricted(); }');
+        assert.match(commandResult(cmd, root, "check", 1), /Call on the main thread/);
+        function transfer(body) {
+            write("src/main.ts", 'import { twice, restricted } from "calc";' +
+                'class Work { @drop end(this: mut<Work>): void { ' + body + ' } }' +
+                'function send<T extends Sendable>(job: owned<T>): T { return move(job); }' +
+                'export function main(): void { const job = send<Work>(new Work()); }');
+        }
+        transfer("twice(2);");
+        commandResult(cmd, root, "check", 0);
+        transfer("unsafe(() => restricted());");
+        assert.match(commandResult(cmd, root, "check", 1), /SEND01/);
 
         call("./local");
         write("src/local.ts", "export declare function restricted(): void;");
