@@ -23,6 +23,14 @@ test("a numeric peer fixes the literal on either side and a shift checks the wid
     assert.equal(check("int8", "int8(1) + int16(2)"), "BODY03");
 });
 
+test("a decisive right operand cannot give a shift width through a fault on the left", () => {
+    const width = test => routine(`const k: uint32 = (${test}) ? 32 : 33; return x << k;`, "int32", "x: int32");
+    assert.equal(width("1 / 0 === 0 || true"), "Int32");
+    assert.equal(width("1 / 0 === 0 && false"), "Int32");
+    assert.equal(width("true || 1 / 0 === 0"), "NUM04");
+    assert.equal(width("false && 1 / 0 === 0"), "NUM04");
+});
+
 test("known tests retain comparison, negation, conditional choice and string meaning", () => {
     assert.equal(check("boolean", "1 < 2"), "true");
     assert.equal(check("boolean", "!false"), "true");
