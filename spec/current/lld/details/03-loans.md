@@ -406,7 +406,7 @@ A call uses every slot that it takes over. `Evidence` gives the promises of the 
 
 - for the storage of an input that is a loan, the result gets the entries of this loan,
 - for a position of an owned input, it gets the fact of this position,
-- for a position behind an input that is a loan, it gets the entries of the cell there, with this cell and the set of the loan added.
+- for a position behind an input that is a loan, it gets the entries of the cell there and the set of the input loan. Keep the cell itself when it supplies a required right, including exclusive access. A read of independent backing keeps its dependencies and can outlive the cell that held the read loan.
 
 The position of a result that is a loan itself is 0. An origin that is not certain in an open type gives nothing (section 5, open types).
 
