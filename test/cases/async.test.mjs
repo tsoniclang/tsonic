@@ -338,3 +338,46 @@ test("async work and both sequence protocols retain their own finalizers at the 
         events(3);
     `);
 });
+
+test("a pending task is lost at the replacing return, including under another finalizer", () => {
+    for (const body of ["return save();", "try {} finally { return save(); }"]) {
+        const { stderr } = build(plain + `export function run(): Task<int32> {
+            try { return save(); } finally {
+                ${body}
+            }
+        }`, { reject: /JS_ASYNC01/ });
+        assert.match(stderr, /main.ts:4:\d+ JS_ASYNC01/);
+    }
+    const kept = build(plain + `export function run(): Task<int32> {
+        try { return save(); } finally { try { throw new Error("local"); } catch (e) {} }
+    }`);
+    exercise(kept, "assert.equal(await api.run(), 3);");
+    const lost = build(plain + `export function run(): Task<int32> {
+        try { return save(); } finally { throw new Error("escape"); }
+    }`);
+    exercise(lost, 'assert.throws(() => api.run(), { message: "escape" });');
+});
+
+test("a nested provider promise is refused at the call without a later await", () => {
+    for (const [type, body] of [["void", "outer();"], ["Task<Task<int32>>", "return outer();"]]) {
+        const { stderr } = foreign(`import { outer } from "./foreign.js";
+            export function run(): ${type} {
+                ${body}
+            }`, ["run"], [{ declaration: "outer(): Task<Task<int32>>", rules: { fails: true } }],
+            { native: "export function outer() { return Promise.resolve(Promise.resolve(3)); }", reject: /JS_ASYNC02/ });
+        assert.match(stderr, /main.ts:3:\d+ JS_ASYNC02/);
+    }
+});
+
+test("only an async return reaching the caller can unwrap its result", () => {
+    for (const body of ['throw new Error("stop");', 'try { return save(); } finally { throw new Error("stop"); }']) {
+        const output = build(plain + `export async function run(): Task<Task<int32>> { ${body} }`);
+        exercise(output, 'await assert.rejects(api.run(), { message: "stop" });');
+    }
+    const { stderr } = build(plain + `export async function run(): Task<Task<int32>> {
+        try {
+            return save();
+        } finally {}
+    }`, { reject: /JS_ASYNC02/ });
+    assert.match(stderr, /main.ts:4:\d+ JS_ASYNC02/);
+});

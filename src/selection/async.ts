@@ -2,13 +2,13 @@ import { Id } from "@base/identity/id";
 import { Graph } from "@base/order/graph";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Fillers, wholeSlot } from "@core/bodies/fillers";
-import { Call } from "@core/operations/call";
+import { Call, externalOfTarget } from "@core/operations/call";
 import { Move, Write } from "@core/operations/transfer";
 import { Edge } from "@core/bodies/edge";
-import { Always, EndRemaining, Lose, Possible, Replace, RunEnd, Shorten, Start, Whole } from "@core/bodies/release";
+import { Always, ByFlag, Caller, EndRemaining, Lose, Possible, Replace, ResumeWaiting, RunEnd, Shorten, Start, type WaitingId, Whole } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import { ClosingBody, Raising, Value } from "@core/bodies/ways";
-import { Await, Yield } from "@core/operations/control";
+import { ClosingBody, Raising, Returning, Value } from "@core/bodies/ways";
+import { Await, Leave, ReturnExit, Yield } from "@core/operations/control";
 import { Cleanup, type Field } from "@core/storage/layout";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { type borrow, is, move, type uint32 } from "@platform/core";
@@ -103,6 +103,18 @@ function creation(program: Program, code: Verified, slot: SlotId): SourceSite | 
     return null;
 }
 
+// A returning Leave keeps its own result occupied until delivery or displacement.
+// Another return in the same finalizer can have a different guarded slot.
+function pending(code: Verified, first: WaitingId | null, slot: SlotId): boolean {
+    for (let id = first; id !== null; id = code.waiting(id).parent) {
+        const reason = code.waiting(id).reason;
+        if (!is<Returning>(reason)) continue;
+        const result = reason.result;
+        if (is<Value>(result) && result.mode.owned() && result.slot.same(slot)) return true;
+    }
+    return false;
+}
+
 function ordinaryLoss(program: Program, code: Verified, fields: Uint32Vector): Refusal | null {
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const id = new Id<Start>(i);
@@ -120,9 +132,9 @@ function ordinaryLoss(program: Program, code: Verified, fields: Uint32Vector): R
             let slot: SlotId | null = null;
             if (is<RunEnd>(work)) {
                 const release = code.release(work.step);
-                if (is<Always>(release.when)) {
+                slot = wholeSlot(code.body, release.place);
+                if (is<Always>(release.when) || (is<ByFlag>(release.when) && slot !== null && pending(code, start.waiting, slot))) {
                     type = release.type;
-                    slot = wholeSlot(code.body, release.place);
                 }
             } else if (is<EndRemaining>(work)) {
                 const parts = code.remaining(work.parts);
@@ -154,21 +166,50 @@ function ordinaryLoss(program: Program, code: Verified, fields: Uint32Vector): R
     return null;
 }
 
+// A saved return can be displaced on every path. Only a real start
+// reaching Caller, possibly through ResumeWaiting, delivers the value.
+function delivered(code: Verified): Uint32Vector {
+    let results = zeros(code.body.slotCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const answer = code.answer(new Id<Start>(i));
+        if (!is<Possible>(answer)) continue;
+        let route = answer.route;
+        for (;;) {
+            const to = code.route(route).to;
+            if (is<ResumeWaiting>(to)) {
+                route = code.waiting(to.waiting).resume;
+                continue;
+            }
+            if (is<Caller>(to) && is<Value>(to.result)) results.replace(to.result.slot.position, 1);
+            break;
+        }
+    }
+    return move(results);
+}
+
 function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Vector): Refusal | null {
     const code: borrow<Verified> = layout.bodies.code(program, body);
     const form = layout.bodies.form(program, body);
     const result = code.body.result;
-    const bad = form.waits && !form.yields && result !== null && thenable(program, result.type);
+    const returns = form.waits && !form.yields && result !== null && thenable(program, result.type) ? delivered(code) : null;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id);
         const operation = row.operation;
         let type: TypeId | null = null;
-        if (is<Await>(operation) && operation.result !== null) type = code.body.slot(operation.result).type;
+        if (returns !== null && is<Leave>(operation) && is<ReturnExit>(operation.exit)) {
+            const slot = operation.exit.value;
+            if (slot !== null && returns.at(slot.position) !== 0) type = code.body.slot(slot).type;
+        }
+        if (is<Call>(operation) && operation.result !== null && externalOfTarget(operation.target) !== null && code.completes(id)) {
+            const given = code.body.slot(operation.result).type;
+            if (program.types.kind(given).same(kindTask)) type = program.types.argument(given, 0);
+        }
+        if (is<Await>(operation) && operation.result !== null && code.completes(id)) type = code.body.slot(operation.result).type;
         if (form.waits && is<Yield>(operation)) {
             const value = operation.value;
             if (is<Id<Slot>>(value)) type = code.body.slot(value).type;
         }
-        if (bad || (type !== null && thenable(program, type))) {
+        if (type !== null && thenable(program, type)) {
             return new Refusal(codeThen, "Promise resolution would unwrap this value. Put it in a record before returning or yielding it.", siteOf(program, row.origin));
         }
     }
