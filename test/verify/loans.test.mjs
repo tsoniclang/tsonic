@@ -219,6 +219,15 @@ test("a finish method owns its receiver and does not replace it either", () => {
     assert.deepEqual(group(body([lend(2, [0, 0], "mut"), call(21, [2])]), hands(22)), []);
 });
 
+test("a closure must take its capture from a slot filled by an operation", () => {
+    const body = source => ({
+        slots: [input(int), temporary(int), temporary(arrow)],
+        operations: [copy(1, 0), { kind: "close", to: 2, closure: 0, captures: [[source, 0]] }],
+    });
+    assert.deepEqual(check(body(1)), []);
+    assert.throws(() => check(body(0)), /The slot given away has no operation that filled it/);
+});
+
 test("a hook does not replace its receiver through a closure", () => {
     // @drop end(this) { const k = () => { ... }; k(); }
     const close = (closure, called) => ({ slots: [input(plain, "mut"), loan(plain, "mut"), temporary(numbers), loan(numbers, "read")],
