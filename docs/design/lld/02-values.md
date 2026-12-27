@@ -568,9 +568,9 @@ zero and signed-minimum rules for every unproven divisor.
 For list construction and growth, fill only the added range. The exact
 `PlainItems<T>` policy permits Span.Fill in windows of at most Int32.MaxValue
 elements. Other policies copy each seed in order, even if release is empty.
-Shrinking uses the existing reverse release order.
-A lent constant can outlive a call. Reserve a permanent native cell for
-each such selected identity before printing. Read the checked constant
+Shrink in reverse order. Export managed lists by reading each live Element(i).Value once.
+Test a repeated object across import, export and release. Reserve a permanent
+cell for each selected lent constant before printing. Read the checked constant
 arm, including filled arrays. Do not match by text or representation.
 
 ### Unknown storage
