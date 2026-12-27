@@ -1,4 +1,4 @@
-import { Breaking, Continuing, type Destination, Finalizer, Returning, type WaitingId } from "@core/bodies/ways";
+import { Breaking, Caller, Continuing, type Destination, Finalizer, Returning, type WaitingId } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import type { Routine } from "../../tree/routine.js";
@@ -16,7 +16,7 @@ export function depart(code: Verified, to: Destination, leaving: boolean, routin
         const passage = binding(code, to.waiting);
         if (leaving) routine.statements.add(passage);
         else routine.statements.add(new BindWaiting(passage));
-    } else if (leaving) jump(to, routine);
+    } else if (leaving || is<Caller>(to)) jump(to, routine);
 }
 
 export function resume(code: Verified, guard: OperationId, routine: mut<Routine>): void {

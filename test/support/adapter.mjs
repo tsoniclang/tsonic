@@ -15,7 +15,7 @@ export async function engine() {
     const manifest = process.env.TSONIC_CSHARP_API ?? execFileSync(process.execPath,
         [command, "build", "--cases"], { timeout: 420000, encoding: "utf8" }).trim().split("\n").at(-1);
     const api = Object.create(null);
-    for (const row of JSON.parse(readFileSync(manifest, "utf8")).exports) {
+    for (const row of JSON.parse(readFileSync(manifest, "utf8")).entries) {
         if (row.result !== "Direct" || row.parameters.some(kind => kind !== "Direct"))
             throw Error("Unexpected compiler convention " + row.name);
         const unit = await import(join(dirname(manifest), row.module));

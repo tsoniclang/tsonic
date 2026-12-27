@@ -9,7 +9,7 @@ import type { Routine } from "../../tree/routine.js";
 import { Cleanup, End, SelectCase, When } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { binding, depart } from "../control/finalizer.js";
-import { boundary, selectCases } from "../control/scope.js";
+import { selectCases } from "../control/scope.js";
 import { on } from "./flags.js";
 import { release } from "./release.js";
 
@@ -76,7 +76,6 @@ export function handler(frame: Frame, scope: ScopeId, region: Region, routine: m
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const item = rowAt(region.cases, i);
         const start = item.starts.at(0);
-        if (!boundary(frame.plan, start, scope)) continue;
         const exits = frame.plan.code.exits(start);
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = frame.plan.code.exit(frame.plan.code.at(exits, j));

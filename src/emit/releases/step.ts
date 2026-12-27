@@ -63,12 +63,6 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
-    if (wide(steps.shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
-        let end = new ReleaseValue(location(place), null, true);
-        end.collect = routine.collecting && releasing.throws(type);
-        routine.statements.add(move(end));
-        return;
-    }
     const cleanup = program.cleanup(type);
     const free = storage(steps.shapes, type);
     if (is<Cleanup>(cleanup)) {
@@ -78,6 +72,14 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.statements.add(move(invoke));
         }
+    }
+    if (wide(steps.shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
+        let end = new ReleaseValue(location(place), null, true);
+        end.collect = routine.collecting && releasing.throws(type);
+        routine.statements.add(move(end));
+        return;
+    }
+    if (is<Cleanup>(cleanup)) {
         for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
             const part = program.part(program.at(cleanup.parts, i));
             if (is<FieldPart>(part)) {

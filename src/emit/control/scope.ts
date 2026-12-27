@@ -1,7 +1,6 @@
 import { rowAt, rowCount } from "@platform/list";
 import type { StartId } from "@core/bodies/ways";
 import type { Region } from "@program/targets/control/regions";
-import type { ScopeId } from "@core/storage/marks";
 import type { Routine } from "../../tree/routine.js";
 import { SelectCase } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
@@ -26,12 +25,4 @@ export function selectCases(plan: Plan, start: StartId, routine: mut<Routine>): 
         if (region === null) continue;
         routine.statements.add(new SelectCase(exit.scope.position, number(region, start), false));
     }
-}
-
-export function boundary(plan: Plan, start: StartId, scope: ScopeId): boolean {
-    const exits = plan.code.exits(start);
-    for (let i: uint32 = 0; i < exits.count; i += 1) {
-        if (plan.code.exit(plan.code.at(exits, i)).scope.same(scope)) return true;
-    }
-    return false;
 }
