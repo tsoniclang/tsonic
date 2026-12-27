@@ -6,7 +6,7 @@ import { Begin, Complete, Widen } from "../../core/operations/build.js";
 import { type BodyForm, terminalForm } from "../../core/bodies/function.js";
 import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
-import { Action, type ActionId, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
+import { Action, type ActionId, Always, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
     Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start, Shorten,
     type StartId, type Waiting } from "../../core/bodies/release.js";
 import { type Subject, usePut, useTake, type Verified } from "../../core/bodies/verified.js";
@@ -190,10 +190,12 @@ class Replay {
         let next = facts.way(site.operation, site.way.same(wayYes)).first;
         while (next !== null) {
             const row = facts.at(next);
-            const slot = rootOf(this.code, row.place);
-            if (settled(row.state) && slot !== null && this.duties.at(slot.position) !== 0) {
-                const state = this.state;
-                this.state = this.states.narrow(state, slot.position);
+            if (settled(row.state)) {
+                const slot = rootOf(this.code, row.place) ?? positionOf(this.code, row.place, this.states.receiver);
+                if (slot !== null && this.duties.at(slot.position) !== 0) {
+                    const state = this.state;
+                    this.state = this.states.narrow(state, slot.position);
+                }
             }
             next = row.rest;
         }
@@ -269,6 +271,22 @@ class Replay {
         return after === 0 ? null : new Id<Action>(after - 1);
     }
 
+    private end(this: mut<Replay>, work: RunEnd, next: ActionId | null, cut: uint32): void {
+        const step = this.code.release(work.step);
+        const slot = positionOf(this.code, step.place, this.states.receiver);
+        const after = next === null ? null : this.code.action(next).work;
+        if (slot !== null && slot.position >= this.code.body.slotCount() && is<Install>(after)) {
+            const field = positionOf(this.code, after.place, this.states.receiver);
+            if (field === null || !slot.same(field) || !this.states.keeps(cut, slot.position)) this.valid = false;
+            // Detachment consumes the old duty. A known field keeps its
+            // presence and rank up to Install, including on the failure route.
+            if (is<Always>(step.when)) this.narrow(slot);
+            else this.change(slot, false, null, true);
+            return;
+        }
+        this.change(slot, false, cut, is<ByFlag>(step.when));
+    }
+
     private actions(this: mut<Replay>, first: ActionId | null): void {
         let id = first;
         let path = new Uint32Vector(0xffff_ffff);
@@ -290,11 +308,7 @@ class Replay {
                 continue;
             }
             if (is<RunEnd>(work)) {
-                const step = this.code.release(work.step);
-                const slot = positionOf(this.code, step.place, this.states.receiver);
-                const then = action.then === null ? null : this.code.action(action.then).work;
-                const replacing = slot !== null && slot.position >= this.code.body.slotCount() && is<Install>(then);
-                this.change(slot, false, replacing ? null : cut, is<ByFlag>(step.when));
+                this.end(work, action.then, cut);
             } else if (is<Install>(work)) {
                 this.install(work, cut);
             } else if (is<Lose>(work) && is<Value>(work.result)) this.change(work.result.slot, false, cut, false);

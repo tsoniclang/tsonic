@@ -102,6 +102,10 @@ export class Occupants {
         return (this.orders.lookup(flag, first) ?? 1) === 0 && (this.orders.lookup(flag, second) ?? 0) === 1;
     }
     clears(cut: uint32, flag: uint32): boolean { return (this.changes.lookup(cut, flag) ?? occupied) === vacant; }
+    keeps(cut: uint32, slot: uint32): boolean {
+        const flag = this.flags.at(slot);
+        return flag === 0 || !this.clears(cut, flag - 1);
+    }
     scan(code: Verified, work: Work): boolean {
         if (!is<Select>(work) || this.field(work.flag.position) === 0 || work.no === null) return false;
         const next = code.action(work.no).work;
@@ -310,7 +314,8 @@ export class Occupants {
         if (old === heldIdle || (!conditional && (old === next || needsGuard))) this.valid = false;
         if (flag !== 0 && cut !== null) {
             const assigned = this.changes.lookup(cut, flag - 1);
-            if (assigned === null || assigned !== next) this.valid = false;
+            const present = install && slot >= this.base && old === idle;
+            if (assigned === null ? !present : assigned !== next) this.valid = false;
         }
         const width = this.width;
         const receiver = this.receiver;
