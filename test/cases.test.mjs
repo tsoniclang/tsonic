@@ -227,7 +227,7 @@ test("each spare text input reads its field without a copy", async () => {
     assert.match(outputs.get("changed-by-a-later-argument"), copy);
 });
 
-test("a spare element keeps the address computed before the next argument", () => {
+test("a spare element keeps the address computed before the next argument", async () => {
     const source = [
         "function read(s: string, n: uint32): uint32 { return s.byteCount + n; }",
         "function shift(i: mut<uint32>): uint32 { i += 1; return i; }",
@@ -239,6 +239,12 @@ test("a spare element keeps the address computed before the next argument", () =
     ].join("\n");
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /index\(j\)[\s\S]*ref (\w+) = \w+\[\]\s+return .*\(\1, shift\(j\)\)/);
+    // The scalar read is saved because shift takes a mutable loan of j.
+    assert.match(text, /var (\w+): UInt32 = j\s+var (\w+): UInt32 = index\(\1\)\s+var (\w+): [^\n]*checkedelement\(viewlist\(xs\), \2,[^\n]*\s+ref (\w+) = \3\[\]\s+.*read.*\(\4, shift\(j\)\)/);
     assert.doesNotMatch(text, /var \w+: String =/);
+    const calls = [{ call: "run", with: [["a", "long"], 0], gives: 2 }];
+    const row = { name: "saved selector", content: { source, calls, library: true, accepted: ["run"] } };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
 });
