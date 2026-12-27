@@ -105,7 +105,7 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 | `ends` | `yes` when the result permits normal completion, `no` for `never` | follow the result after substitution |
 | `failslater` | `no` or `yes` for execution of returned work | yes when applicable |
 | `failsclose` | `no` or `yes` for closing returned work | yes when applicable |
-| `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
+| `writes` | after success, after an error: `none`, `contents`, `replace` | For a `mut` input use `contents` for a slice and `replace` otherwise, on each exit that exists. For other inputs use `none`. |
 | `keeps` | `no`, `yes`, for an input that is owned or copied | yes |
 | `calls` | during the call; later; how often; same or any thread; overlapping, also with itself | all of them: at once and later, often, on any thread, overlapping |
 | `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `kernel`: prepare a [device function](25-kernels.md); `passes`: it comes out of this operation | no: the function must not fail |
@@ -357,12 +357,14 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | can end | `ends`; has to agree with the result `never` | as the result says |
 | condition | `requires` on the whole, receiver or input. Only a signed integer input permits `minimum`. | EXTERNAL02 for the whole. No extra condition on an input or receiver. |
 | thread | `thread` | EXTERNAL02 |
-| what happens to an input after success and after an error | `writes`; only for a `mut` input | `replace`; after an error only if it can fail |
+| what happens to an input after success and after an error | `writes`; only for a `mut` input | the [default in section 4](#4-facts), with `none` on the error exit if it cannot fail |
 | whether an input is kept | `keeps`; only for an `owned` input | yes |
 | where a loan goes | `escapes`: `"no"`, or `"result"` if the result has the input as its origin | EXTERNAL02 for an input that is a loan and no plain value |
 | calls of a function | `calls`, `accepts` | an input that is lent is not called later. Everything else is possible, and the function must not fail. |
 | fixed values of an input | `values` | every value |
 | other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
+
+**A mutable slice input.** At the declaration, use the input type after resolving aliases. For `inspect(s: mut<Slice<uint8>>)` the function may write the elements of the [lent range](17-arrays.md#2-rules). It cannot replace the range. Refuse `replace` in either position of `writes`, even if the function is never called. Keep explicit `none` or `contents` on each possible exit. As for other inputs, an operation that cannot fail permits only `none` after an error. For `mut<uint8[]>` the function can replace the list itself. Check these rules once when forming the contract, before any target binds the function.
 
 **Records at a copying boundary.** The field-by-field copy in section 5 is required in both directions. The core program does not yet provide this operation for records. A record is therefore unsupported at a boundary that requires this copy, including as an argument of a library type with `takes: plain`. This limitation also applies when all its fields are numbers.
 
