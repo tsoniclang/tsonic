@@ -23,18 +23,6 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 | program/targets/control/stays | Prove when a value stays within an activation | Selecting a native allocation |
 | program/targets/control/frames | Prove when a producer frame can use local storage | Determining producer progress |
 
-The following earlier readers still have clients during the move to checked control. They own no decision for the new interface. Remove each when its final client moves.
-
-| File | Earlier responsibility | Excludes |
-| --- | --- | --- |
-| program/targets/cases | Number restored exits | Checked projections |
-| program/targets/exits | Index outgoing edges | Checked projections |
-| program/targets/flags | Collect changes on outgoing edges | Checked projections |
-| program/targets/frames | Trace frame makers on the earlier bodies | Checked projections |
-| program/targets/regions | Group earlier protected regions | Checked projections |
-| program/targets/releases | Read earlier release chains | Checked projections |
-| program/targets/stays | Trace escapes on the earlier bodies | Checked projections |
-
 These are internal interfaces between shared and the writers. They are not a public package API. A writer receives an immutable Program and requests a selection for its chosen entries. Builders and checker state stay private. The following list is closed for reading program meaning. Private helper and platform code in a target still belongs to that target.
 
 | Import owner | Admitted names and operations |
