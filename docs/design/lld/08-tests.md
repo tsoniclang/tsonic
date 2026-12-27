@@ -199,7 +199,7 @@ of nested futures and the storage retained by suspended generators against
 native equivalents. Exercise projected loans through a moved owner handle
 and through disjoint elements under both Miri models.
 
-Exercise all admitted loan, owner, interface and guard placements. Reject a synchronous guard across suspension at publication.
+Exercise all admitted loan, owner, interface and guard placements. Run shared part 12 Loan crossings with a real pause. Compare named and inline owners, a view and reassigned holders. Count index evaluations and ends on delivery, failure and close. Unsupported backing on one branch or interference by a callback must fail before emission. Reject a synchronous guard across suspension at publication.
 
 What Rust does not check has a program for each of the rules G1 to G8 whose result, trace or finding of Miri would show a broken one:
 

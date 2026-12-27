@@ -31,7 +31,9 @@ At a possible Suspend use `frame(start)` from part 24, What lives across a suspe
 
 Use the operand id to locate Frame.outstanding in the native wait. Leave its body slot vacant. Frame.ready is the producer's item home, even for a constant. Neither is also live storage. Poll the pinned future through a wrapper that can resume the wait with its typed close branch. The first poll of a producer stops at Start or its gate before any user statement.
 
-For `use(new P(1),await step())` evaluate P first. Keep the isolated P owned in the frame. Save the projection before starting step. When no address must survive, borrow P on successful delivery. Failure of the call to step, child failure, normal return and close have distinct answers.
+Use the crossing proof in shared part 9 §5 for every live grant. Store the actual backing, required parent rights and saved path for the reaching grant, including a reassigned holder or a view inside another value. Keep the reservation through callbacks and reentry. Pin storage for the whole stable interval if an address must survive. Otherwise project again from the retained owner and saved indices. Never repeat the index expression, a check, getter or transfer. The same evidence governs immediate delivery, delayed delivery, failure, loss and close. End a prepared input here if it never reached its recipient.
+
+For `use(local,await step())` with `const local=new P(1)` keep P exactly as for `use(new P(1),await step())`. For `use(rows[index()],await step())` save the index before step. Restore the base before borrowing the element, even when only a closing finalizer needs it.
 
     let p = P::new(1);
     let answer = wait_step().await;
