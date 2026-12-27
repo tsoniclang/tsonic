@@ -120,7 +120,9 @@ absence by sacrificing a valid value, including zero, a present null in
 `Unknown`, or an empty sequence. Closed alternatives that collapse to one
 type use that type. For simple optional scalars a native presence bit and
 value are enough. Emit an explicit offset of zero even for one scalar
-payload. Keep a lone retained or erased handle sequential to avoid
+payload. Request inlining of the conversion from a CLR nullable
+to the tag and payload so that a scalar test can consume the presence
+bit directly. Keep a lone retained or erased handle sequential to avoid
 introducing a loader cycle. For other alternatives place the tag before an aligned
 payload sized to the largest arm, using a closed unmanaged struct. Only
 the selected arm can be accessed, copied, moved or released. No overlap of
@@ -245,10 +247,13 @@ clear the source on transfer and free on last release. A view keeps its block.
 Use the limits in Storage and bounds below, including at a CLR boundary.
 
 Use part 0, Results and Language faults for text, position and join operations.
-Compare with spans, stepping back to the high surrogate if a difference
+Share text equality between comparisons, map keys and position checks.
+Reject unequal lengths first. Accept identical ranges, otherwise compare
+the exact UTF-16 units. Keep the length check inline. Position equality
+still validates the source before comparing offsets.
+For ordering compare with spans, stepping back to the high surrogate if a difference
 lies inside a scalar. Hash equal UTF-16 sequences alike. Positions retain
-the whole text and a boundary. Pointer and length equality suffice for a hit.
-Otherwise check contents before the range. Use span search on exact units.
+the whole text and a boundary. Check contents before the range. Use span search on exact units.
 For strict UTF-8 conversion use bounded windows that fit the output count.
 Carry incomplete input across windows. Never split a scalar on encoding.
 For `s.slice(a,b).byteCount` keep both checks at slice creation. Count
@@ -352,7 +357,7 @@ and all argument and end order. Only the runtime remembers a number.
 Get puts the one-based entry number or zero into one thread-local uint.
 Put can try this number before hashing. Take a local copy and check
 range, liveness and equality with the actual key in the actual map.
-Compare text keys by length and identical range or equal UTF-16 units.
+Compare text keys with the equality from §7.
 On any mismatch do the normal lookup. One thread may read any number
 of maps. Several readers never write the table or each other's number.
 The number carries no address or right, even across reentry, suspension,
@@ -362,7 +367,10 @@ table address and the thread-local cell in registers during ordinary
 lookups and insertions.
 `EntryStep` accesses an existing key or value. Iteration
 uses Advance with Entry over live positions. No pair allocation. Release
-from the end, value before key. Return the old value for replace and remove.
+from the end, value before key. At destruction free both buffers
+directly if neither key nor value policy has any release work. A clear
+on a surviving table still removes every live entry. Return the old
+value for replace and remove.
 For `m.set(k,v)` on a miss append one entry. On a hit retain the stored key
 and its position. Release the incoming duplicate key claim. Hold v until the
 old value has ended, then install v once even on failure. Part 3 gives the
