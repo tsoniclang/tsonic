@@ -25,6 +25,7 @@ import { afterOperation, beforeOperation, completedRoute, enteringBody, failedEn
 import type { Storage } from "../state/storage.js";
 import type { Supports } from "../state/supports.js";
 import { compareAccess, compareParent, compareTransfer, type Request, type RequestId } from "./demands.js";
+import { separate } from "./splits.js";
 import type { Records } from "./records.js";
 
 // Reading through a reader continues to depend on its backing and on any
@@ -133,6 +134,7 @@ function matched(ledger: mut<Ledger>, request: RequestId, a: SupportId, b: Suppo
 }
 
 export function joint(ledger: mut<Ledger>, held: Lending, at: Reached, cell: RegionId, entry: Entry): boolean {
+    if (separate(ledger, held, at, entry.region)) return false;
     const by = ledger.begun ?? ledger.operation().position;
     const slot = ledger.rootOf(cell);
     const temporary = ledger.suppliers.fillers.loan(slot);
