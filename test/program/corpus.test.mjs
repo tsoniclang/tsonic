@@ -42,17 +42,28 @@ test("client uses distinguish direct declarations and calls made inside their li
         "export function get(n: string): int32 { return inside(); }",
         "export class Box {",
         "    value: int32;",
-        "    constructor() { this.value = 0; }",
+        '    constructor() { this.value = 0; this.untouched = "kept"; }',
         "    read(): int32 { return this.value; }",
+        "    untouched: string;",
+        "    @drop finish(this: mut<Box>): void {}",
         "}",
+        "export interface Shape { area(): int32; }",
+        "export class Tile implements Shape {",
+        "    area(): int32 { return 1; }",
+        "}",
+        "export function first<T>(a: T, b: T): void {}",
     ];
     const main = [
         'import { get as alias, Box, initial } from "./public";',
+        'import { Shape, Tile, first } from "lib";',
         "function unreachable(): int32 { return alias(1); }",
+        "function size(value: Shape): int32 { return value.area(); }",
         "export function main(): void {",
         "    let b = new Box();",
         '    b.value = alias("text");',
         '    if (b.read() !== initial) throw new Error("example");',
+        '    if (size(new Tile()) === 0) first<string>("a", "b");',
+        "    first<int32>(0, 1);",
         "}",
     ];
     const project = api.createProject(true);
@@ -67,14 +78,16 @@ test("client uses distinguish direct declarations and calls made inside their li
     api.addRoot(project, "app", "main.ts");
     const { program, diagnostics } = api.checkSource(project);
     assert.deepEqual([...diagnostics].map(row => [row.code, row.site.start]), []);
-    const selected = new Set(), indirect = new Set();
+    const selected = new Set(), indirect = new Set(), slots = [];
     for (const row of api.clientUses(program, "app")) {
         if (row.instance !== "lib") continue;
         assert.equal(row.module, "values.ts");
-        assert.equal(row.slot, null);
-        (row.indirect ? indirect : selected).add(text.slice(0, row.start).split("\n").length);
+        const line = text.slice(0, row.start).split("\n").length;
+        if (row.slot !== null) slots.push([line, row.slot, row.indirect]);
+        else (row.indirect ? indirect : selected).add(line);
     }
-    assert.deepEqual(selected, new Set([1, 4, 6, 7, 8]));
+    assert.deepEqual(slots, [[12, 0, false]]);
+    assert.deepEqual(selected, new Set([1, 4, 6, 7, 8, 10, 16]));
     assert.deepEqual(indirect, new Set([2]));
 });
 
