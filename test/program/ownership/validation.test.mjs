@@ -61,9 +61,9 @@ test("P6 covers entry and each empty occurrence exactly once, even without any w
 });
 
 test("P2 and P6 follow the saved installation through a failing old end", () => {
-    for (const good of ["valid", "first store", "outer failure"]) assert.equal(client.replacePlan(good), true, good);
+    for (const good of ["valid", "first store", "outer failure", "same field"]) assert.equal(client.replacePlan(good), true, good);
     for (const bad of ["missing install", "reinstall on outer failure", "failure loses value", "install twice", "repeated end", "wrong slot",
-        "foreign place", "wrong write", "install fails", "aliased success", "if ready", "wrong flag"]) {
+        "foreign place", "wrong write", "install fails", "aliased success", "if ready", "wrong flag", "different field", "wrong type"]) {
         refused(() => client.replacePlan(bad), bad);
     }
 });

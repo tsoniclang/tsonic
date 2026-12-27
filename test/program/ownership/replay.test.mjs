@@ -16,3 +16,10 @@ test("P6 shares forty potentially failing ends and rejects a leaking suffix or r
     assert.equal(client.tails("leak"), false);
     assert.equal(client.tails("cycle"), false);
 });
+
+test("P6 a detached interval belongs to this call, receiver and descending order", () => {
+    assert.equal(client.shortening("valid"), true);
+    for (const change of ["bounds", "order", "source", "whole", "missing"]) {
+        assert.equal(client.shortening(change), false, change);
+    }
+});

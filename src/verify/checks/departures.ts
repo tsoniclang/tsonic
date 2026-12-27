@@ -10,6 +10,7 @@ import { BlockWalk, suspends } from "../../core/bodies/walk.js";
 import { AfterLoop, type Answer, Breaking, Closer, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Stop, Unreachable, Value, Caller, CallerError, ClosingBody, Completed, Empty, EnterBody, FailedEnd, Finalizer, First, Handler,
     Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route, type Reason, Context, type ClosingId, type WaitingId, type Waiting, type Closing,
     Shorten, type Start, type StartId, Suspend, type Site, Void } from "../../core/bodies/ways.js";
+import { validOldPart, validShortening } from "./evidence.js";
 import { Call } from "../../core/operations/call.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -100,6 +101,7 @@ function validWork(checked: Verified, action: Action): boolean {
         if (work.step.position >= facts.releases.count()) return false;
         const step = facts.releases.at(work.step);
         if (step.place.position >= checked.body.rows.places.count()) return false;
+        if (!checked.body.place(step.place).type.same(step.type)) return false;
         const guard = step.when;
         return !is<ByFlag>(guard) || guard.flag.position < facts.flags.count();
     }
@@ -120,6 +122,7 @@ function validWork(checked: Verified, action: Action): boolean {
 export function validInstall(checked: Verified, write: OperationId, route: Route): boolean {
     const to = route.to;
     if (!is<Normal>(route.reason) || !is<Completed>(to) || !to.operation.same(write)) return false;
+    if (!validOldPart(checked, write, route.first)) return false;
     const facts: borrow<Facts> = checked.facts;
     let stack = createList<Pending>();
     visit(stack, route.first);
@@ -398,7 +401,7 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
     if (is<Replace>(site)) return validInstall(checked, opId, route);
     const to = route.to;
     if (is<Suspend>(site)) return closing === null && is<Paused>(to) && to.point.same(opId);
-    return is<Completed>(to) && to.operation.same(opId);
+    return is<Completed>(to) && to.operation.same(opId) && validShortening(checked, opId, route.first);
 }
 
 function validProof(checked: Verified, id: OperationId, site: Site, proof: Proof): boolean {

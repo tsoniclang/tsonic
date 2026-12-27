@@ -19,6 +19,10 @@ import { move, type mut, type uint32 } from "../../../src/platform/core.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { replay } from "../../../src/verify/checks/occupancy.js";
+import { validShortening } from "../../../src/verify/checks/evidence.js";
+import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
+import { descendingIndex, EndRemaining, Range, RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
+import { builtClear } from "../../../src/types/builtins/operations.js";
 
 function start(f: mut<Facts>, site: Site, route: Route): Id<Start> {
     const id = f.starts.add(new Start(site, null, null));
@@ -111,4 +115,27 @@ export function tails(change: string): boolean {
     const args = rows.pool.run(inputs);
     const body = new Body(move(rows), args, new Run<Slot>(0, 0), null, new Block(0, 0));
     return replay(new Verified(move(body), move(f)), duties);
+}
+
+export function shortening(change: string): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const type = new Id<TypeRow>(0);
+    const slot = rows.slots.add(new Slot(new InputSlot(0), type, ownedPassing, null, scope));
+    const other = rows.slots.add(new Slot(new InputSlot(1), type, ownedPassing, null, scope));
+    const value = rows.taken.add(slot);
+    const call = new Call(null, new BuiltInTarget(builtClear, type, null), rows.pool.single(value));
+    const row = new OperationRow(new Origin(new Id<Node>(0), roleWritten), call);
+    const id = rows.operations.add(row);
+    const second = rows.operations.add(row);
+    const root = rows.pool.single(id);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(root.first, 1));
+    let f = new Facts(releaseFailureOnly);
+    const live = change === "bounds" ? new Range(second) : new Range(id);
+    const order = change === "order" ? reverseDeclaration : descendingIndex;
+    const parts = f.parts.add(new RemainingParts(change === "source" ? other : slot, change === "whole" ? new Whole() : live, order));
+    const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
+    const action = f.actions.add(new Action(scope, new EndRemaining(parts), null, no, new Run<FlagChange>(0, 0)));
+    const code = new Verified(move(body), move(f));
+    return validShortening(code, id, change === "missing" ? null : action);
 }

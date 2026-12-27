@@ -157,8 +157,8 @@ allow("core/bodies/verified", `Verified FunctionEnd Effect Frame FrameId FrameDe
     Recipient Callee Thread None Conversion Prefix PrefixSource Direct Arm neverFails releaseFailureOnly writtenFailurePossible
     frameValue frameError frameRequest frameExhausted useRead useChange useTake usePut useLend useEnd`);
 allow("core/bodies/release", `Release Flag FlagId FlagChange always Always ByFlag IfReady ifReady ScopeExit
-    Action ActionId RunEnd Select Install EndRemaining Lose Work RemainingParts RemainingPartsId FieldPosition LiveParts EndOrder
-    Whole Fields Range Unclaimed LivePlace Replacement ReplacementId FirstStore Occupied Conditional reverseAcquisition reverseDeclaration descendingIndex`);
+    Action ActionId RunEnd Select Install EndRemaining Lose Work RemainingParts RemainingPartsId LiveParts EndOrder
+    Whole Range LivePlace Replacement ReplacementId FirstStore Occupied Conditional reverseDeclaration descendingIndex`);
 allow("core/bodies/ways", `BlockId Site StartId Start EnterBody Empty Replace Shorten Suspend FailedEnd Context Closing ClosingId Waiting WaitingId
     Destination Route RouteId Possible Impossible Proof ProofId Answer Reason Result Normal Returning Raising Breaking Continuing ClosingBody Void Value
     First Next Completed LoopBody LoopStep AfterLoop Handler Finalizer Paused ResumeWaiting Caller CallerError Closer Stop
@@ -197,10 +197,10 @@ const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
-    ["Verified", words(`body at block start route action release remaining field replacement flag change exit proof closing waiting support
+    ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
         live frame uses conversion request prefix state project blockCount startCount routeCount actionCount releaseCount remainingCount
-        fieldCount replacementCount flagCount changeCount exitCount proofCount closingCount waitingCount supportCount livePlaceCount
+        replacementCount flagCount changeCount exitCount proofCount closingCount waitingCount supportCount livePlaceCount
         frameRowCount deliveryCount useCount prefixRowCount sourceCount`)],
     ["Body", words(`inputs captures result root rootScope error row operation at slot place step taken member capture element
         slotCount operationCount scopeCount loopCount placeCount`)],

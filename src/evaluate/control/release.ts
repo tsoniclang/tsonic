@@ -5,7 +5,7 @@ import { shrink } from "../operations/lists.js";
 import { codeOf, ownedCapture } from "../state/frame.js";
 import type { ClosureKey, InstanceId } from "../../core/storage/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../../core/storage/layout.js";
-import { ByFlag, type ActionId, EndRemaining, Fields, IfReady, Install, Lose, Range, type Release, RunEnd, Select, Unclaimed } from "../../core/bodies/release.js";
+import { ByFlag, type ActionId, EndRemaining, IfReady, Install, Lose, Range, type Release, RunEnd, Select } from "../../core/bodies/release.js";
 import { Id } from "../../base/identity/id.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { InterfaceType, Signature } from "../../types/rows/type-rows.js";
@@ -174,33 +174,15 @@ function range(machine: mut<Machine>, account: mut<Account>, draining: Draining,
     return false;
 }
 
-function fields(machine: mut<Machine>, source: Source, code: Verified, draining: Draining, work: EndRemaining): boolean {
-    const parts = code.remaining(work.parts);
-    const live = parts.live;
-    if (!is<Fields>(live)) throw new Error("Expected fields");
-    if (draining.cursor >= live.positions.count) return false;
-    const row = code.at(live.positions, live.positions.count - draining.cursor - 1);
-    const position = code.field(row).position;
-    const object = slotCell(machine, code, parts.source).value;
-    if (!is<Id<ObjectMark>>(object)) throw new Error("Missing partial object");
-    const layout = source.fieldsOf(code.body.rows.slots.at(parts.source).type);
-    if (layout === null) throw new Error("Missing partial layout");
-    const field = source.field(layout, position);
-    if (field.content.owned()) machine.push(new Discarding(new CellPlace(object, position), field.type, 0));
-    return true;
-}
-
 function remaining(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining, work: EndRemaining): boolean {
     const code = codeOf(source, machine.frame().code);
     const parts = code.remaining(work.parts);
     const live = parts.live;
     if (is<Range>(live)) return range(machine, account, draining, live);
-    if (is<Fields>(live)) return fields(machine, source, code, draining, work);
     if (draining.cursor !== 0) return false;
-    // UnpackList already put its unclaimed partition into the skipped slot.
     const held = draining.detached;
     const site = code.start(draining.departure.start).site;
-    if (is<Held>(held) && is<Replace>(site) && !is<Unclaimed>(live)) {
+    if (is<Held>(held) && is<Replace>(site)) {
         const occupied = held.occupied;
         if (occupied === null || !occupied.same(work.parts)) throw new Error("Unselected replacement parts");
         const write = code.body.rows.operations.at(site.write).operation;

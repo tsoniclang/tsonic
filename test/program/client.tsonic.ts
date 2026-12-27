@@ -19,7 +19,7 @@ import { ScopeMark } from "../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleImplicitCopy, roleWritten } from "../../src/core/storage/origin.js";
 import { ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../../src/core/storage/place.js";
-import { Action, always, Occupied, RemainingParts, reverseAcquisition, Whole, type FlagChange, type LivePlace, Release, RunEnd } from "../../src/core/bodies/release.js";
+import { Action, always, Occupied, RemainingParts, reverseDeclaration, Whole, type FlagChange, type LivePlace, Release, RunEnd } from "../../src/core/bodies/release.js";
 import { Run } from "../../src/core/storage/run.js";
 import { localSlot, resultSlot, Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
@@ -209,7 +209,7 @@ function replacement(facts: mut<Facts>, id: Id<OperationRow>): Run<Start> {
     starts.append(facts.starts.add(new Start(new Replace(id), null, null)));
     const route = facts.routes.add(new Route(new Normal(), null, new Completed(id)));
     facts.answers.append(new Possible(route));
-    const part = facts.parts.add(new RemainingParts(slotAt(0), new Whole(), reverseAcquisition));
+    const part = facts.parts.add(new RemainingParts(slotAt(0), new Whole(), reverseDeclaration));
     const old = facts.replacements.add(new Occupied(part));
     facts.replaced.append(old);
     return facts.pool.run(starts);

@@ -22,7 +22,7 @@ import { CallSignature, Input } from "../../../src/core/storage/signature.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { LoopMark, ScopeMark, rootScope } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { ArmStep, TargetStep, ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
+import { FieldStep, ArmStep, TargetStep, ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { Slot, localSlot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -233,7 +233,13 @@ export function replacePlan(change: string): boolean {
     const type = new Id<TypeRow>(0);
     const value = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
     const old = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, scope));
-    const place = rows.places.add(new Place(old, new Run<Step>(0, 0), type));
+    const a = rows.steps.add(new FieldStep(0, type));
+    const b = rows.steps.add(new FieldStep(change === "different field" ? 1 : 0, type));
+    const path = rows.pool.single(a);
+    const target = rows.pool.single(b);
+    const part = change === "different field" || change === "same field" || change === "wrong type";
+    const place = rows.places.add(new Place(old, part ? path : new Run<Step>(0, 0), type));
+    const ended = part ? rows.places.add(new Place(old, target, type)) : place;
     const write = add(rows, new Write(place, value, null));
     const root = one(rows, write);
     const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
@@ -258,7 +264,7 @@ export function replacePlan(change: string): boolean {
     let guard: Always | IfReady | ByFlag = always;
     if (change === "if ready") guard = ifReady;
     if (change === "wrong flag") guard = new ByFlag(new Id<Flag>(0));
-    const release = facts.releases.add(new Release(place, type, guard, false));
+    const release = facts.releases.add(new Release(ended, change === "wrong type" ? new Id<TypeRow>(1) : type, guard, false));
     const first = facts.actions.add(new Action(scope, new RunEnd(release), change === "missing install" ? null : install,
         new Possible(fail), changes));
     const route = new Route(new Normal(), change === "first store" ? install : first,

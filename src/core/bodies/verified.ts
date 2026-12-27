@@ -16,7 +16,7 @@ import type { OperationId, OperationRow } from "../operations/operation.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { Advance, Loop, Scope } from "../operations/control.js";
 import { Pool } from "../storage/pool.js";
-import type { Action, ActionId, FieldPosition, Flag, FlagChange, LivePlace, Release, RemainingParts, Replacement,
+import type { Action, ActionId, Flag, FlagChange, LivePlace, Release, RemainingParts, Replacement,
     ReplacementId, ScopeExit } from "./release.js";
 import type { Run } from "../storage/run.js";
 import { type Answer, type Closing, type Context, Paused, Possible, type Proof, type Route, type RouteId,
@@ -313,7 +313,6 @@ export class Facts {
     routes: Arena<Route>;
     actions: Arena<Action>;
     releases: Arena<Release>;
-    fields: Arena<FieldPosition>;
     parts: Arena<RemainingParts>;
     replacements: Arena<Replacement>;
     flags: Arena<Flag>;
@@ -350,7 +349,6 @@ export class Facts {
         this.routes = new Arena<Route>();
         this.actions = new Arena<Action>();
         this.releases = new Arena<Release>();
-        this.fields = new Arena<FieldPosition>();
         this.parts = new Arena<RemainingParts>();
         this.replacements = new Arena<Replacement>();
         this.flags = new Arena<Flag>();
@@ -401,7 +399,6 @@ export class Verified {
     action(id: Id<Action>): Action { return this.facts.actions.at(id); }
     release(id: Id<Release>): Release { return this.facts.releases.at(id); }
     remaining(id: Id<RemainingParts>): RemainingParts { return this.facts.parts.at(id); }
-    field(id: Id<FieldPosition>): FieldPosition { return this.facts.fields.at(id); }
     replacement(id: Id<Replacement>): Replacement { return this.facts.replacements.at(id); }
     flag(id: Id<Flag>): Flag { return this.facts.flags.at(id); }
     change(id: Id<FlagChange>): FlagChange { return this.facts.changes.at(id); }
@@ -423,7 +420,6 @@ export class Verified {
     actionCount(): uint32 { return this.facts.actions.count(); }
     releaseCount(): uint32 { return this.facts.releases.count(); }
     remainingCount(): uint32 { return this.facts.parts.count(); }
-    fieldCount(): uint32 { return this.facts.fields.count(); }
     replacementCount(): uint32 { return this.facts.replacements.count(); }
     flagCount(): uint32 { return this.facts.flags.count(); }
     changeCount(): uint32 { return this.facts.changes.count(); }

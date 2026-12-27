@@ -6,14 +6,52 @@ import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { type Action, type ActionId, type FlagChange, IfReady, RunEnd } from "../../core/bodies/release.js";
+import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd } from "../../core/bodies/release.js";
 import { type Facts, type Frame, frameError, frameExhausted, frameRequest, frameValue, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
 import { Caller, Normal, Paused, Possible, ResumeWaiting, Returning, type Route, Value, Void, type Start, type StartId, Suspend, type WaitingId } from "../../core/bodies/ways.js";
+import { Call, elementUse } from "../../core/operations/call.js";
+import { Write } from "../../core/operations/transfer.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import type { Place } from "../../core/storage/place.js";
+import { FieldStep, type Place } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
+
+export function validShortening(code: Verified, id: OperationId, first: ActionId | null): boolean {
+    const op = code.body.row(id).operation;
+    if (!is<Call>(op) || first === null || op.inputs.count === 0) return false;
+    const target = elementUse(op.target);
+    if (target === null || !target.operation.effect.elements.releases) return false;
+    const work = code.action(first).work;
+    if (!is<EndRemaining>(work)) return false;
+    const parts = code.remaining(work.parts);
+    const source = code.body.taken(code.body.at(op.inputs, 0));
+    if (!is<Id<Slot>>(source) || !parts.source.same(source)) return false;
+    return is<Range>(parts.live) && parts.live.bounds.same(id) && parts.order.same(descendingIndex);
+}
+
+// A projected old occupant can be named by a fresh release place. Field
+// positions must agree even when two adjacent fields have the same type.
+export function validOldPart(code: Verified, id: OperationId, first: ActionId | null): boolean {
+    if (first === null) return true;
+    const work = code.action(first).work;
+    if (!is<RunEnd>(work)) return true;
+    const write = code.body.row(id).operation;
+    if (!is<Write>(write)) return false;
+    const release = code.release(work.step);
+    if (release.place.same(write.place)) return true;
+    const left = code.body.place(write.place);
+    const right = code.body.place(release.place);
+    const a = left.root;
+    const b = right.root;
+    if (!is<Id<Slot>>(a) || !is<Id<Slot>>(b) || !a.same(b) || left.steps.count !== right.steps.count) return false;
+    for (let i: uint32 = 0; i < left.steps.count; i += 1) {
+        const x = code.body.step(code.body.rows.pool.at(left.steps, i));
+        const y = code.body.step(code.body.rows.pool.at(right.steps, i));
+        if (!is<FieldStep>(x) || !is<FieldStep>(y) || x.position !== y.position || !x.type.same(y.type)) return false;
+    }
+    return true;
+}
 
 function sameWaiting(a: WaitingId | null, b: WaitingId | null): boolean {
     return a === null ? b === null : b !== null && a.same(b);

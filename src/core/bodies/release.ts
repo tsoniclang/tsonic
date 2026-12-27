@@ -132,31 +132,13 @@ export type Work = RunEnd | Select | Install | EndRemaining | Lose;
 
 export class Whole implements ImplicitlyCopyable { constructor() {} }
 
-export class FieldPosition implements ImplicitlyCopyable {
-    readonly position: uint32;
-
-    constructor(position: uint32) { this.position = position; }
-}
-
-export class Fields implements ImplicitlyCopyable {
-    readonly positions: Run<FieldPosition>;
-
-    constructor(positions: Run<FieldPosition>) { this.positions = positions; }
-}
-
 export class Range implements ImplicitlyCopyable {
     readonly bounds: OperationId;
 
     constructor(bounds: OperationId) { this.bounds = bounds; }
 }
 
-export class Unclaimed implements ImplicitlyCopyable {
-    readonly unpack: OperationId;
-
-    constructor(unpack: OperationId) { this.unpack = unpack; }
-}
-
-export type LiveParts = Whole | Fields | Range | Unclaimed;
+export type LiveParts = Whole | Range;
 
 class EndOrder implements ImplicitlyCopyable {
     readonly label: string;
@@ -166,7 +148,6 @@ class EndOrder implements ImplicitlyCopyable {
 }
 
 export type { EndOrder };
-export const reverseAcquisition = new EndOrder("ReverseAcquisition");
 export const reverseDeclaration = new EndOrder("ReverseDeclaration");
 export const descendingIndex = new EndOrder("DescendingIndex");
 
